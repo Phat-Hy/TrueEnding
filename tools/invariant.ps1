@@ -286,6 +286,10 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_TEX_CACHE_LOG','TLS_AURORA','TLS_AURORA_FROM','TLS_AURORA_TO','TLS_AURORA_FRAME',
                'TLS_AURORA_SHOTS','TLS_AURORA_NO_RESYNC','TLS_AURORA_TEX_BYTES','TLS_AURORA_STATS',
                'TLS_AURORA_LEGACY_FEED','TLS_AURORA_DUMP_DRAW','TLS_AURORA_PUBLISH','TLS_LAYER',
+               # 5c.46 AP-CA: the readback delivery mode and the de-tile A/B are controls too. The
+               # gate measures the DEFAULT readback path (poll) and the DEFAULT de-tile, so an
+               # inherited TLS_AURORA_PUMP_MODE=0 would quietly measure the old pumps.
+               'TLS_AURORA_PUMP_MODE','TLS_AURORA_PUMPLOG','TLS_DETILE_LEGACY',
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',

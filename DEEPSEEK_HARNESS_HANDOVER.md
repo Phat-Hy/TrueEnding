@@ -2,6 +2,8 @@
 
 ## NEXT SESSION — START HERE
 
+> **§5c.46 AP-CA (THE LAST SECTION): THE BLIT WIN RE-MEASURES AT −7.5 ms ON 3/3 PAIRS, AND THE READBACK'S "3 PUMPS" ARE 2–4 DELIVERY BOUNDARIES AROUND ONE ~4 ms GPU WAIT — REMOVING THEM IS CHEAP IN THE READBACK AND NOT SAFE AS A DEFAULT YET.** Six interleaved 2 200-frame runs (`TLS_BLIT_LEGACY=1` control) put the blit change at **−6.19 / −8.64 / −7.74 ms** (mean **−7.52**, −7.7 %; 10.54/10.27/10.17 → 11.28/11.28/11.04 fps; the CPU term is matched, the Gfx term carries it), so AP-BY's honest −4.63 was an underestimate and its −27.43 pair is confirmed as contamination. A new readback probe (inert; boundaries, issue→found delta, per-pump time, de-tile timer) shows the field's **3.61 pumps/call** are bimodal (2 ×484, 3 ×79, 4 ×849, 5 ×360; delta = pumps + 1) and that the readback's **6.54 ms = 3.96 ms GPU + 2.03 ms delivery**. Delivery needs a Dawn event tick and nothing else: waiting without frames delivers **nothing** (57 ms, 0 payloads), while driving `wgpu::Instance::ProcessEvents()` hot delivers with **0 pumps, 0 failures**, readback **2.06 vs 3.20 ms** in the same 900-frame window, field run means **6.49 → 4.99 / 6.69 → 4.94**, end-to-end **−0.49 / −6.75 ms** (2 valid pairs; a third excluded at handover 1380). **It is not the default**: with it on, two fresh 3 520-frame gate runs aborted at the cave transition (guest ~2790) with aurora's staging overflow (`need 100663418, capacity 100663296`), and a third diverged the guest (handover 900, popup luma 65.49) — the empty frames the pumps submit are part of the present's pacing, and removing them exposes the 96 MiB staging limit. The de-tile is now **timed**: **0.286 → 0.188 ms/call** (tile-major, one 32-bit store per pixel, byte-identical; `TLS_DETILE_LEGACY=1`), not the 1–2 ms AP-BZ estimated. Shipped this session: the instrumentation and the de-tile only, with the shipped pump default — DLL **C8253A54…** (backup `logs_ap/dll_backup/libtls_aurora_live.dll.AP-CA`), **gate PASS attempt 1** at the unchanged references (`logs_ap/gate_ca.log`), and **12 of 12** field frames (guest 2 100–2 111) byte-identical to the pre-change shots. The poll mode stays behind `TLS_AURORA_PUMP_MODE=3` until the staging-size limit and the pacing question are solved.
+
 > **§5c.46 AP-BZ (THE LAST SECTION): THE READBACK — THE LARGEST TERM LEFT — PAYS 2.7-3.2 EMPTY AURORA FRAMES PER PRESENT, AND THAT IS A LATENCY PROBLEM BEFORE IT IS AN ARCHITECTURE ONE.** The EFB probe copy is issued inside the fed frame and `tls_aurora_live_readback()` polls for it, pumping an empty aurora frame each time it is not there yet. Measured with `TLS_AURORA_STATS=1` on a 1 300-frame run: **500 calls → 1 353 pumps (2.71/call)**, **1 000 calls → 3 207 pumps (3.21/call)**, with **0 rejected and 0 failed captures** — so every present runs ~3 extra aurora frame boundaries to collect a picture that was always accepted. Run mean over 1 096 publishes: dirty 0.77, feed 1.75, **readback 4.19 ms** (field: 4.5-22 ms), and it sits on the critical path (`publish → readback → blit → present`). A second cost hides inside it: the de-tile is a **scalar 286 720-iteration loop** (640x448, six byte copies per pixel) inside the DLL. The plan order is therefore cheapest-first: **(i)** make the capture arrive in ≤1 pump (latency fix inside the existing ABI — same picture, gate references untouched), **(ii)** vectorise or move the de-tile (same picture), **(iii)** only then the shared-texture rework, which is the only one that moves the DLL hash and needs a re-record. §AP-BZ has the numbers and the mechanism.
 >
 > **§5c.46 AP-BY: THE "BLIT" WAS 921 600 SCALAR BILINEAR PIXELS PER FRAME, NOT A GPU WAIT — CACHING ITS COEFFICIENTS IS WORTH 4-8 ms AND CHANGES NOT ONE BIT.** AP-BX measured the publish's blit at 7.6-16 ms and attributed it to a GPU sync. It is a CPU resample: `aurora_blit_presented_frame()` upscales 640x448 to 1 280x720 with a 4-tap float bilinear that recomputed `floorf()` and all four weights **for every output pixel** — ~18 M float operations per present. The weights are per-column and per-row, so they are now computed once (1 280 + 720 entries) and the per-pixel expressions are left **semantically identical**, which makes the output **bit-identical**: the gate **PASSes attempt 1 at the unchanged references** (`54CB46BD…` / `A81F3E35…`) and **12 of 12** field frames (guest 2 100-2 111) are SHA-identical (`logs_ap/gate_blit2.log`, `logs_ap/perf/shots_blitpic_*`). Measured with the intra-present timer on the same windows: blit **8.00 → 3.73**, **5.26 → 2.37**, **7.65 → 3.62**, **11.23 → 5.21**, **12.53 → 5.77**, **15.87 → 7.54 ms** (−2.9 to −8.3 per frame), and three interleaved end-to-end pairs all favour it (**−4.63, −27.43, −2.27 ms**; the −27 is a shared-host artefact — the CPU term moved 10 ms between the arms of that pair — and the −4.6 pair is the honest size, matching the timer). `TLS_BLIT_LEGACY=1` keeps the old per-pixel loop as the A/B control. **What is left in the blit is the 4-tap lerp arithmetic itself** (~18 M float ops, 2.4-7.5 ms): cutting it further is either SIMD on the same op order (bit-identical, untried) or a GPU blit (a *different* filter result — it would move every recorded hash and needs a deliberate re-record). Binary `C333ECE2…`.
@@ -17453,3 +17455,74 @@ So **each present runs ~3 extra aurora frame boundaries to collect a picture who
 
 **4. What this means for the plan.** The shared-texture handoff (§AP-BX §5) removes both, and it is still the only change that deletes the round trip - but it is now **not obviously the first step**. The order worth trying, cheapest first: **(i)** make the capture arrive in ≤1 pump (a latency fix inside the existing ABI - no new texture, no new sharing, same picture, so the gate references are untouched); **(ii)** vectorise or move the de-tile (same picture, off the critical path); **(iii)** only then the shared-texture rework, which is the only one that needs the DLL hash and a deliberate re-record. Until (i) and (ii) are measured, the size of (iii)'s prize is unknown, because part of what looks like "the GPU is slow" is us waiting three frames for a picture that was ready.
 **5. An unblock worth as much as the numbers: the DLL is reproducible, so it is not a black box.** Previous sessions treated `libtls_aurora_live.dll` as untouchable ("keep the hash at `6E7D7182…`"), which made every DLL-side option look like a leap. It is not: the library is built from **`tools/aurora_spike/aurora_live.cpp`** (tracked in this repo) by the spike's own Ninja tree at `G:/Program/aurora-spike/build2`, and that tree's CXX compiler is **this repo's `tools/w64devkit/bin/g++`**, not MSVC. A no-op rebuild (`ninja libtls_aurora_live.dll`) relinked the object and **reproduced `6E7D7182…` byte for byte** (backup kept at `logs_ap/dll_backup/libtls_aurora_live.dll.6E7D7182`). So a DLL experiment is: edit, `ninja`, record the new hash, run, and revert-and-rebuild to return to the gated binary — cheap, reversible and verifiable. What is *not* cheap is the decision that follows a winning experiment: any change to the readback's pixels moves every recorded gate hash and needs a deliberate, doubly-measured re-record (§AP-BQ's promotion did exactly that). That decision, not the build, is why the round trip is still a new session's job.
+
+### 5c.46 AP-CA. **THE BLIT WIN RE-MEASURES AT −7.5 ms ON 3/3 PAIRS; THE READBACK'S PUMPS ARE 2–4 DELIVERY BOUNDARIES AROUND ONE GPU WAIT, AND DELETING THEM COSTS THE PRESENT'S PACING.** AP-BY's end-to-end number was its weakest evidence and AP-BZ ended on a question it could only pose ("why three deliveries?"). This session did both: re-ran the blit A/B as interleaved pairs on the shipped binary, and instrumented the readback's *delivery* rather than only its duration.
+
+**1. The blit, re-measured (this is the number that replaces AP-BY's −4.63).** Six 2 200-frame runs, interleaved old/new, on the gate's own input script, saves deleted, `--window --minimized --novsync --fps 60`: old = `TLS_BLIT_LEGACY=1`, new = the shipped cached-coefficient path. Field window 1 890–2 190 (ms):
+
+| pair | old (legacy) | new (cached) | delta |
+|---|---|---|---|
+| 1 | 94.86 (CPU 44.71, Gfx 49.33) | 88.67 (45.68, 42.06) | **−6.19** |
+| 2 | 97.33 (46.36, 50.11) | 88.69 (45.99, 41.78) | **−8.64** |
+| 3 | 98.29 (46.15, 51.32) | 90.55 (47.57, 42.25) | **−7.74** |
+
+Mean **−7.52 ms (−7.7 %)**, fps 10.54 / 10.27 / 10.17 → **11.28 / 11.28 / 11.04**, wall 137/133/134 s → 117/117/118 s. The CPU term is matched within each pair (+0.97 / −0.37 / +1.42, mean +0.67 = noise) and the Gfx term carries the change (−7.27 / −8.33 / −9.07). So the timer's −2.9…−8.3 per frame was right, AP-BY's honest −4.63 was an underestimate, and its −27.43 pair is confirmed as host contamination rather than a large win.
+
+**2. The instrument: count delivery, not just duration (inert unless asked).** `tools/aurora_spike/aurora_live.cpp` now counts aurora frame boundaries (`g_boundaries`, one per `aurora_end_frame()`), records the boundary a capture is **issued** at and the boundary it is **found** at (so delta = delivery boundaries), counts pumps and polls, times every pump, and times the de-tile into ms/call. `TLS_AURORA_PUMPLOG=1` prints one line per readback; the DLL's `TLS_AURORA_STATS` line now carries `emptyFrames= ticks= detile=`; all of it is inert in a gate run (~100 ns per present).
+
+**3. What the readback is.** Field, 2 200 frames, default path (`logs_ap/perf/rb_field0.log`):
+
+| metric | value |
+|---|---|
+| pumps/call | **3.61** (distribution: 2 ×484, 3 ×79, 4 ×849, 5 ×360) |
+| delta boundaries | = pumps + 1 (the fed frame's own boundary) |
+| readback | **6.54 ms** mean (median 5.36, p90 8.98, max 38.50) |
+| longest single pump | **3.96 ms** mean (median 2.85) — the GPU finishing the frame |
+| the other pumps | **2.03 ms** mean (median 1.52) — delivery |
+
+Boot/title window (900 frames): 3.09 pumps, 3.20 ms total, **1.85 GPU + 0.83 delivery**. So AP-BZ's "2.7–3.2 pumps" are not a fixed rule: the count alternates between 2 and 4 (the phase of the frame-slot/staging cycle), and only about a third of the wait is delivery. The rest is the GPU rendering the frame that is about to be shown.
+
+**4. Delivery needs a Dawn event tick — and nothing else.** Four modes, same 900-frame window:
+
+| mode | mechanism | pumps/call | readback | result |
+|---|---|---|---|---|
+| 0 | empty frames (shipped) | 3.09 | 3.20 ms | baseline |
+| 1 | wait 200 µs at a time, no frames | — | 57.07 ms | **0 payloads in 31.9 ticks** — a bare wait delivers nothing |
+| 2 | `ProcessEvents()` + 100 µs sleeps | 0.00 | 4.61 ms | delivers, but *slower*: Windows' timer turned 100 µs into ~2.3 ms |
+| 3 | `ProcessEvents()` + `_mm_pause` | **0.00** | **2.06 ms** | delivers, 0 failures, ~5.5 µs per poll |
+
+The mechanism, stated from the source: `frame.cpp`'s `process_events()` is `g_instance.ProcessEvents()`, and the only thing that runs it is the render worker's `end_frame` task — so a pump is exactly one event-loop tick, and `AuroraReadbackGet`'s payload publishes only when that tick runs *after* the GPU finishes. Mode 1 proves the tick is mandatory (AllowSpontaneous does not deliver on its own here); mode 3 provides the tick without the frame.
+
+**5. What mode 3 is worth, and where it stops.** Field run means over 1 772 publishes: readback **6.49 → 4.99** and **6.69 → 4.94 ms** (−1.50 / −1.75), 0 pumps, 0 empty frames, **0 failures**. Two valid interleaved end-to-end pairs: **−0.49** and **−6.75 ms** (mean −3.6; the second pair's Gfx fell 4.9 ms, more than the readback delta, so part of that pair is noise). A third pair is **excluded**: its mode-3 arm reported handover 1380, 9 474 draws instead of 24, a guest STALL and an exit terminate. The field is GPU-bound, so the readback wait is where the frame waits for the GPU; only the ~1.5 ms delivery share is ours to remove, and the empty frames it removes were not free either — they are part of the next section.
+
+**6. Why the poll mode is NOT the default — the runs that decided it, byte for byte.** With mode 3 as the default, the gate was run twice from the shipped binary. Both times **attempt 1 aborted at the cave transition (guest ~2790)** with exactly:
+
+```
+[aurora] non-owned ByteBuffer grow: need 100663418 bytes, capacity 100663296
+```
+
+and both failed attempts produced the **same two hashes** (popup `E7BD0E29…`, content `847B7F79…`), i.e. the abort is deterministic on a cold 3 520-frame run. A following gate run's attempt 2 then **diverged the guest entirely**: handover **900** instead of 1 680, popup luma 65.49. In pump mode the same 3 520 frames ran to completion and reproduced **both** gate references byte for byte (`logs_ap/perf/shots_diag_mode0_0.ppm` = `54CB46BD…`, `_1.ppm` = `A81F3E35…`). The overflow is aurora's fixed staging partition (96 MiB: vertex + uniform + index + storage + texture-upload); the empty frames the pumps submit are part of the present's pacing, and removing them changes how the load frames' GX bytes are grouped into one fed frame. **Conclusion: the poll mode is a real 1.5 ms win that is not yet safe.** It stays behind `TLS_AURORA_PUMP_MODE=3`; the default is the shipped pumps. The next step for it is not "more measurement" — it is the staging-size limit (aurora patch 0005 territory) and the feed grouping.
+
+**7. The de-tile: priced, then halved.** Timed inside the DLL (so AP-BZ's "estimate, give it a timer" is discharged):
+
+| de-tile | ms/call | note |
+|---|---|---|
+| scalar (original) | **0.286** | `TLS_DETILE_LEGACY=1` |
+| tile-major, one 32-bit store per pixel | **0.188** | shipped default |
+
+−34 %, and byte-identical by construction (same tile layout, same byte order, one store instead of four). So the de-tile was never 1–2 ms; it was 0.29 ms, i.e. ~9 % of the readback and **less than a seventh of the delivery tail**. Worth keeping, not a lever.
+
+**8. Verification.**
+* **Gate**: `logs_ap/gate_ca.log` — **PASS attempt 1** at the unchanged references: handover 1 680, content `54CB46BD…` luma 38.20 / 0.00 %, popup `A81F3E35…` luma 89.89 / 1.85 %, save 1 348 992 / 29 344.
+* **Picture**: **12 of 12** field frames (guest 2 100–2 111) SHA-identical to the pre-change captures (`logs_ap/perf/shots_pic_ca_*` vs `shots_blitpic_*`), plus both gate frames identical in the pump-mode 3 520-frame control run.
+* **Binary**: runner unchanged `C333ECE2…` (459 chunks, 0 compiled, byte-identical after the merge check); DLL **`C8253A54DF67DA41B9565ABA1A389E50DE1309B0634E1A49096091A29085E0C2`** (was `6E7D7182…`), backup `logs_ap/dll_backup/libtls_aurora_live.dll.AP-CA`.
+* **Track A**: `origin/track-a` had not moved (`44b3c55c`, already merged); nothing to merge.
+
+**9. Traps, recorded so nobody re-learns them.**
+* **aurora's `wait_for_gpu_progress()` is file-static** in `frame.cpp`; declaring it and linking fails. The instance member (`aurora::webgpu::g_instance`, declared `extern` in aurora's `lib/webgpu/gpu.hpp`) is the usable lever.
+* **`AllowSpontaneous` does not mean "needs no tick" here**: a poll loop that only sleeps delivered nothing in 57 ms. The tick is `Instance::ProcessEvents()`.
+* **A loop's iteration cap can silently become its time bound.** The first hot-poll version capped at 48 iterations ≈ 1 ms and reported 438/696 readbacks "failed" at 0.95 ms each — the frames had simply not finished. Bound the poll by elapsed time.
+* **Windows sleep granularity ~2 ms** makes sleep-polling *slower* than the empty frames it replaces. Measure the mechanism, not the intent.
+* **Gate attempt 1 can now fail in a second way**: besides the known 1 380 handover, a cold 3 520-frame run can abort at guest ~2790 on aurora's 96 MiB staging limit. A retry is the workaround; the limit itself is the defect.
+* **The empty pump frames are load-bearing for pacing**, even though they draw nothing. Any change that removes them has to keep the present cadence, or the guest's load frames regroup and the staging limit is hit.
+
