@@ -17649,3 +17649,30 @@ So the hardware bilinear is **not** a different filter in any meaningful sense: 
 1. **Stage 1 is not worth adopting** as a default on speed grounds: it removes a stage cost and buys no frame. It stays as `TLS_AURORA_GPU_BLIT=1`, an opt-in instrument and the reference for Stage 2's picture.
 2. **The re-record is cheap if it is ever wanted** (max ±1 LSB on ~8 % of pixels), but there is now much less reason to want it: Stage 2 would remove the readback's ~2 ms delivery share at best, because ~4 ms of that readback is the GPU rendering the frame the player is looking at.
 3. **The round trip should not be pursued on speed grounds.** The remaining levers are aurora's own GPU cost (its rasterisation/fill) and the recompiler's CPU half — the same two the dossier has been pointing at since AP-BX, now with the middle options measured and eliminated.
+
+#### 5c.46 AP-CD §3 — AN OPEN HOST ANOMALY, RULED DOWN TO WHAT IT IS NOT. The Stage-1 pairs in §2 were taken during a period when the same binary measured 2.4x its earlier per-block cost, and the anomaly is recorded here because it decides whether any absolute number from 01:27-02:10 is usable. It is **not** any of the things one would first suspect, and it is **not** a regression from this session's changes.
+
+**The observation.** One binary, rebuilt byte-identically and re-run, same DLL, same flags, same save state (deleted), same guest PC at the sampled frame:
+
+| run (900 frames) | frame 180 CPU | frame 300 CPU | wall |
+|---|---|---|---|
+| 23:47 `cc_probe` | 10.88 ms | **13.05 ms** | 27 s |
+| 01:27 `cd_gpu` (GPU blit on) | 30.15 | 144.40 | 279 s |
+| 02:00 `base_check` | 32.01 | **113.11** | 112 s |
+| 02:02 `base_olddll` (96 MiB DLL) | 33.96 | 112.68 | 114 s |
+| 02:04 `base_oldbin` (**C333ECE2 rebuilt**) | 29.82 | 110.53 | 113 s |
+
+Field per-block cost moved 145-148 -> 346-362 ns/block over the same interval.
+
+**Ruled out, each by a measurement.**
+* **The DLL**: the 96 MiB gate-verified `C8253A54` and the 128 MiB `548B836B` both give ~112 ms at frame 300.
+* **The runner binary**: the pre-GPU-blit source rebuilt to **`C333ECE2…` byte for byte** (the gate-verified binary of AP-CA) and still measures 110.53 ms — so neither the GPU-blit code nor the shader-table growth is involved.
+* **CPU frequency / power plan**: `powercfg /getactivescheme` = High performance; `\Processor Information(_Total)\% Processor Performance` = 187 % of the 2 400 MHz base; per-core counters report 2 400 MHz.
+* **Core placement**: forcing the runner onto logical CPU 0 (P-core, mask 1) gave 129 ms; onto logical CPU 4 (E-core mask 16) gave 114 ms — both slow, so not the hybrid scheduler.
+* **Windows power throttling (EcoQoS)** — the leading hypothesis, because the runner is *required* to run minimised: an opt-out via `SetProcessInformation(ProcessPowerThrottling, EXECUTION_SPEED off)` printed `power throttling: disabled for this process` and changed nothing (116.60 ms). The opt-out was then reverted so the gated binary stays `664A755F…`; the experiment is recorded here so nobody repeats it blind.
+* **Disk / memory**: `\PhysicalDisk(_Total)\Current Disk Queue Length` 0.00, `% Disk Time` 0.11, `\Memory\Pages/sec` 1.00, 14 254 MB free, no process above 6 % CPU.
+* **Save state**: `SaveData` is empty for these runs (cadence_run deletes before every launch).
+
+**What it *does* correlate with: the guest is on a different path.** The fast run delivered **214** `[Input] Player Pressed` events driven by `TLS_INPUT_SCRIPT` (A/B at the scripted frames); the slow runs delivered **5**, all of them `0x30` = A|Y, i.e. `tls_auto_accept_apply`'s prompt-dismissal press rather than the script. So the guest's menus/prompts are being reached differently, and the CPU difference is at least partly a *different amount of guest work* — which fits the emulated VI timing being wall-clock-paced: a slower host changes when prompts appear relative to frames, the auto-accept path takes over, and the divergence amplifies. **The gate is not affected**: `gate_cd` ran inside this window and still produced handover 1 680 with both references byte-identical, so the picture contract is robust to it even when the timing is not.
+
+**The rule this leaves.** Absolute frame times are only comparable within a boot that shows ~13 ms CPU at frame 300 and ~145 ns/block in the field. Outside that band, quote pairs only (which is what §2 does), and treat the numbers as a property of the host's state, not of the code. The cause is still unknown; the next session should re-baseline with one 900-frame control before trusting anything, and if the band is not recovered, investigate the VI pacing path (`vblank`/`retrace` scheduling in `host_runner.c`) rather than the renderer.
