@@ -1457,10 +1457,9 @@ lbl_fn_8061B860_00001340:
     blr
 }
 
-asm void fn_8061B930(void)
+void fn_8061B930(void)
 {
-    nofralloc
-    b fn_8061CE50
+    fn_8061CE50();
 }
 
 asm void fn_8061B940(void)
@@ -1635,10 +1634,9 @@ lbl_fn_8061BAC0_0000157C:
     blr
 }
 
-asm void fn_8061BB70(void)
+void fn_8061BB70(void)
 {
-    nofralloc
-    b IOS_Close
+    IOS_Close();
 }
 
 asm void fn_8061BB80(void)

@@ -67,25 +67,23 @@ extern u32 lbl_80882EE8;
 extern u32 lbl_80882EEC;
 
 /* Function declarations */
-void fn_80210AC4(void);
+u32 fn_80210AC4(void);
 void event_processScriptAction(void);
 void fn_80211244(void);
 void event_findEntryById(void);
-void fn_802114D8(void);
+u32 fn_802114D8(void);
 void fn_802114E0(void);
 void fn_8021150C(void);
 void fn_8021154C(void);
 void fn_80211648(void);
 void fn_80211734(void);
-void fn_8021175C(void);
+u32 fn_8021175C(void *p);
 void fn_80211770(void);
 void fn_80211940(void);
 
-asm void fn_80210AC4(void)
+u32 fn_80210AC4(void)
 {
-    nofralloc
-    lwz r3, lbl_8087F218
-    blr
+    return lbl_8087F218;
 }
 
 asm void event_processScriptAction(void)
@@ -801,11 +799,9 @@ lbl_event_findEntryById_00000A0C:
     blr
 }
 
-asm void fn_802114D8(void)
+u32 fn_802114D8(void)
 {
-    nofralloc
-    lwz r3, lbl_8087F224
-    blr
+    return lbl_8087F224;
 }
 
 asm void fn_802114E0(void)
@@ -1007,14 +1003,9 @@ lbl_fn_80211734_00000C84:
     blr
 }
 
-asm void fn_8021175C(void)
+u32 fn_8021175C(void *p)
 {
-    nofralloc
-    lwz r3, 0x4(r3)
-    subi r0, r3, 0x65
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x4) == 0x65;
 }
 
 asm void fn_80211770(void)

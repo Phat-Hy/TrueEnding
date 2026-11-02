@@ -26,7 +26,7 @@ extern void fn_804D5F4C(void);
 extern void fn_804D634C(void);
 extern void net_voiceCodec_destroy(void);
 extern void fn_804DD15C(void);
-extern void fn_804EB1B0(void);
+extern void credits_checkRollState(void);
 extern void fn_804EF9B8(void);
 extern void fn_804EFC98(void);
 extern void fn_804EFE9C(void);
@@ -80,7 +80,7 @@ extern void fn_804F4FC8(void);
 extern void fn_804F50C8(void);
 extern void fn_804FC0D8(void);
 extern void net_isMessageStateActive(void);
-extern void fn_8050DDE0(void);
+extern void net_p2p_flushPacketQueue(void);
 extern void net_p2p_readPayload(void);
 extern void fn_8050E414(void);
 extern void fn_8050E534(void);
@@ -849,7 +849,7 @@ asm void fn_804EE044(void)
     rlwinm r0, r0, 0, 4, 2
     stw r0, 0xd0(r3)
     bl viewport_getFlag
-    bl fn_804EB1B0
+    bl credits_checkRollState
     cmpwi r3, 0x1
     bne lbl_fn_804EE044_00000998
     bl viewport_getFlag
@@ -1104,7 +1104,7 @@ lbl_fn_804EE044_00000D24:
     bl net_getPacketManager
     lwz r5, -0x664c(r30)
     mr r4, r31
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804EE044_00000D60:
     li r3, 0x0
 lbl_fn_804EE044_00000D64:

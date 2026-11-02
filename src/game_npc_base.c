@@ -92,9 +92,9 @@ extern u32 lbl_808819CC;
 void npc_updateDialogueTarget(void);
 void npc_calcTargetDistance(void);
 u32 fn_80139E90(void *p);
-void fn_80139E9C(void);
+BOOL fn_80139E9C(const void *p);
 u32 fn_80139EB0(void *p);
-void fn_80139EBC(void);
+BOOL fn_80139EBC(const void *p);
 u32 fn_80139ED0(void *p);
 u32 fn_80139EDC(void *p);
 u32 fn_80139EE8(void *p);
@@ -110,7 +110,7 @@ void fn_80139F60(void);
 void mtx_rotYRad(void);
 u32 fn_8013A144(void *p);
 u32 fn_8013A150(void *p);
-void fn_8013A158(void);
+u32 fn_8013A158(void *p);
 void fn_8013A16C(void);
 u32 fn_8013A184(void *p);
 u32 fn_8013A18C(void *p);
@@ -778,14 +778,9 @@ u32 fn_80139E90(void *p)
     return (*(u32 *)((u8 *)p + 0x12a4) >> 27) & 1;
 }
 
-asm void fn_80139E9C(void)
+BOOL fn_80139E9C(const void *p)
 {
-    nofralloc
-    lwz r3, 0x1208(r3)
-    neg r0, r3
-    or r0, r0, r3
-    srwi r3, r0, 31
-    blr
+    return *(const u32 *)((const u8 *)p + 0x1208) != 0;
 }
 
 u32 fn_80139EB0(void *p)
@@ -793,14 +788,9 @@ u32 fn_80139EB0(void *p)
     return (*(u32 *)((u8 *)p + 0x12a4) >> 3) & 1;
 }
 
-asm void fn_80139EBC(void)
+BOOL fn_80139EBC(const void *p)
 {
-    nofralloc
-    lwz r3, 0xf54(r3)
-    neg r0, r3
-    or r0, r0, r3
-    srwi r3, r0, 31
-    blr
+    return *(const u32 *)((const u8 *)p + 0xf54) != 0;
 }
 
 u32 fn_80139ED0(void *p)
@@ -1015,14 +1005,9 @@ u32 fn_8013A150(void *p)
     return *(u32 *)((u8 *)p + 0x564);
 }
 
-asm void fn_8013A158(void)
+u32 fn_8013A158(void *p)
 {
-    nofralloc
-    lwz r3, 0x48(r3)
-    subi r0, r3, 0x2
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x48) == 0x2;
 }
 
 asm void fn_8013A16C(void)

@@ -8,7 +8,7 @@ extern void mtx_getTranslation(void);
 extern void vec3_set(void);
 extern void vec3_copy(void);
 extern void vec3_assign(void);
-extern void fn_800109E0(void);
+extern void math_mtxFromEulerAngles(void);
 extern void vec3_toEulerAngles(void);
 extern void mtx_multVec(void);
 extern void vec3_addAssign(void);
@@ -38,7 +38,7 @@ extern void fn_8013C554(void);
 extern void dialog_updateScriptState(void);
 extern void fn_8017A300(void);
 extern void fn_801C3910(void);
-extern void fn_8020A81C(void);
+extern void str_findEntryByString(void);
 extern void task_findEntryById(void);
 extern void sound_initGlobalInstances(void);
 extern void res_findResourceSlot(void);
@@ -236,7 +236,7 @@ lbl_fn_803041C8_00000108:
     bl vec3_initValues
     addi r3, r1, 0x150
     addi r4, r1, 0xd4
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r31, 0x15d8
     addi r4, r1, 0x150
     bl mtx_multVec
@@ -403,7 +403,7 @@ lbl_fn_803041C8_00000438:
     bl vec3_initValues
     addi r3, r1, 0x120
     addi r4, r1, 0x98
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r31, 0x15d8
     addi r4, r1, 0x120
     bl mtx_multVec
@@ -633,7 +633,7 @@ lbl_fn_80304718_0000073C:
     lis r3, lbl_80748A14@ha
     addi r3, r3, lbl_80748A14@l
     addi r3, r3, 0x13f
-    bl fn_8020A81C
+    bl str_findEntryByString
     mr r4, r3
     mr r3, r31
     bl fn_8017A300

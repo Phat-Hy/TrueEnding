@@ -35,8 +35,8 @@ extern void fn_800EF8DC(void);
 extern void fn_800EFF68(void);
 extern void fn_800F13BC(void);
 extern void fn_800F2C9C(void);
-extern void fn_80119ECC(void);
-extern void fn_8012AFE8(void);
+extern void player_move_destroyElement(void);
+extern void enemy_nav_destroyElement(void);
 extern void fn_801823A8(void);
 extern void fn_801839FC(void);
 extern void fn_801E9398(void);
@@ -174,7 +174,7 @@ void fn_8036555C(void);
 void fn_8036562C(void);
 void fn_80365708(void);
 void world_Manager_constructor(void);
-void fn_8036635C(void);
+u32 fn_8036635C(void);
 void fn_80366364(void);
 void fn_803663A4(void);
 void world_Manager_destructor(void);
@@ -566,18 +566,18 @@ lbl_fn_80365708_000004DC:
     addis r3, r31, 0x1
     subic. r3, r3, 0x61a0
     beq lbl_fn_80365708_00000514
-    lis r4, fn_80119ECC@ha
+    lis r4, player_move_destroyElement@ha
     addi r3, r3, 0x11c4
-    addi r4, r4, fn_80119ECC@l
+    addi r4, r4, player_move_destroyElement@l
     li r5, 0x2d4
     li r6, 0x1c
     bl __destroy_new_array
 lbl_fn_80365708_00000514:
     addic. r3, r31, 0x539c
     beq lbl_fn_80365708_00000530
-    lis r4, fn_8012AFE8@ha
+    lis r4, enemy_nav_destroyElement@ha
     li r5, 0x240
-    addi r4, r4, fn_8012AFE8@l
+    addi r4, r4, enemy_nav_destroyElement@l
     li r6, 0x7
     bl __destroy_new_array
 lbl_fn_80365708_00000530:
@@ -1331,11 +1331,9 @@ lbl_world_Manager_constructor_00001010:
     blr
 }
 
-asm void fn_8036635C(void)
+u32 fn_8036635C(void)
 {
-    nofralloc
-    lwz r3, lbl_8087F8A8
-    blr
+    return lbl_8087F8A8;
 }
 
 asm void fn_80366364(void)
@@ -1462,9 +1460,9 @@ lbl_world_Manager_destructor_000011C4:
     cmpwi r25, 0x0
     beq lbl_world_Manager_destructor_000011F4
     beq lbl_world_Manager_destructor_000011F4
-    lis r4, fn_8012AFE8@ha
+    lis r4, enemy_nav_destroyElement@ha
     mr r3, r25
-    addi r4, r4, fn_8012AFE8@l
+    addi r4, r4, enemy_nav_destroyElement@l
     li r5, 0x240
     li r6, 0x7
     bl __destroy_new_array

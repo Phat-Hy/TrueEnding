@@ -20,7 +20,7 @@ extern void OSUnlockMutex(void);
 extern void fn_80619920(void);
 extern void fn_806199D0(void);
 extern void fn_80619A00(void);
-extern void fn_80619AB0(void);
+extern void mem_heap_free(void);
 extern void fn_806A475C(void);
 extern void fn_806A5CA0(void);
 extern void fn_806A5DC0(void);
@@ -45,7 +45,7 @@ extern void fn_806EA8A0(void);
 extern void fn_806EA920(void);
 extern void fn_806EAAD0(void);
 extern void fn_806EAC00(void);
-extern void fn_806EEDC0(void);
+extern void net_packet_formatHeader(void);
 extern void fn_806EF470(void);
 extern void fn_806EF5B0(void);
 extern void fn_806EF930(void);
@@ -137,7 +137,7 @@ void net_isConnectionActive(void);
 void net_checkConnectionSession(void);
 void fn_806A7150(void);
 void fn_806A7250(void);
-void fn_806A72B0(void);
+u32 fn_806A72B0(void);
 void fn_806A72C0(void);
 void fn_806A72E0(void);
 void fn_806A7370(void);
@@ -475,7 +475,7 @@ lbl_fn_806A68F0_000003D8:
     cmpwi r28, 0x0
     beq lbl_fn_806A68F0_00000408
     mr r3, r28
-    bl fn_80619AB0
+    bl mem_heap_free
 lbl_fn_806A68F0_00000408:
     lwz r4, 0xc(r29)
     cmpwi r4, 0x0
@@ -483,7 +483,7 @@ lbl_fn_806A68F0_00000408:
     lwz r3, 0x0(r29)
     cmpwi r3, 0x0
     beq lbl_fn_806A68F0_00000424
-    bl fn_80619AB0
+    bl mem_heap_free
 lbl_fn_806A68F0_00000424:
     cmpwi r29, 0x0
     beq lbl_fn_806A68F0_0000043C
@@ -509,7 +509,7 @@ lbl_fn_806A68F0_00000464:
     lwz r4, lbl_80880478
     cmpwi r3, 0x0
     beq lbl_fn_806A68F0_00000478
-    bl fn_80619AB0
+    bl mem_heap_free
 lbl_fn_806A68F0_00000478:
     li r0, 0x0
     stw r0, lbl_80880478
@@ -530,7 +530,7 @@ lbl_fn_806A68F0_000004A4:
     lwz r3, lbl_80880470
     cmpwi r3, 0x0
     beq lbl_fn_806A68F0_000004C0
-    bl fn_80619AB0
+    bl mem_heap_free
 lbl_fn_806A68F0_000004C0:
     stw r31, 0x0(r28)
 lbl_fn_806A68F0_000004C4:
@@ -1159,12 +1159,9 @@ asm void fn_806A7250(void)
     blr
 }
 
-asm void fn_806A72B0(void)
+u32 fn_806A72B0(void)
 {
-    nofralloc
-    lis r3, lbl_8085FF20@ha
-    lwz r3, lbl_8085FF20@l(r3)
-    blr
+    return *(u32 *)lbl_8085FF20;
 }
 
 asm void fn_806A72C0(void)
@@ -2420,7 +2417,7 @@ lbl_fn_806A8290_00001DFC:
     beq lbl_fn_806A8290_00001F20
     li r4, 0x0
     li r5, 0x0
-    bl fn_806EEDC0
+    bl net_packet_formatHeader
     lis r4, lbl_807BD150@ha
     mr r5, r3
     addi r4, r4, lbl_807BD150@l
@@ -2910,7 +2907,7 @@ lbl_fn_806A8290_00002534:
 lbl_fn_806A8290_00002538:
     li r4, 0x3039
     li r5, 0x0
-    bl fn_806EEDC0
+    bl net_packet_formatHeader
     lwz r6, 0x4(r31)
     mr r5, r3
     mr r4, r24
@@ -2990,7 +2987,7 @@ lbl_fn_806A8290_00002650:
 lbl_fn_806A8290_00002654:
     li r4, 0x3039
     li r5, 0x0
-    bl fn_806EEDC0
+    bl net_packet_formatHeader
     lwz r6, 0x4(r31)
     mr r5, r3
     mr r4, r25

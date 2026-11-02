@@ -34,8 +34,8 @@ extern void battle_activateExpReward(void);
 extern void actor_getMovementFlags(void);
 extern void fn_801F0364(void);
 extern void fn_801F03AC(void);
-extern void fn_801F04FC(void);
-extern void fn_801F0544(void);
+extern void curve_setKeyframeValue(void);
+extern void math_evaluateCurve1D(void);
 extern void fn_801FE89C(void);
 extern void fn_801FE91C(void);
 extern void fn_801FEA1C(void);
@@ -1009,10 +1009,9 @@ lbl_fn_801EBD80_00000C90:
     blr
 }
 
-asm void fn_801EBE34(void)
+void fn_801EBE34(void)
 {
-    nofralloc
-    b bloom_processPasses
+    bloom_processPasses();
 }
 
 asm void fn_801EBE38(void)
@@ -1418,34 +1417,34 @@ lbl_fn_801EC158_00001228:
     lfs f1, lbl_80882BE8
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BE8
     addi r3, r30, 0x28
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BEC
     addi r3, r30, 0x30
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BEC
     addi r3, r30, 0x38
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BE0
     addi r3, r30, 0x40
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     mr r28, r30
     addi r27, r30, 0x20
     li r29, 0x0
 lbl_fn_801EC158_000012D4:
     mr r3, r27
     li r4, 0x0
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     addi r29, r29, 0x1
     stfs f1, 0x48(r28)
     cmpwi r29, 0x5
@@ -1466,29 +1465,29 @@ lbl_fn_801EC158_000012D4:
     lfs f1, lbl_80882BF0
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0x68
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0x70
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0x78
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     mr r28, r30
     addi r27, r30, 0x60
     li r29, 0x0
 lbl_fn_801EC158_0000137C:
     mr r3, r27
     li r4, 0x0
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     addi r29, r29, 0x1
     stfs f1, 0x80(r28)
     cmpwi r29, 0x4
@@ -1509,10 +1508,10 @@ lbl_fn_801EC158_0000137C:
     lfs f1, lbl_80882BE0
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     addi r3, r30, 0x94
     li r4, 0x0
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     stfs f1, 0x9c(r30)
     mr r5, r31
     addi r3, r1, 0x8
@@ -1543,29 +1542,29 @@ lbl_fn_801EC158_0000137C:
     lfs f1, lbl_80882BF0
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0xc4
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0xcc
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     lfs f1, lbl_80882BF0
     addi r3, r30, 0xd4
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     mr r27, r30
     addi r28, r30, 0xbc
     li r29, 0x0
 lbl_fn_801EC158_000014AC:
     mr r3, r28
     li r4, 0x0
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     addi r29, r29, 0x1
     stfs f1, 0xdc(r27)
     cmpwi r29, 0x4
@@ -1586,10 +1585,10 @@ lbl_fn_801EC158_000014AC:
     lfs f1, lbl_80882BF4
     li r4, 0x0
     li r5, 0x1
-    bl fn_801F04FC
+    bl curve_setKeyframeValue
     addi r3, r30, 0xf0
     li r4, 0x0
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     stfs f1, 0xf8(r30)
     addi r11, r1, 0x40
     mr r3, r30

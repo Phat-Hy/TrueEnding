@@ -20,7 +20,7 @@ extern void net_getPacketManager(void);
 extern void net_voiceCodec_destroy(void);
 extern void fn_804FC7E4(void);
 extern void fn_8050BA6C(void);
-extern void fn_8050DDE0(void);
+extern void net_p2p_flushPacketQueue(void);
 extern void net_p2p_readPayload(void);
 extern void PSVECSquareMag(void);
 extern void printf(void);
@@ -53,7 +53,7 @@ extern u32 lbl_80887618;
 
 /* Function declarations */
 void fn_804E9C68(void);
-void fn_804EA524(void);
+u32 fn_804EA524(void *p);
 void fn_804EA538(void);
 void fn_804EA5E0(void);
 void fn_804EA60C(void);
@@ -68,7 +68,7 @@ void fn_804EAA88(void);
 void fn_804EAEE4(void);
 void fn_804EAFD4(void);
 void fn_804EB014(void);
-void fn_804EB1B0(void);
+void credits_checkRollState(void);
 void fn_804EB270(void);
 void fn_804EB2DC(void);
 void fn_804EB3D0(void);
@@ -691,14 +691,9 @@ lbl_fn_804E9C68_0000089C:
     blr
 }
 
-asm void fn_804EA524(void)
+u32 fn_804EA524(void *p)
 {
-    nofralloc
-    lwz r3, 0x4fc(r3)
-    subi r0, r3, 0x1e
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x4fc) == 0x1e;
 }
 
 asm void fn_804EA538(void)
@@ -987,7 +982,7 @@ asm void fn_804EA8BC(void)
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
     lwz r4, lbl_8087F628
     addis r3, r4, 0x1
     lbz r0, -0x3deb(r3)
@@ -1645,7 +1640,7 @@ lbl_fn_804EB014_00001530:
     blr
 }
 
-asm void fn_804EB1B0(void)
+asm void credits_checkRollState(void)
 {
     nofralloc
     stwu r1, -0x10(r1)
@@ -1656,44 +1651,44 @@ asm void fn_804EB1B0(void)
     addis r3, r4, 0x1
     lbz r0, -0x3deb(r3)
     cmpwi r0, 0x0
-    bne lbl_fn_804EB1B0_0000158C
+    bne lbl_credits_checkRollState_0000158C
     lwz r0, 0x1f8(r4)
     extrwi. r0, r0, 1, 12
-    beq lbl_fn_804EB1B0_00001580
+    beq lbl_credits_checkRollState_00001580
     li r31, 0x0
-    b lbl_fn_804EB1B0_000015A8
-lbl_fn_804EB1B0_00001580:
+    b lbl_credits_checkRollState_000015A8
+lbl_credits_checkRollState_00001580:
     bl net_getMyAid
     clrlwi r31, r3, 24
-    b lbl_fn_804EB1B0_000015A8
-lbl_fn_804EB1B0_0000158C:
+    b lbl_credits_checkRollState_000015A8
+lbl_credits_checkRollState_0000158C:
     lwz r0, 0x1f8(r4)
     extrwi. r0, r0, 1, 12
-    beq lbl_fn_804EB1B0_000015A0
+    beq lbl_credits_checkRollState_000015A0
     li r3, 0x0
-    b lbl_fn_804EB1B0_000015A4
-lbl_fn_804EB1B0_000015A0:
+    b lbl_credits_checkRollState_000015A4
+lbl_credits_checkRollState_000015A0:
     bl net_getSocket
-lbl_fn_804EB1B0_000015A4:
+lbl_credits_checkRollState_000015A4:
     clrlwi r31, r3, 24
-lbl_fn_804EB1B0_000015A8:
+lbl_credits_checkRollState_000015A8:
     lwz r4, lbl_8087F628
     addis r3, r4, 0x1
     lbz r0, -0x3deb(r3)
     cmpwi r0, 0x0
-    bne lbl_fn_804EB1B0_000015DC
+    bne lbl_credits_checkRollState_000015DC
     lwz r0, 0x1f8(r4)
     extrwi. r0, r0, 1, 12
-    beq lbl_fn_804EB1B0_000015D0
+    beq lbl_credits_checkRollState_000015D0
     li r0, 0x0
-    b lbl_fn_804EB1B0_000015E0
-lbl_fn_804EB1B0_000015D0:
+    b lbl_credits_checkRollState_000015E0
+lbl_credits_checkRollState_000015D0:
     bl net_isSessionConnected
     clrlwi r0, r3, 24
-    b lbl_fn_804EB1B0_000015E0
-lbl_fn_804EB1B0_000015DC:
+    b lbl_credits_checkRollState_000015E0
+lbl_credits_checkRollState_000015DC:
     li r0, 0x0
-lbl_fn_804EB1B0_000015E0:
+lbl_credits_checkRollState_000015E0:
     clrlwi r3, r31, 24
     clrlwi r0, r0, 24
     subf r0, r3, r0

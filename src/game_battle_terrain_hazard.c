@@ -16,7 +16,7 @@ extern void talk_copySpeakerName(void);
 extern void mem_alloc(void);
 extern void route_findNextWaypoint(void);
 extern void route_interpolatePath(void);
-extern void fn_80087858(void);
+extern void route_allocWaypoint(void);
 extern void route_createSegment(void);
 extern void route_createWaypoint(void);
 extern void zone_testPointInBounds(void);
@@ -113,7 +113,7 @@ void fn_80417F1C(void);
 void fn_80417F40(void);
 void fn_80417FF8(void);
 void fn_804180B0(void);
-void fn_804180BC(void);
+void *fn_804180BC(void *p, u32 idx);
 void fn_804180CC(void);
 void fn_8041814C(void);
 void fn_8041816C(void);
@@ -325,13 +325,9 @@ asm void fn_804180B0(void)
     blr
 }
 
-asm void fn_804180BC(void)
+void *fn_804180BC(void *p, u32 idx)
 {
-    nofralloc
-    slwi r0, r4, 2
-    add r3, r3, r0
-    addi r3, r3, 0x4
-    blr
+    return (u8 *)p + 0x4 + (idx << 2);
 }
 
 asm void fn_804180CC(void)
@@ -1319,7 +1315,7 @@ lbl_fn_80418C4C_00000F48:
     addi r4, r31, 0x5f
     li r6, 0x0
     li r7, 0x0
-    bl fn_80087858
+    bl route_allocWaypoint
     addi r21, r21, 0x1
     addi r26, r26, 0xc
     cmpwi r21, 0x2

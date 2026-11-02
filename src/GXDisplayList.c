@@ -17,7 +17,7 @@ extern void fn_805E96D0(void);
 extern void OSLockMutex(void);
 extern void OSUnlockMutex(void);
 extern void fn_80619A00(void);
-extern void fn_80619AB0(void);
+extern void mem_heap_free(void);
 
 /* External data declarations */
 
@@ -34,7 +34,7 @@ void fn_8061A010(void);
 void fn_8061A0D0(void);
 void fn_8061A0E0(void);
 void fn_8061A0F0(void);
-void fn_8061A100(void);
+void gx_displayList_invokeVtableMethod(void);
 void fn_8061A110(void);
 void fn_8061A130(void);
 void fn_8061A150(void);
@@ -114,7 +114,7 @@ asm void fn_8061A0E0(void)
 {
     nofralloc
     lwz r3, 0x4(r3)
-    b fn_80619AB0
+    b mem_heap_free
 }
 
 asm void fn_8061A0F0(void)
@@ -126,7 +126,7 @@ asm void fn_8061A0F0(void)
     bctr
 }
 
-asm void fn_8061A100(void)
+asm void gx_displayList_invokeVtableMethod(void)
 {
     nofralloc
     lwz r5, 0x0(r3)

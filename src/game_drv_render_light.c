@@ -41,7 +41,7 @@ extern void fn_805D8E70(void);
 extern void fn_805D8EC0(void);
 extern void fn_805D9010(void);
 extern void fn_805D91B0(void);
-extern void fn_805D9530(void);
+extern void gx_transform_setViewportSize(void);
 extern void fn_805D9540(void);
 extern void fn_805D9C70(void);
 extern void fn_805D9CC0(void);
@@ -62,7 +62,7 @@ extern void PSMTXScale(void);
 extern void GXLoadPosMtxImm(void);
 extern void GXSetCurrentMtx(void);
 extern void fn_8061A0F0(void);
-extern void fn_8061A100(void);
+extern void gx_displayList_invokeVtableMethod(void);
 extern void __construct_new_array(void);
 extern void __destroy_new_array(void);
 
@@ -1239,7 +1239,7 @@ asm void fn_805D3DD0(void)
     lis r3, lbl_807CA1F8@ha
     lwz r4, 0x28(r30)
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     li r0, 0x0
     stw r0, 0x28(r30)
 lbl_fn_805D3DD0_00000EE8:
@@ -1767,7 +1767,7 @@ asm void fn_805D4520(void)
     lis r3, lbl_807CA1F8@ha
     lwz r4, 0xe0(r30)
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     lbz r0, 0xfd(r30)
     rlwinm r0, r0, 0, 25, 23
     stb r0, 0xfd(r30)
@@ -1818,7 +1818,7 @@ lbl_fn_805D4520_000016A8:
     lis r3, lbl_807CA1F8@ha
     lwz r4, 0x28(r30)
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     li r0, 0x0
     stw r0, 0x28(r30)
 lbl_fn_805D4520_000016EC:
@@ -2109,7 +2109,7 @@ lbl_fn_805D4750_00001AB0:
     stfs f1, 0x6c(r1)
     stfs f1, 0x70(r1)
     stfs f1, 0x74(r1)
-    bl fn_805D9530
+    bl gx_transform_setViewportSize
     lfs f1, 0x4c(r30)
     addi r3, r1, 0x68
     lhz r6, 0xfa(r30)
@@ -2266,7 +2266,7 @@ lbl_fn_805D4750_00001D08:
     fsubs f29, f1, f0
     lfs f1, 0x68(r1)
     lfs f2, 0x6c(r1)
-    bl fn_805D9530
+    bl gx_transform_setViewportSize
     lhz r15, 0xfa(r30)
     cmpwi r15, 0x0
     ble lbl_fn_805D4750_00001EC0
@@ -2334,7 +2334,7 @@ lbl_fn_805D4750_00001D40:
     stw r5, 0xcc(r1)
     stw r4, 0xd0(r1)
     stw r0, 0xd4(r1)
-    bl fn_805D9530
+    bl gx_transform_setViewportSize
     fmr f1, f30
     mr r5, r14
     mr r6, r15

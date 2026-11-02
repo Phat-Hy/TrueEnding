@@ -105,12 +105,12 @@ void fn_8011FFF8(void);
 void fn_8012044C(void);
 void fn_801204A8(void);
 void fn_801206E8(void);
-void fn_801206EC(void);
+void fn_801206EC(void *p);
 void fn_80120700(void);
-void fn_801207BC(void);
+void *fn_801207BC(const void *p, u32 idx);
 u32 fn_801207CC(void *p);
 void fn_801207D4(void);
-void fn_80120C20(void);
+u32 fn_80120C20(void *p);
 void fn_80120C30(void);
 
 asm void fn_8011F77C(void)
@@ -773,10 +773,9 @@ lbl_fn_8011FE64_00000724:
     blr
 }
 
-asm void fn_8011FEBC(void)
+void fn_8011FEBC(void)
 {
-    nofralloc
-    b bloom_processPasses
+    bloom_processPasses();
 }
 
 asm void fn_8011FEC0(void)
@@ -807,10 +806,9 @@ lbl_fn_8011FEC0_00000780:
     blr
 }
 
-asm void fn_8011FF18(void)
+void fn_8011FF18(void)
 {
-    nofralloc
-    b bloom_processPasses
+    bloom_processPasses();
 }
 
 asm void fn_8011FF1C(void)
@@ -841,10 +839,9 @@ lbl_fn_8011FF1C_000007DC:
     blr
 }
 
-asm void fn_8011FF74(void)
+void fn_8011FF74(void)
 {
-    nofralloc
-    b bloom_processPasses
+    bloom_processPasses();
 }
 
 asm void fn_8011FF78(void)
@@ -1378,14 +1375,11 @@ lbl_fn_801204A8_00000F44:
 void fn_801206E8(void) {
 }
 
-asm void fn_801206EC(void)
+void fn_801206EC(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_80120700(void)
@@ -1445,13 +1439,9 @@ lbl_fn_80120700_0000101C:
     blr
 }
 
-asm void fn_801207BC(void)
+void *fn_801207BC(const void *p, u32 idx)
 {
-    nofralloc
-    mulli r0, r4, 0x34
-    lwz r3, 0x8(r3)
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)((const u8 *)p + 0x8) + idx * 0x34;
 }
 
 u32 fn_801207CC(void *p)
@@ -1759,13 +1749,9 @@ lbl_fn_801207D4_00001484:
     blr
 }
 
-asm void fn_80120C20(void)
+u32 fn_80120C20(void *p)
 {
-    nofralloc
-    lwz r0, 0x4(r3)
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x4) == 0;
 }
 
 asm void fn_80120C30(void)

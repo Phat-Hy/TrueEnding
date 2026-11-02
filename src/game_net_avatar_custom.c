@@ -40,7 +40,7 @@ extern void profile_getMetricValue(void);
 extern void perf_initNode(void);
 extern void perf_getMetricValue(void);
 extern void mem_findBlockById(void);
-extern void fn_8020A81C(void);
+extern void str_findEntryByString(void);
 extern void task_getWorkerByIndex(void);
 extern void fn_8021AF50(void);
 extern void fn_80372574(void);
@@ -119,7 +119,7 @@ u32 fn_80526C18(void);
 void fn_80526C20(void);
 void fn_80526CC0(void);
 void fn_80526D98(void);
-void fn_80527404(void);
+void *fn_80527404(void *p, u32 idx);
 void fn_80527414(void);
 void fn_805275EC(void);
 void fn_8052770C(void);
@@ -1388,13 +1388,9 @@ lbl_fn_80526D98_00001170:
     blr
 }
 
-asm void fn_80527404(void)
+void *fn_80527404(void *p, u32 idx)
 {
-    nofralloc
-    mulli r0, r4, 0xac
-    add r3, r3, r0
-    addi r3, r3, 0x4
-    blr
+    return (u8 *)p + 0x4 + idx * 0xac;
 }
 
 asm void fn_80527414(void)
@@ -1848,7 +1844,7 @@ lbl_fn_8052793C_000017C4:
     lwz r4, 0x4(r23)
     bl fn_801D80A0
     lwz r3, 0x14(r19)
-    bl fn_8020A81C
+    bl str_findEntryByString
     mr r4, r3
     mr r3, r22
     bl fn_803DD160

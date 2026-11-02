@@ -85,9 +85,9 @@ extern u32 lbl_80881A60;
 
 /* Function declarations */
 void fn_801404E0(void);
-void quest_getGlobalManager(void);
-void quest_resetActiveObjectiveSlots(void);
-void fn_80140518(void);
+u32 quest_getGlobalManager(void);
+void quest_resetActiveObjectiveSlots(void *p);
+u32 fn_80140518(void *p);
 void quest_initMarkerCoords(void);
 void fn_80140588(void);
 void fn_80141674(void);
@@ -103,32 +103,22 @@ asm void fn_801404E0(void)
     blr
 }
 
-asm void quest_getGlobalManager(void)
+u32 quest_getGlobalManager(void)
 {
-    nofralloc
-    lwz r3, lbl_8087EE98
-    blr
+    return lbl_8087EE98;
 }
 
-asm void quest_resetActiveObjectiveSlots(void)
+void quest_resetActiveObjectiveSlots(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x34(r3)
-    stw r0, 0x38(r3)
-    stw r0, 0x3c(r3)
-    stw r0, 0x40(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x34) = 0;
+    *(u32 *)((u8 *)p + 0x38) = 0;
+    *(u32 *)((u8 *)p + 0x3c) = 0;
+    *(u32 *)((u8 *)p + 0x40) = 0;
 }
 
-asm void fn_80140518(void)
+u32 fn_80140518(void *p)
 {
-    nofralloc
-    lwz r3, 0x48(r3)
-    subi r0, r3, 0x3
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x48) == 0x3;
 }
 
 asm void quest_initMarkerCoords(void)

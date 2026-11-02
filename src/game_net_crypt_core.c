@@ -18,7 +18,7 @@ extern void str_findChar(void);
 extern void wcs_vformat(void);
 extern void actor_spawnActorWithId(void);
 extern void magic_dispatchActionCommand(void);
-extern void fn_801F0544(void);
+extern void math_evaluateCurve1D(void);
 extern void save_parseSlotHeader(void);
 extern void save_formatSlotMetadata(void);
 extern void save_findSlotTask(void);
@@ -33,7 +33,7 @@ extern void fn_804AC79C(void);
 extern void fn_804AC7EC(void);
 extern void fn_804AC96C(void);
 extern void fn_804ACAF8(void);
-extern void fn_804ACD10(void);
+extern void net_coop_updateScoreRecord(void);
 extern void fn_804ACDBC(void);
 extern void fn_804AD000(void);
 extern void net_queue_transitionState(void);
@@ -822,7 +822,7 @@ lbl_fn_804B1528_00000A58:
     bl fn_801FEC08
     li r4, 0x0
     addi r3, r3, 0x4
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     lwz r4, 0x64(r31)
     fadds f31, f31, f1
     addi r3, r30, 0x413
@@ -2005,7 +2005,7 @@ lbl_fn_804B2934_00001B50:
     li r5, 0x0
     bl fn_804AD000
     lwz r3, lbl_8087F588
-    bl fn_804ACD10
+    bl net_coop_updateScoreRecord
     li r0, 0x2
     stw r0, 0x154(r31)
     b lbl_fn_804B2934_00001CAC

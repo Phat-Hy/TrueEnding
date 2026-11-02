@@ -33,8 +33,8 @@ extern void wcs_vformat(void);
 extern void actor_findSpawnTemplate(void);
 extern void actor_spawnActorWithId(void);
 extern void fn_80117914(void);
-extern void fn_80119ECC(void);
-extern void fn_8012AFE8(void);
+extern void player_move_destroyElement(void);
+extern void enemy_nav_destroyElement(void);
 extern void boss_testAiFlag(void);
 extern void fn_801D082C(void);
 extern void save_validateHeader(void);
@@ -150,7 +150,7 @@ extern u32 lbl_80887AA4;
 extern u32 lbl_80887AA8;
 
 /* Function declarations */
-void fn_805282AC(void);
+void *fn_805282AC(void *p, u32 idx);
 void fn_805282BC(void);
 void fn_805282D0(void);
 void fn_80528314(void);
@@ -169,7 +169,7 @@ void fn_8052911C(void);
 void fn_80529180(void);
 void fn_80529374(void);
 void fn_805293CC(void);
-void fn_805294E8(void);
+BOOL fn_805294E8(const void *p);
 void fn_805294FC(void);
 void fn_80529528(void);
 void fn_80529B48(void);
@@ -177,13 +177,9 @@ void fn_80529B4C(void);
 void fn_80529C14(void);
 void fn_80529C74(void);
 
-asm void fn_805282AC(void)
+void *fn_805282AC(void *p, u32 idx)
 {
-    nofralloc
-    mulli r0, r4, 0x43c
-    add r3, r3, r0
-    addi r3, r3, 0x64ec
-    blr
+    return (u8 *)p + 0x64ec + idx * 0x43c;
 }
 
 asm void fn_805282BC(void)
@@ -1504,14 +1500,9 @@ lbl_fn_805293CC_000011C8:
     blr
 }
 
-asm void fn_805294E8(void)
+BOOL fn_805294E8(const void *p)
 {
-    nofralloc
-    lwz r3, 0x7c(r3)
-    neg r0, r3
-    or r0, r0, r3
-    srwi r3, r0, 31
-    blr
+    return *(const u32 *)((const u8 *)p + 0x7c) != 0;
 }
 
 asm void fn_805294FC(void)
@@ -2225,18 +2216,18 @@ lbl_fn_80529C74_00001C44:
     addis r3, r29, 0x1
     subic. r0, r3, 0x61a0
     beq lbl_fn_80529C74_00001C94
-    lis r4, fn_80119ECC@ha
+    lis r4, player_move_destroyElement@ha
     subi r3, r3, 0x4fdc
-    addi r4, r4, fn_80119ECC@l
+    addi r4, r4, player_move_destroyElement@l
     li r5, 0x2d4
     li r6, 0x1c
     bl __destroy_new_array
 lbl_fn_80529C74_00001C94:
     addic. r3, r29, 0x539c
     beq lbl_fn_80529C74_00001CB0
-    lis r4, fn_8012AFE8@ha
+    lis r4, enemy_nav_destroyElement@ha
     li r5, 0x240
-    addi r4, r4, fn_8012AFE8@l
+    addi r4, r4, enemy_nav_destroyElement@l
     li r6, 0x7
     bl __destroy_new_array
 lbl_fn_80529C74_00001CB0:

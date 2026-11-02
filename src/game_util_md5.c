@@ -49,7 +49,7 @@ extern void fn_80718770(void);
 extern void fn_80718ED0(void);
 extern void fn_80718F50(void);
 extern void net_packetDebugLog(void);
-extern void fn_80724E90(void);
+extern void net_logWarning(void);
 extern void net_listClearAll(void);
 extern void fn_80726310(void);
 extern void fn_807263E0(void);
@@ -122,7 +122,7 @@ u32 fn_8059E1C0(void);
 void fn_8059E1C8(void);
 void fn_8059E220(void);
 void fn_8059E244(void);
-void fn_8059E284(void);
+u32 fn_8059E284(const void *p);
 void fn_8059E298(void);
 void fn_8059E2F0(void);
 void fn_8059E308(void);
@@ -261,7 +261,7 @@ lbl_fn_8059DB5C_0000011C:
     li r4, 0xae
     addi r5, r3, 0xc0
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059DB5C_000001B0
 lbl_fn_8059DB5C_00000154:
@@ -354,7 +354,7 @@ lbl_fn_8059DC68_00000260:
     addi r3, r3, lbl_807623A4@l
     addi r5, r3, 0x101
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059DC68_000002A4
 lbl_fn_8059DC68_00000288:
@@ -407,7 +407,7 @@ lbl_fn_8059DD4C_00000308:
     addi r3, r3, lbl_807623A4@l
     addi r5, r3, 0x134
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
 lbl_fn_8059DD4C_00000334:
     li r3, 0x0
     b lbl_fn_8059DD4C_000003B8
@@ -438,7 +438,7 @@ lbl_fn_8059DD4C_0000037C:
     addi r3, r3, lbl_807623A4@l
     addi r5, r3, 0x16b
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059DD4C_000003B8
 lbl_fn_8059DD4C_000003A4:
@@ -491,7 +491,7 @@ lbl_fn_8059DE68_00000424:
     addi r3, r3, lbl_807623A4@l
     addi r5, r3, 0x19a
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
 lbl_fn_8059DE68_00000450:
     li r3, 0x0
     b lbl_fn_8059DE68_000004A8
@@ -508,7 +508,7 @@ lbl_fn_8059DE68_00000458:
     addi r3, r3, lbl_807623A4@l
     addi r5, r3, 0x1d9
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059DE68_000004A8
 lbl_fn_8059DE68_00000494:
@@ -824,14 +824,9 @@ lbl_fn_8059E244_000007DC:
     blr
 }
 
-asm void fn_8059E284(void)
+u32 fn_8059E284(const void *p)
 {
-    nofralloc
-    lwz r3, 0x4(r3)
-    neg r0, r3
-    or r0, r0, r3
-    srwi r3, r0, 31
-    blr
+    return *(const u32 *)((const u8 *)p + 0x4) != 0;
 }
 
 asm void fn_8059E298(void)
@@ -1094,7 +1089,7 @@ lbl_fn_8059E3B8_00000A00:
     addi r5, r3, 0x4d
     li r4, 0x16e
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059E3B8_00000C9C
 lbl_fn_8059E3B8_00000A4C:
@@ -1141,7 +1136,7 @@ lbl_fn_8059E3B8_00000AAC:
     addi r5, r3, 0x4d
     li r4, 0x16e
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059E3B8_00000C9C
 lbl_fn_8059E3B8_00000AF8:
@@ -1224,7 +1219,7 @@ lbl_fn_8059E3B8_00000BDC:
     addi r5, r3, 0x4d
     li r4, 0x16e
     crclr 6
-    bl fn_80724E90
+    bl net_logWarning
     li r3, 0x0
     b lbl_fn_8059E3B8_00000C9C
 lbl_fn_8059E3B8_00000C28:

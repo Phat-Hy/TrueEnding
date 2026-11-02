@@ -13,7 +13,7 @@ extern void dtor_80013D60(void);
 extern void dtor_80084684(void);
 extern void vec3_set(void);
 extern void vec3_copy(void);
-extern void fn_800109E0(void);
+extern void math_mtxFromEulerAngles(void);
 extern void vec3_add(void);
 extern void str_initFromCStr(void);
 extern void menu_initWindowBuffer(void);
@@ -100,20 +100,20 @@ void fn_80498F0C(void *p, u32 val);
 void fn_80498F14(void);
 void fn_80498F4C(void);
 void fn_80498F50(void);
-void fn_80498F64(void);
+void fn_80498F64(void *p);
 void fn_80498F78(void);
-void fn_80498FF4(void);
+void fn_80498FF4(void *p);
 void fn_80499008(void);
 void fn_80499080(void);
 void fn_80499388(void *p, u32 val);
 void fn_80499390(void);
-void fn_80499684(void);
+u32 fn_80499684(void *p);
 u32 fn_80499694(void *p);
 void fn_8049969C(void);
-void fn_80499724(void);
+void *fn_80499724(const void *p, u32 idx);
 void fn_80499734(void);
 void fn_804997E4(void);
-void fn_8049981C(void);
+void *fn_8049981C(const void *p, u32 idx);
 void fn_8049982C(void);
 void fn_8049994C(void);
 void fn_80499B9C(void);
@@ -623,7 +623,7 @@ lbl_fn_804985E4_00000740:
     bl fn_80498EF8
     addi r3, r1, 0xe8
     addi r4, r1, 0x78
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r1, 0x118
     addi r4, r1, 0xe8
     bl fn_801495E8
@@ -980,14 +980,11 @@ asm void fn_80498F50(void)
     blr
 }
 
-asm void fn_80498F64(void)
+void fn_80498F64(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_80498F78(void)
@@ -1028,14 +1025,11 @@ lbl_fn_80498F78_00000C84:
     blr
 }
 
-asm void fn_80498FF4(void)
+void fn_80498FF4(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_80499008(void)
@@ -1495,13 +1489,9 @@ lbl_fn_80499390_00001310:
     blr
 }
 
-asm void fn_80499684(void)
+u32 fn_80499684(void *p)
 {
-    nofralloc
-    lwz r0, 0x4(r3)
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x4) == 0;
 }
 
 u32 fn_80499694(void *p)
@@ -1551,13 +1541,9 @@ lbl_fn_8049969C_000013B4:
     blr
 }
 
-asm void fn_80499724(void)
+void *fn_80499724(const void *p, u32 idx)
 {
-    nofralloc
-    lwz r3, 0x0(r3)
-    slwi r0, r4, 3
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)p + (idx << 3);
 }
 
 asm void fn_80499734(void)
@@ -1631,13 +1617,9 @@ asm void fn_804997E4(void)
     blr
 }
 
-asm void fn_8049981C(void)
+void *fn_8049981C(const void *p, u32 idx)
 {
-    nofralloc
-    lwz r3, 0x0(r3)
-    slwi r0, r4, 2
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)p + (idx << 2);
 }
 
 asm void fn_8049982C(void)

@@ -50,12 +50,12 @@ extern void fn_806CD4E0(void);
 extern void fn_806CE0F0(void);
 extern void fn_806CE1E0(void);
 extern void fn_806CE660(void);
-extern void fn_806D7F20(void);
+extern void net_socket_getLastError(void);
 extern void fn_806EABE0(void);
 extern void net_bindSessionCallback(void);
 extern void fn_806EAD00(void);
 extern void fn_806EAD30(void);
-extern void fn_806EEDC0(void);
+extern void net_packet_formatHeader(void);
 extern void fn_806EF8B0(void);
 extern void fn_806F1DF0(void);
 extern void strchr(void);
@@ -419,7 +419,7 @@ lbl_fn_806B1CF0_00000468:
     add r23, r0, r24
     lwz r3, 0x3c4(r23)
     lhz r4, 0x3cc(r23)
-    bl fn_806EEDC0
+    bl net_packet_formatHeader
     lbz r6, 0x3d6(r23)
     mr r8, r3
     lwz r7, 0x3c0(r23)
@@ -992,10 +992,9 @@ lbl_fn_806B2470_00000BD0:
     blr
 }
 
-asm void fn_806B25F0(void)
+void fn_806B25F0(void)
 {
-    nofralloc
-    b fn_806CE0F0
+    fn_806CE0F0();
 }
 
 asm void fn_806B2600(void)
@@ -1531,7 +1530,7 @@ lbl_fn_806B2600_0000134C:
     add r17, r0, r16
     lwz r3, 0x3c4(r17)
     lhz r4, 0x3cc(r17)
-    bl fn_806EEDC0
+    bl net_packet_formatHeader
     lbz r6, 0x3d6(r17)
     mr r8, r3
     lwz r7, 0x3c0(r17)
@@ -1739,7 +1738,7 @@ asm void fn_806B3030(void)
     mflr r0
     stw r0, 0x14(r1)
     bl fn_806EAD00
-    bl fn_806D7F20
+    bl net_socket_getLastError
     lis r4, lbl_8085FF9C@ha
     mr r5, r3
     stw r3, lbl_8085FF9C@l(r4)

@@ -5,7 +5,7 @@
 extern void _restgpr_27(void);
 extern void _savegpr_27(void);
 extern void dtor_80084684(void);
-extern void fn_8005E3E4(void);
+extern void curve_appendKeyframe(void);
 extern void fn_8006144C(void);
 extern void str_assignBuffer(void);
 extern void mem_realloc(void);
@@ -57,8 +57,8 @@ void fn_801EFB90(void);
 void player_syncPositionAndMotion(void);
 void fn_801F0364(void);
 void fn_801F03AC(void);
-void fn_801F04FC(void);
-void fn_801F0544(void);
+void curve_setKeyframeValue(void);
+void math_evaluateCurve1D(void);
 void fn_801F0670(void);
 void fn_801F0758(void);
 void fn_801F0AC0(void);
@@ -457,7 +457,7 @@ lbl_fn_801EF894_00000554:
     li r4, 0x0
     add r31, r0, r30
     addi r3, r31, 0x4
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     stfs f1, 0xc(r31)
     addi r30, r30, 0x10
     addi r29, r29, 0x1
@@ -955,7 +955,7 @@ lbl_player_syncPositionAndMotion_00000B5C:
     lfs f5, 0x5c(r1)
     li r7, 0x1
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lhz r0, 0xe(r31)
     cmplwi r0, 0x1
     bne lbl_player_syncPositionAndMotion_00000C1C
@@ -979,7 +979,7 @@ lbl_player_syncPositionAndMotion_00000B5C:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     b lbl_player_syncPositionAndMotion_00000FE0
 lbl_player_syncPositionAndMotion_00000C1C:
     cmplwi r0, 0x2
@@ -1002,7 +1002,7 @@ lbl_player_syncPositionAndMotion_00000C1C:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1021,7 +1021,7 @@ lbl_player_syncPositionAndMotion_00000C1C:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1040,7 +1040,7 @@ lbl_player_syncPositionAndMotion_00000C1C:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1059,7 +1059,7 @@ lbl_player_syncPositionAndMotion_00000C1C:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     b lbl_player_syncPositionAndMotion_00000FE0
 lbl_player_syncPositionAndMotion_00000D58:
     cmplwi r0, 0x3
@@ -1082,7 +1082,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1101,7 +1101,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1120,7 +1120,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1139,7 +1139,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1160,7 +1160,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1181,7 +1181,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1202,7 +1202,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
     lfs f8, lbl_80882C1C
     mr r4, r27
     stfs f8, 0x8(r1)
@@ -1223,7 +1223,7 @@ lbl_player_syncPositionAndMotion_00000D58:
     lfs f4, 0x58(r1)
     lfs f5, 0x5c(r1)
     lwz r6, 0x14(r1)
-    bl fn_8005E3E4
+    bl curve_appendKeyframe
 lbl_player_syncPositionAndMotion_00000FE0:
     addi r11, r1, 0x80
     bl _restgpr_27
@@ -1357,7 +1357,7 @@ lbl_fn_801F03AC_00001188:
     blr
 }
 
-asm void fn_801F04FC(void)
+asm void curve_setKeyframeValue(void)
 {
     nofralloc
     lwz r0, 0x4(r3)
@@ -1366,85 +1366,85 @@ asm void fn_801F04FC(void)
     mtctr r0
     cmpwi r0, 0x0
     blelr
-lbl_fn_801F04FC_000011A8:
+lbl_curve_setKeyframeValue_000011A8:
     lwz r6, 0x0(r3)
     lwzx r0, r6, r5
     cmpw r4, r0
-    bne lbl_fn_801F04FC_000011C8
+    bne lbl_curve_setKeyframeValue_000011C8
     slwi r0, r7, 3
     add r3, r6, r0
     stfs f1, 0x4(r3)
     blr
-lbl_fn_801F04FC_000011C8:
+lbl_curve_setKeyframeValue_000011C8:
     addi r5, r5, 0x8
     addi r7, r7, 0x1
-    bdnz lbl_fn_801F04FC_000011A8
+    bdnz lbl_curve_setKeyframeValue_000011A8
     blr
 }
 
-asm void fn_801F0544(void)
+asm void math_evaluateCurve1D(void)
 {
     nofralloc
     stwu r1, -0x20(r1)
     lwz r5, 0x4(r3)
     cmpwi cr1, r5, 0x0
-    bne cr1, lbl_fn_801F0544_000011F0
+    bne cr1, lbl_math_evaluateCurve1D_000011F0
     lfs f1, lbl_80882C28
-    b lbl_fn_801F0544_000012FC
-lbl_fn_801F0544_000011F0:
+    b lbl_math_evaluateCurve1D_000012FC
+lbl_math_evaluateCurve1D_000011F0:
     cmpwi r5, 0x1
-    ble lbl_fn_801F0544_00001208
+    ble lbl_math_evaluateCurve1D_00001208
     lwz r6, 0x0(r3)
     lwz r0, 0x0(r6)
     cmpw r4, r0
-    bgt lbl_fn_801F0544_00001214
-lbl_fn_801F0544_00001208:
+    bgt lbl_math_evaluateCurve1D_00001214
+lbl_math_evaluateCurve1D_00001208:
     lwz r3, 0x0(r3)
     lfs f1, 0x4(r3)
-    b lbl_fn_801F0544_000012FC
-lbl_fn_801F0544_00001214:
+    b lbl_math_evaluateCurve1D_000012FC
+lbl_math_evaluateCurve1D_00001214:
     mr r8, r6
     li r7, 0x0
     li r9, 0x0
     li r3, 0x0
     mtctr r5
-    ble cr1, lbl_fn_801F0544_00001250
-lbl_fn_801F0544_0000122C:
+    ble cr1, lbl_math_evaluateCurve1D_00001250
+lbl_math_evaluateCurve1D_0000122C:
     lwzx r0, r6, r3
     mr r7, r8
     add r8, r6, r3
     cmpw r4, r0
-    bgt lbl_fn_801F0544_00001248
+    bgt lbl_math_evaluateCurve1D_00001248
     li r9, 0x1
-    b lbl_fn_801F0544_00001250
-lbl_fn_801F0544_00001248:
+    b lbl_math_evaluateCurve1D_00001250
+lbl_math_evaluateCurve1D_00001248:
     addi r3, r3, 0x8
-    bdnz lbl_fn_801F0544_0000122C
-lbl_fn_801F0544_00001250:
+    bdnz lbl_math_evaluateCurve1D_0000122C
+lbl_math_evaluateCurve1D_00001250:
     cmpwi r9, 0x0
-    bne lbl_fn_801F0544_00001260
+    bne lbl_math_evaluateCurve1D_00001260
     lfs f1, 0x4(r8)
-    b lbl_fn_801F0544_000012FC
-lbl_fn_801F0544_00001260:
+    b lbl_math_evaluateCurve1D_000012FC
+lbl_math_evaluateCurve1D_00001260:
     cmpwi r7, 0x0
     lfs f1, lbl_80882C28
-    beq lbl_fn_801F0544_0000127C
+    beq lbl_math_evaluateCurve1D_0000127C
     cmpwi r8, 0x0
-    bne lbl_fn_801F0544_0000127C
+    bne lbl_math_evaluateCurve1D_0000127C
     lfs f1, 0x4(r7)
-    b lbl_fn_801F0544_000012FC
-lbl_fn_801F0544_0000127C:
+    b lbl_math_evaluateCurve1D_000012FC
+lbl_math_evaluateCurve1D_0000127C:
     cmpwi r7, 0x0
-    bne lbl_fn_801F0544_00001294
+    bne lbl_math_evaluateCurve1D_00001294
     cmpwi r8, 0x0
-    beq lbl_fn_801F0544_00001294
+    beq lbl_math_evaluateCurve1D_00001294
     lfs f1, 0x4(r8)
-    b lbl_fn_801F0544_000012FC
-lbl_fn_801F0544_00001294:
+    b lbl_math_evaluateCurve1D_000012FC
+lbl_math_evaluateCurve1D_00001294:
     cmpwi r7, 0x0
-    beq lbl_fn_801F0544_000012FC
+    beq lbl_math_evaluateCurve1D_000012FC
     cmpwi r8, 0x0
-    beq lbl_fn_801F0544_000012FC
+    beq lbl_math_evaluateCurve1D_000012FC
     lwz r6, 0x0(r7)
     lis r3, 0x4330
     lwz r0, 0x0(r8)
@@ -1467,7 +1467,7 @@ lbl_fn_801F0544_00001294:
     fsubs f2, f2, f4
     fdivs f2, f3, f2
     fmadds f1, f2, f0, f1
-lbl_fn_801F0544_000012FC:
+lbl_math_evaluateCurve1D_000012FC:
     addi r1, r1, 0x20
     blr
 }

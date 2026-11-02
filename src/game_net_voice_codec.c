@@ -10,7 +10,7 @@ extern void fn_803BD22C(void);
 extern void net_getPacketManager(void);
 extern void fn_804BA350(void);
 extern void fn_804FB224(void);
-extern void fn_8050DDE0(void);
+extern void net_p2p_flushPacketQueue(void);
 extern void fn_8050DE38(void);
 extern void net_p2p_readPayload(void);
 extern void net_getSocket(void);
@@ -29,7 +29,7 @@ extern u32 lbl_8087F628;
 
 /* Function declarations */
 void fn_804D807C(void);
-void fn_804D8100(void);
+void *fn_804D8100(const void *p, u32 idx);
 void *fn_804D8110(void *p);
 void fn_804D8118(void);
 void net_voiceCodec_destroy(void);
@@ -82,13 +82,9 @@ asm void fn_804D807C(void)
     blr
 }
 
-asm void fn_804D8100(void)
+void *fn_804D8100(const void *p, u32 idx)
 {
-    nofralloc
-    mulli r0, r4, 0x30
-    lwz r3, 0x4(r3)
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)((const u8 *)p + 0x4) + idx * 0x30;
 }
 
 void *fn_804D8110(void *p)
@@ -442,7 +438,7 @@ lbl_fn_804D8250_00000534:
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
     b lbl_fn_804D8250_00000584
 lbl_fn_804D8250_0000056C:
     bl net_getPacketManager
@@ -1217,7 +1213,7 @@ lbl_fn_804D8914_00001038:
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
     lmw r23, 0x7c(r1)
     lwz r0, 0xa4(r1)
     mtlr r0
@@ -1842,7 +1838,7 @@ lbl_fn_804D97F4_000018CC:
     bl net_getPacketManager
     clrlwi r4, r30, 24
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804D97F4_000018DC:
     lwz r0, 0x14(r1)
     lwz r31, 0xc(r1)

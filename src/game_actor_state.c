@@ -18,7 +18,7 @@ extern void atn_Task_setActive(void);
 extern void str_findChar(void);
 extern void actor_findSpawnTemplate(void);
 extern void actor_spawnActorWithId(void);
-extern void fn_80119ECC(void);
+extern void player_move_destroyElement(void);
 extern void fn_80119F0C(void);
 extern void fn_8011A4D0(void);
 extern void fn_8011AD38(void);
@@ -26,7 +26,7 @@ extern void fn_8011B018(void);
 extern void fn_8011B3D8(void);
 extern void fn_8011B570(void);
 extern void fn_8011BBD0(void);
-extern void fn_8012AFE8(void);
+extern void enemy_nav_destroyElement(void);
 extern void fn_801F4F84(void);
 extern void thread_findQueueTaskByName(void);
 extern void thread_findAndNotify(void);
@@ -1725,18 +1725,18 @@ lbl_fn_8011999C_0000166C:
     addis r3, r29, 0x1
     subic. r3, r3, 0x61a0
     beq lbl_fn_8011999C_000016A0
-    lis r4, fn_80119ECC@ha
+    lis r4, player_move_destroyElement@ha
     addi r3, r3, 0x11c4
-    addi r4, r4, fn_80119ECC@l
+    addi r4, r4, player_move_destroyElement@l
     li r5, 0x2d4
     li r6, 0x1c
     bl __destroy_new_array
 lbl_fn_8011999C_000016A0:
     addic. r3, r29, 0x539c
     beq lbl_fn_8011999C_000016BC
-    lis r4, fn_8012AFE8@ha
+    lis r4, enemy_nav_destroyElement@ha
     li r5, 0x240
-    addi r4, r4, fn_8012AFE8@l
+    addi r4, r4, enemy_nav_destroyElement@l
     li r6, 0x7
     bl __destroy_new_array
 lbl_fn_8011999C_000016BC:

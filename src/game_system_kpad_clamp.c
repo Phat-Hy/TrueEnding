@@ -10,7 +10,7 @@ extern void fn_8000D3A8(void);
 extern void scene_traverseNode(void);
 extern void scene_getRootNode(void);
 extern void vec3_assign(void);
-extern void fn_800109E0(void);
+extern void math_mtxFromEulerAngles(void);
 extern void mtx_multVec(void);
 extern void math_wrapAngle(void);
 extern void vec3_add(void);
@@ -107,7 +107,7 @@ extern void fn_803E4950(void);
 extern void fn_803EE514(void);
 extern void fn_803EE560(void);
 extern void fn_8044D028(void);
-extern void fn_804786F8(void);
+extern void cutscene_cam_getTargetIndex(void);
 extern void fn_804A2FBC(void);
 extern void fn_804DA3F8(void);
 extern void fn_8054E520(void);
@@ -804,7 +804,7 @@ lbl_fn_803729B4_00000890:
 lbl_fn_803729B4_000008B8:
     addi r3, r1, 0xc8
     addi r4, r1, 0x74
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r1, 0x14
     addi r4, r1, 0x38
     addi r5, r1, 0xc8
@@ -871,7 +871,7 @@ lbl_fn_803729B4_000009B4:
     cmplw r27, r3
     blt lbl_fn_803729B4_00000694
     addi r3, r30, 0x56dc
-    bl fn_804786F8
+    bl cutscene_cam_getTargetIndex
     mr r4, r3
     addi r3, r30, 0xd18
     li r5, 0x0

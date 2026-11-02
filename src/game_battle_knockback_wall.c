@@ -51,7 +51,7 @@ extern void cam_destroyMsgHandle(void);
 extern void proj_getGlobalManager(void);
 extern void vec3_scale(void);
 extern void viewport_getGlobalContext(void);
-extern void fn_800F7FA8(void);
+extern void viewport_initAudioInstances(void);
 extern void viewport_getNextSequenceId(void);
 extern void fn_800F80A8(void);
 extern void fn_800F80B8(void);
@@ -157,7 +157,7 @@ void fn_80415E40(void);
 void fn_80415F6C(void);
 void fn_80416268(void);
 void fn_80416698(void);
-void fn_8041669C(void);
+u32 fn_8041669C(void *p);
 void fn_804166B0(void);
 void fn_80416764(void);
 void fn_804167CC(void);
@@ -750,14 +750,9 @@ void fn_80416698(void)
 {
 }
 
-asm void fn_8041669C(void)
+u32 fn_8041669C(void *p)
 {
-    nofralloc
-    lwz r3, 0x54(r3)
-    subi r0, r3, 0x2
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x54) == 0x2;
 }
 
 asm void fn_804166B0(void)
@@ -2055,7 +2050,7 @@ lbl_fn_8041766C_000019F0:
     bl viewport_getGlobalContext
     mr r4, r26
     li r5, 0x1
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     mulli r19, r19, 0xc
     bl viewport_getGlobalContext
     add r4, r24, r19
@@ -2066,7 +2061,7 @@ lbl_fn_8041766C_000019F0:
     bl viewport_getGlobalContext
     mr r4, r26
     li r5, 0x2
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     bl viewport_getGlobalContext
     add r4, r24, r19
     lfs f1, lbl_80886490
@@ -2446,7 +2441,7 @@ lbl_fn_8041766C_00001EF8:
     bl viewport_getGlobalContext
     mr r4, r25
     li r5, 0x0
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     bl viewport_getGlobalContext
     mr r5, r25
     addi r4, r24, 0x2438

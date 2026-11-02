@@ -7,7 +7,7 @@ extern void _restgpr_27(void);
 extern void _savegpr_25(void);
 extern void _savegpr_27(void);
 extern void dtor_80084684(void);
-extern void fn_8000D760(void);
+extern void scene_destroyNode(void);
 extern void scene_transformPoint(void);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
@@ -133,7 +133,7 @@ u32 fn_802A409C(void *p);
 void fn_802A40A8(void);
 void fn_802A4120(void);
 void *fn_802A4168(void *p);
-void fn_802A4170(void);
+void fn_802A4170(void *p);
 void fn_802A4184(void);
 void fn_802A4194(void);
 void fn_802A42CC(void);
@@ -224,14 +224,11 @@ void *fn_802A4168(void *p)
     return *(void **)((u8 *)p + 0x4c);
 }
 
-asm void fn_802A4170(void)
+void fn_802A4170(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_802A4184(void)
@@ -958,9 +955,9 @@ lbl_fn_802A4A04_00000AA4:
     stw r0, 0x4(r4)
     bl dtor_80084684
 lbl_fn_802A4A04_00000AD4:
-    lis r4, fn_8000D760@ha
+    lis r4, scene_destroyNode@ha
     addi r3, r30, 0x1508
-    addi r4, r4, fn_8000D760@l
+    addi r4, r4, scene_destroyNode@l
     li r5, 0xc
     li r6, 0x6
     bl __destroy_new_array

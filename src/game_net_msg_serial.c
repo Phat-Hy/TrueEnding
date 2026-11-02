@@ -14,7 +14,7 @@ extern void res_registerResource(void);
 extern void world_getGlobalFlag(void);
 extern void dvd_showDiskErrorDialog(void);
 extern void fn_804AC83C(void);
-extern void fn_804ACD10(void);
+extern void net_coop_updateScoreRecord(void);
 extern void fn_804ACE68(void);
 extern void fn_804AD1EC(void);
 extern void net_getPacketManager(void);
@@ -26,7 +26,7 @@ extern void fn_8050C0B8(void);
 extern void fn_8050C12C(void);
 extern void fn_8050C16C(void);
 extern void fn_8050C7F4(void);
-extern void fn_8050DDE0(void);
+extern void net_p2p_flushPacketQueue(void);
 extern void net_p2p_readPayload(void);
 extern void fn_80624D40(void);
 extern void fn_80698828(void);
@@ -293,7 +293,7 @@ lbl_fn_804FA94C_00000284:
     bl net_getPacketManager
     clrlwi r4, r31, 24
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804FA94C_00000294:
     lwz r0, 0x24(r1)
     lwz r31, 0x1c(r1)
@@ -350,7 +350,7 @@ lbl_fn_804FAA80_00000310:
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804FAA80_0000035C:
     lwz r0, 0x44(r1)
     lwz r31, 0x3c(r1)
@@ -504,7 +504,7 @@ lbl_fn_804FAB44_00000558:
     bl net_getPacketManager
     clrlwi r4, r29, 24
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804FAB44_00000568:
     li r3, 0x1
 lbl_fn_804FAB44_0000056C:
@@ -646,7 +646,7 @@ lbl_fn_804FAD4C_0000071C:
     lwz r3, lbl_8087F588
     bl fn_804ACE68
     lwz r3, lbl_8087F588
-    bl fn_804ACD10
+    bl net_coop_updateScoreRecord
     lwz r3, lbl_8087F588
     mr r4, r31
     bl fn_804AD1EC

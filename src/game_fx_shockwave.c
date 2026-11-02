@@ -8,8 +8,8 @@ extern void _savegpr_25(void);
 extern void _savegpr_27(void);
 extern void dtor_80084684(void);
 extern void vec3_copy(void);
-extern void fn_8000D760(void);
-extern void fn_8000E18C(void);
+extern void scene_destroyNode(void);
+extern void sys_vector_pushBack(void);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void menu_initWindowBuffer(void);
@@ -447,11 +447,11 @@ asm void fn_80293738(void)
     addi r3, r3, lbl_80785978@l
     li r0, 0x2
     lis r4, fn_80288390@ha
-    lis r5, fn_8000D760@ha
+    lis r5, scene_destroyNode@ha
     stw r3, 0x0(r29)
     addi r3, r29, 0x1504
     addi r4, r4, fn_80288390@l
-    addi r5, r5, fn_8000D760@l
+    addi r5, r5, scene_destroyNode@l
     stw r28, 0x14b0(r29)
     li r6, 0xc
     li r7, 0x2
@@ -886,9 +886,9 @@ lbl_fn_80293BC8_00000A44:
     stw r0, 0x4(r4)
     bl dtor_80084684
 lbl_fn_80293BC8_00000A74:
-    lis r4, fn_8000D760@ha
+    lis r4, scene_destroyNode@ha
     addi r3, r30, 0x1504
-    addi r4, r4, fn_8000D760@l
+    addi r4, r4, scene_destroyNode@l
     li r5, 0xc
     li r6, 0x2
     bl __destroy_new_array
@@ -1218,7 +1218,7 @@ lbl_fn_80293E30_00000F14:
     stw r3, 0x1c(r1)
     addi r3, r27, 0x1504
     addi r4, r1, 0x1c
-    bl fn_8000E18C
+    bl sys_vector_pushBack
     lwz r0, 0x1c(r1)
     cmpwi r0, 0x0
     bne lbl_fn_80293E30_00000F14
@@ -1237,7 +1237,7 @@ lbl_fn_80293E30_00000F58:
     stw r3, 0x18(r1)
     addi r3, r27, 0x1510
     addi r4, r1, 0x18
-    bl fn_8000E18C
+    bl sys_vector_pushBack
     lwz r0, 0x18(r1)
     cmpwi r0, 0x0
     bne lbl_fn_80293E30_00000F58
@@ -1318,7 +1318,7 @@ lbl_fn_80293E30_00001078:
     stw r3, 0x8(r1)
     addi r3, r27, 0x1570
     addi r4, r1, 0x8
-    bl fn_8000E18C
+    bl sys_vector_pushBack
     lwz r0, 0x8(r1)
     cmpwi r0, 0x0
     bne lbl_fn_80293E30_00001078

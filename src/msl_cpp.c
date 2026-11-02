@@ -14,7 +14,7 @@ extern void mem_free(void);
 extern void field_initGridPoints(void);
 extern void mem_getAllocSize(void);
 extern void fn_800E1A48(void);
-extern void fn_800E1D5C(void);
+extern void particle_acquireRef(void);
 extern void fn_800E2778(void);
 extern void fn_8067AF64(void);
 extern void fn_8067C590(void);
@@ -5110,16 +5110,14 @@ lbl_fn_8068AE24_00003F98:
     blr
 }
 
-asm void fn_8068AE9C(void)
+void fn_8068AE9C(void)
 {
-    nofralloc
-    b fn_80686F34
+    fn_80686F34();
 }
 
-asm void fn_8068AEA0(void)
+void fn_8068AEA0(void)
 {
-    nofralloc
-    b fn_80687200
+    fn_80687200();
 }
 
 asm void std_atan2(void)
@@ -9081,7 +9079,7 @@ lbl_fn_8068E270_000073B4:
     stw r27, 0x34(r30)
     mr r4, r30
     addi r3, r31, 0x10
-    bl fn_800E1D5C
+    bl particle_acquireRef
     lwz r0, lbl_808803C4
     stb r27, 0x8(r31)
     cmpwi r0, 0x0
@@ -9289,7 +9287,7 @@ lbl_fn_8068E554_00007698:
     stw r27, 0x34(r30)
     mr r4, r30
     addi r3, r31, 0x10
-    bl fn_800E1D5C
+    bl particle_acquireRef
     lwz r0, lbl_808803C0
     stb r27, 0x8(r31)
     cmpwi r0, 0x0
@@ -9404,7 +9402,7 @@ lbl_fn_8068E6E8_0000782C:
     stw r27, 0x34(r30)
     mr r4, r30
     addi r3, r31, 0x10
-    bl fn_800E1D5C
+    bl particle_acquireRef
     lwz r0, lbl_808803C4
     stb r27, 0x8(r31)
     cmpwi r0, 0x0
@@ -9517,7 +9515,7 @@ lbl_fn_8068E878_000079BC:
     stw r27, 0x34(r30)
     mr r4, r30
     addi r3, r31, 0x10
-    bl fn_800E1D5C
+    bl particle_acquireRef
     lwz r0, lbl_808803C0
     stb r27, 0x8(r31)
     cmpwi r0, 0x0

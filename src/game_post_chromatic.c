@@ -59,7 +59,7 @@ extern void battle_updateTargetAggro(void);
 extern void battle_awardExp(void);
 extern void battle_updateActorStatus(void);
 extern void str_appendString(void);
-extern void fn_8020A81C(void);
+extern void str_findEntryByString(void);
 extern void task_findEntryById(void);
 extern void res_MsgHandle_constructor(void);
 extern void res_MsgHandle_destructor(void);
@@ -134,7 +134,7 @@ void fn_802CCBD4(void);
 void fn_802CCC24(void);
 void fn_802CCD48(void);
 void fn_802CCE94(void);
-void fn_802CCFD0(void);
+f32 fn_802CCFD0(void);
 void fn_802CCFD8(void);
 void fn_802CD2E4(void);
 void fn_802CD3BC(void);
@@ -454,11 +454,9 @@ lbl_fn_802CCE94_00000438:
     blr
 }
 
-asm void fn_802CCFD0(void)
+f32 fn_802CCFD0(void)
 {
-    nofralloc
-    lfs f1, lbl_808844D8
-    blr
+    return *(f32 *)&lbl_808844D8;
 }
 
 asm void fn_802CCFD8(void)
@@ -929,7 +927,7 @@ lbl_fn_802CD3BC_00000B0C:
     bne lbl_fn_802CD3BC_00000B34
     addi r3, r1, 0x8
     bl talk_parseQuotedString
-    bl fn_8020A81C
+    bl str_findEntryByString
     stw r3, 0x1544(r31)
     b lbl_fn_802CD3BC_00000B60
 lbl_fn_802CD3BC_00000B34:
@@ -1845,10 +1843,9 @@ lbl_fn_802CD73C_00001890:
     blr
 }
 
-asm void fn_802CE42C(void)
+void fn_802CE42C(void)
 {
-    nofralloc
-    b dialog_renderWindow
+    dialog_renderWindow();
 }
 
 asm void fn_802CE430(void)

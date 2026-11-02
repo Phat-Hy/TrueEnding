@@ -16,7 +16,7 @@ extern void boss_dispatchActionTransition(void);
 extern void script_executeOpcode(void);
 extern void fn_80076FF8(void);
 extern void route_interpolatePath(void);
-extern void fn_80087858(void);
+extern void route_allocWaypoint(void);
 extern void node_createNamedChild(void);
 extern void msg_getMessageById(void);
 extern void msg_getMessageString(void);
@@ -26,8 +26,8 @@ extern void str_findChar(void);
 extern void actor_findSpawnTemplate(void);
 extern void actor_spawnActorWithId(void);
 extern void fn_80117914(void);
-extern void fn_80119ECC(void);
-extern void fn_8012AFE8(void);
+extern void player_move_destroyElement(void);
+extern void enemy_nav_destroyElement(void);
 extern void saveSlot_readSummary(void);
 extern void thread_findAndNotify(void);
 extern void thread_findAndNotifySlot(void);
@@ -573,18 +573,18 @@ lbl_fn_803775DC_0000062C:
     addis r3, r22, 0x1
     subic. r0, r3, 0x61a0
     beq lbl_fn_803775DC_0000067C
-    lis r4, fn_80119ECC@ha
+    lis r4, player_move_destroyElement@ha
     subi r3, r3, 0x4fdc
-    addi r4, r4, fn_80119ECC@l
+    addi r4, r4, player_move_destroyElement@l
     li r5, 0x2d4
     li r6, 0x1c
     bl __destroy_new_array
 lbl_fn_803775DC_0000067C:
     addic. r3, r22, 0x539c
     beq lbl_fn_803775DC_00000698
-    lis r4, fn_8012AFE8@ha
+    lis r4, enemy_nav_destroyElement@ha
     li r5, 0x240
-    addi r4, r4, fn_8012AFE8@l
+    addi r4, r4, enemy_nav_destroyElement@l
     li r6, 0x7
     bl __destroy_new_array
 lbl_fn_803775DC_00000698:
@@ -1237,7 +1237,7 @@ lbl_fn_80378474_00000F7C:
     addi r5, r29, 0x204
     li r6, 0x0
     li r7, 0x0
-    bl fn_80087858
+    bl route_allocWaypoint
     lwz r31, 0x1c(r1)
     mr r3, r29
     lwz r30, 0x18(r1)

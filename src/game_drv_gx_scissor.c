@@ -34,14 +34,14 @@ extern void fn_805D8510(void);
 extern void fn_805D9190(void);
 extern void fn_805D93D0(void);
 extern void fn_805D93E0(void);
-extern void fn_805D9530(void);
+extern void gx_transform_setViewportSize(void);
 extern void fn_805D9540(void);
-extern void fn_805D9580(void);
+extern void gx_transform_getViewportWidth(void);
 extern void fn_805DDD90(void);
 extern void fn_805DDE50(void);
 extern void fn_805DDEC0(void);
 extern void fn_8061A0F0(void);
-extern void fn_8061A100(void);
+extern void gx_displayList_invokeVtableMethod(void);
 extern void wcslen(void);
 extern void __construct_new_array(void);
 extern void __destroy_new_array(void);
@@ -243,7 +243,7 @@ lbl_fn_805D4E70_00000220:
 lbl_fn_805D4E70_00000224:
     stfs f1, 0xc(r24)
     mr r3, r25
-    bl fn_805D9580
+    bl gx_transform_getViewportWidth
     lfs f2, 0x8(r24)
     fmr f31, f1
     lfs f0, 0x0(r24)
@@ -444,7 +444,7 @@ asm void fn_805D5340(void)
     beq lbl_fn_805D5340_00000508
     lis r3, lbl_807CA1F8@ha
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     li r0, 0x0
     stw r0, 0xd4(r31)
     sth r0, 0xf8(r31)
@@ -593,7 +593,7 @@ asm void fn_805D5510(void)
     stfs f1, 0x4(r3)
     stfs f1, 0xc(r3)
     mr r3, r27
-    bl fn_805D9530
+    bl gx_transform_setViewportSize
     lfs f31, lbl_807645B0@l(r30)
     lis r31, lbl_80799228@ha
 lbl_fn_805D5510_00000704:
@@ -869,7 +869,7 @@ lbl_fn_805D58C0_00000A9C:
     lwz r3, lbl_807CA1F8@l(r31)
     add r4, r0, r30
     lwz r4, 0x4(r4)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     addi r30, r30, 0x8
     addi r29, r29, 0x1
 lbl_fn_805D58C0_00000AD8:
@@ -879,7 +879,7 @@ lbl_fn_805D58C0_00000AD8:
     lis r3, lbl_807CA1F8@ha
     lwz r4, 0xfc(r27)
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
 lbl_fn_805D58C0_00000AF4:
     lwz r3, 0x28(r27)
     cmpwi r3, 0x0
@@ -895,7 +895,7 @@ lbl_fn_805D58C0_00000AF4:
     lis r3, lbl_807CA1F8@ha
     lwz r4, 0x28(r27)
     lwz r3, lbl_807CA1F8@l(r3)
-    bl fn_8061A100
+    bl gx_displayList_invokeVtableMethod
     li r0, 0x0
     stw r0, 0x28(r27)
 lbl_fn_805D58C0_00000B38:

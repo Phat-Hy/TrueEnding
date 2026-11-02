@@ -21,7 +21,7 @@ extern void fn_800E0000(void);
 extern void fn_800E0908(void);
 extern void fn_801248DC(void);
 extern void fn_80124C6C(void);
-extern void fn_801F0544(void);
+extern void math_evaluateCurve1D(void);
 extern void save_createWorkerTask(void);
 extern void save_getElapsedPlayTime(void);
 extern void fn_801F6C38(void);
@@ -72,7 +72,7 @@ void fn_803B434C(void);
 void fn_803B443C(void);
 void fn_803B4494(void);
 void fn_803B4564(void);
-void fn_803B4C24(void);
+u32 fn_803B4C24(void *p);
 void fn_803B4C38(void);
 void fn_803B5470(void);
 void fn_803B5564(void);
@@ -734,14 +734,9 @@ lbl_fn_803B4564_00000764:
     blr
 }
 
-asm void fn_803B4C24(void)
+u32 fn_803B4C24(void *p)
 {
-    nofralloc
-    lwz r3, 0x78(r3)
-    subi r0, r3, 0x3
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x78) == 0x3;
 }
 
 asm void fn_803B4C38(void)
@@ -1750,7 +1745,7 @@ asm void fn_803B5974(void)
     beq lbl_fn_803B5974_000016F0
     li r4, 0x0
     addi r3, r3, 0x4
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     fmr f31, f1
 lbl_fn_803B5974_000016F0:
     lis r4, lbl_8074FD38@ha
@@ -1762,7 +1757,7 @@ lbl_fn_803B5974_000016F0:
     beq lbl_fn_803B5974_0000171C
     li r4, 0x0
     addi r3, r3, 0x4
-    bl fn_801F0544
+    bl math_evaluateCurve1D
     fmr f30, f1
 lbl_fn_803B5974_0000171C:
     lwz r3, 0x4c(r29)

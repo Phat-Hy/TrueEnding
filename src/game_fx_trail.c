@@ -6,7 +6,7 @@ extern void mtx_getTranslation(void);
 extern void vec3_set(void);
 extern void vec3_copy(void);
 extern void vec3_assign(void);
-extern void fn_800109E0(void);
+extern void math_mtxFromEulerAngles(void);
 extern void vec3_toEulerAngles(void);
 extern void mtx_multVec(void);
 extern void* atn_Model_getBoneMatrix(void* model, u32 bone_id);
@@ -21,7 +21,7 @@ extern void atn_Anim_getLayerDuration(void);
 extern void wcs_vformat(void);
 extern void vec3_scale(void);
 extern void viewport_getGlobalContext(void);
-extern void fn_800F7FA8(void);
+extern void viewport_initAudioInstances(void);
 extern void math_lerpf(void);
 extern void system_getNextSequenceId(void);
 extern void viewport_updateCulling(void);
@@ -31,7 +31,7 @@ extern void hurtbox_dispatchHitEvent(void);
 extern void phys_scaleGravity(void);
 extern void equip_getGlobalManager(void);
 extern void magic_getOffset6C(void);
-extern void fn_8012AFE8(void);
+extern void enemy_nav_destroyElement(void);
 extern void npc_updateDialogueTarget(void);
 extern void fn_80139F24(void);
 extern void fn_80139F3C(void);
@@ -422,7 +422,7 @@ lbl_fn_8028CB38_00000418:
     bl viewport_getGlobalContext
     mr r4, r31
     li r5, 0x3e8
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     bl viewport_getGlobalContext
     addi r4, r31, 0x155c
     addi r5, r31, 0xb0
@@ -472,7 +472,7 @@ lbl_fn_8028CB38_00000498:
     bl viewport_getGlobalContext
     mr r4, r31
     li r5, 0x3e8
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     bl viewport_getGlobalContext
     stw r30, 0x8(r1)
     li r0, -0x1
@@ -527,7 +527,7 @@ lbl_fn_8028CB38_00000574:
     bl mtx_multVec
     addi r3, r1, 0xc0
     addi r4, r31, 0x534
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r1, 0x84
     addi r4, r1, 0xc0
     bl mtx_multVec
@@ -536,7 +536,7 @@ lbl_fn_8028CB38_00000574:
     bl vec3_toEulerAngles
     addi r3, r1, 0x90
     addi r4, r1, 0x3c
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r31, 0x1580
     addi r4, r1, 0x90
     bl atn_Matrix_copy
@@ -1570,7 +1570,7 @@ lbl_fn_8028D5C8_000013DC:
     li r4, -0x1
     addi r0, r5, 0x1
     stw r0, 0x162c(r30)
-    bl fn_8012AFE8
+    bl enemy_nav_destroyElement
 lbl_fn_8028D5C8_00001574:
     lwz r0, 0x2dc(r30)
     cmpwi r0, 0x13f

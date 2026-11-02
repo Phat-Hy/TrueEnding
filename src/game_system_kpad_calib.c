@@ -57,7 +57,7 @@ extern void fn_803EB4A8(void);
 extern void fn_8044D028(void);
 extern void fn_80450B28(void);
 extern void fn_80450B44(void);
-extern void fn_804786F8(void);
+extern void cutscene_cam_getTargetIndex(void);
 extern void fn_8047E528(void);
 extern void fn_8048169C(void);
 extern void fn_804A2F98(void);
@@ -141,7 +141,7 @@ void fn_80371320(void);
 void fn_80371334(void);
 void fn_80371664(void);
 void fn_80371674(void);
-void fn_8037177C(void);
+void fn_8037177C(void *p);
 void fn_80371790(void);
 
 asm void world_setGlobalFlag(void)
@@ -1579,14 +1579,11 @@ lbl_fn_80371674_00001424:
     blr
 }
 
-asm void fn_8037177C(void)
+void fn_8037177C(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x5768(r3)
-    stw r0, 0x5774(r3)
-    stw r0, 0x5770(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x5768) = 0;
+    *(u32 *)((u8 *)p + 0x5774) = 0;
+    *(u32 *)((u8 *)p + 0x5770) = 0;
 }
 
 asm void fn_80371790(void)
@@ -2384,7 +2381,7 @@ lbl_fn_80371790_0000200C:
     cmplw r0, r3
     blt lbl_fn_80371790_000018BC
     addi r3, r15, 0x56dc
-    bl fn_804786F8
+    bl cutscene_cam_getTargetIndex
     mr r4, r3
     addi r3, r15, 0xd18
     li r5, 0x0

@@ -6,7 +6,7 @@ extern void __files(void);
 extern void _restgpr_25(void);
 extern void _savegpr_25(void);
 extern void dtor_80084684(void);
-extern void fn_8000E18C(void);
+extern void sys_vector_pushBack(void);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void menu_initWindowBuffer(void);
@@ -29,7 +29,7 @@ extern void equip_getGlobalManager(void);
 extern void boss_updatePhaseState(void);
 extern void npc_getDialogController(void);
 extern void bgm_getGlobalManager(void);
-extern void fn_8020A81C(void);
+extern void str_findEntryByString(void);
 extern void res_MsgHandle_ctor(void);
 extern void res_Resource_destructor(void);
 extern void res_Resource_unload(void);
@@ -92,7 +92,7 @@ void fn_802D7480(void);
 void fn_802D7A3C(void);
 void fn_802D7E80(void);
 void fn_802D8540(void);
-void fn_802D8550(void);
+void *fn_802D8550(const void *p, u32 idx);
 void fn_802D8560(void);
 void fn_802D8854(void);
 
@@ -1291,7 +1291,7 @@ lbl_fn_802D7E80_000010D0:
     beq lbl_fn_802D7E80_000010F4
     addi r3, r31, 0x1648
     addi r4, r1, 0x10
-    bl fn_8000E18C
+    bl sys_vector_pushBack
 lbl_fn_802D7E80_000010F4:
     lwz r0, 0x10(r1)
     cmpwi r0, 0x0
@@ -1495,7 +1495,7 @@ lbl_fn_802D7E80_000013B8:
     bne lbl_fn_802D7E80_000013E8
     addi r3, r1, 0x28
     bl talk_parseQuotedString
-    bl fn_8020A81C
+    bl str_findEntryByString
     cmpwi r3, 0x0
     beq lbl_fn_802D7E80_00001410
     stw r3, 0x16b0(r31)
@@ -1584,13 +1584,9 @@ asm void fn_802D8540(void)
     blr
 }
 
-asm void fn_802D8550(void)
+void *fn_802D8550(const void *p, u32 idx)
 {
-    nofralloc
-    lwz r3, 0x0(r3)
-    slwi r0, r4, 2
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)p + (idx << 2);
 }
 
 asm void fn_802D8560(void)

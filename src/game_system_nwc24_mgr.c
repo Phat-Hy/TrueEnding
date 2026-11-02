@@ -8,7 +8,7 @@ extern void vec3_set(void);
 extern void vec3_copy(void);
 extern void vec3_mag(void);
 extern void vec3_assign(void);
-extern void fn_800109E0(void);
+extern void math_mtxFromEulerAngles(void);
 extern void vec3_toEulerAngles(void);
 extern void mtx_multVec(void);
 extern void vec3_addAssign(void);
@@ -50,7 +50,7 @@ extern void fn_8037F664(void);
 extern void fn_8037F688(void);
 extern void fn_80387DE4(void);
 extern void fn_8038E23C(void);
-extern void fn_803918EC(void);
+extern void cam_updateLookAtVector(void);
 extern void http_calcTransform(void);
 extern void fn_80392510(void);
 extern void http_accumulateVectors(void);
@@ -120,26 +120,21 @@ extern u32 lbl_80885A60;
 extern u32 lbl_80885A64;
 
 /* Function declarations */
-void fn_803829C0(void);
+u32 fn_803829C0(const void *p);
 void fn_803829D4(void);
 u32 fn_80382A00(void *p);
 void fn_80382A08(void);
 void fn_80382A1C(void);
-void fn_803830A0(void);
+u32 fn_803830A0(void);
 void fn_803830A8(void);
 void fn_80383728(void);
 void fn_8038378C(void);
 void fn_80383F7C(void);
 void fn_80384188(void);
 
-asm void fn_803829C0(void)
+u32 fn_803829C0(const void *p)
 {
-    nofralloc
-    lwz r3, 0x0(r3)
-    neg r0, r3
-    or r0, r0, r3
-    srwi r3, r0, 31
-    blr
+    return *(const u32 *)p != 0;
 }
 
 asm void fn_803829D4(void)
@@ -290,7 +285,7 @@ lbl_fn_80382A1C_000001E4:
     bl vec3_set
     addi r3, r1, 0x228
     addi r4, r1, 0x128
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r1, 0x11c
     addi r4, r1, 0x228
     bl mtx_multVec
@@ -383,7 +378,7 @@ lbl_fn_80382A1C_000001E4:
     bl vec3_copy
     addi r3, r1, 0x198
     addi r4, r1, 0x164
-    bl fn_800109E0
+    bl math_mtxFromEulerAngles
     addi r3, r1, 0x170
     addi r4, r1, 0x198
     bl mtx_multVec
@@ -604,11 +599,9 @@ lbl_fn_80382A1C_00000658:
     blr
 }
 
-asm void fn_803830A0(void)
+u32 fn_803830A0(void)
 {
-    nofralloc
-    lwz r3, lbl_8087FA20
-    blr
+    return lbl_8087FA20;
 }
 
 asm void fn_803830A8(void)
@@ -1022,7 +1015,7 @@ lbl_fn_803830A8_00000D08:
     addi r3, r30, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r30
-    bl fn_803918EC
+    bl cam_updateLookAtVector
     mr r3, r30
     bl http_calcTransform
     mr r3, r30
@@ -1573,7 +1566,7 @@ lbl_fn_8038378C_00001338:
     mr r3, r30
     bl fn_80392FE8
     mr r3, r30
-    bl fn_803918EC
+    bl cam_updateLookAtVector
     mr r3, r30
     bl http_calcTransform
     mr r3, r30
@@ -1859,7 +1852,7 @@ lbl_fn_80384188_0000187C:
     addi r3, r29, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r29
-    bl fn_803918EC
+    bl cam_updateLookAtVector
     mr r3, r29
     bl http_calcTransform
     mr r3, r29
@@ -3446,7 +3439,7 @@ lbl_fn_80384188_000030DC:
     addi r3, r29, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r29
-    bl fn_803918EC
+    bl cam_updateLookAtVector
     mr r3, r29
     bl http_calcTransform
     mr r3, r29

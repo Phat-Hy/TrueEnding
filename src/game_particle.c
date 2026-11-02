@@ -26,7 +26,7 @@ extern u8 lbl_80779AB8[];
 void fn_800E0908(void);
 void fn_800E0A64(void);
 void *particle_getEmitterContext(void *p);
-void fn_800E0AB0(void);
+u32 fn_800E0AB0(void *p);
 void dtor_800E0AC0(void);
 void fn_800E0B18(void);
 void fn_800E0B90(void);
@@ -44,7 +44,7 @@ void fn_800E19AC(void);
 void fn_800E1A48(void);
 u32 fn_800E1D4C(void);
 s32 fn_800E1D54(void);
-void fn_800E1D5C(void);
+void particle_acquireRef(void);
 void fn_800E1D88(void);
 void fn_800E1DE4(void);
 void fn_800E1E64(void);
@@ -179,13 +179,9 @@ void *particle_getEmitterContext(void *p)
     return *(void **)((u8 *)p + 4);
 }
 
-asm void fn_800E0AB0(void)
+u32 fn_800E0AB0(void *p)
 {
-    nofralloc
-    lwz r0, 0x4(r3)
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x4) == 0;
 }
 
 asm void dtor_800E0AC0(void)
@@ -1576,7 +1572,7 @@ s32 fn_800E1D54(void)
     return -1;
 }
 
-asm void fn_800E1D5C(void)
+asm void particle_acquireRef(void)
 {
     nofralloc
     lwz r4, 0x20(r4)

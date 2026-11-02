@@ -36,7 +36,7 @@ extern void proj_getMatrix(void);
 extern void fn_800F530C(void);
 extern void viewport_getFlag(void);
 extern void viewport_getGlobalContext(void);
-extern void fn_800F7FA8(void);
+extern void viewport_initAudioInstances(void);
 extern void phys_scaleGravity(void);
 extern void fn_80112960(void);
 extern void fn_80114AA0(void);
@@ -54,7 +54,7 @@ extern void fn_8017A300(void);
 extern void fn_80198C00(void);
 extern void sys_findModuleById(void);
 extern void fn_8020A3E4(void);
-extern void fn_8020A81C(void);
+extern void str_findEntryByString(void);
 extern void time_wrapMilliseconds(void);
 extern void sound_initGlobalInstances(void);
 extern void res_Resource_destructor(void);
@@ -139,7 +139,7 @@ extern void fn_804D5FA4(void);
 extern void fn_804D5FAC(void);
 extern void fn_804D5FB4(void);
 extern void fn_804D5FBC(void);
-extern void fn_804D5FC4(void);
+extern void net_voice_getConfigParam(void);
 extern void fn_804D5FCC(void);
 extern void fn_804D5FD4(void);
 extern void fn_804D5FDC(void);
@@ -256,7 +256,7 @@ extern void fn_804EA8BC(void);
 extern void fn_804EAA54(void);
 extern void fn_804EAA88(void);
 extern void fn_804EAFD4(void);
-extern void fn_804EB1B0(void);
+extern void credits_checkRollState(void);
 extern void fn_804EB3D0(void);
 extern void fn_804EB5DC(void);
 extern void net_getLocalPlayerAid(void);
@@ -314,7 +314,7 @@ extern void fn_8050CEA0(void);
 extern void fn_8050CF18(void);
 extern void fn_8050CF20(void);
 extern void fn_8050CF94(void);
-extern void fn_8050DDE0(void);
+extern void net_p2p_flushPacketQueue(void);
 extern void fn_8050DE60(void);
 extern void net_p2p_readPayload(void);
 extern void fn_8050E61C(void);
@@ -369,13 +369,13 @@ extern u32 lbl_808875D4;
 extern u32 lbl_808875D8;
 
 /* Function declarations */
-void fn_804D1400(void);
+void fn_804D1400(void *p);
 void fn_804D1414(void);
 void fn_804D147C(void);
 void fn_804D14BC(void);
 u32 net_getFriendManager(void);
-void fn_804D16A0(void);
-u32 fn_804D16D0(void);
+void net_friend_setErrorCode(void);
+u32 net_friend_getErrorCode(void);
 u32 fn_804D16D8(void);
 u32 fn_804D16E0(void);
 void fn_804D16E8(void);
@@ -389,14 +389,11 @@ void fn_804D24B4(void);
 void fn_804D250C(void);
 void fn_804D25D4(void);
 
-asm void fn_804D1400(void)
+void fn_804D1400(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_804D1414(void)
@@ -598,7 +595,7 @@ u32 net_getFriendManager(void)
     return lbl_8087F628;
 }
 
-asm void fn_804D16A0(void)
+asm void net_friend_setErrorCode(void)
 {
     nofralloc
     stwu r1, -0x10(r1)
@@ -615,7 +612,7 @@ asm void fn_804D16A0(void)
     blr
 }
 
-u32 fn_804D16D0(void)
+u32 net_friend_getErrorCode(void)
 {
     return lbl_8087F59C;
 }
@@ -1901,7 +1898,7 @@ lbl_fn_804D25D4_000014D0:
     addis r3, r24, 0x1
     li r0, -0x1
     stw r0, -0x68ac(r3)
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x16
     bl net_queue_transitionState
     li r27, 0x0
@@ -1940,10 +1937,10 @@ lbl_fn_804D25D4_00001554:
     bl fn_804D5FBC
     bl fn_804BBB60
 lbl_fn_804D25D4_00001568:
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_0000157C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804C2F98
 lbl_fn_804D25D4_0000157C:
     bl fn_804D5FCC
@@ -1996,7 +1993,7 @@ lbl_fn_804D25D4_00001610:
 lbl_fn_804D25D4_00001624:
     addi r3, r24, 0x4fc
     li r4, -0x1
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     li r21, 0x1
     bl net_getFriendManager
     bl fn_804D5FE4
@@ -2054,12 +2051,12 @@ lbl_fn_804D25D4_000016CC:
     bne lbl_fn_804D25D4_0000170C
     addi r3, r24, 0x4fc
     li r4, -0x2
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00001718
 lbl_fn_804D25D4_0000170C:
     addi r3, r24, 0x4fc
     li r4, -0x3
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
 lbl_fn_804D25D4_00001718:
     mr r3, r24
     li r4, 0x0
@@ -2067,8 +2064,8 @@ lbl_fn_804D25D4_00001718:
     b lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0xa
-    bl fn_804D16A0
-    bl fn_804D16D0
+    bl net_friend_setErrorCode
+    bl net_friend_getErrorCode
     addis r4, r24, 0x1
     lwz r4, -0x68a8(r4)
     bl net_queue_transitionState
@@ -2085,25 +2082,25 @@ lbl_fn_804D25D4_00001718:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x7
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     addis r3, r24, 0x1
     li r4, -0x1
     lwz r0, -0x68b0(r3)
     stw r4, -0x68a8(r3)
     cmpwi r0, 0x8b
     bne lbl_fn_804D25D4_000017A4
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x5
     bl net_queue_transitionState
     b lbl_fn_804D25D4_000017B8
 lbl_fn_804D25D4_000017A4:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x2
     bl net_queue_transitionState
     mr r3, r24
     bl fn_804FB678
 lbl_fn_804D25D4_000017B8:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6018
     b lbl_fn_804D25D4_00004898
     mr r3, r24
@@ -2331,7 +2328,7 @@ lbl_fn_804D25D4_00001A8C:
     bl fn_8050CF20
     addi r3, r24, 0x4fc
     li r4, 0x4
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     bl fn_8020A3E4
     li r4, 0x0
@@ -2343,7 +2340,7 @@ lbl_fn_804D25D4_00001A8C:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x5
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     mr r3, r24
     li r4, 0x0
     bl fn_804D6040
@@ -2426,23 +2423,23 @@ lbl_fn_804D25D4_00001BEC:
     bl shockwave_freeEmitter
     addi r3, r24, 0x4fc
     li r4, 0x7
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     bl net_getFriendManager
     bl fn_804D6028
     bl fn_804D60E8
     bl wcslen
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00001CB4
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x2
     bl net_queue_transitionState
     b lbl_fn_804D25D4_00001CC0
 lbl_fn_804D25D4_00001CB4:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x5
     bl net_queue_transitionState
 lbl_fn_804D25D4_00001CC0:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xf
     bl fn_804D60F0
     addis r3, r24, 0x1
@@ -2506,7 +2503,7 @@ lbl_fn_804D25D4_00001DA0:
     li r4, 0x0
     bl boss_updateLaserAimMatrix
     b lbl_fn_804D25D4_00004898
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6148
     cmpwi r3, 0x7
     bne lbl_fn_804D25D4_00001DD0
@@ -2515,7 +2512,7 @@ lbl_fn_804D25D4_00001DA0:
     bl fn_804D6030
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_00001DD0:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6150
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00004898
@@ -2536,7 +2533,7 @@ lbl_fn_804D25D4_00001DD0:
     bl fn_80509A9C
     addi r3, r24, 0x4fc
     li r4, 0x9
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     addis r3, r24, 0x1
     li r0, 0x0
     stw r0, -0x6894(r3)
@@ -2555,13 +2552,13 @@ lbl_fn_804D25D4_00001DD0:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0xa
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     li r0, 0x0
     stw r0, 0x53c(r24)
     bl net_getFriendManager
     li r4, 0x0
     bl fn_804D6164
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x9
     bl net_queue_transitionState
     b lbl_fn_804D25D4_00004898
@@ -2739,7 +2736,7 @@ lbl_fn_804D25D4_000020E8:
     stb r23, 0xd53(r3)
     addi r3, r24, 0x4fc
     li r4, 0xc
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     li r22, 0xff
     bl viewport_getFlag
     addis r3, r3, 0x1
@@ -2758,16 +2755,16 @@ lbl_fn_804D25D4_000020E8:
     bl net_getFriendManager
     bl fn_8050BDC8
 lbl_fn_804D25D4_0000218C:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xd
     bl net_queue_transitionState
     b lbl_fn_804D25D4_000021B8
 lbl_fn_804D25D4_0000219C:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6148
     cmpwi r3, 0xc
     bne lbl_fn_804D25D4_000021B8
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xd
     bl net_queue_transitionState
 lbl_fn_804D25D4_000021B8:
@@ -2819,11 +2816,11 @@ lbl_fn_804D25D4_00002244:
     li r25, 0x1
     b lbl_fn_804D25D4_00002274
 lbl_fn_804D25D4_00002268:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xa
     bl net_queue_transitionState
 lbl_fn_804D25D4_00002274:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6018
     lis r4, lbl_80759E48@ha
     lfs f1, lbl_80887590
@@ -2841,7 +2838,7 @@ lbl_fn_804D25D4_00002274:
     bl fn_804DBD0C
     addi r3, r24, 0x4fc
     li r4, 0xa
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     li r21, 0x1
 lbl_fn_804D25D4_000022C4:
     cmpwi r21, 0x0
@@ -2969,16 +2966,16 @@ lbl_fn_804D25D4_00002478:
     bl fn_804D5F9C
     cmpwi r3, 0xd
     bne lbl_fn_804D25D4_000024DC
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_0000259C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D62E8
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000024CC
     addi r3, r24, 0x4fc
     li r4, 0xe
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     addis r3, r24, 0x1
     li r0, 0x78
     stw r0, -0x6660(r3)
@@ -2987,7 +2984,7 @@ lbl_fn_804D25D4_00002478:
     bl fn_804DC454
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_000024CC:
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     li r4, 0x1
     bl fn_804D62FC
     b lbl_fn_804D25D4_0000259C
@@ -3009,10 +3006,10 @@ lbl_fn_804D25D4_000024DC:
     bl fn_804D634C
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_0000254C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_0000254C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6358
     cmpwi r3, 0x7
     blt lbl_fn_804D25D4_0000254C
@@ -3045,13 +3042,13 @@ lbl_fn_804D25D4_0000257C:
 lbl_fn_804D25D4_00002598:
     stw r22, 0x504(r24)
 lbl_fn_804D25D4_0000259C:
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000025D8
     lha r21, 0x508(r24)
     cmpwi r21, -0x1
     beq lbl_fn_804D25D4_000025D8
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     lis r4, 0x8889
     subi r0, r4, 0x7777
     mulhw r0, r0, r21
@@ -3065,10 +3062,10 @@ lbl_fn_804D25D4_000025D8:
     bl fn_804D6360
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_0000261C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00002604
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804C2F9C
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_00002610
@@ -3093,10 +3090,10 @@ lbl_fn_804D25D4_00002624:
     bl fn_804D6214
     cmpwi r3, 0x1
     bne lbl_fn_804D25D4_000026A0
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00002660
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6358
     b lbl_fn_804D25D4_00002664
 lbl_fn_804D25D4_00002660:
@@ -3143,7 +3140,7 @@ lbl_fn_804D25D4_000026E0:
     li r0, 0x1
     stb r0, lbl_8087F614
     bl viewport_getFlag
-    bl fn_804EB1B0
+    bl credits_checkRollState
     cmpwi r3, 0x1
     bne lbl_fn_804D25D4_00002744
     bl net_getFriendManager
@@ -3180,17 +3177,17 @@ lbl_fn_804D25D4_00002744:
 lbl_fn_804D25D4_00002778:
     bne lbl_fn_804D25D4_000027E0
     bl viewport_getFlag
-    bl fn_804EB1B0
+    bl credits_checkRollState
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000027BC
     lbz r0, lbl_8087F614
     cmplwi r0, 0x1
     bne lbl_fn_804D25D4_000027BC
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6358
     cmpwi r3, 0x6
     bge lbl_fn_804D25D4_000027B4
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     li r4, 0x6
     bl fn_804BC628
 lbl_fn_804D25D4_000027B4:
@@ -3217,14 +3214,14 @@ lbl_fn_804D25D4_000027E0:
     mr r3, r24
     bl fn_804FB554
     b lbl_fn_804D25D4_00004898
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00002834
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     bl fn_804D6380
     mr r22, r3
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     addi r4, r22, 0x1
     bl fn_804D6370
@@ -3238,7 +3235,7 @@ lbl_fn_804D25D4_00002834:
     bl fn_804D8614
     addi r3, r24, 0x4fc
     li r4, 0xf
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     bl fn_804814F0
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00004898
@@ -3250,14 +3247,14 @@ lbl_fn_804D25D4_00002834:
     li r7, 0x0
     bl dvd_showDiskErrorDialog
     b lbl_fn_804D25D4_00004898
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000028B4
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     bl fn_804D6380
     mr r22, r3
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     addi r4, r22, 0x1
     bl fn_804D6370
@@ -3275,20 +3272,20 @@ lbl_fn_804D25D4_000028B4:
     bl fn_804D8914
     addi r3, r24, 0x4fc
     li r4, 0x10
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_000028F0:
     mr r3, r24
     bl fn_804D87B4
     b lbl_fn_804D25D4_00004898
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00002928
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     bl fn_804D6380
     mr r22, r3
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     addi r4, r22, 0x1
     bl fn_804D6370
@@ -3306,20 +3303,20 @@ lbl_fn_804D25D4_00002928:
     bl fn_804D97F4
     addi r3, r24, 0x4fc
     li r4, 0x11
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_00002964:
     mr r3, r24
     bl fn_804D90E4
     b lbl_fn_804D25D4_00004898
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_0000299C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     bl fn_804D6380
     mr r22, r3
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     addi r4, r22, 0x1
     bl fn_804D6370
@@ -3349,20 +3346,20 @@ lbl_fn_804D25D4_0000299C:
 lbl_fn_804D25D4_000029F4:
     addi r3, r24, 0x4fc
     li r4, 0xd
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_00002A04:
     mr r3, r24
     bl fn_804D9970
     b lbl_fn_804D25D4_00004898
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00002A3C
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     bl fn_804D6380
     mr r22, r3
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6378
     addi r4, r22, 0x1
     bl fn_804D6370
@@ -3383,7 +3380,7 @@ lbl_fn_804D25D4_00002A5C:
     beq lbl_fn_804D25D4_00002AA8
     addi r3, r24, 0x4fc
     li r4, 0x12
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     bl viewport_getGlobalContext
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00004898
@@ -3434,8 +3431,8 @@ lbl_fn_804D25D4_00002B24:
     beq lbl_fn_804D25D4_00002B58
     addi r3, r24, 0x4fc
     li r4, 0x13
-    bl fn_804D16A0
-    bl fn_804D16D0
+    bl net_friend_setErrorCode
+    bl net_friend_getErrorCode
     li r4, 0x15
     bl net_queue_transitionState
     mr r3, r24
@@ -3631,7 +3628,7 @@ lbl_fn_804D25D4_00002DF4:
 lbl_fn_804D25D4_00002E0C:
     addi r3, r24, 0x4fc
     li r4, 0x1a
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     addi r3, r1, 0x18
     li r4, 0x1010
     bl fn_804D6414
@@ -3666,7 +3663,7 @@ lbl_fn_804D25D4_00002E68:
     bl fn_8020A3E4
     li r4, 0x0
     bl boss_updateLaserAimMatrix
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xf
     bl net_queue_transitionState
     mr r3, r24
@@ -3712,14 +3709,14 @@ lbl_fn_804D25D4_00002ED8:
     bl net_getPacketManager
     mr r4, r22
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804D25D4_00002F50:
     mr r3, r24
     li r4, 0x384
     bl fn_804D6388
     addi r3, r24, 0x4fc
     li r4, 0x1b
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     bl fn_8020A3E4
     li r4, 0x0
@@ -3791,8 +3788,8 @@ lbl_fn_804D25D4_00003054:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x1d
-    bl fn_804D16A0
-    bl fn_804D16D0
+    bl net_friend_setErrorCode
+    bl net_friend_getErrorCode
     li r4, 0x10
     bl net_queue_transitionState
     bl fn_804D16D8
@@ -3815,7 +3812,7 @@ lbl_fn_804D25D4_00003054:
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
     b lbl_fn_804D25D4_00004898
     mr r3, r24
     bl fn_804E9364
@@ -3824,7 +3821,7 @@ lbl_fn_804D25D4_00003054:
     blt lbl_fn_804D25D4_00003110
     addi r3, r24, 0x4fc
     li r4, 0x1c
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     li r0, 0x0
     stw r0, 0x558(r24)
     mr r3, r24
@@ -3889,7 +3886,7 @@ lbl_fn_804D25D4_00003110:
     stw r3, 0x5b8(r24)
     addi r3, r24, 0x4fc
     stw r27, 0x534(r24)
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     lwz r0, 0x540(r24)
     stw r0, 0x544(r24)
     bl net_getFriendManager
@@ -4024,7 +4021,7 @@ lbl_fn_804D25D4_000033DC:
     stb r0, -0x3(r4)
 lbl_fn_804D25D4_000033F4:
     addi r3, r1, 0x68
-    bl fn_8020A81C
+    bl str_findEntryByString
     cmpwi r3, 0x0
     mr r4, r3
     beq lbl_fn_804D25D4_00003410
@@ -4506,7 +4503,7 @@ lbl_fn_804D25D4_00003A9C:
     bl net_getPacketManager
     mr r4, r25
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
 lbl_fn_804D25D4_00003B10:
     mr r3, r24
     li r4, 0x2
@@ -4613,7 +4610,7 @@ lbl_fn_804D25D4_00003C54:
     bl net_getPacketManager
     li r4, -0x1
     li r5, 0x1
-    bl fn_8050DDE0
+    bl net_p2p_flushPacketQueue
     mr r3, r24
     li r4, 0x3
     bl fn_804D6010
@@ -4921,7 +4918,7 @@ lbl_fn_804D25D4_0000410C:
     bne lbl_fn_804D25D4_0000414C
     addi r3, r24, 0x4fc
     li r4, 0x1f
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     addis r3, r24, 0x1
     li r0, 0x1
     stb r0, -0x6618(r3)
@@ -4941,7 +4938,7 @@ lbl_fn_804D25D4_0000414C:
     b lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x21
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     bl fn_804D16D8
     li r4, 0x4
     bl fn_804B50C0
@@ -4994,7 +4991,7 @@ lbl_fn_804D25D4_00004200:
 lbl_fn_804D25D4_00004220:
     addi r3, r24, 0x4fc
     li r4, 0x22
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     bl viewport_getGlobalContext
     cmpwi r3, 0x0
@@ -5013,7 +5010,7 @@ lbl_fn_804D25D4_00004220:
     bl viewport_getGlobalContext
     mr r4, r24
     li r5, 0x0
-    bl fn_800F7FA8
+    bl viewport_initAudioInstances
     bl viewport_getGlobalContext
     addis r4, r24, 0x1
     li r5, 0x0
@@ -5027,12 +5024,12 @@ lbl_fn_804D25D4_00004220:
     mr r3, r24
     li r4, 0x0
     bl fn_804DC454
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x9
     bl net_queue_transitionState
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6018
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xf
     bl fn_804D60F0
     li r25, 0xa
@@ -5044,9 +5041,9 @@ lbl_fn_804D25D4_000042D4:
     bl fn_804D6010
     mr r3, r24
     bl fn_804DC35C
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6018
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xf
     bl fn_804D60F0
     li r4, 0x0
@@ -5193,7 +5190,7 @@ lbl_fn_804D25D4_000044F8:
     lwz r0, 0xd8(r3)
     stw r0, 0xb0(r3)
     mr r3, r24
-    bl fn_804EB1B0
+    bl credits_checkRollState
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_00004568
     lwz r4, 0xd8(r20)
@@ -5221,7 +5218,7 @@ lbl_fn_804D25D4_00004568:
     bl net_getFriendManager
     li r4, 0x0
     bl fn_8050A3D4
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0xd
     bl net_queue_transitionState
 lbl_fn_804D25D4_000045A8:
@@ -5278,10 +5275,10 @@ lbl_fn_804D25D4_00004654:
     li r4, 0x9d
     li r5, 0x16
     bl fn_804FB474
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000046D8
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x4
     bl fn_804D65D8
     b lbl_fn_804D25D4_000046D8
@@ -5294,17 +5291,17 @@ lbl_fn_804D25D4_00004690:
     li r4, 0x9f
     li r5, 0x16
     bl fn_804FB474
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000046D8
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     li r4, 0x4
     bl fn_804D65D8
     b lbl_fn_804D25D4_000046D8
 lbl_fn_804D25D4_000046CC:
     mr r4, r25
     addi r3, r24, 0x4fc
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
 lbl_fn_804D25D4_000046D8:
     mr r3, r24
     bl fn_804E9364
@@ -5336,7 +5333,7 @@ lbl_fn_804D25D4_00004734:
 lbl_fn_804D25D4_00004740:
     addi r3, r24, 0x4fc
     li r4, 0x24
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     bl fn_804D6684
     bl fn_804D5FA4
@@ -5344,35 +5341,35 @@ lbl_fn_804D25D4_00004740:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x25
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x27
-    bl fn_804D16A0
-    bl fn_804D16D0
+    bl net_friend_setErrorCode
+    bl net_friend_getErrorCode
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00004898
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6648
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_000047A8
     addi r3, r24, 0x4fc
     li r4, 0x27
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_000047A8:
-    bl fn_804D16D0
+    bl net_friend_getErrorCode
     bl fn_804D6648
     cmpwi r3, 0x2
     bne lbl_fn_804D25D4_000047C8
     addi r3, r24, 0x4fc
     li r4, 0x28
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_000047C8:
     addi r3, r24, 0x4fc
     li r4, 0x26
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     bl fn_804D5F08
@@ -5413,7 +5410,7 @@ lbl_fn_804D25D4_00004840:
 lbl_fn_804D25D4_00004860:
     addi r3, r24, 0x4fc
     li r4, 0x29
-    bl fn_804D16A0
+    bl net_friend_setErrorCode
     b lbl_fn_804D25D4_00004898
     bl fn_804D6684
     bl fn_804D5FA4
@@ -5421,8 +5418,8 @@ lbl_fn_804D25D4_00004860:
     bne lbl_fn_804D25D4_00004898
     addi r3, r24, 0x4fc
     li r4, 0x2a
-    bl fn_804D16A0
-    bl fn_804D16D0
+    bl net_friend_setErrorCode
+    bl net_friend_getErrorCode
     li r4, 0x12
     bl net_queue_transitionState
 lbl_fn_804D25D4_00004898:
@@ -5481,10 +5478,10 @@ lbl_fn_804D25D4_00004958:
     bl fn_804D5FAC
     cmpwi r3, 0xc
     bne lbl_fn_804D25D4_00004984
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_00004984
-    bl fn_804D5FC4
+    bl net_voice_getConfigParam
     bl fn_804D6358
     cmpwi r3, 0x7
     blt lbl_fn_804D25D4_000049A4

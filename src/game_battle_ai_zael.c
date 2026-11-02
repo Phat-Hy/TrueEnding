@@ -15,7 +15,7 @@ extern void mem_realloc(void);
 extern void mem_getAllocSize(void);
 extern void route_findNextWaypoint(void);
 extern void route_interpolatePath(void);
-extern void fn_80087858(void);
+extern void route_allocWaypoint(void);
 extern void route_createSegment(void);
 extern void route_createWaypoint(void);
 extern void zone_testPointInBounds(void);
@@ -122,7 +122,7 @@ void fn_80430428(void);
 void fn_804307B4(void);
 void fn_804308F8(void);
 void fn_80430B54(void);
-void fn_80430BAC(void);
+u32 fn_80430BAC(void *p);
 void fn_80430BC0(void);
 void fn_80430D7C(void);
 void fn_80430DE4(void);
@@ -1410,14 +1410,9 @@ asm void fn_80430B54(void)
     blr
 }
 
-asm void fn_80430BAC(void)
+u32 fn_80430BAC(void *p)
 {
-    nofralloc
-    lwz r3, 0x54(r3)
-    subi r0, r3, 0x1
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x54) == 0x1;
 }
 
 asm void fn_80430BC0(void)
@@ -1666,7 +1661,7 @@ lbl_fn_80430DE4_000014CC:
     addi r5, r29, 0x8c0
     li r6, 0x0
     li r7, 0x0
-    bl fn_80087858
+    bl route_allocWaypoint
     lfs f1, lbl_80886818
     mr r3, r30
     lfs f2, lbl_80886860

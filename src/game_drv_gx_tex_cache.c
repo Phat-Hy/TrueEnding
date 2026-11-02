@@ -94,7 +94,7 @@ extern void GXSetCurrentMtx(void);
 extern void fn_80619920(void);
 extern void fn_806199D0(void);
 extern void fn_8061A0F0(void);
-extern void fn_8061A100(void);
+extern void gx_displayList_invokeVtableMethod(void);
 extern void fn_8061A110(void);
 extern void fn_80625BF0(void);
 extern void fn_80625C90(void);
@@ -153,7 +153,7 @@ void fn_805C42B0(void);
 void fn_805C4570(void);
 void fn_805C45E0(void);
 void fn_805C4630(void);
-void fn_805C4680(void);
+u32 fn_805C4680(void);
 void fn_805C4690(void);
 
 asm void fn_805C3330(void)
@@ -817,10 +817,9 @@ lbl_fn_805C3B20_000008F0:
     blr
 }
 
-asm void fn_805C3C40(void)
+void fn_805C3C40(void)
 {
-    nofralloc
-    b fn_805E09A0
+    fn_805E09A0();
 }
 
 asm void fn_805C3C50(void)
@@ -838,7 +837,7 @@ asm void fn_805C3C60(void)
     lis r5, lbl_807980D4@ha
     mr r4, r3
     lwz r3, lbl_807980D4@l(r5)
-    b fn_8061A100
+    b gx_displayList_invokeVtableMethod
 }
 
 asm void fn_805C3C70(void)
@@ -1086,10 +1085,9 @@ asm void fn_805C3F40(void)
     blr
 }
 
-asm void fn_805C3FA0(void)
+void fn_805C3FA0(void)
 {
-    nofralloc
-    b fn_805C38B0
+    fn_805C38B0();
 }
 
 asm void fn_805C3FB0(void)
@@ -1567,12 +1565,9 @@ asm void fn_805C4630(void)
     blr
 }
 
-asm void fn_805C4680(void)
+u32 fn_805C4680(void)
 {
-    nofralloc
-    lis r3, lbl_807CA148@ha
-    lwz r3, lbl_807CA148@l(r3)
-    blr
+    return *(u32 *)lbl_807CA148;
 }
 
 asm void fn_805C4690(void)

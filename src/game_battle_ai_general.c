@@ -180,7 +180,7 @@ void fn_8043D594(void);
 void fn_8043D618(void);
 void fn_8043D6E4(void);
 void fn_8043D6F4(void);
-void fn_8043D930(void);
+void *fn_8043D930(const void *p, u32 idx);
 void fn_8043D940(void);
 void fn_8043D9F8(void);
 void fn_8043DB84(void);
@@ -193,7 +193,7 @@ void fn_8043E134(void);
 void fn_8043E1F0(void);
 void fn_8043E4E4(void);
 void fn_8043E514(void);
-void fn_8043E56C(void);
+u32 fn_8043E56C(void *p);
 void fn_8043E580(void);
 void fn_8043E6B0(void);
 void fn_8043E770(void);
@@ -1754,13 +1754,9 @@ lbl_fn_8043D6F4_000015E4:
     blr
 }
 
-asm void fn_8043D930(void)
+void *fn_8043D930(const void *p, u32 idx)
 {
-    nofralloc
-    lwz r3, 0x0(r3)
-    slwi r0, r4, 2
-    add r3, r3, r0
-    blr
+    return (u8 *)*(const void **)p + (idx << 2);
 }
 
 asm void fn_8043D940(void)
@@ -2649,14 +2645,9 @@ asm void fn_8043E514(void)
     blr
 }
 
-asm void fn_8043E56C(void)
+u32 fn_8043E56C(void *p)
 {
-    nofralloc
-    lwz r3, 0x54(r3)
-    subi r0, r3, 0x1
-    cntlzw r0, r0
-    srwi r3, r0, 5
-    blr
+    return *(u32 *)((u8 *)p + 0x54) == 0x1;
 }
 
 asm void fn_8043E580(void)

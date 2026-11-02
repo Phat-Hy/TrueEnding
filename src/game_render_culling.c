@@ -37,7 +37,7 @@ extern void fn_803E3384(void);
 extern void boss_getOffset54(void);
 extern void boss_getOffset50(void);
 extern void atn_LoadHandle_isLoading(void);
-extern void fn_805A4984(void);
+extern void string_parseQuotedToken(void);
 extern void PSVECMag(void);
 extern void printf(void);
 extern void strcmp(void);
@@ -73,7 +73,7 @@ void fn_802AC8E8(void);
 void fn_802ACC94(void);
 void fn_802ACCB4(void);
 void fn_802ACD3C(void);
-void fn_802AD358(void);
+void fn_802AD358(void *p);
 void fn_802AD36C(void);
 void fn_802AD3D4(void);
 void fn_802AD930(void);
@@ -517,7 +517,7 @@ lbl_fn_802AC8E8_000005F0:
     mr r3, r29
     addi r4, r29, 0x1a84
     addi r5, r1, 0x44
-    bl fn_805A4984
+    bl string_parseQuotedToken
     b lbl_fn_802AC8E8_00000718
 lbl_fn_802AC8E8_00000618:
     mr r3, r30
@@ -528,7 +528,7 @@ lbl_fn_802AC8E8_00000618:
     mr r3, r29
     addi r4, r29, 0x1a8c
     addi r5, r1, 0x44
-    bl fn_805A4984
+    bl string_parseQuotedToken
     b lbl_fn_802AC8E8_00000718
 lbl_fn_802AC8E8_00000640:
     mr r3, r30
@@ -1086,14 +1086,11 @@ lbl_fn_802ACD3C_00000DF0:
     blr
 }
 
-asm void fn_802AD358(void)
+void fn_802AD358(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 0x4) = 0;
+    *(u32 *)((u8 *)p + 0x8) = 0;
 }
 
 asm void fn_802AD36C(void)
@@ -1867,10 +1864,9 @@ lbl_fn_802AD930_000018E4:
     blr
 }
 
-asm void fn_802ADE54(void)
+void fn_802ADE54(void)
 {
-    nofralloc
-    b dialog_renderWindow
+    dialog_renderWindow();
 }
 
 asm void fn_802ADE58(void)
