@@ -22,7 +22,11 @@
 # 5c.46 AP-N). logs_ap/ is the scratch directory the project already uses for exactly
 # this; the default stays logs/invariant.log.
 param(
-    [string]$Log = ''
+    [string]$Log = '',
+    # 5c.46 AP-CD §6: deliberate, explicit opt-ins (e.g. "TLS_AURORA_MERGE=1") applied AFTER the
+    # scrub loop and after the promoted-renderer assignment, so a gate can measure an opt-in path
+    # without the gate inheriting one by accident. Same "K=V;K2=V2" form as cadence_run.ps1.
+    [string]$ExtraEnv = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -293,6 +297,12 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',
+               # 5c.46 AP-CD §6: the draw-shape instrument prints only, and the strip-stitch merge
+               # is picture-identical AT THE RECORDED REFERENCES (gate_merge.log, PASS attempt 1
+               # with it on) - but a gate must still measure one known configuration, so neither
+               # may leak in from the shell. To gate the merge deliberately, pass it back with
+               # `-ExtraEnv "TLS_AURORA_MERGE=1"` (applied after this scrub list, below).
+               'TLS_AURORA_DRAWDIST','TLS_AURORA_MERGE',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
@@ -303,6 +313,17 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
 # runner directly with it - which is how the layer pair B4646917... / 22B1CE31... was re-verified.
 $env:TLS_AURORA         = '1'
 $env:TLS_AURORA_PUBLISH = '1'
+
+# 5c.46 AP-CD §6: explicit opt-ins, applied HERE and nowhere earlier. Deliberately before the shot
+# configuration below, so an opt-in can never override the gate's own TLS_SHOT_FRAMES/TLS_SHOT_GUEST
+# (those stay a property of this script).
+if ($ExtraEnv) {
+    foreach ($pair in ($ExtraEnv -split ';')) {
+        $kv = $pair -split '=', 2
+        if ($kv.Count -eq 2 -and $kv[0].Trim()) { Set-Item -Path ("env:" + $kv[0].Trim()) -Value $kv[1].Trim() }
+    }
+    Write-Host ("[gate] ExtraEnv: {0}" -f $ExtraEnv)
+}
 
 $env:TLS_INPUT_SCRIPT = $INPUT
 # TLS_SHOT_GUEST=1 IS REQUIRED (5c.46 AP-AO). Without it, `TLS_SHOT_FRAMES` matches the PRESENT

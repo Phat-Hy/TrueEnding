@@ -415,6 +415,12 @@ static void frame_impl(const void* fifo, uint32_t len, int want_readback, int* d
     uint32_t copies = 0, consumed = 0;
     g_liveRewritten.clear();
     const uint64_t drawsBefore = g_draws;
+    /* 5c.46 AP-CD §6: per-frame draw-shape snapshots (see drawdist_note_draw in aurora_replay.cpp). */
+    const uint64_t vtxBefore = g_vertices, mergeBefore = g_mergeable,
+                   strictBefore = g_mergeableStrict, degenBefore = g_degenerate;
+    uint64_t histBefore[8], primBefore[32];
+    for (int k = 0; k < 8; ++k) histBefore[k] = g_vcntHist[k];
+    for (int k = 0; k < 32; ++k) primBefore[k] = g_primCounts[k];
     if (!rewrite_frame(static_cast<const uint8_t*>(fifo), len, 0, len, g_liveState,
                        g_liveRewritten, copies, consumed, err)) {
       std::printf("[AuroraLive] adapter failed: %s\n", err.c_str());
@@ -424,6 +430,45 @@ static void frame_impl(const void* fifo, uint32_t len, int want_readback, int* d
       if (draws_out) *draws_out = static_cast<int>(g_draws - drawsBefore);
       if (rewritten_out) *rewritten_out = static_cast<int>(copies);
       if (consumed != len) std::printf("[AuroraLive] adapter consumed %u of %u bytes\n", consumed, len);
+      /* The draw-shape line. Inert unless TLS_AURORA_DRAWDIST is set: one line per fed frame that
+       * actually drew, which is what the field window needs (the host's counter only prints every
+       * 500 publishes and therefore never samples the field - handover 5c.46 AP-CD §5 trap (a)). */
+      {
+        static int s_dd = -1;
+        if (s_dd < 0) s_dd = std::getenv("TLS_AURORA_DRAWDIST") ? 1 : 0;
+        const uint64_t dd = g_draws - drawsBefore;
+        if (s_dd && dd) {
+          static uint64_t s_fed = 0;
+          ++s_fed;
+          const double mPct = 100.0 * (double)(g_mergeable - mergeBefore) / (double)dd;
+          const double sPct = 100.0 * (double)(g_mergeableStrict - strictBefore) / (double)dd;
+          const double dPct = 100.0 * (double)(g_degenerate - degenBefore) / (double)dd;
+          std::printf("[AuroraDraw] fed %llu: draws %llu vtx %llu | mergeable %llu (%.1f%%) "
+                      "strict %llu (%.1f%%) degenerate %llu (%.1f%%) | prim quads %llu tris %llu "
+                      "strip %llu fan %llu lines %llu other %llu | vcnt <=2:%llu <=4:%llu <=8:%llu "
+                      "<=16:%llu <=64:%llu <=256:%llu <=1024:%llu >1024:%llu\n",
+                      (unsigned long long)s_fed, (unsigned long long)dd,
+                      (unsigned long long)(g_vertices - vtxBefore),
+                      (unsigned long long)(g_mergeable - mergeBefore), mPct,
+                      (unsigned long long)(g_mergeableStrict - strictBefore), sPct,
+                      (unsigned long long)(g_degenerate - degenBefore), dPct,
+                      (unsigned long long)(g_primCounts[16] - primBefore[16]),  /* 0x80 QUADS */
+                      (unsigned long long)(g_primCounts[18] - primBefore[18]),  /* 0x90 TRIANGLES */
+                      (unsigned long long)(g_primCounts[19] - primBefore[19]),  /* 0x98 STRIP */
+                      (unsigned long long)(g_primCounts[20] - primBefore[20]),  /* 0xA0 FAN */
+                      (unsigned long long)((g_primCounts[21] - primBefore[21]) + (g_primCounts[22] - primBefore[22])),
+                      (unsigned long long)(g_primCounts[23] - primBefore[23]),  /* 0xB8 POINTS */
+                      (unsigned long long)(g_vcntHist[0] - histBefore[0]),
+                      (unsigned long long)(g_vcntHist[1] - histBefore[1]),
+                      (unsigned long long)(g_vcntHist[2] - histBefore[2]),
+                      (unsigned long long)(g_vcntHist[3] - histBefore[3]),
+                      (unsigned long long)(g_vcntHist[4] - histBefore[4]),
+                      (unsigned long long)(g_vcntHist[5] - histBefore[5]),
+                      (unsigned long long)(g_vcntHist[6] - histBefore[6]),
+                      (unsigned long long)(g_vcntHist[7] - histBefore[7]));
+          std::fflush(stdout);
+        }
+      }
     }
   }
   if (want_readback) {

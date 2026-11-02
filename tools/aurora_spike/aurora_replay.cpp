@@ -160,6 +160,60 @@ uint64_t g_texObjs = 0;       /* GX_AURORA_LOAD_TEXOBJ commands synthesised from
 uint64_t g_wrapFix = 0;       /* reserved GX wrap mode 3 mapped to MIRROR (aurora FATALs on 3) */
 int g_scissorDumps = 0;
 int g_maxCmds = -1;
+
+/* -------------------------------------------------------------------------------------------
+ * 5c.46 AP-CD §6 - DRAW-SHAPE INSTRUMENT (inert unless the host asks; TLS_AURORA_DRAWDIST).
+ *
+ * The draw-merge question ("how many of the field's ~9k-21k draws could be one draw?") needs a
+ * count of draws that are ADJACENT TO ANOTHER DRAW with no state change between them. That is a
+ * property of the command stream, so it is counted here, in the one parser both the harness and
+ * the live path run through.
+ *
+ * THE COMMAND BYTE IS prim|fmt. `cmd & 0xF8` is the GX primitive (0x80 QUADS, 0x90 TRIANGLES,
+ * 0x98 TRIANGLE_STRIP, 0xA0 TRIANGLE_FAN, ...) and `cmd & 7` is the vertex format - recomp/gx_pipeline.c
+ * decodes the same two fields at its own line 3056. The FIRST version of this counter compared only
+ * `fmt`, which counted a QUADS->TRIANGLES draw pair as mergeable; the measurement that exposed that
+ * is why the strict count exists.
+ *
+ * MERGEABLE (loose): no state-changing command reached the parser between this draw and the previous
+ * one, and the command byte is identical. That is a reordering-free "could be one draw" test.
+ *
+ * MERGEABLE_STRICT: the above AND the primitive is a LIST topology whose concatenation is exact -
+ * QUADS (vcnt multiple of 4) or TRIANGLES (multiple of 3) - with both counts multiples of that unit.
+ * Strips and fans are excluded because joining two strips adds a bridge triangle; those need index
+ * rewriting, not concatenation, and the picture would move.
+ *
+ * DEGENERATE: vcnt < 3, i.e. a draw that cannot form a triangle at all.
+ * ----------------------------------------------------------------------------------------- */
+uint64_t g_stateGen = 1;     /* non-zero at frame start: the first draw of a frame is never merged */
+uint64_t g_mergeable = 0;    /* same command byte, no state change between */
+uint64_t g_mergeableStrict = 0; /* same command byte, list topology, exact multiple */
+uint64_t g_degenerate = 0;
+uint64_t g_primCounts[32] = {0};  /* indexed by (cmd >> 3) & 31 */
+uint32_t g_prevCmd = 0xFFu;
+uint32_t g_prevVcnt = 0;
+/* vcnt buckets: <=2, <=4, <=8, <=16, <=64, <=256, <=1024, >1024 */
+uint64_t g_vcntHist[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+static inline uint32_t prim_unit(uint32_t cmd) {
+  if ((cmd & 0xF8) == 0x80) return 4;  /* GX_PRIMITIVE_QUADS */
+  if ((cmd & 0xF8) == 0x90) return 3;  /* GX_PRIMITIVE_TRIANGLES */
+  return 0;                            /* strips / fans / lines / points: not concatenable */
+}
+static inline void drawdist_note_draw(uint8_t cmd, uint32_t vcnt) {
+  ++g_primCounts[(cmd >> 3) & 31];
+  if (g_stateGen == 0 && cmd == g_prevCmd) {
+    ++g_mergeable;
+    const uint32_t unit = prim_unit(cmd);
+    if (unit && (vcnt % unit) == 0 && (g_prevVcnt % unit) == 0) ++g_mergeableStrict;
+  }
+  g_prevCmd = cmd;
+  g_prevVcnt = vcnt;
+  g_stateGen = 0;
+  if (vcnt < 3) ++g_degenerate;
+  const int b = vcnt <= 2 ? 0 : vcnt <= 4 ? 1 : vcnt <= 8 ? 2 : vcnt <= 16 ? 3
+                : vcnt <= 64 ? 4 : vcnt <= 256 ? 5 : vcnt <= 1024 ? 6 : 7;
+  ++g_vcntHist[b];
+}
 /* 5c.46 AP-BM: --probe-at-cmd N inserts the probe EFB copy *inside* the last replayed frame, right
  * after command N, instead of at the end of it. --max-cmds truncates a frame, so it can only show
  * the EFB between frames; the composite tail of guest 2801 rewrites the whole EFB in four draws
@@ -747,6 +801,11 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
   uint32_t i = begin;
   int cmds = 0;
   g_traceCount = 0;
+  /* 5c.46 AP-CD §6: a frame (or slice) boundary is a state boundary for the merge count - the first
+   * draw of a slice cannot be merged into the last draw of the previous one. */
+  g_stateGen = 1;
+  g_prevCmd = 0xFFu;
+  g_prevVcnt = 0;
   while (i < size) {
     if (i >= limit) break;
     consumed = i;
@@ -756,6 +815,9 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
     }
     const uint8_t cmd = in[i];
     ++cmds;
+    /* 5c.46 AP-CD §6: any non-NOP, non-draw command is a state boundary for the merge count. The
+     * draw path itself calls drawdist_note_draw(), which resets this. */
+    if (cmd != 0x00 && cmd < 0x80) ++g_stateGen;
     if (g_probeAtCmd > 0 && cmds == g_probeAtCmd && !g_probeInserted && g_probeCmd != nullptr) {
       out.insert(out.end(), g_probeCmd->begin(), g_probeCmd->end());
       g_probeInserted = true;
@@ -980,17 +1042,6 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
        * 3 616 538 624 bytes of array declarations per frame (3 449 bases x ~1 MiB, re-uploaded
        * after each of the frame's 10 invalidations). Sizing from the real indices makes the same
        * frame's array traffic a few megabytes. */
-      if (i + 3 + uint64_t(vcnt) * vtxSize <= size) {
-        emit_draw_array_bases(out, st, fmt, vcnt, in + i + 3);
-      }
-      /* Any texture whose image0/image3 changed since the last draw gets its host pointer handed
-       * to aurora now (see THE FOURTH REGISTER CLASS). */
-      for (int m = 0; m < 8; ++m) {
-        if (st.tex[m].dirty && st.tex[m].have && st.tex[m].image0 != 0xFFFFFFFFu) {
-          emit_texobj(out, static_cast<uint32_t>(m), st.tex[m]);
-          st.tex[m].dirty = false;
-        }
-      }
       const uint64_t total = 3ull + uint64_t(vcnt) * vtxSize;
       if (vtxSize == 0 || i + total > size) {
         err = "draw with unknown vertex size at offset " + std::to_string(i) + " (fmt " +
@@ -1012,6 +1063,105 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
           return false;
         }
       }
+      /* ---------------------------------------------------------------------------------------
+       * 5c.46 AP-CD §6 - STRIP STITCHING (TLS_AURORA_MERGE, default OFF).
+       *
+       * WHY NOT A STATE-KEY MERGE. The measurement in §6 says 93 % of the field's draws are
+       * adjacent same-state draws - but 97 % of them are TRIANGLE STRIPS, and concatenating two
+       * strips is unsound: the strip's winding continues across the join, so the last vertex of A
+       * and the first of B form a bridge triangle the guest never drew. The strict
+       * concatenable-topology count is 0.1 %, i.e. the cheap merge is falsified.
+       *
+       * WHAT THIS DOES INSTEAD. Two (or three) duplicated vertices are inserted at each join:
+       *   x = the previous strip's LAST vertex, y = the next strip's FIRST vertex
+       * gives four degenerate triangles in a row - (a[n-2],a[n-1],a[n-1]), (a[n-1],a[n-1],b0),
+       * (a[n-1],b0,b0), (b0,b0,b1) - and then (b0,b1,b2), which is B's own first triangle. A
+       * degenerate triangle has zero area, so it rasterises nothing. The parity rule is what keeps
+       * B's winding: B's first triangle must land at an EVEN triangle index, so a preceding strip
+       * with an EVEN vertex count takes 2 duplicates and an ODD one takes 3. Getting this wrong
+       * flips B's facing and the gate would see it as missing or inverted geometry.
+       *
+       * The vertex payload is the packed guest format, so "duplicate a vertex" is a vtxSize-byte
+       * copy - no decoding, no index rewriting. The merged draw is one command with vcnt summed
+       * (capped at 65 535, the field's width), and its array bases are sized once from the merged
+       * payload's own indices, which is a superset of every strip's.
+       * ------------------------------------------------------------------------------------- */
+      {
+        static int s_merge = -1;
+        if (s_merge < 0) s_merge = std::getenv("TLS_AURORA_MERGE") ? 1 : 0;
+        uint32_t groupEnd = static_cast<uint32_t>(i + total);
+        uint32_t vtotal = vcnt;
+        if (s_merge && (cmd & 0xF8) == 0x98u && vtxSize && vtxSize <= 512u) {
+          uint32_t j = groupEnd;
+          while (j < size && j < limit && j + 3 <= size && in[j] == cmd) {
+            const uint32_t v2 = (uint32_t(in[j + 1]) << 8) | in[j + 2];
+            if (v2 == 0) break;
+            const uint64_t b2 = 3ull + uint64_t(v2) * vtxSize;
+            if (j + b2 > size) break;
+            /* PARITY IS ON THE MERGED LENGTH, not on the strip's own count: the next strip's first
+             * real triangle lands at triangle index (vtotal + k - 2), and it must be EVEN, so k
+             * depends on the accumulated vertex count. Using the individual strip's length is only
+             * right for the first join. */
+            const uint32_t k = (vtotal & 1u) ? 3u : 2u;
+            if (vtotal + k + v2 > 65535u) break;
+            vtotal += k + v2;
+            j += static_cast<uint32_t>(b2);
+          }
+          groupEnd = j;
+        }
+        if (groupEnd > i + total) {
+          /* Build the merged payload with the duplicates, then emit one draw. */
+          std::vector<uint8_t> merged;
+          merged.reserve(static_cast<size_t>(vtotal) * vtxSize);
+          merged.insert(merged.end(), in + i + 3, in + i + 3 + static_cast<size_t>(vcnt) * vtxSize);
+          uint32_t pos = static_cast<uint32_t>(i + total);
+          uint32_t built = vcnt;
+          while (pos < groupEnd) {
+            const uint32_t v2 = (uint32_t(in[pos + 1]) << 8) | in[pos + 2];
+            const uint8_t* p2 = in + pos + 3;
+            const uint32_t k = (built & 1u) ? 3u : 2u;
+            const size_t sz = merged.size();
+            merged.resize(sz + static_cast<size_t>(k) * vtxSize);
+            std::memcpy(&merged[sz], &merged[sz - vtxSize], vtxSize); /* x = previous last */
+            std::memcpy(&merged[sz + vtxSize], p2, vtxSize);          /* y = next first */
+            if (k == 3u) std::memcpy(&merged[sz + 2 * vtxSize], p2, vtxSize); /* parity duplicate */
+            const size_t sz3 = merged.size();
+            merged.resize(sz3 + static_cast<size_t>(v2) * vtxSize);
+            std::memcpy(&merged[sz3], p2, static_cast<size_t>(v2) * vtxSize);
+            pos += static_cast<uint32_t>(3ull + uint64_t(v2) * vtxSize);
+            built += k + v2;
+          }
+          vtotal = built;
+          for (int m = 0; m < 8; ++m) {
+            if (st.tex[m].dirty && st.tex[m].have && st.tex[m].image0 != 0xFFFFFFFFu) {
+              emit_texobj(out, static_cast<uint32_t>(m), st.tex[m]);
+              st.tex[m].dirty = false;
+            }
+          }
+          emit_draw_array_bases(out, st, fmt, vtotal, merged.data());
+          out.push_back(cmd);
+          out.push_back(static_cast<uint8_t>((vtotal >> 8) & 0xFFu));
+          out.push_back(static_cast<uint8_t>(vtotal & 0xFFu));
+          out.insert(out.end(), merged.begin(), merged.end());
+          if (vtotal > g_maxVcnt) g_maxVcnt = vtotal;
+          g_draws++;
+          g_vertices += vtotal;
+          drawdist_note_draw(cmd, vtotal);
+          i = groupEnd;
+          continue;
+        }
+      }
+      if (i + 3 + uint64_t(vcnt) * vtxSize <= size) {
+        emit_draw_array_bases(out, st, fmt, vcnt, in + i + 3);
+      }
+      /* Any texture whose image0/image3 changed since the last draw gets its host pointer handed
+       * to aurora now (see THE FOURTH REGISTER CLASS). */
+      for (int m = 0; m < 8; ++m) {
+        if (st.tex[m].dirty && st.tex[m].have && st.tex[m].image0 != 0xFFFFFFFFu) {
+          emit_texobj(out, static_cast<uint32_t>(m), st.tex[m]);
+          st.tex[m].dirty = false;
+        }
+      }
       if (vcnt > g_maxVcnt) {
         g_maxVcnt = vcnt;
         std::fprintf(stderr, "[replay] largest draw so far: offset %u fmt %u vcnt %u vtxsize %u\n", i, fmt,
@@ -1019,6 +1169,7 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
       }
       g_draws++;
       g_vertices += vcnt;
+      drawdist_note_draw(cmd, vcnt);   /* 5c.46 AP-CD §6 */
       out.insert(out.end(), in + i, in + i + total);
       i += static_cast<uint32_t>(total);
     } else {

@@ -17676,3 +17676,106 @@ Field per-block cost moved 145-148 -> 346-362 ns/block over the same interval.
 **What it *does* correlate with: the guest is on a different path.** The fast run delivered **214** `[Input] Player Pressed` events driven by `TLS_INPUT_SCRIPT` (A/B at the scripted frames); the slow runs delivered **5**, all of them `0x30` = A|Y, i.e. `tls_auto_accept_apply`'s prompt-dismissal press rather than the script. So the guest's menus/prompts are being reached differently, and the CPU difference is at least partly a *different amount of guest work* — which fits the emulated VI timing being wall-clock-paced: a slower host changes when prompts appear relative to frames, the auto-accept path takes over, and the divergence amplifies. **The gate is not affected**: `gate_cd` ran inside this window and still produced handover 1 680 with both references byte-identical, so the picture contract is robust to it even when the timing is not.
 
 **The rule this leaves.** Absolute frame times are only comparable within a boot that shows ~13 ms CPU at frame 300 and ~145 ns/block in the field. Outside that band, quote pairs only (which is what §2 does), and treat the numbers as a property of the host's state, not of the code. The cause is still unknown; the next session should re-baseline with one 900-frame control before trusting anything, and if the band is not recovered, investigate the VI pacing path (`vblank`/`retrace` scheduling in `host_runner.c`) rather than the renderer.
+
+#### 5c.46 AP-CD §4 — THE BAND DID NOT RECOVER, AND THE ANOMALY IS **NOT DISPATCH**: ~90 ms OF EVERY TITLE FRAME IS GUEST WORK THE BLOCK COUNTER DOES NOT COUNT, AND IT ONLY HAPPENS ONCE THE GUEST REACHES ITS END-OF-FRAME STATE. The re-baseline was run first, as instructed, and it failed; the VI/retrace path was then read and tested, and the measurements relocate the anomaly away from both the dispatcher and the input script.
+
+**1. The control, re-run first.** `base_next` (900 frames, `logs_ap/perf/base_next.log`), host with **no game running**, only this harness plus a browser at ~20 %: frame 300 **CPU 112.96 ms**, Gfx/Present 36.09 ms, wall **113.9 s**. That is inside the 01:27-02:05 window (110.53-113.11), so the band did not come back by itself. **Correction to §3's own table**: the fast run's log does not contain 10.88 / 13.05. `cc_probe.log` reports frame 180 = 18.45 ms and frame 300 = **21.39 ms**; the 10.88/10.89 figure is that same log's frame **840**. The fast:slow ratio at frame 300 is therefore **21.39 : 112.96 = 5.3x**, and 21.39 ms is the fast reference worth quoting.
+
+**2. The gap predates any input, at an identical guest state.** The scripted input starts at frame 600, yet frame 300 is already 5.3x apart. Across the two logs the guest is *the same* through frame 480 - same `[TLS Frame]` PCs (`atn_SmallAllocator_allocate+0x68` at 180, `SelectThread+0x150` from 240 on) and the same geometry (0 vtx at 180, 78/11 batches at 240, 516/13 at 300, 1 746/25 at 360, 1 848/20 at 420, 2 370/19 at 480). They diverge only at 540 (49 941 vtx against 2 628). So the input path cannot be the cause of the frame-300 gap: it is *downstream* of it, and the earlier "214 presses vs 5" correlation is a consequence, not the mechanism.
+
+**3. It is not the renderer, the audio path, or the frame pacing.** Headless (`--headless`, no window, no present, no aurora feed) frame 300 = **104.54 ms** CPU / 0.10 ms Gfx. `TLS_AURORA=0` (layer only) = 22.9 s wall for 300 frames against 23.0 s with aurora. `--no-audio` = 234.46 ms (worse, not better). `--fps 0` = 113.09 ms. `TLS_RETRACE_FLAG=0` = 113.09 ms. So the renderer, the DLL, the audio device and the pacing are all out.
+
+**4. The host itself is not slow, and the runner is not preempted.** Sampled *during* a run: per-core `\Processor Information(*)\% Processor Performance` = **189-198 %** of the 2 400 MHz base (≈4.5-4.75 GHz), process `% Processor Time` ≈ 100 %, and process `TotalProcessorTime`/wall = **1.07-1.10** for the whole run - so the runner holds a core and is not being descheduled. An independent microbenchmark (`logs_ap/perf/hostbench.c`, built with this repo's own `tools/w64devkit/bin/gcc.exe`) measures **0.427 ns per dependent add** and **15.2-15.3 ns per dependent access over 64 MB**. The one host counter that *is* elevated is `Page Faults/sec` 24 000-40 000 with a 2 404 MB working set; it is recorded, not explained, and it is not enough to account for 90 ms.
+
+**5. The cost is a cliff, not a slope - and it is not in the block loop.** Same 330-frame run, sweeping `--blocks`, frame 300:
+
+| `--blocks` | frame 300 blocks | CPU | Gfx/Present | wall |
+---|---|---|---|---|
+| 1 000 | 22 000 | 20.52 ms | 0.25 | 8.5 s |
+| 10 000 | 31 000 | 20.86 | 0.31 | 8.5 s |
+| 30 000 | 51 000 | 22.85 | 0.34 | 8.8 s |
+| 100 000 | 121 000 | 24.84 | 0.32 | 9.7 s |
+| 200 000 | **221 000** | **110.81** | 33.64 | 15.5 s |
+| 300 000 | 321 000 | 115.92 | 31.86 | 27.1 s |
+
+121 000 dispatches cost 25 ms and 221 000 cost 111 ms: a cliff between them, with the present jumping at the **same** boundary. The guest crosses into a state with a big fixed cost, and the extra 100 000 blocks after that cost only ~5 ms.
+
+**6. The block counter does not see that cost.** `TLS_IDLE_IGNORE_PENDING=1` lets the frame end at the idle PC: frame 300 then reports **16 143 blocks** - and still **109.11 ms CPU / 32.10 ms Gfx / 141.22 ms total**, with the sane guest state (`Titl`, 516 vtx). So ~100 ms of the frame is executed **outside** the counted `tls_run_blocks` calls, inside the CPU window. The only uncounted guest execution in that window is `host_service_alarms()` (`host_runner.c:815`): it runs up to **16 alarm handlers per frame, each with its own `tls_run_blocks(cpu, 1000)`** that never adds to `frame_blocks`. **That is the named suspect, not a proof** - the mechanism needs a QPC timer around that call and around the four-step callback loop, printed for one frame.
+
+**7. The frame-queue hack is load-bearing, and the cheap frame it produces is a *stall*.** `TLS_NO_FRAMEQUEUE_HACK=1` restores 23.58 ms at frame 300 - but the guest never leaves `Boot` (0 vtx at frame 300, against `Titl` / 516 vtx normally). So a cheap frame is not evidence of a recovered band; it must also show the guest's own sequence advancing. This is the trap that makes the anomaly look like "host speed" in any single-number comparison.
+
+**8. The shape this leaves.** Every title frame in this state burns 321 000 dispatches *because the budget is a budget*, and the same count costs 66 ns/block in the 23:52 run and ~350 ns/block now - but the per-block figure is an artefact of dividing a fixed ~90 ms of *uncounted* work by the block count. The dispatcher, the DLL, the present, the clock and the input script are all excluded by measurement. The next session's cheapest decisive step is **one host-side timer** around `host_service_alarms()` and the callback loop in `host_runner.c` (no guest change, no picture change), printed at frame 300; if that names the 90 ms, the anomaly becomes an ordinary bug hunt in the alarm path instead of a host mystery.
+
+**9. The gate ran inside this regime and PASSED attempt 1** (`logs_ap/gate_next.log`): handover **1 680**, content `54CB46BD…` luma 38.20 / bright 0.00 %, popup `A81F3E35…` luma 89.89 / bright 1.85 %, save 1 348 992 / 29 344. So the slow regime does not disturb the picture contract - the same conclusion `gate_cd` reached in §3's window - and the runner `664A755F…` / DLL `548B836B…` pair is still gated. (One host-side wrinkle: `git fetch` cannot run in this sandbox - `.git` is not writable, `cannot open '.git/FETCH_HEAD': Permission denied` - so `git ls-remote origin` was used instead and confirms `origin/track-a` = `44b3c55c`, unchanged and already merged.)
+
+**10. Tools added this round (all in `logs_ap/perf/`, git-ignored).** `cpuprobe.ps1` (wall vs process CPU per run), `counters_during.ps1` (PDH sampled *during* a run), `ipsample.ps1` / `ipsample2.ps1` (RIP sampling of a live runner, validated against `hostbench`), `ntdll_resolve.ps1` (maps those RIPs to ntdll exports), `sampler_control.ps1` (the sampler's control) and `hostbench.c` (the independent host benchmark). The sampler works (300/300 samples in the benchmark's own exe) and reports the busiest runner thread inside `ntdll` at `ntdll+0x16A054`, i.e. a repeated syscall stub - consistent with a wait loop, and the reason the next step is a timer rather than more sampling.
+
+#### 5c.46 AP-CD §5 — THE AURORA PUBLISH IS **DRAW-CALL BOUND**: 9 076 DRAWS IN THE FIELD WINDOW AND 19 197 DEEPER IN THE CAVE, AT **0.6-1.1 µs PER DRAW** (feed 8-12 ms) PLUS A 21-28 ms READBACK, WHERE THE LAYER DRAWS THE SAME GEOMETRY IN **70-123 BATCHES**. This is the first measurement of the "aurora's own GPU cost" item, taken with the existing instruments and with no code change: `TLS_PRESENT_SPLIT=1` plus the DLL's own per-publish draw counter.
+
+**1. The run.** `field_draws`, 2 600 frames, the gate's input script, saves deleted, `--window --minimized --novsync --fps 60`. Handover **1 680**, vtx at guest 2 100 **261 681** (RENDER), field window 1 890-2 190: total **154.68 ms** (6.46 fps) at 354.5 ns/block. That is the slow regime of §4, so the absolutes below are this host's, not the code's - but every number in a row comes from the **same** run, and the per-band comparison is a ratio inside it.
+
+**2. The publish split over the whole run**, from the DLL's 100-publish window line (`[AuroraPublish] split guest N: dirty, feed, readback, publish`), so each row is a real window and not a single frame:
+
+| guest window | dirty | feed | readback | publish |
+|---|---|---|---|---|
+| 299-903 (boot / title) | 0.7 ms | 0.7-0.9 | 5.2-6.0 | ~7 ms |
+| 1 003-1 603 (title attract) | 0.8 | 2.3 | 7.9-8.2 | ~11 |
+| 1 866-2 024 (Game, pre-field) | 0.7-0.9 | 1.2-1.4 | 5.2-6.3 | 7.1-8.5 |
+| **2 127-2 527 (the cave field)** | 0.7-0.8 | **9.6-10.5** | **20.9-23.8** | **31.6-34.5** |
+
+The present split agrees and adds the layer's own term: guest 1 999 publish **4.01 ms** (present 14.92), guest 2 099 **25.54** (present 43.97), guest 2 199 **34.41** (present 57.14), with the layer's CPU submit growing 7.6 -> 14.7 -> 18.0 ms over the same windows. So in the field the aurora publish is ~32 ms of a ~57 ms present, and the layer is ~18 ms.
+
+**3. The draw count, and the merge case it quantifies.** The DLL returns a per-publish draw count; it is printed every 500 publishes, so a sample only lands in the field if the run publishes past that mark. Two samples exist, from two runs, and they are **different scenes**:
+
+| sample | publish | draws | layer batches / vtx at the same point | feed |
+|---|---|---|---|---|
+| `field_draws`, field window | 2 000 | **9 076** | 70 / 261 681 (guest 2 100); 70 / 257 808 (guest 2 160) | 9.6-10.5 ms |
+| `gate_next`, deeper cave | 3 000 | **19 197** | 112 / 204 762 (guest 3 000); 75-123 over 3 000-3 240 | 8.3-11.6 ms |
+
+So the aurora path submits **~130 draw calls per layer batch** in the field window (~29 vertices per draw) and **~170-250 per batch** deeper in, where the brief's "~19k" comes from. The merge target is ~70-125 calls per frame, not 9 076-19 197. Per-draw feed cost is therefore **1.06 µs** at 9 076 draws and **0.60 µs** at 19 197 - so the feed term tracks draws *and* bytes together (the vertex data survives a merge; the per-draw part does not), and these two samples bound that split without separating it.
+
+**4. What this does *not* settle, stated so nobody reads more into it.** How many of those draws are **mergeable** (no state-changing command between them) and how many are **degenerate** (vcnt < 3, or a zero-area primitive) is still unmeasured, and it cannot be read off these two counters. It needs a counter inside the adapter's draw path - `tools/aurora_spike/aurora_replay.cpp:971-1023`, where `g_draws`/`g_vertices` already live: bump a "state writes since last draw" count on every BP/XF/CP register command and on each emitted texobj; a draw with that count at 0 and the same `fmt` as its predecessor is a merge candidate; `vcnt < 3` is degenerate. That is a **DLL change** (the hash moves) and, if it is ever anything but an instrument, **its own gate** - which is exactly why it was not done in the same session that measured the denominator.
+
+**5. Two traps, both hit here.** (a) The draw counter prints every 500 publishes; a 2 200-frame run publishes only ~1 773 times, so it never samples the field's draw count at all (`field_split` did not) - it takes >= 2 600 frames (`field_draws`) or a gate-length 3 520-frame run (`gate_next`). (b) Draw count is **scene-dependent**, not a property of the renderer: 9 076 in the field window against 19 197 deeper in the cave, with the layer's own batch count moving 70 -> 112-123 over the same span. Any statement of the form "the field frame has N draws" has to name the frame.
+
+**6. Correction added by §6 (read it before quoting item 3).** The layer's "70 batches" is **not** the merge target for aurora: the layer reaches it by *expanding strips into triangle lists* and batching those (`emit_primitive_triangles`, `gx_pipeline.c:1388`), which is not what a replay of the guest's own topology can do. §6 measures the actual shape of the guest's draws and shows the cheap merge is unsound.
+
+#### 5c.46 AP-CD §6 — THE DRAW-SHAPE MEASUREMENT, AND THE CREATE-DESTROYING RESULT: THE FIELD'S DRAWS ARE **97 % TRIANGLE STRIPS**, SO THE CHEAP "MERGE ADJACENT SAME-STATE DRAWS" IDEA IS **UNSOUND** (93 % look mergeable, but only **0.1 %** are concatenable once the primitive is part of the key). The instrument is new and shipped; the merge is the next session's job, and the design has changed shape.
+
+**1. The instrument (inert unless `TLS_AURORA_DRAWDIST`).** `tools/aurora_spike/aurora_replay.cpp` now counts, per fed frame, in the one parser both the harness and the live path use: **draws**, **vtx**, **mergeable** (identical command byte and no state-changing command - anything that is not a NOP and not a draw - since the previous draw), **strict** (also a *concatenable* list topology: QUADS with vcnt%4==0, TRIANGLES with vcnt%3==0), **degenerate** (vcnt<3), the primitive histogram and the vcnt histogram. `tools/aurora_spike/aurora_live.cpp` prints one `[AuroraDraw]` line per fed frame that drew.
+
+**2. The command byte is `prim|fmt`, and that is the whole story.** `cmd & 0xF8` is the GX primitive (0x80 QUADS, 0x90 TRIANGLES, 0x98 TRIANGLE_STRIP, 0xA0 TRIANGLE_FAN) and `cmd & 7` is the vertex format - `recomp/gx_pipeline.c:3056` decodes exactly these two fields. The **first** version of the counter keyed on `fmt` only and reported **96.2 %** mergeable. It was wrong: it counted a QUADS draw followed by a TRIANGLES draw as mergeable. With the primitive in the key the number collapses to **0.1 %**, and the reason is item 3.
+
+**3. The measurement** (`drawdist2`, 2 600 frames, handover 1 680, vtx 261 681 at guest 2 100, 9 076 draws at publish 2 000 - identical to §5, so the instrument is picture-neutral). 2 165 fed frames drew; the **380 heavy frames** (vtx > 100 000) average:
+
+| metric | mean per heavy frame |
+|---|---|
+| draws | **21 544** |
+| vtx | 160 545 (7.5 vertices per draw) |
+| mergeable (same command byte, no state write) | **93.2 %** |
+| **strict (concatenable topology)** | **0.1 %** |
+| degenerate (vcnt < 3) | **0.0 %** |
+| primitives | **strips 20 874**, triangles 665, quads 6, fans 0 |
+
+**4. What that means, and why the cheap merge is dead.** Two triangle strips cannot be concatenated: a strip's winding continues across the join, so the last vertex of A and the first of B form a bridge triangle that the guest never drew. 97 % of the field's draws are strips of ~7 vertices each, so a state-key merge would corrupt the picture on almost every draw. The **0.1 %** strict figure *is* the falsification, and it also withdraws §5's "the merge target is ~70-125 calls": the layer reaches 70 batches by expanding strips into triangle lists first, which the aurora replay cannot do without changing what it is replaying.
+
+**5. The merge that could work: strip stitching.** Join two same-state strips with **two duplicated vertices** (the last of A, the first of B); the two resulting triangles are degenerate and rasterise nothing, and they restore the winding parity so the following triangle is correct. That is order-preserving, it is *not* a state-key merge, and it is exactly the kind of change the brief said "needs its own gate". The arithmetic if it works: 21 544 draws -> ~1 500 state groups (93.2 % mergeable), at 2 extra vertices per join (~3 000 extra on 160 545, +1.9 % vertex data, not the 26 % a per-join estimate suggests), against a feed term that is per-draw dominated at **~0.47 µs/draw** (10 ms / 21 544) - i.e. a plausible low-single-digit-millisecond win per field frame, verifiable only by the gate.
+
+**6. What was shipped and what it cost.** The DLL moved three times in this session, each move gated: `548B836B…` (the session's start, AP-CC) -> `50ADCF8C…` (fmt-only counter, superseded) -> `A594DBAE…` (primitive-keyed counter, gated in `logs_ap/gate_drawdist.log`) -> **`3C152D69…`** (counter + strip-stitch merge, gated twice with the merge ON in `gate_merge.log` / `gate_merge2.log` and once on its default path in `gate_final.log`). Every one of those runs is PASS attempt 1 at the unchanged references, so the picture contract has not moved; the difference from `548B836B…` is a counter, one env-gated printf, and a merge that is off unless asked.
+
+**7. THE MERGE IS IMPLEMENTED - as strip stitching, behind `TLS_AURORA_MERGE=1` (default OFF) - and it is PICTURE-IDENTICAL at the gate while halving the field's present.** The mechanism is item 5: at each join it inserts **2 duplicated vertices** (the previous strip's last, the next strip's first) when the **merged** vertex count is even and **3** when it is odd, so the next strip's first real triangle lands at an even triangle index and the winding survives; the four/five inserted-triangle positions are degenerate and rasterise nothing. The parity is on the merged length, not on the individual strip's - the first version of the code got that wrong and it is the one thing to preserve if the code is ever touched. The merged draw is one command with vcnt summed (capped 65 535), its array bases sized once from the merged payload's own indices, and the payload built by copying the packed guest vertex bytes (no decoding, no index rewriting).
+
+**8. Measured effect** (`merge1`, 2 600 frames, same script/state as `drawdist2`):
+
+| metric | default | `TLS_AURORA_MERGE=1` |
+|---|---|---|
+| draws at publish 2 000 | 9 076 | **964** |
+| field feed (guest 2 127-2 527) | 9.6-10.5 ms | **4.1-4.5 ms** |
+| field readback | 20.9-23.8 ms | **7.1-7.5 ms** |
+| field publish | 31.6-34.5 ms | **11.9-12.7 ms** |
+| `[PresentSplit]` guest 2 199 present | 57.14 ms | **39.73 ms** |
+| field total 1 890-2 190 | 150.69 ms | **140.56 ms** |
+
+The readback falling by ~14 ms is the part worth reading twice: 8 112 fewer draw calls per frame cut the **GPU's own** frame time, so aurora's per-draw overhead on the submit side is a large share of what the readback was waiting for. These two runs are not interleaved, so the row that is a *pair from the same instrument* (the publish split, taken within each run) is the one to quote; the field totals are ±the host's anomaly.
+
+**9. Verification, and where the merge stands.** Two independent gate runs with the merge ON both **PASS attempt 1 at the unchanged references** (`logs_ap/gate_merge.log` inherited, `gate_merge2.log` through the new explicit `-ExtraEnv`): handover 1 680, content `54CB46BD…` luma 38.20 / 0.00 %, popup `A81F3E35…` luma 89.89 / 1.85 %, save 1 348 992 / 29 344. So the stitched stream is pixel-identical at both reference frames, not merely "close". **The default is still OFF**: flipping a shipped default is the owner's contract step, and the evidence for it is these two runs plus the unchanged references - not a third measurement. The gate was also taught to keep it that way: `tools/invariant.ps1` now scrubs `TLS_AURORA_MERGE` and `TLS_AURORA_DRAWDIST` like every other opt-in, and gained `-ExtraEnv "K=V"` so a merge-on gate is an explicit, reproducible act rather than an inherited environment variable.
