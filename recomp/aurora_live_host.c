@@ -70,6 +70,14 @@ static unsigned long s_dirty_pages_max;
 static unsigned long s_dirty_bytes_total;
 static unsigned long s_dirty_calls_total;
 
+/* Publish-path profiling accumulators (5c.46 AP-BX, see the block above x_pub_prof usage): filled in
+ * tls_aurora_publish_frame(), reported at end of run from tls_aurora_dirty_report(). Declared here
+ * because that report is defined above the publish function. */
+static double s_pub_ms_dirty, s_pub_ms_feed, s_pub_ms_read;
+static unsigned long s_pub_prof_n;
+static double s_pub_win_dirty, s_pub_win_feed, s_pub_win_read;
+static unsigned long s_pub_win_n;
+
 /* TLS_AURORA_DIRTY_TRACE=0x80CA2000 watches ONE page: the first time its shadow stops agreeing with
  * the source, the frame number and the first few differing bytes are printed. That is how a missed
  * writer is pinned to a moment, which the end-of-run report alone cannot do. Costs a 4 KiB memcmp
@@ -214,6 +222,12 @@ void tls_aurora_dirty_report(void) {
     uint32_t run_pages = 0;
     int runs_shown = 0;
     if (s_dirty_mode < 0) return;
+    if (s_pub_prof_n) {
+        printf("[AuroraPublish] run mean over %lu publish(es): dirty %.2f ms, feed %.2f ms, "
+               "readback %.2f ms\n", s_pub_prof_n,
+               s_pub_ms_dirty / (double)s_pub_prof_n, s_pub_ms_feed / (double)s_pub_prof_n,
+               s_pub_ms_read / (double)s_pub_prof_n);
+    }
     if (s_dirty_mode == 1 && s_mapped) dirty_sync();
     printf("[AuroraDirty] sync mode=%s frames=%lu pages=%lu avg=%.1f max=%lu bytes=%lu (%.1f MB) "
            "markcalls/frame=%.1f\n",
@@ -690,6 +704,29 @@ void tls_aurora_live_probe_stats(unsigned long long* calls, unsigned long long* 
 #endif
 }
 
+/* ============================================================================================
+ * WHERE THE PUBLISH's TIME GOES (5c.46 AP-BX).
+ *
+ * The field's Gfx term is now ~50 ms and §AP-BW left it as "~5.5 ms layer draw + ~43 ms
+ * adapter/GPU submit", where the 43 was the *residual* of Gfx minus two priced terms - i.e. it
+ * absorbed any error in either. This splits the publish itself, on the host side, with no DLL
+ * change: dirty copy (ours), the DLL's `tls_aurora_live_frame` (its rewrite_frame + feed_fifo +
+ * whatever the GPU does on submit), and the EFB readback. Whatever Gfx has left after those three
+ * is the layer's own draw + the swap-chain present, which the perf harness already reports
+ * separately. QueryPerformanceCounter twice per stage is ~50 ns, i.e. nothing at 16 ms/frame.
+ * ============================================================================================ */
+#ifdef _WIN32
+static double qpc_ms(void) {
+    static LARGE_INTEGER freq;
+    LARGE_INTEGER now;
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    return 1000.0 * (double)now.QuadPart / (double)freq.QuadPart;
+}
+#else
+static double qpc_ms(void) { return 0.0; }
+#endif
+
 const uint8_t* tls_aurora_published(uint32_t* w, uint32_t* h) {
     if (!s_pub_ok) return NULL;
     if (w) *w = s_pub_w;
@@ -721,11 +758,23 @@ int tls_aurora_publish_frame(void) {
         if (!s_pub_buf) return 0;
     }
     int draws = 0, copies = 0;
+    double t0 = qpc_ms();
     dirty_sync();   /* the pages the guest wrote since the last feed, before aurora decodes them */
+    double t1 = qpc_ms();
     s_frame(s_buf, (uint32_t)s_len, 1, &draws, &copies);
+    double t2 = qpc_ms();
     s_len = 0;                                  /* consumed: the end-of-present feed sees empty */
     uint32_t w = 0, h = 0;
     int bytes = s_readback(s_pub_buf, (uint32_t)s_pub_cap, &w, &h);
+    double t3 = qpc_ms();
+    s_pub_win_dirty += t1 - t0;
+    s_pub_win_feed += t2 - t1;
+    s_pub_win_read += t3 - t2;
+    s_pub_win_n++;
+    s_pub_ms_dirty += t1 - t0;
+    s_pub_ms_feed += t2 - t1;
+    s_pub_ms_read += t3 - t2;
+    s_pub_prof_n++;
     s_pub_frames++;
     if (bytes <= 0 || w == 0 || h == 0) {
         s_pub_fail++;
@@ -741,6 +790,20 @@ int tls_aurora_publish_frame(void) {
     if (s_pub_frames == 1 || (s_pub_frames % 500) == 0) {
         printf("[AuroraPublish] fed %lu frame(s), %d draw(s), %d copy cmd(s), %ux%u, failures %lu\n",
                s_pub_frames, draws, copies, w, h, s_pub_fail);
+        fflush(stdout);
+    }
+    /* The split, every 100 publishes, tagged with the GUEST frame so a run's field window can be
+     * read straight off the log: "feed" is the DLL's tls_aurora_live_frame (adapter + FIFO +
+     * submit, undivided), "dirty" is our page copy, "readback" the EFB probe. */
+    if (s_pub_win_n >= 100) {
+        extern int g_runner_current_frame;
+        printf("[AuroraPublish] split guest %d: dirty %.2f ms, feed %.2f ms, readback %.2f ms, "
+               "publish %.2f ms/frame\n", g_runner_current_frame,
+               s_pub_win_dirty / (double)s_pub_win_n, s_pub_win_feed / (double)s_pub_win_n,
+               s_pub_win_read / (double)s_pub_win_n,
+               (s_pub_win_dirty + s_pub_win_feed + s_pub_win_read) / (double)s_pub_win_n);
+        s_pub_win_dirty = s_pub_win_feed = s_pub_win_read = 0.0;
+        s_pub_win_n = 0;
         fflush(stdout);
     }
     return 1;

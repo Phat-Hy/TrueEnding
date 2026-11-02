@@ -3167,6 +3167,18 @@ static UINT s_aurora_stage_w, s_aurora_stage_h;
 static DXGI_FORMAT s_aurora_stage_fmt;
 static unsigned long s_aurora_blits, s_aurora_blit_fail;
 
+/* Present-phase timing (5c.46 AP-BX, see the stamps in d3d11_present). Reported only when
+ * TLS_PRESENT_SPLIT is set, so a normal run's log is unchanged. */
+static double d3d11_now_ms(void) {
+    static LARGE_INTEGER freq;
+    LARGE_INTEGER now;
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    return 1000.0 * (double)now.QuadPart / (double)freq.QuadPart;
+}
+static double s_t_pub, s_t_layer, s_t_blit, s_t_tail, s_t_total;
+static unsigned long s_t_n;
+
 static int aurora_blit_presented_frame(void) {
     uint32_t sw = 0, sh = 0;
     const uint8_t* src = tls_aurora_published(&sw, &sh);
@@ -3263,6 +3275,14 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
 
     s_d3d11.frame_counter += s_flush_only ? 0 : 1;
 
+    /* WHERE A PRESENT'S TIME GOES (5c.46 AP-BX). The field's Gfx term (~50 ms) had been decomposed
+     * into "~5.5 ms layer draw + ~43 ms adapter" by SUBTRACTING two priced terms from it, so the
+     * 43 absorbed every error. These four stamps break the same window apart directly: the aurora
+     * publish (itself split into dirty/feed/readback inside aurora_live_host.c), the layer's own
+     * draw phase, the aurora blit, and the capture+snapshot+Present tail. QPC twice per stage is
+     * ~50 ns against 16 ms/frame. */
+    const double tp0 = d3d11_now_ms();
+
     /* P4 PUBLISH (5c.46 AP-BQ), and this line's POSITION is the whole change: the aurora feed has
      * to run before the frame is drawn, captured and presented, or the picture is one guest frame
      * late - which on this scene shows the previous half (the guest alternates a geometry half and a
@@ -3276,6 +3296,7 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
             aurora_published = tls_aurora_publish_frame();
         }
     }
+    const double tp1 = d3d11_now_ms();
 
     // Check if guest resolution changed
     if (fb_width != s_d3d11.fb_width || fb_height != s_d3d11.fb_height) {
@@ -3648,7 +3669,32 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
     d3d11_service_pending_copies(&efb_copy_cursor, 0, -1);
 
     // Draw GX decoded primitives if present
-    if (gx_vtx && gx_vtx_count > 0 && s_d3d11.gx_vbo && s_d3d11.gx_vs && s_d3d11.gx_ps) {
+    /* TLS_AURORA_SKIP_LAYER=1 (5c.46 AP-BX, experiment): when aurora publishes, the layer's
+     * picture is blitted over at the end of this function and never seen. Its draw phase is then
+     * pure waste - ~5-15 ms of CPU submit in the field, plus its share of the GPU work the blit
+     * later waits for. This switch skips the whole draw phase (including the per-batch EFB-copy
+     * service) so the question "does the picture still match?" can be answered by the gate: the
+     * copies are what the guest samples later, so a hash change here means the layer's EFB copies
+     * ARE part of aurora's input and the phase cannot be deleted, only narrowed. */
+    static int s_aurora_skip_requested = -1;
+    if (s_aurora_skip_requested < 0)
+        s_aurora_skip_requested = getenv("TLS_AURORA_SKIP_LAYER") ? 1 : 0;
+    const int skip_layer = s_aurora_skip_requested && aurora_published;
+    if (skip_layer) {
+        /* Per-500 evidence that the switch fired and what it dropped: "the field got faster" is
+         * not evidence on a shared host. */
+        extern int g_runner_current_frame;
+        static unsigned long s_skip_n = 0;
+        if ((s_skip_n++ % 500) == 0) {
+            uint32_t skipped_batches = 0;
+            gx_pipeline_get_draw_batches(&skipped_batches);
+            printf("[AuroraSkip] guest %d: layer draw phase skipped (%u batch(es), %u vertex(es) "
+                   "not submitted)\n", g_runner_current_frame, skipped_batches, gx_vtx_count);
+            fflush(stdout);
+        }
+    }
+    if (gx_vtx && gx_vtx_count > 0 && s_d3d11.gx_vbo && s_d3d11.gx_vs && s_d3d11.gx_ps &&
+        !skip_layer) {
         D3D11_MAPPED_SUBRESOURCE mapped_vbo;
         HRESULT map_hr = ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)s_d3d11.gx_vbo, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped_vbo);
         if (SUCCEEDED(map_hr)) {
@@ -4650,6 +4696,7 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
      *
      * A failed blit - a readback that did not deliver, a device that went away - falls through and the
      * layer's picture is presented instead: a frame is never presented black because of the promotion. */
+    const double tp2 = d3d11_now_ms();
     if (aurora_published) {
         if (!aurora_blit_presented_frame()) {
             s_aurora_blit_fail++;
@@ -4660,6 +4707,7 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
             }
         }
     }
+    const double tp3 = d3d11_now_ms();
 
     if (take_shot) {
         ID3D11Texture2D* back_buffer = NULL;
@@ -4758,7 +4806,9 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
         gx_pipeline_end_frame(0);   /* a flush is not the guest's frame boundary */
         return true;
     }
-    d3d11_capture_efb_snapshot();
+    /* The snapshot exists to feed the layer's own EFB-copy sampling; with the layer's draw phase
+     * skipped (TLS_AURORA_SKIP_LAYER) nothing samples it. */
+    if (!skip_layer) d3d11_capture_efb_snapshot();
     /* TLS_PRESENT_ON_XFB=1 flips the window only on frames where the guest performed an
      * XFB (scanout) copy, i.e. only on frames the guest itself considers finished.
      * Measured with the per-frame probe:
@@ -4815,6 +4865,27 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
      * replay of a recorded capture feeds one aurora frame per recorded frame (one present), which
      * is the model that matches the layer (5c.46 AP-BI/AP-BJ). A flush passes 0. */
     gx_pipeline_end_frame(xfb_boundary_this_frame > 0 ? 1 : 2);   /* the guest's own display boundary */
+    {
+        const double tp4 = d3d11_now_ms();
+        s_t_pub += tp1 - tp0;
+        s_t_layer += tp2 - tp1;
+        s_t_blit += tp3 - tp2;
+        s_t_tail += tp4 - tp3;
+        s_t_total += tp4 - tp0;
+        if (++s_t_n >= 100) {
+            if (getenv("TLS_PRESENT_SPLIT")) {
+                extern int g_runner_current_frame;
+                printf("[PresentSplit] guest %d: publish %.2f ms (dirty+feed+readback), layer %.2f ms "
+                       "(CPU submit), blit %.2f ms (GPU wait), tail %.2f ms, present %.2f ms\n",
+                       g_runner_current_frame, s_t_pub / (double)s_t_n, s_t_layer / (double)s_t_n,
+                       s_t_blit / (double)s_t_n, s_t_tail / (double)s_t_n,
+                       s_t_total / (double)s_t_n);
+                fflush(stdout);
+            }
+            s_t_pub = s_t_layer = s_t_blit = s_t_tail = s_t_total = 0.0;
+            s_t_n = 0;
+        }
+    }
     return true;
 }
 
