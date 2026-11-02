@@ -19,7 +19,7 @@ extern void OSInitMutex(void);
 extern void OSLockMutex(void);
 extern void OSUnlockMutex(void);
 extern void IOS_Close(void);
-extern void fn_8061D080(void);
+extern void IOS_Ioctl(void);
 extern void fn_80698A2C(void);
 extern void fn_80698DEC(void);
 extern void fn_806A303C(void);
@@ -71,8 +71,8 @@ void fn_806A5C88(void);
 void fn_806A5C8C(void);
 void fn_806A5C90(void);
 void fn_806A5CA0(void);
-void fn_806A5DA0(void);
-void fn_806A5DB0(void);
+u32 fn_806A5DA0(u32 a, u32 b);
+void fn_806A5DB0(u32 val, u16 *hi, u16 *lo);
 void fn_806A5DC0(void);
 void fn_806A5EF0(void);
 void fn_806A5F00(void);
@@ -266,7 +266,7 @@ asm void fn_806A475C(void)
     li r6, 0x0
     li r7, 0x0
     li r8, 0x0
-    bl fn_8061D080
+    bl IOS_Ioctl
     mr r30, r3
     mr r4, r31
     li r3, 0x0
@@ -326,7 +326,7 @@ lbl_fn_806A47D4_00000320:
     addi r6, r29, 0x1
     li r4, 0x11
     li r8, 0x460
-    bl fn_8061D080
+    bl IOS_Ioctl
     cmpwi r3, 0x0
     mr r29, r3
     blt lbl_fn_806A47D4_000003AC
@@ -683,7 +683,7 @@ lbl_fn_806A4C5C_000007DC:
     li r6, 0x24
     li r7, 0x0
     li r8, 0x0
-    bl fn_8061D080
+    bl IOS_Ioctl
     mr r31, r3
     mr r4, r30
     li r3, 0xc
@@ -1896,21 +1896,15 @@ lbl_fn_806A5CA0_00001858:
     blr
 }
 
-asm void fn_806A5DA0(void)
+u32 fn_806A5DA0(u32 a, u32 b)
 {
-    nofralloc
-    slwi r0, r3, 16
-    add r3, r0, r4
-    blr
+    return (a << 16) + b;
 }
 
-asm void fn_806A5DB0(void)
+void fn_806A5DB0(u32 val, u16 *hi, u16 *lo)
 {
-    nofralloc
-    srwi r0, r3, 16
-    sth r0, 0x0(r4)
-    sth r3, 0x0(r5)
-    blr
+    *hi = val >> 16;
+    *lo = val;
 }
 
 asm void fn_806A5DC0(void)

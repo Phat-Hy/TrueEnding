@@ -28,7 +28,7 @@ extern void fn_80112958(void);
 extern void fn_80112960(void);
 extern void fn_80113CCC(void);
 extern void fn_80114AA0(void);
-extern void fn_801156BC(void);
+extern void actor_getGlobalManager(void);
 extern void actor_getStreamPipe(void);
 extern void actor_calcSpawnTransform(void);
 extern void actor_spawnActorWithId(void);
@@ -49,7 +49,7 @@ extern void fn_8037F688(void);
 extern void fn_80383728(void);
 extern void mtx_copyPairedSingle(void);
 extern void fn_803CF734(void);
-extern void fn_803CFC58(void);
+extern void town_entity_isActive(void);
 extern void fn_80453DBC(void);
 extern void fn_804741C0(void);
 extern void cutscene_cam_getTargetIndex(void);
@@ -280,7 +280,7 @@ lbl_fn_8052C10C_00000208:
     cmpwi r3, 0x0
     beq lbl_fn_8052C10C_00000240
     mr r3, r25
-    bl fn_803CFC58
+    bl town_entity_isActive
     cmpwi r3, 0x0
     bne lbl_fn_8052C10C_00000240
     mr r26, r25
@@ -318,7 +318,7 @@ lbl_fn_8052C10C_00000298:
     cmpwi r3, 0x0
     beq lbl_fn_8052C10C_000002C0
     mr r3, r26
-    bl fn_803CFC58
+    bl town_entity_isActive
     cmpwi r3, 0x0
     beq lbl_fn_8052C10C_000002C4
 lbl_fn_8052C10C_000002C0:
@@ -1564,7 +1564,7 @@ lbl_fn_8052D46C_0000148C:
     mr r4, r3
     addi r3, r1, 0x17c
     bl vec3_assign
-    bl fn_801156BC
+    bl actor_getGlobalManager
     lwz r0, 0x121c(r31)
     cmpwi r0, 0x0
     beq lbl_fn_8052D46C_000014E4

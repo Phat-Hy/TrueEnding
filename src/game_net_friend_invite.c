@@ -40,7 +40,7 @@ extern void viewport_initAudioInstances(void);
 extern void phys_scaleGravity(void);
 extern void fn_80112960(void);
 extern void fn_80114AA0(void);
-extern void fn_801156BC(void);
+extern void actor_getGlobalManager(void);
 extern void magic_getOffset6C(void);
 extern void fn_8012B3E8(void);
 extern void enemy_updateNavSteering(void);
@@ -81,7 +81,7 @@ extern void dvd_showDiskErrorDialog(void);
 extern void fat_dispatchFsRequest(void);
 extern void fn_8037F688(void);
 extern void fn_803BE590(void);
-extern void fn_803CFC58(void);
+extern void town_entity_isActive(void);
 extern void fn_803D6E1C(void);
 extern void fn_803D6E70(void);
 extern void fn_803D7100(void);
@@ -378,7 +378,7 @@ void net_friend_setErrorCode(void);
 u32 net_friend_getErrorCode(void);
 u32 fn_804D16D8(void);
 u32 fn_804D16E0(void);
-void fn_804D16E8(void);
+void *fn_804D16E8(void *p);
 u32 fn_804D16F4(void);
 void fn_804D16FC(void);
 void fn_804D1F70(void);
@@ -627,12 +627,9 @@ u32 fn_804D16E0(void)
     return lbl_8087F588;
 }
 
-asm void fn_804D16E8(void)
+void *fn_804D16E8(void *p)
 {
-    nofralloc
-    addis r3, r3, 0x1
-    subi r3, r3, 0x4130
-    blr
+    return (u8 *)p + 0xbee0;
 }
 
 u32 fn_804D16F4(void)
@@ -1727,7 +1724,7 @@ lbl_fn_804D25D4_00001224:
     bl atn_Task_setActive
 lbl_fn_804D25D4_00001270:
     lwz r3, 0x0(r22)
-    bl fn_803CFC58
+    bl town_entity_isActive
     cmplwi r3, 0x1
     bne lbl_fn_804D25D4_000012A0
     lwz r3, 0x0(r22)
@@ -2146,7 +2143,7 @@ lbl_fn_804D25D4_00001840:
     bl fn_804D16F4
     bl fn_8036503C
 lbl_fn_804D25D4_00001864:
-    bl fn_801156BC
+    bl actor_getGlobalManager
     li r4, 0x0
     li r5, 0x4
     bl msg_getMessageById
@@ -2202,7 +2199,7 @@ lbl_fn_804D25D4_000018FC:
     bl atn_Task_unlink
     b lbl_fn_804D25D4_00004898
 lbl_fn_804D25D4_00001934:
-    bl fn_801156BC
+    bl actor_getGlobalManager
     li r4, 0x0
     li r5, 0x5
     bl msg_getMessageById
@@ -2788,7 +2785,7 @@ lbl_fn_804D25D4_000021C4:
     cmpwi r3, 0x1
     bne lbl_fn_804D25D4_000022C4
 lbl_fn_804D25D4_00002200:
-    bl fn_801156BC
+    bl actor_getGlobalManager
     li r4, 0x0
     li r5, 0x5
     bl msg_getMessageById
@@ -4220,7 +4217,7 @@ lbl_fn_804D25D4_0000367C:
     lwz r3, 0x0(r30)
     bl dialog_selectChoice
     lwz r3, 0x0(r30)
-    bl fn_803CFC58
+    bl town_entity_isActive
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_000036E8
     lwz r3, 0x0(r30)
@@ -4408,7 +4405,7 @@ lbl_fn_804D25D4_00003960:
     cmpwi r3, 0x0
     beq lbl_fn_804D25D4_000039BC
     bl fn_8036635C
-    bl fn_803CFC58
+    bl town_entity_isActive
     cmpwi r3, 0x0
     bne lbl_fn_804D25D4_000039BC
     bl fn_8036635C
@@ -4798,7 +4795,7 @@ lbl_fn_804D25D4_00003EAC:
     li r4, 0x0
     bl fn_804D65A8
     li r20, 0x0
-    bl fn_801156BC
+    bl actor_getGlobalManager
     li r4, 0x0
     li r5, 0x4
     bl msg_getMessageById
@@ -4844,7 +4841,7 @@ lbl_fn_804D25D4_00003FE4:
     lwz r0, -0x6660(r3)
     cmpwi r0, 0x0
     ble lbl_fn_804D25D4_0000401C
-    bl fn_801156BC
+    bl actor_getGlobalManager
     li r4, 0x0
     li r5, 0x4
     bl msg_getMessageById

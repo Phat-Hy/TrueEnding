@@ -42,7 +42,7 @@ extern void fn_803BDEE4(void);
 extern void fn_803BE8C0(void);
 extern void atn_LoadHandle_destructor(void);
 extern void fn_80481668(void);
-extern void fn_804A39EC(void);
+extern void atn_Task_scheduleCallback(void);
 extern void fn_8056B3D8(void);
 extern void fn_8056BD38(void);
 extern void fn_80570A18(void);
@@ -106,7 +106,7 @@ extern u32 lbl_80885814;
 void fn_80375B78(void);
 void fn_80375D0C(void);
 void fn_80376150(void);
-void fn_80376194(void);
+void fn_80376194(void *p, u32 val);
 u32 fn_803761A4(void);
 u32 fn_803761AC(void *p);
 u32 fn_803761BC(void *p);
@@ -589,13 +589,9 @@ lbl_fn_80376150_000005F8:
     blr
 }
 
-asm void fn_80376194(void)
+void fn_80376194(void *p, u32 val)
 {
-    nofralloc
-    cntlzw r0, r4
-    srwi r0, r0, 5
-    stw r0, 0x10f4(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x10f4) = (val == 0);
 }
 
 u32 fn_803761A4(void)
@@ -1547,7 +1543,7 @@ asm void fn_80376DD8(void)
     lfs f1, lbl_808857FC
     li r5, 0x0
     lfs f2, lbl_80885800
-    bl fn_804A39EC
+    bl atn_Task_scheduleCallback
     lwz r3, 0x4c(r31)
     li r4, 0x0
     bl atn_Task_setActive

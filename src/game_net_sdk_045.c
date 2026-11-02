@@ -16,7 +16,7 @@ extern void memcmp(void);
 extern void strcmp(void);
 extern void strncmp(void);
 extern void strstr(void);
-extern void fn_80683B54(void);
+extern void msl_atol(void);
 extern void atoi(void);
 extern void fn_8068B1FC(void);
 extern void net_formatIpAddress(void);
@@ -35,7 +35,7 @@ extern void net_socketClose(void);
 extern void fn_806D7AE0(void);
 extern void net_checkSocketStatus(void);
 extern void fn_806D7CF0(void);
-extern void fn_806D7DA0(void);
+extern void net_socket_sendto(void);
 extern void fn_806D8650(void);
 extern void fn_806D8F10(void);
 extern void net_getTimestampMs(void);
@@ -109,7 +109,7 @@ void fn_806FEC60(void);
 void *fn_806FEC90(void *obj);
 void fn_806FECA0(void);
 u16 fn_806FECB0(void *obj);
-void fn_806FECC0(void);
+u32 fn_806FECC0(const void *p);
 void fn_806FECD0(void);
 void *fn_806FED00(void *obj);
 void fn_806FED10(void);
@@ -231,7 +231,7 @@ asm void fn_806FD090(void)
     li r5, 0x15
     li r6, 0x0
     li r8, 0x8
-    bl fn_806D7DA0
+    bl net_socket_sendto
 lbl_fn_806FD090_00000184:
     lwz r0, 0x1c(r31)
     cmpwi r0, 0x4
@@ -319,7 +319,7 @@ lbl_fn_806FD090_00000298:
     li r5, 0x14
     li r6, 0x0
     li r8, 0x8
-    bl fn_806D7DA0
+    bl net_socket_sendto
     bl net_getTimestampMs
     addi r3, r3, 0x2bc
     li r0, 0x7
@@ -414,7 +414,7 @@ lbl_fn_806FD2D0_000003D4:
     li r5, 0x15
     li r6, 0x0
     li r8, 0x8
-    bl fn_806D7DA0
+    bl net_socket_sendto
     b lbl_fn_806FD2D0_0000042C
 lbl_fn_806FD2D0_00000424:
     li r0, 0x8
@@ -589,7 +589,7 @@ lbl_fn_806FD420_00000668:
     li r5, 0x14
     li r6, 0x0
     li r8, 0x8
-    bl fn_806D7DA0
+    bl net_socket_sendto
     bl net_getTimestampMs
     addi r0, r3, 0x2bc
     stw r0, 0x38(r31)
@@ -1217,7 +1217,7 @@ lbl_fn_806FDD20_00000F4C:
     addi r7, r1, 0x10
     li r6, 0x0
     li r8, 0x8
-    bl fn_806D7DA0
+    bl net_socket_sendto
     li r29, 0x1
 lbl_fn_806FDD20_00000F68:
     cmpwi r29, 0x0
@@ -2205,7 +2205,7 @@ lbl_fn_806FEBD0_00001C54:
     b lbl_fn_806FEBD0_00001C6C
 lbl_fn_806FEBD0_00001C60:
     mr r3, r31
-    bl fn_80683B54
+    bl msl_atol
     fmr f31, f1
 lbl_fn_806FEBD0_00001C6C:
     fmr f1, f31
@@ -2250,12 +2250,9 @@ u16 fn_806FECB0(void *obj)
     return *(u16 *)((char *)obj + 4);
 }
 
-asm void fn_806FECC0(void)
+u32 fn_806FECC0(const void *p)
 {
-    nofralloc
-    lbz r0, 0x15(r3)
-    extrwi r3, r0, 1, 30
-    blr
+    return (*(const u8 *)((const u8 *)p + 0x15) >> 1) & 1;
 }
 
 asm void fn_806FECD0(void)
