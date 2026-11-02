@@ -1087,8 +1087,15 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
        * payload's own indices, which is a superset of every strip's.
        * ------------------------------------------------------------------------------------- */
       {
+        /* 5c.46 AP-CD §6/§7: DEFAULT ON since the byte-identity result - 12/12 field frames and
+         * both gate frames identical (0 of 921 600 pixels), gate PASS with it on twice - and the
+         * field's present fell 57 -> 40 ms (and 29 -> 21 ms on the fixed runner). TLS_AURORA_MERGE=0
+         * is the escape hatch and restores the verbatim replay exactly. */
         static int s_merge = -1;
-        if (s_merge < 0) s_merge = std::getenv("TLS_AURORA_MERGE") ? 1 : 0;
+        if (s_merge < 0) {
+          const char* e = std::getenv("TLS_AURORA_MERGE");
+          s_merge = (e && *e == '0') ? 0 : 1;
+        }
         uint32_t groupEnd = static_cast<uint32_t>(i + total);
         uint32_t vtotal = vcnt;
         if (s_merge && (cmd & 0xF8) == 0x98u && vtxSize && vtxSize <= 512u) {

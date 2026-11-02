@@ -17817,3 +17817,21 @@ and the publish split at guest 2 127: default **28.12 ms** (feed 9.40, readback 
 **7. What is still open.** The *trigger* is a host property (something on this machine made `joyGetPosEx` take ~10 ms per call; it was not always so), and it is not worth chasing because the fix makes the runner immune: with no joystick, the poll is not made at all. The title's CPU is now ~9 ms and its present ~20 ms, so **the present is the title's bottleneck too** - which makes the merge default the next performance decision, not a measurement.
 
 **8. The build this leaves.** Runner **`D528042F…`** (frame-split instrument + joystick fix; the session started at `664A755F…`), gated at the unchanged references in `logs_ap/gate_joyfix.log` **and once more with the merge ON in `logs_ap/gate_joyfix_merge.log`**; DLL **`3C152D69…`** (draw-shape counter + strip-stitch merge, §6), gated in `gate_drawdist.log`, twice with the merge ON (`gate_merge.log`, `gate_merge2.log`) and once on its default path (`gate_final.log`). `TLS_FRAME_SPLIT` is kept as the instrument that found this - it is env-gated, costs three QPC pairs per frame, and is scrubbed by `tools/invariant.ps1` like every other switch.
+
+#### 5c.46 AP-CD §8 — WHERE THE CAVE'S 48-53 ms GOES, AND WHY IT IS NOT THE RENDERER ANY MORE. After §7 the cave frame is **CPU-bound in emulated guest code**, and the honest answer to "the cave is under 20 fps" is that the renderer now owns ~11-18 ms of a ~48-53 ms frame.
+
+**1. The measured ladder** (2 200 frames, gate script, field window 1 890-2 190, same runner `D528042F`, all from `[Runner] Frame` averages):
+
+| arm | CPU | Gfx/Present | total | fps |
+|---|---|---|---|---|
+| no merge (the session's start) | 33.66 | 32.78 | 67.90 ms | 14.73 |
+| **merge (now the default)** | 33.28 | 18.64 | **53.42 ms** | **18.72** |
+| merge + `TLS_AURORA_GPU_BLIT=1` | 35.00 | 14.68 | 51.11 ms | 19.57 |
+| merge + layer skip | 38.06 | 15.55 | 54.61 ms | 18.31 |
+| merge + GPU blit + layer skip | 35.50 | 11.27 | **48.15 ms** | **20.77** |
+
+**2. The CPU half is genuine guest work, measured three ways.** `TLS_FRAME_SPLIT` in the field: CPU 35.3-38.2 ms = **blocks 33.2-38.6** + drain 0.4 + steps 1.7 + input 0.1 + alarms 0.00. The PC histogram at guest 2 092 is **flat** - top PC 2.7 %, then 1.1 %, 0.8 %, 0.7 % - so the 321 000 dispatches are spread across real rendering/model code, not an idle spin (contrast the title, where 97.6 % sat on one idle-loop PC at 24 ns/block). At ~104 ns/block the field's guest CPU is the recompiler's cost, and it is 74 % of the best frame.
+
+**3. What that means for the target.** 30 fps needs a 33.3 ms frame; the guest CPU alone is 33-38. The renderer would have to become free, and the two remaining renderer levers are small: the GPU blit is worth ~4 ms and **moves the picture by ±1 LSB** (AP-CD §2) so it needs a deliberate gate re-record, and the layer skip is worth ~3 ms (its CPU term *rises* by ~2-5 ms when the layer stops drawing, so it is not a clean subtraction). Stage 2 (the shared texture) would remove the readback's ~6 ms and the blit's ~4.7 ms at best - meaningful now that the present is 35 % of the frame, but still bounded by the CPU. **Nothing in the renderer gets the cave to 30 fps; the guest CPU half has to get faster, and that is the decomp-matching job, not a renderer job.**
+
+**4. Two knobs left as opt-ins, both with a price.** `TLS_AURORA_GPU_BLIT=1` (picture ±1 LSB → re-record) and `TLS_AURORA_SKIP_LAYER`/`cadence_run -SkipLayer` (no picture change measured, but the CPU term rises, so its ~3 ms is not additive with other work).
