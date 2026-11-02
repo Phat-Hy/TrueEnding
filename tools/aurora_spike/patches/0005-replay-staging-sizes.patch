@@ -1,8 +1,27 @@
+# 0005-replay-staging-sizes.patch - AURORA-SPIKE. Sizes raised again in 5c.46 AP-CC.
+#
+# aurora's staging buffers are fixed-size partitions of one mapped buffer per frame slot
+# (uniforms / vertices / indices / storage / texture upload). The upstream sizes are sized for a
+# normal frame; the spike's heaviest replay frame needed more, so this patch raised uniforms to
+# 96 MiB and the rest proportionally. It is OPTIONAL for the aurora test suite: build.ps1 applies it
+# only with -ReplayStaging, because 5 x 264 MiB of staging makes aurora's own null-backend tests
+# OOM ("Out of memory" while creating "Staging Buffer 1").
+#
+# 5c.46 AP-CC: the **live** path (the runner's aurora DLL) now needs it too, and needs more. A cold
+# 3520-frame run exceeded the 96 MiB partition at the cave transition (guest ~2790) by ~100 bytes
+# and aborted - `non-owned ByteBuffer grow: need 100663418 bytes, capacity 100663296`, twice,
+# deterministically - while the pump-mode path over the same frames reproduced both gate references
+# exactly. Because the abort could not say WHICH partition grew (0003 now can), uniforms and storage
+# are both raised to 128 MiB: +64 MiB per staging buffer x 5 = +320 MiB of address space in the live
+# process. The image and the gate are unchanged by this patch - it only removes the abort.
+#
+# Apply to a pristine checkout (git apply --check, then git apply). Kept OUT of the default build.
+
 diff --git a/lib/gfx/resources.hpp b/lib/gfx/resources.hpp
-index 3fdc0ee..0f16d02 100644
+index 3fdc0ee..a40a668 100644
 --- a/lib/gfx/resources.hpp
 +++ b/lib/gfx/resources.hpp
-@@ -4,10 +4,10 @@
+@@ -4,10 +4,16 @@
  
  namespace aurora::gfx {
  inline constexpr bool UseTextureBuffer = true;
@@ -10,14 +29,20 @@ index 3fdc0ee..0f16d02 100644
 -inline constexpr uint64_t VertexBufferSize = 5242880;   // 5 MiB
 -inline constexpr uint64_t IndexBufferSize = 2097152;    // 2 MiB
 -inline constexpr uint64_t StorageBufferSize = 8388608;  // 8 MiB
-+inline constexpr uint64_t UniformBufferSize = 100663296; // 96 MiB (AURORA-SPIKE: replay only)
++/* 5c.46 AP-CC: the live (runner) path reached a frame that needed more than the 96 MiB the spike
++ * chose for uniforms/storage - the cave transition at guest ~2790 in a 3 520-frame run exceeded
++ * them by ~100 bytes and aborted (measured twice, deterministically, on cold runs). Both 96 MiB
++ * partitions are raised to 128 MiB rather than one, because the overflow message did not name the
++ * buffer; it now does (internal.hpp prints the partition), so the next overflow is attributable.
++ * Cost: +64 MiB per staging buffer x 5 buffers = +320 MiB of address space in the live process. */
++inline constexpr uint64_t UniformBufferSize = 134217728; // 128 MiB (AURORA-SPIKE: replay + live)
 +inline constexpr uint64_t VertexBufferSize = 33554432;  // 32 MiB (AURORA-SPIKE replay only)
 +inline constexpr uint64_t IndexBufferSize = 8388608;   // 8 MiB (AURORA-SPIKE replay only)
-+inline constexpr uint64_t StorageBufferSize = 100663296; // 96 MiB (AURORA-SPIKE: replay only)
++inline constexpr uint64_t StorageBufferSize = 134217728; // 128 MiB (AURORA-SPIKE: replay + live)
  inline constexpr uint64_t TextureUploadSize = 25165824; // 24 MiB
  
  namespace detail {
-@@ -27,3 +27,4 @@ struct Resources {
+@@ -27,3 +33,4 @@ struct Resources {
  Resources& resources() noexcept;
  } // namespace detail
  } // namespace aurora::gfx

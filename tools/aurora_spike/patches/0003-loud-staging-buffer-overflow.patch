@@ -1,17 +1,85 @@
+# 0003-loud-staging-buffer-overflow.patch - AURORA-SPIKE. Updated in 5c.46 AP-CC.
+#
+# A fixed-size (non-owned) staging ByteBuffer aborts silently in a release build when one frame
+# needs more than the partition holds, because the abort does not go through aurora's log callback.
+# This patch makes it say what was needed, and - since AP-CC - WHICH partition needed it:
+# frame.cpp passes "verts" / "uniforms" / "indices" / "storage" / "textureUpload" into the ByteBuffer
+# that maps each staging partition, and the overflow message prints the name.
+#
+# Why the name matters: a live 3520-frame run exceeded a 96 MiB partition at the cave transition
+# (guest ~2790) and aborted with `need 100663418 bytes, capacity 100663296` - twice, deterministically,
+# on cold runs - and the message could not say whether uniforms or storage was the one that grew.
+# That is what forced AP-CC to raise both (see 0005) instead of only the partition that overflowed.
+#
+# Apply to a pristine checkout (git apply --check, then git apply). Tested against the tree at
+# aurora-spike/aurora HEAD plus 0001/0002/0004..0009.
+
+diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
+index 82e25ea..505cd12 100644
+--- a/lib/gfx/frame.cpp
++++ b/lib/gfx/frame.cpp
+@@ -641,19 +641,19 @@ bool begin_frame() {
+   frame.efb = efb::prepare_frame();
+   size_t bufferOffset = 0;
+   const auto& stagingBuf = g_stagingBuffers[*stagingSlot];
+-  const auto mapBuffer = [&](ByteBuffer& buf, uint64_t size) {
++  const auto mapBuffer = [&](ByteBuffer& buf, uint64_t size, const char* name) {
+     if (size <= 0) {
+       return;
+     }
+-    buf = ByteBuffer{static_cast<u8*>(stagingBuf.GetMappedRange(bufferOffset, size)), static_cast<size_t>(size)};
++    buf = ByteBuffer{static_cast<u8*>(stagingBuf.GetMappedRange(bufferOffset, size)), static_cast<size_t>(size), name};
+     bufferOffset += size;
+   };
+-  mapBuffer(frame.verts, VertexBufferSize);
+-  mapBuffer(frame.uniforms, UniformBufferSize);
+-  mapBuffer(frame.indices, IndexBufferSize);
+-  mapBuffer(frame.storage, StorageBufferSize);
++  mapBuffer(frame.verts, VertexBufferSize, "verts");
++  mapBuffer(frame.uniforms, UniformBufferSize, "uniforms");
++  mapBuffer(frame.indices, IndexBufferSize, "indices");
++  mapBuffer(frame.storage, StorageBufferSize, "storage");
+   if constexpr (UseTextureBuffer) {
+-    mapBuffer(frame.textureUpload, TextureUploadSize);
++    mapBuffer(frame.textureUpload, TextureUploadSize, "textureUpload");
+   }
+ 
+   begin_recording(frame, frameSlot);
 diff --git a/lib/internal.hpp b/lib/internal.hpp
-index d1adb6c..265df3a 100644
+index d1adb6c..2340205 100644
 --- a/lib/internal.hpp
 +++ b/lib/internal.hpp
-@@ -334,6 +334,13 @@ private:
+@@ -249,7 +249,8 @@ public:
+   constexpr ByteBuffer() noexcept = default;
+   explicit ByteBuffer(size_t size) noexcept
+   : m_data(static_cast<uint8_t*>(calloc(1, size))), m_length(size), m_capacity(size) {}
+-  explicit ByteBuffer(uint8_t* data, size_t size) noexcept : m_data(data), m_capacity(size), m_owned(false) {}
++  explicit ByteBuffer(uint8_t* data, size_t size, const char* name = nullptr) noexcept
++  : m_data(data), m_capacity(size), m_owned(false), m_name(name) {}
+   ~ByteBuffer() noexcept { release(); }
+ 
+   ByteBuffer(ByteBuffer&& rhs) noexcept
+@@ -325,6 +326,7 @@ private:
+   size_t m_length = 0;
+   size_t m_capacity = 0;
+   bool m_owned = true;
++  const char* m_name = nullptr;
+ 
+   void resize(size_t size, bool zeroed) {
+     if (size == 0) {
+@@ -334,6 +336,16 @@ private:
        m_owned = true;
      } else if (size > m_capacity) {
        if (!m_owned) {
 +        /* AURORA-SPIKE: a fixed-size (non-owned) buffer overflow is the one abort in here that
 +         * does not go through the log callback, so a release build aborts silently. Say what
 +         * was needed - this is how the spike measured that a 31k-draw frame exceeds aurora's
-+         * default staging sizes. */
-+        fprintf(stderr, "[aurora] non-owned ByteBuffer grow: need %llu bytes, capacity %llu\n",
-+                (unsigned long long)size, (unsigned long long)m_capacity);
++         * default staging sizes. 5c.46 AP-CC: the name is the staging partition that overflowed
++         * ("verts"/"uniforms"/"indices"/"storage"/"textureUpload"), because the sizes alone cannot
++         * say which of the 96 MiB partitions a live frame just exceeded. */
++        fprintf(stderr, "[aurora] non-owned ByteBuffer grow: %s needs %llu bytes, capacity %llu\n",
++                m_name != nullptr ? m_name : "(unnamed)", (unsigned long long)size,
++                (unsigned long long)m_capacity);
 +        fflush(stderr);
          abort();
        }

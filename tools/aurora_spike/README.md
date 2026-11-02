@@ -77,7 +77,10 @@ Toolchain actually used (measured, not assumed):
 2. `0002` — aurora applies `$<LINK_GROUP:RESCAN>` only on Linux; GNU ld needs it on Windows too
    because `aurora_core` and `aurora_gx` reference each other.
 3. `0003` — the fixed-size staging buffers abort **silently** in a release build when they
-   overflow (the abort does not go through the log callback). One `fprintf` before the abort.
+   overflow (the abort does not go through the log callback). This patch makes the abort say what
+   was needed **and which partition needed it** (`verts`/`uniforms`/`indices`/`storage`/
+   `textureUpload`): 5c.46 AP-CC measured a live 3 520-frame run exceeding a 96 MiB partition at the
+   cave transition and the message could not attribute it, which is why 0005 raised both.
 `0004-spike-probes` is the diagnostic set the measurements in AP-AM name: an env-gated draw-stats
 print (`TLS_AURORA_STATS`), a copy bypass (`TLS_AURORA_NO_COPY`, so the same stream can be replayed
 with and without the adapter) and a colour/alpha-update override (`TLS_AURORA_FORCE_UPDATE`, which
@@ -86,9 +89,12 @@ was tried and disproven). All inert unless set.
 `0006-spike-draw-dump` is the AP-AN instrument set: `TLS_AURORA_DUMP_DRAW=<n>` prints everything aurora holds for one draw (projection, viewport/scissor, pn matrix, TEV stage args, channel colours, `vtxDesc`, the indexed POS fetch and its decoded position) and `TLS_AURORA_Z_REMAP` probes the z convention. It is always applied; all of it is inert unless the variables are set.
 
 `0005-replay-staging-sizes` is **optional and not applied by `build.ps1` unless `-ReplayStaging` is passed**: it raises uniforms and
-storage to 96 MiB, which one heavy replay needs (AP-AM 6d) and which breaks aurora's own
-null-backend tests (`Out of memory` while creating "Staging Buffer 1"). Apply it for a replay run,
-not for the suite; the default tree stays at upstream sizes and passes 425/425 serially (26 s; at -j 8 three ReadbackGpuTest.* cases OOM on parallel device creation and pass 3/3 serially).
+storage, which one heavy replay needs (AP-AM 6d) and which breaks aurora's own
+null-backend tests (`Out of memory` while creating "Staging Buffer 1"). 5c.46 AP-CC raised the two
+96 MiB partitions to **128 MiB each**: the **live** runner's DLL needs it too, and a cold
+3 520-frame run aborted at the cave transition (guest ~2790) when they were 96 MiB. The cost is
++64 MiB per staging buffer x 5 = +320 MiB of address space. Apply it for a replay run **and for the
+live DLL**, not for the suite; the default tree stays at upstream sizes and passes 425/425 serially (26 s; at -j 8 three ReadbackGpuTest.* cases OOM on parallel device creation and pass 3/3 serially).
 
 ## The adapter: three register classes, measured
 

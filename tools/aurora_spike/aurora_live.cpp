@@ -52,6 +52,8 @@ void gpu_synchronize();
  * lib/webgpu/gpu.hpp so the probe does not depend on aurora's private include tree. */
 namespace aurora::webgpu {
 extern wgpu::Instance g_instance;
+extern wgpu::Device g_device;
+extern wgpu::Adapter g_adapter;
 }  // namespace aurora::webgpu
 
 namespace {
@@ -268,6 +270,39 @@ static int init_impl(uint32_t fb_w, uint32_t fb_h) {
   GXInit(nullptr, 0);
   std::printf("[AuroraLive] -> readback stream\n"); std::fflush(stdout);
   g_liveStream = AuroraReadbackCreateStream();
+  /* 5c.46 AP-CB STAGE 0: can this adapter hand a texture over at all? The shared-texture rework's
+   * whole Stage 2 depends on Dawn being able to import/export a D3D12 or D3D11 shared texture, and
+   * that is a device FEATURE, not a compile-time given. Two questions, and they are NOT the same:
+   *  - the ADAPTER's supported set (what the driver can do), via g_adapter;
+   *  - the DEVICE's enabled set (what aurora asked for), via g_device - always answering "no" for
+   *    the shared-texture features until aurora's requiredFeatures list requests them (gpu.cpp).
+   * Printed once, unconditionally: this is the one fact that decides whether the plan is possible
+   * on this machine, so it belongs in every log rather than behind a switch. */
+  {
+    wgpu::SupportedFeatures deviceFeatures{};
+    aurora::webgpu::g_device.GetFeatures(&deviceFeatures);
+    wgpu::SupportedFeatures adapterFeatures{};
+    aurora::webgpu::g_adapter.GetFeatures(&adapterFeatures);
+    wgpu::AdapterInfo info{};
+    aurora::webgpu::g_adapter.GetInfo(&info);
+    const auto has = [](const wgpu::SupportedFeatures& f, wgpu::FeatureName name) {
+      for (size_t i = 0; i < f.featureCount; ++i) {
+        if (f.features[i] == name) return true;
+      }
+      return false;
+    };
+    std::printf("[AuroraLive] shared-texture probe: backend=%d "
+                "D3D11Texture2D(adapter=%d device=%d) DXGISharedHandle(adapter=%d device=%d) "
+                "adapterFeatures=%zu deviceFeatures=%zu\n",
+                static_cast<int>(info.backendType),
+                has(adapterFeatures, wgpu::FeatureName::SharedTextureMemoryD3D11Texture2D) ? 1 : 0,
+                has(deviceFeatures, wgpu::FeatureName::SharedTextureMemoryD3D11Texture2D) ? 1 : 0,
+                has(adapterFeatures, wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) ? 1 : 0,
+                has(deviceFeatures, wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) ? 1 : 0,
+                static_cast<size_t>(adapterFeatures.featureCount),
+                static_cast<size_t>(deviceFeatures.featureCount));
+    std::fflush(stdout);
+  }
   g_liveW = 0;
   g_liveH = 0;
   g_liveRequested = false;
