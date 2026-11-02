@@ -1500,6 +1500,18 @@ int main(int argc, char** argv) {
         QueryPerformanceFrequency(&qpc_freq);
         QueryPerformanceCounter(&t_start);
 #endif
+        /* 5c.46 AP-CD §4 follow-up: WHERE THE CPU WINDOW GOES. TLS_FRAME_SPLIT=1 accumulates three
+         * terms and prints them with every 30th frame: the main block slice, the whole four-step
+         * callback/alarm loop, and the host_service_alarms() calls inside it. The last one is the
+         * suspect AP-CD §4 names: it runs up to 16 guest alarm handlers per frame, each with its
+         * own tls_run_blocks(cpu, 1000) that never adds to frame_blocks - so a frame can report
+         * 16 143 blocks and 109 ms of CPU, which is exactly what the anomaly looks like. Inert
+         * unless the env var is set (~3 QPC pairs per frame is noise at 100 ms/frame). */
+        static int s_fs_on = -1;
+        static double s_fs_blocks = 0.0, s_fs_steps = 0.0, s_fs_alarms = 0.0;
+        static double s_fs_drain = 0.0, s_fs_input = 0.0, s_fs_cpu = 0.0;
+        if (s_fs_on < 0) s_fs_on = getenv("TLS_FRAME_SPLIT") ? 1 : 0;
+        LARGE_INTEGER s_fs_a, s_fs_b, s_fs_c, s_fs_d;
         /* TLS_FORCE_FIELD_STATE=<state>[:<fromframe>]: write <state> into the Chapter-1 field
          * task's state word (+0x5538) every frame from <fromframe>. DIAGNOSTIC ONLY - it
          * fabricates guest state, so it must never be on for a measurement run. It exists to
@@ -1641,15 +1653,21 @@ int main(int argc, char** argv) {
         }
 
         // 2. Poll host input and update controller structures
+        QueryPerformanceCounter(&s_fs_a);
         tls_input_new_frame();
         tls_service_controller_input(&cpu);
+        QueryPerformanceCounter(&s_fs_b);
+        if (s_fs_on) s_fs_input += (double)(s_fs_b.QuadPart - s_fs_a.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
 
         // 3. Run CPU blocks for the active thread(s)
         int frame_blocks = 0;
         int ran = 0;
         if (!tls_is_system_idle(&cpu)) {
             cpu.downcount = 50000;
+            QueryPerformanceCounter(&s_fs_a);
             ran = tls_run_blocks(&cpu, max_blocks);
+            QueryPerformanceCounter(&s_fs_b);
+            if (s_fs_on) s_fs_blocks += (double)(s_fs_b.QuadPart - s_fs_a.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
             frame_blocks += ran;
             result = ran;
             if (cpu.exception != 0) {
@@ -1661,6 +1679,7 @@ int main(int argc, char** argv) {
         }
         // 4. If thread is still doing work, run it until idle
         int drain_iters = 0;
+        QueryPerformanceCounter(&s_fs_a);
         while (!tls_is_system_idle(&cpu) && drain_iters < 1) {
             cpu.downcount = 10000;
             ran = tls_run_blocks(&cpu, 5000);
@@ -1668,8 +1687,11 @@ int main(int argc, char** argv) {
             if (cpu.exception != 0) break;
             drain_iters++;
         }
+        QueryPerformanceCounter(&s_fs_b);
+        if (s_fs_on) s_fs_drain += (double)(s_fs_b.QuadPart - s_fs_a.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
 
         // 5. Drain any deferred DVD/IPC completion callbacks and sub-frame alarms
+        QueryPerformanceCounter(&s_fs_c);
         for (int step = 0; step < 4; step++) {
             bool cb_work = false;
             while (tls_dvd_service_callback(&cpu) || tls_ipc_service_callback(&cpu)) {
@@ -1682,7 +1704,10 @@ int main(int argc, char** argv) {
             if (cpu.exception != 0) break;
 
             cpu.timebase += 62500;
+            QueryPerformanceCounter(&s_fs_a);
             host_service_alarms(&cpu);
+            QueryPerformanceCounter(&s_fs_b);
+            if (s_fs_on) s_fs_alarms += (double)(s_fs_b.QuadPart - s_fs_a.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
             bool pc_busy = !tls_is_system_idle(&cpu);
             if (pc_busy || cb_work) {
                 cpu.downcount = 10000;
@@ -1692,7 +1717,10 @@ int main(int argc, char** argv) {
                 break; // Idle and no callbacks pending - frame execution complete!
             }
         }
+        QueryPerformanceCounter(&s_fs_d);
+        if (s_fs_on) s_fs_steps += (double)(s_fs_d.QuadPart - s_fs_c.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
         QueryPerformanceCounter(&t2);
+        if (s_fs_on) s_fs_cpu += (double)(t2.QuadPart - t1.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
 
         if (host_pc_hist_enabled() && frame_blocks >= 300000) {
             static int s_hist_reports = 0;
@@ -1773,6 +1801,18 @@ int main(int argc, char** argv) {
             printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)\n",
                    frame, frame_blocks, ms_vb, ms_cpu, ms_gfx, ms_tot, ms_tot > 0.0 ? 1000.0 / ms_tot : 0.0);
             fflush(stdout);
+            /* 5c.46 AP-CD §4 follow-up: per-frame averages over this 30-frame window. "other" is the
+             * rest of the CPU window - input, the drain loop, the getters and tls_debug_frame. */
+            if (s_fs_on) {
+                const double avg_cpu = s_fs_cpu / 30.0;
+                printf("[FrameSplit] frame %d: CPU %.2f ms/frame = blocks %.2f + drain %.2f + steps %.2f "
+                       "(alarms %.2f) + input %.2f + other %.2f\n",
+                       frame, avg_cpu, s_fs_blocks / 30.0, s_fs_drain / 30.0, s_fs_steps / 30.0,
+                       s_fs_alarms / 30.0, s_fs_input / 30.0,
+                       avg_cpu - (s_fs_blocks + s_fs_drain + s_fs_steps + s_fs_input) / 30.0);
+                fflush(stdout);
+                s_fs_blocks = s_fs_steps = s_fs_alarms = s_fs_drain = s_fs_input = s_fs_cpu = 0.0;
+            }
         }
 
         if (!enable_window && (frame % 60 == 0 || frame < 5)) {

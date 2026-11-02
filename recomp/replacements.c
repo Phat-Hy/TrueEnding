@@ -911,27 +911,56 @@ int tls_service_controller_input(CPUState* ctx) {
     }
 
     // Direct WinMM joystick polling (DirectInput, DualSense native, virtual controllers)
-    for (UINT jid = JOYSTICKID1; jid <= JOYSTICKID2; jid++) {
-        JOYINFOEX ji = {0};
-        ji.dwSize = sizeof(JOYINFOEX);
-        ji.dwFlags = JOY_RETURNALL;
-        if (joyGetPosEx(jid, &ji) == JOYERR_NOERROR) {
-            DWORD b = ji.dwButtons;
-            if (b & 0x01) { cur_core |= WPAD_BUTTON_A; cur_cl |= WPAD_CL_BUTTON_A; }
-            if (b & 0x02) { cur_core |= WPAD_BUTTON_B; cur_cl |= WPAD_CL_BUTTON_B; }
-            if (b & 0x04) { cur_core |= WPAD_BUTTON_1; cur_cl |= WPAD_CL_BUTTON_X; }
-            if (b & 0x08) { cur_core |= WPAD_BUTTON_2; cur_cl |= WPAD_CL_BUTTON_Y; }
-            if (b & 0x10) { cur_cl |= WPAD_CL_BUTTON_ZL; }
-            if (b & 0x20) { cur_cl |= WPAD_CL_BUTTON_ZR; }
-            if (b & 0x40) { cur_cl |= WPAD_CL_BUTTON_FULL_L; }
-            if (b & 0x80) { cur_cl |= WPAD_CL_BUTTON_FULL_R; }
-            if (b & 0x100) { cur_core |= WPAD_BUTTON_MINUS; cur_cl |= WPAD_CL_BUTTON_MINUS; }
-            if (b & 0x200) { cur_core |= WPAD_BUTTON_PLUS;  cur_cl |= WPAD_CL_BUTTON_PLUS; }
-            if (ji.dwPOV != 0xFFFF && ji.dwPOV != 65535) {
-                if (ji.dwPOV == 0 || ji.dwPOV == 4500 || ji.dwPOV == 31500) { cur_core |= WPAD_BUTTON_UP; cur_cl |= WPAD_CL_BUTTON_UP; }
-                if (ji.dwPOV == 9000 || ji.dwPOV == 4500 || ji.dwPOV == 13500) { cur_core |= WPAD_BUTTON_RIGHT; cur_cl |= WPAD_CL_BUTTON_RIGHT; }
-                if (ji.dwPOV == 18000 || ji.dwPOV == 13500 || ji.dwPOV == 22500) { cur_core |= WPAD_BUTTON_DOWN; cur_cl |= WPAD_CL_BUTTON_DOWN; }
-                if (ji.dwPOV == 27000 || ji.dwPOV == 22500 || ji.dwPOV == 31500) { cur_core |= WPAD_BUTTON_LEFT; cur_cl |= WPAD_CL_BUTTON_LEFT; }
+    /* 5c.46 AP-CD §7: WinMM's joyGetPosEx costs ~10 ms PER CALL when no joystick is attached -
+     * measured 20.9 ms for the two IDs with a standalone program (logs_ap/perf/inputcost.c:
+     * "joyGetPosEx x2: 20.896 ms/call-set"), against 0.13 ms for XInputGetState x4 and 0.002 ms
+     * for six GetAsyncKeyState calls. So ~21 ms of EVERY frame was spent asking a question whose
+     * answer is "no device", which is 19 % of a title frame's CPU and 14 % of the field's.
+     *
+     * The fix keeps the behaviour for a machine that HAS a joystick: each ID is probed once, and
+     * only IDs whose probe succeeded are polled per frame. The probe itself is repeated every 300
+     * frames (5 s of guest time) so hot-plug still works, which costs 21 ms per 300 frames
+     * (~0.07 ms/frame) instead of 21 ms per frame. Nothing here changes what the guest sees when a
+     * device IS present, and the scripted/keyboard/XInput paths are untouched. */
+    {
+        static int s_joy_ok[2] = {0, 0};
+        static int s_joy_probed = 0;
+        static int s_joy_next_probe = 0;
+        extern int g_runner_current_frame;
+        if (!s_joy_probed || g_runner_current_frame >= s_joy_next_probe) {
+            for (int k = 0; k < 2; k++) {
+                JOYINFOEX probe = {0};
+                probe.dwSize = sizeof(JOYINFOEX);
+                probe.dwFlags = JOY_RETURNALL;
+                s_joy_ok[k] = (joyGetPosEx((UINT)(JOYSTICKID1 + k), &probe) == JOYERR_NOERROR);
+            }
+            s_joy_probed = 1;
+            s_joy_next_probe = g_runner_current_frame + 300;
+        }
+        for (int k = 0; k < 2; k++) {
+            if (!s_joy_ok[k]) continue;
+            const UINT jid = (UINT)(JOYSTICKID1 + k);
+            JOYINFOEX ji = {0};
+            ji.dwSize = sizeof(JOYINFOEX);
+            ji.dwFlags = JOY_RETURNALL;
+            if (joyGetPosEx(jid, &ji) == JOYERR_NOERROR) {
+                DWORD b = ji.dwButtons;
+                if (b & 0x01) { cur_core |= WPAD_BUTTON_A; cur_cl |= WPAD_CL_BUTTON_A; }
+                if (b & 0x02) { cur_core |= WPAD_BUTTON_B; cur_cl |= WPAD_CL_BUTTON_B; }
+                if (b & 0x04) { cur_core |= WPAD_BUTTON_1; cur_cl |= WPAD_CL_BUTTON_X; }
+                if (b & 0x08) { cur_core |= WPAD_BUTTON_2; cur_cl |= WPAD_CL_BUTTON_Y; }
+                if (b & 0x10) { cur_cl |= WPAD_CL_BUTTON_ZL; }
+                if (b & 0x20) { cur_cl |= WPAD_CL_BUTTON_ZR; }
+                if (b & 0x40) { cur_cl |= WPAD_CL_BUTTON_FULL_L; }
+                if (b & 0x80) { cur_cl |= WPAD_CL_BUTTON_FULL_R; }
+                if (b & 0x100) { cur_core |= WPAD_BUTTON_MINUS; cur_cl |= WPAD_CL_BUTTON_MINUS; }
+                if (b & 0x200) { cur_core |= WPAD_BUTTON_PLUS;  cur_cl |= WPAD_CL_BUTTON_PLUS; }
+                if (ji.dwPOV != 0xFFFF && ji.dwPOV != 65535) {
+                    if (ji.dwPOV == 0 || ji.dwPOV == 4500 || ji.dwPOV == 31500) { cur_core |= WPAD_BUTTON_UP; cur_cl |= WPAD_CL_BUTTON_UP; }
+                    if (ji.dwPOV == 9000 || ji.dwPOV == 4500 || ji.dwPOV == 13500) { cur_core |= WPAD_BUTTON_RIGHT; cur_cl |= WPAD_CL_BUTTON_RIGHT; }
+                    if (ji.dwPOV == 18000 || ji.dwPOV == 13500 || ji.dwPOV == 22500) { cur_core |= WPAD_BUTTON_DOWN; cur_cl |= WPAD_CL_BUTTON_DOWN; }
+                    if (ji.dwPOV == 27000 || ji.dwPOV == 22500 || ji.dwPOV == 31500) { cur_core |= WPAD_BUTTON_LEFT; cur_cl |= WPAD_CL_BUTTON_LEFT; }
+                }
             }
         }
     }

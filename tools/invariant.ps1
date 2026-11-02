@@ -302,7 +302,7 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # with it on) - but a gate must still measure one known configuration, so neither
                # may leak in from the shell. To gate the merge deliberately, pass it back with
                # `-ExtraEnv "TLS_AURORA_MERGE=1"` (applied after this scrub list, below).
-               'TLS_AURORA_DRAWDIST','TLS_AURORA_MERGE',
+               'TLS_AURORA_DRAWDIST','TLS_AURORA_MERGE','TLS_FRAME_SPLIT',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

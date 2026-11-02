@@ -17710,6 +17710,8 @@ Field per-block cost moved 145-148 -> 346-362 ns/block over the same interval.
 
 **10. Tools added this round (all in `logs_ap/perf/`, git-ignored).** `cpuprobe.ps1` (wall vs process CPU per run), `counters_during.ps1` (PDH sampled *during* a run), `ipsample.ps1` / `ipsample2.ps1` (RIP sampling of a live runner, validated against `hostbench`), `ntdll_resolve.ps1` (maps those RIPs to ntdll exports), `sampler_control.ps1` (the sampler's control) and `hostbench.c` (the independent host benchmark). The sampler works (300/300 samples in the benchmark's own exe) and reports the busiest runner thread inside `ntdll` at `ntdll+0x16A054`, i.e. a repeated syscall stub - consistent with a wait loop, and the reason the next step is a timer rather than more sampling.
 
+**11. RESOLVED - see §7.** The anomaly is not a host mystery: it is WinMM's `joyGetPosEx`, which costs ~21 ms per call on this machine when no joystick is attached, and `tls_service_controller_input()` was calling it ~5 times per frame. The block-slice "inflation" and the input term are the same bug.
+
 #### 5c.46 AP-CD §5 — THE AURORA PUBLISH IS **DRAW-CALL BOUND**: 9 076 DRAWS IN THE FIELD WINDOW AND 19 197 DEEPER IN THE CAVE, AT **0.6-1.1 µs PER DRAW** (feed 8-12 ms) PLUS A 21-28 ms READBACK, WHERE THE LAYER DRAWS THE SAME GEOMETRY IN **70-123 BATCHES**. This is the first measurement of the "aurora's own GPU cost" item, taken with the existing instruments and with no code change: `TLS_PRESENT_SPLIT=1` plus the DLL's own per-publish draw counter.
 
 **1. The run.** `field_draws`, 2 600 frames, the gate's input script, saves deleted, `--window --minimized --novsync --fps 60`. Handover **1 680**, vtx at guest 2 100 **261 681** (RENDER), field window 1 890-2 190: total **154.68 ms** (6.46 fps) at 354.5 ns/block. That is the slow regime of §4, so the absolutes below are this host's, not the code's - but every number in a row comes from the **same** run, and the per-band comparison is a ratio inside it.
@@ -17781,3 +17783,37 @@ The readback falling by ~14 ms is the part worth reading twice: 8 112 fewer draw
 **9. Verification, and where the merge stands.** Two independent gate runs with the merge ON both **PASS attempt 1 at the unchanged references** (`logs_ap/gate_merge.log` inherited, `gate_merge2.log` through the new explicit `-ExtraEnv`): handover 1 680, content `54CB46BD…` luma 38.20 / 0.00 %, popup `A81F3E35…` luma 89.89 / 1.85 %, save 1 348 992 / 29 344. And the 12-frame field set is **byte-identical**: `shots_merge_pic_0..11` (guest 2 100-2 111) against `shots_pic_ca_*` give **0 of 921 600 pixels different, maxd 0, meand 0.00 on 12 of 12** - so the stitched stream is not "close", it is the same picture on 14 distinct frames. **The default is still OFF**: flipping a shipped default is the owner's contract step, and the evidence for it is these runs plus the unchanged references - not a third measurement. The gate was also taught to keep it that way: `tools/invariant.ps1` now scrubs `TLS_AURORA_MERGE` and `TLS_AURORA_DRAWDIST` like every other opt-in, and gained `-ExtraEnv "K=V"` so a merge-on gate is an explicit, reproducible act rather than an inherited environment variable.
 
 **10. What is next, in order.** (i) **The owner's decision on the merge default**: one line in `rewrite_frame` (the `s_merge` init) flips it; the evidence is in item 9 and no reference moves. (ii) **Name the §4 anomaly's ~90 ms** with a QPC timer around `host_service_alarms()` and the four-step callback loop, printed at frame 300 - host-side only, no picture change, and it converts the last "host mystery" into an ordinary bug. (iii) If the merge is adopted as default, re-run the gate and the 12-frame set as the recorded evidence (both already exist for this build). (iv) AP-CB Stage 2 (the shared texture) remains available and remains **not** a speed item.
+
+(Resolved after this section was written: item (ii) was done and it *disproved* the alarm hypothesis - see §7, which also removes the anomaly itself.)
+
+#### 5c.46 AP-CD §7 — THE "HOST ANOMALY" IS FOUND AND FIXED: **WinMM's `joyGetPosEx` COSTS ~21 ms PER CALL WHEN NO JOYSTICK IS ATTACHED**, AND THE RUNNER CALLED IT ~5 TIMES PER FRAME. WITH IT GONE THE TITLE IS BACK AT 60 FPS (frame 180: 10.3-10.8 ms), THE TITLE'S CPU IS **8.84 ms/frame** INSTEAD OF ~113, AND THE FIELD IS **67.9 ms** BY DEFAULT AND **53.4 ms** WITH THE §6 MERGE (from ~150 in the anomaly window and ~89 in the pre-anomaly band).
+
+**1. How it was found.** A frame-split timer was added to the CPU window (`TLS_FRAME_SPLIT=1`: main block slice, drain loop, the four-step callback/alarm loop, the `host_service_alarms()` calls inside it, and the input poll). It first **disproved the named suspect**: at frame 300 the alarms were **0.00 ms**. It then put **21.4 ms** in the input poll (`tls_input_new_frame` + `tls_service_controller_input`). A standalone program that calls the same APIs (`logs_ap/perf/inputcost.c`) priced them: `XInputGetState` x4 = **0.129 ms**, `joyGetPosEx` x2 = **20.896 ms**, six `GetAsyncKeyState` = **0.0024 ms**. The joystick poll was the whole input term.
+
+**2. Why 21 ms became ~100.** `tls_service_controller_input()` has three call sites, not one: the frame loop (`host_runner.c:1658`) and the **KPADRead** replacement (`replacements.c:5487`, covering the SDK entry `0x80661B60` and the two game-linked readers `0x806572D0/0x806572E0`) - i.e. once per channel per frame, on top of the main-loop call. Every call paid the full poll. The KPADRead calls happen *inside guest execution*, so their cost landed in the **block slice**, which is why the per-block figure "rose" 5x (66 -> 279-352 ns) while the guest code and the block count were identical. One bug, two symptoms: the "input" term and the "block" term.
+
+**3. The fix** (`recomp/replacements.c`). Each joystick ID is probed once, and only IDs whose probe succeeded are polled per frame; the probe is repeated every 300 frames (5 s of guest time) so hot-plug still works. A machine that HAS a joystick polls exactly as before; a machine that does not stops paying 21 ms for "no device". The probe itself still costs 21 ms, once per 300 frames (~0.07 ms/frame).
+
+**4. Measured after the fix** (330-frame title run, `TLS_FRAME_SPLIT=1`, 30-frame averages):
+
+| frame window | CPU/frame | blocks | drain | steps | alarms | input |
+|---|---|---|---|---|---|---|
+| 240 | **8.19** | 7.79 | 0.07 | 0.22 | 0.00 | 0.11 |
+| 300 | **8.84** | 7.73 | 0.07 | 0.23 | 0.00 | 0.81 |
+
+Frame 180 is back to **10.32-10.78 ms / 60.0 FPS**; the 321 000-dispatch idle slice costs **24 ns/block** (7.73 ms) instead of 279-352. The single-frame line at 300 still reads ~30 ms because `tls_debug_frame` prints and dumps the task/queue state every 60 frames - it is not a per-frame cost, and the 30-frame average is the honest number.
+
+**5. The field, on the fixed runner** (2 200 frames, gate script, field window 1 890-2 190, 11 samples):
+
+| arm | CPU | Gfx/Present | total | fps |
+|---|---|---|---|---|
+| default | 33.66 ms | 32.78 | **67.90 ms** | **14.73** |
+| `TLS_AURORA_MERGE=1` | 33.28 | **18.64** | **53.42 ms** | **18.72** |
+
+and the publish split at guest 2 127: default **28.12 ms** (feed 9.40, readback 18.09), merged **10.38 ms** (feed 4.00, readback 5.78). So the §6 merge's win survives the fix and is now a larger *share* of the frame: the CPU half is 33 ms and the present was the bottleneck.
+
+**6. What this retires, stated plainly.** §3's and §4's exclusion lists were all correct and all incomplete: none of them could see a WinMM call the runner makes for hardware nobody has attached. §4's "~90 ms uncounted" was the KPADRead-attributed poll (inside block execution, hence "uncounted" as input) plus the main-loop poll; the block counter was not lying, it was counting a replacement that spent its time in WinMM. The "214 presses fast vs 5 slow" correlation was a symptom: with ~100 ms/frame of poll the guest's own pacing ran ~10x slow, so prompts and scripted presses fell out of phase.
+
+**7. What is still open.** The *trigger* is a host property (something on this machine made `joyGetPosEx` take ~10 ms per call; it was not always so), and it is not worth chasing because the fix makes the runner immune: with no joystick, the poll is not made at all. The title's CPU is now ~9 ms and its present ~20 ms, so **the present is the title's bottleneck too** - which makes the merge default the next performance decision, not a measurement.
+
+**8. The build this leaves.** Runner **`D528042F…`** (frame-split instrument + joystick fix; the session started at `664A755F…`), gated at the unchanged references in `logs_ap/gate_joyfix.log` **and once more with the merge ON in `logs_ap/gate_joyfix_merge.log`**; DLL **`3C152D69…`** (draw-shape counter + strip-stitch merge, §6), gated in `gate_drawdist.log`, twice with the merge ON (`gate_merge.log`, `gate_merge2.log`) and once on its default path (`gate_final.log`). `TLS_FRAME_SPLIT` is kept as the instrument that found this - it is env-gated, costs three QPC pairs per frame, and is scrubbed by `tools/invariant.ps1` like every other switch.
