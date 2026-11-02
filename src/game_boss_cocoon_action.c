@@ -15,7 +15,7 @@ extern void fn_8000D9F8(void);
 extern void* atn_Model_getBoneMatrix(void* model, u32 bone_id);
 extern void str_initFromCStr(void);
 extern void menu_initWindowBuffer(void);
-extern void fn_80042108(void);
+extern void vec4_copy(void);
 extern void str_getData(void);
 extern void mission_updateStub(void);
 extern void talk_parseQuotedString(void);
@@ -153,11 +153,11 @@ void fn_80452F08(void);
 void fn_80452F0C(void);
 void fn_80452F10(void);
 void fn_80452F14(void);
-void fn_804533A8(void);
+void fn_804533A8(void *p);
 void fn_804533B4(void);
 void fn_804533D0(void *p);
 void fn_804533E4(void);
-void fn_80453560(void);
+void fn_80453560(void *p);
 void fn_80453570(void);
 void fn_8045374C(void);
 void fn_80453C88(void);
@@ -1313,12 +1313,9 @@ lbl_fn_80452F14_00000E68:
     blr
 }
 
-asm void fn_804533A8(void)
+void fn_804533A8(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)p = 0;
 }
 
 asm void fn_804533B4(void)
@@ -1440,13 +1437,9 @@ asm void fn_804533E4(void)
     blr
 }
 
-asm void fn_80453560(void)
+void fn_80453560(void *p)
 {
-    nofralloc
-    lwz r0, 0x4(r3)
-    subf r0, r0, r0
-    stw r0, 0x4(r3)
-    blr
+    *(u32 *)((u8 *)p + 4) -= *(u32 *)((u8 *)p + 4);
 }
 
 asm void fn_80453570(void)
@@ -1789,7 +1782,7 @@ lbl_fn_8045374C_0000167C:
     bl fn_800F8014
     mr r4, r3
     addi r3, r31, 0x2738
-    bl fn_80042108
+    bl vec4_copy
     lfs f2, lbl_80886B84
     addi r3, r1, 0xe8
     lfs f1, lbl_80886B98
@@ -1825,7 +1818,7 @@ lbl_fn_8045374C_0000167C:
     bl fn_800F8014
     mr r4, r3
     addi r3, r31, 0x2808
-    bl fn_80042108
+    bl vec4_copy
     lfs f2, lbl_80886B84
     addi r3, r1, 0xa8
     lfs f1, lbl_80886B90
@@ -1861,7 +1854,7 @@ lbl_fn_8045374C_0000167C:
     bl fn_800F8014
     mr r4, r3
     addi r3, r31, 0x28d8
-    bl fn_80042108
+    bl vec4_copy
     lfs f2, lbl_80886B84
     addi r3, r1, 0x68
     lfs f1, lbl_80886B98
@@ -1898,7 +1891,7 @@ lbl_fn_8045374C_0000167C:
     bl fn_800F8014
     mr r4, r3
     addi r3, r31, 0x29a8
-    bl fn_80042108
+    bl vec4_copy
     lfs f2, lbl_80886B84
     addi r3, r1, 0x28
     lfs f1, lbl_80886B98

@@ -65,7 +65,7 @@ extern void fn_80511DA0(void);
 extern void fn_805282AC(void);
 extern void fn_805282BC(void);
 extern void fn_805282D0(void);
-extern void fn_80528314(void);
+extern void net_avatar_syncAppearance(void);
 extern void fn_80528458(void);
 extern void fn_80528578(void);
 extern void fn_805288C0(void);
@@ -111,7 +111,7 @@ void fn_8052624C(void);
 void fn_8052635C(void);
 void fn_80526660(void);
 void fn_80526694(void);
-void fn_805266C0(void);
+void avatar_custom_setOption(void);
 void fn_805268CC(void);
 void fn_80526930(void);
 void fn_80526BC0(void);
@@ -451,7 +451,7 @@ asm void fn_80526694(void)
     blr
 }
 
-asm void fn_805266C0(void)
+asm void avatar_custom_setOption(void)
 {
     nofralloc
     stwu r1, -0x10(r1)
@@ -464,7 +464,7 @@ asm void fn_805266C0(void)
     stwx r5, r3, r0
     add r31, r3, r0
     stw r4, 0x4(r31)
-    bgt lbl_fn_805266C0_0000066C
+    bgt lbl_avatar_custom_setOption_0000066C
     lis r3, jumptable_807935E0@ha
     slwi r0, r5, 2
     addi r3, r3, jumptable_807935E0@l
@@ -480,7 +480,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -490,7 +490,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -500,7 +500,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -510,7 +510,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -520,7 +520,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -530,7 +530,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -540,7 +540,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -550,7 +550,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -560,7 +560,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -570,7 +570,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-    b lbl_fn_805266C0_0000066C
+    b lbl_avatar_custom_setOption_0000066C
     lis r4, lbl_8075C6C4@ha
     mr r3, r6
     addi r4, r4, lbl_8075C6C4@l
@@ -580,7 +580,7 @@ asm void fn_805266C0(void)
     stw r3, 0x18(r31)
     li r4, 0x1
     bl atn_Task_setActive
-lbl_fn_805266C0_0000066C:
+lbl_avatar_custom_setOption_0000066C:
     lwz r0, 0x14(r1)
     lwz r31, 0xc(r1)
     mtlr r0
@@ -1990,7 +1990,7 @@ lbl_fn_8052793C_00001A04:
     addi r7, r1, 0x10
     li r6, 0xa
     li r9, 0x93
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r29
     li r4, 0x3f
     li r5, 0x0
@@ -2004,7 +2004,7 @@ lbl_fn_8052793C_00001A04:
     addi r7, r1, 0x10
     li r6, 0x3f
     li r9, 0x14e
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001A5C:
     mr r3, r31
     mr r4, r22
@@ -2013,7 +2013,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0xd
     li r9, 0x93
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2021,7 +2021,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0x9
     li r9, 0x152
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2029,7 +2029,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0xe
     li r9, 0x9d
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2037,7 +2037,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0xf
     li r9, 0xa4
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2045,7 +2045,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0x10
     li r9, 0xe1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2053,7 +2053,7 @@ lbl_fn_8052793C_00001A5C:
     addi r7, r1, 0x10
     li r6, 0x2
     li r9, 0xbe
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     li r19, 0x1c
     li r20, 0xa7
     b lbl_fn_8052793C_00001F98
@@ -2071,7 +2071,7 @@ lbl_fn_8052793C_00001B28:
     addi r7, r1, 0x10
     li r6, 0x32
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001B9C
 lbl_fn_8052793C_00001B64:
     mr r3, r29
@@ -2087,7 +2087,7 @@ lbl_fn_8052793C_00001B64:
     addi r7, r1, 0x10
     li r6, 0x31
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001B9C:
     mr r3, r29
     li r4, 0x1a
@@ -2102,7 +2102,7 @@ lbl_fn_8052793C_00001B9C:
     addi r7, r1, 0x10
     li r6, 0x1a
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001C10
 lbl_fn_8052793C_00001BD8:
     mr r3, r29
@@ -2118,7 +2118,7 @@ lbl_fn_8052793C_00001BD8:
     addi r7, r1, 0x10
     li r6, 0x19
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001C10:
     li r19, 0x3c
     li r20, 0xc5
@@ -2149,7 +2149,7 @@ lbl_fn_8052793C_00001C48:
     addi r7, r1, 0x10
     li r6, 0x22
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001CA4
 lbl_fn_8052793C_00001C84:
     mr r3, r31
@@ -2159,7 +2159,7 @@ lbl_fn_8052793C_00001C84:
     addi r7, r1, 0x10
     li r6, 0x36
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001CA4:
     mr r3, r31
     mr r4, r22
@@ -2168,7 +2168,7 @@ lbl_fn_8052793C_00001CA4:
     addi r7, r1, 0x10
     li r6, 0x3
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     li r19, 0x24
     li r20, 0xc0
     b lbl_fn_8052793C_00001F98
@@ -2192,7 +2192,7 @@ lbl_fn_8052793C_00001CFC:
     addi r7, r1, 0x10
     li r6, 0x36
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2200,7 +2200,7 @@ lbl_fn_8052793C_00001CFC:
     addi r7, r1, 0x10
     li r6, 0x3
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     li r19, 0x35
     li r20, 0xc3
     b lbl_fn_8052793C_00001F98
@@ -2218,7 +2218,7 @@ lbl_fn_8052793C_00001D48:
     addi r7, r1, 0x10
     li r6, 0x13
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001DBC
 lbl_fn_8052793C_00001D84:
     mr r3, r29
@@ -2234,7 +2234,7 @@ lbl_fn_8052793C_00001D84:
     addi r7, r1, 0x10
     li r6, 0x12
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001DBC:
     mr r3, r31
     mr r4, r22
@@ -2243,7 +2243,7 @@ lbl_fn_8052793C_00001DBC:
     addi r7, r1, 0x10
     li r6, 0x3b
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     li r19, 0x29
     li r20, 0xc1
     b lbl_fn_8052793C_00001F98
@@ -2261,7 +2261,7 @@ lbl_fn_8052793C_00001DE8:
     addi r7, r1, 0x10
     li r6, 0x1a
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001E5C
 lbl_fn_8052793C_00001E24:
     mr r3, r29
@@ -2277,7 +2277,7 @@ lbl_fn_8052793C_00001E24:
     addi r7, r1, 0x10
     li r6, 0x19
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001E5C:
     mr r3, r29
     li r4, 0x39
@@ -2292,7 +2292,7 @@ lbl_fn_8052793C_00001E5C:
     addi r7, r1, 0x10
     li r6, 0x39
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001ED0
 lbl_fn_8052793C_00001E98:
     mr r3, r29
@@ -2308,7 +2308,7 @@ lbl_fn_8052793C_00001E98:
     addi r7, r1, 0x10
     li r6, 0x38
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001ED0:
     li r19, 0x1
     li r20, 0xc2
@@ -2327,7 +2327,7 @@ lbl_fn_8052793C_00001EDC:
     addi r7, r1, 0x10
     li r6, 0x17
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     b lbl_fn_8052793C_00001F50
 lbl_fn_8052793C_00001F18:
     mr r3, r29
@@ -2343,7 +2343,7 @@ lbl_fn_8052793C_00001F18:
     addi r7, r1, 0x10
     li r6, 0x16
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
 lbl_fn_8052793C_00001F50:
     mr r3, r31
     mr r4, r22
@@ -2352,7 +2352,7 @@ lbl_fn_8052793C_00001F50:
     addi r7, r1, 0x10
     li r6, 0x2c
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     mr r3, r31
     mr r4, r22
     mr r5, r29
@@ -2360,7 +2360,7 @@ lbl_fn_8052793C_00001F50:
     addi r7, r1, 0x10
     li r6, 0x3
     li r9, -0x1
-    bl fn_80528314
+    bl net_avatar_syncAppearance
     li r19, 0x27
     li r20, 0xc4
 lbl_fn_8052793C_00001F98:

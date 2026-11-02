@@ -20,7 +20,7 @@ extern void fn_805D93E0(void);
 extern void gx_transform_setViewportSize(void);
 extern void fn_805D9540(void);
 extern void gx_transform_getViewportWidth(void);
-extern void fn_805D9590(void);
+extern void gx_transform_getViewportHeight(void);
 extern void fn_805DD050(void);
 extern void fn_805DDD90(void);
 extern void fn_805DDE70(void);
@@ -42,7 +42,7 @@ extern u8 lbl_807CA254[];
 void fn_805DA960(void);
 void fn_805DABA0(void);
 void fn_805DAC10(void);
-void fn_805DAD10(void);
+void fn_805DAD10(void *p);
 void fn_805DAD20(void);
 void fn_805DAD60(void);
 void fn_805DAEC0(void);
@@ -61,7 +61,7 @@ u32 fn_805DB4B0(const void *p);
 void fn_805DB4C0(void *p, u32 val);
 u32 fn_805DB4D0(const void *p);
 void fn_805DB4E0(void *p, u32 val);
-void fn_805DB4F0(void);
+void fn_805DB4F0(void *p);
 u32 fn_805DB500(const void *p);
 void fn_805DB510(void);
 void fn_805DB710(void);
@@ -99,7 +99,7 @@ lbl_fn_805DA960_00000040:
     bl gx_transform_getViewportWidth
     stfs f1, 0x8(r27)
     mr r3, r30
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     stfs f1, 0x4(r27)
     lwz r31, 0x0(r28)
     lfs f30, 0x8(r28)
@@ -107,7 +107,7 @@ lbl_fn_805DA960_00000040:
     bl fn_805DB3D0
     fmr f31, f1
     mr r3, r31
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f2, f1, f31
     mr r3, r31
     fmr f1, f30
@@ -119,7 +119,7 @@ lbl_fn_805DA960_00000040:
     bl fn_805D92F0
     fmr f31, f1
     mr r3, r30
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f0, f1, f31
     lfs f6, 0x4(r27)
     lfs f7, 0x0(r27)
@@ -192,7 +192,7 @@ lbl_fn_805DA960_000001A8:
     bl gx_transform_getViewportWidth
     stfs f1, 0x8(r27)
     mr r3, r29
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     stfs f1, 0x4(r27)
     mr r3, r29
     bl fn_805D92F0
@@ -244,7 +244,7 @@ asm void fn_805DABA0(void)
     bl fn_805DB3D0
     fmr f31, f1
     mr r3, r31
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f2, f1, f31
     mr r3, r31
     fmr f1, f30
@@ -330,13 +330,9 @@ lbl_fn_805DAC10_00000384:
     blr
 }
 
-asm void fn_805DAD10(void)
+void fn_805DAD10(void *p)
 {
-    nofralloc
-    lis r4, lbl_8079A6A8@ha
-    addi r4, r4, lbl_8079A6A8@l
-    stw r4, 0x0(r3)
-    blr
+    *(const void **)p = lbl_8079A6A8;
 }
 
 asm void fn_805DAD20(void)
@@ -387,7 +383,7 @@ lbl_fn_805DAD60_00000440:
     bl fn_805DDD90
     fmr f31, f1
     mr r3, r31
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f2, f1, f31
     mr r3, r31
     fmr f1, f30
@@ -485,7 +481,7 @@ lbl_fn_805DAEC0_000005A0:
     bl gx_transform_getViewportWidth
     stfs f1, 0x8(r27)
     mr r3, r30
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     stfs f1, 0x4(r27)
     lwz r31, 0x0(r28)
     lfs f30, 0x8(r28)
@@ -493,7 +489,7 @@ lbl_fn_805DAEC0_000005A0:
     bl fn_805DDD90
     fmr f31, f1
     mr r3, r31
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f2, f1, f31
     mr r3, r31
     fmr f1, f30
@@ -505,7 +501,7 @@ lbl_fn_805DAEC0_000005A0:
     bl fn_805D92F0
     fmr f31, f1
     mr r3, r30
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f0, f1, f31
     lfs f6, 0x4(r27)
     lfs f7, 0x0(r27)
@@ -578,7 +574,7 @@ lbl_fn_805DAEC0_00000708:
     bl gx_transform_getViewportWidth
     stfs f1, 0x8(r27)
     mr r3, r29
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     stfs f1, 0x4(r27)
     mr r3, r29
     bl fn_805D92F0
@@ -630,7 +626,7 @@ asm void fn_805DB100(void)
     bl fn_805DDD90
     fmr f31, f1
     mr r3, r31
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fadds f2, f1, f31
     mr r3, r31
     fmr f1, f30
@@ -906,13 +902,9 @@ void fn_805DB4E0(void *p, u32 val)
     *(u32 *)((char *)p + 0x5c) = val;
 }
 
-asm void fn_805DB4F0(void)
+void fn_805DB4F0(void *p)
 {
-    nofralloc
-    lis r4, lbl_807CA254@ha
-    addi r4, r4, lbl_807CA254@l
-    stw r4, 0x5c(r3)
-    blr
+    *(const void **)((u8 *)p + 0x5c) = lbl_807CA254;
 }
 
 u32 fn_805DB500(const void *p)

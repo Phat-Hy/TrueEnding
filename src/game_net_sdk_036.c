@@ -30,9 +30,9 @@ extern void fn_806E9700(void);
 extern void fn_806E9760(void);
 extern void fn_806E97F0(void);
 extern void fn_806E9900(void);
-extern void fn_806E99F0(void);
+extern void dwc_invokeCallbackSafe(void);
 extern void fn_806E9AD0(void);
-extern void fn_806E9BB0(void);
+extern void dwc_invokeCompleteCallback(void);
 extern void fn_806E9C70(void);
 extern void fn_806E9D30(void);
 extern void fn_806E9E40(void);
@@ -88,9 +88,9 @@ void *fn_806EAC90(void *obj);
 u16 fn_806EACA0(void *obj);
 void *fn_806EACB0(void *obj);
 u16 fn_806EACC0(void *obj);
-void fn_806EACD0(void);
+u32 fn_806EACD0(void *p);
 void *fn_806EACE0(void *obj);
-void fn_806EACF0(void);
+u32 fn_806EACF0(void *p);
 void *fn_806EAD00(void *obj);
 void fn_806EAD10(void *obj, void *val);
 void fn_806EAD20(void *obj, void *val);
@@ -143,7 +143,7 @@ lbl_fn_806EA690_00000064:
     bl fn_806EDF70
     mr r3, r31
     li r4, 0x0
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     mr r3, r31
     bl fn_806EE7E0
     b lbl_fn_806EA690_00000090
@@ -593,13 +593,9 @@ u16 fn_806EACC0(void *obj)
     return *(u16 *)((char *)obj + 8);
 }
 
-asm void fn_806EACD0(void)
+u32 fn_806EACD0(void *p)
 {
-    nofralloc
-    lwz r4, 0x4c(r3)
-    lwz r0, 0x48(r3)
-    subf r3, r4, r0
-    blr
+    return *(u32 *)((u8 *)p + 0x0) - *(u32 *)((u8 *)p + 0x4);
 }
 
 void *fn_806EACE0(void *obj)
@@ -607,13 +603,9 @@ void *fn_806EACE0(void *obj)
     return *(void **)((char *)obj + 0x54);
 }
 
-asm void fn_806EACF0(void)
+u32 fn_806EACF0(void *p)
 {
-    nofralloc
-    lwz r4, 0x58(r3)
-    lwz r0, 0x54(r3)
-    subf r3, r4, r0
-    blr
+    return *(u32 *)((u8 *)p + 0x0) - *(u32 *)((u8 *)p + 0x4);
 }
 
 void *fn_806EAD00(void *obj)
@@ -751,7 +743,7 @@ asm void fn_806EAE70(void)
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_00000890
     li r3, 0x0
@@ -771,7 +763,7 @@ lbl_fn_806EAE70_00000868:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_00000890
     li r3, 0x0
@@ -796,7 +788,7 @@ lbl_fn_806EAE70_000008A4:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_0000092C
     li r3, 0x0
@@ -816,7 +808,7 @@ lbl_fn_806EAE70_00000904:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_0000092C
     li r3, 0x0
@@ -846,7 +838,7 @@ lbl_fn_806EAE70_00000940:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_000009E0
     li r3, 0x0
@@ -867,7 +859,7 @@ lbl_fn_806EAE70_000009B4:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EAE70_000009E0
     li r3, 0x0
@@ -987,7 +979,7 @@ asm void fn_806EB1B0(void)
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000BD0
     li r3, 0x0
@@ -1007,7 +999,7 @@ lbl_fn_806EB1B0_00000BA8:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000BD0
     li r3, 0x0
@@ -1032,7 +1024,7 @@ lbl_fn_806EB1B0_00000BE4:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000C6C
     li r3, 0x0
@@ -1052,7 +1044,7 @@ lbl_fn_806EB1B0_00000C44:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000C6C
     li r3, 0x0
@@ -1082,7 +1074,7 @@ lbl_fn_806EB1B0_00000C80:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000D20
     li r3, 0x0
@@ -1103,7 +1095,7 @@ lbl_fn_806EB1B0_00000CF4:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB1B0_00000D20
     li r3, 0x0
@@ -1215,7 +1207,7 @@ asm void fn_806EB4C0(void)
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_00000EF8
     li r0, 0x0
@@ -1235,7 +1227,7 @@ lbl_fn_806EB4C0_00000ED0:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_00000EF8
     li r0, 0x0
@@ -1298,7 +1290,7 @@ lbl_fn_806EB4C0_00000F84:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_00001018
     li r0, 0x0
@@ -1318,7 +1310,7 @@ lbl_fn_806EB4C0_00000FF0:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_00001018
     li r0, 0x0
@@ -1346,7 +1338,7 @@ lbl_fn_806EB4C0_00001034:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000010BC
     li r0, 0x0
@@ -1366,7 +1358,7 @@ lbl_fn_806EB4C0_00001094:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000010BC
     li r0, 0x0
@@ -1496,7 +1488,7 @@ lbl_fn_806EB4C0_00001238:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000012CC
     li r0, 0x0
@@ -1516,7 +1508,7 @@ lbl_fn_806EB4C0_000012A4:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000012CC
     li r0, 0x0
@@ -1537,7 +1529,7 @@ lbl_fn_806EB4C0_000012E8:
     li r4, 0x0
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     neg r0, r3
     or r0, r0, r3
     srwi r0, r0, 31
@@ -1562,7 +1554,7 @@ lbl_fn_806EB4C0_0000131C:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000013B0
     li r0, 0x0
@@ -1582,7 +1574,7 @@ lbl_fn_806EB4C0_00001388:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000013B0
     li r0, 0x0
@@ -1640,7 +1632,7 @@ lbl_fn_806EB4C0_0000145C:
     mr r5, r31
     mr r6, r25
     li r4, 0x2
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     neg r0, r3
     or r0, r0, r3
     srwi r0, r0, 31
@@ -1704,7 +1696,7 @@ lbl_fn_806EB4C0_00001520:
     li r4, 0x2
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000015BC
     li r3, 0x0
@@ -1726,7 +1718,7 @@ lbl_fn_806EB4C0_0000158C:
     cntlzw r0, r26
     mr r3, r30
     srwi r4, r0, 5
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EB4C0_000015BC
     li r3, 0x0
@@ -1910,7 +1902,7 @@ asm void fn_806EBE60(void)
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EBE60_00001888
     li r3, 0x0
@@ -1930,7 +1922,7 @@ lbl_fn_806EBE60_00001860:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EBE60_00001888
     li r3, 0x0
@@ -2156,7 +2148,7 @@ lbl_fn_806EBE60_00001B6C:
     li r4, 0x1
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EBE60_00001BF8
     li r0, 0x0
@@ -2177,7 +2169,7 @@ lbl_fn_806EBE60_00001BCC:
     bl net_abortConnection
     mr r3, r30
     li r4, 0x4
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EBE60_00001BF8
     li r0, 0x0
@@ -2235,7 +2227,7 @@ lbl_fn_806EC2C0_00001C80:
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EC2C0_00001D04
     li r3, 0x0
@@ -2255,7 +2247,7 @@ lbl_fn_806EC2C0_00001CDC:
     bl net_abortConnection
     mr r3, r26
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EC2C0_00001D04
     li r3, 0x0
@@ -2371,7 +2363,7 @@ asm void fn_806EC4B0(void)
     li r4, 0x7
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EC4B0_00001EE4
     li r0, 0x0
@@ -2391,7 +2383,7 @@ lbl_fn_806EC4B0_00001EBC:
     bl net_abortConnection
     mr r3, r31
     li r4, 0x2
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EC4B0_00001EE4
     li r0, 0x0
@@ -2504,7 +2496,7 @@ lbl_fn_806EC4B0_00002028:
     li r4, 0x2
     li r5, 0x0
     li r6, 0x0
-    bl fn_806E99F0
+    bl dwc_invokeCallbackSafe
     cmpwi r3, 0x0
     bne lbl_fn_806EC4B0_000020B4
     li r3, 0x0
@@ -2524,7 +2516,7 @@ lbl_fn_806EC4B0_0000208C:
     cntlzw r0, r30
     mr r3, r31
     srwi r4, r0, 5
-    bl fn_806E9BB0
+    bl dwc_invokeCompleteCallback
     cmpwi r3, 0x0
     bne lbl_fn_806EC4B0_000020B4
     li r3, 0x0

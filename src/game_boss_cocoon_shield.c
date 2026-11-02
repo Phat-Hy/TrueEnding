@@ -86,14 +86,14 @@ extern u32 lbl_8087F510;
 void fn_8046B798(void);
 void fn_8046BB60(void);
 void atn_Arc_initDecompressHeader(void);
-void fn_8046BBE0(void);
+void fn_8046BBE0(void *p, void *src);
 void atn_Arc_decompressEntry(void);
 void fn_8046BEE4(void);
 void fn_8046BF88(void);
 void fn_8046C1C8(void);
 void atn_Arc_loadEntry(void);
 void atn_Arc_decompressChunk(void);
-void fn_8046CBB0(void);
+void fn_8046CBB0(void *p);
 void fn_8046CBBC(void);
 void fn_8046CBC0(void);
 void fn_8046CC90(void);
@@ -412,13 +412,9 @@ asm void atn_Arc_initDecompressHeader(void)
     blr
 }
 
-asm void fn_8046BBE0(void)
+void fn_8046BBE0(void *p, void *src)
 {
-    nofralloc
-    lwz r3, 0x2c(r4)
-    li r0, 0x2
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)(*(void **)((u8 *)src + 0x2c)) = 2;
 }
 
 asm void atn_Arc_decompressEntry(void)
@@ -1544,12 +1540,9 @@ lbl_atn_Arc_decompressChunk_00001404:
     blr
 }
 
-asm void fn_8046CBB0(void)
+void fn_8046CBB0(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x4044(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x4044) = 0;
 }
 
 void fn_8046CBBC(void)

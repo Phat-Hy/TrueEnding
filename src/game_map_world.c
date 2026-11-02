@@ -74,7 +74,7 @@ void fn_80179AB4(void);
 void fn_80179AD0(void);
 void actor_getMovementFlags(void);
 void fn_80179EBC(void);
-void fn_80179F98(void);
+void fn_80179F98(void *p, u32 val);
 void fn_80179FA8(void);
 void fn_8017A160(void);
 u32 fn_8017A220(void);
@@ -86,7 +86,7 @@ void fn_8017A450(void);
 void fn_8017A504(void);
 void fn_8017A5D8(void);
 void fn_8017A9A8(void);
-void fn_8017ABD4(void);
+void map_setRecordById(void);
 void fn_8017AC08(void);
 f32 fn_8017AC24(void);
 void fn_8017AC2C(void);
@@ -552,13 +552,10 @@ lbl_fn_80179EBC_000005D4:
     blr
 }
 
-asm void fn_80179F98(void)
+void fn_80179F98(void *p, u32 val)
 {
-    nofralloc
-    li r0, 0x5a
-    stw r4, 0x1384(r3)
-    stw r0, 0x1380(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x1384) = val;
+    *(u32 *)((u8 *)p + 0x1380) = 0x5a;
 }
 
 asm void fn_80179FA8(void)
@@ -1454,7 +1451,7 @@ lbl_fn_8017A9A8_000011F8:
     blr
 }
 
-asm void fn_8017ABD4(void)
+asm void map_setRecordById(void)
 {
     nofralloc
     stwu r1, -0x10(r1)

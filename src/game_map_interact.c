@@ -11,7 +11,7 @@ extern void dtor_80084684(void);
 extern void vec3_set(void);
 extern void vec3_copy(void);
 extern void menu_destroyObject(void);
-extern void fn_80042108(void);
+extern void vec4_copy(void);
 extern void fn_80042740(void);
 extern void collision_testLineSegment(void);
 extern void fn_80079044(void);
@@ -28,7 +28,7 @@ extern void ref_releaseHandle(void);
 extern void morph_resetTargetWeight(void);
 extern void atn_Task_destructor(void);
 extern void bloom_processPasses(void);
-extern void fn_800D8814(void);
+extern void vec4_set(void);
 extern void vec3_normalize(void);
 extern void fn_800F833C(void);
 extern void fn_800F84BC(void);
@@ -1606,7 +1606,7 @@ asm void fn_80184C30(void)
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     lfs f1, lbl_80881D90
     mr r31, r3
     lfs f3, lbl_80881D94
@@ -1631,29 +1631,29 @@ asm void fn_80184C30(void)
     lfs f1, lbl_80881D98
     fmr f3, f2
     lfs f4, lbl_80881D2C
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0xa8
     bl fn_801856A4
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D90
     addi r3, r1, 0x110
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0xa8
     bl fn_801856AC
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D30
     addi r3, r1, 0xe8
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     lfs f1, lbl_80881D94
     mr r31, r3
     lfs f2, lbl_80881DA0
@@ -1678,29 +1678,29 @@ asm void fn_80184C30(void)
     lfs f1, lbl_80881D98
     fmr f3, f2
     lfs f4, lbl_80881D2C
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x35c
     bl fn_801856A4
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D90
     addi r3, r1, 0xc8
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x35c
     bl fn_801856AC
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D30
     addi r3, r1, 0xa0
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     lfs f1, lbl_80881D90
     mr r31, r3
     lfs f3, lbl_80881D94
@@ -1725,29 +1725,29 @@ asm void fn_80184C30(void)
     lfs f1, lbl_80881DA8
     fmr f3, f2
     lfs f4, lbl_80881D2C
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x610
     bl fn_801856A4
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D90
     addi r3, r1, 0x80
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x610
     bl fn_801856AC
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D30
     addi r3, r1, 0x58
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     lfs f1, lbl_80881D94
     mr r31, r3
     lfs f2, lbl_80881DA0
@@ -1772,23 +1772,23 @@ asm void fn_80184C30(void)
     lfs f1, lbl_80881DA8
     fmr f3, f2
     lfs f4, lbl_80881D2C
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x8c4
     bl fn_801856A4
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     lfs f1, lbl_80881D90
     addi r3, r1, 0x38
     lfs f4, lbl_80881D2C
     fmr f2, f1
     fmr f3, f1
-    bl fn_800D8814
+    bl vec4_set
     mr r31, r3
     addi r3, r30, 0x8c4
     bl fn_801856AC
     mr r4, r31
-    bl fn_80042108
+    bl vec4_copy
     mr r3, r30
     lwz r31, 0x31c(r1)
     lwz r30, 0x318(r1)

@@ -17,7 +17,7 @@ extern void fn_805D93E0(void);
 extern void gx_transform_setViewportSize(void);
 extern void fn_805D9540(void);
 extern void gx_transform_getViewportWidth(void);
-extern void fn_805D9590(void);
+extern void gx_transform_getViewportHeight(void);
 extern void fn_805DFA30(void);
 extern void fn_805DFB50(void);
 extern void vswprintf(void);
@@ -43,7 +43,7 @@ u32 fn_805DDE70(const void *p);
 void fn_805DDE80(void *p, u32 val);
 u32 fn_805DDE90(const void *p);
 void fn_805DDEA0(void *p, u32 val);
-void fn_805DDEB0(void);
+void fn_805DDEB0(void *p);
 u32 fn_805DDEC0(const void *p);
 void fn_805DDED0(void);
 void fn_805DE0D0(void);
@@ -113,13 +113,9 @@ void fn_805DDEA0(void *p, u32 val)
     *(u32 *)((char *)p + 0x5c) = val;
 }
 
-asm void fn_805DDEB0(void)
+void fn_805DDEB0(void *p)
 {
-    nofralloc
-    lis r4, lbl_807CA25C@ha
-    addi r4, r4, lbl_807CA25C@l
-    stw r4, 0x5c(r3)
-    blr
+    *(const void **)((u8 *)p + 0x5c) = lbl_807CA25C;
 }
 
 u32 fn_805DDEC0(const void *p)
@@ -1239,7 +1235,7 @@ lbl_fn_805DED70_00001014:
     bl fn_805DFB50
     fmr f30, f1
     addi r3, r31, 0x78
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fmr f31, f1
     addi r3, r31, 0x78
     bl gx_transform_getViewportWidth
@@ -1360,7 +1356,7 @@ lbl_fn_805DEFA0_000011E8:
     bl fn_805DFB50
     fmr f30, f1
     addi r3, r31, 0x8
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fmr f31, f1
     addi r3, r31, 0x8
     bl gx_transform_getViewportWidth
@@ -1454,7 +1450,7 @@ asm void fn_805DF170(void)
     bl fn_805DFB50
     fmr f30, f1
     addi r3, r1, 0x8
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fmr f31, f1
     addi r3, r1, 0x8
     bl gx_transform_getViewportWidth
@@ -1550,7 +1546,7 @@ asm void fn_805DF2D0(void)
     bl fn_805DFB50
     fmr f30, f1
     addi r3, r1, 0x8
-    bl fn_805D9590
+    bl gx_transform_getViewportHeight
     fmr f31, f1
     addi r3, r1, 0x8
     bl gx_transform_getViewportWidth
@@ -1608,16 +1604,14 @@ u32 fn_805DF490(void)
     return *(u32 *)lbl_807CA258;
 }
 
-asm void fn_805DF4A0(void)
+void fn_805DF4A0(void)
 {
-    nofralloc
-    b vswprintf
+    vswprintf();
 }
 
-asm void fn_805DF4B0(void)
+void fn_805DF4B0(void)
 {
-    nofralloc
-    b wcslen
+    wcslen();
 }
 
 asm void fn_805DF4C0(void)
