@@ -1265,7 +1265,7 @@ int main(int argc, char** argv) {
             printf("Usage: %s [options]\n\n", argv[0]);
             printf("Options:\n");
             printf("  --dol <path>      Path to input DOL file (default: orig/main.dol)\n");
-            printf("  --blocks <N>      Max blocks per slice (default: 500000)\n");
+            printf("  --blocks <N>      Max blocks per slice (default: 300000)\n");
             printf("  --frames <N>      Simulated frames to run (0=unlimited, default: 0 in windowed, 10 in headless)\n");
             printf("  --window, -w      Enable interactive display window (default)\n");
             printf("  --minimized       Start the display window minimised, without taking focus\n");
@@ -1334,6 +1334,19 @@ int main(int argc, char** argv) {
         } else if (strcmp(argv[i], "--game") == 0 || strcmp(argv[i], "--cave") == 0 || strcmp(argv[i], "-g") == 0) {
             g_auto_start_game = true;
             printf("[Runner] Direct campaign launch enabled (Chapter 1 Gurgan Cave).\n");
+        } else {
+            /* LOUD, because silence here has already cost a session its evidence: a harness that
+             * passed `-ExtraArgs '--blocks 1000000'` handed the runner ONE argv element, so the
+             * runner never matched `--blocks`, kept its 300 000 default, and the run was recorded as
+             * "a 1M-block run that stalls at 300 000". The flag itself always worked (verified:
+             * `--blocks 999999` prints `limit: 999999 blocks/slice`); what failed was that nothing
+             * said the argument had been ignored. An unknown option is now named, and a known option
+             * whose value is missing is named too - both are still non-fatal, so no existing
+             * command line changes behaviour. */
+            printf("[Runner] warning: unrecognised argument \"%s\" ignored "
+                   "(one argv element per option: --blocks 1000000, not \"--blocks 1000000\")\n",
+                   argv[i]);
+            fflush(stdout);
         }
     }
 
