@@ -46,7 +46,7 @@ extern void fn_80619D70(void);
 extern void fn_80619E90(void);
 extern void fn_80619F30(void);
 extern void fn_8061A010(void);
-extern void fn_80703F90(void);
+extern void net_getGlobalObject(void);
 extern void fn_80704890(void);
 extern void fn_80708AF0(void);
 extern void fn_80708B60(void);
@@ -100,7 +100,7 @@ void pad_03_8070D84C_text(void);
 void fn_8070D850(void);
 void fn_8070D900(void);
 void fn_8070D9D0(void);
-void fn_8070DC00(void);
+u32 fn_8070DC00(void *p);
 void fn_8070DC10(void);
 void fn_8070DC20(void);
 void fn_8070DCB0(void);
@@ -140,9 +140,9 @@ void fn_8070F390(void);
 void fn_8070F3A0(void);
 void fn_8070F3B0(void);
 void fn_8070F3C0(void);
-void fn_8070F3D0(void);
-void fn_8070F3E0(void);
-void fn_8070F3F0(void);
+u32 fn_8070F3D0(void *p);
+u32 fn_8070F3E0(void *p);
+u32 fn_8070F3F0(void *p);
 void fn_8070F400(void);
 void fn_8070F410(void);
 void fn_8070F420(void);
@@ -425,12 +425,9 @@ lbl_fn_8070D9D0_00000390:
     blr
 }
 
-asm void fn_8070DC00(void)
+u32 fn_8070DC00(void *p)
 {
-    nofralloc
-    lwz r3, 0x4(r3)
-    subi r3, r3, 0x1
-    blr
+    return *(u32 *)((u8 *)p + 4) - 1;
 }
 
 asm void fn_8070DC10(void)
@@ -532,7 +529,7 @@ lbl_fn_8070DCD0_000004E4:
     li r3, 0x0
     b lbl_fn_8070DCD0_00000594
 lbl_fn_8070DCD0_000004F4:
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     cmpwi r3, 0x2
     bne lbl_fn_8070DCD0_00000544
@@ -832,7 +829,7 @@ asm void fn_8070E120(void)
     stw r0, 0x14(r1)
     stw r31, 0xc(r1)
     mr r31, r3
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     subi r3, r3, 0x2
     lwz r0, 0x10(r31)
@@ -947,7 +944,7 @@ lbl_fn_8070E240_00000A54:
     li r3, 0x0
     b lbl_fn_8070E240_00000B04
 lbl_fn_8070E240_00000A64:
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     cmpwi r3, 0x2
     bne lbl_fn_8070E240_00000AB4
@@ -1274,7 +1271,7 @@ asm void fn_8070E6F0(void)
     stw r0, 0x14(r1)
     stw r31, 0xc(r1)
     mr r31, r3
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     subi r3, r3, 0x2
     lwz r0, 0x10(r31)
@@ -1430,7 +1427,7 @@ lbl_fn_8070E8B0_000010C4:
     li r3, 0x0
     b lbl_fn_8070E8B0_00001174
 lbl_fn_8070E8B0_000010D4:
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     cmpwi r3, 0x2
     bne lbl_fn_8070E8B0_00001124
@@ -1813,7 +1810,7 @@ asm void fn_8070EE20(void)
     stw r0, 0x14(r1)
     stw r31, 0xc(r1)
     mr r31, r3
-    bl fn_80703F90
+    bl net_getGlobalObject
     bl fn_80704890
     subi r3, r3, 0x2
     lwz r0, 0x10(r31)
@@ -2225,25 +2222,19 @@ void fn_8070F3B0(void) {
 void fn_8070F3C0(void) {
 }
 
-asm void fn_8070F3D0(void)
+u32 fn_8070F3D0(void *p)
 {
-    nofralloc
-    lbz r3, 0xce(r3)
-    blr
+    return *(u8 *)((u8 *)p + 0xce);
 }
 
-asm void fn_8070F3E0(void)
+u32 fn_8070F3E0(void *p)
 {
-    nofralloc
-    lbz r3, 0xcd(r3)
-    blr
+    return *(u8 *)((u8 *)p + 0xcd);
 }
 
-asm void fn_8070F3F0(void)
+u32 fn_8070F3F0(void *p)
 {
-    nofralloc
-    lbz r3, 0xcc(r3)
-    blr
+    return *(u8 *)((u8 *)p + 0xcc);
 }
 
 asm void fn_8070F400(void)

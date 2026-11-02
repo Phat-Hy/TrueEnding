@@ -24,8 +24,8 @@ extern void fn_8006BBCC(void);
 extern void atn_FileList_destructor(void);
 extern void fn_8006C300(void);
 extern void fn_8006C3F0(void);
-extern void fn_8006D008(void);
-extern void fn_8006F420(void);
+extern void gimmick_initObject(void);
+extern void script_executeCommand(void);
 extern void str_assignBuffer(void);
 extern void dungeon_initGlobalContext(void);
 extern void town_registerInteractionPoint(void);
@@ -48,7 +48,7 @@ extern void atn_Arc_getFileEntry(void);
 extern void fn_8046FD2C(void);
 extern void fn_80470264(void);
 extern void boss_getOffset54(void);
-extern void fn_80473104(void);
+extern void boss_cocoon_setRushState(void);
 extern void atn_LoadHandle_getStatus(void);
 extern void fn_805F9EF0(void);
 extern void fn_805FA200(void);
@@ -255,7 +255,7 @@ lbl_fn_8046B798_000001B4:
     mr r3, r24
     addi r4, r1, 0x30
     li r6, 0x100
-    bl fn_8006F420
+    bl script_executeCommand
     lbz r0, 0x30(r1)
     extsb. r0, r0
     beq lbl_fn_8046B798_00000254
@@ -521,19 +521,19 @@ lbl_atn_Arc_decompressEntry_00000584:
     bne lbl_atn_Arc_decompressEntry_000005C0
     lwz r3, 0x0(r30)
     li r4, 0x3
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     b lbl_atn_Arc_decompressEntry_000005E4
 lbl_atn_Arc_decompressEntry_000005C0:
     cmpwi r4, 0x0
     bge lbl_atn_Arc_decompressEntry_000005D8
     lwz r3, 0x0(r30)
     li r4, 0x4
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     b lbl_atn_Arc_decompressEntry_000005E4
 lbl_atn_Arc_decompressEntry_000005D8:
     lwz r3, 0x0(r30)
     li r4, 0x2
-    bl fn_80473104
+    bl boss_cocoon_setRushState
 lbl_atn_Arc_decompressEntry_000005E4:
     mr r3, r30
     bl dtor_80084684
@@ -617,7 +617,7 @@ lbl_atn_Arc_decompressEntry_000006A0:
     bne lbl_atn_Arc_decompressEntry_00000738
     lwz r3, 0x0(r27)
     li r4, 0x4
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     mr r3, r27
     bl dtor_80084684
     stw r30, 0x0(r29)
@@ -730,7 +730,7 @@ lbl_fn_8046BF88_00000818:
     lwz r0, 0x4(r30)
     stbx r28, r3, r0
     lwz r3, 0x0(r30)
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     mr r3, r30
     bl dtor_80084684
     b lbl_fn_8046BF88_00000A10
@@ -823,7 +823,7 @@ lbl_fn_8046BF88_00000974:
     bne lbl_fn_8046BF88_00000A1C
     lwz r3, 0x0(r30)
     li r4, 0x4
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     mr r3, r30
     bl dtor_80084684
     stw r28, 0x0(r31)
@@ -994,7 +994,7 @@ lbl_atn_Arc_loadEntry_00000C2C:
     mr r3, r26
     li r4, 0x2
     stw r31, 0x50(r26)
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     lwz r0, 0x70(r25)
     cmpwi r0, 0x0
     beq lbl_atn_Arc_loadEntry_00000C50
@@ -1486,7 +1486,7 @@ lbl_atn_Arc_decompressChunk_000012DC:
     bne lbl_atn_Arc_decompressChunk_00001400
     lwz r3, 0x0(r30)
     li r4, 0x4
-    bl fn_80473104
+    bl boss_cocoon_setRushState
     mr r3, r30
     bl dtor_80084684
     stw r21, 0x0(r31)
@@ -1749,11 +1749,11 @@ lbl_fn_8046CC90_00001698:
     mr r4, r3
     addi r3, r1, 0x14
     addi r5, r5, lbl_8075561C@l
-    bl fn_8006D008
+    bl gimmick_initObject
     addi r3, r1, 0x2c
     addi r4, r1, 0x14
     addi r5, r1, 0x70
-    bl fn_8006D008
+    bl gimmick_initObject
     addi r3, r1, 0x14
     li r4, -0x1
     bl dtor_80013D60

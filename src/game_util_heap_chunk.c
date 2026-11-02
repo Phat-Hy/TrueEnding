@@ -32,7 +32,7 @@ extern void save_createWorkerTask(void);
 extern void save_computeCrc32(void);
 extern void save_calculateBlockCrc(void);
 extern void save_writeBackupSlot(void);
-extern void fn_801F7DF0(void);
+extern void save_backup_formatEntry(void);
 extern void save_findEntryByName(void);
 extern void save_formatSlotString(void);
 extern void thread_findAndNotify(void);
@@ -134,7 +134,7 @@ void fn_805860F4(void);
 void fn_80586220(void);
 void fn_80586624(void);
 void fn_805866F8(void);
-void fn_80586DAC(void);
+u32 fn_80586DAC(void);
 void fn_80586DB4(void);
 void fn_80586E40(void);
 void fn_80586FD0(void);
@@ -775,7 +775,7 @@ lbl_fn_80586220_000008D4:
     lwz r3, 0xac(r18)
     fmr f2, f1
     fmr f3, f1
-    bl fn_801F7DF0
+    bl save_backup_formatEntry
     b lbl_fn_80586220_00000914
 lbl_fn_80586220_000008FC:
     lfs f1, lbl_80888100
@@ -783,7 +783,7 @@ lbl_fn_80586220_000008FC:
     lwz r3, 0xac(r18)
     fmr f2, f1
     fmr f3, f1
-    bl fn_801F7DF0
+    bl save_backup_formatEntry
 lbl_fn_80586220_00000914:
     lwz r3, 0xac(r18)
     addi r4, r25, 0x16c
@@ -1343,11 +1343,9 @@ lbl_fn_805866F8_00001114:
     blr
 }
 
-asm void fn_80586DAC(void)
+u32 fn_80586DAC(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_80586DB4(void)

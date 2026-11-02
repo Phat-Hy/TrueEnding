@@ -6,7 +6,7 @@ extern void _restgpr_23(void);
 extern void _restgpr_26(void);
 extern void _savegpr_23(void);
 extern void _savegpr_26(void);
-extern void fn_80010374(void);
+extern void actor_dispatchByType(void);
 extern void fn_8001296C(void);
 extern void fn_80012AC4(void);
 extern void player_stepMovement(void);
@@ -82,10 +82,10 @@ void fn_8055D0BC(void);
 void fn_8055D6B8(void);
 void fn_8055D818(void);
 void fn_8055DB04(void);
-void fn_8055DBD8(void);
-void fn_8055DBE0(void);
-void fn_8055DBE8(void);
-void fn_8055DBF0(void);
+u32 fn_8055DBD8(void);
+u32 fn_8055DBE0(void);
+u32 fn_8055DBE8(void);
+u32 fn_8055DBF0(void);
 void fn_8055DBF8(void);
 void fn_8055E258(void);
 void fn_8055E354(void);
@@ -953,32 +953,24 @@ lbl_fn_8055DB04_00000BBC:
     blr
 }
 
-asm void fn_8055DBD8(void)
+u32 fn_8055DBD8(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
-asm void fn_8055DBE0(void)
+u32 fn_8055DBE0(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
-asm void fn_8055DBE8(void)
+u32 fn_8055DBE8(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
-asm void fn_8055DBF0(void)
+u32 fn_8055DBF0(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_8055DBF8(void)
@@ -1206,7 +1198,7 @@ lbl_fn_8055DBF8_00000E94:
 lbl_fn_8055DBF8_00000EC8:
     mr r4, r24
     addi r3, r1, 0x28
-    bl fn_80010374
+    bl actor_dispatchByType
     lis r4, lbl_807C7030@ha
     lfs f4, 0x30(r1)
     addi r4, r4, lbl_807C7030@l

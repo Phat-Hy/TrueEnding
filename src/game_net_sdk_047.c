@@ -17,7 +17,7 @@ extern void _savegpr_27(void);
 extern void memcmp(void);
 extern void strncmp(void);
 extern void fn_806A4260(void);
-extern void fn_806A4264(void);
+extern void net_castU16(void);
 extern void net_truncateU16(void);
 extern void fn_806D57A0(void);
 extern void net_pollActiveSockets(void);
@@ -31,7 +31,7 @@ extern void fn_806D6560(void);
 extern void net_invokeChannelCallback(void);
 extern void net_socketClose(void);
 extern void fn_806D7AE0(void);
-extern void fn_806D7B30(void);
+extern void net_checkSocketStatus(void);
 extern void fn_806D7BB0(void);
 extern void fn_806D7D60(void);
 extern void fn_806D7DA0(void);
@@ -123,7 +123,7 @@ lbl_fn_80701470_0000005C:
     cmpwi r3, -0x1
     stw r0, 0x80(r28)
     beq lbl_fn_80701470_00000078
-    bl fn_806D7B30
+    bl net_checkSocketStatus
 lbl_fn_80701470_00000078:
     lwz r0, 0x8(r28)
     li r4, -0x1
@@ -301,7 +301,7 @@ lbl_fn_80701700_000002C8:
     cmpwi r3, -0x1
     stw r0, 0x80(r31)
     beq lbl_fn_80701700_000002E4
-    bl fn_806D7B30
+    bl net_checkSocketStatus
 lbl_fn_80701700_000002E4:
     lwz r0, 0x8(r31)
     li r4, -0x1
@@ -407,7 +407,7 @@ lbl_fn_80701870_0000043C:
     cmpwi r3, -0x1
     stw r0, 0x80(r31)
     beq lbl_fn_80701870_00000458
-    bl fn_806D7B30
+    bl net_checkSocketStatus
 lbl_fn_80701870_00000458:
     lwz r0, 0x8(r31)
     li r4, -0x1
@@ -819,7 +819,7 @@ lbl_fn_80701CC0_000009A8:
     li r5, 0x2
     bl memcpy
     lhz r3, 0xa(r1)
-    bl fn_806A4264
+    bl net_castU16
     lwz r4, 0x0(r24)
     clrlwi r5, r3, 16
     mr r3, r26
@@ -1377,7 +1377,7 @@ lbl_fn_80702150_000011A0:
     li r5, 0x2
     bl memcpy
     lhz r3, 0x7d0(r26)
-    bl fn_806A4264
+    bl net_castU16
     sth r3, 0x7d0(r26)
     add r28, r28, r31
     subf r27, r31, r27
@@ -2242,7 +2242,7 @@ lbl_fn_807031B0_00001D68:
     li r5, 0x2
     bl memcpy
     lhz r3, 0xa(r1)
-    bl fn_806A4264
+    bl net_castU16
     clrlwi r5, r3, 16
     sth r3, 0xa(r1)
     cmplwi r5, 0x1000
@@ -2457,7 +2457,7 @@ lbl_fn_807031B0_00002068:
     cmpwi r3, -0x1
     stw r0, 0x80(r30)
     beq lbl_fn_807031B0_00002084
-    bl fn_806D7B30
+    bl net_checkSocketStatus
 lbl_fn_807031B0_00002084:
     lwz r0, 0x8(r30)
     li r4, -0x1

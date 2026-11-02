@@ -26,7 +26,7 @@ extern void OSUnlockMutex(void);
 extern void fn_805F3410(void);
 extern void fn_805F3420(void);
 extern void fn_805F6DF0(void);
-extern void fn_8061C8A0(void);
+extern void IOS_Close(void);
 extern void fn_8061D080(void);
 extern void fn_80624970(void);
 extern void fn_80624B10(void);
@@ -34,7 +34,7 @@ extern void fn_806806A4(void);
 extern void fn_80696324(void);
 extern void fn_80696348(void);
 extern void fn_8069A0D0(void);
-extern void fn_8069A15C(void);
+extern void net_initAndDispatchSubsystem(void);
 extern void fn_8069A5BC(void);
 extern void fn_8069A5DC(void);
 extern void fn_8069A768(void);
@@ -210,7 +210,7 @@ lbl_fn_806A02C0_00000094:
     mr r4, r31
     bl fn_806A0D04
     mr r3, r31
-    bl fn_8069A15C
+    bl net_initAndDispatchSubsystem
     li r4, 0x0
 lbl_fn_806A02C0_000000B4:
     mr r3, r4
@@ -457,7 +457,7 @@ lbl_fn_806A0638_000003D0:
     mr r4, r30
     bl fn_806A0D04
     mr r3, r30
-    bl fn_8069A15C
+    bl net_initAndDispatchSubsystem
 lbl_fn_806A0638_000003E4:
     lwz r0, 0x14(r1)
     lwz r31, 0xc(r1)
@@ -2605,7 +2605,7 @@ asm void fn_806A21B0(void)
     mflr r0
     mr r3, r4
     stw r0, 0x14(r1)
-    bl fn_8061C8A0
+    bl IOS_Close
     cmpwi r3, 0x0
     li r3, 0x0
     bge lbl_fn_806A21B0_00001F14

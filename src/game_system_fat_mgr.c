@@ -22,9 +22,9 @@ extern void actor_calcSpawnTransform(void);
 extern void fn_80124BE4(void);
 extern void fn_8038EF94(void);
 extern void fn_803918EC(void);
-extern void fn_803920C8(void);
+extern void http_calcTransform(void);
 extern void fn_80392510(void);
-extern void fn_803928C0(void);
+extern void http_accumulateVectors(void);
 extern void mtx_copyPairedSingle(void);
 extern void fn_80392FE8(void);
 extern void PSMTXConcat(void);
@@ -94,7 +94,7 @@ void fat_dispatchFsRequest(void);
 void fn_8037EF48(void);
 void fn_8037F640(void);
 void fn_8037F664(void);
-void fn_8037F688(void);
+void fn_8037F688(void *p, f32 val);
 void fn_8037F690(void);
 void fn_8037F6D8(void);
 void fn_8037F724(void);
@@ -1498,9 +1498,9 @@ lbl_fn_8037EF48_00001438:
     mr r3, r30
     bl fn_803918EC
     mr r3, r30
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r30
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r30, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4
@@ -1561,11 +1561,9 @@ asm void fn_8037F664(void)
     blr
 }
 
-asm void fn_8037F688(void)
+void fn_8037F688(void *p, f32 val)
 {
-    nofralloc
-    stfs f1, 0x50(r3)
-    blr
+    *(f32 *)((u8 *)p + 0x50) = val;
 }
 
 asm void fn_8037F690(void)

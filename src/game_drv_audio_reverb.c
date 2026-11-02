@@ -32,7 +32,7 @@ extern void boss_initActionStream(void);
 extern void boss_parseStateCondition(void);
 extern void fn_8006BA30(void);
 extern void fn_8006BA38(void);
-extern void fn_8006D008(void);
+extern void gimmick_initObject(void);
 extern void mem_alloc(void);
 extern void sys_getMainManager(void);
 extern void atn_Matrix_copy(void);
@@ -75,7 +75,7 @@ extern void thread_findAndNotifySlot(void);
 extern void script_setTaskTerminated(void);
 extern void fn_802A4968(void);
 extern void fn_802A49BC(void);
-extern void fn_802F0990(void);
+extern void input_rumble_isEnabled(void);
 extern void fn_80316E38(void);
 extern void fn_80317034(void);
 extern void fn_80357F38(void);
@@ -91,7 +91,7 @@ extern void craft_forgeUpgradeWeapon(void);
 extern void fn_803CFC58(void);
 extern void fn_803CFC64(void);
 extern void fn_803D2134(void);
-extern void fn_803D6E2C(void);
+extern void gate_clearActiveFlag(void);
 extern void fn_803D6F44(void);
 extern void fn_803D6F68(void);
 extern void boss_getOffset54(void);
@@ -157,11 +157,11 @@ void fn_805BA938(void);
 void fn_805BAC18(void);
 void fn_805BB510(void);
 void fn_805BB548(void);
-void fn_805BB55C(void);
+void fn_805BB55C(void *p);
 u32 fn_805BB568(const void *p);
 u32 fn_805BB570(const void *p);
-void fn_805BB578(void);
-void fn_805BB584(void);
+void fn_805BB578(void *p);
+void fn_805BB584(void *p);
 u32 fn_805BB590(void);
 void fn_805BB598(void *p, u32 val);
 void fn_805BB5A0(void);
@@ -404,7 +404,7 @@ lbl_fn_805BAC18_0000034C:
     lwz r0, 0x50(r29)
     cmpwi r0, 0x0
     beq lbl_fn_805BAC18_000006A0
-    bl fn_802F0990
+    bl input_rumble_isEnabled
     li r4, 0x1
     bl fn_80366DF8
     lfs f1, 0x84(r29)
@@ -633,13 +633,13 @@ lbl_fn_805BAC18_000006B4:
     cmpwi r3, 0x0
     beq lbl_fn_805BAC18_000006F8
     lwz r3, 0x4(r31)
-    bl fn_803D6E2C
+    bl gate_clearActiveFlag
     lwz r3, 0x3c(r31)
     cmpwi r3, 0x0
     beq lbl_fn_805BAC18_000006F8
     bl fn_805BB55C
     lwz r3, 0x40(r31)
-    bl fn_803D6E2C
+    bl gate_clearActiveFlag
 lbl_fn_805BAC18_000006F8:
     lwz r3, 0x3c(r31)
     cmpwi r3, 0x0
@@ -899,7 +899,7 @@ lbl_fn_805BAC18_00000A80:
 lbl_fn_805BAC18_00000AA8:
     cmpwi r30, 0x0
     beq lbl_fn_805BAC18_00000BC4
-    bl fn_802F0990
+    bl input_rumble_isEnabled
     li r4, 0x0
     bl fn_80366DF8
     lwz r3, 0x5b8(r29)
@@ -1017,12 +1017,9 @@ asm void fn_805BB548(void)
     b fn_805F9D20
 }
 
-asm void fn_805BB55C(void)
+void fn_805BB55C(void *p)
 {
-    nofralloc
-    li r0, 0x3
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)((u8 *)p + 8) = 3;
 }
 
 u32 fn_805BB568(const void *p)
@@ -1035,20 +1032,14 @@ u32 fn_805BB570(const void *p)
     return *(const u32 *)((const char *)p + 0x8);
 }
 
-asm void fn_805BB578(void)
+void fn_805BB578(void *p)
 {
-    nofralloc
-    li r0, 0x5
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)((u8 *)p + 8) = 5;
 }
 
-asm void fn_805BB584(void)
+void fn_805BB584(void *p)
 {
-    nofralloc
-    li r0, 0x4
-    stw r0, 0x8(r3)
-    blr
+    *(u32 *)((u8 *)p + 8) = 4;
 }
 
 u32 fn_805BB590(void)
@@ -1408,16 +1399,16 @@ lbl_fn_805BB658_00001144:
     addi r3, r1, 0x6c
     addi r4, r1, 0x78
     addi r5, r29, 0x54
-    bl fn_8006D008
+    bl gimmick_initObject
     bl fn_8006BA38
     mr r5, r3
     addi r3, r1, 0x60
     addi r4, r1, 0x6c
-    bl fn_8006D008
+    bl gimmick_initObject
     addi r3, r1, 0x54
     addi r4, r1, 0x60
     addi r5, r29, 0x56
-    bl fn_8006D008
+    bl gimmick_initObject
     addi r3, r1, 0x48
     addi r4, r1, 0xa8
     bl fn_8006AC08

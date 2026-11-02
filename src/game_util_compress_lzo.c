@@ -66,8 +66,8 @@ extern void fn_8058FE90(void);
 extern void fn_8058FEB8(void);
 extern void fn_8058FEC8(void);
 extern void fn_8058FED4(void);
-extern void fn_8058FEE8(void);
-extern void fn_8058FEF4(void);
+extern void string_copyHash(void);
+extern void hash_advanceIterator(void);
 extern void hash_getHashValue(void);
 extern void fn_8058FF0C(void);
 extern void fn_8058FF1C(void);
@@ -1446,14 +1446,14 @@ lbl_fn_8058E0CC_0000128C:
     bl fn_8058EF0C
     mr r4, r27
     addi r3, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     addi r3, r1, 0x3c
     addi r4, r1, 0x38
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E0CC_000012F8
 lbl_fn_8058E0CC_000012F0:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E0CC_000012F8:
     addi r3, r1, 0x38
     bl hash_getHashValue
@@ -1499,11 +1499,11 @@ lbl_fn_8058E0CC_0000136C:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E0CC_000013B0
 lbl_fn_8058E0CC_000013A8:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E0CC_000013B0:
     addi r3, r1, 0x38
     bl hash_getHashValue
@@ -1542,7 +1542,7 @@ lbl_fn_8058E0CC_000013DC:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E0CC_000013B0
 lbl_fn_8058E0CC_00001448:
     mr r4, r27
@@ -1558,10 +1558,10 @@ lbl_fn_8058E0CC_00001448:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     mr r4, r28
     addi r3, r1, 0x3c
-    bl fn_8058FEE8
+    bl string_copyHash
     addi r3, r1, 0x3c
     bl fn_8058FF0C
     bl hash_getHashValue
@@ -1577,7 +1577,7 @@ lbl_fn_8058E0CC_00001448:
     b lbl_fn_8058E0CC_000014C8
 lbl_fn_8058E0CC_000014C0:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E0CC_000014C8:
     mr r4, r28
     addi r3, r1, 0x40
@@ -1617,7 +1617,7 @@ lbl_fn_8058E0CC_00001538:
     b lbl_fn_8058E0CC_00001558
 lbl_fn_8058E0CC_00001550:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E0CC_00001558:
     addi r3, r1, 0x40
     bl hash_getHashValue
@@ -1656,12 +1656,12 @@ lbl_fn_8058E0CC_00001584:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E0CC_00001558
 lbl_fn_8058E0CC_000015F0:
     mr r3, r27
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E0CC_0000118C
 lbl_fn_8058E0CC_00001600:
     mr r3, r28
@@ -1683,7 +1683,7 @@ lbl_fn_8058E0CC_00001600:
     bl fn_8058E7A8
     mr r3, r27
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E0CC_0000118C
 lbl_fn_8058E0CC_00001654:
     lwz r4, 0x0(r28)
@@ -1696,7 +1696,7 @@ lbl_fn_8058E0CC_00001654:
     bl fn_8058E7A8
     mr r3, r28
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E0CC_0000118C
 lbl_fn_8058E0CC_00001684:
     lmw r27, 0x4c(r1)
@@ -1927,14 +1927,14 @@ lbl_fn_8058E7A8_00001968:
     bl fn_8058EF0C
     mr r4, r27
     addi r3, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     addi r3, r1, 0x3c
     addi r4, r1, 0x38
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E7A8_000019D4
 lbl_fn_8058E7A8_000019CC:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E7A8_000019D4:
     addi r3, r1, 0x38
     bl hash_getHashValue
@@ -1980,11 +1980,11 @@ lbl_fn_8058E7A8_00001A48:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E7A8_00001A8C
 lbl_fn_8058E7A8_00001A84:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E7A8_00001A8C:
     addi r3, r1, 0x38
     bl hash_getHashValue
@@ -2023,7 +2023,7 @@ lbl_fn_8058E7A8_00001AB8:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E7A8_00001A8C
 lbl_fn_8058E7A8_00001B24:
     mr r4, r27
@@ -2039,10 +2039,10 @@ lbl_fn_8058E7A8_00001B24:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     mr r4, r28
     addi r3, r1, 0x3c
-    bl fn_8058FEE8
+    bl string_copyHash
     addi r3, r1, 0x3c
     bl fn_8058FF0C
     bl hash_getHashValue
@@ -2058,7 +2058,7 @@ lbl_fn_8058E7A8_00001B24:
     b lbl_fn_8058E7A8_00001BA4
 lbl_fn_8058E7A8_00001B9C:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E7A8_00001BA4:
     mr r4, r28
     addi r3, r1, 0x40
@@ -2098,7 +2098,7 @@ lbl_fn_8058E7A8_00001C14:
     b lbl_fn_8058E7A8_00001C34
 lbl_fn_8058E7A8_00001C2C:
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
 lbl_fn_8058E7A8_00001C34:
     addi r3, r1, 0x40
     bl hash_getHashValue
@@ -2137,12 +2137,12 @@ lbl_fn_8058E7A8_00001C60:
     mr r4, r30
     bl fn_8058ED2C
     addi r3, r1, 0x40
-    bl fn_8058FEF4
+    bl hash_advanceIterator
     b lbl_fn_8058E7A8_00001C34
 lbl_fn_8058E7A8_00001CCC:
     mr r3, r27
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E7A8_00001868
 lbl_fn_8058E7A8_00001CDC:
     mr r3, r28
@@ -2164,7 +2164,7 @@ lbl_fn_8058E7A8_00001CDC:
     bl fn_8058E7A8
     mr r3, r27
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E7A8_00001868
 lbl_fn_8058E7A8_00001D30:
     lwz r4, 0x0(r28)
@@ -2177,7 +2177,7 @@ lbl_fn_8058E7A8_00001D30:
     bl fn_8058E7A8
     mr r3, r28
     addi r4, r1, 0x40
-    bl fn_8058FEE8
+    bl string_copyHash
     b lbl_fn_8058E7A8_00001868
 lbl_fn_8058E7A8_00001D60:
     lmw r27, 0x4c(r1)

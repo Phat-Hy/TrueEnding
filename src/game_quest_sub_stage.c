@@ -21,13 +21,13 @@ extern void fn_80360780(void);
 extern void kpad_getClampData(void);
 extern void dvd_showDiskErrorDialog(void);
 extern void battle_invokeVtableMethod(void);
-extern void fn_8041D198(void);
+extern void battle_assignFieldProperty(void);
 extern void fn_804827D8(void);
 extern void fn_80482B24(void);
 extern void fn_80482B54(void);
 extern void fn_80482D90(void);
 extern void fn_80482EB4(void);
-extern void fn_80491528(void);
+extern void coliseum_spawnEnemyGroup(void);
 extern void fn_804918A4(void);
 extern void printf(void);
 extern void abort(void);
@@ -96,9 +96,9 @@ asm void fn_80483644(void)
     bne lbl_fn_80483644_00000058
     lis r7, lbl_807C88F0@ha
     lis r5, battle_invokeVtableMethod@ha
-    lis r4, fn_8041D198@ha
+    lis r4, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r4, r4, fn_8041D198@l
+    addi r4, r4, battle_assignFieldProperty@l
     addi r6, r7, lbl_807C88F0@l
     addi r5, r5, battle_invokeVtableMethod@l
     stw r5, 0x4(r6)
@@ -510,9 +510,9 @@ lbl_fn_80483714_00000504:
     bne lbl_fn_80483714_00000698
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -551,7 +551,7 @@ lbl_fn_80483714_000006F8:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x18
     addi r5, r1, 0x8
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x18
     beq lbl_fn_80483714_00000744
     lwz r4, 0x18(r1)
@@ -1166,9 +1166,9 @@ lbl_fn_80484088_00000F80:
     bne lbl_fn_80484088_00000FC8
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1207,7 +1207,7 @@ lbl_fn_80484088_00001028:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x6c
     addi r5, r1, 0x80
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x6c
     beq lbl_fn_80484088_00001074
     lwz r4, 0x6c(r1)
@@ -1305,9 +1305,9 @@ asm void fn_804846FC(void)
     bne lbl_fn_804846FC_000011BC
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1346,7 +1346,7 @@ lbl_fn_804846FC_0000121C:
     lwz r3, lbl_8087F558
     mr r5, r31
     addi r4, r1, 0x18
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x18
     beq lbl_fn_804846FC_00001268
     lwz r4, 0x18(r1)
@@ -1538,9 +1538,9 @@ asm void fn_80484A78(void)
     bne lbl_fn_80484A78_000014F4
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1579,7 +1579,7 @@ lbl_fn_80484A78_00001554:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x18
     addi r5, r1, 0x8
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x18
     beq lbl_fn_80484A78_000015A0
     lwz r4, 0x18(r1)
@@ -1635,9 +1635,9 @@ lbl_fn_80484BF4_000015EC:
     bne lbl_fn_80484BF4_0000163C
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1676,7 +1676,7 @@ lbl_fn_80484BF4_0000169C:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x8
     addi r5, r31, 0x1eb8
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x8
     beq lbl_fn_80484BF4_000016E8
     lwz r4, 0x8(r1)
@@ -1828,9 +1828,9 @@ lbl_fn_80484E88_00001870:
     bne lbl_fn_80484E88_000018BC
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1869,7 +1869,7 @@ lbl_fn_80484E88_0000191C:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x8
     li r5, 0x0
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x8
     beq lbl_fn_80484E88_00001968
     lwz r4, 0x8(r1)

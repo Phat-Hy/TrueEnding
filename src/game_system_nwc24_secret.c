@@ -12,8 +12,8 @@ extern void world_getGlobalFlag(void);
 extern void fn_8038E540(void);
 extern void fn_8038E9B0(void);
 extern void fn_803918EC(void);
-extern void fn_803920C8(void);
-extern void fn_803928C0(void);
+extern void http_calcTransform(void);
+extern void http_accumulateVectors(void);
 extern void mtx_copyPairedSingle(void);
 extern void PSMTXConcat(void);
 extern void PSMTXRotRad(void);
@@ -62,7 +62,7 @@ extern u32 lbl_80885A94;
 /* Function declarations */
 void fn_8038AEF0(void);
 void fn_8038B148(void);
-void fn_8038B648(void);
+u32 fn_8038B648(void *p);
 void fn_8038B650(void);
 void fn_8038BD78(void);
 void fn_8038C070(void);
@@ -493,9 +493,9 @@ lbl_fn_8038B148_000005CC:
     mr r3, r30
     bl fn_803918EC
     mr r3, r30
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r30
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r30, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4
@@ -573,11 +573,9 @@ lbl_fn_8038B148_00000710:
     blr
 }
 
-asm void fn_8038B648(void)
+u32 fn_8038B648(void *p)
 {
-    nofralloc
-    lwz r3, 0xc48(r3)
-    blr
+    return *(u32 *)((u8 *)p + 0xc48);
 }
 
 asm void fn_8038B650(void)
@@ -1023,9 +1021,9 @@ lbl_fn_8038B650_00000D68:
     mr r3, r30
     bl fn_803918EC
     mr r3, r30
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r30
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r30, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4
@@ -1226,9 +1224,9 @@ lbl_fn_8038BD78_00000F78:
     addi r3, r31, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r31
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r31
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r31, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4
@@ -1564,9 +1562,9 @@ lbl_fn_8038C070_000015A0:
     addi r3, r29, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r29
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r29
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r29, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4
@@ -1822,9 +1820,9 @@ lbl_fn_8038C5B0_00001994:
     addi r3, r31, 0x1f4
     bl mtx_copyPairedSingle
     mr r3, r31
-    bl fn_803920C8
+    bl http_calcTransform
     mr r3, r31
-    bl fn_803928C0
+    bl http_accumulateVectors
     addi r3, r31, 0x1f4
     bl item_useConsumable
     lwz r3, lbl_8087EFB4

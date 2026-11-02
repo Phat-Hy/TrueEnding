@@ -6,14 +6,14 @@ extern void dtor_80013D60(void);
 extern void fn_8000D760(void);
 extern void fn_8000E18C(void);
 extern void sys_copyString(void);
-extern void fn_8000ECA8(void);
+extern void sys_calcBufferOffset(void);
 extern void str_initFromCStr(void);
 extern void str_getData(void);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
 extern void mem_realloc(void);
 extern void mem_getAllocSize(void);
-extern void fn_80089ACC(void);
+extern void area_getAreaId(void);
 extern void str_skipWhitespace(void);
 extern void particle_getEmitterContext(void);
 extern void cam_testTargetVisibility(void);
@@ -192,7 +192,7 @@ asm void fn_803C606C(void)
     b lbl_fn_803C606C_00000140
 lbl_fn_803C606C_00000108:
     mr r3, r28
-    bl fn_80089ACC
+    bl area_getAreaId
     mr r31, r3
     mr r3, r30
     bl talk_parseQuotedString
@@ -227,7 +227,7 @@ lbl_fn_803C606C_0000014C:
 lbl_fn_803C606C_00000184:
     addi r3, r1, 0x14
     li r4, 0x0
-    bl fn_8000ECA8
+    bl sys_calcBufferOffset
     lbz r0, 0x0(r3)
     cmpwi r0, 0x3b
     bne lbl_fn_803C606C_000001AC
@@ -599,7 +599,7 @@ asm void fn_803C65EC(void)
     b lbl_fn_803C65EC_000006C0
 lbl_fn_803C65EC_00000688:
     mr r3, r24
-    bl fn_80089ACC
+    bl area_getAreaId
     mr r28, r3
     mr r3, r26
     bl talk_parseQuotedString
@@ -634,7 +634,7 @@ lbl_fn_803C65EC_000006CC:
 lbl_fn_803C65EC_00000704:
     addi r3, r1, 0x14
     li r4, 0x0
-    bl fn_8000ECA8
+    bl sys_calcBufferOffset
     lbz r0, 0x0(r3)
     cmpwi r0, 0x3b
     bne lbl_fn_803C65EC_0000072C
@@ -973,7 +973,7 @@ asm void fn_803C6AE8(void)
     b lbl_fn_803C6AE8_00000BBC
 lbl_fn_803C6AE8_00000B84:
     mr r3, r24
-    bl fn_80089ACC
+    bl area_getAreaId
     mr r28, r3
     mr r3, r26
     bl talk_parseQuotedString
@@ -1008,7 +1008,7 @@ lbl_fn_803C6AE8_00000BC8:
 lbl_fn_803C6AE8_00000C00:
     addi r3, r1, 0x14
     li r4, 0x0
-    bl fn_8000ECA8
+    bl sys_calcBufferOffset
     lbz r0, 0x0(r3)
     cmpwi r0, 0x3b
     bne lbl_fn_803C6AE8_00000C28
@@ -1347,7 +1347,7 @@ asm void fn_803C6FE4(void)
     b lbl_fn_803C6FE4_000010B8
 lbl_fn_803C6FE4_00001080:
     mr r3, r24
-    bl fn_80089ACC
+    bl area_getAreaId
     mr r28, r3
     mr r3, r26
     bl talk_parseQuotedString
@@ -1382,7 +1382,7 @@ lbl_fn_803C6FE4_000010C4:
 lbl_fn_803C6FE4_000010FC:
     addi r3, r1, 0x14
     li r4, 0x0
-    bl fn_8000ECA8
+    bl sys_calcBufferOffset
     lbz r0, 0x0(r3)
     cmpwi r0, 0x3b
     bne lbl_fn_803C6FE4_00001124
@@ -1722,7 +1722,7 @@ asm void fn_803C74E0(void)
     b lbl_fn_803C74E0_000015B8
 lbl_fn_803C74E0_00001580:
     mr r3, r25
-    bl fn_80089ACC
+    bl area_getAreaId
     mr r29, r3
     mr r3, r26
     bl talk_parseQuotedString
@@ -1760,7 +1760,7 @@ lbl_fn_803C74E0_000015D0:
 lbl_fn_803C74E0_00001608:
     addi r3, r1, 0x24
     li r4, 0x0
-    bl fn_8000ECA8
+    bl sys_calcBufferOffset
     lbz r0, 0x0(r3)
     cmpwi r0, 0x3b
     bne lbl_fn_803C74E0_00001630

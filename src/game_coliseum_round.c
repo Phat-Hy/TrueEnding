@@ -25,7 +25,7 @@ extern void thread_findAndNotify(void);
 extern void thread_findAndNotifySlot(void);
 extern void fn_80383728(void);
 extern void battle_invokeVtableMethod(void);
-extern void fn_8041D198(void);
+extern void battle_assignFieldProperty(void);
 extern void fn_8041D23C(void);
 extern void fn_8047C1D8(void);
 extern void fn_8047CDE8(void);
@@ -39,7 +39,7 @@ extern void fn_80484074(void);
 extern void fn_804848C4(void);
 extern void fn_804848D0(void);
 extern void fn_804862C4(void);
-extern void fn_80491528(void);
+extern void coliseum_spawnEnemyGroup(void);
 extern void fn_80531090(void);
 extern void PSMTXRotRad(void);
 extern void PSMTXQuat(void);
@@ -932,7 +932,7 @@ lbl_fn_8048F9B0_00000BA4:
     bl fn_804814E8
     addi r4, r1, 0x98
     addi r5, r1, 0x68
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addi r3, r1, 0x98
     li r4, -0x1
     bl fn_8041D23C
@@ -1018,7 +1018,7 @@ lbl_fn_8048F9B0_00000D28:
     bl fn_804814E8
     addi r4, r1, 0x84
     addi r5, r1, 0x58
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addi r3, r1, 0x84
     li r4, -0x1
     bl fn_8041D23C
@@ -1123,9 +1123,9 @@ lbl_fn_8048FC7C_00000E38:
     bne lbl_fn_8048FC7C_00000EC8
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -1164,7 +1164,7 @@ lbl_fn_8048FC7C_00000F28:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x18
     addi r5, r1, 0x8
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x18
     beq lbl_fn_8048FC7C_00000FF4
     lwz r4, 0x18(r1)

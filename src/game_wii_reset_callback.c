@@ -9,7 +9,7 @@ extern void actor_dispatchMessage(void);
 extern void boss_decodePhaseBitfield(void);
 extern void boss_parseStateCondition(void);
 extern void boss_triggerEventAction(void);
-extern void fn_8006D008(void);
+extern void gimmick_initObject(void);
 extern void mem_free(void);
 extern void mem_realloc(void);
 extern void mem_getAllocSize(void);
@@ -52,7 +52,7 @@ void fn_80575F70(void);
 void fn_80575FD0(void);
 void fn_80576034(void);
 void fn_8057625C(void);
-void fn_805763FC(void);
+u32 fn_805763FC(void);
 void fn_80576404(void);
 void fn_8057666C(void);
 void fn_805767D8(void);
@@ -234,7 +234,7 @@ lbl_fn_80576034_000001C8:
     addi r5, r5, lbl_80760D70@l
     addi r4, r1, 0x1c
     addi r5, r5, 0xf
-    bl fn_8006D008
+    bl gimmick_initObject
     lwz r0, 0x10(r1)
     srwi. r0, r0, 31
     bne lbl_fn_80576034_0000025C
@@ -417,11 +417,9 @@ lbl_fn_8057625C_00000468:
     blr
 }
 
-asm void fn_805763FC(void)
+u32 fn_805763FC(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_80576404(void)

@@ -36,7 +36,7 @@ extern void save_computeCrc32(void);
 extern void save_calculateBlockCrc(void);
 extern void save_writeBackupSlot(void);
 extern void fn_801F791C(void);
-extern void fn_801F7DF0(void);
+extern void save_backup_formatEntry(void);
 extern void save_findEntryByName(void);
 extern void thread_findAndNotify(void);
 extern void thread_dispatchToQueue(void);
@@ -61,7 +61,7 @@ extern void fn_8050FD24(void);
 extern void fn_8050FD3C(void);
 extern void fn_8051125C(void);
 extern void fn_805112AC(void);
-extern void fn_805113EC(void);
+extern void net_p2p_updateMetricRecord(void);
 extern void fn_805114D8(void);
 extern void fn_805115D4(void);
 extern void fn_805118B8(void);
@@ -124,7 +124,7 @@ void fn_80516908(void);
 void fn_805169FC(void);
 void fn_80516A60(void);
 void fn_80516CA8(void);
-void fn_80516D30(void);
+u32 fn_80516D30(void);
 void fn_80516D38(void);
 void fn_80516DFC(void);
 void fn_80516E0C(void);
@@ -628,7 +628,7 @@ lbl_fn_80516548_00000668:
     lfs f2, lbl_80887890
     addi r4, r30, 0x12c
     lfs f3, lbl_80887894
-    bl fn_801F7DF0
+    bl save_backup_formatEntry
     b lbl_fn_80516548_0000074C
 lbl_fn_80516548_00000714:
     stfs f30, 0x8(r1)
@@ -644,7 +644,7 @@ lbl_fn_80516548_00000714:
     lfs f2, lbl_8088789C
     addi r4, r30, 0x12c
     lfs f3, lbl_808878A0
-    bl fn_801F7DF0
+    bl save_backup_formatEntry
 lbl_fn_80516548_0000074C:
     lwz r0, 0xd4(r31)
     cmpwi r0, 0x1
@@ -1124,11 +1124,9 @@ lbl_fn_80516CA8_00000DE8:
     blr
 }
 
-asm void fn_80516D30(void)
+u32 fn_80516D30(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_80516D38(void)
@@ -1859,7 +1857,7 @@ lbl_fn_80517660_00001888:
     li r5, 0x0
     lwzx r3, r3, r25
     lfs f2, lbl_808878BC
-    bl fn_805113EC
+    bl net_p2p_updateMetricRecord
     addi r25, r25, 0x40
     addi r26, r26, 0x1
 lbl_fn_80517660_000018AC:
@@ -1871,13 +1869,13 @@ lbl_fn_80517660_000018AC:
     lfs f1, lbl_808878B8
     li r5, 0x0
     lfs f2, lbl_808878BC
-    bl fn_805113EC
+    bl net_p2p_updateMetricRecord
     lwz r3, 0x120(r31)
     li r4, 0x0
     lfs f1, lbl_808878B8
     li r5, 0x0
     lfs f2, lbl_808878BC
-    bl fn_805113EC
+    bl net_p2p_updateMetricRecord
     mr r25, r31
     li r26, 0x0
 lbl_fn_80517660_000018F0:

@@ -30,7 +30,7 @@ extern void fn_80076FF8(void);
 extern void fn_8007FAF0(void);
 extern void mem_alloc(void);
 extern void mem_free(void);
-extern void fn_80089ACC(void);
+extern void area_getAreaId(void);
 extern void sys_getMainManager(void);
 extern void fn_80093D98(void);
 extern void fn_80093E30(void);
@@ -125,11 +125,11 @@ extern u32 lbl_80887300;
 /* Function declarations */
 void fn_804ABA2C(void);
 void *fn_804ABEE4(void *obj);
-void fn_804ABEEC(void);
+u32 fn_804ABEEC(u32 *p, s32 idx);
 void *fn_804ABEF8(void *obj);
 void fn_804ABF00(void *obj, void *val);
-void fn_804ABF08(void);
-void fn_804ABF14(void);
+u32 fn_804ABF08(void *p);
+void fn_804ABF14(void *p);
 u32 fn_804ABF20(void);
 void fn_804ABF28(void);
 void fn_804ABF34(void);
@@ -479,12 +479,9 @@ void *fn_804ABEE4(void *obj)
     return (char *)obj + 0x88;
 }
 
-asm void fn_804ABEEC(void)
+u32 fn_804ABEEC(u32 *p, s32 idx)
 {
-    nofralloc
-    slwi r0, r4, 2
-    lwzx r3, r3, r0
-    blr
+    return p[idx];
 }
 
 void *fn_804ABEF8(void *obj)
@@ -497,20 +494,14 @@ void fn_804ABF00(void *obj, void *val)
     *(void **)((char *)obj + 0xc) = val;
 }
 
-asm void fn_804ABF08(void)
+u32 fn_804ABF08(void *p)
 {
-    nofralloc
-    lwz r0, 0x4(r3)
-    extrwi r3, r0, 1, 27
-    blr
+    return (*(u32 *)((u8 *)p + 4) >> 4) & 1;
 }
 
-asm void fn_804ABF14(void)
+void fn_804ABF14(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x54(r3)
-    blr
+    *(u32 *)((u8 *)p + 0x54) = 0;
 }
 
 u32 fn_804ABF20(void)
@@ -701,7 +692,7 @@ lbl_fn_804ABF84_000006F8:
 lbl_fn_804ABF84_00000758:
     addi r3, r26, 0x208
     bl fn_804AC3C8
-    bl fn_80089ACC
+    bl area_getAreaId
     cmplw r31, r3
     blt lbl_fn_804ABF84_000006F8
     lis r31, lbl_8075765C@ha
@@ -755,7 +746,7 @@ lbl_fn_804ABF84_000007FC:
 lbl_fn_804ABF84_00000828:
     addi r3, r26, 0x208
     bl fn_804AC3C8
-    bl fn_80089ACC
+    bl area_getAreaId
     cmplw r28, r3
     blt lbl_fn_804ABF84_000007FC
     lis r31, lbl_8075765C@ha
@@ -813,7 +804,7 @@ lbl_fn_804ABF84_00000898:
 lbl_fn_804ABF84_00000908:
     addi r3, r26, 0x208
     bl fn_804AC3C8
-    bl fn_80089ACC
+    bl area_getAreaId
     cmplw r28, r3
     blt lbl_fn_804ABF84_00000898
     bl fn_803D71C4

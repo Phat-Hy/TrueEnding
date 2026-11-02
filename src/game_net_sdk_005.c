@@ -22,7 +22,7 @@ extern void _savegpr_21(void);
 extern void _savegpr_22(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void fn_8061C8A0(void);
+extern void IOS_Close(void);
 extern void fn_8061D080(void);
 extern void fn_80697F84(void);
 extern void fn_80698A2C(void);
@@ -76,7 +76,7 @@ void fn_806A295C(void);
 void fn_806A2A58(void);
 void fn_806A2A64(void);
 void fn_806A2E8C(void);
-void fn_806A303C(void);
+void *fn_806A303C(void);
 u32 fn_806A3048(void);
 void fn_806A3050(void);
 void fn_806A30A0(void);
@@ -100,9 +100,9 @@ void fn_806A3DC0(void);
 void fn_806A3EF0(void);
 void fn_806A3FA4(void);
 void fn_806A4100(void);
-void fn_806A420C(void);
+void net_formatIpAddress(void);
 void fn_806A4260(void);
-u32 fn_806A4264(u32 val);
+u32 net_castU16(u32 val);
 void fn_806A426C(void);
 u32 net_truncateU16(u32 val);
 void fn_806A4278(void);
@@ -857,7 +857,7 @@ lbl_fn_806A2A64_000009D8:
     cmpwi r18, 0x0
     beq lbl_fn_806A2A64_000009FC
     lwz r3, 0xc(r25)
-    bl fn_8061C8A0
+    bl IOS_Close
     cmpwi r3, 0x0
     bge lbl_fn_806A2A64_000009F8
     lis r18, 0x8000
@@ -1027,7 +1027,7 @@ lbl_fn_806A2E8C_00000C10:
     lis r31, lbl_808340E0@ha
     addi r31, r31, lbl_808340E0@l
     lwz r3, 0xc(r31)
-    bl fn_8061C8A0
+    bl IOS_Close
     cmpwi r3, 0x0
     bge lbl_fn_806A2E8C_00000C38
     lis r30, 0x8000
@@ -1078,12 +1078,9 @@ lbl_fn_806A2E8C_00000CA8:
     blr
 }
 
-asm void fn_806A303C(void)
+void *fn_806A303C(void)
 {
-    nofralloc
-    lis r3, lbl_808340E0@ha
-    addi r3, r3, lbl_808340E0@l
-    blr
+    return lbl_808340E0;
 }
 
 u32 fn_806A3048(void)
@@ -1459,7 +1456,7 @@ lbl_fn_806A3300_0000119C:
     lis r3, lbl_808340E0@ha
     addi r3, r3, lbl_808340E0@l
     lwz r3, 0xc(r3)
-    bl fn_8061C8A0
+    bl IOS_Close
     cmpwi r3, 0x0
     bge lbl_fn_806A3300_000011B8
     lis r30, 0x8000
@@ -1548,7 +1545,7 @@ lbl_fn_806A35D8_000012C0:
     lis r3, lbl_808340E0@ha
     addi r3, r3, lbl_808340E0@l
     lwz r3, 0xc(r3)
-    bl fn_8061C8A0
+    bl IOS_Close
     cmpwi r3, 0x0
     bge lbl_fn_806A35D8_000012DC
     lis r30, 0x8000
@@ -2440,7 +2437,7 @@ lbl_fn_806A4100_00001E88:
     blr
 }
 
-asm void fn_806A420C(void)
+asm void net_formatIpAddress(void)
 {
     nofralloc
     stwu r1, -0x10(r1)
@@ -2469,7 +2466,7 @@ asm void fn_806A420C(void)
 void fn_806A4260(void) {
 }
 
-u32 fn_806A4264(u32 val)
+u32 net_castU16(u32 val)
 {
     return (u16)val;
 }

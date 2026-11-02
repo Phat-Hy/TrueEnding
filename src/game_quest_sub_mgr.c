@@ -11,11 +11,11 @@ extern void str_findChar(void);
 extern void thread_findAndNotifySlot(void);
 extern void kpad_getClampData(void);
 extern void battle_invokeVtableMethod(void);
-extern void fn_8041D198(void);
+extern void battle_assignFieldProperty(void);
 extern void fn_8047CB74(void);
 extern void fn_8049003C(void);
 extern void fn_80490098(void);
-extern void fn_80491528(void);
+extern void coliseum_spawnEnemyGroup(void);
 extern void fn_80541214(void);
 extern void PSVECNormalize(void);
 
@@ -57,8 +57,8 @@ extern u32 lbl_80887008;
 extern u32 lbl_8088700C;
 
 /* Function declarations */
-void fn_804814E8(void);
-void fn_804814F0(void);
+u32 fn_804814E8(void);
+u32 fn_804814F0(void);
 void fn_804814F8(void);
 void fn_80481654(void);
 void fn_80481668(void);
@@ -81,18 +81,14 @@ void fn_80482E4C(void);
 void fn_80482EB4(void);
 void fn_80482ED8(void);
 
-asm void fn_804814E8(void)
+u32 fn_804814E8(void)
 {
-    nofralloc
-    lwz r3, lbl_8087F558
-    blr
+    return lbl_8087F558;
 }
 
-asm void fn_804814F0(void)
+u32 fn_804814F0(void)
 {
-    nofralloc
-    lwz r3, lbl_8087F448
-    blr
+    return lbl_8087F448;
 }
 
 asm void fn_804814F8(void)
@@ -2262,9 +2258,9 @@ lbl_fn_80482ED8_00001E34:
     bne lbl_fn_80482ED8_00001FD8
     lis r6, lbl_807C88F0@ha
     lis r4, battle_invokeVtableMethod@ha
-    lis r3, fn_8041D198@ha
+    lis r3, battle_assignFieldProperty@ha
     li r0, 0x1
-    addi r3, r3, fn_8041D198@l
+    addi r3, r3, battle_assignFieldProperty@l
     addi r5, r6, lbl_807C88F0@l
     addi r4, r4, battle_invokeVtableMethod@l
     stw r4, 0x4(r5)
@@ -2303,7 +2299,7 @@ lbl_fn_80482ED8_00002038:
     lwz r3, lbl_8087F558
     addi r4, r1, 0x8
     addi r5, r31, 0x1ab0
-    bl fn_80491528
+    bl coliseum_spawnEnemyGroup
     addic. r3, r1, 0x8
     beq lbl_fn_80482ED8_00002084
     lwz r4, 0x8(r1)

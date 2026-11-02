@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void __register_global_object(void);
 extern void dtor_80084684(void);
-extern void fn_80010374(void);
+extern void actor_dispatchByType(void);
 extern void fn_800119C0(void);
 extern void fn_800128FC(void);
 extern void fn_80046EE0(void);
@@ -97,7 +97,7 @@ void fn_8010DB88(void);
 void fn_8010DB94(void);
 void fn_8010DD34(void);
 void fn_8010E3F0(void);
-void fn_8010E604(void);
+u32 fn_8010E604(void);
 void fn_8010E60C(void);
 void fn_8010E7B8(void);
 void fn_8010EB58(void);
@@ -640,7 +640,7 @@ lbl_fn_8010DD34_000006C4:
     lfs f29, 0x4(r3)
     mr r4, r29
     addi r3, r1, 0xd4
-    bl fn_80010374
+    bl actor_dispatchByType
     lfs f3, 0x118(r1)
     addi r3, r1, 0xe0
     lfs f0, 0xdc(r1)
@@ -1192,11 +1192,9 @@ lbl_fn_8010E3F0_00000E5C:
     blr
 }
 
-asm void fn_8010E604(void)
+u32 fn_8010E604(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_8010E60C(void)

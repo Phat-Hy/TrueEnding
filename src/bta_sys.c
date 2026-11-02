@@ -123,7 +123,7 @@ void fn_80628DC0(void);
 void fn_80628EB0(void);
 void fn_80628F90(void);
 void fn_806291A0(void);
-void fn_80629330(void);
+u32 fn_80629330(void);
 void fn_80629340(void);
 void fn_80629550(void);
 void fn_80629600(void);
@@ -147,7 +147,7 @@ void fn_80629A30(void);
 void fn_80629A60(void);
 void fn_80629AA0(void);
 void bta_sys_sendmsg(void);
-void fn_80629E90(void);
+void bta_sys_sendMsgToApp(void);
 void bd_addr_copy(void);
 void fn_80629ED8(void);
 void fn_80629F78(void);
@@ -1039,11 +1039,9 @@ lbl_fn_806291A0_00000C3C:
     blr
 }
 
-asm void fn_80629330(void)
+u32 fn_80629330(void)
 {
-    nofralloc
-    li r3, 0x0
-    blr
+    return 0;
 }
 
 asm void fn_80629340(void)
@@ -1921,7 +1919,7 @@ asm void bta_sys_sendmsg(void)
     blr
 }
 
-asm void fn_80629E90(void)
+asm void bta_sys_sendMsgToApp(void)
 {
     nofralloc
     lis r5, lbl_8081FAF0@ha
