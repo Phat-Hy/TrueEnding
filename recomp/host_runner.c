@@ -2112,6 +2112,12 @@ int main(int argc, char** argv) {
 
         tls_debug_dump_full(&cpu, frame, "Runner Execution Completed");
 
+        /* The dirty-page resync's verification instrument (5c.46 AP-BW): before the CPU state is
+         * released, flush the tail and compare the shadow (fed only by the marked pages) against
+         * the runner's planes. It prints the missed writers by address, or "clean". Harmless when
+         * the aurora path never armed. */
+        tls_aurora_dirty_report();
+
 #ifdef _WIN32
         if (enable_window) {
             gfx_backend_shutdown();

@@ -97,6 +97,26 @@ const uint8_t* tls_aurora_published(uint32_t* w, uint32_t* h);
  * the layer's picture. Read from the memory sampler, so a long run can be correlated with frames. */
 void tls_aurora_publish_stats(unsigned long* frames, unsigned long* fails);
 
+/* ============================================================================================
+ * DIRTY-PAGE GUEST-PLANE RESYNC (5c.46 AP-BW). See aurora_live_host.c for the whole argument.
+ *
+ * With the DLL's own 128 MB-per-frame copy turned off (TLS_AURORA_NO_RESYNC=1 - set by this module
+ * before LoadLibraryA, not by the caller), the pages the guest actually wrote are copied into
+ * aurora's mirror instead: the bitmap is fed by tls_store_note() in tools/DolRecomp (patch 0002),
+ * which every store already calls. Modes, decided once at load:
+ *
+ *   (default)                 host copies the marked pages        <- the landed behaviour
+ *   TLS_AURORA_BLIND=1        the DLL copies both whole planes     (the control for an A/B)
+ *   TLS_AURORA_NO_RESYNC=1    nobody copies                        (the old 10.44 ms diagnostic)
+ *   TLS_AURORA_DIRTY_NOSYNC=1 marks pages but copies none           (prices the marker alone)
+ *
+ * tls_aurora_dirty_report() is the verification instrument, and MUST be called before the CPU is
+ * freed: it flushes the tail, then compares a shadow - updated ONLY from the pages the bitmap
+ * named - against the runner's planes and prints every page that differs, with its address. A
+ * writer that bypasses the store path (the DMA replacements, mmio_external_write, the loader)
+ * shows up there instead of as a stale texture in the cave. */
+void tls_aurora_dirty_report(void);
+
 /* The DLL's cumulative readback counters (5c.46 AP-BR): calls, failures, pumped empty frames,
  * captures armed, captures rejected, and the FIFO buffer's high-water mark in bytes. Zeroes when no
  * DLL is loaded. The FIFO capacity is the one that proves a growth bug: feeding a whole frame

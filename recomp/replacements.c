@@ -325,6 +325,9 @@ void mmio_external_write(CPUState* cpu, u32 ea, u64 value, u8 size) {
             for (u8 i = 0; i < size; i++) {
                 cpu->ram[ea + i] = (u8)(value >> ((size - 1 - i) * 8));
             }
+            /* A direct store into the MEM1 buffer, so tls_store_note() never saw it: mark the
+             * page by hand or the aurora mirror keeps the old bytes (5c.46 AP-BW). */
+            tls_dirty_mark_range(0x80000000u + ea, size);
         }
         return;
     }
@@ -2005,6 +2008,7 @@ static s32 tls_isfs_ioctl_service(CPUState* ctx, u32 cmd, u32 in_buf, u32 in_len
         }
         if (out_buf && out_len >= 0x4c) {
             memset(resolve_guest_pointer(ctx, out_buf), 0, out_len);
+            tls_dirty_mark_range(out_buf, out_len);   /* the reply buffer is guest RAM too */
             mem_write32(ctx, out_buf + 0x00, size); /* +0: length   */
             mem_write16(ctx, out_buf + 0x04, 0);    /* +4: mode     */
             mem_write8(ctx, out_buf + 0x46, 0);     /* +0x46: group  */
@@ -4345,6 +4349,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                      * then fails on bytes that were never in any file. */
                     got = (u32)fread(buf, 1, len, fp);
                     if (got < len) memset((uint8_t*)buf + got, 0, len - got);
+                    tls_dirty_mark_range(buf_addr, len);   /* file I/O straight into guest RAM */
                 } else {
                     memset(buf, 0, len);
                 }
@@ -4383,6 +4388,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                 if (fp) {
                     got = (u32)fread(buf, 1, len, fp);
                     if (got < len) memset((uint8_t*)buf + got, 0, len - got);
+                    tls_dirty_mark_range(buf_addr, len);   /* file I/O straight into guest RAM */
                 } else {
                     memset(buf, 0, len);
                 }
@@ -4588,6 +4594,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
              * with the buffer untouched leaves whatever the IOS heap happens to
              * contain in there, which is not a length of anything. */
             if (dst) {
+                tls_dirty_mark_range(out_buf, out_len);   /* the reply buffer is guest RAM too */
                 if (isfs_getattr) {
                     memset(dst, 0, out_len);
                     if (out_len >= 4) mem_write32(ctx, out_buf + 0, isfs_size);
@@ -4688,6 +4695,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             if (out_buf && out_len > 0) {
                 void* dst = resolve_guest_pointer(ctx, out_buf);
                 if (dst) {
+                    tls_dirty_mark_range(out_buf, out_len);   /* the reply buffer is guest RAM too */
                     if (isfs_getattr) {
                         memset(dst, 0, out_len);
                         if (out_len >= 4) mem_write32(ctx, out_buf + 0, isfs_size);
@@ -5192,6 +5200,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                         if (fseek(f, offset, SEEK_SET) == 0) {
                             transferred = (u32)fread(dst, 1, (size_t)length, f);
                             ok = 1; // a short read simply means the transfer hit EOF
+                            /* The disc read lands in guest RAM without a single guest store, so
+                             * the dirty bitmap never sees it - and a stale mirror here is a stale
+                             * texture, which is exactly what the shadow instrument exists to catch
+                             * (5c.46 AP-BW). */
+                            tls_dirty_mark_range(dst_addr, transferred);
                         }
                         fclose(f);
                     }
@@ -5204,9 +5217,9 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                      * happen in bursts and the question "did the read that completes
                      * the job arrive at frame N" cannot be answered without it. */
                     extern int g_runner_current_frame;
-                    printf("[TLS DVD] read #%u f=%d %s off=%d len=%d -> %u bytes lr=%08X cb=%08X\n",
+                    printf("[TLS DVD] read #%u f=%d %s off=%d len=%d -> %u bytes dst=%08X lr=%08X cb=%08X\n",
                            s_dvd_read_ok, g_runner_current_frame, asset ? asset->path : "?", offset,
-                           length, transferred, ctx->lr, callback);
+                           length, transferred, dst_addr, ctx->lr, callback);
                     fflush(stdout);
                 }
             } else {
@@ -5269,6 +5282,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                         if (fseek(f, offset, SEEK_SET) == 0) {
                             transferred = (u32)fread(dst, 1, (size_t)length, f);
                             ok = 1;
+                            tls_dirty_mark_range(dst_addr, transferred);   /* see DVDReadAsyncPrio */
                         }
                         fclose(f);
                     }
@@ -5277,8 +5291,8 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             if (ok) {
                 s_dvd_read_ok++;
                 if (s_dvd_read_ok <= 256 || s_dvd_read_ok % 50 == 0) {
-                    printf("[TLS DVD] sync read #%u %s off=%d len=%d -> %u bytes lr=%08X\n", s_dvd_read_ok,
-                           asset ? asset->path : "?", offset, length, transferred, ctx->lr);
+                    printf("[TLS DVD] sync read #%u %s off=%d len=%d -> %u bytes dst=%08X lr=%08X\n", s_dvd_read_ok,
+                           asset ? asset->path : "?", offset, length, transferred, dst_addr, ctx->lr);
                     fflush(stdout);
                 }
             } else {
@@ -7240,6 +7254,9 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (5c.46 AP-BW). */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7254,6 +7271,9 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (5c.46 AP-BW). */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7269,6 +7289,9 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (5c.46 AP-BW). */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7284,6 +7307,9 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (5c.46 AP-BW). */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;

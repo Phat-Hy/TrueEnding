@@ -12,6 +12,7 @@
 #include "gfx_backend.h"
 #include "gx_pipeline.h"
 #include "aurora_live_host.h"
+#include "cpu/cpu.h"   /* tls_dirty_mark_range: the EFB copy below writes guest RAM (5c.46 AP-BW) */
 
 const void* host_resolve_gx_guest_addr(uint32_t addr);
 
@@ -2659,6 +2660,17 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                     }
                 }
             }
+            /* THE COPY IS A GUEST WRITE (5c.46 AP-BW). Everything above wrote straight into guest
+             * RAM through `guest`, so no guest store and no tls_store_note() was involved - and this
+             * is exactly what the shadow instrument reported: without this mark the entire MEM2 miss
+             * set was these destinations (the game's EFB-copy texture slots at 0x9000/0x9037/0x9053
+             * ...), each a 0.5-1.7 MB run whose old bytes were the loader's fill pattern.
+             *
+             * dst_w * dst_h * 4 is an upper bound for every layout the loop can write: RGBA8 tiled is
+             * exactly that many bytes, the 16-bit/8-bit tiled forms are half or a quarter of it, and
+             * the XFB form writes 2 bytes per pixel of a 640-wide buffer it cannot exceed. Marking a
+             * few extra pages costs 4 KiB of copy each; marking too few is a stale texture. */
+            tls_dirty_mark_range(dst_guest, dst_w * dst_h * 4u);
             /* Per-copy chain probe. Hardware's `DumpEFBTarget` writes every EFB copy
              * destination in execution order, so the only honest comparison is the same
              * thing on the host: every copy of one frame in stream order, at the

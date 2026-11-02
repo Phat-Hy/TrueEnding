@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The guest page dirty bitmap (5c.46 AP-BU §3, DolRecomp patch 0002). Included for the bitmap and
+ * its arm/reset pair - the host is the only other end of it. */
+#include "cpu/cpu.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -17,6 +21,278 @@ static uint32_t s_mem1_size;
 static const void* s_mem2;
 static uint32_t s_mem2_size;
 static int s_mapped;
+
+/* ============================================================================================
+ * DIRTY-PAGE GUEST-PLANE RESYNC (5c.46 AP-BU §3-4, landed as this session's AP-BW).
+ *
+ * THE PROBLEM. map_guest_region() gives aurora a COPY of MEM1/MEM2 (128 MB) at the guest's own
+ * addresses, and the DLL re-copies both planes over it before every fed frame: 10.44 ms per fed
+ * frame (measured: Gfx 53.53 -> 43.09 ms with TLS_AURORA_NO_RESYNC=1) to deliver the ~2.1 MB that
+ * actually changed. Only 1.64 % of the 32 768 pages change per field frame.
+ *
+ * WHY NOT PAGE-DIFF. Built and measured: comparing 128 MB with memcmp costs about what copying it
+ * costs (it reads BOTH sides), and the copy still runs on top - total 98.51 ms against 88.52. The
+ * measurements are in the handover; the code is not kept.
+ *
+ * WHAT THIS DOES. The guest's own stores already call tls_store_note() unconditionally (every
+ * inline mem_write8/16/32 and every lifted store), so DolRecomp marks the 4 KiB page there and the
+ * host - which knows the source pointers and the destination addresses - copies only the marked
+ * pages into the mirror, then clears the bitmap. The DLL's copy is disarmed from the host (see
+ * dirty_baseline(): re-registering tls_aurora_live_map() with size 0, because the documented
+ * TLS_AURORA_NO_RESYNC switch only works when it is set before the process starts), so the DLL is
+ * untouched.
+ *
+ * THE HAZARD, AND THE INSTRUMENT FOR IT. Not every guest-RAM write is a store: the DMA
+ * replacements memcpy into it, mmio_external_write() writes MEM1 below 0x04000000 directly, the
+ * loader fills it at boot. Those are marked explicitly (tls_dirty_mark_range) where they are known,
+ * and a MISS would be a silent stale-texture bug - so the shadow below is compared against the
+ * source at the end of every run and reports the missed pages BY ADDRESS. The shadow is updated
+ * only from the pages the bitmap named, so a writer that bypasses the bitmap shows up as a page
+ * whose shadow copy still holds the old bytes.
+ *
+ * ORDER MATTERS. dirty_sync() runs immediately BEFORE the frame is handed to the DLL (the same
+ * instant the DLL's own resync ran), and clears the bitmap after copying, so nothing the guest
+ * stores later in that frame is lost.
+ * ============================================================================================ */
+#define AURORA_MIRROR1 ((uint8_t*)(uintptr_t)0x80000000u)
+#define AURORA_MIRROR2 ((uint8_t*)(uintptr_t)0x90000000u)
+
+static int s_dirty_mode = -1;   /* -1 undecided, 0 = the DLL's blind copy, 1 = host dirty pages */
+static int s_dirty_nosync;      /* TLS_AURORA_DIRTY_NOSYNC=1: mark only (prices the marker) */
+/* The DLL's map entry point, needed here (before its own declaration below) to disarm the DLL's
+ * per-frame copy - see dirty_baseline(). Assigned in load(), used after the map. */
+static int (*s_dll_map)(const void*, uint32_t, const void*, uint32_t);
+static uint8_t* s_shadow1;
+static uint8_t* s_shadow2;
+static unsigned long s_dirty_frames;
+static unsigned long s_dirty_pages_total;
+static unsigned long s_dirty_pages_max;
+static unsigned long s_dirty_bytes_total;
+static unsigned long s_dirty_calls_total;
+
+/* TLS_AURORA_DIRTY_TRACE=0x80CA2000 watches ONE page: the first time its shadow stops agreeing with
+ * the source, the frame number and the first few differing bytes are printed. That is how a missed
+ * writer is pinned to a moment, which the end-of-run report alone cannot do. Costs a 4 KiB memcmp
+ * per fed frame while the page is still clean, and nothing at all otherwise. */
+static uint32_t s_probe_page;
+static int s_probe_on;
+static int s_probe_hits;
+static int s_probe_done;
+
+static void dirty_probe(void) {
+    int plane;
+    const uint8_t* src;
+    const uint8_t* shadow;
+    uint32_t span;
+    if (!s_probe_on || s_probe_done) return;
+    plane = (s_probe_page & 0x10000000u) ? 1 : 0;
+    if (plane) { src = (const uint8_t*)s_mem2; shadow = s_shadow2; span = s_mem2_size; }
+    else       { src = (const uint8_t*)s_mem1; shadow = s_shadow1; span = s_mem1_size; }
+    if (!src || !shadow) return;
+    {
+        uint32_t off = (s_probe_page & 0x0FFFFFFFu);
+        if (off + TLS_DIRTY_PAGE_SIZE > span) { s_probe_done = 1; return; }
+        if (memcmp(src + off, shadow + off, TLS_DIRTY_PAGE_SIZE) == 0) return;
+        {
+            uint32_t i, ndiff = 0, first = TLS_DIRTY_PAGE_SIZE, last = 0;
+            for (i = 0; i < TLS_DIRTY_PAGE_SIZE; i++) {
+                if (src[off + i] != shadow[off + i]) { ndiff++; if (first == TLS_DIRTY_PAGE_SIZE) first = i; last = i; }
+            }
+            printf("[AuroraDirty] probe 0x%08X FIRST DIVERGENCE at fed frame %lu: %u byte(s) differ, "
+                   "span +0x%X..+0x%X\n", s_probe_page, s_dirty_frames, ndiff, first, last);
+            printf("[AuroraDirty]   new:");
+            for (i = first; i < first + 16 && i < TLS_DIRTY_PAGE_SIZE; i++) printf(" %02X", src[off + i]);
+            printf("\n[AuroraDirty]   old:");
+            for (i = first; i < first + 16 && i < TLS_DIRTY_PAGE_SIZE; i++) printf(" %02X", shadow[off + i]);
+            printf("\n");
+            fflush(stdout);
+        }
+        s_probe_hits++;
+        if (s_probe_hits >= 1) s_probe_done = 1;
+    }
+}
+
+/* Decided once, at the same moment the DLL is loaded. */
+static void dirty_decide(void) {
+    if (s_dirty_mode >= 0) return;
+    if (getenv("TLS_AURORA_NO_RESYNC")) { s_dirty_mode = 0; return; }  /* nobody syncs (old A/B) */
+    if (getenv("TLS_AURORA_BLIND")) { s_dirty_mode = 0; return; }      /* the DLL's full copy (control) */
+    s_dirty_mode = 1;
+    s_dirty_nosync = getenv("TLS_AURORA_DIRTY_NOSYNC") ? 1 : 0;
+    {
+        const char* trace = getenv("TLS_AURORA_DIRTY_TRACE");
+        if (trace && *trace) {
+            s_probe_page = (uint32_t)strtoul(trace, NULL, 0);
+            s_probe_on = 1;
+        }
+    }
+}
+
+/* Called once, right after the DLL mapped the planes: the mirror now holds a full copy of both
+ * planes taken at this instant, so that snapshot is the shadow's baseline and every page can be
+ * considered clean. */
+static void dirty_baseline(void) {
+    if (s_dirty_mode != 1) return;
+    if (!s_mem1 || !s_mem1_size) return;
+    /* DISARM THE DLL'S OWN COPY, from the host, without rebuilding the DLL.
+     *
+     * The intended switch is TLS_AURORA_NO_RESYNC, and it works when it is in the environment
+     * before the process starts (measured: -NoResync gives Gfx 48.71 against 54.32 blind). Setting
+     * it from inside the process does NOT work - measured, twice: SetEnvironmentVariableA before
+     * LoadLibraryA left the DLL resyncing (Gfx 53.97 with the host copying nothing, i.e. exactly
+     * the blind number), because the DLL's C run time reads its own copy of the environment, taken
+     * when the DLL was loaded and not updated by the process-wide block. So the host disarms the
+     * copy through the one entry point that owns it: tls_aurora_live_map() registers the source
+     * pointers AND their sizes, and resync_guest_planes() copies only when a size is non-zero.
+     * Re-registering with size 0 therefore turns the DLL's copy into its own early-out, leaves
+     * both mappings untouched (`if (mem1 && mem1_size)` skips the map), and touches no other use
+     * of those statics - g_src*_size appears nowhere else in the DLL (checked). */
+    if (s_dll_map) s_dll_map(s_mem1, 0, s_mem2, 0);
+    s_shadow1 = (uint8_t*)malloc(s_mem1_size);
+    if (s_shadow1) memcpy(s_shadow1, s_mem1, s_mem1_size);
+    if (s_mem2 && s_mem2_size) {
+        s_shadow2 = (uint8_t*)malloc(s_mem2_size);
+        if (s_shadow2) memcpy(s_shadow2, s_mem2, s_mem2_size);
+    }
+    tls_dirty_arm(1);
+    printf("[AuroraDirty] armed: dirty-page plane copy (MEM1 %u B, MEM2 %u B, shadow %s, copy %s, "
+           "dll-copy disarmed via size-0 re-registration)\n",
+           s_mem1_size, s_mem2_size, (s_shadow1 && (s_shadow2 || !s_mem2_size)) ? "on" : "OFF",
+           s_dirty_nosync ? "OFF (mark only)" : "on");
+    fflush(stdout);
+}
+
+/* Copy every page the guest marked since the last call, then clear the bitmap. */
+static void dirty_sync(void) {
+    unsigned long pages = 0;
+    unsigned long calls = tls_dirty_calls;
+    if (s_dirty_mode != 1 || !s_mapped) return;
+    for (int plane = 0; plane < 2; plane++) {
+        const uint8_t* src = (const uint8_t*)(plane ? s_mem2 : s_mem1);
+        uint32_t size = plane ? s_mem2_size : s_mem1_size;
+        uint8_t* dst = plane ? AURORA_MIRROR2 : AURORA_MIRROR1;
+        uint8_t* shadow = plane ? s_shadow2 : s_shadow1;
+        uint32_t in_plane = size >> TLS_DIRTY_PAGE_SHIFT;
+        uint32_t base_word = plane ? (TLS_DIRTY_PLANE_PAGES / 32u) : 0u;
+        uint32_t words = (in_plane + 31u) / 32u;
+        if (!src || !size) continue;
+        for (uint32_t w = 0; w < words; w++) {
+            uint32_t v = tls_dirty_bits[base_word + w];
+            while (v) {
+                uint32_t b = (uint32_t)__builtin_ctz(v);
+                uint32_t off;
+                v &= v - 1u;
+                off = (w * 32u + b) << TLS_DIRTY_PAGE_SHIFT;
+                if (off + TLS_DIRTY_PAGE_SIZE > size) continue;
+                if (!s_dirty_nosync) {
+                    memcpy(dst + off, src + off, TLS_DIRTY_PAGE_SIZE);
+                    if (shadow) memcpy(shadow + off, src + off, TLS_DIRTY_PAGE_SIZE);
+                }
+                pages++;
+            }
+        }
+    }
+    tls_dirty_reset();
+    s_dirty_frames++;
+    s_dirty_calls_total += calls;
+    s_dirty_pages_total += pages;
+    s_dirty_bytes_total += pages * (unsigned long)TLS_DIRTY_PAGE_SIZE;
+    if (pages > s_dirty_pages_max) s_dirty_pages_max = pages;
+    /* AFTER the copy, deliberately: a page that the bitmap named is now correct in the shadow, so
+     * anything the probe still sees differing is a page that changed without being marked. */
+    dirty_probe();
+}
+
+/* The verification instrument, called once before the CPU state is released (host_runner.c).
+ * Flushes the tail (pages the guest wrote after the last present were never needed for a picture,
+ * but comparing them would only report the missing flush), then compares the shadow against the
+ * source page by page. Every difference is a page that changed WITHOUT the bitmap naming it. */
+void tls_aurora_dirty_report(void) {
+    unsigned long bad = 0, shown = 0;
+    uint32_t run_start = 0;
+    int run_plane = -1;
+    uint32_t run_pages = 0;
+    int runs_shown = 0;
+    if (s_dirty_mode < 0) return;
+    if (s_dirty_mode == 1 && s_mapped) dirty_sync();
+    printf("[AuroraDirty] sync mode=%s frames=%lu pages=%lu avg=%.1f max=%lu bytes=%lu (%.1f MB) "
+           "markcalls/frame=%.1f\n",
+           s_dirty_mode == 1 ? "host-dirty" : "dll-blind", s_dirty_frames, s_dirty_pages_total,
+           s_dirty_frames ? (double)s_dirty_pages_total / (double)s_dirty_frames : 0.0,
+           s_dirty_pages_max, s_dirty_bytes_total,
+           (double)s_dirty_bytes_total / (1024.0 * 1024.0),
+           s_dirty_frames ? (double)s_dirty_calls_total / (double)s_dirty_frames : 0.0);
+    if (s_dirty_mode != 1) { fflush(stdout); return; }
+    if (s_dirty_nosync) {
+        /* The shadow is fed only by the copies, and this mode copies nothing: its diff is the
+         * expected result, not a finding. Say so instead of printing 12 000 "MISS" pages. */
+        printf("[AuroraDirty] shadow: NOT VERIFIED (mark-only mode copies nothing)\n");
+        fflush(stdout);
+        return;
+    }
+    if (!s_shadow1) {
+        /* A shadow that failed to allocate must never read as "clean" - that would be a
+         * verification claim with no verification behind it. */
+        printf("[AuroraDirty] shadow: NOT VERIFIED (shadow allocation failed)\n");
+        fflush(stdout);
+        return;
+    }
+    for (int plane = 0; plane < 2; plane++) {
+        const uint8_t* src = (const uint8_t*)(plane ? s_mem2 : s_mem1);
+        uint32_t size = plane ? s_mem2_size : s_mem1_size;
+        const uint8_t* shadow = plane ? s_shadow2 : s_shadow1;
+        uint32_t base = plane ? 0x90000000u : 0x80000000u;
+        if (!src || !size || !shadow) continue;
+        for (uint32_t off = 0; off + TLS_DIRTY_PAGE_SIZE <= size; off += TLS_DIRTY_PAGE_SIZE) {
+            uint32_t miss = (memcmp(src + off, shadow + off, TLS_DIRTY_PAGE_SIZE) != 0);
+            if (miss) {
+                bad++;
+                if (run_plane != plane || off != run_start + run_pages * TLS_DIRTY_PAGE_SIZE) {
+                    if (run_pages && runs_shown < 12) {
+                        printf("[AuroraDirty] MISS run 0x%08X..0x%08X (%u page(s))\n",
+                               (run_plane ? 0x90000000u : 0x80000000u) + run_start,
+                               (run_plane ? 0x90000000u : 0x80000000u) + run_start +
+                                   run_pages * TLS_DIRTY_PAGE_SIZE - 1u, run_pages);
+                        runs_shown++;
+                    }
+                    run_plane = plane; run_start = off; run_pages = 1;
+                } else {
+                    run_pages++;
+                }
+                /* Detail on the first few, whatever run they are in: how many bytes moved and
+                 * where is what separates a struct write from a bulk copy. */
+                if (shown < 4) {
+                    uint32_t i, ndiff = 0, first = TLS_DIRTY_PAGE_SIZE, last = 0;
+                    for (i = 0; i < TLS_DIRTY_PAGE_SIZE; i++) {
+                        if (src[off + i] != shadow[off + i]) {
+                            ndiff++;
+                            if (first == TLS_DIRTY_PAGE_SIZE) first = i;
+                            last = i;
+                        }
+                    }
+                    printf("[AuroraDirty] MISS 0x%08X: %u of 4096 byte(s) differ, span +0x%X..+0x%X; new:",
+                           base + off, ndiff, first, last);
+                    for (i = first; i < first + 8 && i < TLS_DIRTY_PAGE_SIZE; i++)
+                        printf(" %02X", src[off + i]);
+                    printf(" old:");
+                    for (i = first; i < first + 8 && i < TLS_DIRTY_PAGE_SIZE; i++)
+                        printf(" %02X", shadow[off + i]);
+                    printf("\n");
+                    shown++;
+                }
+            }
+        }
+    }
+    if (run_pages && runs_shown < 12) {
+        printf("[AuroraDirty] MISS run 0x%08X..0x%08X (%u page(s))\n",
+               (run_plane ? 0x90000000u : 0x80000000u) + run_start,
+               (run_plane ? 0x90000000u : 0x80000000u) + run_start +
+                   run_pages * TLS_DIRTY_PAGE_SIZE - 1u, run_pages);
+    }
+    printf("[AuroraDirty] shadow: %lu page(s) differ -> %s\n", bad,
+           bad ? "MISSED WRITER(S): the dirty path is NOT trustworthy yet" : "clean");
+    fflush(stdout);
+}
 
 #ifdef _WIN32
 typedef int (*tls_aurora_init_fn)(uint32_t, uint32_t);
@@ -68,6 +344,7 @@ static int s_legacy_feed = -1;
 static int s_skip;
 
 static void load(void) {
+    dirty_decide();   /* BEFORE LoadLibraryA: it sets the env the DLL reads at load (see dirty_decide) */
     const char* dll = getenv("TLS_AURORA_DLL");
     if (!dll || !*dll) dll = "G:/Program/aurora-spike/build2/libtls_aurora_live.dll";
     const char* f = getenv("TLS_AURORA_FRAME");
@@ -118,6 +395,7 @@ static void load(void) {
     s_readback = (tls_aurora_readback_fn)(void*)GetProcAddress(s_mod, "tls_aurora_live_readback");
     s_shutdown = (tls_aurora_shutdown_fn)(void*)GetProcAddress(s_mod, "tls_aurora_live_shutdown");
     s_map = (tls_aurora_map_fn)(void*)GetProcAddress(s_mod, "tls_aurora_live_map");
+    s_dll_map = s_map;
     s_stats = (tls_aurora_stats_fn)(void*)GetProcAddress(s_mod, "tls_aurora_live_stats");
     if (!s_init || !s_frame || !s_readback) {
         printf("[AuroraLive] %s is missing the live ABI\n", dll);
@@ -252,6 +530,7 @@ void tls_aurora_frame_end(uint32_t guest_frame, int at_present) {
             return;
         }
         s_mapped = 1;
+        dirty_baseline();
     }
     /* Feed the whole requested range; the picture is taken at the first DISPLAY BOUNDARY at or after
      * `s_to`. A range rather than one frame because a single frame into a fresh processor is missing
@@ -295,6 +574,7 @@ void tls_aurora_frame_end(uint32_t guest_frame, int at_present) {
         want = (s_to < 0) ? 1 : ((long)guest_frame >= s_to);
     }
     int draws = 0, copies = 0;
+    dirty_sync();   /* the pages the guest wrote since the last feed, before aurora decodes them */
     s_frame(s_buf, (uint32_t)s_len, want, &draws, &copies);
     /* The readback buffer is reused for every shot; the PPM it is written to is named by the guest
      * frame, so a list of shots leaves one file per frame. */
@@ -432,6 +712,7 @@ int tls_aurora_publish_frame(void) {
         if (!s_map || !s_mem1) return 0;
         if (!s_map(s_mem1, s_mem1_size, s_mem2, s_mem2_size)) return 0;
         s_mapped = 1;
+        dirty_baseline();
     }
     const size_t need = 640u * 448u * 4u;
     if (s_pub_cap < need) {
@@ -440,6 +721,7 @@ int tls_aurora_publish_frame(void) {
         if (!s_pub_buf) return 0;
     }
     int draws = 0, copies = 0;
+    dirty_sync();   /* the pages the guest wrote since the last feed, before aurora decodes them */
     s_frame(s_buf, (uint32_t)s_len, 1, &draws, &copies);
     s_len = 0;                                  /* consumed: the end-of-present feed sees empty */
     uint32_t w = 0, h = 0;

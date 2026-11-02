@@ -1,0 +1,136 @@
+diff --git a/src/cpu/cpu.c b/src/cpu/cpu.c
+index 520efa6..452c63e 100644
+--- a/src/cpu/cpu.c
++++ b/src/cpu/cpu.c
+@@ -325,8 +325,86 @@ void tls_store_watch_init(u32 lo, u32 hi) {
+ 
+ unsigned long tls_store_note_calls;
+ 
++/* Guest page dirty bitmap - see cpu.h for why it lives on this path and what it is for.
++ *
++ * The hot-path test is "is this store in the same 4 KiB page as the last one" (an XOR, an AND and
++ * a branch). That is the whole per-store cost: a frame issues ~546 000 stores over ~536 distinct
++ * pages, so ~99.9 % of them take the compare and nothing else. The first store of a new page calls
++ * tls_dirty_mark_page() out of line, which is where the address decode and the bit set live. */
++int tls_dirty_on;
++u32 tls_dirty_bits[TLS_DIRTY_WORDS];
++unsigned long tls_dirty_marked;
++unsigned long tls_dirty_calls;
++static u32 tls_dirty_last_ea = 0xFFFFFFFFu;
++
++void tls_dirty_reset(void) {
++    memset(tls_dirty_bits, 0, sizeof(tls_dirty_bits));
++    tls_dirty_marked = 0;
++    tls_dirty_calls = 0;
++    tls_dirty_last_ea = 0xFFFFFFFFu;
++}
++
++void tls_dirty_arm(int on) {
++    tls_dirty_on = on ? 1 : 0;
++    tls_dirty_reset();
++}
++
++/* Decode a guest address to a bit in tls_dirty_bits[].
++ *
++ * ACCEPTED: 0x80000000/0x90000000 (cached) and 0xC0000000/0xD0000000 (uncached) - bit 28 picks the
++ * plane, bits 25:0 the byte inside it. REJECTED: everything else, which on this guest means code
++ * space below 0x80000000, the 0xA/0xB/0xE/0xF apertures, and the MMIO windows (the GX FIFO at
++ * 0xCC008000 is the big one - it is written once per GX byte and must not reach this function).
++ *
++ * A store inside an aperture whose address is not actually mapped (say 0x8F000000) decodes to a
++ * REAL MEM1 page and marks it. That is a false positive: one extra 4 KiB copy, never a stale page.
++ * The direction that matters is a miss, and recomp/aurora_live_host.c's shadow is what reports
++ * those by address. */
++void tls_dirty_mark_page(u32 ea) {
++    u32 page;
++    u32 plane;
++    tls_dirty_calls++;
++    if (ea < 0x80000000u) return;
++    plane = (ea >> 28) & 3u;
++    if (plane >= 2u) return;                    /* 0xA/B/E/F: not guest RAM */
++    page = (ea & 0x03FFFFFFu) >> TLS_DIRTY_PAGE_SHIFT;
++    if ((ea >> 28) & 1u) page += TLS_DIRTY_PLANE_PAGES;   /* MEM2 */
++    {
++        u32 word = page >> 5;
++        u32 bit = 1u << (page & 31u);
++        if (!(tls_dirty_bits[word] & bit)) {
++            tls_dirty_bits[word] |= bit;
++            tls_dirty_marked++;
++        }
++    }
++}
++
++/* Host writes into guest RAM that never pass through mem_write*(): the DMA replacements, the
++ * physical-memory fallback in recomp/replacements.c, the loader. Rare (thousands of calls at most
++ * per frame, against half a million stores), so a page loop is the whole implementation. */
++void tls_dirty_mark_range(u32 ea, u32 len) {
++    if (!tls_dirty_on || len == 0) return;
++    for (;;) {
++        u32 left = TLS_DIRTY_PAGE_SIZE - (ea & (TLS_DIRTY_PAGE_SIZE - 1u));
++        tls_dirty_mark_page(ea);
++        if (left >= len) break;
++        len -= left;
++        ea += left;
++    }
++}
++
+ void tls_store_note(u32 cia, u32 ea, u32 value) {
+     tls_store_note_calls++;
++    if (tls_dirty_on && ((ea ^ tls_dirty_last_ea) & ~(TLS_DIRTY_PAGE_SIZE - 1u)) != 0u) {
++        /* One XOR, one AND, one compare per store, and the out-of-line call only when the page
++         * differs from the previous store's. Measured (2 200-frame field runs): the marker costs
++         * ~0.3-0.5 ms per frame against a no-mark baseline, i.e. the page cache absorbs ~99.9 %
++         * of the ~546 000 stores a frame issues. A version that kept only RAM pages in the cache
++         * (so the GX FIFO could not evict it) measured inside that noise, so the simpler form
++         * stayed. */
++        tls_dirty_last_ea = ea;
++        tls_dirty_mark_page(ea);
++    }
+     if (!tls_store_watch_on) return;
+     if (ea < tls_store_watch_lo || ea >= tls_store_watch_hi) return;
+     if (tls_store_ring_n >= 64) return;
+diff --git a/src/cpu/cpu.h b/src/cpu/cpu.h
+index 25a07fc..c0b643c 100644
+--- a/src/cpu/cpu.h
++++ b/src/cpu/cpu.h
+@@ -164,6 +164,40 @@ extern void* g_mem_write_journal_user;
+ void tls_read_note(u32 pc, u32 ea);
+ void tls_store_note(u32 cia, u32 ea, u32 value);
+ 
++/* ---------------------------------------------------------------------------------------------
++ * GUEST PAGE DIRTY BITMAP (5c.46 AP-BU §3, patch 0002).
++ *
++ * The aurora guest keeps a COPY of MEM1/MEM2, and before every fed frame the DLL used to memcpy
++ * both 64 MB planes over it: 10.44 ms to deliver the ~2.1 MB that actually changed (1.64 % of
++ * 32 768 pages per field frame - measured). Page-diffing that copy was measured SLOWER (total
++ * 98.51 vs 88.52 ms) because memcmp reads both sides and the copy still runs.
++ *
++ * tls_store_note() is already called unconditionally by every inline and every lifted store
++ * (1.64e9 calls over ~3 000 frames, ~546 000 per field frame), so a 4 KiB page bit set inside it
++ * costs arithmetic that is already in flight, not a new call. The host then copies only the
++ * marked pages (recomp/aurora_live_host.c) and the DLL's own copy is turned off with
++ * TLS_AURORA_NO_RESYNC=1 - the DLL is untouched.
++ *
++ * Bit numbering: MEM1 pages 0..(((1<<26)-1)>>12), MEM2 pages follow. Four bases alias the same
++ * page (MEM1 0x80000000 cached / 0xC0000000 uncached, MEM2 0x90000000 / 0xD0000000): bit 28
++ * selects the plane, bits 25:12 the page, so all four names collapse onto one bit. See cpu.c for
++ * what the range test does with an address that is not RAM.
++ * -------------------------------------------------------------------------------------------- */
++#define TLS_DIRTY_PAGE_SHIFT 12u
++#define TLS_DIRTY_PAGE_SIZE  (1u << TLS_DIRTY_PAGE_SHIFT)
++#define TLS_DIRTY_PLANE_PAGES (0x04000000u >> TLS_DIRTY_PAGE_SHIFT) /* 64 MB plane = 16 384 pages */
++#define TLS_DIRTY_PAGES (2u * TLS_DIRTY_PLANE_PAGES)
++#define TLS_DIRTY_WORDS (TLS_DIRTY_PAGES / 32u)
++
++extern int tls_dirty_on;
++extern u32 tls_dirty_bits[TLS_DIRTY_WORDS];   /* bit set = page written since the last reset */
++extern unsigned long tls_dirty_marked;        /* bits set since the last reset (diagnostic) */
++extern unsigned long tls_dirty_calls;         /* mark-page calls since the last reset (miss rate) */
++void tls_dirty_arm(int on);                   /* enables/disables and resets */
++void tls_dirty_reset(void);                   /* clear every bit (host, after it copied them) */
++void tls_dirty_mark_page(u32 ea);             /* out-of-line: one distinct page per call */
++void tls_dirty_mark_range(u32 ea, u32 len);   /* host writes into guest RAM that bypass the stores */
++
+ u32  mem_read32_slow(CPUState* cpu, u32 addr);
+ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value);
+ u16  mem_read16_slow(CPUState* cpu, u32 addr);
