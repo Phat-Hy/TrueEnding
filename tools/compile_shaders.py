@@ -868,6 +868,36 @@ float4 PSTev(PSInput input) : SV_Target
     if (!TevAlphaTest(outColor.a, tev_alpha_test)) discard;
     return outColor;
 }
+
+/* 5c.46 AP-CD: the GPU present path (TLS_AURORA_GPU_BLIT=1, off by default).
+ *
+ * The CPU blit resamples aurora's 640x448 readback into the 1280x720 back buffer with a
+ * 4-tap float bilinear. This pair does the same geometry on the GPU: one full-screen
+ * triangle generated from SV_VertexID, and a hardware bilinear sample of the readback.
+ * The sample positions are identical ((x + 0.5) * src/dst - 0.5), but the filter is NOT
+ * bit-identical to the CPU one - the weight arithmetic lives in the rasteriser - which is
+ * exactly why AP-CB's scope says a GPU handoff moves every recorded hash.
+ *
+ * uv.y is flipped because the readback rows are top-down and clip-space y is up. */
+struct CopyVSOut {
+    float4 pos : SV_Position;
+    float2 uv  : TEXCOORD0;
+};
+
+CopyVSOut VSFullscreen(uint id : SV_VertexID) {
+    CopyVSOut o;
+    float2 p = float2((id == 1) ? 3.0 : -1.0, (id == 2) ? 3.0 : -1.0);
+    o.pos = float4(p, 0.0, 1.0);
+    o.uv = float2((p.x + 1.0) * 0.5, 1.0 - (p.y + 1.0) * 0.5);
+    return o;
+}
+
+Texture2D copyTex : register(t0);
+SamplerState copySampler : register(s0);
+
+float4 PSCopyBilinear(CopyVSOut i) : SV_Target {
+    return float4(copyTex.Sample(copySampler, i.uv).rgb, 1.0);
+}
 """
 
 vs_bytecode = compile_hlsl(hlsl_source, "VSMain", "vs_4_0")
@@ -875,12 +905,16 @@ ps_opaque_bytecode = compile_hlsl(hlsl_source, "PSOpaque", "ps_4_0")
 ps_alpha_bytecode = compile_hlsl(hlsl_source, "PSAlpha", "ps_4_0")
 ps_alpha_flat_bytecode = compile_hlsl(hlsl_source, "PSAlphaFlat", "ps_4_0")
 ps_tev_bytecode = compile_hlsl(hlsl_source, "PSTev", "ps_5_0")
+vs_full_bytecode = compile_hlsl(hlsl_source, "VSFullscreen", "vs_4_0")
+ps_copy_bytecode = compile_hlsl(hlsl_source, "PSCopyBilinear", "ps_4_0")
 
 print(f"Compiled VS: {len(vs_bytecode)} bytes")
 print(f"Compiled PSOpaque: {len(ps_opaque_bytecode)} bytes")
 print(f"Compiled PSAlpha: {len(ps_alpha_bytecode)} bytes")
 print(f"Compiled PSAlphaFlat: {len(ps_alpha_flat_bytecode)} bytes")
 print(f"Compiled PSTev: {len(ps_tev_bytecode)} bytes")
+print(f"Compiled VSFullscreen: {len(vs_full_bytecode)} bytes")
+print(f"Compiled PSCopyBilinear: {len(ps_copy_bytecode)} bytes")
 
 def to_c_array(name: str, data: bytes) -> str:
     lines = [f"static const uint8_t {name}[{len(data)}] = {{"]
@@ -901,6 +935,11 @@ out_text = f"""// Auto-generated GX 3D shaders with 4D Clip-space Position and H
 {to_c_array('s_gx_ps_alpha_flat_bytecode', ps_alpha_flat_bytecode)}
 
 {to_c_array('s_gx_ps_tev_bytecode', ps_tev_bytecode)}
+
+// 5c.46 AP-CD: the GPU present path (TLS_AURORA_GPU_BLIT=1)
+{to_c_array('s_gx_vs_full_bytecode', vs_full_bytecode)}
+
+{to_c_array('s_gx_ps_copy_bytecode', ps_copy_bytecode)}
 
 // Backward compatibility alias
 #define s_gx_ps_bytecode s_gx_ps_alpha_bytecode

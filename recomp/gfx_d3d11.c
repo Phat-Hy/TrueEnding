@@ -428,6 +428,16 @@ typedef struct {
     ID3D11PixelShader* gx_ps_tev;
     ID3D11Buffer* gx_tev_cb;
     bool tev_enabled;
+    /* 5c.46 AP-CD: the GPU present path (TLS_AURORA_GPU_BLIT=1, off by default). The GPU
+     * half of AP-CB's Stage 1: a full-screen triangle samples aurora's 640x448 readback
+     * with hardware bilinear into the back buffer, replacing the 2.4-7.5 ms CPU resample.
+     * The filter is NOT bit-identical to the CPU one (AP-CB §2), so this path needs a
+     * deliberate re-record before it could ever be the default. */
+    ID3D11VertexShader* aurora_blit_vs;
+    ID3D11PixelShader* aurora_blit_ps;
+    ID3D11Texture2D* aurora_src_tex;
+    ID3D11ShaderResourceView* aurora_src_srv;
+    UINT aurora_src_w, aurora_src_h;
     ID3D11BlendState* blend_state_alpha;
     ID3D11RasterizerState* rs_cull_none;
     /* The SAME rasterizer state plus ScissorEnable=TRUE. D3D11 IGNORES RSSetScissorRects
@@ -656,6 +666,27 @@ bool d3d11_init(HWND hwnd, const GfxConfig* config) {
         fprintf(stderr, "[GFX] Failed to create TEV pixel shader hr=0x%08lX\n", (unsigned long)hr);
         return false;
     }
+
+    /* 5c.46 AP-CD: the GPU present-path shaders. A failure here is NOT fatal - the switch
+     * that uses them is opt-in, and the CPU blit stays the shipped path. */
+    hr = ID3D11Device_CreateVertexShader(s_d3d11.device, s_gx_vs_full_bytecode,
+                                         sizeof(s_gx_vs_full_bytecode), NULL, &s_d3d11.aurora_blit_vs);
+    if (FAILED(hr)) {
+        printf("[GFX] GPU blit: full-screen vertex shader failed (0x%08lX) - TLS_AURORA_GPU_BLIT will fall back\n",
+               (unsigned long)hr);
+        s_d3d11.aurora_blit_vs = NULL;
+    }
+    hr = ID3D11Device_CreatePixelShader(s_d3d11.device, s_gx_ps_copy_bytecode,
+                                        sizeof(s_gx_ps_copy_bytecode), NULL, &s_d3d11.aurora_blit_ps);
+    if (FAILED(hr)) {
+        printf("[GFX] GPU blit: copy pixel shader failed (0x%08lX) - TLS_AURORA_GPU_BLIT will fall back\n",
+               (unsigned long)hr);
+        s_d3d11.aurora_blit_ps = NULL;
+    }
+    s_d3d11.aurora_src_tex = NULL;
+    s_d3d11.aurora_src_srv = NULL;
+    s_d3d11.aurora_src_w = 0;
+    s_d3d11.aurora_src_h = 0;
 
     /* Per-batch TEV state: 4 K registers + 4 previous + 4 colour + 16 combiners + 16
      * konst selectors + 16 orders + 16 texture swap tables + 16 raster swap tables +
@@ -3179,6 +3210,95 @@ static double d3d11_now_ms(void) {
 static double s_t_pub, s_t_layer, s_t_blit, s_t_tail, s_t_total;
 static unsigned long s_t_n;
 
+/* ============================================================================================
+ * 5c.46 AP-CD: THE GPU HALF OF AP-CB's STAGE 1 (opt-in: TLS_AURORA_GPU_BLIT=1).
+ *
+ * The CPU blit below resamples aurora's 640x448 readback into the 1280x720 back buffer with
+ * a 4-tap float bilinear (2.4-7.5 ms of CPU per present, AP-BY). This does the same geometry
+ * on the GPU: upload the readback into a dynamic 640x448 RGBA8 texture, draw one full-screen
+ * triangle that samples it with the linear sampler, into the back buffer.
+ *
+ * The sample POSITIONS are identical to the CPU loop (u = (x + 0.5) * sw/dw), but the filter
+ * is not bit-identical: the weights are computed by the rasteriser. That is the whole reason
+ * AP-CB says a GPU handoff moves every recorded hash - this path exists to MEASURE the new
+ * picture and the saved milliseconds before anyone re-records anything.
+ *
+ * Returns 1 on success, 0 if the path is unavailable (the caller then falls through to the
+ * CPU blit, so a missing shader can never lose a frame).
+ * ============================================================================================ */
+static int aurora_gpu_blit_resample(const uint8_t* src, uint32_t sw, uint32_t sh, UINT dw, UINT dh) {
+    if (!s_d3d11.aurora_blit_vs || !s_d3d11.aurora_blit_ps) return 0;
+    if (dw == 0 || dh == 0) return 0;
+
+    if (!s_d3d11.aurora_src_tex || s_d3d11.aurora_src_w != sw || s_d3d11.aurora_src_h != sh) {
+        if (s_d3d11.aurora_src_srv) {
+            ID3D11ShaderResourceView_Release(s_d3d11.aurora_src_srv);
+            s_d3d11.aurora_src_srv = NULL;
+        }
+        if (s_d3d11.aurora_src_tex) {
+            ID3D11Texture2D_Release(s_d3d11.aurora_src_tex);
+            s_d3d11.aurora_src_tex = NULL;
+        }
+        D3D11_TEXTURE2D_DESC td;
+        memset(&td, 0, sizeof(td));
+        td.Width = sw;
+        td.Height = sh;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DYNAMIC;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        if (FAILED(ID3D11Device_CreateTexture2D(s_d3d11.device, &td, NULL, &s_d3d11.aurora_src_tex))) {
+            s_d3d11.aurora_src_tex = NULL;
+            return 0;
+        }
+        if (FAILED(ID3D11Device_CreateShaderResourceView(s_d3d11.device, (ID3D11Resource*)s_d3d11.aurora_src_tex,
+                                                        NULL, &s_d3d11.aurora_src_srv))) {
+            s_d3d11.aurora_src_srv = NULL;
+            return 0;
+        }
+        s_d3d11.aurora_src_w = sw;
+        s_d3d11.aurora_src_h = sh;
+    }
+
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (FAILED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)s_d3d11.aurora_src_tex, 0,
+                                      D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        return 0;
+    }
+    for (UINT y = 0; y < sh; y++) {
+        memcpy((uint8_t*)mapped.pData + (size_t)y * mapped.RowPitch, src + (size_t)y * sw * 4u,
+               (size_t)sw * 4u);
+    }
+    ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_d3d11.aurora_src_tex, 0);
+
+    D3D11_VIEWPORT vp;
+    vp.TopLeftX = 0.0f;
+    vp.TopLeftY = 0.0f;
+    vp.Width = (float)dw;
+    vp.Height = (float)dh;
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+    ID3D11DeviceContext_OMSetRenderTargets(s_d3d11.context, 1, &s_d3d11.rtv, NULL);
+    ID3D11DeviceContext_RSSetViewports(s_d3d11.context, 1, &vp);
+    ID3D11DeviceContext_RSSetState(s_d3d11.context, s_d3d11.rs_cull_none);
+    ID3D11DeviceContext_OMSetBlendState(s_d3d11.context, NULL, NULL, 0xFFFFFFFFu);
+    ID3D11DeviceContext_IASetInputLayout(s_d3d11.context, NULL);
+    ID3D11DeviceContext_IASetPrimitiveTopology(s_d3d11.context, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_VSSetShader(s_d3d11.context, s_d3d11.aurora_blit_vs, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(s_d3d11.context, s_d3d11.aurora_blit_ps, NULL, 0);
+    ID3D11DeviceContext_PSSetShaderResources(s_d3d11.context, 0, 1, &s_d3d11.aurora_src_srv);
+    ID3D11DeviceContext_PSSetSamplers(s_d3d11.context, 0, 1, &s_d3d11.sampler_linear);
+    ID3D11DeviceContext_Draw(s_d3d11.context, 3, 0);
+    {
+        ID3D11ShaderResourceView* null_srv = NULL;
+        ID3D11DeviceContext_PSSetShaderResources(s_d3d11.context, 0, 1, &null_srv);
+    }
+    return 1;
+}
+
 static int aurora_blit_presented_frame(void) {
     uint32_t sw = 0, sh = 0;
     const uint8_t* src = tls_aurora_published(&sw, &sh);
@@ -3189,6 +3309,23 @@ static int aurora_blit_presented_frame(void) {
         return 0;
     D3D11_TEXTURE2D_DESC desc;
     ID3D11Texture2D_GetDesc(back_buffer, &desc);
+
+    /* 5c.46 AP-CD: opt-in GPU resample. A failure here falls straight through to the CPU
+     * path below, so a missing shader or a failed texture can never lose a frame. */
+    {
+        static int s_gpu_blit = -1;
+        if (s_gpu_blit < 0) s_gpu_blit = getenv("TLS_AURORA_GPU_BLIT") ? 1 : 0;
+        if (s_gpu_blit && aurora_gpu_blit_resample(src, sw, sh, desc.Width, desc.Height)) {
+            ID3D11Texture2D_Release(back_buffer);
+            s_aurora_blits++;
+            if (s_aurora_blits == 1 || (s_aurora_blits % 500) == 0) {
+                printf("[AuroraPublish] GPU-blitted %lu frame(s) into the %ux%u back buffer, %lu failure(s)\n",
+                       s_aurora_blits, desc.Width, desc.Height, s_aurora_blit_fail);
+                fflush(stdout);
+            }
+            return 1;
+        }
+    }
 
     if (!s_aurora_stage || s_aurora_stage_w != desc.Width || s_aurora_stage_h != desc.Height ||
         s_aurora_stage_fmt != desc.Format) {
