@@ -3223,27 +3223,103 @@ static int aurora_blit_presented_frame(void) {
                       desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB);
     const float xr = (float)sw / (float)desc.Width;
     const float yr = (float)sh / (float)desc.Height;
+
+    /* THE RESAMPLE WAS THE BLIT (5c.46 AP-BY). This loop used to recompute `floorf()` and the four
+     * weights for EVERY output pixel - 1 280 x 720 = 921 600 of them per present, ~20 float ops
+     * each - and that, not any GPU wait, is what the 7.6-16 ms attributed to the "blit" was. The
+     * weights are per-column and per-row, so they are computed once here (1 280 + 720 entries) and
+     * the per-pixel expressions are left BIT-IDENTICAL (same order, same float type, same final
+     * `+0.5f`), so the picture - and every recorded gate hash - cannot move. Verified by the gate
+     * before this was believed; the measured drop is in §AP-BY. */
+    enum { kBlitMaxW = 4096, kBlitMaxH = 4096 };
+    static int s_blit_legacy = -1;
+    if (s_blit_legacy < 0) s_blit_legacy = getenv("TLS_BLIT_LEGACY") ? 1 : 0;
+    if (s_blit_legacy) {
+        /* The pre-AP-BY loop, kept ONLY as the A/B control: same expressions, recomputed per
+         * pixel. Bit-identical to the cached one by construction, and proven so by the gate. */
+        for (UINT y = 0; y < desc.Height; y++) {
+            float fy = ((float)y + 0.5f) * yr - 0.5f;
+            int y0 = (int)floorf(fy);
+            float wy = fy - (float)y0;
+            if (y0 < 0) { y0 = 0; wy = 0.0f; }
+            int y1 = y0 + 1;
+            if (y1 > (int)sh - 1) y1 = (int)sh - 1;
+            const uint8_t* r0 = src + (size_t)y0 * sw * 4u;
+            const uint8_t* r1 = src + (size_t)y1 * sw * 4u;
+            uint8_t* out = (uint8_t*)mapped.pData + (size_t)y * mapped.RowPitch;
+            for (UINT x = 0; x < desc.Width; x++) {
+                float fx = ((float)x + 0.5f) * xr - 0.5f;
+                int x0 = (int)floorf(fx);
+                float wx = fx - (float)x0;
+                if (x0 < 0) { x0 = 0; wx = 0.0f; }
+                int x1 = x0 + 1;
+                if (x1 > (int)sw - 1) x1 = (int)sw - 1;
+                const uint8_t* p00 = r0 + (size_t)x0 * 4u;
+                const uint8_t* p10 = r0 + (size_t)x1 * 4u;
+                const uint8_t* p01 = r1 + (size_t)x0 * 4u;
+                const uint8_t* p11 = r1 + (size_t)x1 * 4u;
+                float c[3];
+                for (int k = 0; k < 3; k++) {
+                    float top = (float)p00[k] + ((float)p10[k] - (float)p00[k]) * wx;
+                    float bot = (float)p01[k] + ((float)p11[k] - (float)p01[k]) * wx;
+                    c[k] = top + (bot - top) * wy;
+                }
+                uint8_t* o = out + (size_t)x * 4u;
+                if (bgra) { o[0] = (uint8_t)(c[2] + 0.5f); o[1] = (uint8_t)(c[1] + 0.5f); o[2] = (uint8_t)(c[0] + 0.5f); }
+                else      { o[0] = (uint8_t)(c[0] + 0.5f); o[1] = (uint8_t)(c[1] + 0.5f); o[2] = (uint8_t)(c[2] + 0.5f); }
+                o[3] = 255;
+            }
+        }
+        ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_aurora_stage, 0);
+        ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)back_buffer,
+                                         (ID3D11Resource*)s_aurora_stage);
+        ID3D11Texture2D_Release(back_buffer);
+        s_aurora_blits++;
+        return 1;
+    }
+    if (desc.Width > kBlitMaxW || desc.Height > kBlitMaxH) {
+        ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_aurora_stage, 0);
+        ID3D11Texture2D_Release(back_buffer);
+        return 0;
+    }
+    static int c_x0[kBlitMaxW], c_x1[kBlitMaxW], c_y0[kBlitMaxH], c_y1[kBlitMaxH];
+    static float c_wx[kBlitMaxW], c_wy[kBlitMaxH];
+    static int32_t cached_key = -1;
+    {
+        const int32_t key = (int32_t)(desc.Width | (desc.Height << 11) | (sw << 22));
+        if (cached_key != key && desc.Width <= kBlitMaxW && desc.Height <= kBlitMaxH) {
+            for (UINT x = 0; x < desc.Width; x++) {
+                float fx = ((float)x + 0.5f) * xr - 0.5f;
+                int x0 = (int)floorf(fx);
+                float wx = fx - (float)x0;
+                if (x0 < 0) { x0 = 0; wx = 0.0f; }
+                int x1 = x0 + 1;
+                if (x1 > (int)sw - 1) x1 = (int)sw - 1;
+                c_x0[x] = x0; c_x1[x] = x1; c_wx[x] = wx;
+            }
+            for (UINT y = 0; y < desc.Height; y++) {
+                float fy = ((float)y + 0.5f) * yr - 0.5f;
+                int y0 = (int)floorf(fy);
+                float wy = fy - (float)y0;
+                if (y0 < 0) { y0 = 0; wy = 0.0f; }
+                int y1 = y0 + 1;
+                if (y1 > (int)sh - 1) y1 = (int)sh - 1;
+                c_y0[y] = y0; c_y1[y] = y1; c_wy[y] = wy;
+            }
+            cached_key = key;
+        }
+    }
     for (UINT y = 0; y < desc.Height; y++) {
-        float fy = ((float)y + 0.5f) * yr - 0.5f;
-        int y0 = (int)floorf(fy);
-        float wy = fy - (float)y0;
-        if (y0 < 0) { y0 = 0; wy = 0.0f; }
-        int y1 = y0 + 1;
-        if (y1 > (int)sh - 1) y1 = (int)sh - 1;
-        const uint8_t* r0 = src + (size_t)y0 * sw * 4u;
-        const uint8_t* r1 = src + (size_t)y1 * sw * 4u;
+        const float wy = c_wy[y];
+        const uint8_t* r0 = src + (size_t)c_y0[y] * sw * 4u;
+        const uint8_t* r1 = src + (size_t)c_y1[y] * sw * 4u;
         uint8_t* out = (uint8_t*)mapped.pData + (size_t)y * mapped.RowPitch;
         for (UINT x = 0; x < desc.Width; x++) {
-            float fx = ((float)x + 0.5f) * xr - 0.5f;
-            int x0 = (int)floorf(fx);
-            float wx = fx - (float)x0;
-            if (x0 < 0) { x0 = 0; wx = 0.0f; }
-            int x1 = x0 + 1;
-            if (x1 > (int)sw - 1) x1 = (int)sw - 1;
-            const uint8_t* p00 = r0 + (size_t)x0 * 4u;
-            const uint8_t* p10 = r0 + (size_t)x1 * 4u;
-            const uint8_t* p01 = r1 + (size_t)x0 * 4u;
-            const uint8_t* p11 = r1 + (size_t)x1 * 4u;
+            const float wx = c_wx[x];
+            const uint8_t* p00 = r0 + (size_t)c_x0[x] * 4u;
+            const uint8_t* p10 = r0 + (size_t)c_x1[x] * 4u;
+            const uint8_t* p01 = r1 + (size_t)c_x0[x] * 4u;
+            const uint8_t* p11 = r1 + (size_t)c_x1[x] * 4u;
             float c[3];
             for (int k = 0; k < 3; k++) {
                 float top = (float)p00[k] + ((float)p10[k] - (float)p00[k]) * wx;
