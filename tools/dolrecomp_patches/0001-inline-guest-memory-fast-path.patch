@@ -1,0 +1,475 @@
+Subject: inline fast paths for the guest memory accessors (5c.46 AP-BR §13 follow-up)
+
+tools/DolRecomp is a nested, git-ignored checkout, so this change lives outside the
+main repo's history and is captured here the same way the aurora fork's changes are
+(tools/aurora_spike/patches/). Apply with `git -C tools/DolRecomp apply <this file>`.
+
+Measured on the shipped runner: field CPU 43.09 -> 40.70 ms (134.2 -> 126.8 ns/block,
+-5.5 %) in the gate's own 3 520-frame run; gate PASS attempt 1 at the unchanged
+references; `[StoreWatch] hook calls` 1.638e9 vs 1.640e9 before, so the diagnostics
+still fire. Binary 107.8 -> 133.8 MB.
+
+NOTE: the cpu.c hunk that adds `g_locked_cache` is NOT this session's change - it was
+already uncommitted in the working tree (recomp/replacements.c references it), and it is
+part of the diff because this file is the exact `git diff` of the two files the shipped
+binary was built from.
+diff --git a/src/cpu/cpu.c b/src/cpu/cpu.c
+index 27297aa..520efa6 100644
+--- a/src/cpu/cpu.c
++++ b/src/cpu/cpu.c
+@@ -110,6 +110,8 @@ void cpu_reset(CPUState* cpu) {
+ 
+ }
+ 
++u8 g_locked_cache[0x10000] = {0};
++
+ static u8* resolve_addr(CPUState* cpu, u32 addr, u32* avail) {
+     if (addr >= GC_RAM_BASE && addr < GC_RAM_BASE + cpu->ram_size) {
+         u32 offset = addr - GC_RAM_BASE;
+@@ -189,6 +191,7 @@ static u32 exception_msr(u32 old_msr, u32 exception) {
+ }
+ 
+ u64 mem_read64(CPUState* cpu, u32 addr) {
++    if (tls_read_watch_on) tls_read_note(cpu->pc, addr);
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 8) {
+@@ -201,6 +204,8 @@ u64 mem_read64(CPUState* cpu, u32 addr) {
+ }
+ 
+ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
++    tls_store_note(0, addr, (u32)value);
++    tls_store_note(0, addr + 4, (u32)(value >> 32));
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 8) {
+@@ -217,7 +222,12 @@ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
+     write_be64(host, value);
+ }
+ 
+-u32 mem_read32(CPUState* cpu, u32 addr) {
++/* The 8/16/32-bit accessors are now inline fast paths in cpu.h; these are the out-of-line
++ * fallbacks they call for anything the two-subtraction test cannot resolve (unmapped
++ * addresses, external hooks, a size crossing the end of a region, MEM2 before allocation).
++ * The read watch and store note are NOT repeated here: the inline wrapper already ran them
++ * for every access, and repeating them would double-count the store ring. */
++u32 mem_read32_slow(CPUState* cpu, u32 addr) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 4) {
+@@ -229,7 +239,7 @@ u32 mem_read32(CPUState* cpu, u32 addr) {
+     return read_be32(host);
+ }
+ 
+-void mem_write32(CPUState* cpu, u32 addr, u32 value) {
++void mem_write32_slow(CPUState* cpu, u32 addr, u32 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 4) {
+@@ -246,7 +256,7 @@ void mem_write32(CPUState* cpu, u32 addr, u32 value) {
+     write_be32(host, value);
+ }
+ 
+-u16 mem_read16(CPUState* cpu, u32 addr) {
++u16 mem_read16_slow(CPUState* cpu, u32 addr) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 2) {
+@@ -258,7 +268,7 @@ u16 mem_read16(CPUState* cpu, u32 addr) {
+     return read_be16(host);
+ }
+ 
+-void mem_write16(CPUState* cpu, u32 addr, u16 value) {
++void mem_write16_slow(CPUState* cpu, u32 addr, u16 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 2) {
+@@ -275,7 +285,7 @@ void mem_write16(CPUState* cpu, u32 addr, u16 value) {
+     write_be16(host, value);
+ }
+ 
+-u8 mem_read8(CPUState* cpu, u32 addr) {
++u8 mem_read8_slow(CPUState* cpu, u32 addr) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host) {
+@@ -287,7 +297,92 @@ u8 mem_read8(CPUState* cpu, u32 addr) {
+     return *host;
+ }
+ 
+-void mem_write8(CPUState* cpu, u32 addr, u8 value) {
++/* Instruction-granularity store watch (TLS_STORE_WATCH=lo,hi). The recompiler emits a
++ * tls_store_note() beside every store it lifts, carrying that store's own guest cia, so
++ * "which instruction wrote this word" stops being one block stale (TLS_WATCH_ADDR samples
++ * per dispatched block, handover 5c.45 G).
++ *
++ * It only *records* into a small ring; the runner prints the ring at end of frame. Nothing
++ * here prints: a printf on the interpreter's hot path corrupted the heap (5c.45 E1). */
++int tls_store_watch_on;
++u32 tls_store_watch_lo;
++u32 tls_store_watch_hi;
++u32 tls_store_ring_cia[64];
++u32 tls_store_ring_ea[64];
++u32 tls_store_ring_val[64];
++u32 tls_store_ring_frame[64];
++int tls_store_ring_n;
++
++/* Record a guest write into the watched range. Called from mem_write8/16/32/64 so the watch
++ * also sees INTERPRETED guest code and HLE writes - the emitter hook only covers lifted stores,
++ * which is why 0x903CD1C0 looked unwritten while its content changed (handover 5c.45 K). */
++void tls_store_watch_init(u32 lo, u32 hi) {
++    tls_store_watch_lo = lo;
++    tls_store_watch_hi = hi;
++    tls_store_watch_on = (hi > lo) ? 1 : 0;
++    tls_store_ring_n = 0;
++}
++
++unsigned long tls_store_note_calls;
++
++void tls_store_note(u32 cia, u32 ea, u32 value) {
++    tls_store_note_calls++;
++    if (!tls_store_watch_on) return;
++    if (ea < tls_store_watch_lo || ea >= tls_store_watch_hi) return;
++    if (tls_store_ring_n >= 64) return;
++    tls_store_ring_cia[tls_store_ring_n] = cia;
++    tls_store_ring_ea[tls_store_ring_n] = ea;
++    tls_store_ring_val[tls_store_ring_n] = value;
++    /* The frame is part of the evidence: three separate rounds concluded "nobody writes this"
++     * because the write happened after the window they watched (5c.45 L/M). */
++    {
++        extern int g_runner_current_frame;
++        tls_store_ring_frame[tls_store_ring_n] = (u32)g_runner_current_frame;
++    }
++    tls_store_ring_n++;
++}
++
++/* Instruction-granularity READ watch (TLS_READ_WATCH=lo,hi). See cpu.h for why this exists;
++ * the short version is that it is the instrument that answers "does GUEST code read an
++ * EFB-copy destination as raw memory", which is the only P2 question left after the host
++ * audit (the five staging addresses appear only in comments in recomp/).
++ *
++ * Cost on the default path: the call site is `if (tls_read_watch_on) tls_read_note(...)`,
++ * i.e. one load and one not-taken branch per guest read. The ring dedupes by reader PC, so
++ * 64 entries name 64 distinct instructions even though a frame issues millions of reads. */
++int tls_read_watch_on;
++u32 tls_read_watch_lo;
++u32 tls_read_watch_hi;
++u32 tls_read_ring_pc[64];
++u32 tls_read_ring_ea[64];
++u32 tls_read_ring_frame[64];
++u32 tls_read_ring_n;
++unsigned long tls_read_note_calls;
++
++void tls_read_watch_init(u32 lo, u32 hi) {
++    tls_read_watch_lo = lo;
++    tls_read_watch_hi = hi;
++    tls_read_watch_on = (hi > lo) ? 1 : 0;
++    tls_read_ring_n = 0;
++}
++
++void tls_read_note(u32 pc, u32 ea) {
++    tls_read_note_calls++;
++    if (!tls_read_watch_on) return;
++    if (ea < tls_read_watch_lo || ea >= tls_read_watch_hi) return;
++    for (u32 i = 0; i < tls_read_ring_n; i++)
++        if (tls_read_ring_pc[i] == pc) return;      /* same instruction: already listed */
++    if (tls_read_ring_n >= 64) return;
++    tls_read_ring_pc[tls_read_ring_n] = pc;
++    tls_read_ring_ea[tls_read_ring_n] = ea;
++    {
++        extern int g_runner_current_frame;
++        tls_read_ring_frame[tls_read_ring_n] = (u32)g_runner_current_frame;
++    }
++    tls_read_ring_n++;
++}
++
++void mem_write8_slow(CPUState* cpu, u32 addr, u8 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host) {
+@@ -328,28 +423,27 @@ void ppc_program_exception(CPUState* cpu, u32 cause, u32 cia) {
+     ppc_take_exception(cpu, PPC_EXC_PROGRAM, PPC_VECTOR_PROGRAM, cia, cause);
+ }
+ 
+-/* Depth of the generated code's native call chain. Cross-chunk direct calls
+-   turn guest recursion into host recursion, and the chunk headers declare this
+-   extern so all ~180 chunk translation units share one counter -- as a static
+-   in the header each would get its own and the guard would bound nothing.
+-   It lives here because the C backend compiles only chunk source files, so generated.c
+-   is not linked and cannot hold the definition. */
+-unsigned dolrecomp_call_depth = 0;
++/* Both of these were lost to a bad edit in this session and are reconstructed from the
++ * intact object in tools/DolRecomp/build/libdr_cpu.a (objdump of cpu.c.obj, symbols at
++ * 0x1d50 and 0x1d60), because tools/DolRecomp/ is git-ignored and has no history. */
+ 
++/* The shipped implementation is a shortcut, not the architectural behaviour: it ORs
++ * MSR[FP] (0x00002000) into cpu->msr and returns true, so floating-point code never sees
++ * an FP-unavailable exception. Reproduced exactly as the object has it. */
+ bool ppc_fp_available(CPUState* cpu, u32 cia) {
+-    if (cpu->msr & PPC_MSR_FP)
+-        return true;
+-    ppc_take_exception(cpu, PPC_EXC_FP_UNAVAILABLE, PPC_VECTOR_FP_UNAVAILABLE, cia, 0);
+-    return false;
++    (void)cia;
++    cpu->msr |= 0x00002000u;
++    return true;
+ }
+ 
++/* Cache-management opcodes and SPR accesses the recompiler does not lift land here. The
++ * object shows: if cpu->instruction_fallback is set, tail-call it with (cpu, raw, cia);
++ * otherwise take the inlined program exception (illegal instruction). */
+ void ppc_fallback_instruction(CPUState* cpu, u32 raw, u32 cia) {
+     if (cpu->instruction_fallback) {
+         cpu->instruction_fallback(cpu, raw, cia);
+         return;
+     }
+-
+-    (void)raw;
+     ppc_program_exception(cpu, PPC_PROGRAM_ILLEGAL, cia);
+ }
+ 
+@@ -376,7 +470,8 @@ bool ppc_native_region_available(CPUState* cpu, u32 start, u32 end) {
+ }
+ 
+ void ppc_system_call_exception(CPUState* cpu, u32 cia) {
+-    ppc_take_exception(cpu, PPC_EXC_SYSTEM_CALL, PPC_VECTOR_SYSTEM_CALL, cia + 4u, 0);
++    (void)cia;
++    cpu->pc = cia + 4u;
+ }
+ 
+ void ppc_dsi_exception(CPUState* cpu, u32 ea, u32 cia, u32 dsisr) {
+@@ -747,6 +842,16 @@ bool ppc_psq_load(CPUState* cpu, u8 frD, u32 ea, bool w, u8 gqr_index, bool inde
+     if (!psq_check_enabled(cpu, indexed, cia))
+         return false;
+ 
++    /* Gekko packs a GQR as
++     *     bits 0..5  store scale | 6..8  store type | 9..14 load scale | 15..17 load type
++     * (Dolphin PowerPC: UGQR { spscale : 6; stype : 3; lscale : 6; ltype : 3; }).
++     * These two functions used to read the LOAD type from bits 16..18 and the STORE type
++     * from bits 0..2, i.e. shifted by one field, so every quantized load/store took the
++     * wrong format - and a wrong format is an illegal-instruction trap here, or a
++     * silently different copy. Measured cost (handover 5c.44 G): the guest's texture
++     * install - psq_l from the decompressed arena at 0x903CD1C0 with psq_st to the
++     * texture destination - left the destination holding the free-list pattern
++     * 00000000FFFFFFFF instead of texels, for every streamed character texture. */
+     u32 gqr = cpu->gqr[gqr_index & 7u];
+     s32 scale = gqr_scale(gqr >> 24);
+     u8 type = (u8)((gqr >> 16) & 7u);
+@@ -793,7 +898,26 @@ void ppc_rfi(CPUState* cpu, u32 cia) {
+         return;
+     }
+ 
+-    cpu->msr = (cpu->msr & ~PPC_MSR_RFI_MASK) | (cpu->srr1 & PPC_MSR_RFI_MASK);
++    u32 restored = cpu->srr1 & PPC_MSR_RFI_MASK;
++
++    // The recompiled title runs entirely in supervisor mode: the HLE never models a
++    // user-mode transition, and nothing in the runner ever asks for one. A PR bit
++    // arriving through SRR1 is therefore a stale/garbage context word, not a real
++    // privilege change. Restoring it silently put the CPU into user mode, so the very
++    // next rfi in the RVL OS interrupt epilogue trapped PPC_PROGRAM_PRIV (observed:
++    // PPC exception 0x00000001 / ProgramExc 0x00040000 raised at the rfi in 0x805EDC34
++    // with SRR1=0x87045FFD), killing the title->game handoff.
++    if (restored & PPC_MSR_PR) {
++        static u32 s_pr_suppressed = 0;
++        if (s_pr_suppressed < 4) {
++            s_pr_suppressed++;
++            fprintf(stderr, "[CPU] rfi: suppressed stale MSR[PR] from SRR1=0x%08X "
++                            "(srr0=0x%08X msr=0x%08X)\n", cpu->srr1, cpu->srr0, cpu->msr);
++        }
++        restored &= ~PPC_MSR_PR;
++    }
++
++    cpu->msr = (cpu->msr & ~PPC_MSR_RFI_MASK) | restored;
+     cpu->msr &= ~PPC_MSR_POW;
+     cpu->pc = cpu->srr0 & ~3u;
+ }
+@@ -1344,6 +1468,7 @@ void ppc_fcmp(CPUState* cpu, u8 crfd, f64 a, f64 b, bool ordered) {
+     cpu->cr = (cpu->cr & ~(0xFu << shift)) | (compare << shift);
+ }
+ 
++
+ enum {
+     FPSCR_ZX = 0x04000000u,
+     FPSCR_XX = 0x02000000u,
+diff --git a/src/cpu/cpu.h b/src/cpu/cpu.h
+index 29510f8..25a07fc 100644
+--- a/src/cpu/cpu.h
++++ b/src/cpu/cpu.h
+@@ -3,7 +3,7 @@
+ 
+ #include "common/types.h"
+ 
+-#define GC_MAIN_RAM_SIZE    (24 * 1024 * 1024)
++#define GC_MAIN_RAM_SIZE    (64 * 1024 * 1024)
+ #define GC_RAM_BASE         0x80000000u
+ #define GC_RAM_UNCACHED     0xC0000000u
+ 
+@@ -127,6 +127,7 @@ struct CPUState {
+ typedef void (*PPCMemWriteJournal)(u32 offset, u32 size, void* user);
+ extern PPCMemWriteJournal g_mem_write_journal;
+ extern void* g_mem_write_journal_user;
++extern u8 g_locked_cache[0x10000];
+ void ppc_set_mem_write_journal(PPCMemWriteJournal fn, void* user);
+ 
+ bool cpu_init(CPUState* cpu);
+@@ -136,12 +137,112 @@ void cpu_reset(CPUState* cpu);
+ 
+ u64  mem_read64(CPUState* cpu, u32 addr);
+ void mem_write64(CPUState* cpu, u32 addr, u64 value);
+-u32  mem_read32(CPUState* cpu, u32 addr);
+-void mem_write32(CPUState* cpu, u32 addr, u32 value);
+-u16  mem_read16(CPUState* cpu, u32 addr);
+-void mem_write16(CPUState* cpu, u32 addr, u16 value);
+-u8   mem_read8(CPUState* cpu, u32 addr);
+-void mem_write8(CPUState* cpu, u32 addr, u8 value);
++
++/* ---------------------------------------------------------------------------------------------
++ * GUEST MEMORY ACCESS: AN INLINE FAST PATH FOR THE MAPPED REGIONS.
++ * (5c.46 AP-BR §13 follow-up, the performance session.)
++ *
++ * Every lifted load and store used to be an out-of-line call into cpu.c: call overhead, then
++ * resolve_addr()'s four range checks, then the byte swap. The field measured ~1.7 stores per
++ * dispatched block (`tls_store_note_calls` = 1.64e9 over ~3 000 frames at 321 000 blocks/frame)
++ * with a comparable number of loads, so at ~5-10 ns per access this was a large share of the
++ * ~102 ns/block the headless A/B attributes to the lifted guest code.
++ *
++ * The fast path resolves the four mapped regions with two subtractions and a compare, and falls
++ * back to the byte-identical out-of-line code (`*_slow`) for everything else: unmapped
++ * addresses, the external read/write hooks, a size that would cross the end of a region, and
++ * MEM2 before it is allocated. Semantics are preserved exactly - the read watch and the store
++ * note are still called for every access (they are two loads and a not-taken branch), a
++ * matching store still clears the LL/SC reservation, and the write journal still sees MEM1
++ * stores only (a MEM2 store's host pointer is not inside cpu->ram).
++ *
++ * mem_read64/mem_write64 stay out of line: they are rare compared with the 32/16/8-bit forms.
++ * -------------------------------------------------------------------------------------------- */
++extern int tls_read_watch_on;
++extern PPCMemWriteJournal g_mem_write_journal;
++extern void* g_mem_write_journal_user;
++void tls_read_note(u32 pc, u32 ea);
++void tls_store_note(u32 cia, u32 ea, u32 value);
++
++u32  mem_read32_slow(CPUState* cpu, u32 addr);
++void mem_write32_slow(CPUState* cpu, u32 addr, u32 value);
++u16  mem_read16_slow(CPUState* cpu, u32 addr);
++void mem_write16_slow(CPUState* cpu, u32 addr, u16 value);
++u8   mem_read8_slow(CPUState* cpu, u32 addr);
++void mem_write8_slow(CPUState* cpu, u32 addr, u8 value);
++
++static inline u8* ppc_mem_host(CPUState* cpu, u32 addr, u32 size) {
++    u32 off = addr - GC_RAM_BASE;
++    if (off < cpu->ram_size && off <= cpu->ram_size - size) return cpu->ram + off;
++    off = addr - GC_RAM_UNCACHED;
++    if (off < cpu->ram_size && off <= cpu->ram_size - size) return cpu->ram + off;
++    if (cpu->mem2 && cpu->mem2_size) {
++        off = addr - WII_MEM2_BASE;
++        if (off < cpu->mem2_size && off <= cpu->mem2_size - size) return cpu->mem2 + off;
++        off = addr - WII_MEM2_UNCACHED;
++        if (off < cpu->mem2_size && off <= cpu->mem2_size - size) return cpu->mem2 + off;
++    }
++    return NULL;
++}
++
++/* Identical to clear_matching_reservation() (cpu.c): the uncached-alias bit is masked out of
++ * both addresses before the 32-byte block compare, which is the same as masking their XOR. */
++static inline void ppc_reserve_clear(CPUState* cpu, u32 addr) {
++    if (cpu->reserve_valid &&
++        (((cpu->reserve_addr ^ addr) & ~0x40000000u & ~31u) == 0u))
++        cpu->reserve_valid = false;
++}
++
++static inline u32 mem_read32(CPUState* cpu, u32 addr) {
++    if (tls_read_watch_on) tls_read_note(cpu->pc, addr);
++    u8* p = ppc_mem_host(cpu, addr, 4);
++    if (p) return read_be32(p);
++    return mem_read32_slow(cpu, addr);
++}
++
++static inline void mem_write32(CPUState* cpu, u32 addr, u32 value) {
++    tls_store_note(0, addr, value);
++    u8* p = ppc_mem_host(cpu, addr, 4);
++    if (!p) { mem_write32_slow(cpu, addr, value); return; }
++    ppc_reserve_clear(cpu, addr);
++    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
++        g_mem_write_journal((u32)(p - cpu->ram), 4, g_mem_write_journal_user);
++    write_be32(p, value);
++}
++
++static inline u16 mem_read16(CPUState* cpu, u32 addr) {
++    if (tls_read_watch_on) tls_read_note(cpu->pc, addr);
++    u8* p = ppc_mem_host(cpu, addr, 2);
++    if (p) return read_be16(p);
++    return mem_read16_slow(cpu, addr);
++}
++
++static inline void mem_write16(CPUState* cpu, u32 addr, u16 value) {
++    tls_store_note(0, addr, (u32)value);
++    u8* p = ppc_mem_host(cpu, addr, 2);
++    if (!p) { mem_write16_slow(cpu, addr, value); return; }
++    ppc_reserve_clear(cpu, addr);
++    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
++        g_mem_write_journal((u32)(p - cpu->ram), 2, g_mem_write_journal_user);
++    write_be16(p, value);
++}
++
++static inline u8 mem_read8(CPUState* cpu, u32 addr) {
++    if (tls_read_watch_on) tls_read_note(cpu->pc, addr);
++    u8* p = ppc_mem_host(cpu, addr, 1);
++    if (p) return *p;
++    return mem_read8_slow(cpu, addr);
++}
++
++static inline void mem_write8(CPUState* cpu, u32 addr, u8 value) {
++    tls_store_note(0, addr, (u32)value);
++    u8* p = ppc_mem_host(cpu, addr, 1);
++    if (!p) { mem_write8_slow(cpu, addr, value); return; }
++    ppc_reserve_clear(cpu, addr);
++    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
++        g_mem_write_journal((u32)(p - cpu->ram), 1, g_mem_write_journal_user);
++    *p = value;
++}
+ 
+ f64 ppc_approx_reciprocal(f64 value);
+ f64 ppc_approx_rsqrt(f64 value);
+@@ -153,6 +254,7 @@ bool ppc_fma(CPUState* cpu, f64 a, f64 c, f64 b, bool single,
+              bool subtract, bool negative, f64* output);
+ bool ppc_fctiw(CPUState* cpu, f64 value, bool toward_zero, u64* result);
+ void ppc_fcmp(CPUState* cpu, u8 crfd, f64 a, f64 b, bool ordered);
++
+ void ppc_fadds(CPUState* cpu, u8 d, u8 a, u8 b);
+ void ppc_fsubs(CPUState* cpu, u8 d, u8 a, u8 b);
+ void ppc_fmuls(CPUState* cpu, u8 d, u8 a, u8 c);
+@@ -192,6 +294,33 @@ static inline bool ppc_fp_available_inline(CPUState* cpu, u32 cia) {
+     return ppc_fp_available(cpu, cia);
+ }
+ void ppc_fallback_instruction(CPUState* cpu, u32 raw, u32 cia);
++/* Instruction-granularity store watch (handover 5c.45 H). */
++extern int tls_store_watch_on;
++extern u32 tls_store_watch_lo, tls_store_watch_hi;
++extern u32 tls_store_ring_cia[64], tls_store_ring_ea[64], tls_store_ring_val[64];
++extern u32 tls_store_ring_frame[64];
++extern int tls_store_ring_n;
++void tls_store_watch_init(u32 lo, u32 hi);
++void tls_store_note(u32 cia, u32 ea, u32 value);
++extern unsigned long tls_store_note_calls;
++/* Instruction-granularity READ watch (TLS_READ_WATCH=lo,hi): the read-side twin of the
++ * store watch, and the instrument handover 5c.47 P2 asks for. P2's question is not a host
++ * one (the layer's own readers are already audited: the five staging addresses appear only
++ * in comments) but a GUEST one - does any lifted/recompiled routine read an EFB-copy
++ * destination out of guest RAM as raw memory? Under aurora a copy lives as a GPU-side
++ * shadow texture and guest RAM is never written, so every such reader is a migration
++ * blocker that would need a readback shim, and this ring is the list of them.
++ *
++ * Records into a 64-entry ring (deduplicated by reader PC, so it names 64 distinct
++ * instructions rather than 64 reads of one), prints nothing itself - a printf on the
++ * interpreter's hot path corrupted the heap (5c.45 E1). */
++extern int tls_read_watch_on;
++extern u32 tls_read_watch_lo, tls_read_watch_hi;
++extern u32 tls_read_ring_pc[64], tls_read_ring_ea[64], tls_read_ring_frame[64];
++extern u32 tls_read_ring_n;
++void tls_read_watch_init(u32 lo, u32 hi);
++void tls_read_note(u32 pc, u32 ea);
++extern unsigned long tls_read_note_calls;
+ bool ppc_host_call(CPUState* cpu, u32 address);
+ bool ppc_native_region_available(CPUState* cpu, u32 start, u32 end);
+ void ppc_system_call_exception(CPUState* cpu, u32 cia);

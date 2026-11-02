@@ -1,0 +1,7 @@
+# Patches must be checked out byte-identically.
+# `core.autocrlf=true` is set on this checkout, so without this rule a `.patch` file lands in the
+# working tree with CRLF context lines - and `git -C tools/DolRecomp apply` (the convention this
+# repo uses for nested checkouts, see tools/aurora_spike/patches/) then rejects it with "patch
+# does not apply" even though the diff is correct. Measured: the 0001 guest-memory patch failed
+# to reverse-apply as CRLF and applied cleanly as LF.
+*.patch -text

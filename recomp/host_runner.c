@@ -539,6 +539,13 @@ static void host_pc_hist_report(int frame, u32 frame_blocks) {
     fflush(stdout);
 }
 
+/* 5c.46 AP-BR §13 experiment 3 (performance session): the dispatch cost experiment lives in
+ * recomp/replacements.c (`tls_repl_gate`), because a cache of pc -> recompiled function was
+ * measured to be UNSOUND: several replacement handlers return 0 *conditionally* and are then
+ * needed on a later dispatch of the same address, so "this address had no handler once" is not
+ * the same as "this address has no handler". The exact-address gate there is sound by
+ * construction because it is built from the switch's own labels. This wrapper only exists so
+ * the loop body reads the same in every variant. */
 static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
     u32 blocks = 0;
     s_slice_sample_count = 0;
@@ -552,8 +559,15 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
         if (!dolrecomp_call(ctx, ctx->pc)) return 0;
         if (ctx->exception) return 0;
         blocks++;
+        /* 5c.46 AP-BR §13 experiment 2 (performance session). Both hooks are inert unless
+         * an env-gated watch is armed, but they are still two calls - and the first reads
+         * __OSCurrentThread through mem_read32 - on EVERY block, i.e. ~321 000 times per
+         * field frame. Building with -DTLS_PERF_NOWATCH compiles them out so the run
+         * measures dispatch alone; the default build is unchanged. */
+#ifndef TLS_PERF_NOWATCH
         host_watch_os_current_thread(ctx, pc_before);
         host_watch_addrs(ctx, pc_before);
+#endif
 
         if ((blocks & 1023u) == 0u && s_slice_sample_count < 64) {
             s_slice_samples[s_slice_sample_count++] = ctx->pc;
@@ -1465,10 +1479,13 @@ int main(int argc, char** argv) {
         gx_pipeline_begin_frame();
 #ifdef _WIN32
         LARGE_INTEGER qpc_freq, t_start, t_end;
-        if (enable_window) {
-            QueryPerformanceFrequency(&qpc_freq);
-            QueryPerformanceCounter(&t_start);
-        }
+        /* Unconditional since the 5c.46 AP-BR §13 performance session: the headless path
+         * used to skip the clock, so a `--headless` A/B could report block counts but no
+         * milliseconds at all (and frame 0's line printed uninitialised garbage). The two
+         * calls are nanoseconds and the windowed path took them before, so nothing that
+         * was measured changes - headless simply becomes measurable too. */
+        QueryPerformanceFrequency(&qpc_freq);
+        QueryPerformanceCounter(&t_start);
 #endif
         /* TLS_FORCE_FIELD_STATE=<state>[:<fromframe>]: write <state> into the Chapter-1 field
          * task's state word (+0x5538) every frame from <fromframe>. DIAGNOSTIC ONLY - it

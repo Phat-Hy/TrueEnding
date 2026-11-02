@@ -78,6 +78,8 @@ Desktop.ini
 /*.log
 /logs/
 interactive_debug.log
+# Per-session measurement evidence (gate .a1 logs, perf runs, screenshots - ~900 MB, regenerable)
+/logs_ap/
 
 # Runtime save data (game writes this)
 /SaveData/

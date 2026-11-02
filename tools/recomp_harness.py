@@ -163,6 +163,17 @@ def build_runner(jobs: int = 12):
         print(f"Error: no chunks found in {chunks_dir}")
         return False
 
+    # 0. Regenerate the replacement-dispatch gate table (5c.46 AP-BR §13). replacements.c gates
+    # its 355-case switch on an exact address set generated from that switch's own labels; adding
+    # a case without regenerating the table would silently skip the new handler, so the build
+    # regenerates it every time rather than trusting a hand-edited file.
+    gate_gen = ROOT_DIR / "tools" / "gen_repl_gate.py"
+    if gate_gen.exists():
+        res = subprocess.run([sys.executable, str(gate_gen)])
+        if res.returncode != 0:
+            print("Failed to regenerate recomp/tls_repl_gate_table.inc")
+            return False
+
     # 1. Compile core support objects
     support_files = [
         (ROOT_DIR / "tools" / "DolRecomp" / "src" / "cpu" / "cpu.c", RECOMP_DIR / "cpu.o"),
@@ -219,6 +230,15 @@ def build_runner(jobs: int = 12):
         needs = not obj.exists() or obj.stat().st_mtime < src.stat().st_mtime
         if not needs and recomp_header_mtime > obj.stat().st_mtime:
             needs = True
+        # The support objects include cpu/cpu.h and the rest of tools/DolRecomp/src through
+        # generated.h, so a framework header change invalidates them too. Until this check
+        # existed, changing cpu.h rebuilt all 459 chunks and left replacements.o (and the
+        # other support objects) compiled against the OLD header: the link then failed with
+        # undefined references to symbols the inline header had removed, or - worse -
+        # succeeded with two different struct layouts. The same class as the shader .inl
+        # below, and cheap to fix: 13 objects.
+        if not needs and framework_header_mtime > obj.stat().st_mtime:
+            needs = True
         # gfx_d3d11.c #includes build/recomp/gx_shaders_d3d11.inl, which
         # tools/compile_shaders.py regenerates. That file lives under build/, so
         # newest_mtime() never sees it and editing a shader used to leave the OLD
@@ -235,6 +255,8 @@ def build_runner(jobs: int = 12):
                 print(f"Compiling {src.name} -> {obj.name}... (header {recomp_header.relative_to(ROOT_DIR)})")
             else:
                 print(f"Compiling {src.name} -> {obj.name}...")
+            # Support objects stay at -O2: they are small, compiled once, and the -O1/-O2
+            # experiment below is about the 459 lifted chunks only (see the note there).
             cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O2"]
             res = subprocess.run(cmd)
             if res.returncode != 0:

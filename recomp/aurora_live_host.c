@@ -173,6 +173,54 @@ void tls_aurora_tap_byte(uint8_t byte, int idle) {
 #endif
 }
 
+/* Bulk twin of tls_aurora_tap_byte (5c.46 AP-BR §13 follow-up, the performance session).
+ *
+ * WHY IT EXISTS. The tap used to be fed one byte at a time because `gx_pipeline_feed_bytes`
+ * forced its byte-wise slow path whenever the tap was armed - which cost ~10 ms of CPU per
+ * field frame (~1.9 M bytes at ~5 ns each) purely so the tap could see every byte. The tap
+ * itself does almost nothing: it appends to a buffer and drops display-list call headers.
+ * So the FAST parser (the default path the layer already uses) now taps each command it
+ * consumes in one call, and the byte-wise slow path is reserved for the GX capture, which
+ * genuinely needs per-byte parser state.
+ *
+ * EQUIVALENCE, stated precisely, because one wrong byte changes aurora's picture: calling
+ * this with `idle_first=1` for a run that begins at a command boundary produces the same
+ * buffer as calling tls_aurora_tap_byte() for each byte with idle = 1 for the first byte and
+ * 0 for the rest - which is what the slow path did, since the parser is only IDLE before a
+ * command's first byte. The two special cases are the only ones:
+ *   - a leading 0x40 at idle drops nine bytes (the call header) and leaves s_skip for a run
+ *     shorter than nine, so a header split across two feeds still drops correctly;
+ *   - every other byte, 0x40 included, is appended verbatim (a mid-command 0x40 is vertex
+ *     data, and the slow path appended it too).
+ * NOP runs (0x00) are tapped as a group with idle_first=1: each byte would see idle=1 in the
+ * slow path, but the flag only matters for a 0x40 byte and a NOP is not one. */
+void tls_aurora_tap_bytes(const uint8_t* data, uint32_t size, int idle_first) {
+#ifdef _WIN32
+    if (!tls_aurora_live_on || !data || size == 0) return;
+    uint32_t i = 0;
+    if (s_skip) {
+        uint32_t drop = ((uint32_t)s_skip < size) ? (uint32_t)s_skip : size;
+        s_skip -= (int)drop;
+        i = drop;
+        if (i >= size) return;
+    }
+    if (idle_first && data[i] == 0x40) {
+        uint32_t drop = (size - i < 9u) ? (size - i) : 9u;
+        if (drop < 9u) s_skip = (int)(9u - drop);
+        i += drop;
+        if (i >= size) return;
+    }
+    ensure_cap(s_len + (size - i));
+    if (!s_buf || s_len + (size - i) > s_cap) return;
+    memcpy(s_buf + s_len, data + i, size - i);
+    s_len += size - i;
+#else
+    (void)data;
+    (void)size;
+    (void)idle_first;
+#endif
+}
+
 void tls_aurora_set_guest_ram(const void* mem1, uint32_t mem1_size, const void* mem2,
                               uint32_t mem2_size) {
     s_mem1 = mem1;

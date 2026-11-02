@@ -43,6 +43,13 @@ void tls_aurora_set_guest_ram(const void* mem1, uint32_t mem1_size, const void* 
 
 void tls_aurora_tap_byte(uint8_t byte, int idle);
 
+/* The same tap, one command at a time (5c.46 AP-BR §13 follow-up). The fast FIFO parser consumes
+ * whole commands, so the tap is fed in bulk: `idle_first` says the run begins at a command
+ * boundary, which is what makes the 0x40 display-list-header drop correct. Calling this for a
+ * command is equivalent to calling tls_aurora_tap_byte() for each of its bytes with idle=1 for
+ * the first and 0 for the rest. */
+void tls_aurora_tap_bytes(const uint8_t* data, uint32_t size, int idle_first);
+
 /* Frame boundary. `guest_frame` is the runner's current guest frame counter; `at_present` is
  * three-valued: 1 = present with an XFB/scanout copy, 2 = present without one, 0 = a mid-frame
  * GXDrawDone flush.

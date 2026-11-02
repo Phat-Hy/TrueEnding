@@ -3015,18 +3015,27 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
      * header. Taking the fast paths below would bypass it, so capture mode runs the slow
      * (identical) path instead. Only ever set for a capture run.
      *
-     * THE AURORA TAP HAS THE SAME REQUIREMENT, and until 5c.46 AP-BI it did not have it
-     * (measured). `tls_aurora_tap_byte` is called from `gx_pipeline_feed_byte`, but the fast path
-     * below parses display lists and primitives inline, so the tap never saw those bytes. The
-     * visible effect was that the aurora feed carried only the fraction of the stream the slow
-     * path happened to consume: on the gate's Chapter-1 window the same guest frame fed
-     * **203 draws / 655 116 B** without the recorder armed and **28 372 draws / 1 890 604 B**
-     * with it (and 106 vs 313 draws on the title, 63 723 vs 70 241 B) - and only the full stream
-     * rendered the Gurgan Cave (mean (94.37,104.16,87.66)) instead of the near-black frame
-     * (2.54,4.11,0.92) that four earlier sessions chased through depth, scissor, raster channel,
-     * texture identity and the guest-memory snapshot. The tap is therefore armed on the same
-     * condition as the recorder: one global load when neither instrument is on. */
-    if (tls_gxcap_on || tls_aurora_live_on) {
+     * THE AURORA TAP USED TO BE IN THIS CONDITION TOO, and it must not be (5c.46 AP-BR §13
+     * follow-up, the performance session). `tls_aurora_tap_byte` is called per byte from
+     * `gx_pipeline_feed_byte`, but the fast path below parses primitives, register loads and
+     * display-list calls inline, so an armed tap forced EVERY byte of the frame through the
+     * byte-wise state machine - measured at ~10 ms of CPU per field frame (~1.9 M bytes) on
+     * top of the ~33 ms the guest itself costs. The tap does not actually need that state: it
+     * appends bytes to a buffer and drops 9-byte display-list call headers, and the fast path
+     * knows every command boundary it consumes. It now taps each command in one call
+     * (`tls_aurora_tap_bytes`, whose header states the byte-for-byte equivalence with the
+     * per-byte path), so the slow path is capture-only again.
+     *
+     * THE AP-BI HISTORY THIS MUST NOT REGRESS. Until AP-BI the fast path never called the tap
+     * at all, and the feed carried only the fraction of the stream the slow path happened to
+     * consume: the same guest frame fed **203 draws / 655 116 B** without the recorder armed
+     * and **28 372 draws / 1 890 604 B** with it (106 vs 313 draws on the title). Only the full
+     * stream rendered the Gurgan Cave (mean (94.37,104.16,87.66)) instead of the near-black
+     * frame (2.54,4.11,0.92) four earlier sessions chased through depth, scissor, raster
+     * channel, texture identity and the guest-memory snapshot. The fast path therefore taps at
+     * EVERY consumption point below, and the gate's two references are the proof that the fed
+     * stream is unchanged. */
+    if (tls_gxcap_on) {
         for (uint32_t i = 0; i < size; i++) gx_pipeline_feed_byte(data[i]);
         return;
     }
@@ -3037,7 +3046,9 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             uint8_t cmd = data[i];
             if (cmd == 0x00) {
                 // Fast skip runs of 0x00 NOP/padding bytes
+                uint32_t nop_start = i;
                 while (i < size && data[i] == 0x00) i++;
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[nop_start], i - nop_start, 1);
                 continue;
             }
 
@@ -3109,6 +3120,8 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                             remaining -= chunk;
                         }
                         i += 3 + vcnt * expected_vtx_size;
+                        if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i - (3 + vcnt * expected_vtx_size)],
+                                                                     3 + vcnt * expected_vtx_size, 1);
                         continue;
                     } else {
                         static uint32_t s_missed_fast_path = 0;
@@ -3123,12 +3136,14 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if (cmd == 0x61 && i + 5 <= size) { // Fast BP register load
                 uint32_t word = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_bp((uint8_t)(word >> 24), word & 0x00FFFFFF);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;
             } else if (cmd == 0x08 && i + 6 <= size) { // Fast CP register load
                 uint8_t reg = data[i + 1];
                 uint32_t val = read_u32_be(&data[i + 2]);
                 gx_pipeline_process_cp(reg, val);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 6, 1);
                 i += 6;
                 continue;
             } else if (cmd == 0x10 && i + 5 <= size) { // Fast XF register load
@@ -3137,12 +3152,17 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                 uint32_t payload_bytes = (uint32_t)word_count * 4;
                 if ((uint64_t)i + 5 + payload_bytes <= size) {
                     gx_pipeline_process_xf(target_addr, word_count, &data[i + 5]);
+                    if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5 + payload_bytes, 1);
                     i += 5 + payload_bytes;
                     continue;
                 }
             } else if (cmd == 0x40 && i + 9 <= size) { // Fast Display List call
                 uint32_t dl_addr = read_u32_be(&data[i + 1]);
                 uint32_t dl_size = read_u32_be(&data[i + 5]);
+                /* Tap the nine header bytes BEFORE recursing, so the tap's own 0x40 rule drops
+                 * them and the recursion then appends the display list's contents - the same
+                 * order the byte-wise path produced. */
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 9, 1);
                 if (s_resolve_ptr && dl_size > 0 && dl_size < (16 * 1024 * 1024)) {
                     const void* ptr = s_resolve_ptr(dl_addr);
                     if (ptr) {
@@ -3154,6 +3174,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if ((cmd == 0x20 || cmd == 0x28 || cmd == 0x30 || cmd == 0x38) && i + 5 <= size) { // Fast Indexed XF load
                 uint32_t val = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_indexed_load(cmd, val);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;
             }

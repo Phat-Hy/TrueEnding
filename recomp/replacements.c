@@ -3037,6 +3037,60 @@ static void tls_res_load_probe(CPUState* ctx) {
     }
 }
 
+/* ============================================================================================
+ * THE REPLACEMENT-DISPATCH GATE (5c.46 AP-BR §13 experiment 3, the performance session).
+ *
+ * `dolrecomp_dispatch_replacement` is called once per guest block, i.e. ~321 000 times per
+ * Chapter-1 field frame, and its body is a 355-case `switch (address)` over a sparse u32 range,
+ * so GCC lowers it to a decision tree of compare/branch pairs that every block pays before the
+ * recompiled code runs. The addresses come from `recomp/tls_repl_gate_table.inc`, which
+ * tools/gen_repl_gate.py generates from this switch's own case labels at build time, and a
+ * 1024-slot open-addressed hash answers "is this one of them" in one or two L1 loads.
+ *
+ * WHY THIS IS SOUND AND A LEARNED CACHE IS NOT: `return 0` from this function means "let the
+ * original run", but several handlers do that CONDITIONALLY on guest state (they are intercepts
+ * that only fire in some states), so "this address returned 0 once" does not imply it will again
+ * - a memo of that kind was measured to wedge the field (0 vtx/0 batches at guest frame 2100
+ * where the same build without it draws 261 681 vtx/70 batches). The gate never reasons about
+ * behaviour: an address is either one of the switch's labels or it is not, which is a static
+ * property. A hit rate of 100 % or 0 % for a given address is therefore always correct.
+ *
+ * The instrumentation below (recent-call ring, tail ring) stays OUTSIDE the gate on purpose:
+ * it is the crash-dump context (tls_dump_recent_calls names the chain that reached exit()), and
+ * losing it would trade a diagnostic for a few nanoseconds. -DTLS_PERF_NO_REPLGATE builds the
+ * ungated dispatch so the cost can be re-measured.
+ * ============================================================================================ */
+#ifndef TLS_PERF_NO_REPLGATE
+#define TLS_REPL_GATE_BITS 10
+#define TLS_REPL_GATE_SIZE (1u << TLS_REPL_GATE_BITS)
+static u32 s_repl_gate[TLS_REPL_GATE_SIZE];
+static int s_repl_gate_ready;
+
+static void tls_repl_gate_init(void) {
+    static const u32 tls_repl_addrs[] = {
+#include "tls_repl_gate_table.inc"
+    };
+    unsigned n = (unsigned)(sizeof(tls_repl_addrs) / sizeof(tls_repl_addrs[0]));
+    for (unsigned i = 0; i < n; i++) {
+        u32 h = (tls_repl_addrs[i] * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
+        while (s_repl_gate[h]) h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
+        s_repl_gate[h] = tls_repl_addrs[i];
+    }
+    s_repl_gate_ready = 1;
+}
+
+static inline int tls_repl_gate_hit(u32 address) {
+    u32 h = (address * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
+    for (unsigned probe = 0; probe < 32u; probe++) {
+        u32 key = s_repl_gate[h];
+        if (key == address) return 1;
+        if (!key) return 0;
+        h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
+    }
+    return 1; /* pathological probe chain: fall through to the switch rather than mis-handle it */
+}
+#endif /* !TLS_PERF_NO_REPLGATE */
+
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
     tls_record_recent_call(ctx, address);
     tls_tail_push(ctx, address);
@@ -3406,6 +3460,14 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         return 1;
     }
 
+    /* The gate sits HERE, immediately before the 355-case switch: everything above (the
+     * recent-call ring, the tail ring, the field-task capture, TLS_DUMP_AT_PC) still runs for
+     * every dispatch exactly as before, so no diagnostic changes. Only the decision tree is
+     * skipped for the addresses that provably have no case label. */
+#ifndef TLS_PERF_NO_REPLGATE
+    if (!s_repl_gate_ready) tls_repl_gate_init();
+    if (!tls_repl_gate_hit(address)) return 0;
+#endif
     switch (address) {
         // OSReport: printf diagnostic messages to host console
         case 0x805EE0D0: {
