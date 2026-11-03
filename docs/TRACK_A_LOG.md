@@ -1368,3 +1368,29 @@ atn_Task_constructor, mem_getAllocSize.
 
 Seven units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 10 asm blocks retired.
+
+## Session 2026-11-03 - Batch 16: six more one-off functions (480 B) to 100.0% matching C
+
+  * game_boss_cocoon_shield.c fn_8046BB60 (80 B) - constructor: atn_LH_Texture_constructor(p + 0xc)
+    then six cleared words at 0x3c..0x50, returns p.
+  * game_town_market_stall.c fn_803CE3B8 (80 B) - constructor: two zero words, two zero halfwords,
+    memset(p + 0xc, 0, 0x14), returns p.
+  * game_player_skill.c fn_8011FB48 / fn_8011F82C (2x80 B) - the same list walk as fn_8011FDB4 but
+    stride 0x14ac instead of 0x1424; actor_setState(2) + atn_Task_setActive(0) per node.
+  * GXPixel.c fn_80619C60 (80 B) - atomic halfword swap: OSDisableInterrupts, read p+0x4c, write the
+    new value, OSRestoreInterrupts, return the old value. The interrupt token stays in r3 because no
+    call intervenes.
+  * game_net_sdk_045.c fn_806FE8B0 (80 B) - `if (g = *(u32 *)lbl) { if (fn_806D6420(g) == 0) {
+    fn_806D63A0(*(u32 *)lbl); *(u32 *)lbl = 0; } }` - the second read of the global after the call is
+    a reload, so the C must not cache it in a local.
+
+Declaration widenings: OSDisableInterrupts -> u32 (GXPixel declared it void), OSRestoreInterrupts ->
+(u32), fn_806D6420 -> s32(void *), fn_806D63A0 -> void(void *).
+
+Attempted and reverted: crowd_selectWaypointByWeight (79.5 %) - the table walk is right, but MWCC
+fuses the element address into `lhzux` and the target uses a plain `lhzx` + `add`/`lhz`, one
+instruction longer. game_wii_classic_button fn_80560F9C (81.5 %) and game_system_net_ssl fn_80390374
+(79.25 %) - same class: one register/schedule choice away.
+
+Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+6 asm blocks retired.

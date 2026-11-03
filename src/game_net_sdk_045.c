@@ -27,8 +27,8 @@ extern void net_truncateU16(void);
 extern void net_bufferGetCount(void);
 extern void net_bufferGetElement(void);
 extern void fn_806D62F0(void);
-extern void fn_806D63A0(void);
-extern void fn_806D6420(void);
+extern void fn_806D63A0(void *p);
+extern s32 fn_806D6420(void *p);
 extern void fn_806D64B0(void);
 extern void net_invokeChannelCallback(void);
 extern void net_socketClose();
@@ -1925,30 +1925,16 @@ lbl_net_http_initConnection_000018B8:
     blr
 }
 
-asm void fn_806FE8B0(void)
+void fn_806FE8B0(void)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    lis r31, lbl_80862AF0@ha
-    lwz r3, lbl_80862AF0@l(r31)
-    cmpwi r3, 0x0
-    beq lbl_fn_806FE8B0_00001918
-    bl fn_806D6420
-    cmpwi r3, 0x0
-    bne lbl_fn_806FE8B0_00001918
-    lwz r3, lbl_80862AF0@l(r31)
-    bl fn_806D63A0
-    li r0, 0x0
-    stw r0, lbl_80862AF0@l(r31)
-lbl_fn_806FE8B0_00001918:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 g = *(u32 *)lbl_80862AF0;
+
+    if (g != 0) {
+        if (fn_806D6420((void *)g) == 0) {
+            fn_806D63A0((void *)*(u32 *)lbl_80862AF0);
+            *(u32 *)lbl_80862AF0 = 0;
+        }
+    }
 }
 
 asm void fn_806FE900(void)

@@ -84,7 +84,7 @@ extern u32 lbl_8087F510;
 
 /* Function declarations */
 void fn_8046B798(void);
-void fn_8046BB60(void);
+void *fn_8046BB60(void *p);
 void atn_Arc_initDecompressHeader(void);
 void fn_8046BBE0(void *p, void *src);
 void atn_Arc_decompressEntry(void);
@@ -370,29 +370,16 @@ lbl_fn_8046B798_000003A4:
     blr
 }
 
-asm void fn_8046BB60(void)
+void *fn_8046BB60(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    addi r3, r3, 0xc
-    bl atn_LH_Texture_constructor
-    li r0, 0x0
-    stw r0, 0x3c(r31)
-    mr r3, r31
-    stw r0, 0x40(r31)
-    stw r0, 0x44(r31)
-    stw r0, 0x48(r31)
-    stw r0, 0x4c(r31)
-    stw r0, 0x50(r31)
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    atn_LH_Texture_constructor((struct atn_LH_Texture *)((u8 *)p + 0xc));
+    *(u32 *)((u8 *)p + 0x3c) = 0;
+    *(u32 *)((u8 *)p + 0x40) = 0;
+    *(u32 *)((u8 *)p + 0x44) = 0;
+    *(u32 *)((u8 *)p + 0x48) = 0;
+    *(u32 *)((u8 *)p + 0x4c) = 0;
+    *(u32 *)((u8 *)p + 0x50) = 0;
+    return p;
 }
 
 asm void atn_Arc_initDecompressHeader(void)

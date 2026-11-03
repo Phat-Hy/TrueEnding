@@ -83,7 +83,7 @@ extern u32 lbl_80885DDC;
 
 /* Function declarations */
 void fn_803CE278(void);
-void fn_803CE3B8(void);
+void *fn_803CE3B8(void *p);
 void fn_803CE408(void);
 void fn_803CE448(void);
 void fn_803CE44C(void);
@@ -204,29 +204,14 @@ lbl_fn_803CE278_00000120:
     blr
 }
 
-asm void fn_803CE3B8(void)
+void *fn_803CE3B8(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    li r4, 0x0
-    li r5, 0x14
-    stw r0, 0x14(r1)
-    li r0, 0x0
-    stw r31, 0xc(r1)
-    mr r31, r3
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    sth r0, 0x8(r3)
-    sth r0, 0xa(r3)
-    addi r3, r3, 0xc
-    bl memset
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    *(u32 *)p = 0;
+    *(u32 *)((u8 *)p + 4) = 0;
+    *(u16 *)((u8 *)p + 8) = 0;
+    *(u16 *)((u8 *)p + 0xa) = 0;
+    memset((u8 *)p + 0xc, 0, 0x14);
+    return p;
 }
 
 asm void fn_803CE408(void)

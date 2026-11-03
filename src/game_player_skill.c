@@ -70,7 +70,7 @@ extern u32 lbl_8087D9CC;
 void fn_8011F77C(void);
 void fn_8011F7D4(void);
 void fn_8011F7FC(void);
-void fn_8011F82C(void);
+void fn_8011F82C(void *p);
 void fn_8011F87C(void);
 void fn_8011F8BC(void);
 void skill_findEntryById(void);
@@ -82,7 +82,7 @@ void fn_8011FA18(void);
 void fn_8011FA98(void);
 void fn_8011FAF0(void);
 void fn_8011FB18(void);
-void fn_8011FB48(void);
+void fn_8011FB48(void *p);
 void fn_8011FB98(void);
 void fn_8011FBD8(void);
 void skill_findNodeById(void);
@@ -177,31 +177,15 @@ lbl_fn_8011F7FC_000000A4:
     blr
 }
 
-asm void fn_8011F82C(void)
+void fn_8011F82C(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    lwz r31, 0x48(r3)
-    b lbl_fn_8011F82C_000000E4
-lbl_fn_8011F82C_000000C8:
-    mr r3, r31
-    li r4, 0x2
-    bl actor_setState
-    mr r3, r31
-    li r4, 0x0
-    bl atn_Task_setActive
-    lwz r31, 0x14ac(r31)
-lbl_fn_8011F82C_000000E4:
-    cmpwi r31, 0x0
-    bne lbl_fn_8011F82C_000000C8
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *e = *(u8 **)((u8 *)p + 0x48);
+
+    while (e != 0) {
+        actor_setState(e, 2);
+        atn_Task_setActive(e, 0);
+        e = *(u8 **)(e + 0x14ac);
+    }
 }
 
 asm void fn_8011F87C(void)
@@ -462,31 +446,15 @@ lbl_fn_8011FB18_000003C0:
     blr
 }
 
-asm void fn_8011FB48(void)
+void fn_8011FB48(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    lwz r31, 0x48(r3)
-    b lbl_fn_8011FB48_00000400
-lbl_fn_8011FB48_000003E4:
-    mr r3, r31
-    li r4, 0x2
-    bl actor_setState
-    mr r3, r31
-    li r4, 0x0
-    bl atn_Task_setActive
-    lwz r31, 0x14ac(r31)
-lbl_fn_8011FB48_00000400:
-    cmpwi r31, 0x0
-    bne lbl_fn_8011FB48_000003E4
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *e = *(u8 **)((u8 *)p + 0x48);
+
+    while (e != 0) {
+        actor_setState(e, 2);
+        atn_Task_setActive(e, 0);
+        e = *(u8 **)(e + 0x14ac);
+    }
 }
 
 asm void fn_8011FB98(void)

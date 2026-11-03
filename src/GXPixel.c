@@ -2,8 +2,8 @@
 #pragma function_align 4
 
 /* External function declarations */
-extern void OSDisableInterrupts(void);
-extern void OSRestoreInterrupts(void);
+extern u32 OSDisableInterrupts(void);
+extern void OSRestoreInterrupts(u32 level);
 extern void _restgpr_26(void);
 extern void _restgpr_27(void);
 extern void _savegpr_26(void);
@@ -36,7 +36,7 @@ void fn_806199D0(void);
 void fn_80619A00(void);
 void mem_heap_free(void);
 void fn_80619B80(void);
-void fn_80619C60(void);
+u16 fn_80619C60(void *p, u16 v);
 void fn_80619CB0(void);
 void fn_80619D40(void);
 void fn_80619D70(void);
@@ -1035,29 +1035,14 @@ lbl_fn_80619B80_00000CD8:
     blr
 }
 
-asm void fn_80619C60(void)
+u16 fn_80619C60(void *p, u16 v)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    mr r30, r4
-    stw r29, 0x14(r1)
-    mr r29, r3
-    bl OSDisableInterrupts
-    lhz r31, 0x4c(r29)
-    sth r30, 0x4c(r29)
-    bl OSRestoreInterrupts
-    mr r3, r31
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    lwz r29, 0x14(r1)
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u32 st = OSDisableInterrupts();
+    u16 old = *(u16 *)((u8 *)p + 0x4c);
+
+    *(u16 *)((u8 *)p + 0x4c) = v;
+    OSRestoreInterrupts(st);
+    return old;
 }
 
 asm void fn_80619CB0(void)
