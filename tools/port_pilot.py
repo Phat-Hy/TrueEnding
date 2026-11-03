@@ -95,9 +95,22 @@ def existing_replacements():
     return out
 
 
+def manifest_pcs():
+    """Every pc that already has a manifest row - --select only offers what is left."""
+    out = set()
+    path = ROOT / 'port' / 'native' / 'manifest.tsv'
+    if path.exists():
+        for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = re.match(r'^(0x[0-9A-Fa-f]{8})\s', line)
+            if m:
+                out.add(int(m.group(1), 16))
+    return out
+
+
 def select(n, max_calls=0):
     syms = parse_symbols()
     replaced = existing_replacements()
+    done = manifest_pcs()
     # A persistent hold list: a body whose row must not exist yet (wrong, PARTIAL, or refused by the
     # protocol) stays in port/decompiled/ with its reason here. Without this, an --integrate run that
     # forgot --exclude resurrected five known-bad rows in one go (measured).
@@ -121,6 +134,8 @@ def select(n, max_calls=0):
             pc = int(r['name'][3:], 16)
         if pc is None:
             continue
+        if pc in done:
+            continue                      # already migrated and accepted
         if pc in held or pc in replaced:
             continue                      # already answered by a hand-written replacement
         blk = asm_block(r['name'], r['file'])
@@ -259,6 +274,8 @@ def integrate(exclude):
         if pc in held:
             print('  HOLD 0x%08X: listed in port/decompiled/HOLD.txt' % pc)
             continue
+        if pc in done:
+            continue                      # already migrated and accepted
         if pc in replaced:
             print('  SKIP 0x%08X: recomp/replacements.c already answers it' % pc)
             continue
