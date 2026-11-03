@@ -18,6 +18,16 @@
  * the port grows one function at a time inside the running game, and the gate decides whether the
  * behaviour is right.
  *
+ * ACCEPTED 2026-11-03 (5c.46 AP-CJ) - the first function of the shipped game that runs as native C.
+ * Gate PASS attempt 1 with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1`, handover 1680, popup
+ * A81F3E35…, content 54CB46BD…, zero [NativeCheck] mismatches over 177 448 calls - and 3 387 720
+ * dispatches charged (19.091 per call), because the recompiled chunks suspend this loop at every
+ * back edge while the decrementer is exhausted, so the original cost ~19 dispatches per call rather
+ * than one. Evidence: logs_ap/gate_native_accept.log.a1. The one-in-thousands disagreement AP-CI
+ * recorded was the ORACLE's fault, not this body's: the oracle ran with a fresh decrementer and the
+ * chunk chained this function's `blr` into the caller, so the compared r3 belonged to the caller.
+ * See the clamp in recomp/host_runner.c (tls_oracle_downcount).
+ *
  * MEMORY. Guest RAM in the runner is a big-endian PowerPC image, so the accesses go through
  * mem_read32() - never through a cast. A standalone native build compiles the same body with the
  * accessor mapped to a byte-swapping load (port/include/tls_port_types.h, read_be32); that is the

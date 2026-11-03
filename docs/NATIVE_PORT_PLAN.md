@@ -120,8 +120,7 @@ every build. Each generated case also carries a **differential oracle**
 
 **But the first pilot found a wall that changes the acceptance test.** `0x800A05AC`
 (`fn_800A05AC`, a 20-instruction linear search) was implemented, wired and measured: the
-differential oracle agreed on all but one call in thousands (and on that one call the dumped data
-showed the *native* value to be the one the assembly implies), yet **the gate moved**: frame 2100
+differential oracle agreed on all but one call in thousands, yet **the gate moved**: frame 2100
 was bit-identical with and without the pilot, frame 2800 (the content reference) was not. The
 reason is structural: **the runner truncates every frame at a block budget** (321 000 blocks), so a
 migration that removes ~1 000 blocks/frame makes the guest get *further* through its own work every
@@ -129,18 +128,38 @@ frame. The picture is a function of where the budget cut the frame.
 
 So the acceptance protocol for a migration is not "the gate still passes" — it is:
 
-1. **Charge the blocks**: the replacement records the original's block count
-   (`tls_native_check_*`'s `guard`, the number of blocks the oracle executed) into a
-   `g_native_charged_blocks` counter that `host_runner.c` adds to the frame's block total, so the
-   budget cuts at the same guest point. `TLS_NATIVE_CHARGE=1` for gate runs.
+1. **Charge the phase**: the replacement records the original's block count (`guard`, the further
+   dispatches the oracle executed — the native dispatch itself is already counted) into a
+   `g_native_charged_blocks` counter that `host_runner.c` adds to the frame's block total, **and**
+   the original's decrementer usage back into `ctx->downcount`, because the recompiled chunks
+   suspend a loop at every back edge once the decrementer is exhausted — so it decides how many
+   dispatches a frame's loops cost. `TLS_NATIVE_CHARGE=1` for gate runs.
 2. **Verify with the gate and the oracle** under charging. Picture-identical + zero oracle
    mismatches = accepted.
 3. **Measure performance with charging off** — that is the real frame-rate number, and it is
    expected to *move the picture* until enough of the frame is native that the budget stops binding
    (which is the end state anyway: a native build has no block budget).
 
-Until that protocol is implemented, the manifest ships **empty** and the pilot stays parked; the
-runner with the mechanism but zero rows gates PASS (`logs_ap/gate_native_off.log`, `40BC85FD…`).
+**The protocol has landed and the first function is accepted (2026-11-03, `5c.46 AP-CJ`).**
+`0x800A05AC` is enabled in the manifest, and the gate passes with
+`-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1"` at the unchanged references (handover 1 680,
+popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B) with **zero** `[NativeCheck]`
+mismatches over 177 448 native calls. Two findings came with it and both are now in the vehicle:
+
+* **The oracle was measuring the wrong code.** The recompiled chunks do not return to the chassis at
+  every `blr`: while the decrementer is not exhausted they continue at the return target *inside the
+  chunk*, so an oracle block started at a function entry could chain into the caller and report
+  *that* code's `r3`. That is what the one-in-thousands disagreement was — every measured mismatch
+  had a fresh decrementer (a slice start), a first block that ended at an unrelated pc, and agreed
+  with the native once re-run with an exhausted decrementer. Oracle runs now start from a clamped
+  `downcount`, so their block sequence is the function's own and their result no longer depends on
+  *when* the dispatch happened.
+* **Charging must include cycles, not just blocks.** A migration that removes loops from the
+  decrementer changes the guest's suspend pattern — i.e. the frame's shape — even with the blocks
+  charged. Both are restored now; the only approximation left is a dispatch that lands on a
+  *fresh* slice (measured 2-3 in a 3 520-frame run), where the original would have chained its
+  return into the caller inside one block and a native case cannot chain.
+
 A decompiled function is swapped into the **existing runner** as a native replacement
 (`recomp/replacements.c` already implements exactly this mechanism, keyed on guest PC), so:
 - the game stays **playable throughout** — the "native build with a shrinking PowerPC fallback",
@@ -148,7 +167,11 @@ A decompiled function is swapped into the **existing runner** as a native replac
 - the moment the fallback is empty for a path, that path *is* a native build.
 
 This is why the destination does not have to be reached before the game runs again: the port grows
-inside the running game, one measured function at a time.
+inside the running game, one measured function at a time. The one honest caveat about *speed*: a
+single function of these 449 removes ~2 000 dispatches/frame in the band where it is hot
+(~0.6 % of the 321 000-block budget, ≈0.2 ms), which is below the run-to-run variance of the frame
+and below the *content shift* that charging-off measurement causes by construction — so the
+frame-time payoff arrives in aggregate, when the budget stops binding.
 
 ## 3. Verification strategy
 
@@ -198,7 +221,8 @@ inside the running game, one measured function at a time.
 |---|---|---|
 | executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
 | dispatches covered by C functions | same | to be established |
-| gate references identical | `tools/invariant.ps1` | PASS |
+| gate references identical | `tools/invariant.ps1` | PASS (with `TLS_NATIVE_CHARGE=1` too) |
+| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **1** (`0x800A05AC`, 177 448 calls / 3 387 720 dispatches charged over 3 520 frames) |
 | native build reaches frame N | `port/` target | not started |
 | PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
 

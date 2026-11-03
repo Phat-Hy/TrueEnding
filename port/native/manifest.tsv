@@ -25,14 +25,43 @@
 #   * measurement is done with charging off, and the picture is expected to move until the block
 #     budget stops binding.
 #
-# PARKED: the first pilot (0x800A05AC / tls_native_fn_800A05AC) was implemented, wired and
-# measured, and is deliberately NOT enabled. The differential oracle agreed on all but one call in
-# thousands, and the dumped data for that call showed the native value to be the one the assembly
-# implies - but the gate moved: frame 2100 was bit-identical with and without the pilot, frame 2800
-# (the content reference) was not. The frame is truncated at a block budget, so removing ~1 000
-# blocks/frame makes the guest get further through its own work every frame. Enabling any row
-# therefore needs the phase-neutral protocol in docs/NATIVE_PORT_PLAN.md Phase 3: charge the
-# original's block count to `g_native_charged_blocks` (TLS_NATIVE_CHARGE) so the budget cuts at the
-# same guest point, then gate.
+# THE PHASE-NEUTRAL ACCEPTANCE PROTOCOL (5c.46 AP-CJ, landed 2026-11-03). The runner truncates every
+# frame at a block budget, so a migrated function shifts the guest's own progress: with the pilot
+# enabled, frame 2100 was bit-identical but frame 2800 (the gate's content reference) moved, because
+# removing ~1 000 blocks/frame lets the guest get further every frame. Every generated case now
+# carries a meter as well as a check (`tls_native_observe_<pc>` in recomp/tls_native_decls.h):
+#
+#   TLS_NATIVE_CHECK=1    re-runs the ORIGINAL in a scratch CPUState and prints
+#                         `[NativeCheck] <pc> MISMATCH ...` (with lr) on a differing r3.
+#   TLS_NATIVE_CHARGE=1   charges the original's dispatches (1 + guard) into
+#                         `g_native_charged_blocks`, which host_runner.c adds to the frame's block
+#                         total, AND the original's decrementer usage into ctx->downcount - because
+#                         the recompiled chunks suspend loops at back edges once downcount <= -256,
+#                         so the decrementer decides how many dispatches a frame's loops cost.
+#                         Terminal evidence: `[NativeCharge] N block(s) over M call(s) ... histogram`.
+#   TLS_NATIVE_TRACE=N    the first N calls with lr, args, oracle block count and cycle delta.
+#
+# ACCEPTED = the gate passes with `-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1"` AND zero
+# [NativeCheck] mismatches AND handover 1680. Speed is then measured with charging OFF.
+# Charging runs the original, so a charged run measures behaviour, not speed, and - like the check -
+# it is only sound for side-effect-free functions (the scratch CPUState shares guest RAM).
+#
+# ONE MORE THING THE PROTOCOL NEEDS, found while accepting row 0x800A05AC (5c.46 AP-CJ): the CHARGE
+# IS DATA-DEPENDENT AND LARGE. The recompiled chunks suspend a loop at every back edge while the
+# decrementer is exhausted (DOLRECOMP_C_LOOP_CYCLE_BUDGET, 256), so a 20-instruction linear search
+# costs 19.091 dispatches per call on average - not 1. The oracle therefore also measures the ORIGINAL's
+# decrementer usage and that is charged back too, because `downcount` is what decides how many
+# dispatches a frame's loops cost. `[NativeCharge] <blocks> over <calls>` is the summary line.
+#
+# THE ORACLE'S OWN RUN IS CLAMPED: it starts from `tls_oracle_downcount()`, far below the threshold,
+# so the chunk cannot chain a `blr` into the caller. Without the clamp an oracle block started at a
+# function entry could run the caller and report ITS r3 - which is what made three calls in a 3 520-frame
+# run "disagree" with the native body (all three agreed once re-run clamped; two of them were values
+# the original can never return). That was the whole of 5c.46 AP-CI §2's "advisory only" status.
 #
 # pc          c_function        return  args
+0x800A05AC      tls_native_fn_800A05AC  s32  u32,u32,u32      # ACCEPTED 2026-11-03 (5c.46 AP-CJ):
+#   gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1, handover 1680, popup A81F3E35…,
+#   content 54CB46BD…, save 1348992/29344, zero [NativeCheck] over 177 448 calls and 3 387 720 blocks
+#   charged (19.091/call). Evidence: logs_ap/gate_native_accept.log.a1 (reproduced digit for digit by
+#   logs_ap/gate_native_charge2.log.a1). Cycle info: ~1 000 RENDER field frames, 2 slice-fresh calls.

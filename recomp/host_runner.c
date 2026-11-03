@@ -22,6 +22,86 @@ int tls_oracle_call_original(CPUState* ctx, u32 address) {
     return dolrecomp_call_original(ctx, address);
 }
 
+/* ============================================================================================
+ * 5c.46 AP-CJ - THE MIGRATION ACCEPTANCE PROTOCOL'S PHASE-NEUTRAL BLOCK CHARGING.
+ *
+ * WHY THIS EXISTS. The runner truncates every frame at a BLOCK BUDGET: `tls_run_blocks(cpu,
+ * 300000)` dispatches until 300 000 blocks have run and then renders whatever the guest had
+ * reached. A migrated function consumes 0 blocks where the original consumed 1 (or more), so
+ * enabling a manifest row makes the guest get further through its own work in every frame - and the
+ * picture is a function of where the budget cut the frame. That is what the pilot measured: frame
+ * 2100 bit-identical, frame 2800 (the gate's content reference) moved, with a repeatable binary.
+ * So "the gate still passes" is not an acceptance test for a migration, and never could have been.
+ *
+ * WHAT IT DOES. The generated case helper (recomp/tls_native_decls.h, from tools/port_native.py)
+ * already re-runs the ORIGINAL function in a scratch CPUState for the differential oracle. That
+ * run measures two things, and with TLS_NATIVE_CHARGE=1 both are charged back to the guest:
+ *
+ *   blocks     guard - the FURTHER dispatches the original consumed. Not 1 + guard: the dispatch
+ *                      that ran the native body has already been counted by the block loop, so
+ *                      only the original's resumes are missing. The budget then cuts at the same
+ *                      guest point as the original. The charge is data-dependent, not 1 per call,
+ *                      because the recompiled chunks SUSPEND a loop at every back edge once the
+ *                      decrementer is exhausted - so a 31-element linear search whose caller
+ *                      dispatches it after the budget tripped costs one dispatch per iteration.
+ *   downcount  s.downcount - (the original's own decrementer usage), added back to ctx->downcount.
+ *                      This is not decoration: the decrementer decides HOW MANY DISPATCHES a
+ *                      frame's loops cost (see the suspend rule above), so a function that runs
+ *                      natively without decrementing changes the frame's shape even when the
+ *                      blocks match. Measured on fn_800A05AC: ~40 cycles per call x ~106 calls per
+ *                      frame is small, but a function with a real loop pays thousands per call
+ *                      against a 50 000-cycle slice reset.
+ *
+ * WHAT IT COSTS. Charging runs the original, so a charged run measures behaviour, not speed: it is a
+ * gate-run instrument. Performance is measured with charging OFF (that is the real number, and its
+ * picture is expected to move until enough of the frame is native that the budget stops binding).
+ * Only sound for side-effect-free functions, like the oracle itself (`CPUState s = *ctx` shares the
+ * guest RAM, so a store would happen twice).
+ * ============================================================================================ */
+u32 g_native_charged_blocks = 0;      /* pending charge for the block loop, consumed there */
+u32 g_native_charged_chained_calls = 0; /* dispatches the original would have chained past */
+static u32 s_native_charge_total = 0; /* evidence for the run summary */
+static u32 s_native_charge_calls = 0;
+static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
+
+void tls_native_charge(u32 blocks) {
+    s_native_charge_calls++;
+    if (!blocks) return;
+    g_native_charged_blocks += blocks;
+    s_native_charge_total += blocks;
+    s_native_charge_hist[blocks < 8u ? blocks - 1u : 7u]++;
+}
+
+/* 5c.46 AP-CJ item 2: WHY THE DIFFERENTIAL ORACLE WAS ADVISORY ONLY, AND THE FIX.
+ *
+ * The recompiled chunks do not return to the chassis at every `blr`: `return_dispatch_<chunk>`
+ * continues executing at the return target INSIDE the same chunk while the cycle budget is not
+ * exhausted (`ctx->downcount > -DOLRECOMP_C_LOOP_CYCLE_BUDGET`), so one chassis "block" can run a
+ * callee, return, and carry on through its caller. That is correct for the chassis and poison for an
+ * oracle: `tls_oracle_call_original(&s, 0x800A05AC)` starts its block at the function entry, and if
+ * the copied downcount happened to be fresh the run did not stop at the function's `blr` - it
+ * chained into the caller and kept going. Measured (TLS_NATIVE_DIAG, 3 520 frames, three
+ * mismatches): every one of them had dc_entry=10000 (a fresh drain/step slice), the first oracle
+ * block ended at pc=0x800DC500 instead of 0x800A0A24, and the "oracle" value was the r3 of whatever
+ * guest code the wander stopped in. Re-running the same original with an exhausted downcount gave
+ * the NATIVE value every time (guard=2/37/2, pc=0x800A0A24).
+ *
+ * So an oracle run starts from a downcount far below the threshold: every block then returns at its
+ * own end, the block sequence is the function's own, and the result no longer depends on WHEN the
+ * dispatch happened. This is also what makes the oracle's block count the right thing to charge:
+ * in the exhausted regime - which is where dispatch at a function entry occurs, because the chassis
+ * only reaches one through a call site whose own budget check tripped - the original suspends at
+ * every loop back edge, exactly as the clamp reproduces.
+ *
+ * It does not make the two regimes identical, and the summary says so: when a slice STARTS at a
+ * migrated function's entry (downcount fresh), the original would have chained its return into the
+ * caller inside one block, and a native case cannot chain - it returns to lr and the chassis
+ * dispatches the continuation as its own blocks. Those dispatches are counted in
+ * g_native_charged_chained_calls; measured 3 in 3 520 frames, each over-charging at most the
+ * function's own loop body. */
+s64 tls_oracle_chain_threshold(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET; }
+s64 tls_oracle_downcount(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET - (1LL << 32); }
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -704,6 +784,16 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
         if (!dolrecomp_call(ctx, ctx->pc)) return 0;
         if (ctx->exception) return 0;
         blocks++;
+        /* 5c.46 AP-CJ: charge the dispatches a MIGRATED function would have consumed, so the
+         * frame's block budget cuts at the same guest point (see the block comment above
+         * tls_native_charge()). Inert and free when no row is charged: one load of a counter that
+         * is zero, one perfectly predicted branch. It is deliberately INSIDE the loop rather than
+         * added to the return value, so every caller - the 300 000-block head slice, the drain, the
+         * DVD/IPC callback steps and the alarm steps - sees the same accounting. */
+        if (g_native_charged_blocks) {
+            blocks += g_native_charged_blocks;
+            g_native_charged_blocks = 0;
+        }
         /* 5c.46 AP-BR §13 experiment 2 (performance session). Both hooks are inert unless
          * an env-gated watch is armed, but they are still two calls - and the first reads
          * __OSCurrentThread through mem_read32 - on EVERY block, i.e. ~321 000 times per
@@ -2020,6 +2110,26 @@ int main(int argc, char** argv) {
     }
     printf("\n[Runner] Completed %d of %d requested frames (CPU Exception: 0x%08X)\n",
            frame, max_frames, cpu.exception);
+
+    /* 5c.46 AP-CJ: the charging protocol's own evidence, so a gate log proves whether charging was
+     * active and how exact it was. Printed when charging ran OR when it was asked for (a charged run
+     * with zero native calls would otherwise look identical to an uncharged one). The histogram is
+     * the shape of the charge: a search that finds its key early charges few blocks, one that walks
+     * a long list charges many, and a slice-fresh dispatch (where the original would have chained
+     * its return into the caller inside ONE block) is counted separately because a native case
+     * cannot chain. */
+    if (s_native_charge_calls || getenv("TLS_NATIVE_CHARGE")) {
+        printf("[NativeCharge] %u block(s) over %u native call(s) (%.3f blocks/call); "
+               "histogram b1=%u b2=%u b3=%u b4=%u b5=%u b6=%u b7=%u b8+=%u; "
+               "%u call(s) in the slice-fresh regime (approximate, see tls_oracle_downcount)\n",
+               s_native_charge_total, s_native_charge_calls,
+               s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
+               s_native_charge_hist[0], s_native_charge_hist[1], s_native_charge_hist[2],
+               s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
+               s_native_charge_hist[6], s_native_charge_hist[7],
+               g_native_charged_chained_calls);
+        fflush(stdout);
+    }
 
     if (enable_audio) {
         audio_player_shutdown();
