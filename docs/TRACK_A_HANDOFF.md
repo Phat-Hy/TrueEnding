@@ -311,3 +311,144 @@ copy is 287 kpx, so two of them alone would be 40% of the measured area.
   number (verified: same HEAD, same split artifacts, rename applied and reverted both give 17,992), so the
   gap belongs to those conversion batches - a handful of conversions that are byte-*fuzzy* rather than
   byte-exact - and it needs its own bisect before more batches land on top of it.
+
+## 9. The copy issuers, measured - and the call-site census (2026-11-04)
+
+**§8.3 and §8.4 are superseded.** They were written before Track B had the runtime attribution and their
+"249-255 copies/frame" premise is a units error (§9.1). §8.1 (the 30 `GXCopyTex` sites), §8.2 (the four
+per-item sites) and §8.5/§8.6 (the four names, and the `GXInitTexObj` correction) stand.
+
+### 9.1 What the copies actually are (measurement replaces the estimate)
+
+Track B instrumented the guest BP `0x52` write with `TLS_GXCOPY_LR=1` (commit `e1afd9a6`,
+`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-CD §9 item 10) and decoded `LR` as `call site + 4`:
+
+* **28 800 copies across 2 200 frames** - ~13 per frame averaged over the run, **8.3-8.5 per frame inside
+  the cave window** - over **22 distinct call sites**, 79 of them through the wrapper
+  `gx_copyEfbRectToTexObj`.
+* The old "~255 copies/frame" was a **units error**: `g_efb_n` counts were printed per 30-frame window.
+  A single copy therefore costs **2.3-3.1 ms**, not 54-100 µs. The **absolute** copy cost
+  (19.6-26.0 ms, then 13.0-14.5 ms after the earlier fix) is unaffected - only its per-copy
+  interpretation changes.
+
+The 16 hottest issuers - **86.5 %** of all copies (the other six sites are the remaining 13.5 %):
+
+| LR | copies | share | issuing function |
+|---|---|---|---|
+| `0x800A9E24` | 5 376 | **18.7 %** | **`layout_drawPane`** (`0x800A981C`, +0x604) |
+| `0x800C056C` | 2 983 | 10.4 % | `gx_captureEfbToTexture` (+0x60) - **now 100 % C** |
+| `0x800B9028` | 1 640 | 5.7 % | `fn_800B8F40` (+0xE4) |
+| `0x800B8EDC` | 1 640 | 5.7 % | `fn_800B8964` (+0x574) |
+| `0x800C05F0` | 1 640 | 5.7 % | `gx_captureEfbToTextureFmt` (+0x5C) - **now 100 % C** |
+| `0x800AEC4C` | 1 608 | 5.6 % | `fn_800AE568` (+0x6E0) |
+| `0x800ABF94`, `0x800ABFC8`, `0x800AC098` | 1 224 each | 4.2 % each | `fn_800ABD94` |
+| `0x800AA090`, `0x800AA0C4`, `0x800AA194` | 1 131 each | 3.9 % each | `fn_800A9E64` |
+| `0x800AC82C` | 1 021 | 3.5 % | `fn_800AC6DC` |
+| `0x800B6ABC` | 813 | 2.8 % | `fn_800B6A00` |
+| `0x800AF984` | 536 | 1.9 % | `fn_800AF544` |
+| `0x800B0560` | 328 | 1.1 % | `fn_800AFFEC` |
+| `0x800D74D8` | 189 | 0.7 % | `tex_bakeCharacterTexture` |
+| `0x80071DE8` | 79 | 0.3 % | `gx_copyEfbRectToTexObj` |
+
+So the copy budget is **one pane-draw function** (18.7 %), **two whole-screen capture helpers**
+(16.1 %), and a long tail of UI/layout routines in `0x800A9E00-0x800C0600`. Readable C in
+`layout_drawPane` is worth more to Track B than anything else on this list; that is why it is item 3 of
+the work order, not item 5.
+
+### 9.2 How the census below was made (reproducible, no game run)
+
+Decode `orig/main.dol` directly; take function extents from `config/symbols.txt`; scan every word for
+primary opcode 18 (`bl`/`bla`) with `LK` set; attribute each site to the enclosing extent; flag
+`in_loop` when a later branch in the same function jumps back to at or below the site. This is
+**independent of `asm/`**, so it cannot be fooled by a stale rename - the reason it is preferred over
+grepping the split output. No emulator, no runner, no lock.
+
+### 9.3 `PSMTXConcat` (`0x805F89F0`) - 913 sites / 230 callers
+
+The single most-called matrix routine in the game. Top callers (`(n)` = how many of those sites are in
+a loop):
+
+| caller | sites | what it is |
+|---|---|---|
+| `fn_8022DD1C` | 26 | texture-cache neighbours `texCache_allocateSlot`, `tex_initDescriptor` |
+| `fn_8012A288` | 16 | enemy path/steering - `path_getFollowerNode`, `enemy_updateNavSteering` |
+| `fn_80358A5C` | 15 (15) | **all 15 in loops** |
+| `fn_803FEF78` | 15 | battle - `chain_attack_changeState` |
+| `fn_80497874` | 12 (12) | all in loops |
+| `fn_8056E91C` | 12 (12) | all in loops |
+| `fn_8022C9C8` | 11 | |
+| `fn_80278634` | 9 (8) | |
+| `fn_802915F4` | 9 | |
+| `fn_802921F8` | 9 (9) | all in loops |
+
+### 9.4 `PSVECMag` (`0x805F9940`) - 655 sites / 367 callers
+
+| caller | sites | what it is |
+|---|---|---|
+| `fn_8022DD1C` | 10 | same texture-cache function as above - it is the hot spot of the whole math API |
+| `fn_80230F3C` | 10 | |
+| `fn_801E8534` | 9 | |
+| `fn_8026D0F8` | 9 | |
+| `fn_8026DB8C` | 8 (6) | |
+| `fn_800F3EF4` | 6 (6) | all 6 in loops |
+
+Scale for context: `PSMTXMultVec` 973 sites / 565 callers, `PSVECNormalize` 877 / 576. SDK math is
+spread thin - the tail is the game, not the library - so converting the two or three `fn_` hot spots
+above buys more than converting the routines themselves (which are already C in `src/`).
+
+### 9.5 `model_updateBoneTransforms` is named but is **not** C
+
+`0x800BDB58`, 0x70 B, body is still inline `asm` at `src/game_model.c:228`. **It is not skinning** -
+despite the name it appends a `{matrixPtr, weight, slot}` record (stride 0x10) to a **ring buffer**
+(`head +0xF8`, `cap +0xF4`, `count +0xA0`) and links it into a per-slot list at `+0x50`. 66 sites / 36
+callers, dominated by `minimap_renderOverlay` 11, `hud_updateTargetReticle` 8 and `fn_800A9558` 8; its
+0.5 % belongs to those callers, not to a skinning path. Name is fine; the C is the missing piece.
+
+### 9.6 Two conversions landed this session, and what each cost
+
+Both are byte-exact at 100.0 % (objdiff), unit `main/game_motion` 20/20 at 100 %, ninja green,
+`orig/main.dol: OK`, progress unchanged - conversions cannot move the progress line, only the C share.
+
+1. **`gx_captureEfbToTexture` (`0x800C0508`, 136 B)** - the #2 copy issuer. Body: full-framebuffer RGBA8
+   capture into `obj+0x774`, size from the GX framebuffer state at `lbl_8087EEE0+0x3c/0x40`, then
+   `__GXFlushPixelEngine`. Three things had to be right and each cost an iteration:
+   * the clear flag must be a **`u32` parameter with `(u8)` at the call site** - a `u8` parameter makes
+     MWCC 1.0 trust the ABI and drop the `clrlwi r4, r29, 24` the target has;
+   * declare `w` then `h` but **assign `h` then `w`** - declaration order picks the callee-saved
+     register, statement order picks the load order;
+   * the destination pointer is `*(u32 *)((u8 *)obj + 0x774)`, not a `GXTexObj` field.
+2. **`gx_captureEfbToTextureFmt` (`0x800C0590`, 288 B)** - same capture at `+0x79c`, then builds a
+   texobj over the pixels at `obj+0x77c` (`GXInitTexObj` = the symbol named `GXInitLightObj`, then
+   `GXInitTexObjLOD` = `GXClampLightAngle`, LOD/bias 0.0f from `lbl_80881088`), keeping format 0x16 and
+   forcing 3 (`GX_TF_IA8`) for every other format. Reached 92.9 % (21 diffs) from two leads that were
+   already paid for, then 100 % once the third was found:
+   * the format parameter must be **`s32`** - the target's `cmpwi r29, 0x16` is a **signed** compare and
+     a `u32` gives `cmplw`;
+   * the format argument must **not** be copied into a local - a `u32 mode = fmt;` steals `r31`, which
+     the target gives to `w`;
+   * **the texobj address must be formed from a byte-pointer local.** Writing
+     `(void *)((u8 *)obj + 0x77c)` twice makes MWCC 1.0 CSE the address into `r31` and carry it across
+     both calls - two extra instructions, and every register shifts (`fmt->r31`, `w->r30`, `h->r29`
+     instead of `fmt->r29`, `w->r31`, `h->r30`). Introducing `u8 *p = (u8 *)obj;` and using `p + 0x77c`
+     gives the target's two independent `addi r3, r27, 0x77c` and the whole function falls into place
+     (**72/72 instructions, 0 diffs**). `lbl_80881088` also had to be declared `f32` (it is
+     `.sdata2 data:float`, value `0.0f`) rather than `u32`.
+
+### 9.7 Two notes for the next agent
+
+* **The verified baseline is 99.77 % fuzzy / 99.29 % matched / 99.77 % linked (999 / 1025 files), code
+  7,424,564 / 7,477,608 B (17,992 / 18,155 functions), data 800 / 1,432,252 B.** §0 and §8.6 still
+  quote the `18,054`-function line; it is not reproducible from a clean `configure.py` + `ninja`, and
+  the matched-function count moves by ~25 with **no source change** depending on which
+  `build/SLSEXJ/{obj,asm}` split artifacts are on disk. Pin the artifact state before bisecting
+  anything.
+* **If `ninja` hangs at startup** (0 CPU, no child process, `MWCC` line never printed) it is blocked
+  acquiring `.ninja_lock` - a DSH file-sandbox artefact, not a build problem. Re-run with full file
+  access, or invoke `build\compilers\Wii\1.0\mwcceppc.exe` with the command from
+  `ninja -t commands build/SLSEXJ/src/<unit>.o` (a single unit is ~0.2 s, so the direct call is the
+  cheaper loop anyway).
+* **Stale no-argument prototypes remain in the callers' units.** `gx_captureEfbToTexture` is called from
+  C only in `game_motion.c`, but nine other units still declare `extern void gx_captureEfbToTexture(void);`
+  (and `game_texture.c` the same for `...Fmt`) because their calls are still inline `asm`. That is
+  link-safe today and will bite the first agent who converts one of those callers to C - fix the
+  declaration in the same commit as that conversion, as `game_motion.c` does here.
