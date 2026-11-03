@@ -2072,6 +2072,62 @@ static void save_backbuffer_bmp(const char* bmp_path) {
 /* Copy the finished backbuffer aside so EFB copies see a complete picture instead of
  * the mid-frame clear colour. Called at the end of d3d11_present(), after the GX
  * batches have been drawn. */
+/* 5c.46 AP-CD §9.5: THE SNAPSHOT'S STAGING MAP, KEPT FOR THE WHOLE FRAME.
+ *
+ * Every inline EFB copy reads the previous-frame snapshot. Before this cache each copy allocated a
+ * staging texture, CopyResource'd the whole 640x480 surface into it and mapped it - a GPU sync per
+ * copy, 249-655 per frame, measured at 19.6-26.0 ms/frame (the largest single term in the cave).
+ * The snapshot is rewritten in exactly one place (d3d11_capture_efb_snapshot), so one staging
+ * texture and one map per frame serve every copy of that frame. */
+static ID3D11Texture2D* s_snap_staging = NULL;
+static D3D11_MAPPED_SUBRESOURCE s_snap_mapped;
+static int s_snap_mapped_valid = 0;
+static unsigned s_snap_gen = 0;          /* bumped whenever efb_snapshot is rewritten */
+static unsigned s_snap_gen_mapped = 0;
+static UINT s_snap_w = 0, s_snap_h = 0;
+
+static void d3d11_snapshot_map_release(void) {
+    if (s_snap_mapped_valid && s_snap_staging) {
+        ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_snap_staging, 0);
+    }
+    s_snap_mapped_valid = 0;
+}
+
+/* Ensures the snapshot is mapped for the current generation. Returns 1 when `out` is valid. */
+static int d3d11_snapshot_map_get(D3D11_MAPPED_SUBRESOURCE* out) {
+    if (!s_d3d11.efb_snapshot) return 0;
+    if (!s_snap_staging || s_snap_w != s_d3d11.efb_snapshot_w || s_snap_h != s_d3d11.efb_snapshot_h) {
+        d3d11_snapshot_map_release();
+        if (s_snap_staging) { ID3D11Texture2D_Release(s_snap_staging); s_snap_staging = NULL; }
+        D3D11_TEXTURE2D_DESC sd;
+        ID3D11Texture2D_GetDesc(s_d3d11.efb_snapshot, &sd);
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        sd.MiscFlags = 0;
+        if (FAILED(ID3D11Device_CreateTexture2D(s_d3d11.device, &sd, NULL, &s_snap_staging))) {
+            s_snap_staging = NULL;
+            return 0;
+        }
+        s_snap_w = sd.Width;
+        s_snap_h = sd.Height;
+        s_snap_gen_mapped = s_snap_gen + 1u;   /* force a fresh copy below */
+    }
+    if (!s_snap_mapped_valid || s_snap_gen_mapped != s_snap_gen) {
+        d3d11_snapshot_map_release();
+        ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)s_snap_staging,
+                                         (ID3D11Resource*)s_d3d11.efb_snapshot);
+        if (FAILED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)s_snap_staging, 0,
+                                          D3D11_MAP_READ, 0, &s_snap_mapped))) {
+            return 0;
+        }
+        s_snap_mapped_valid = 1;
+        s_snap_gen_mapped = s_snap_gen;
+    }
+    *out = s_snap_mapped;
+    return 1;
+}
+
 static void d3d11_capture_efb_snapshot(void) {
     ID3D11Texture2D* back_buffer = NULL;
     if (FAILED(IDXGISwapChain_GetBuffer(s_d3d11.swap_chain, 0, &IID_ID3D11Texture2D, (void**)&back_buffer)))
@@ -2105,6 +2161,9 @@ static void d3d11_capture_efb_snapshot(void) {
     }
     ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)s_d3d11.efb_snapshot,
                                      (ID3D11Resource*)back_buffer);
+    /* The cached map above is stale from here on: drop it before the next copy reads the snapshot. */
+    ++s_snap_gen;
+    d3d11_snapshot_map_release();
     ID3D11Texture2D_Release(back_buffer);
 }
 
@@ -2513,10 +2572,19 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     desc.MiscFlags = 0;
     ID3D11Texture2D* staging = NULL;
-    if (SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
-        ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)staging, (ID3D11Resource*)source);
-        D3D11_MAPPED_SUBRESOURCE mapped;
-        if (SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)staging, 0, D3D11_MAP_READ, 0, &mapped))) {
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    int have_map = 0;
+    /* 5c.46 AP-CD §9.5: a snapshot-source copy reuses the frame's one staging map (see
+     * d3d11_snapshot_map_get). Everything below is unchanged - `mapped` simply points at the
+     * shared mapping, and `staging` stays NULL so the tail does not unmap or release it. */
+    const bool snap_map = src_snapshot && d3d11_snapshot_map_get(&mapped);
+    if (snap_map) have_map = 1;
+    if (snap_map || SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
+        if (!snap_map) {
+            ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)staging, (ID3D11Resource*)source);
+            have_map = SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)staging, 0, D3D11_MAP_READ, 0, &mapped));
+        }
+        if (have_map) {
             const uint8_t* src = (const uint8_t*)mapped.pData;
             /* Is the source we are about to sample actually the drawn frame? Scan a
              * coarse grid of the mapped backbuffer and report its brightness range.
@@ -2847,7 +2915,7 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                     s_chain_idx++;
                 }
             }
-            ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)staging, 0);
+            if (staging) ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)staging, 0);
             /* Dump a copy destination as a PPM, decoded with the same tile layout, so the
              * picture the guest will sample can be compared with the Dolphin reference
              * dump. TLS_EFB_DUMP=<frame> dumps the copies issued in that frame. */
@@ -2912,7 +2980,7 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                 }
             }
         }
-        ID3D11Texture2D_Release(staging);
+        if (staging) ID3D11Texture2D_Release(staging);
     }
     if (have_backbuffer) ID3D11Texture2D_Release(source);
 }
