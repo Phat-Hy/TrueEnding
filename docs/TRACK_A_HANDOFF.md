@@ -1061,3 +1061,85 @@ Two things this sweep proved about scaling:
 Also: `game_field.c` **defines** `dtor_80084684` as an asm block, so widening its call sites requires widening
 that asm *header* to `asm void dtor_80084684(void *p)` - and `(?m)^...$` anchors need `\r?$` in this tree, or a
 CRLF file silently ignores the replacement (that is how a body got deleted and restored from HEAD in one step).
+
+### 9.18 Batches 10-14: 56 functions / 5 152 B, and the four walls that stopped the rest
+
+This session took the repeated-shape list to exhaustion and started on the one-off set. State: still
+99.77 % fuzzy / 99.29 % matched / 99.77 % linked, 7,424,564 B / 17,992 fn - every conversion here was
+byte-neutral, the deliverable is the C.
+
+| batch | what | functions | bytes |
+|---|---|---|---|
+| 10 | `game_action` state machines, verbatim from `game_collision`/`game_stage` siblings | 6 | 1 392 |
+| 11 | `game_net_func_call` metaclass helpers (flag 3/0/1/else) | 4 | 736 |
+| 12 | small wrappers: ax setters, md5 init + dtors, talk strcpy, bta_sys variadic log, game_state writers | 23 | 944 |
+| 13 | AXAlloc interrupt setters, game_event selectors, game_mission/player_skill deleting dtors | 12 | 1 200 |
+| 14 | one-offs: counted scans, float range test, zero fill, guarded callbacks | 11 | 880 |
+| **total** | | **56** | **5 152** |
+
+#### The repeated-shape list is now all walls
+
+After these batches `build/shapes.ps1 -MinCount 3` reports **16 groups / 5 756 B**, and every group above
+~100 B is one of four walls:
+
+| group | bytes | score | why |
+|---|---|---|---|
+| 3x284 B `game_map_ladder` / `game_scene_title` / `game_map_water_flow` | 2 556 | **99.014** | only delta is the src/t callee-saved pair (target src=r31/t=r30; build swaps them). Twelve spellings tried: declaration order both ways, block scope, assignment-in-condition, initialiser form, roles swapped (alloc vs loaded), void**/u32*/u8*/const types, mem_free return type. Every compiling one gives the identical 14-instruction diff |
+| 2x3x204 B `game_net_patch_apply`, 3x132 B `game_system_home_render`, 3x124 B `msl_cpp` | 2 000 | ~95 | the container destructor zero-fill is `lwz r0,4(r3); subf r0,r0,r0; stw` - MWCC folds any x - x spelling to `li r0,0`, so the three bytes and the instruction never appear. The *beq chain* is reproducible: one `if (p)` per beq (a 4-deep nest gives four beqs, CR0 is reused, no second cmpwi) |
+| 4x64 B `game_net_func_call` | 256 | 35 | retail copies a 12-byte struct through two dead stack temps; MWCC forwards the registers and deletes the stores (32 B vs 64 B) |
+| 4x44 B ptmf + 4x3x48 B ptmf + 3x36 B bctr + 3x20 B trampoline | 788 | 98.9 | the 9.16 r12 vtable-chain wall and __ptmf_scall (not expressible from C) |
+
+Also measured: the 3x20 B group is `mr r5,r3; mr r3,r4; lwz r12,0(r5); mtctr; bctr` (a swapped-argument
+trampoline), and the 4x8 B group is `twi 31,0,0; blr` (an unconditional trap) - both need a spelling that
+has not been found, but they are 60 B and 32 B.
+
+#### New templates (extract from `src/`, do not re-derive)
+
+1. **Counted scan loop** - `for (i = 0; i < n; i++)` over a strided array gives `mtctr` + `bdnz`, and
+   `i * stride` is strength-reduced to a running `addi`:
+
+   ```c
+   u8 *e = base + i * 0xd5c;      /* the multiply disappears into the induction add */
+   for (i = 0; i < n; i++) { ... }
+   ```
+
+   Two instances landed (`fn_804DD15C`, `fn_804EB7C8`). The compare operand order matters: put the
+   *argument* first (`if (id == *(u8 *)(e + 0xcc))`) or the `cmplw` operands come out swapped. Element
+   type matters too: `s32 *` gives `cmpwi`, `u32 *` gives `cmplwi`.
+
+2. **Float range test** - `lo <= v && v < hi` compiles to `fcmpo; cror eq,lt,eq; bne` for the lower bound
+   and `fcmpo; bge` for the upper (`fn_800C79DC`). A `>=` returned directly is
+   `fcmpo; cror eq,gt,eq; mfcr; extrwi` (`fn_8019E4A4`).
+
+3. **Variadic shim** - `if (flag == 0) fn(a);` where `fn` is variadic and the argument is the wrapper own
+   parameter: the argument is already in r3, so no `li r3` appears, and the callee `bne cr1` prologue is
+   what makes MWCC emit `crclr 6` before the tail `b`. The flag must be declared `u8` (the load is `lbz`).
+   Seven functions, `bta_sys.c`.
+
+4. **Redundant null check** - one `if (p)` per `beq`; MWCC reuses CR0 so a nested `if (p)` costs one beq
+   and no cmpwi. Needed for every deleting destructor with more than one beq.
+
+5. **Struct-typed store** - `struct S { u32 a,b,c; } *s = p; s->b = (u32)((u8 *)p + 4);` is required to keep
+   the store base at p (a `void*` spelling folds the address into the value register:
+   `stw r4, 0(r4)` instead of `stw r4, 4(r3)`).
+
+#### One-offs: the volume is here
+
+`build/ready.ps1 -MaxInstrs 20` is **2 732 blocks / 121 908 B**; the 5 255-block cheap set is 417 KB.
+Batch 14 proved ~11 in a session is realistic at 80 B each, with per-function declaration widening being
+the usual cost. Reverts to expect: any 80 B function whose only delta is a 2-3 register shuffle (98 %,
+`fn_800A05AC`, `fn_806CCF50`) - check the diff before investing; if every instruction matches but names
+differ, revert and take the next one.
+
+#### Process notes from this session
+
+* `cvt.ps1` rewrites the forward declaration from the body own signature, but **not** the prototypes of
+  *callees*. A callee declared `(void)` in that unit fails the compile; the stale `.o` then still reports
+  100.0. Always check the exit code (this session hit it once with `dtor_80084684` in `game_mission.c`,
+  which was declared `(void)` there, not `(void*)`).
+* `rev.ps1` failed to find a block that `git show HEAD:file` clearly contains; `git checkout -- <file>` was
+  the reliable revert for a file with a single uncommitted change.
+* A whole batch can be nine one-offs plus four repeat groups; gate once, commit once, log the shapes.
+* `docs/TRACK_A_LOG.md` is stored in git as LF. Appending an entry written with CRLF rewrote the whole file
+  (~1 300 lines) into the diff - a 34-line entry became a 1 334-line replacement and a 220 KB patch.
+  Normalise the appended text to LF before `git add` (checked with `python -c` over the blob bytes).
