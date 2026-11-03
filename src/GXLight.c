@@ -1,5 +1,22 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x254 - 0x004];
+    u32 xfReg;              /* 0x0254 */
+    u8  pad258[0x5fc - 0x258];
+    u32 dirtyState;         /* 0x05fc */
+} GXData;
+
+/* Three-bit distance-attenuation field at LSB 4..6. */
+typedef struct { u32 hi : 25; u32 distAttn : 3; u32 lo : 4; } LightAttnBits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
+
 /* External functions referenced */
 extern void GXInitLightObj(void);
 extern void std_sin(void);
@@ -13,7 +30,7 @@ extern u32 jumptable_807B0C8C[];
 extern u32 jumptable_807B0D80[];
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern u8 lbl_8087E8B8[8];
 extern f32 lbl_80888750;
 extern f32 lbl_80888754;
@@ -48,7 +65,7 @@ void fn_80615AD0(void *dest, const void *src);
 void fn_80615AE0(void);
 void fn_80615B60(void);
 void fn_80615C40(void);
-void GXInitLightDistAttn(void);
+void GXInitLightDistAttn(u32 attn);
 void GXInitLightSpot(void);
 void GXGetTexBufferSize(void);
 void fn_80615F30(void);
@@ -516,18 +533,13 @@ lbl_fn_80615C40_000005F0:
     blr
 }
 
-asm void GXInitLightDistAttn(void)
+void GXInitLightDistAttn(u32 attn)
 {
-    nofralloc
-    lwz r4, __GXData
-    lwz r0, 0x254(r4)
-    rlwimi r0, r3, 4, 25, 27
-    stw r0, 0x254(r4)
-    lwz r0, 0x5fc(r4)
-    oris r0, r0, 0x100
-    ori r0, r0, 0x4
-    stw r0, 0x5fc(r4)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    ((LightAttnBits *)&gx->xfReg)->distAttn = attn;
+    gx->dirtyState = gx->dirtyState | 0x01000004;
 }
 
 asm void GXInitLightSpot(void)

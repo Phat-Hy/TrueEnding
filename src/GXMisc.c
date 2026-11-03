@@ -3,6 +3,17 @@
 #include "revolution/os/OSInterrupt.h"
 #include "revolution/os/OSThread.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x22c - 0x004];
+    u32 peCtrl;             /* 0x022c */
+} GXData;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* Runtime / ABI helpers */
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
@@ -17,7 +28,7 @@ extern void fn_80612CD0(void);
 extern void __GXSetDirtyState(void);
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern u32 __memReg;
 extern u32 __peReg;
 extern u8 lbl_808800A0[8];
@@ -459,18 +470,14 @@ lbl_fn_806140C0_0000057C:
     blr
 }
 
-asm void __GXFlushPixelEngine(void)
+void __GXFlushPixelEngine(void)
 {
-    nofralloc
-    lis r4, 0xcc01
-    li r0, 0x61
-    stb r0, -0x8000(r4)
-    li r0, 0x0
-    lwz r5, __GXData
-    lwz r3, 0x22c(r5)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r5)
-    blr
+    GXData *gx;
+
+    GX_FIFO_U8(0x61);
+    gx = __GXData;
+    GX_FIFO_U32(gx->peCtrl);
+    gx->bpSentNot = 0;
 }
 
 asm void fn_806141C0(void)

@@ -1,5 +1,25 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x014 - 0x004];
+    u32 vtxDesc;            /* 0x0014 */
+    u32 vtxDescHi;          /* 0x0018 */
+    u8  pad1c[0x524 - 0x01c];
+    u8  attrCount;          /* 0x0524 */
+    u8  attrCount2;         /* 0x0525 */
+    u8  pad526[0x5fc - 0x526];
+    u32 dirtyState;         /* 0x05fc */
+} GXData;
+
+/* Two-bit "NBT" flag inside the vertex-descriptor word, at LSB 9..10. */
+typedef struct { u32 hi : 21; u32 nbt : 2; u32 lo : 9; } VtxDescBits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* External Jumptables in .rodata */
 extern u8 jumptable_807B0750[];
 extern u8 jumptable_807B07B8[];
@@ -8,7 +28,7 @@ extern u8 jumptable_807B0864[];
 extern u8 jumptable_807B08A8[];
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern u32 lbl_8087E870;
 extern u32 lbl_8087E874;
 extern u8 lbl_8087E878[8];
@@ -22,7 +42,7 @@ void __GXInitVtxDesc(void);
 void GXSetVtxAttrFmt(void);
 void fn_806136C0(void);
 void fn_80613890(void);
-void GXSetArray(void);
+void GXSetArray(s32 attr, void *base, u32 stride);
 void GXInvalidateVtxCache(void);
 void __GXSetVtxDesc(void);
 void GXClearVtxDesc(void);
@@ -760,26 +780,20 @@ lbl_fn_80613890_00000A6C:
     blr
 }
 
-asm void GXSetArray(void)
+void GXSetArray(s32 attr, void *base, u32 stride)
 {
-    nofralloc
-    cmpwi r3, 0x19
-    bne lbl_GXSetArray_00000A9C
-    li r3, 0xa
-lbl_GXSetArray_00000A9C:
-    lis r6, 0xcc01
-    subi r8, r3, 0x9
-    li r7, 0x8
-    stb r7, -0x8000(r6)
-    ori r0, r8, 0xa0
-    clrlwi r3, r4, 2
-    stb r0, -0x8000(r6)
-    ori r0, r8, 0xb0
-    stw r3, -0x8000(r6)
-    stb r7, -0x8000(r6)
-    stb r0, -0x8000(r6)
-    stw r5, -0x8000(r6)
-    blr
+    u32 a;
+
+    if (attr == 0x19) {
+        attr = 0xa;
+    }
+    a = attr - 9;
+    GX_FIFO_U8(8);
+    GX_FIFO_U8(a | 0xa0);
+    GX_FIFO_U32((u32)base & 0x3fffffff);
+    GX_FIFO_U8(8);
+    GX_FIFO_U8(a | 0xb0);
+    GX_FIFO_U32(stride);
 }
 
 void GXInvalidateVtxCache(void)

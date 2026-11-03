@@ -1,11 +1,25 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x174 - 0x004];
+    u32 indMask;            /* 0x0174 */
+} GXData;
+
+/* Low byte of a shadow word. */
+typedef struct { u32 hi : 24; u32 b : 8; } ByteBits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* External functions referenced */
 extern void _savegpr_23(void);
 extern void _restgpr_23(void);
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern u8 lbl_8087E880[8];
 extern u8 lbl_8087E888[8];
 extern u8 lbl_8087E890[8];
@@ -48,7 +62,7 @@ void GXSetTexCoordScaleManually(void);
 void GXInitTexObjDefault(void);
 void fn_80617270(void);
 void fn_806172D0(void);
-void __GXSetIndirectMask(void);
+void __GXSetIndirectMask(u32 mask);
 void __GXFlushTextureState(void);
 
 void fn_80616380(void *obj, void *val)
@@ -1153,33 +1167,26 @@ void fn_806172D0(void)
 {
 }
 
-asm void __GXSetIndirectMask(void)
+void __GXSetIndirectMask(u32 mask)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r4, 0xcc01
-    li r5, 0x61
-    li r0, 0x0
-    lwz r6, 0x174(r7)
-    rlwimi r6, r3, 0, 24, 31
-    stw r6, 0x174(r7)
-    stb r5, -0x8000(r4)
-    lwz r3, 0x174(r7)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->indMask;
+    ((ByteBits *)&reg)->b = mask;
+    gx->indMask = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->indMask);
+    gx->bpSentNot = 0;
 }
 
-asm void __GXFlushTextureState(void)
+void __GXFlushTextureState(void)
 {
-    nofralloc
-    lis r4, 0xcc01
-    li r0, 0x61
-    stb r0, -0x8000(r4)
-    li r0, 0x0
-    lwz r5, __GXData
-    lwz r3, 0x174(r5)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r5)
-    blr
+    GXData *gx;
+
+    GX_FIFO_U8(0x61);
+    gx = __GXData;
+    GX_FIFO_U32(gx->indMask);
+    gx->bpSentNot = 0;
 }

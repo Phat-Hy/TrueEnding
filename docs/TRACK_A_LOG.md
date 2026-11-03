@@ -1468,4 +1468,55 @@ Reverted, and why:
   `rlwimi` rotate (`SH=31`), which a bitfield insert cannot express.
 
 One unit all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
-12 asm blocks retired (14,727 -> 14,715).
+12 asm blocks retired (14,728 -> 14,716).
+## Session 2026-11-03 - Batch 19: the same GXData template in six more SDK units (476 B)
+
+Batch 18's construction ports to the sibling units unchanged: a partial `GXData` per unit (pads sized
+to the retail offsets), `extern GXData *__GXData`, the two volatile FIFO stores, and a bitfield struct
+per packed word. Nine functions, six units, 476 B - eight of the nine at 100.0 % on the first spelling:
+
+| unit | function | bytes | shape |
+|---|---|---|---|
+| GXBump | GXSetTevColorIn | 64 | `tevColorIn[stage]` (0x180), four 4-bit nibbles, reload-free FIFO write |
+| GXBump | GXSetTevColorOp | 64 | `tevColorOp[stage]` (0x1c0), four 3-bit fields + 4-bit tail |
+| GXFrameBuf | GXSetDispCopySrc | 64 | two BP copy-rect words: cmd byte 0x49/0x4a + two 10-bit coordinates |
+| GXFrameBuf | GXSetTexCopySrc | 64 | same body, shadow words 0x240/0x244 (the unit needs a 0x23c pad word) |
+| GXAttr | GXSetArray | 64 | `attr == 0x19 -> 0xa`, five FIFO writes, `base & 0x3fffffff` |
+| GXTexture | __GXSetIndirectMask | 48 | 8-bit field of 0x174, shadow stored *before* the FIFO write, then reloaded |
+| GXTexture | __GXFlushTextureState | 36 | just `0x61` + `indMask` + `bpSentNot = 0` |
+| GXMisc | __GXFlushPixelEngine | 36 | same body with `peCtrl` at 0x22c |
+| GXLight | GXInitLightDistAttn | 36 | 3-bit field at LSB 4..6 of 0x254, `dirtyState \|= 0x01000004` |
+
+Three details that generalize:
+
+* **A "flush" is a *three*-statement body**: `GX_FIFO_U8(0x61); gx = __GXData; GX_FIFO_U32(gx->word);
+  gx->bpSentNot = 0;` - with the pointer read *after* the byte write, which is where retail loads it
+  (`lwz r5, __GXData` at slot 4 of 9). Declaring `gx` first instead moves it to slot 0 and the score
+  drops even though the instruction multiset is identical.
+* **`cmpwi` vs `cmplwi` is the parameter's signedness, and it is the only diff.** `GXSetArray`'s
+  `attr == 0x19` is `cmpwi` in retail, so `attr` must be `s32`; with `u32` the same body scores
+  exactly 96.25 % with one instruction differing. Also `clrlwi r3,r4,2` is a *30-bit* mask
+  (`& 0x3fffffff`), not `& 0x3ffffffc` - GAS's `clrlwi` clears the high bits.
+* **A wrong pad in the partial struct is caught by an off-by-4 store offset**, not by a score of 0:
+  GXSetTexCopySrc scored 99.875 % until a `cpDispStride` word was inserted at 0x23c to push
+  `cpTexSrc`/`cpTexSrcHi` to 0x240/0x244.
+
+Attempted and reverted:
+
+* **__GXInitVtxDesc (52 B) - 98.077 %.** The body is right (`reg = 0`, 2-bit NBT field at LSB 9..10,
+  two zeroed words, two zeroed bytes, `dirtyState \|= 8`) and the instruction sequence is identical,
+  but retail materialises the field value in `r0` and the word in `r3` while this build swaps the
+  pair. Three spellings (assignment vs initialiser, bitfield on the local word vs on the member) are
+  the identical 13 instructions and the identical swap - the same wall as GXSetNumTevStages, and now
+  measured twice, so read it as *"a field whose value is a compile-time constant" is a wall*; a field
+  whose value is a *parameter* is fine.
+* GXClearVtxDesc (36 B): the 4-bit field at LSB 0..3 of 0x254 is written from `r3`, but the function
+  takes no arguments and has no caller-supplied value in `r3` - there is no C spelling for "take the
+  incoming garbage register".
+* GXInitTlutRegion (32 B) and fn_80618630 (60 B): both need a `>> 9` / `>> 1` folded into the
+  `rlwimi` rotate (`SH=23` / `SH=31`), which a bitfield insert cannot express.
+* GXSetDispCopyDst (36 B): retail is `clrlslwi r0,r3,17,1` + `srawi r0,r0,5`, i.e. `(u16)(wd * 2) >> 5`
+  through a signed shift; a plain `wd >> 4` is one instruction.
+
+Six units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+9 asm blocks retired (14,716 -> 14,707).

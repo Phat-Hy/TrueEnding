@@ -1,13 +1,29 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x180 - 0x004];
+    u32 tevColorIn[16];     /* 0x0180 */
+    u32 tevColorOp[16];     /* 0x01c0 */
+} GXData;
+
+/* Bitfield views: the first member takes the MSBs, so a field at LSB k needs hi : 31-k. */
+typedef struct { u32 hi : 16; u32 a : 4; u32 b : 4; u32 c : 4; u32 d : 4; } TevColorInBits;
+typedef struct { u32 hi : 16; u32 a : 3; u32 b : 3; u32 c : 3; u32 d : 3; u32 lo : 4; } TevColorOpBits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* External symbols referenced */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern u8 lbl_807B0DC0[];
 
 /* Function declarations */
 void GXSetTevDirect(void);
-void GXSetTevColorIn(void);
-void GXSetTevColorOp(void);
+void GXSetTevColorIn(u32 stage, u32 a, u32 b, u32 c, u32 d);
+void GXSetTevColorOp(u32 stage, u32 a, u32 b, u32 c, u32 d);
 void GXSetTevIndirect(void);
 void GXSetTevIndTile(void);
 void fn_80617520(void);
@@ -58,46 +74,38 @@ lbl_GXSetTevDirect_0000003C:
     blr
 }
 
-asm void GXSetTevColorIn(void)
+void GXSetTevColorIn(u32 stage, u32 a, u32 b, u32 c, u32 d)
 {
-    nofralloc
-    lwz r11, __GXData
-    slwi r0, r3, 2
-    lis r3, 0xcc01
-    li r8, 0x61
-    add r10, r11, r0
-    li r0, 0x0
-    lwz r9, 0x180(r10)
-    rlwimi r9, r4, 12, 16, 19
-    rlwimi r9, r5, 8, 20, 23
-    stb r8, -0x8000(r3)
-    rlwimi r9, r6, 4, 24, 27
-    rlwimi r9, r7, 0, 28, 31
-    stw r9, -0x8000(r3)
-    stw r9, 0x180(r10)
-    sth r0, 0x2(r11)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevColorIn[stage];
+    ((TevColorInBits *)&reg)->a = a;
+    ((TevColorInBits *)&reg)->b = b;
+    ((TevColorInBits *)&reg)->c = c;
+    ((TevColorInBits *)&reg)->d = d;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevColorIn[stage] = reg;
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetTevColorOp(void)
+void GXSetTevColorOp(u32 stage, u32 a, u32 b, u32 c, u32 d)
 {
-    nofralloc
-    lwz r11, __GXData
-    slwi r0, r3, 2
-    lis r3, 0xcc01
-    li r8, 0x61
-    add r10, r11, r0
-    li r0, 0x0
-    lwz r9, 0x1c0(r10)
-    rlwimi r9, r4, 13, 16, 18
-    rlwimi r9, r5, 10, 19, 21
-    stb r8, -0x8000(r3)
-    rlwimi r9, r6, 7, 22, 24
-    rlwimi r9, r7, 4, 25, 27
-    stw r9, -0x8000(r3)
-    stw r9, 0x1c0(r10)
-    sth r0, 0x2(r11)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevColorOp[stage];
+    ((TevColorOpBits *)&reg)->a = a;
+    ((TevColorOpBits *)&reg)->b = b;
+    ((TevColorOpBits *)&reg)->c = c;
+    ((TevColorOpBits *)&reg)->d = d;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevColorOp[stage] = reg;
+    gx->bpSentNot = 0;
 }
 
 asm void GXSetTevIndirect(void)

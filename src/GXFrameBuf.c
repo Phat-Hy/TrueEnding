@@ -1,17 +1,36 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x230 - 0x004];
+    u32 cpDispSrc;          /* 0x0230 */
+    u32 cpDispSrcHi;        /* 0x0234 */
+    u32 cpDispDst;          /* 0x0238 */
+    u32 cpDispStride;       /* 0x023c */
+    u32 cpTexSrc;           /* 0x0240 */
+    u32 cpTexSrcHi;         /* 0x0244 */
+} GXData;
+
+/* A BP copy-rectangle word: command byte on top, two 10-bit coordinates below it. */
+typedef struct { u32 cmd : 8; u32 zero : 4; u32 y : 10; u32 x : 10; } CopyRectBits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* External functions referenced */
 extern void fn_80615F30(void);
 extern void runtime_clampDouble(void);
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 extern f32 lbl_80888740;
 extern f64 lbl_80888748;
 
 /* Function declarations */
-void GXSetDispCopySrc(void);
-void GXSetTexCopySrc(void);
+void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht);
+void GXSetTexCopySrc(u16 left, u16 top, u16 wd, u16 ht);
 void GXSetDispCopyDst(void);
 void GXSetTexCopyDst(void);
 void fn_80614E40(void);
@@ -25,46 +44,42 @@ void GXCopyDisp(void);
 void GXCopyTex(void);
 void fn_806156C0(void);
 
-asm void GXSetDispCopySrc(void)
+void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht)
 {
-    nofralloc
-    lwz r8, __GXData
-    li r7, 0x0
-    rlwimi r7, r3, 0, 22, 31
-    subi r0, r5, 0x1
-    rlwimi r7, r4, 10, 12, 21
-    li r4, 0x49
-    li r3, 0x0
-    rlwimi r3, r0, 0, 22, 31
-    rlwimi r7, r4, 24, 0, 7
-    subi r0, r6, 0x1
-    stw r7, 0x230(r8)
-    rlwimi r3, r0, 10, 12, 21
-    li r0, 0x4a
-    rlwimi r3, r0, 24, 0, 7
-    stw r3, 0x234(r8)
-    blr
+    GXData *gx;
+    u32 a;
+    u32 b;
+
+    gx = __GXData;
+    a = 0;
+    ((CopyRectBits *)&a)->x = left;
+    ((CopyRectBits *)&a)->y = top;
+    ((CopyRectBits *)&a)->cmd = 0x49;
+    b = 0;
+    ((CopyRectBits *)&b)->x = wd - 1;
+    ((CopyRectBits *)&b)->y = ht - 1;
+    ((CopyRectBits *)&b)->cmd = 0x4a;
+    gx->cpDispSrc = a;
+    gx->cpDispSrcHi = b;
 }
 
-asm void GXSetTexCopySrc(void)
+void GXSetTexCopySrc(u16 left, u16 top, u16 wd, u16 ht)
 {
-    nofralloc
-    lwz r8, __GXData
-    li r7, 0x0
-    rlwimi r7, r3, 0, 22, 31
-    subi r0, r5, 0x1
-    rlwimi r7, r4, 10, 12, 21
-    li r4, 0x49
-    li r3, 0x0
-    rlwimi r3, r0, 0, 22, 31
-    rlwimi r7, r4, 24, 0, 7
-    subi r0, r6, 0x1
-    stw r7, 0x240(r8)
-    rlwimi r3, r0, 10, 12, 21
-    li r0, 0x4a
-    rlwimi r3, r0, 24, 0, 7
-    stw r3, 0x244(r8)
-    blr
+    GXData *gx;
+    u32 a;
+    u32 b;
+
+    gx = __GXData;
+    a = 0;
+    ((CopyRectBits *)&a)->x = left;
+    ((CopyRectBits *)&a)->y = top;
+    ((CopyRectBits *)&a)->cmd = 0x49;
+    b = 0;
+    ((CopyRectBits *)&b)->x = wd - 1;
+    ((CopyRectBits *)&b)->y = ht - 1;
+    ((CopyRectBits *)&b)->cmd = 0x4a;
+    gx->cpTexSrc = a;
+    gx->cpTexSrcHi = b;
 }
 
 asm void GXSetDispCopyDst(void)
