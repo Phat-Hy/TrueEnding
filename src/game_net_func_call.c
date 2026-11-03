@@ -43,7 +43,7 @@ extern void fn_80504194(void);
 extern void fn_805043C0(void);
 extern void fn_805045EC(void);
 extern void fn_80504818(void);
-extern void strcmp(void);
+extern s32 strcmp(const char *a, const char *b);
 extern void __destroy_new_array(void);
 extern void __ptmf_scall(void);
 
@@ -103,19 +103,19 @@ void fn_80503100(void *p, f32 a, f32 b);
 void fn_8050310C(void);
 void fn_8050314C(void);
 void fn_8050326C(void);
-void fn_80503298(void);
+void fn_80503298(void *p, void **out, s32 flag);
 void fn_80503350(void);
 void fn_80503390(void);
 void fn_805034B0(void);
-void fn_805034DC(void);
+void fn_805034DC(void *p, void **out, s32 flag);
 void fn_80503594(void);
 void fn_805035D4(void);
 void fn_805036F4(void);
-void fn_80503720(void);
+void fn_80503720(void *p, void **out, s32 flag);
 void fn_805037D8(void);
 void fn_80503818(void);
 void fn_80503938(void);
-void fn_80503964(void);
+void fn_80503964(void *p, void **out, s32 flag);
 void fn_80503A1C(void);
 void fn_80503A58(void);
 void fn_80503AB0(void *p);
@@ -1368,59 +1368,28 @@ asm void fn_8050326C(void)
     blr
 }
 
-asm void fn_80503298(void)
+void fn_80503298(void *p, void **out, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_80503298_000011CC
-    lis r3, lbl_80792D00@ha
-    addi r3, r3, lbl_80792D00@l
-    stw r3, 0x0(r4)
-    b lbl_fn_80503298_00001238
-lbl_fn_80503298_000011CC:
-    cmpwi r5, 0x0
-    bne lbl_fn_80503298_00001200
-    cmpwi r4, 0x0
-    beq lbl_fn_80503298_00001238
-    lwz r5, 0x0(r3)
-    lwz r0, 0x4(r3)
-    stw r0, 0x4(r4)
-    stw r5, 0x0(r4)
-    lwz r0, 0x8(r3)
-    stw r0, 0x8(r4)
-    lwz r0, 0xc(r3)
-    stw r0, 0xc(r4)
-    b lbl_fn_80503298_00001238
-lbl_fn_80503298_00001200:
-    cmpwi r5, 0x1
-    beq lbl_fn_80503298_00001238
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80792D00@ha
-    lwz r4, lbl_80792D00@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_80503298_00001230
-    stw r30, 0x0(r31)
-    b lbl_fn_80503298_00001238
-lbl_fn_80503298_00001230:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_80503298_00001238:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    struct Pair { u32 a; u32 b; };
+    s32 eq;
+
+    if (flag == 3) {
+        *out = lbl_80792D00;
+    } else if (flag == 0) {
+        if (out != 0) {
+            *(struct Pair *)out = *(struct Pair *)p;
+            ((u32 *)out)[2] = ((u32 *)p)[2];
+            ((u32 *)out)[3] = ((u32 *)p)[3];
+        }
+    } else if (flag == 1) {
+    } else {
+        eq = (strcmp(*(char **)(*(void **)out), *(char **)lbl_80792D00) == 0);
+        if (eq) {
+            *out = p;
+        } else {
+            *out = 0;
+        }
+    }
 }
 
 asm void fn_80503350(void)
@@ -1543,59 +1512,28 @@ asm void fn_805034B0(void)
     blr
 }
 
-asm void fn_805034DC(void)
+void fn_805034DC(void *p, void **out, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_805034DC_00001410
-    lis r3, lbl_80792D08@ha
-    addi r3, r3, lbl_80792D08@l
-    stw r3, 0x0(r4)
-    b lbl_fn_805034DC_0000147C
-lbl_fn_805034DC_00001410:
-    cmpwi r5, 0x0
-    bne lbl_fn_805034DC_00001444
-    cmpwi r4, 0x0
-    beq lbl_fn_805034DC_0000147C
-    lwz r5, 0x0(r3)
-    lwz r0, 0x4(r3)
-    stw r0, 0x4(r4)
-    stw r5, 0x0(r4)
-    lwz r0, 0x8(r3)
-    stw r0, 0x8(r4)
-    lwz r0, 0xc(r3)
-    stw r0, 0xc(r4)
-    b lbl_fn_805034DC_0000147C
-lbl_fn_805034DC_00001444:
-    cmpwi r5, 0x1
-    beq lbl_fn_805034DC_0000147C
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80792D08@ha
-    lwz r4, lbl_80792D08@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_805034DC_00001474
-    stw r30, 0x0(r31)
-    b lbl_fn_805034DC_0000147C
-lbl_fn_805034DC_00001474:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_805034DC_0000147C:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    struct Pair { u32 a; u32 b; };
+    s32 eq;
+
+    if (flag == 3) {
+        *out = lbl_80792D08;
+    } else if (flag == 0) {
+        if (out != 0) {
+            *(struct Pair *)out = *(struct Pair *)p;
+            ((u32 *)out)[2] = ((u32 *)p)[2];
+            ((u32 *)out)[3] = ((u32 *)p)[3];
+        }
+    } else if (flag == 1) {
+    } else {
+        eq = (strcmp(*(char **)(*(void **)out), *(char **)lbl_80792D08) == 0);
+        if (eq) {
+            *out = p;
+        } else {
+            *out = 0;
+        }
+    }
 }
 
 asm void fn_80503594(void)
@@ -1718,59 +1656,28 @@ asm void fn_805036F4(void)
     blr
 }
 
-asm void fn_80503720(void)
+void fn_80503720(void *p, void **out, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_80503720_00001654
-    lis r3, lbl_80792D10@ha
-    addi r3, r3, lbl_80792D10@l
-    stw r3, 0x0(r4)
-    b lbl_fn_80503720_000016C0
-lbl_fn_80503720_00001654:
-    cmpwi r5, 0x0
-    bne lbl_fn_80503720_00001688
-    cmpwi r4, 0x0
-    beq lbl_fn_80503720_000016C0
-    lwz r5, 0x0(r3)
-    lwz r0, 0x4(r3)
-    stw r0, 0x4(r4)
-    stw r5, 0x0(r4)
-    lwz r0, 0x8(r3)
-    stw r0, 0x8(r4)
-    lwz r0, 0xc(r3)
-    stw r0, 0xc(r4)
-    b lbl_fn_80503720_000016C0
-lbl_fn_80503720_00001688:
-    cmpwi r5, 0x1
-    beq lbl_fn_80503720_000016C0
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80792D10@ha
-    lwz r4, lbl_80792D10@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_80503720_000016B8
-    stw r30, 0x0(r31)
-    b lbl_fn_80503720_000016C0
-lbl_fn_80503720_000016B8:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_80503720_000016C0:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    struct Pair { u32 a; u32 b; };
+    s32 eq;
+
+    if (flag == 3) {
+        *out = lbl_80792D10;
+    } else if (flag == 0) {
+        if (out != 0) {
+            *(struct Pair *)out = *(struct Pair *)p;
+            ((u32 *)out)[2] = ((u32 *)p)[2];
+            ((u32 *)out)[3] = ((u32 *)p)[3];
+        }
+    } else if (flag == 1) {
+    } else {
+        eq = (strcmp(*(char **)(*(void **)out), *(char **)lbl_80792D10) == 0);
+        if (eq) {
+            *out = p;
+        } else {
+            *out = 0;
+        }
+    }
 }
 
 asm void fn_805037D8(void)
@@ -1893,59 +1800,28 @@ asm void fn_80503938(void)
     blr
 }
 
-asm void fn_80503964(void)
+void fn_80503964(void *p, void **out, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_80503964_00001898
-    lis r3, lbl_80792D18@ha
-    addi r3, r3, lbl_80792D18@l
-    stw r3, 0x0(r4)
-    b lbl_fn_80503964_00001904
-lbl_fn_80503964_00001898:
-    cmpwi r5, 0x0
-    bne lbl_fn_80503964_000018CC
-    cmpwi r4, 0x0
-    beq lbl_fn_80503964_00001904
-    lwz r5, 0x0(r3)
-    lwz r0, 0x4(r3)
-    stw r0, 0x4(r4)
-    stw r5, 0x0(r4)
-    lwz r0, 0x8(r3)
-    stw r0, 0x8(r4)
-    lwz r0, 0xc(r3)
-    stw r0, 0xc(r4)
-    b lbl_fn_80503964_00001904
-lbl_fn_80503964_000018CC:
-    cmpwi r5, 0x1
-    beq lbl_fn_80503964_00001904
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80792D18@ha
-    lwz r4, lbl_80792D18@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_80503964_000018FC
-    stw r30, 0x0(r31)
-    b lbl_fn_80503964_00001904
-lbl_fn_80503964_000018FC:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_80503964_00001904:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    struct Pair { u32 a; u32 b; };
+    s32 eq;
+
+    if (flag == 3) {
+        *out = lbl_80792D18;
+    } else if (flag == 0) {
+        if (out != 0) {
+            *(struct Pair *)out = *(struct Pair *)p;
+            ((u32 *)out)[2] = ((u32 *)p)[2];
+            ((u32 *)out)[3] = ((u32 *)p)[3];
+        }
+    } else if (flag == 1) {
+    } else {
+        eq = (strcmp(*(char **)(*(void **)out), *(char **)lbl_80792D18) == 0);
+        if (eq) {
+            *out = p;
+        } else {
+            *out = 0;
+        }
+    }
 }
 
 asm void fn_80503A1C(void)

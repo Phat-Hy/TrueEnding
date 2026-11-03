@@ -1209,3 +1209,31 @@ Both variants keep the declaration order d, c, b, a (c=... before d=...) and the
 is what produces the repeated flag store and the cmpwi tail. Each verified match=100, 0 diffs;
 main/game_action all-52 at 100.00. Full ninja exit 0, orig/main.dol: OK, progress identical
 (7,424,564 B / 17,992 fn) because the asm bodies already matched. 6 asm blocks retired.
+
+## Session 2026-11-03 - Batch 11: four game_net_func_call metaclass helpers (736 B) to 100.0% matching C
+
+The 4-copy 184 B group from build/shapes.ps1. It is the same "flag 3 = type, 0 = copy, 1 = no-op,
+else = cast" family as the 9x284 B group in game_map_ladder / game_scene_title / game_map_water_flow,
+minus the heap copy. One body serves all four; they differ only in the class descriptor they name
+(lbl_80792D00 / 2D08 / 2D10 / 2D18).
+
+  * fn_80503298 / fn_805034DC / fn_80503720 / fn_80503964 (184 B each):
+    flag 3 stores the descriptor address in *out; flag 0 copies 16 bytes from the object into *out
+    (8-byte pair then two words); flag 1 does nothing; anything else compares the object's class-name
+    pointer with the descriptor's first word and, when equal, stores the object pointer, else null.
+
+Two shape facts cost the iterations (both are now templates, extract from src/ instead of re-deriving):
+  * the 16-byte copy is an 8-byte struct pair followed by two separate u32 copies - a straight
+    four-u32 struct assignment pairs the last two words, and a u64 value assignment swaps the
+    word0/word1 registers; only "struct {u32;u32} copy + two scalar copies" matches;
+  * the strcmp operand is a double dereference, `*(char **)(*(void **)out)` - the object pointer is
+    loaded from the out slot and its first word is the class-name pointer.
+
+The 9x284 B group was attempted and abandoned at 99.014 %: its only delta is the src/t callee-saved
+register pair (target src=r31/t=r30, build src=r30/t=r31). Twelve spellings were swept (declaration
+order, block scope, assignment-in-condition, roles reversed, void**/u32*/u8*/const types, initializer
+form) and every compiling one produced the identical swap - the 9.16 register-pair wall. That file was
+restored to asm; the bodies are preserved in build/cv/c9.c..cO.c if a future compiler changes the answer.
+
+main/game_net_func_call 32/32 at 100.00. Full ninja exit 0, orig/main.dol: OK, progress identical
+(7,424,564 B / 17,992 fn). 4 asm blocks retired; strcmp in that unit widened to s32(const char*, const char*).
