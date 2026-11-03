@@ -1143,3 +1143,41 @@ differ, revert and take the next one.
 * `docs/TRACK_A_LOG.md` is stored in git as LF. Appending an entry written with CRLF rewrote the whole file
   (~1 300 lines) into the diff - a 34-line entry became a 1 334-line replacement and a 220 KB patch.
   Normalise the appended text to LF before `git add` (checked with `python -c` over the blob bytes).
+
+### 9.19 Batches 15-17: 17 more one-off functions (1 360 B), and the psq wall
+
+Continuing on the one-off pool after §9.18. Three batches, all 80 B functions:
+
+| batch | functions | units | bytes |
+|---|---|---|---|
+| 15 | 10 | game_effect x2, game_event, game_battle, game_battle_calc, game_camp_party_select x3, game_net_sdk_057, game_player_skill | 800 |
+| 16 | 6 | GXPixel, game_boss_cocoon_shield, game_net_sdk_045, game_player_skill x2, game_town_market_stall | 480 |
+| 17 | 1 | game_net_sdk_060 | 80 |
+
+Shape notes that will recur:
+
+* **Interrupt-locked setters/swaps** (`OSDisableInterrupts` / `OSRestoreInterrupts`) work when the token
+  stays in r3 across the body (no call in between). The units often declare both routines `(void)` - they
+  must be `u32 OSDisableInterrupts(void)` and `void OSRestoreInterrupts(u32)`, else the compile fails
+  and the stale object reports 100.0.
+* **Aliasing forces a reload.** `fn_80717630` reads `*(u32 **)p` twice; caching it in a local gives 76 B
+  instead of 80 B. Same for `fn_806FE8B0`, which re-reads its global after a call.
+* **`s32` vs `u32` operands** pick `cmpw` vs `cmplw`, and the operand order follows the source order:
+  `if (b == a)` and `if (id == *(u8 *)(e + 0xcc))` are the forms that match.
+* Ten of the seventeen needed no second iteration; the four reverts were all register/schedule choices.
+
+#### New wall: 12-byte float vector copies
+
+`fn_8048A350` (game_quest_sub_dialog) and `fn_802CCAAC` (game_post_radial_blur) both copy three floats
+and retail builds them as `psq_l` (two floats) + `lfs`/`stfs` for the third, with the scalar store
+scheduled before the `psq_st`. Neither a three-`u32` copy nor `struct { f32 x, y, z; }` assignment makes
+MWCC emit paired-single stores: 46 % / 33 %, and 68 B / 104 B instead of 80 B. The trigger for psq
+codegen (alignment pragma? a 2-float struct member?) is still unknown - do not re-derive it from the
+typed-struct angle alone.
+
+#### Other near-misses, all one instruction/register
+
+`fn_80635AEC` (btm_inq, 99.5 %), `crowd_selectWaypointByWeight` (79.5 % - MWCC fuses the element address
+into `lhzux`; retail uses `lhzx` + `add` + `lhz`), `fn_80560F9C` (game_wii_classic_button, 81.5 %),
+`fn_80390374` (game_system_net_ssl, 79.25 % - a single `lfs` shared by five `stfs`, which needs the
+constant in a local *after* the early return), `fn_800A05AC`, `fn_806CCF50`.
