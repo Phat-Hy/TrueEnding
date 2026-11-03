@@ -171,7 +171,7 @@ extern u32 lbl_80887C1C;
 void fn_80531814(void *p);
 void fn_80531820(void);
 void fn_805319C8(void);
-void fn_80531E84(void);
+s32 fn_80531E84(void *p);
 void fn_80531ED4(void);
 void fn_80531F48(void);
 void spectateManager_init(void);
@@ -631,31 +631,19 @@ lbl_fn_805319C8_000005F8:
     blr
 }
 
-asm void fn_80531E84(void)
+s32 fn_80531E84(void *p)
 {
-    nofralloc
-    lwz r4, 0x6c(r3)
-    cmpwi r4, 0x0
-    bne lbl_fn_80531E84_00000684
-    li r3, 0x1
-    blr
-lbl_fn_80531E84_00000684:
-    subi r0, r4, 0x1
-    lwz r4, 0x70(r3)
-    mulli r0, r0, 0x110
-    lwzux r0, r4, r0
-    cmpwi r0, 0x4
-    bne lbl_fn_80531E84_000006B8
-    lfs f1, 0x48(r3)
-    lfs f0, 0x4(r4)
-    fcmpo cr0, f1, f0
-    cror eq, gt, eq
-    bne lbl_fn_80531E84_000006B8
-    li r3, 0x1
-    blr
-lbl_fn_80531E84_000006B8:
-    li r3, 0x0
-    blr
+    s32 n = *(s32 *)((u8 *)p + 0x6c);
+    s32 *e;
+
+    if (n == 0) {
+        return 1;
+    }
+    e = (s32 *)(*(u32 *)((u8 *)p + 0x70) + (n - 1) * 0x110);
+    if (*e == 4 && *(f32 *)((u8 *)p + 0x48) >= *(f32 *)((u8 *)e + 4)) {
+        return 1;
+    }
+    return 0;
 }
 
 asm void fn_80531ED4(void)

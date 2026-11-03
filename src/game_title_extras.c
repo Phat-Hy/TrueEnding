@@ -10,7 +10,7 @@ extern void str_assignBuffer(void);
 extern void mem_alloc(void);
 extern void mem_free(void);
 extern void msg_getMessageById(void);
-extern void skin_playAnimationByName(void);
+extern void skin_playAnimationByName(void *a, void *b, s32 c, s32 d);
 extern void atn_Task_constructor(void);
 extern void atn_Task_destructor(void);
 extern void atn_Task_setActive(void);
@@ -66,7 +66,7 @@ extern u32 lbl_80885C48;
 extern u32 lbl_80885C4C;
 
 /* Function declarations */
-void fn_803B42E8(void);
+void fn_803B42E8(void *p, void *q);
 void fn_803B4338(void);
 void fn_803B434C(void);
 void fn_803B443C(void);
@@ -87,31 +87,15 @@ void fn_803B58D8(void);
 void fn_803B5950(void);
 void fn_803B5974(void);
 
-asm void fn_803B42E8(void)
+void fn_803B42E8(void *p, void *q)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    lwz r5, lbl_8087EFE8
-    cmpwi r5, 0x0
-    beq lbl_fn_803B42E8_00000020
-    li r0, 0x5
-    stw r0, 0x34d0(r5)
-lbl_fn_803B42E8_00000020:
-    li r5, 0x0
-    li r6, -0x1
-    bl skin_playAnimationByName
-    lwz r3, lbl_8087EFE8
-    cmpwi r3, 0x0
-    beq lbl_fn_803B42E8_00000040
-    li r0, 0x0
-    stw r0, 0x34d0(r3)
-lbl_fn_803B42E8_00000040:
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (lbl_8087EFE8 != 0) {
+        *(u32 *)(lbl_8087EFE8 + 0x34d0) = 5;
+    }
+    skin_playAnimationByName(p, q, 0, -1);
+    if (lbl_8087EFE8 != 0) {
+        *(u32 *)(lbl_8087EFE8 + 0x34d0) = 0;
+    }
 }
 
 asm void fn_803B4338(void)

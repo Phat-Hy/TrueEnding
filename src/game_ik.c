@@ -93,7 +93,7 @@ void fn_800C77D8(void);
 void fn_800C7844(void);
 void fn_800C78CC(void);
 void fn_800C7954(void);
-void fn_800C79DC(void);
+s32 fn_800C79DC(void *p, f32 *q);
 void fn_800C7A2C(void);
 void fn_800C7A30(void);
 void fn_800C7B74(void);
@@ -1123,30 +1123,15 @@ lbl_fn_800C7954_00000CEC:
     blr
 }
 
-asm void fn_800C79DC(void)
+s32 fn_800C79DC(void *p, f32 *q)
 {
-    nofralloc
-    lfs f0, 0x8(r3)
-    li r0, 0x0
-    lfs f1, 0x0(r4)
-    fcmpo cr0, f0, f1
-    cror eq, lt, eq
-    bne lbl_fn_800C79DC_00000D50
-    lfs f0, 0x10(r3)
-    fcmpo cr0, f1, f0
-    bge lbl_fn_800C79DC_00000D50
-    lfs f0, 0xc(r3)
-    lfs f1, 0x4(r4)
-    fcmpo cr0, f0, f1
-    cror eq, lt, eq
-    bne lbl_fn_800C79DC_00000D50
-    lfs f0, 0x14(r3)
-    fcmpo cr0, f1, f0
-    bge lbl_fn_800C79DC_00000D50
-    li r0, 0x1
-lbl_fn_800C79DC_00000D50:
-    mr r3, r0
-    blr
+    s32 r = 0;
+
+    if (*(f32 *)((u8 *)p + 8) <= q[0] && q[0] < *(f32 *)((u8 *)p + 0x10) &&
+        *(f32 *)((u8 *)p + 0xc) <= q[1] && q[1] < *(f32 *)((u8 *)p + 0x14)) {
+        r = 1;
+    }
+    return r;
 }
 
 void fn_800C7A2C(void) {

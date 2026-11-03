@@ -36,7 +36,7 @@ extern void fn_80631254(void);
 extern void fn_806315A4(void);
 extern void fn_806316C0(void);
 extern void fn_80631D88(void);
-extern void fn_80631EA8(void);
+extern void *fn_80631EA8(void *p);
 extern void fn_80631F60(void);
 extern void fn_806322D0(void);
 extern void fn_80632414(void);
@@ -56,7 +56,7 @@ extern void fn_806338F4(void);
 extern void fn_8063395C(void);
 extern void fn_80633AE8(void);
 extern void fn_80633B08(void);
-extern void fn_8063466C(void);
+extern void *fn_8063466C(void *p);
 extern void fn_80634E50(void);
 extern void fn_80635070(void);
 extern void fn_806352E8(void);
@@ -174,7 +174,7 @@ void fn_806394B4(void);
 void fn_80639660(void);
 void fn_80639790(void);
 void fn_80639804(void);
-void fn_80639B60(void);
+void fn_80639B60(void *p, u32 flags);
 void fn_80639BB0(void);
 void fn_80639F90(void);
 void fn_8063A0AC(void);
@@ -3163,30 +3163,17 @@ lbl_fn_80639804_000028D4:
     blr
 }
 
-asm void fn_80639B60(void)
+void fn_80639B60(void *p, u32 flags)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    bl fn_80631EA8
-    cmpwi r3, 0x0
-    beq lbl_fn_80639B60_00002928
-    ori r31, r31, 0x8000
-    sth r31, 0x1a(r3)
-    addi r3, r3, 0x1c
-    bl fn_8063466C
-    cmpwi r3, 0x0
-    beq lbl_fn_80639B60_00002928
-    sth r31, 0x0(r3)
-lbl_fn_80639B60_00002928:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *e = (u8 *)fn_80631EA8(p);
+
+    if (e != 0) {
+        *(u16 *)(e + 0x1a) = flags | 0x8000;
+        e = (u8 *)fn_8063466C(e + 0x1c);
+        if (e != 0) {
+            *(u16 *)e = flags | 0x8000;
+        }
+    }
 }
 
 asm void fn_80639BB0(void)

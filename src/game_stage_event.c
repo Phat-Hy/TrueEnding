@@ -10,7 +10,7 @@ extern void mem_free(void);
 extern void map_debugLog(void);
 extern void atn_Model_findBoneIndex(void);
 extern void atn_Anim_setLayerAnimation(void);
-extern void atn_Anim_getLayerDuration(void);
+extern f32 atn_Anim_getLayerDuration(void *a, s32 b);
 extern void msg_getMessageById(void);
 extern void hurtbox_testCollisionLayer(void);
 extern void player_testStatusCondition(void);
@@ -85,7 +85,7 @@ void fn_8019DBA4(void);
 void fn_8019DF0C(void);
 void fn_8019E358(void);
 void fn_8019E388(void);
-void fn_8019E4A4(void);
+s32 fn_8019E4A4(void *p);
 void fn_8019E4F4(void);
 void fn_8019E670(void);
 void fn_8019EAF0(void);
@@ -868,29 +868,12 @@ lbl_fn_8019E388_00000AFC:
     blr
 }
 
-asm void fn_8019E4A4(void)
+s32 fn_8019E4A4(void *p)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    stfd f31, 0x10(r1)
-    psq_st f31, 0x18(r1), 0, 0
-    lwz r3, 0x4(r3)
-    li r4, 0x0
-    addi r3, r3, 0xb0
-    lfs f31, 0x234(r3)
-    bl atn_Anim_getLayerDuration
-    fcmpo cr0, f31, f1
-    cror eq, gt, eq
-    mfcr r3
-    psq_l f31, 0x18(r1), 0, 0
-    lfd f31, 0x10(r1)
-    extrwi r3, r3, 1, 2
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u8 *q = (u8 *)*(u32 *)((u8 *)p + 4) + 0xb0;
+    f32 v = *(f32 *)(q + 0x234);
+
+    return v >= atn_Anim_getLayerDuration(q, 0);
 }
 
 asm void fn_8019E4F4(void)

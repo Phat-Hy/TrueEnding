@@ -78,7 +78,7 @@ void fn_804DC810(void);
 void fn_804DC85C(void);
 u32 fn_804DCA50(void);
 void fn_804DCA58(void);
-void fn_804DD15C(void);
+void *fn_804DD15C(void *p, u32 id);
 void fn_804DD1AC(void);
 void fn_804DD284(void);
 void fn_804DD298(void);
@@ -1650,32 +1650,21 @@ lbl_fn_804DCA58_00001468:
     blr
 }
 
-asm void fn_804DD15C(void)
+void *fn_804DD15C(void *p, u32 id)
 {
-    nofralloc
-    lwz r0, 0x5e8(r3)
-    li r5, 0x0
-    mtctr r0
-    cmpwi r0, 0x0
-    ble lbl_fn_804DD15C_00001520
-lbl_fn_804DD15C_000014EC:
-    lwz r0, 0x5e4(r3)
-    add r6, r0, r5
-    lwz r0, 0xd0(r6)
-    srwi r0, r0, 31
-    cmplwi r0, 0x1
-    bne lbl_fn_804DD15C_00001518
-    lbz r0, 0xcc(r6)
-    cmplw r4, r0
-    bne lbl_fn_804DD15C_00001518
-    mr r3, r6
-    blr
-lbl_fn_804DD15C_00001518:
-    addi r5, r5, 0xd5c
-    bdnz lbl_fn_804DD15C_000014EC
-lbl_fn_804DD15C_00001520:
-    li r3, 0x0
-    blr
+    s32 n = *(s32 *)((u8 *)p + 0x5e8);
+    s32 i;
+    u8 *e;
+
+    for (i = 0; i < n; i++) {
+        e = (u8 *)(*(u32 *)((u8 *)p + 0x5e4)) + i * 0xd5c;
+        if ((*(u32 *)(e + 0xd0) >> 31) == 1) {
+            if (id == *(u8 *)(e + 0xcc)) {
+                return e;
+            }
+        }
+    }
+    return 0;
 }
 
 asm void fn_804DD1AC(void)

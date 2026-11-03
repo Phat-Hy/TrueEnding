@@ -53,7 +53,7 @@ extern u32 lbl_80887590;
 
 /* Function declarations */
 void fn_804EB754(void);
-void fn_804EB7C8(void);
+void *fn_804EB7C8(void *p, u32 id);
 void fn_804EB818(void);
 void net_getLocalPlayerAid(void);
 void fn_804EB938(void);
@@ -97,32 +97,21 @@ lbl_fn_804EB754_00000064:
     blr
 }
 
-asm void fn_804EB7C8(void)
+void *fn_804EB7C8(void *p, u32 id)
 {
-    nofralloc
-    lwz r0, 0x5e8(r3)
-    li r5, 0x0
-    mtctr r0
-    cmpwi r0, 0x0
-    ble lbl_fn_804EB7C8_000000BC
-lbl_fn_804EB7C8_00000088:
-    lwz r0, 0x5e4(r3)
-    add r6, r0, r5
-    lwz r0, 0xd0(r6)
-    srwi r0, r0, 31
-    cmplwi r0, 0x1
-    bne lbl_fn_804EB7C8_000000B4
-    lwz r0, 0x0(r6)
-    cmplw r0, r4
-    bne lbl_fn_804EB7C8_000000B4
-    mr r3, r6
-    blr
-lbl_fn_804EB7C8_000000B4:
-    addi r5, r5, 0xd5c
-    bdnz lbl_fn_804EB7C8_00000088
-lbl_fn_804EB7C8_000000BC:
-    li r3, 0x0
-    blr
+    s32 n = *(s32 *)((u8 *)p + 0x5e8);
+    s32 i;
+    u8 *e;
+
+    for (i = 0; i < n; i++) {
+        e = (u8 *)(*(u32 *)((u8 *)p + 0x5e4)) + i * 0xd5c;
+        if ((*(u32 *)(e + 0xd0) >> 31) == 1) {
+            if (*(u32 *)e == id) {
+                return e;
+            }
+        }
+    }
+    return 0;
 }
 
 asm void fn_804EB818(void)

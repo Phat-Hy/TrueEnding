@@ -13,7 +13,7 @@ extern void atn_Anim_setLayerAnimation(void);
 extern void atn_Anim_getLayerDuration(void);
 extern void fn_8010A308(void);
 extern void magic_dispatchActionCommand(void);
-extern void debuff_removeStatusEffect(void);
+extern void debuff_removeStatusEffect(void *a, s32 b);
 extern void actor_getMovementFlags(void);
 extern void nwc24_transitionDataState(void);
 extern void printf(void);
@@ -97,7 +97,7 @@ void fn_80188F40(void);
 void fn_8018906C(void);
 void fn_8018910C(void);
 void fn_801891FC(void);
-void fn_801893F4(void);
+void fn_801893F4(void *p);
 void fn_80189444(void);
 void fn_801894DC(void);
 void *fn_80189534(void *p, s32 count);
@@ -1803,30 +1803,12 @@ lbl_fn_801891FC_00001798:
     blr
 }
 
-asm void fn_801893F4(void)
+void fn_801893F4(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    lwz r0, 0x4(r3)
-    cmpwi r0, 0x0
-    beq lbl_fn_801893F4_000017EC
-    mr r3, r0
-    li r4, 0x1
-    bl debuff_removeStatusEffect
-    lwz r3, 0x4(r31)
-    lwz r0, 0x5c0(r3)
-    ori r0, r0, 0x1
-    stw r0, 0x5c0(r3)
-lbl_fn_801893F4_000017EC:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (*(u8 **)((u8 *)p + 4) != 0) {
+        debuff_removeStatusEffect(*(u8 **)((u8 *)p + 4), 1);
+        *(u32 *)(*(u8 **)((u8 *)p + 4) + 0x5c0) |= 1;
+    }
 }
 
 asm void fn_80189444(void)

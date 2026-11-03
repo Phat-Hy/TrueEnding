@@ -22,7 +22,7 @@ extern void skill_findNodeByTag(void);
 extern void boss_enablePartStatusFlags(void);
 extern void actor_testBitFlag(void);
 extern void party_updateMemberCoords(void);
-extern void actor_setState(void);
+extern void actor_setState(void *a, s32 b);
 extern void battle_resolveAggroHierarchy(void);
 extern void fn_80170F20(void);
 extern void fn_80171DB0(void);
@@ -32,7 +32,7 @@ extern void world_getGlobalFlag(void);
 extern void world_setGlobalFlag(void);
 extern void world_startMapTransition(void);
 extern void world_reloadMapTransition(void);
-extern void fn_803712BC(void);
+extern void fn_803712BC(void *a);
 extern void kpad_getClampData(void);
 extern void dvd_showDiskErrorDialog(void);
 extern void fn_803935AC(void);
@@ -83,7 +83,7 @@ extern u32 lbl_80885BDC;
 extern u32 lbl_80885BE0;
 
 /* Function declarations */
-void fn_803A90E8(void);
+void fn_803A90E8(void *a, u8 *q);
 void fn_803A9138(void);
 void fn_803A914C(void);
 void fn_803A9558(void);
@@ -96,29 +96,12 @@ void fn_803AA5E4(void);
 void fn_803AA82C(void);
 void fn_803AA954(void);
 
-asm void fn_803A90E8(void)
+void fn_803A90E8(void *a, u8 *q)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    lwz r3, lbl_8087F430
-    bl fn_803712BC
-    lwz r3, lbl_8087F8A0
-    li r4, 0x0
-    lwz r3, 0x48(r3)
-    bl actor_setState
-    li r3, 0x0
-    li r0, 0x1
-    stw r3, 0x0(r31)
-    stw r0, 0x4(r31)
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    fn_803712BC((void *)lbl_8087F430);
+    actor_setState(*(void **)(lbl_8087F8A0 + 0x48), 0);
+    *(u32 *)q = 0;
+    *(u32 *)(q + 4) = 1;
 }
 
 asm void fn_803A9138(void)

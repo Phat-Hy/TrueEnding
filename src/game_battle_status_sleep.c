@@ -43,11 +43,11 @@ extern void res_registerResource(void);
 extern void task_createWorker(void);
 extern void task_destroyWorker(void);
 extern void barrier_formatDialogString(void);
-extern void task_updateWorker(void);
+extern s32 task_updateWorker(void *p);
 extern void task_initWorkerContext(void);
 extern void barrier_bindFieldAnimation(void);
 extern void dungeon_updateBarrierField(void);
-extern void barrier_testFieldCollision(void);
+extern void barrier_testFieldCollision(void *a, void *b);
 extern void boss_getOffset54(void);
 extern void boss_getOffset50(void);
 extern void atn_LoadHandle_destructor(void);
@@ -115,7 +115,7 @@ void fn_8042B3BC(void);
 void fn_8042B54C(void);
 void fn_8042B56C(void);
 void fn_8042B678(void);
-void fn_8042B72C(void);
+s32 fn_8042B72C(void *p);
 void fn_8042B77C(void);
 void fn_8042B90C(void);
 void fn_8042BE5C(void);
@@ -1127,31 +1127,14 @@ lbl_fn_8042B678_00000D80:
     blr
 }
 
-asm void fn_8042B72C(void)
+s32 fn_8042B72C(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    bl task_updateWorker
-    cmpwi r3, 0x0
-    bne lbl_fn_8042B72C_00000DD8
-    mr r3, r31
-    addi r4, r31, 0xf4
-    bl barrier_testFieldCollision
-    stw r31, 0x4d0(r31)
-    li r3, 0x1
-    b lbl_fn_8042B72C_00000DDC
-lbl_fn_8042B72C_00000DD8:
-    li r3, 0x0
-lbl_fn_8042B72C_00000DDC:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (task_updateWorker(p) == 0) {
+        barrier_testFieldCollision(p, (u8 *)p + 0xf4);
+        *(u32 *)((u8 *)p + 0x4d0) = (u32)p;
+        return 1;
+    }
+    return 0;
 }
 
 asm void fn_8042B77C(void)

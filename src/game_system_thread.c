@@ -48,7 +48,7 @@ void fn_801FD534(void);
 void fn_801FD5A0(void);
 void fn_801FDA20(void);
 void fn_801FDE90(void);
-void fn_801FDE94(void);
+void fn_801FDE94(void *p);
 void fn_801FDEE4(void);
 void fn_801FE090(void);
 void fn_801FE89C(void);
@@ -767,29 +767,26 @@ void fn_801FDE90(void)
     fn_801EDCB8();
 }
 
-asm void fn_801FDE94(void)
+void fn_801FDE94(void *p)
 {
-    nofralloc
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r0, 0x4(r3)
-    stw r0, 0x8(r3)
-    stw r0, 0xc(r3)
-    stw r0, 0x10(r3)
-    stw r0, 0x14(r3)
-    stw r0, 0x18(r3)
-    stw r0, 0x1c(r3)
-    stw r0, 0x20(r3)
-    stw r0, 0x24(r3)
-    stw r0, 0x28(r3)
-    stw r0, 0x2c(r3)
-    stw r0, 0x30(r3)
-    stw r0, 0x34(r3)
-    stw r0, 0x38(r3)
-    stw r0, 0x3c(r3)
-    stw r0, 0x40(r3)
-    stw r0, 0x44(r3)
-    blr
+    ((u32 *)p)[0] = 0;
+    ((u32 *)p)[1] = 0;
+    ((u32 *)p)[2] = 0;
+    ((u32 *)p)[3] = 0;
+    ((u32 *)p)[4] = 0;
+    ((u32 *)p)[5] = 0;
+    ((u32 *)p)[6] = 0;
+    ((u32 *)p)[7] = 0;
+    ((u32 *)p)[8] = 0;
+    ((u32 *)p)[9] = 0;
+    ((u32 *)p)[10] = 0;
+    ((u32 *)p)[11] = 0;
+    ((u32 *)p)[12] = 0;
+    ((u32 *)p)[13] = 0;
+    ((u32 *)p)[14] = 0;
+    ((u32 *)p)[15] = 0;
+    ((u32 *)p)[16] = 0;
+    ((u32 *)p)[17] = 0;
 }
 
 asm void fn_801FDEE4(void)

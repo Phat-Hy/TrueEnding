@@ -1298,3 +1298,37 @@ stores, so every spelling lands at 32 B instead of 64 B.
 
 Four units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 12 asm blocks retired.
+
+## Session 2026-11-03 - Batch 14: eleven one-off functions (880 B) to 100.0% matching C
+
+First pass over the cheap set (uild/ready.ps1 -MaxInstrs 20), which is where the remaining volume is:
+2 732 blocks / 121 908 B at <= 20 instructions. Eleven 80 B functions landed, each verified 100.0:
+
+| unit | function | shape |
+|---|---|---|
+| game_flow_title_mgr | fn_804DD15C | counted or (i = 0; i < n; i++) scan over a 0xd5c-stride array; the loop count lands in CTR (mtctr/dnz) and i * 0xd5c is strength-reduced to a running add |
+| game_flow_credits_draw | fn_804EB7C8 | same loop, compares *(u32 *)e instead of a byte field |
+| game_ik | fn_800C79DC | 2-D float range test: lo <= v && v < hi compiles to cmpo; cror eq,lt,eq; bne for the lower bound and cmpo; bge for the upper |
+| game_system_thread | fn_801FDE94 | eighteen-word zero fill (straight-line, not memset) |
+| game_battle_status_sleep | fn_8042B72C | if (task_updateWorker(p) == 0) { barrier_testFieldCollision(p, p+0xf4); p->0x4d0 = p; return 1; } return 0; |
+| game_net_spectate_mgr | fn_80531E84 | 
+ = p->0x6c; if (n == 0) return 1; e = p->0x70 + (n-1)*0x110; if (*e == 4 && p->0x48 >= e->4) return 1; return 0; - the element is a *signed* int (cmpwi, not cmplwi) |
+| game_title_extras | fn_803B42E8 | two guarded manager->0x34d0 writes around skin_playAnimationByName(p, q, 0, -1) |
+| game_map_door | fn_801893F4 | if p->4: debuff_removeStatusEffect(p->4, 1), then p->4->0x5c0 |= 1 (the field reloads after the call) |
+| game_title_movie | fn_803A90E8 | fn_803712BC(global), actor_setState(*(g+0x48), 0), then writes 0/1 into the out pair |
+| btm_sec | fn_80639B60 | two chained lookups, lags | 0x8000 stored as u16 both times |
+| game_stage_event | fn_8019E4A4 | eturn *(f32 *)(q+0x234) >= atn_Anim_getLayerDuration(q, 0); - the comparison result is returned directly (fcmpo/cror/mfcr/extrwi) |
+
+Two probes that did not reproduce and were reverted:
+  * game_gauge fn_800A05AC (find-index loop, 80 B) - 98.0 %, only the g/offset callee-saved pair differs;
+  * game_net_sdk_021 fn_806CCF50 (same 0x30-stride scan, 80 B) - 97.0 %, same three-way register
+    shuffle (base/i/e). Both are the 9.16 allocation wall; the pointer-advance form does fix the
+    *shape* (80 B, bdnz) - only the registers differ.
+
+Declaration widenings: task_updateWorker -> s32(void*), barrier_testFieldCollision(void*,void*),
+skin_playAnimationByName(void*,void*,s32,s32), debuff_removeStatusEffect(void*,s32),
+actor_setState(void*,s32), fn_803712BC(void*), fn_80631EA8/fn_8063466C -> void*, 
+atn_Anim_getLayerDuration -> f32(void*,s32).
+
+All eleven units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical
+(7,424,564 B / 17,992 fn). 11 asm blocks retired.
