@@ -3,13 +3,13 @@
 
 /* External function declarations */
 extern void OSCreateThread(void);
-extern void OSDisableInterrupts(void);
+extern u32 OSDisableInterrupts(void);
 extern void OSInitThreadQueue(void);
 extern void OSJoinThread(void);
-extern void OSRestoreInterrupts(void);
+extern void OSRestoreInterrupts(u32 level);
 extern void OSResumeThread(void);
 extern void OSSleepThread(void);
-extern void OSWakeupThread(void);
+extern void OSWakeupThread(void *p);
 extern void __div2i(void);
 extern void __register_global_object(void);
 extern void _restgpr_24(void);
@@ -131,7 +131,7 @@ void net_packet_flushQueue(void);
 void fn_8071D760(void);
 void fn_8071D860(void);
 void net_waitForEvent(void);
-void fn_8071D9C0(void);
+void fn_8071D9C0(void *p);
 void fn_8071DA10(void *p);
 void fn_8071DA30(void);
 void fn_8071DAB0(void);
@@ -2080,29 +2080,13 @@ lbl_net_waitForEvent_00001A20:
     blr
 }
 
-asm void fn_8071D9C0(void)
+void fn_8071D9C0(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bl OSDisableInterrupts
-    li r0, 0x1
-    stb r0, 0x28(r30)
-    mr r31, r3
-    addi r3, r30, 0x2c
-    bl OSWakeupThread
-    mr r3, r31
-    bl OSRestoreInterrupts
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 st = OSDisableInterrupts();
+
+    *(u8 *)((u8 *)p + 0x28) = 1;
+    OSWakeupThread((u8 *)p + 0x2c);
+    OSRestoreInterrupts(st);
 }
 
 void fn_8071DA10(void *p)

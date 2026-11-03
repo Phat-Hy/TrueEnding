@@ -1394,3 +1394,13 @@ instruction longer. game_wii_classic_button fn_80560F9C (81.5 %) and game_system
 
 Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 6 asm blocks retired.
+
+## Session 2026-11-03 - Batch 17: fn_8071D9C0 (80 B) to 100.0% matching C
+
+game_net_sdk_060.c fn_8071D9C0 - wake a thread under the interrupt lock: OSDisableInterrupts, set the
+ready byte at p+0x28, OSWakeupThread(p+0x2c), OSRestoreInterrupts. The interrupt token has to keep the
+return of OSDisableInterrupts (the unit declared both routines void, which fails the compile and leaves
+the stale object reporting 100.0 - the trap again).
+
+One unit all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+1 asm block retired.
