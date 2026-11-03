@@ -535,7 +535,7 @@ void fn_8069519C(void);
 void *fn_80695230(void *p, s32 count);
 void fn_80695270(void);
 void msl_releaseRefCount(void);
-void strlen(void);
+u32 strlen(const char *s);
 void __va_arg(void);
 
 asm void fn_80686EF4(void)
@@ -17382,17 +17382,15 @@ lbl_msl_releaseRefCount_0000E434:
     blr
 }
 
-asm void strlen(void)
+u32 strlen(const char *s)
 {
-    nofralloc
-    subi r4, r3, 0x1
-    li r3, -0x1
-lbl_strlen_0000E450:
-    lbzu r0, 0x1(r4)
-    addi r3, r3, 0x1
-    cmpwi r0, 0x0
-    bne lbl_strlen_0000E450
-    blr
+    const u8 *p = (const u8 *)s - 1;
+    u32 len = (u32)-1;
+
+    do {
+        len++;
+    } while (*++p != 0);
+    return len;
 }
 
 asm void __va_arg(void)

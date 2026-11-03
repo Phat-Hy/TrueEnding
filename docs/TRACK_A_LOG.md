@@ -1604,3 +1604,60 @@ pure scheduling across two volatile stores; no source spelling reaches it.
 
 Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 8 asm blocks retired (14,692 -> 14,684).
+## Session 2026-11-03 - Batch 22: the MSL string cluster and two game-side shapes (584 B)
+
+Eleven functions, four units, 584 B. Eight landed at 100.0 % on the first spelling:
+
+| unit | function | bytes | shape |
+|---|---|---|---|
+| msl_c | wcschr | 44 | `while ((cur = *++p) != 0)` over `u16` + the `c == 0` tail |
+| msl_c | memchr | 44 | masked byte, `p = s - 1`, `while (--cnt)` |
+| msl_c | __memrchr | 44 | the same walk backwards (`lbzu -1`), `p = s + n` |
+| msl_c | strncmp | 64 | count `n + 1` decremented at the top, chars as `u8` temps |
+| msl_cpp | strlen | 28 | `len = -1; do { len++; } while (*++p);` |
+| game_manager | vec3_add | 52 | three `fadds` in **z, y, x** order |
+| game_manager | vec3_sub | 52 | the same with `fsubs` |
+| game_manager | fn_80013444 | 64 | `if (a[0] != b[0] \|\| a[1] != b[1] \|\| a[2] != b[2]) r = 1;` into a local, one exit |
+| game_manager | actor_getModelData | 56 | type gate on `7 \| 1`, then `p->0x1c->0x48`, three exits |
+| game_manager | fn_800125C8 | 68 | the same gate, then `set/clear bit 0` of `->0x48->0x5c0` |
+| wpad_core | fn_8066F2B0 | 68 | two "if nonzero then set" byte checks + a byte global |
+
+Four rules this batch added (each cost one iteration):
+
+1. **`while (--cnt)` and `do { } while (--cnt)` are different functions.** The `while` form is what
+   MWCC turns into a rotated loop *with an entry `b` to the test*; the do-while falls straight in.
+   `memchr`/`__memrchr` scored exactly 90.909 % (40 B vs 44 B) with the do-while - the missing
+   instruction is that one branch.
+2. **Declaration order picks the register, again.** `strncmp` was 96.875 % until the `u8 c0, c1;`
+   temps were declared *before* the `u32 cnt` local (96.25 % with them after c0/c1 declared inline).
+   This is §9.16 lesson 6 and it is still the cheapest lever for a "one register pair" diff.
+3. **`if (p) return X; else return 0;` is not `if (p == 0) return 0; return X;`.** The first gives
+   retail's `beq` + zero block *after* the main path; the second gives `bne` + the zero inline.
+   `actor_getModelData` was 70.714 % with the second and 100 % with the first.
+4. **A byte store means the global is `u8`.** `fn_8066F2B0` ended with `stw r0, lbl_808802C4` against
+   retail's `stb`; the declaration said `u32`. Widening globals down to their real width is part of
+   the conversion (§9.19's `OSDisableInterrupts` lesson, other direction).
+
+Reverted, all one class: `strchr` (97.5 %), `strrchr` (98.33 %), `wcscmp` (28.8 %), `wcsncmp` (96.25 %),
+`memcmp` (82.1 %). The first four are the familiar "the masked char / the compare temp landed in the
+parameter's register instead of `r0`" swap (two spellings each: `u8 ch`, masked-inline). `memcmp` is
+different and worth recording: this build **CSEs** the second `*p`/`*q` load that retail performs
+(`lbz r4, 0(r6)` / `lbz r0, 0(r7)` before the magnitude compare), so the body comes out 12 bytes
+*shorter* - 64 B against 76 B. There is no store between the two reads for aliasing to matter, so this
+is a CSE policy difference, not a source problem.
+
+Also measured (pre-existing, not from this batch): **`main/msl_c` is not an all-100 unit and cannot be
+one** - `double2hex` (968 B) is at 99.52 %, `float2str` (1948 B) at 99.76 % and `__pformatter_8067FD34`
+(2220 B) at 99.80 %, all three hand-written `asm` blocks whose transcription differs from retail. That
+is 5 136 B of *repair* work (fix the asm or convert and iterate), and it is the largest single
+non-matching block in the project. The four functions converted here are 100.0 % and byte-neutral, so
+the unit's matched bytes are unchanged.
+
+Process trap, hit and fixed inside this batch: a script that reads a file **without** normalising and
+then writes `s.replace('\n', '\r\n')` doubles every CR in a CRLF file. `src/msl_c.c` came out with
+14 049 `\r\r` and `git diff --stat` reported 28 334 changed lines. The compile still passed (a stray
+CR is whitespace), which is exactly what makes this dangerous - look at `git diff --stat` after any
+whole-file write, and normalise `\r\r\n` -> `\r\n` first.
+
+Four units (game_manager, wpad_core, msl_cpp) all-100; full ninja exit 0, orig/main.dol: OK, progress
+identical (7,424,564 B / 17,992 fn). 11 asm blocks retired (14,684 -> 14,673).

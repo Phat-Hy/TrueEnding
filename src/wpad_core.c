@@ -128,7 +128,7 @@ extern u32 lbl_808802B4;
 extern u32 lbl_808802B8;
 extern u32 lbl_808802BC;
 extern u32 lbl_808802C0;
-extern u32 lbl_808802C4;
+extern u8 lbl_808802C4;
 extern u32 lbl_808802C5;
 extern u32 lbl_808802C6;
 extern u32 lbl_808802C8;
@@ -825,28 +825,15 @@ lbl_fn_8066F240_000007C0:
     blr
 }
 
-asm void fn_8066F2B0(void)
+void fn_8066F2B0(void)
 {
-    nofralloc
-    lis r3, lbl_8082DE00@ha
-    addi r3, r3, lbl_8082DE00@l
-    lbz r0, 0xc(r3)
-    cmpwi r0, 0x0
-    beq lbl_fn_8066F2B0_000007EC
-    li r0, 0x19
-    stb r0, 0xc(r3)
-lbl_fn_8066F2B0_000007EC:
-    lis r3, lbl_8082DE00@ha
-    addi r3, r3, lbl_8082DE00@l
-    lbz r0, 0xd(r3)
-    cmpwi r0, 0x0
-    beq lbl_fn_8066F2B0_00000808
-    li r0, 0x5
-    stb r0, 0xd(r3)
-lbl_fn_8066F2B0_00000808:
-    li r0, 0x0
-    stb r0, lbl_808802C4
-    blr
+    if (lbl_8082DE00[0xc] != 0) {
+        lbl_8082DE00[0xc] = 0x19;
+    }
+    if (lbl_8082DE00[0xd] != 0) {
+        lbl_8082DE00[0xd] = 5;
+    }
+    lbl_808802C4 = 0;
 }
 
 asm void fn_8066F300(void)

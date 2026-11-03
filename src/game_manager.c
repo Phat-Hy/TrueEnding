@@ -98,7 +98,7 @@ void fn_800121F0(void);
 void fn_80012294(void);
 void fn_80012540(void);
 void fn_8001256C(void);
-void fn_800125C8(void);
+void fn_800125C8(void *p, u32 on);
 void fn_8001260C(void);
 void fn_80012638(void);
 void fn_8001268C(void);
@@ -107,7 +107,7 @@ void fn_8001271C(void);
 void fn_80012774(void);
 void fn_800127CC(void);
 void fn_8001282C(void);
-void actor_getModelData(void);
+void *actor_getModelData(void *p);
 void fn_80012934(void);
 void actor_getSkeletonNode(void);
 u32 fn_80012A14(void);
@@ -120,12 +120,12 @@ void fn_80012CE4(void);
 void fn_80012D0C(void);
 void fn_80012D34(void);
 void* atn_Model_getBoneMatrix(void* model, u32 bone_id);
-void vec3_sub(void);
+void vec3_sub(f32 *out, const f32 *a, const f32 *b);
 void fn_8001336C(void);
 void math_wrapAngle(void);
 f32 math_absf(f32 val);
-void vec3_add(void);
-void fn_80013444(void);
+void vec3_add(f32 *out, const f32 *a, const f32 *b);
+s32 fn_80013444(const f32 *a, const f32 *b);
 void fn_80013484(void);
 void fn_800134B8(void);
 void fn_800134E0(void);
@@ -2791,28 +2791,18 @@ lbl_fn_8001256C_00002490:
     blr
 }
 
-asm void fn_800125C8(void)
+void fn_800125C8(void *p, u32 on)
 {
-    nofralloc
-    lwz r0, 0x20(r3)
-    cmpwi r0, 0x7
-    beq lbl_fn_800125C8_000024C0
-    cmpwi r0, 0x1
-    bnelr
-lbl_fn_800125C8_000024C0:
-    lwz r3, 0x1c(r3)
-    cmpwi r4, 0x0
-    lwz r3, 0x48(r3)
-    beq lbl_fn_800125C8_000024E0
-    lwz r0, 0x5c0(r3)
-    ori r0, r0, 0x1
-    stw r0, 0x5c0(r3)
-    blr
-lbl_fn_800125C8_000024E0:
-    lwz r0, 0x5c0(r3)
-    clrrwi r0, r0, 1
-    stw r0, 0x5c0(r3)
-    blr
+    s32 t = *(s32 *)((u8 *)p + 0x20);
+
+    if (t == 7 || t == 1) {
+        u8 *o = *(u8 **)((u8 *)*(u8 **)((u8 *)p + 0x1c) + 0x48);
+        if (on != 0) {
+            *(u32 *)(o + 0x5c0) = *(u32 *)(o + 0x5c0) | 1;
+        } else {
+            *(u32 *)(o + 0x5c0) = *(u32 *)(o + 0x5c0) & ~1u;
+        }
+    }
 }
 
 asm void fn_8001260C(void)
@@ -3062,26 +3052,20 @@ lbl_fn_8001282C_000027D0:
     blr
 }
 
-asm void actor_getModelData(void)
+void *actor_getModelData(void *p)
 {
-    nofralloc
-    lwz r0, 0x20(r3)
-    cmpwi r0, 0x7
-    beq lbl_actor_getModelData_000027F4
-    cmpwi r0, 0x1
-    bne lbl_actor_getModelData_00002810
-lbl_actor_getModelData_000027F4:
-    lwz r3, 0x1c(r3)
-    cmpwi r3, 0x0
-    beq lbl_actor_getModelData_00002808
-    lwz r3, 0x48(r3)
-    blr
-lbl_actor_getModelData_00002808:
-    li r3, 0x0
-    blr
-lbl_actor_getModelData_00002810:
-    li r3, 0x0
-    blr
+    s32 t = *(s32 *)((u8 *)p + 0x20);
+    void *model;
+
+    if (t == 7 || t == 1) {
+        model = *(void **)((u8 *)p + 0x1c);
+        if (model) {
+            return *(void **)((u8 *)model + 0x48);
+        } else {
+            return 0;
+        }
+    }
+    return 0;
 }
 
 asm void fn_80012934(void)
@@ -3823,22 +3807,11 @@ void* atn_Model_getBoneMatrix(void* model, u32 bone_id)
     }
 }
 
-asm void vec3_sub(void)
+void vec3_sub(f32 *out, const f32 *a, const f32 *b)
 {
-    nofralloc
-    lfs f1, 0x8(r4)
-    lfs f0, 0x8(r5)
-    lfs f3, 0x4(r4)
-    fsubs f4, f1, f0
-    lfs f2, 0x4(r5)
-    lfs f1, 0x0(r4)
-    lfs f0, 0x0(r5)
-    fsubs f2, f3, f2
-    stfs f4, 0x8(r3)
-    fsubs f0, f1, f0
-    stfs f2, 0x4(r3)
-    stfs f0, 0x0(r3)
-    blr
+    out[2] = a[2] - b[2];
+    out[1] = a[1] - b[1];
+    out[0] = a[0] - b[0];
 }
 
 asm void fn_8001336C(void)
@@ -3896,45 +3869,21 @@ f32 math_absf(f32 val)
     return __fabs(val);
 }
 
-asm void vec3_add(void)
+void vec3_add(f32 *out, const f32 *a, const f32 *b)
 {
-    nofralloc
-    lfs f1, 0x8(r4)
-    lfs f0, 0x8(r5)
-    lfs f3, 0x4(r4)
-    fadds f4, f1, f0
-    lfs f2, 0x4(r5)
-    lfs f1, 0x0(r4)
-    lfs f0, 0x0(r5)
-    fadds f2, f3, f2
-    stfs f4, 0x8(r3)
-    fadds f0, f1, f0
-    stfs f2, 0x4(r3)
-    stfs f0, 0x0(r3)
-    blr
+    out[2] = a[2] + b[2];
+    out[1] = a[1] + b[1];
+    out[0] = a[0] + b[0];
 }
 
-asm void fn_80013444(void)
+s32 fn_80013444(const f32 *a, const f32 *b)
 {
-    nofralloc
-    lfs f1, 0x0(r3)
-    li r0, 0x0
-    lfs f0, 0x0(r4)
-    fcmpu cr0, f1, f0
-    bne lbl_fn_80013444_0000335C
-    lfs f1, 0x4(r3)
-    lfs f0, 0x4(r4)
-    fcmpu cr0, f1, f0
-    bne lbl_fn_80013444_0000335C
-    lfs f1, 0x8(r3)
-    lfs f0, 0x8(r4)
-    fcmpu cr0, f1, f0
-    beq lbl_fn_80013444_00003360
-lbl_fn_80013444_0000335C:
-    li r0, 0x1
-lbl_fn_80013444_00003360:
-    mr r3, r0
-    blr
+    s32 r = 0;
+
+    if (a[0] != b[0] || a[1] != b[1] || a[2] != b[2]) {
+        r = 1;
+    }
+    return r;
 }
 
 asm void fn_80013484(void)

@@ -117,8 +117,8 @@ void fn_8067DF84(void);
 void fn_8067DFA0(void);
 void wcstombs(void);
 void memmove(void);
-void memchr(void);
-void __memrchr(void);
+void *memchr(const void *s, u32 c, u32 n);
+void *__memrchr(const void *s, u32 c, u32 n);
 void memcmp(void);
 void fn_8067E288(void);
 void fn_8067E344(void);
@@ -156,7 +156,7 @@ char* strncpy(char* dst, const char* src, u32 n);
 char* strcat(char* dst, const char* src);
 char* strncat(char* dst, const char* src, u32 n);
 void strcmp(void);
-void strncmp(void);
+s32 strncmp(const char *a, const char *b, u32 n);
 void strchr(void);
 void strrchr(void);
 void fn_806825FC(void);
@@ -189,7 +189,7 @@ u16* wcsncpy(u16* dst, const u16* src, u32 n);
 u16* wcscat(u16* dst, const u16* src);
 void wcscmp(void);
 void wcsncmp(void);
-void wcschr(void);
+u16 *wcschr(const u16 *s, u32 c);
 void fn_80686B90(void);
 void fn_80686CF8(void);
 void fwide(void);
@@ -3621,40 +3621,32 @@ lbl_memmove_00002D64:
     blr
 }
 
-asm void memchr(void)
+void *memchr(const void *s, u32 c, u32 n)
 {
-    nofralloc
-    clrlwi r4, r4, 24
-    subi r3, r3, 0x1
-    addi r5, r5, 0x1
-    b lbl_memchr_00002D94
-lbl_memchr_00002D88:
-    lbzu r0, 0x1(r3)
-    cmplw r0, r4
-    beqlr
-lbl_memchr_00002D94:
-    subic. r5, r5, 0x1
-    bne lbl_memchr_00002D88
-    li r3, 0x0
-    blr
+    u32 ch = c & 0xff;
+    const u8 *p = (const u8 *)s - 1;
+    u32 cnt = n + 1;
+
+    while (--cnt) {
+        if (*++p == ch) {
+            return (void *)p;
+        }
+    }
+    return 0;
 }
 
-asm void __memrchr(void)
+void *__memrchr(const void *s, u32 c, u32 n)
 {
-    nofralloc
-    add r3, r3, r5
-    clrlwi r4, r4, 24
-    addi r5, r5, 0x1
-    b lbl___memrchr_00002DC0
-lbl___memrchr_00002DB4:
-    lbzu r0, -0x1(r3)
-    cmplw r0, r4
-    beqlr
-lbl___memrchr_00002DC0:
-    subic. r5, r5, 0x1
-    bne lbl___memrchr_00002DB4
-    li r3, 0x0
-    blr
+    const u8 *p = (const u8 *)s + n;
+    u32 ch = c & 0xff;
+    u32 cnt = n + 1;
+
+    while (--cnt) {
+        if (*--p == ch) {
+            return (void *)p;
+        }
+    }
+    return 0;
 }
 
 asm void memcmp(void)
@@ -8640,29 +8632,25 @@ lbl_strcmp_000070C8:
     blr
 }
 
-asm void strncmp(void)
+s32 strncmp(const char *a, const char *b, u32 n)
 {
-    nofralloc
-    subi r3, r3, 0x1
-    subi r4, r4, 0x1
-    addi r6, r5, 0x1
-    b lbl_strncmp_00007108
-lbl_strncmp_000070E8:
-    lbzu r0, 0x1(r3)
-    lbzu r5, 0x1(r4)
-    cmplw r0, r5
-    beq lbl_strncmp_00007100
-    subf r3, r5, r0
-    blr
-lbl_strncmp_00007100:
-    cmpwi r0, 0x0
-    beq lbl_strncmp_00007110
-lbl_strncmp_00007108:
-    subic. r6, r6, 0x1
-    bne lbl_strncmp_000070E8
-lbl_strncmp_00007110:
-    li r3, 0x0
-    blr
+    const u8 *p = (const u8 *)a - 1;
+    const u8 *q = (const u8 *)b - 1;
+    u8 c0;
+    u8 c1;
+    u32 cnt = n + 1;
+
+    while (--cnt) {
+        c0 = *++p;
+        c1 = *++q;
+        if (c0 != c1) {
+            return (s32)(c0 - c1);
+        }
+        if (c0 == 0) {
+            break;
+        }
+    }
+    return 0;
 }
 
 asm void strchr(void)
@@ -13884,22 +13872,20 @@ lbl_wcsncmp_0000B6F0:
     blr
 }
 
-asm void wcschr(void)
+u16 *wcschr(const u16 *s, u32 c)
 {
-    nofralloc
-    subi r3, r3, 0x2
-    b lbl_wcschr_0000B708
-lbl_wcschr_0000B700:
-    cmplw r0, r4
-    beqlr
-lbl_wcschr_0000B708:
-    lhzu r0, 0x2(r3)
-    cmpwi r0, 0x0
-    bne lbl_wcschr_0000B700
-    cmpwi r4, 0x0
-    beqlr
-    li r3, 0x0
-    blr
+    const u16 *p = s - 1;
+    u16 cur;
+
+    while ((cur = *++p) != 0) {
+        if (cur == c) {
+            return (u16 *)p;
+        }
+    }
+    if (c == 0) {
+        return (u16 *)p;
+    }
+    return 0;
 }
 
 asm void fn_80686B90(void)
