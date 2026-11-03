@@ -1181,3 +1181,129 @@ typed-struct angle alone.
 into `lhzux`; retail uses `lhzx` + `add` + `lhz`), `fn_80560F9C` (game_wii_classic_button, 81.5 %),
 `fn_80390374` (game_system_net_ssl, 79.25 % - a single `lfs` shared by five `stfs`, which needs the
 constant in a local *after* the early return), `fn_800A05AC`, `fn_806CCF50`.
+
+### 9.20 The SDK pool: 44 functions / 1 840 B in four batches, and the GXData unlock
+
+Batches 18-21 (this session, after §9.19) took the *SDK* units, which §9.17's triage had lumped in with
+everything else and never been worked. They turned out to be the highest-yield area in the project
+because their sources are known SDK code and their shapes repeat exactly per unit.
+
+| batch | units | functions | bytes |
+|---|---|---|---|
+| 18 | GXTev | 12 | 592 |
+| 19 | GXBump, GXFrameBuf, GXAttr, GXTexture, GXMisc, GXLight | 9 | 476 |
+| 20 | GXGeometry, GXFrameBuf, GXTexture, GXLight, GXMisc | 15 | 500 |
+| 21 | GXFrameBuf, GXFifo, GXPixel, GXLight, GXTexture | 8 | 272 |
+| **total** | **10 units** | **44** | **1 840** |
+
+Progress is unchanged (7,424,564 B / 17,992 fn) - every conversion was byte-neutral - and `asm` blocks
+went 14,728 -> 14,684. All ten units are all-100.
+
+#### The unlock: `__GXData` is a *pointer*, and the units declared it `u32`
+
+Nothing in `src/GX*.c` could be expressed in C because the SDA symbol was declared
+`extern u32 __GXData;` while retail's code is `lwz rN, __GXData` (the slot holds a *pointer* to the GX
+state block). One declaration change per unit, plus a **partial** `GXData` whose unnamed pads place
+every named field on its retail offset, makes the official SDK bodies reproduce byte-for-byte:
+
+```c
+/* GX internal state, partial: only the words the C bodies here touch are named. */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x22c - 0x004];
+    u32 peCtrl;             /* 0x022c */
+} GXData;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+```
+
+The offsets measured so far (all consistent across units, which is why a shared header is the obvious
+next refactor - see the end of this section):
+
+| unit | words |
+|---|---|
+| GXTev | 0x80 `mtxIdx`, 0x1c0 `tevSwapMode[16]`, 0x200 `tevKsel[8]`, 0x220 `tevAlpha[4]`, 0x254, 0x544..0x558 viewport floats |
+| GXBump | 0x180 `tevColorIn[16]`, 0x1c0 `tevColorOp[16]` |
+| GXFrameBuf | 0x230, 0x234, 0x238, 0x23c, 0x240, 0x244, 0x248, 0x24c |
+| GXAttr | 0x14, 0x18, 0x524, 0x525 |
+| GXTexture | 0x170, 0x174, 0x254 |
+| GXMisc | 0x22c (and the separate `__peReg` halfword file) |
+| GXLight | 0x254 |
+| GXGeometry | 0x7c, 0x108+4n, 0x254 |
+| all | `bpSentNot` at 0x2 (a **u16**, stored with `sth`), `dirtyState` at 0x5fc |
+
+#### The two idioms (both new, both reusable)
+
+1. **A packed-word insert is a bitfield store on a register-resident local.**
+   `reg = (reg & ~M) | ((v << s) & M)` does **not** fold: MWCC emits `rlwinm` + `rlwimi`, one
+   instruction too many. A one-member-vs-pads bitfield struct over the same local compiles to a bare
+   `rlwimi`, which is the retail form:
+
+   ```c
+   typedef struct { u32 hi : 27; u32 updateEnable : 1; u32 func : 3; u32 compareEnable : 1; } ZModeBits;
+   ...
+   reg = gx->tevAlpha[2];
+   ((ZModeBits *)&reg)->compareEnable = compareEnable;
+   ((ZModeBits *)&reg)->func = func;
+   ((ZModeBits *)&reg)->updateEnable = updateEnable;
+   ```
+
+   **Field position is MSB-first**: a field at LSB `k` of a 32-bit word needs `hi : 31-k` in front of
+   it (and for a `u16` container, `15-k`). Signed 1-bit fields and `u32` ones generate the same
+   `rlwimi`; the *width* is what the mask comes from. This single trick converted 40+ functions
+   including every TEV/BP setter, and it reproduces the multi-insert sequences exactly, down to
+   `GXSetZMode` putting the `stb` between the second and third `rlwimi`.
+
+2. **The two volatile FIFO stores decide the shadow-store order.** `0xcc008000` is the write-gather
+   pipe; a volatile store there cannot be reordered past another, and it forces a re-load of any
+   shadow word read afterwards. Three orderings occur and each maps to one source shape:
+
+   | retail | source shape |
+   |---|---|
+   | `stb; stw reg; stw reg->shadow` (one load) | `reg = gx->word; ...insert...; GX_FIFO_U8; GX_FIFO_U32(reg); gx->word = reg;` |
+   | `stw reg->shadow; stb; lwz shadow; stw` | `...; gx->word = reg; GX_FIFO_U8; GX_FIFO_U32(gx->word);` |
+   | `stb; lwz __GXData; lwz shadow; stw; sth` (a "flush") | `GX_FIFO_U8(0x61); gx = __GXData; GX_FIFO_U32(gx->word); gx->bpSentNot = 0;` |
+
+   Declaring `gx` first instead of after the byte write moves the `lwz` to slot 0 and breaks the
+   flush shape even though the instruction multiset is identical.
+
+#### The walls, measured (do not re-derive)
+
+| shape | example | score | why |
+|---|---|---|---|
+| **constant-valued field** | GXSetNumTevStages (36 B), __GXInitVtxDesc (52 B) | 97.2 / 98.077 % | identical instruction sequence, identical size, but retail materialises the constant in `r0` and the word in `r3` while this build swaps the pair. Eight spellings for the first, three for the second (assignment vs initialiser, bitfield on the local vs on the member): all identical. A field whose value is a *parameter* is fine; a field whose value is a *constant* is a wall |
+| psq vector copy | fn_8048A350, fn_802CCAAC, GXLoadPosMtxImm (80 B), fn_80618240 (68 B), fn_80618300 (76 B), fn_806185A0 (32 B) | 33-68 % | 12-byte float-vector copies are `psq_l`/`psq_st` in retail; neither `u32 x3` nor a typed struct assignment emits paired-single (see §9.19) |
+| shift folded into the rotate | GXInitTlutRegion (32 B), fn_80618630 (60 B), fn_80616610 (40 B) | - | a `>> 9` / `>> 5` / `>> 1` inside an insert comes out as `rlwimi` with `SH=23/27/31`; a bitfield cannot express it. *Standalone* shifts are fine (`extrwi` matches, cf. fn_806163E0) |
+| volatile scheduling | fn_806156C0 (56 B), __GXSetIndTexMtx (40 B), fn_80617F80 (52 B), fn_806177B0 (56 B) | 55 / 56.4 / 51 % | retail hoists a constant's `lis`/`addi` or a pointer load across another volatile store, or schedules a third `rlwimi` after the `lwz __GXData`. Multiset and volatile order match; the interleaving does not |
+| garbage register | GXClearVtxDesc (36 B), fn_806141C0 (16 B) | - | the field value arrives in `r3` from a function that takes no arguments. There is no C spelling for "use the incoming register" |
+| XF/BP index writes | (none landed here) | - | `GXLoadTexMtxImm`-class functions index `.sdata2` floats; those are §9.10's far-form wall |
+
+#### Where the volume is now
+
+The GX units are essentially finished: `build/ready.ps1 -MaxInstrs 20` still lists 43 GX blocks /
+1 908 B, but they are the reverted walls above plus the psq group. **The same SDK-source argument
+applies to the other SDK families, which are untouched and much larger**:
+
+| unit | ready blocks (<= 20 instrs) | bytes | what it is |
+|---|---|---|---|
+| `bta_dm.c` | 31 | 1 744 | Bluetooth device manager |
+| `trk.c` | 31 | 1 204 | TRK debugger |
+| `wpad_core.c` | 25 | 1 068 | WPAD core |
+| `msl_c.c` / `msl_cpp.c` | 17 + 17 | 1 580 | MSL C/C++ runtime |
+| `kpad.c` / `rfcomm.c` / `bta_sys.c` / `btm_*` | 12-13 each | ~2 500 | BT/WPAD stack |
+| `dvd.c` / `dvd_broadway.c` / `vi.c` / `ax*.c` | mixed | - | more SDK |
+
+Start each of those exactly the way GXTev was started: read one body, find the SDA **pointer** global it
+dereferences (`__GXData`, `__peReg`, `__cpReg`, `__piReg`, `__dspReg`, `__PADStatus`...), declare it as
+a pointer to a partial struct with named offsets, then write the SDK body.
+
+#### Open refactor (safe, but do it as its own commit)
+
+The nine partial `GXData` structs are duplicates of one layout and already agree on every shared
+offset (`bpSentNot` 0x2, `dirtyState` 0x5fc, 0x254). `0x1c0` is the only observed conflict
+(`GXSetTevSwapMode`'s per-stage swap word vs `GXSetTevColorOp`'s per-stage colour-op word - most likely
+two nearby arrays and a mislabelled name in one of them). Consolidating them into
+`include/revolution/gx/GXData.h` with one union at 0x1c0 is byte-neutral and would let a new unit start
+with a single `#include`; verify with `ninja` + `objdiff` per unit, not by eye.
