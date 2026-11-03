@@ -256,6 +256,17 @@ def integrate(exclude):
         m = re.search(r'//\s*PORT-ROW:\s*(0x[0-9A-Fa-f]{8})', src)
         if m and int(m.group(1), 16) in have:
             shutil.copyfile(unit, ROOT / 'port' / 'native' / unit.name)
+    # port/native mirrors the manifest exactly: a unit whose pc has no row is dead code (it would be
+    # compiled and linked but never dispatched), and after a row is removed for a collision or a
+    # mismatch its object would linger. Prune it here so the tree never drifts.
+    for unit in sorted((ROOT / 'port' / 'native').glob('*.c')):
+        m = re.match(r'fn_([0-9A-Fa-f]{8})\.c$', unit.name)
+        if m and int(m.group(1), 16) not in have:
+            unit.unlink()
+            obj = ROOT / 'build' / 'recomp' / (unit.stem + '_native.o')
+            if obj.exists():
+                obj.unlink()
+            print('  PRUNE %s: no manifest row' % unit.name)
     print('integrated %d row(s)' % len(rows))
     for r in rows:
         print('  ' + r)

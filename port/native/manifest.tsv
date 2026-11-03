@@ -165,3 +165,8 @@
 0x804761B0	tls_native_fn_804761B0	u32	u32	# fn_804761B0, absorbed from fn_804761B0.c
 0x80618290	tls_native_fn_80618290	void	u32,u32	# fn_80618290, absorbed from fn_80618290.c
 0x8071C4B0	tls_native_fn_8071C4B0	u32	u32,s32	# fn_8071C4B0, absorbed from fn_8071C4B0.c
+0x8009A018	tls_native_fn_8009A018	void	u32,u32,u32,u32	# fn_8009A018, absorbed from fn_8009A018.c
+0x800B4390	tls_native_fn_800B4390	u32	u32,u32,u32,u32,u32	# fn_800B4390, absorbed from fn_800B4390.c
+0x800B543C	tls_native_fn_800B543C	void	u32,u32,u32,u32,u32,u32,u32	# fn_800B543C, absorbed from fn_800B543C.c
+0x801F0544	tls_native_fn_801F0544	f32	u32,u32	# math_evaluateCurve1D, absorbed from fn_801F0544.c
+0x80234C84	tls_native_fn_80234C84	u32	u32	# fn_80234C84, absorbed from fn_80234C84.c
