@@ -3124,6 +3124,12 @@ static inline int tls_repl_gate_hit(u32 address) {
 }
 #endif /* !TLS_PERF_NO_REPLGATE */
 
+/* 5c.46 AP-CI: declarations + differential-oracle helpers for the native replacements in
+ * port/native/ (generated from port/native/manifest.tsv by tools/port_native.py). Included here,
+ * after the C library headers and generated.h, because the helpers use printf/fflush/getenv and
+ * dolrecomp_call_original. */
+#include "tls_native_decls.h"
+
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
     tls_record_recent_call(ctx, address);
     tls_tail_push(ctx, address);
@@ -9807,6 +9813,13 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             }
             return 0; // Run original GXCopyDisp code naturally
         }
+
+        /* 5c.46 AP-CI: MIGRATED GAME FUNCTIONS. Each case here runs a native C implementation from
+         * port/native/ instead of the recompiled PowerPC blocks, so the native port grows inside the
+         * running game one measured function at a time. The file is generated from
+         * port/native/manifest.tsv (tools/port_native.py) and its addresses are in the dispatch gate
+         * (tools/gen_repl_gate.py scans it), so a manifest row cannot silently fail to run. */
+#include "tls_native_cases.inc"
 
         default:
             return 0; // Fall through to recompiled PowerPC code

@@ -108,6 +108,39 @@ order is the runtime weight. Each function's verification is behavioural, not by
 reproduce the oracle's output on the gate and on targeted scene captures.
 
 ### Phase 3 — incremental cut-over (Track B + Track A together)
+
+**The vehicle is built** (`5c.46 AP-CI`): `port/native/manifest.tsv` is the single protocol for
+migrating a function. `tools/port_native.py` turns it into `recomp/tls_native_cases.inc` (the
+`case 0x…:` blocks inserted into `replacements.c`'s address switch) and
+`recomp/tls_native_decls.h`; `tools/gen_repl_gate.py` scans the cases file so a manifest row cannot
+fail to run; `tools/recomp_harness.py` compiles `port/native/*.c` and regenerates both files on
+every build. Each generated case also carries a **differential oracle**
+(`TLS_NATIVE_CHECK=1`): it re-runs the original PowerPC function in a scratch `CPUState` through
+`tls_oracle_call_original()` and compares `r3`, so a migration is accepted on behaviour.
+
+**But the first pilot found a wall that changes the acceptance test.** `0x800A05AC`
+(`fn_800A05AC`, a 20-instruction linear search) was implemented, wired and measured: the
+differential oracle agreed on all but one call in thousands (and on that one call the dumped data
+showed the *native* value to be the one the assembly implies), yet **the gate moved**: frame 2100
+was bit-identical with and without the pilot, frame 2800 (the content reference) was not. The
+reason is structural: **the runner truncates every frame at a block budget** (321 000 blocks), so a
+migration that removes ~1 000 blocks/frame makes the guest get *further* through its own work every
+frame. The picture is a function of where the budget cut the frame.
+
+So the acceptance protocol for a migration is not "the gate still passes" — it is:
+
+1. **Charge the blocks**: the replacement records the original's block count
+   (`tls_native_check_*`'s `guard`, the number of blocks the oracle executed) into a
+   `g_native_charged_blocks` counter that `host_runner.c` adds to the frame's block total, so the
+   budget cuts at the same guest point. `TLS_NATIVE_CHARGE=1` for gate runs.
+2. **Verify with the gate and the oracle** under charging. Picture-identical + zero oracle
+   mismatches = accepted.
+3. **Measure performance with charging off** — that is the real frame-rate number, and it is
+   expected to *move the picture* until enough of the frame is native that the budget stops binding
+   (which is the end state anyway: a native build has no block budget).
+
+Until that protocol is implemented, the manifest ships **empty** and the pilot stays parked; the
+runner with the mechanism but zero rows gates PASS (`logs_ap/gate_native_off.log`, `40BC85FD…`).
 A decompiled function is swapped into the **existing runner** as a native replacement
 (`recomp/replacements.c` already implements exactly this mechanism, keyed on guest PC), so:
 - the game stays **playable throughout** — the "native build with a shrinking PowerPC fallback",

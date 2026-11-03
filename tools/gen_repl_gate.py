@@ -34,6 +34,15 @@ def collect():
         m = re.match(r'\s*case (0x[0-9A-Fa-f]+):', line)
         if m:
             cases.append(int(m.group(1), 16))
+    # 5c.46 AP-CI: the native replacements live in a #include'd file inside the same switch, so
+    # their addresses must join the table too - otherwise the gate would return 0 before the
+    # switch and a manifest row would never run.
+    inc = ROOT / 'recomp' / 'tls_native_cases.inc'
+    if inc.exists():
+        for line in inc.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = re.match(r'\s*case (0x[0-9A-Fa-f]+):', line)
+            if m:
+                cases.append(int(m.group(1), 16))
     assert cases and len(set(cases)) == len(cases), 'missing or duplicated case labels'
     return cases
 

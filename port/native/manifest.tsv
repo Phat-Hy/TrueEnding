@@ -1,0 +1,38 @@
+# Native replacements - the port's manifest.
+#
+# One row per decompiled function that runs NATIVELY inside the runner instead of through the
+# recompiler. `tools/port_native.py` turns this file into
+#   recomp/tls_native_decls.h    the extern declarations + differential-oracle helpers
+#   recomp/tls_native_cases.inc  the cases inserted into replacements.c's address switch
+# and `tools/gen_repl_gate.py` adds the addresses to the exact dispatch gate, so a row here cannot
+# silently fail to run. `tools/recomp_harness.py` regenerates both files on every build and
+# compiles port/native/*.c.
+#
+# Columns: pc  c_function  return  args
+#   pc          the guest entry address (the switch key and the gate key)
+#   c_function  a symbol defined in port/native/*.c with signature
+#               (CPUState* cpu, <args...>) returning <return>
+#   return      s32 | u32 | void | f32   (s32/u32 -> r3, f32 -> fpr1)
+#   args        comma-separated u32|s32|f32, or `none`. Argument i comes from gpr[3+i]
+#               (integer) or fpr[1+i] (float), as in the PowerPC ABI.
+#
+# Rules:
+#   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
+#   * a function that calls other guest functions cannot be migrated this way yet - the call has
+#     to go back through the dispatcher. Leaves first;
+#   * a row is only accepted when BOTH hold: the gate's references are unchanged with
+#     TLS_NATIVE_CHARGE=1 (see below), and TLS_NATIVE_CHECK=1 reports zero mismatches;
+#   * measurement is done with charging off, and the picture is expected to move until the block
+#     budget stops binding.
+#
+# PARKED: the first pilot (0x800A05AC / tls_native_fn_800A05AC) was implemented, wired and
+# measured, and is deliberately NOT enabled. The differential oracle agreed on all but one call in
+# thousands, and the dumped data for that call showed the native value to be the one the assembly
+# implies - but the gate moved: frame 2100 was bit-identical with and without the pilot, frame 2800
+# (the content reference) was not. The frame is truncated at a block budget, so removing ~1 000
+# blocks/frame makes the guest get further through its own work every frame. Enabling any row
+# therefore needs the phase-neutral protocol in docs/NATIVE_PORT_PLAN.md Phase 3: charge the
+# original's block count to `g_native_charged_blocks` (TLS_NATIVE_CHARGE) so the budget cuts at the
+# same guest point, then gate.
+#
+# pc          c_function        return  args

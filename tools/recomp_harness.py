@@ -169,6 +169,14 @@ def build_runner(jobs: int = 12):
     # regenerates it every time rather than trusting a hand-edited file.
     gate_gen = ROOT_DIR / "tools" / "gen_repl_gate.py"
     if gate_gen.exists():
+        # 5c.46 AP-CI: the native replacements are generated first, so the gate (which scans the
+        # cases file) and the compiler agree on the same set of addresses.
+        native_gen = ROOT_DIR / "tools" / "port_native.py"
+        if native_gen.exists():
+            res = subprocess.run([sys.executable, str(native_gen)])
+            if res.returncode != 0:
+                print("Failed to regenerate recomp/tls_native_cases.inc")
+                return False
         res = subprocess.run([sys.executable, str(gate_gen)])
         if res.returncode != 0:
             print("Failed to regenerate recomp/tls_repl_gate_table.inc")
@@ -193,9 +201,17 @@ def build_runner(jobs: int = 12):
         (ROOT_DIR / "recomp" / "host_runner.c", RECOMP_DIR / "host_runner.o"),
     ]
 
+    # 5c.46 AP-CI: native replacements (port/native/*.c) are discovered, not listed - a decompiled
+    # function dropped there plus a manifest row is the whole protocol for migrating it.
+    native_dir = ROOT_DIR / "port" / "native"
+    if native_dir.exists():
+        for native_src in sorted(native_dir.glob("*.c")):
+            support_files.append((native_src, RECOMP_DIR / (native_src.stem + "_native.o")))
+
     includes = [
         "-I", str(ROOT_DIR / "recomp"),
         "-I", str(ROOT_DIR / "tools" / "DolRecomp" / "src"),
+        "-I", str(ROOT_DIR / "port" / "include"),
         "-I", str(GENERATED_DIR),
     ]
 
@@ -213,7 +229,7 @@ def build_runner(jobs: int = 12):
         for root in roots:
             if not root.exists():
                 continue
-            for pattern in ("*.h", "*.hpp"):
+            for pattern in ("*.h", "*.hpp", "*.inc"):
                 for header in root.rglob(pattern):
                     mtime = header.stat().st_mtime
                     if mtime > newest:

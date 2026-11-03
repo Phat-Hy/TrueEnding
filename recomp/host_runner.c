@@ -11,6 +11,17 @@
 #define DOLRECOMP_ENABLE_REPLACEMENTS 1
 #include "generated.h"
 
+/* 5c.46 AP-CI: the differential oracle's entry point, for recomp/tls_native_decls.h.
+ *
+ * The native replacements (port/native/, manifest-driven) need to re-run the ORIGINAL PowerPC
+ * function to compare results. `dolrecomp_call_original` is a static inline in generated.h, which
+ * replacements.c does not include - so this one-line wrapper in the translation unit that does is
+ * the only way to reach it, and it bypasses the replacement gate by construction (re-entering
+ * `dolrecomp_call` would dispatch the replacement again and recurse). */
+int tls_oracle_call_original(CPUState* ctx, u32 address) {
+    return dolrecomp_call_original(ctx, address);
+}
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
