@@ -932,3 +932,103 @@ Nothing exceeded **89.8 %**: retail keeps `slot * 4` in `r7`, `next`/`rec` both 
 in the dead `r4`, while this build gives `next` `r7`, `rec` `r3` and `m + off` `r5`. §9.13's "97.5 % with
 28/28 instructions" is **not reproducible from the body as written**, so treat that body as an
 approximation, not a near-miss: re-derive it or leave it as asm. It is 112 B at 100.0 % as asm today.
+
+### 9.17 The ready set is 11 806 functions, not 30 - and repeated shapes are the way to scale
+
+§9.12 estimated the convertible work at ~12 functions by reading the far-form-float triage. That triage was
+only ever run over the *copy-issuer cluster*. Run project-wide it says something completely different:
+
+```
+asm blocks in src/:                                   15 162
+  zero far-form float constants:                      14 073
+  zero far-form floats AND no bctrl:                  11 806     <- convertible today
+    of which <= 40 instructions:                       5 582   440 908 B
+    of which <= 16 instructions:                       2 499   100 936 B
+```
+
+The far-form test and the `bctrl` test are cheap and mechanical, so this is re-derivable in seconds with
+`build/ready.ps1 -All`. The conclusion to carry forward: **the blocking story of §9.10/§9.12 is true only for
+the UI/copy cluster; the rest of `src/` is ordinary conversion work with no data milestone required.**
+~3 356 blocks are genuinely blocked (far-form constants), not 15 000.
+
+#### Scale lever: repeated shapes
+
+Many functions are N copies of one body with different branch labels. Grouping by *normalised body*
+(labels -> `LBL`) finds them, and one solved shape converts the whole group in a single batch:
+
+| unit | shape | copies | bytes |
+|---|---|---|---|
+| `game_stage_bgm.c` | dtor guard | 30 | 1 920 |
+| `game_scene_gameover.c` | dtor guard | 10 | 640 |
+| `game_enemy.c` / `game_scene_event.c` | dtor guard | 9 + 9 | 1 152 |
+| `game_map_stream.c` / `game_ui_menu_equip.c` / `game_scene_town.c` | dtor guard | 8 + 8 + 8 | 1 536 |
+| `game_net_sdk_051.c` | dtor guard | 7 | 448 |
+| `game_area.c` / `game_ui_menu_status.c` / `game_cursor_ui.c` | dtor guard | 6 + 6 + 6 | 1 152 |
+| `game_ui_hud_prompt.c` | dtor guard | 5 | 320 |
+| `game_event.c` | `lbl_807C68C0` range check + one-case switch | 13 | 2 860 |
+| `game_event.c` | same family, 36 instructions | 7 | 1 008 |
+
+That is **146 functions / 12 720 B at 100.0 %** from ~8 distinct shapes. `build/shapes.ps1 -MinCount 4`
+prints the remaining groups; the largest untouched ones are `game_event`-sized families in `game_stage.c`
+(5x220 B, 6x144 B, 7x116 B), `game_physics.c` (4x220 B), `game_collision.c` (4x232 B, 4x144 B),
+`game_state.c`/`game_effect.c` (5x144 B each), `game_wii_home_menu_draw.c` (5x164 B) and
+`game_net_func_call.c` (4x184 B). They are *similar* to the two `game_event` shapes but not identical
+(different globals and offsets), so each needs its own first instance before the copies fall out.
+
+#### The dtor-guard shape, as landed
+
+```c
+void *fn_XXXXXXXX(void *p, s32 count)
+{
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
+}
+```
+
+`build/dtorbatch.ps1 -Files a,b,c` finds every block in those files whose normalised body is exactly this
+shape, widens `dtor_80084684` to one argument, converts them all, and verifies each at 100.0 %. It reported
+0 failures on 112 guards across 12 units.
+
+#### The `game_event` state-machine shape, as landed
+
+```c
+s32 fn_XXXXXXXX(void)
+{
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d; s32 c; s32 b; s32 a;          /* declaration order sets the frame slots */
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0; b = 0; c = 0; d = v;      /* statement order sets the store order */
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
+}
+```
+
+Two things make this one work and are worth remembering: the **declaration order is reversed relative to
+the initialisation statements** (so `d` lands in the highest frame slot while `a = 0` is the first store),
+and the one-case `switch` is what produces the `cmpwi r0, 7 / bne` tail with the flag store repeated in
+both paths. `rand() % span` is `divw`/`mullw`/`subf`, i.e. signed modulo - `rand()` must be declared
+`extern s32 rand(void)`.
