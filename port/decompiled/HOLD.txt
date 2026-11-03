@@ -1,0 +1,8 @@
+# HOLD LIST - pcs whose body is in port/decompiled/ but must NOT get a manifest row.
+# tools/port_pilot.py --integrate skips these; remove a line only when the defect is fixed and the
+# batch gate accepts it. Reasons are recorded in DEEPSEEK_HARNESS_HANDOVER.md (AP-CL/AP-CO).
+0x80234C84  # wrong base/stride: returns 0x80E90530 where the original returns 0x80E63580
+0x8009A018  # float->byte conversion one off (stores 0x2C for 0x2B, both directions)
+0x801F0544  # 1-ulp f32 result: interpolation arithmetic order, not contraction
+0x800B4390  # PARTIAL: duplicates ~150 lines of cpu.c's PSQ model (needs the exported layer)
+0x800B543C  # NON-RAM-STORE: writes 0xE00001A0 through a data-dependent pointer

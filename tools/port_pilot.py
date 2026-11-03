@@ -98,6 +98,16 @@ def existing_replacements():
 def select(n, max_calls=0):
     syms = parse_symbols()
     replaced = existing_replacements()
+    # A persistent hold list: a body whose row must not exist yet (wrong, PARTIAL, or refused by the
+    # protocol) stays in port/decompiled/ with its reason here. Without this, an --integrate run that
+    # forgot --exclude resurrected five known-bad rows in one go (measured).
+    held = set()
+    hold = OUT / 'HOLD.txt'
+    if hold.exists():
+        for line in hold.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = re.match(r'\s*(0x[0-9A-Fa-f]{8})', line)
+            if m:
+                held.add(int(m.group(1), 16))
     rows = []
     for r in parse_queue():
         if not r['file'].startswith('game_'):
@@ -111,7 +121,7 @@ def select(n, max_calls=0):
             pc = int(r['name'][3:], 16)
         if pc is None:
             continue
-        if pc in replaced:
+        if pc in held or pc in replaced:
             continue                      # already answered by a hand-written replacement
         blk = asm_block(r['name'], r['file'])
         if blk is None:
@@ -227,6 +237,16 @@ def integrate(exclude):
     # row would silently override a hand-written workaround. Found three times by hand before this
     # check existed, twice more in Track A's second batch (0x800928B0, 0x800DEEDC).
     replaced = existing_replacements()
+    # A persistent hold list: a body whose row must not exist yet (wrong, PARTIAL, or refused by the
+    # protocol) stays in port/decompiled/ with its reason here. Without this, an --integrate run that
+    # forgot --exclude resurrected five known-bad rows in one go (measured).
+    held = set()
+    hold = OUT / 'HOLD.txt'
+    if hold.exists():
+        for line in hold.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = re.match(r'\s*(0x[0-9A-Fa-f]{8})', line)
+            if m:
+                held.add(int(m.group(1), 16))
     rows = []
     for unit in sorted(OUT.glob('*.c')):
         src = unit.read_text(encoding='utf-8', errors='replace')
@@ -235,6 +255,9 @@ def integrate(exclude):
             continue
         pc = int(m.group(1), 16)
         if pc in have or pc in exclude:
+            continue
+        if pc in held:
+            print('  HOLD 0x%08X: listed in port/decompiled/HOLD.txt' % pc)
             continue
         if pc in replaced:
             print('  SKIP 0x%08X: recomp/replacements.c already answers it' % pc)
