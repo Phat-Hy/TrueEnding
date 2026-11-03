@@ -25,11 +25,15 @@ extern void fn_80574884(void);
 extern void fn_8057491C(void);
 extern void fn_805A620C(void);
 extern void printf(void);
-extern void strcmp(void);
+extern s32 strcmp(char *a, char *b);
 extern void abort(void);
 extern u32 strlen(const char* str);
 
 /* External data declarations */
+extern u8 lbl_807966F0[];
+extern u8 lbl_807966F8[];
+extern u8 lbl_80796700[];
+extern u8 lbl_80796708[];
 extern u8 lbl_80760D18[];
 extern u8 lbl_80775A88[];
 extern u8 lbl_80779308[];
@@ -64,7 +68,7 @@ extern u32 lbl_8087F9B3;
 
 /* Function declarations */
 void fn_805727A8(void);
-void fn_805727BC(void);
+void fn_805727BC(void *a, u32 *b, s32 mode);
 void fn_80572860(void);
 void fn_805728C0(void);
 void fn_80572B70(void);
@@ -76,18 +80,18 @@ void fn_80572F48(void);
 void fn_80572F74(void);
 void fn_80573098(void);
 void fn_805731BC(void);
-void fn_805731D0(void);
+void fn_805731D0(void *a, u32 *b, s32 mode);
 void fn_80573274(void);
 void fn_80573398(void);
-void fn_805733AC(void);
+void fn_805733AC(void *a, u32 *b, s32 mode);
 void fn_80573450(void);
 void fn_805738BC(void);
 void fn_80573A5C(void);
-void fn_80573A74(void);
+void fn_80573A74(void *a, u32 *b, s32 mode);
 void fn_80573B18(void);
 void fn_80573F44(void);
 void fn_805740BC(void);
-void fn_805740D4(void);
+void fn_805740D4(void *a, u32 *b, s32 mode);
 void fn_80574178(void);
 
 asm void fn_805727A8(void)
@@ -100,55 +104,28 @@ asm void fn_805727A8(void)
     bctr
 }
 
-asm void fn_805727BC(void)
+void fn_805727BC(void *a, u32 *b, s32 mode)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_805727BC_00000048
-    lis r3, lbl_80795888@ha
-    addi r3, r3, lbl_80795888@l
-    stw r3, 0x0(r4)
-    b lbl_fn_805727BC_000000A0
-lbl_fn_805727BC_00000048:
-    cmpwi r5, 0x0
-    bne lbl_fn_805727BC_0000005C
-    lwz r0, 0x0(r3)
-    stw r0, 0x0(r4)
-    b lbl_fn_805727BC_000000A0
-lbl_fn_805727BC_0000005C:
-    cmpwi r5, 0x1
-    bne lbl_fn_805727BC_00000070
-    li r0, 0x0
-    stw r0, 0x0(r4)
-    b lbl_fn_805727BC_000000A0
-lbl_fn_805727BC_00000070:
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80795888@ha
-    lwz r4, lbl_80795888@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_805727BC_00000098
-    stw r30, 0x0(r31)
-    b lbl_fn_805727BC_000000A0
-lbl_fn_805727BC_00000098:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_805727BC_000000A0:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq;
+
+    if (mode == 3) {
+        *b = (u32)lbl_80795888;
+        return;
+    }
+    if (mode == 0) {
+        *b = *(u32 *)a;
+        return;
+    }
+    if (mode == 1) {
+        *b = 0;
+        return;
+    }
+    eq = (strcmp(*(char **)*b, (char *)*(u32 *)lbl_80795888) == 0);
+    if (eq) {
+        *b = (u32)a;
+    } else {
+        *b = 0;
+    }
 }
 
 asm void fn_80572860(void)
@@ -845,55 +822,28 @@ asm void fn_805731BC(void)
     bctr
 }
 
-asm void fn_805731D0(void)
+void fn_805731D0(void *a, u32 *b, s32 mode)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_805731D0_00000A5C
-    lis r3, lbl_807966F0@ha
-    addi r3, r3, lbl_807966F0@l
-    stw r3, 0x0(r4)
-    b lbl_fn_805731D0_00000AB4
-lbl_fn_805731D0_00000A5C:
-    cmpwi r5, 0x0
-    bne lbl_fn_805731D0_00000A70
-    lwz r0, 0x0(r3)
-    stw r0, 0x0(r4)
-    b lbl_fn_805731D0_00000AB4
-lbl_fn_805731D0_00000A70:
-    cmpwi r5, 0x1
-    bne lbl_fn_805731D0_00000A84
-    li r0, 0x0
-    stw r0, 0x0(r4)
-    b lbl_fn_805731D0_00000AB4
-lbl_fn_805731D0_00000A84:
-    lwz r5, 0x0(r4)
-    lis r3, lbl_807966F0@ha
-    lwz r4, lbl_807966F0@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_805731D0_00000AAC
-    stw r30, 0x0(r31)
-    b lbl_fn_805731D0_00000AB4
-lbl_fn_805731D0_00000AAC:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_805731D0_00000AB4:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq;
+
+    if (mode == 3) {
+        *b = (u32)lbl_807966F0;
+        return;
+    }
+    if (mode == 0) {
+        *b = *(u32 *)a;
+        return;
+    }
+    if (mode == 1) {
+        *b = 0;
+        return;
+    }
+    eq = (strcmp(*(char **)*b, (char *)*(u32 *)lbl_807966F0) == 0);
+    if (eq) {
+        *b = (u32)a;
+    } else {
+        *b = 0;
+    }
 }
 
 asm void fn_80573274(void)
@@ -991,55 +941,28 @@ asm void fn_80573398(void)
     bctr
 }
 
-asm void fn_805733AC(void)
+void fn_805733AC(void *a, u32 *b, s32 mode)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_805733AC_00000C38
-    lis r3, lbl_807966F8@ha
-    addi r3, r3, lbl_807966F8@l
-    stw r3, 0x0(r4)
-    b lbl_fn_805733AC_00000C90
-lbl_fn_805733AC_00000C38:
-    cmpwi r5, 0x0
-    bne lbl_fn_805733AC_00000C4C
-    lwz r0, 0x0(r3)
-    stw r0, 0x0(r4)
-    b lbl_fn_805733AC_00000C90
-lbl_fn_805733AC_00000C4C:
-    cmpwi r5, 0x1
-    bne lbl_fn_805733AC_00000C60
-    li r0, 0x0
-    stw r0, 0x0(r4)
-    b lbl_fn_805733AC_00000C90
-lbl_fn_805733AC_00000C60:
-    lwz r5, 0x0(r4)
-    lis r3, lbl_807966F8@ha
-    lwz r4, lbl_807966F8@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_805733AC_00000C88
-    stw r30, 0x0(r31)
-    b lbl_fn_805733AC_00000C90
-lbl_fn_805733AC_00000C88:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_805733AC_00000C90:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq;
+
+    if (mode == 3) {
+        *b = (u32)lbl_807966F8;
+        return;
+    }
+    if (mode == 0) {
+        *b = *(u32 *)a;
+        return;
+    }
+    if (mode == 1) {
+        *b = 0;
+        return;
+    }
+    eq = (strcmp(*(char **)*b, (char *)*(u32 *)lbl_807966F8) == 0);
+    if (eq) {
+        *b = (u32)a;
+    } else {
+        *b = 0;
+    }
 }
 
 asm void fn_80573450(void)
@@ -1470,55 +1393,28 @@ asm void fn_80573A5C(void)
     bctr
 }
 
-asm void fn_80573A74(void)
+void fn_80573A74(void *a, u32 *b, s32 mode)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_80573A74_00001300
-    lis r3, lbl_80796700@ha
-    addi r3, r3, lbl_80796700@l
-    stw r3, 0x0(r4)
-    b lbl_fn_80573A74_00001358
-lbl_fn_80573A74_00001300:
-    cmpwi r5, 0x0
-    bne lbl_fn_80573A74_00001314
-    lwz r0, 0x0(r3)
-    stw r0, 0x0(r4)
-    b lbl_fn_80573A74_00001358
-lbl_fn_80573A74_00001314:
-    cmpwi r5, 0x1
-    bne lbl_fn_80573A74_00001328
-    li r0, 0x0
-    stw r0, 0x0(r4)
-    b lbl_fn_80573A74_00001358
-lbl_fn_80573A74_00001328:
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80796700@ha
-    lwz r4, lbl_80796700@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_80573A74_00001350
-    stw r30, 0x0(r31)
-    b lbl_fn_80573A74_00001358
-lbl_fn_80573A74_00001350:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_80573A74_00001358:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq;
+
+    if (mode == 3) {
+        *b = (u32)lbl_80796700;
+        return;
+    }
+    if (mode == 0) {
+        *b = *(u32 *)a;
+        return;
+    }
+    if (mode == 1) {
+        *b = 0;
+        return;
+    }
+    eq = (strcmp(*(char **)*b, (char *)*(u32 *)lbl_80796700) == 0);
+    if (eq) {
+        *b = (u32)a;
+    } else {
+        *b = 0;
+    }
 }
 
 asm void fn_80573B18(void)
@@ -1923,55 +1819,28 @@ asm void fn_805740BC(void)
     bctr
 }
 
-asm void fn_805740D4(void)
+void fn_805740D4(void *a, u32 *b, s32 mode)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r5, 0x3
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    bne lbl_fn_805740D4_00001960
-    lis r3, lbl_80796708@ha
-    addi r3, r3, lbl_80796708@l
-    stw r3, 0x0(r4)
-    b lbl_fn_805740D4_000019B8
-lbl_fn_805740D4_00001960:
-    cmpwi r5, 0x0
-    bne lbl_fn_805740D4_00001974
-    lwz r0, 0x0(r3)
-    stw r0, 0x0(r4)
-    b lbl_fn_805740D4_000019B8
-lbl_fn_805740D4_00001974:
-    cmpwi r5, 0x1
-    bne lbl_fn_805740D4_00001988
-    li r0, 0x0
-    stw r0, 0x0(r4)
-    b lbl_fn_805740D4_000019B8
-lbl_fn_805740D4_00001988:
-    lwz r5, 0x0(r4)
-    lis r3, lbl_80796708@ha
-    lwz r4, lbl_80796708@l(r3)
-    lwz r3, 0x0(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_805740D4_000019B0
-    stw r30, 0x0(r31)
-    b lbl_fn_805740D4_000019B8
-lbl_fn_805740D4_000019B0:
-    li r0, 0x0
-    stw r0, 0x0(r31)
-lbl_fn_805740D4_000019B8:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq;
+
+    if (mode == 3) {
+        *b = (u32)lbl_80796708;
+        return;
+    }
+    if (mode == 0) {
+        *b = *(u32 *)a;
+        return;
+    }
+    if (mode == 1) {
+        *b = 0;
+        return;
+    }
+    eq = (strcmp(*(char **)*b, (char *)*(u32 *)lbl_80796708) == 0);
+    if (eq) {
+        *b = (u32)a;
+    } else {
+        *b = 0;
+    }
 }
 
 asm void fn_80574178(void)
