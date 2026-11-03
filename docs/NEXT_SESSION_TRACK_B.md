@@ -18,7 +18,7 @@ runtime. The runner is the vehicle; every migrated function is verified by the g
 |---|---|
 | runner | **`…`** — the acceptance protocol with the **sentinel oracle + real decrementer** (AP-CL: exact charge), store journal/rollback/byte comparison (AP-CK), clamped-decrementer helpers kept only for diagnosis, `TLS_NATIVE_TRACE` / `TLS_NATIVE_DIAG` |
 | gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save 1 348 992 / 29 344 B, zero `[NativeCheck]`, `[NativeMem] … 0 differing byte(s)` (`logs_ap/gate_pilot33d.log.a1`) |
-| natives | **33 functions migrated and accepted** (2 protocol-era + 31 from the pilot). `[NativeCharge] 37 545 405 block(s) over 3 929 677 native call(s)` |
+| natives | **45 functions migrated and accepted** (2 protocol-era + 31 pilot + 12 Track A handover). `[NativeCharge] 37 062 502 block(s) over 12 496 688 native call(s)`; gate PASS `logs_ap/gate_batch45.log.a1` |
 | pilot | 3 agents, 40 leaf functions, **~50 minutes**, median **1.5 min/function** (agent 2: 13 in 14 min). 31 DONE, 1 PARTIAL, 7 held back with named reasons — `docs/TRACK_A_PILOT.md`, AP-CL §5 |
 | batch tooling | `tools/port_pilot.py` — `--select` (file-disjoint partitions, excludes existing replacements), `--absorb` (compile with the runner's flags), `--integrate` (manifest rows + copy into `port/native/`) |
 | manifest | `port/native/manifest.tsv`: 33 rows + THE STORE RULE + the sentinel-oracle rule. Mixed int/float args are expressible (`u32,f32,u32` = r3, f1, r4) |
@@ -39,22 +39,25 @@ Expect **frame 300 CPU ~9-12 ms** on a quiet host. Take `logs_ap/HOST.lock` befo
 
 ## Next work, in order
 
-1. **The paired-single layer, exported.** Three pilot functions needed the emulator's PSQ model
+1. **Calls — the only wall that matters now.** The leaf seam is empty: 105 leaves in the queue (10
+   paired-single, ~39 written), **9 tail-only**, **335 with `bl`/`bctrl`**, and Track A's stricter
+   filter leaves ~19 eligible leaves (`5c.46 AP-CN`). Land the **continuation split**: the caller is
+   cut at each `bl` into pieces keyed by the guest pc the chassis dispatches, and each piece returns
+   the pc to continue at (a `pc` return kind in the manifest) instead of always `ctx->lr`. That is
+   exactly what a cross-chunk `bl` already does (`ctx->lr = ret; ctx->pc = target; return;`), so the
+   chassis counts the callee's and the caller's blocks natively and **nothing is charged**. Start with
+   a **tail call** — `atn_Matrix_concat` (16 B) calls `PSMTXConcat`, which the chassis already replaces,
+   and needs no continuation at all: set the arguments, `ctx->pc = callee`, return, `lr` untouched.
+   Then tell Track A to spend its batch on the **158 integer-only `bl` functions ≤ 1 KB**.
+2. **The paired-single layer, exported.** Three pilot functions needed the emulator's PSQ model
    (`extend_f32_bits`, `ps_muls0`, `ps_madds0` + tie correction, `psq_store_value`'s denormal flush,
    `fres`), and one body (`0x800B4390`) was marked PARTIAL because being bit-equal meant **copying
    ~150 lines of `cpu.c` into it**. That is the thing not to scale. Export those operations as
-   callable host functions (a core patch + `port/psq.h`), and port the PSQ-heavy queue against them.
-   Until then every PSQ body silently couples to `cpu.c`.
-2. **The call wall.** Most of the remaining queue calls something, and the manifest's rule is still
-   "leaves only". The convention is legible: a cross-chunk `bl` emits `ctx->lr = <ret>; ctx->pc =
-   <target>; return;` — it **returns to the chassis**, which dispatches the callee as its own block;
-   an intra-chunk `bl` is a direct `goto` and never dispatches at all. A native body that calls a guest
-   function must re-enter the dispatcher the same way and the callee's blocks must be charged **once**
-   (the chassis counts them normally). Design against `dolrecomp_call` / `dolrecomp_call_depth`.
+   callable host functions (a core patch + `port/psq.h`), and port the 10 PSQ leaves against them.
 3. **Then the batch cycle repeats**: `tools/port_pilot.py --select` → agents → `--absorb` →
    `--integrate` → one gate run per ~30 rows. The held-back pilot rows are the first candidates:
    `0x80234C84` (wrong base/stride), `0x8009A018` (float→byte one off), `0x801F0544` (1 ulp),
-   `0x800B4390` (PSQ, needs item 1), `0x800B543C` (MMIO — refuse unless the destination is proven
+   `0x800B4390` (PSQ, needs item 2), `0x800B543C` (MMIO — refuse unless the destination is proven
    MEM1/MEM2).
 4. **Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and
    reach a native boot frame. The platform headers, byte-order layer and split/build/queue tooling

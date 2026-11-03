@@ -146,3 +146,15 @@
 0x80237B20	tls_native_fn_80237B20	u32	u32,u32,u32	# fn_80237B20, absorbed from fn_80237B20.c
 0x804707D4	tls_native_fn_804707D4	void	u32,u32,u32	# fn_804707D4, absorbed from fn_804707D4.c
 0x8046F834	tls_native_fn_8046F834	u32	u32,u32,u32	# fn_8046F834, absorbed from fn_8046F834.c
+0x80079ECC	tls_native_fn_80079ECC	void	u32	# fn_80079ECC, absorbed from fn_80079ECC.c
+0x800BC438	tls_native_fn_800BC438	void	u32	# fn_800BC438, absorbed from fn_800BC438.c
+0x800BDB40	tls_native_fn_800BDB40	void	u32,u32	# fn_800BDB40, absorbed from fn_800BDB40.c
+0x80473EFC	tls_native_fn_80473EFC	u32	u32	# fn_80473EFC, absorbed from fn_80473EFC.c
+0x80473F50	tls_native_fn_80473F50	u32	u32	# fn_80473F50, absorbed from fn_80473F50.c
+0x80475DF8	tls_native_fn_80475DF8	u32	u32	# fn_80475DF8, absorbed from fn_80475DF8.c
+0x80476130	tls_native_fn_80476130	u32	u32	# fn_80476130, absorbed from fn_80476130.c
+0x80476170	tls_native_fn_80476170	u32	u32,u32	# fn_80476170, absorbed from fn_80476170.c
+0x804761CC	tls_native_fn_804761CC	u32	u32	# fn_804761CC, absorbed from fn_804761CC.c
+0x804761E8	tls_native_fn_804761E8	u32	u32	# fn_804761E8, absorbed from fn_804761E8.c
+0x80477FDC	tls_native_fn_80477FDC	u32	u32	# fn_80477FDC, absorbed from fn_80477FDC.c
+0x80695AD0	tls_native_fn_80695AD0	u32	u32	# fn_80695AD0, absorbed from fn_80695AD0.c

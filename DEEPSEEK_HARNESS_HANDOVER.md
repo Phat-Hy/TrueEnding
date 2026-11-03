@@ -18059,3 +18059,30 @@ The `-1` experiment is recorded because it proves the direction: a migrated func
 **33 functions are accepted** (the 2 earlier + 31 from the pilot; `0x800709F4`, `0x800BDB58`, `0x800D6BE0` are excluded as existing replacements). Seven pilot rows are held back with named reasons: `0x80234C84` (wrong base/stride), `0x8009A018` (float→byte conversion one off), `0x800B543C` (MMIO), `0x801F0544` (1 ulp, arithmetic order), `0x800B4390` (PARTIAL: duplicates the PSQ model), plus the three replacement collisions. Evidence: `logs_ap/gate_pilot33d.log.a1` (the PASS), `gate_pilot33.log.a1` (the zero-mismatch charge failure), `gate_pilot35.log.a1` (the bodies).
 
 **6. What this changes.** The bottleneck has moved. At ~1.5 min/function the *decompilation* side is no longer the wall for the leaf class: acceptance is. One batch gate run is ~8 min for ~30 functions, so the binding constraints are the single gate, the one machine (10 cores/16 threads, full builds serialise) and the hard classes (paired-single 5-15x, and anything that calls). The protocol is now exact for leaves: charge, cycles and stores all reproduce the original dispatch, and the batch gate passes with the recorded references. What is still missing, in order: (a) the **exported paired-single layer** (`port/psq.h` + core exports; until then PSQ bodies duplicate `cpu.c` and silently couple to it), (b) the **call wall** - most of the remaining queue calls something, and a native body cannot re-enter the dispatcher yet, (c) batch hygiene: selector excludes existing replacements, bodies store only to MEM1/MEM2 (runtime-checked), every arg list is a prefix of `r3..` and uses the mixed form where needed.
+
+#### 5c.46 AP-CN — **TRACK A'S LINE-INDEPENDENT HANDOVER: 12 MORE FUNCTIONS ACCEPTED, AND THE LEAF SEAM IS ALMOST EMPTY (335 OF 449 QUEUE ROWS CALL SOMETHING).**
+
+**1. The handover.** Track A delivered 12 vehicle-shaped leaves from its own (unreachable) line, written from the retail assembly and verified against a stub `cpu.h` — so they absorbed with no rebase, no merge and no porting pass: 12 files into `port/decompiled/`, `tools/port_pilot.py --integrate`, one build, one gate run. **45 functions are now accepted** and the gate is unchanged:
+
+```
+handover 1680, popup A81F3E35…, content 54CB46BD…, luma 89.89 / 38.20, save 1 348 992 / 29 344 B
+[NativeMem] 5323013 call(s) stored, 114405757 store(s) journaled, 434001800 byte(s) compared,
+            0 differing byte(s), 15055352 byte(s) in the callee's own stack frame (skipped)
+[NativeCharge] 37062502 block(s) over 12496688 native call(s) (2.966 blocks/call); zero [NativeCheck]
+```
+
+Evidence: `logs_ap/gate_batch45.log.a1`. Track A's own verification was a 30-assertion self-test built from the assembly against a stub header; it caught one body (the `.sdata2` constant written at `0xC/0x10` where the assembly zeros them) before shipping, which is the cheapest possible place to catch it.
+
+**2. The finding that reorders the plan: the leaf seam is nearly exhausted.** Track A classified the 449-row queue from its own `src/` asm; a second, independent classification from this tree (`logs_ap/call_classes.py`) agrees on the shape:
+
+| call shape in the 99 % slice | functions |
+|---|---|
+| leaf (no `bl`/`bctrl`/tail-`b`) | **105** — 10 of them paired-single, ~39 already written |
+| tail-call only (`b <symbol>`) | **9** |
+| has `bl`/`bctrl` | **335** (158 of them integer-only and ≤ 1 KB) |
+
+Track A's stricter filter (no PSQ, no FIFO store) leaves **~19 eligible leaves** — one more batch of this size. So "leaves and integer/structural first" is finished, and the next unlock is not more bodies: it is **call support** (the 335), exactly as AP-CL §6 predicted. The 9 tail-only functions (`atn_Matrix_concat`, `thread_findAndNotify`, `thread_findTaskById`, `seq_bindSlotResource`, `fn_801FED70`, `fn_80490EA0`, `atn_Anim_evalNode`, `fn_800763C0`, one PSQ) are the cheap proof: a tail call needs no continuation at all — set the arguments, `ctx->pc = callee`, return, `lr` untouched — and the chassis dispatches the callee (for `atn_Matrix_concat` that callee is `PSMTXConcat`, which the chassis already replaces).
+
+**3. The design the 335 need, stated so it can be built.** A **continuation split**, because a nested call cannot reproduce the block accounting: the caller is cut at each `bl` into pieces keyed by the guest pc the chassis dispatches (entry, then each continuation), and each piece returns the pc to continue at instead of always `ctx->lr`. That is *exactly* what the original does — a cross-chunk `bl` emits `ctx->lr = ret; ctx->pc = target; return;` — so the chassis counts the callee's blocks and the caller's blocks natively and **nothing is charged**. The vehicle change is small: a `pc` return kind in the manifest (bodies returning the next pc) plus rows for the continuation pcs; the oracle run for a piece ends either at the sentinel (return) or at the call boundary (`pc == callee`), so the same cycle/block accounting applies per piece.
+
+**4. Also settled.** Track A's GXData line (12 GXTev/GX setters at 100 % MWCC matching) is **not** to be re-applied: it is the SDK class AP-CG prices at 1.7 % of executed bytes, and SDK is implemented natively. `build/repairstale.py` is Track A-owned `src/` surgery (metric-independent, +60 functions / +908 B matched) — the port does not gate on decomp numbers, so it is theirs to run when a decomp number is quoted. The GXData offset table in `docs/TRACK_A_HANDOFF.md` §9.20 stays a reference for the GX layer.
