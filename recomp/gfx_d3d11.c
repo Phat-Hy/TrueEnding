@@ -2293,6 +2293,65 @@ static void efb_dst_decode_texel(const uint8_t* guest, uint32_t format, uint32_t
     }
 }
 
+/* 5c.46 AP-CE: the source pixel index of destination column gx. This is the exact expression the
+ * per-pixel loop used to evaluate (float mul -> cvttss2si, then clamp), lifted out so a copy can
+ * table it once instead of paying it 1.4 million times a frame in the cave. Keeping it as the one
+ * function both the table and the rare over-long row call is what makes the two paths identical. */
+static inline uint32_t efb_px_index(float vp_x, float sx, uint32_t x0, uint32_t step, UINT width, uint32_t gx) {
+    uint32_t px = (uint32_t)(vp_x + ((float)(x0 + gx * step) + 0.5f) * sx);
+    if (px >= width) px = width - 1;
+    return px;
+}
+/* 5c.46 AP-CE: the row half of the same lift (see efb_px_index). */
+static inline uint32_t efb_py_index(float vp_y, float sy, uint32_t y0, uint32_t step, UINT height, uint32_t gy) {
+    uint32_t py = (uint32_t)(vp_y + ((float)(y0 + gy * step) + 0.5f) * sy);
+    if (py >= height) py = height - 1;
+    return py;
+}
+
+/* 5c.46 AP-CE: ONE STAGING TEXTURE FOR THE SUB-RECTANGLE READBACK, grown on demand and never
+ * shrunk. The pre-AP-CE path created a full staging texture per copy and copied the whole surface
+ * into it - 225 times per frame in the cave - to read rectangles as small as 80x56. A copy unmaps
+ * before the next one starts (the conversion above is synchronous), so a single cached texture is
+ * enough. The device identity is part of the cache key: if the device is ever recreated, the old
+ * texture must be released rather than handed out. */
+typedef struct {
+    ID3D11Texture2D* tex;
+    UINT w, h;
+    DXGI_FORMAT fmt;
+    ID3D11Device* dev;
+} EfbStageCache;
+static EfbStageCache s_efb_stage;
+static ID3D11Texture2D* efb_staging_acquire(UINT w, UINT h, DXGI_FORMAT fmt) {
+    if (s_efb_stage.dev != s_d3d11.device) {
+        if (s_efb_stage.tex) ID3D11Texture2D_Release(s_efb_stage.tex);
+        s_efb_stage.tex = NULL;
+        s_efb_stage.w = s_efb_stage.h = 0;
+        s_efb_stage.dev = s_d3d11.device;
+    }
+    if (s_efb_stage.tex && s_efb_stage.fmt == fmt && s_efb_stage.w >= w && s_efb_stage.h >= h)
+        return s_efb_stage.tex;
+    if (s_efb_stage.tex) { ID3D11Texture2D_Release(s_efb_stage.tex); s_efb_stage.tex = NULL; }
+    D3D11_TEXTURE2D_DESC d;
+    memset(&d, 0, sizeof(d));
+    d.Width = w;
+    d.Height = h;
+    d.MipLevels = 1;
+    d.ArraySize = 1;
+    d.Format = fmt;
+    d.SampleDesc.Count = 1;
+    d.Usage = D3D11_USAGE_STAGING;
+    d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (FAILED(ID3D11Device_CreateTexture2D(s_d3d11.device, &d, NULL, &s_efb_stage.tex))) {
+        s_efb_stage.tex = NULL;
+        return NULL;
+    }
+    s_efb_stage.w = w;
+    s_efb_stage.h = h;
+    s_efb_stage.fmt = fmt;
+    return s_efb_stage.tex;
+}
+
 /* GX EFB -> texture copy (BP 0x52). Reads the requested GX-space rectangle out of the
  * backbuffer and writes it into guest memory as a GX RGBA8 texture, in the same 4x4
  * tile layout that decode_gx_texture() reads (32 bytes of A/R pairs, then 32 bytes of
@@ -2305,6 +2364,24 @@ static void efb_dst_decode_texel(const uint8_t* guest, uint32_t format, uint32_t
 double g_efb_ms = 0.0;
 unsigned long g_efb_n = 0;
 unsigned long long g_efb_px = 0;   /* source pixels copied, for area-vs-call attribution */
+/* 5c.46 AP-CE: the copy's cost split into its two structurally different halves, because the two
+ * possible next moves are mutually exclusive. ACQUISITION is GetBuffer / CreateTexture2D /
+ * CopyResource / Map - a full 1280x720 GPU readback per copy on the backbuffer-source path - and
+ * the CONVERSION is the destination swizzle. §9.7 inferred (from area x ~10 ns) that the
+ * conversion was the whole 13 ms; if these counters contradict that, the fix is a readback
+ * strategy, not a faster swizzle. Both are printed by the runner's TLS_FRAME_SPLIT line. */
+double g_efb_acq_ms = 0.0;
+double g_efb_conv_ms = 0.0;
+double g_efb_copyres_ms = 0.0;   /* the GPU CopyResource inside acq (bytes: a whole 1280x720 surface) */
+double g_efb_map_ms = 0.0;       /* the Map inside acq (sync: waiting for the GPU to finish) */
+unsigned long g_efb_snap = 0;   /* copies served from the frame's shared snapshot map (cheap) */
+unsigned long g_efb_bb = 0;     /* copies that created + copied + mapped their own staging texture */
+unsigned long g_efb_subrect = 0;/* of those, the ones that read only the source rectangle (AP-CE) */
+static double efb_qpc_ms(LARGE_INTEGER a, LARGE_INTEGER b) {
+    static LARGE_INTEGER f;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    return 1000.0 * (double)(b.QuadPart - a.QuadPart) / (double)f.QuadPart;
+}
 static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32_t y0,
                                          uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                          uint32_t pitch, uint32_t exec);
@@ -2337,6 +2414,9 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                                          uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                          uint32_t pitch, uint32_t exec) {
     if (!s_d3d11.device || !s_d3d11.context || !s_d3d11.swap_chain) return;
+    /* 5c.46 AP-CE: acquisition vs conversion clocks (see the comment on g_efb_acq_ms). */
+    LARGE_INTEGER efb_t0, efb_tx;
+    QueryPerformanceCounter(&efb_t0);
     /* Copy sequence number, read by the guest-side probes (TLS_DUMP_AT_PC prints it).
      * It answers the one question that decides whether the hero's defect is a write/alias
      * problem or a present-phase problem: when the conversion runs, has the copy that
@@ -2574,17 +2654,102 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
     ID3D11Texture2D* staging = NULL;
     D3D11_MAPPED_SUBRESOURCE mapped;
     int have_map = 0;
+    /* ---------------------------------------------------------------- 5c.46 AP-CE
+     * THE READBACK IS THE COPY'S COST, NOT THE SWIZZLE. Measured at guest 2100 (the cave): 255
+     * copies cost 15.8 ms, of which acquisition is 14.2 ms and the destination conversion 1.5 ms;
+     * 225 of the 255 read the LIVE BACKBUFFER, and each paid CreateTexture2D + a full 1280x720
+     * CopyResource + Map (~63 us) to read a rectangle as small as 80x56. So read only what the
+     * conversion is going to touch: the bounding box of the pixels the tables below produce,
+     * copied into one reusable staging texture (efb_staging_acquire).
+     *
+     * Byte-identity is preserved by construction - the conversion reads the same source pixels,
+     * now at rectangle-relative coordinates - and the gate is what checks it. The full-surface
+     * path stays for the cases that genuinely read outside the box: the shared snapshot map
+     * (already one map per frame) and the diagnostic probes that scan the whole surface
+     * (TLS_EFB_SAMPLE / _SAMPLE_FRAME / _CHAIN). TLS_EFB_SUBRECT=0 forces the old path for an A/B. */
+    const float sx = (s_d3d11.vp_w > 0.0f) ? (s_d3d11.vp_w / 640.0f) : (float)desc.Width / 640.0f;
+    const float sy = (s_d3d11.vp_h > 0.0f) ? (s_d3d11.vp_h / 480.0f) : (float)desc.Height / 480.0f;
+    uint32_t xtab[1024], ytab[1024];
+    const uint32_t xcap = dst_w < 1024u ? dst_w : 1024u;
+    const uint32_t ycap = dst_h < 1024u ? dst_h : 1024u;
+    uint32_t px_lo = 0xFFFFFFFFu, px_hi = 0, py_lo = 0xFFFFFFFFu, py_hi = 0;
+    for (uint32_t gx = 0; gx < xcap; gx++) {
+        const uint32_t px = efb_px_index(s_d3d11.vp_x, sx, x0, step, desc.Width, gx);
+        xtab[gx] = px;
+        if (px < px_lo) px_lo = px;
+        if (px > px_hi) px_hi = px;
+    }
+    for (uint32_t gy = 0; gy < ycap; gy++) {
+        const uint32_t py = efb_py_index(s_d3d11.vp_y, sy, y0, step, desc.Height, gy);
+        ytab[gy] = py;
+        if (py < py_lo) py_lo = py;
+        if (py > py_hi) py_hi = py;
+    }
+    static int s_subrect = -1;
+    if (s_subrect < 0) {
+        s_subrect = 1;
+        const char* sr = getenv("TLS_EFB_SUBRECT");
+        if (sr && atoi(sr) == 0) s_subrect = 0;
+        /* Probe flags must be genuinely removed, not empty (getenv treats "" as set). */
+        if (getenv("TLS_EFB_SAMPLE") || getenv("TLS_EFB_SAMPLE_FRAME") ||
+            getenv("TLS_EFB_CHAIN") || getenv("TLS_EFB_CHAIN_GUEST")) s_subrect = 0;
+    }
+    uint32_t sx_off = 0, sy_off = 0;   /* added to the conversion's rect-relative indices */
+    ID3D11Texture2D* stage_cached = NULL;
     /* 5c.46 AP-CD §9.5: a snapshot-source copy reuses the frame's one staging map (see
      * d3d11_snapshot_map_get). Everything below is unchanged - `mapped` simply points at the
      * shared mapping, and `staging` stays NULL so the tail does not unmap or release it. */
     const bool snap_map = src_snapshot && d3d11_snapshot_map_get(&mapped);
     if (snap_map) have_map = 1;
-    if (snap_map || SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
-        if (!snap_map) {
-            ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)staging, (ID3D11Resource*)source);
-            have_map = SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)staging, 0, D3D11_MAP_READ, 0, &mapped));
+    if (!snap_map && s_subrect && xcap == dst_w && ycap == dst_h) {
+        stage_cached = efb_staging_acquire(px_hi - px_lo + 1u, py_hi - py_lo + 1u, desc.Format);
+        if (stage_cached) {
+            LARGE_INTEGER efb_c0, efb_c1, efb_c2;
+            D3D11_BOX box;
+            box.left = px_lo;
+            box.top = py_lo;
+            box.front = 0;
+            box.right = px_hi + 1u;
+            box.bottom = py_hi + 1u;
+            box.back = 1;
+            QueryPerformanceCounter(&efb_c0);
+            ID3D11DeviceContext_CopySubresourceRegion(s_d3d11.context, (ID3D11Resource*)stage_cached, 0,
+                                                      0, 0, 0, (ID3D11Resource*)source, 0, &box);
+            QueryPerformanceCounter(&efb_c1);
+            have_map = SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)stage_cached, 0,
+                                                        D3D11_MAP_READ, 0, &mapped));
+            QueryPerformanceCounter(&efb_c2);
+            g_efb_copyres_ms += efb_qpc_ms(efb_c0, efb_c1);
+            g_efb_map_ms += efb_qpc_ms(efb_c1, efb_c2);
+            if (have_map) {
+                sx_off = px_lo;
+                sy_off = py_lo;
+                g_efb_subrect++;
+            } else {
+                stage_cached = NULL;
+            }
         }
+    }
+    if (!snap_map && !have_map) {
+        if (SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
+            LARGE_INTEGER efb_c0, efb_c1;
+            QueryPerformanceCounter(&efb_c0);
+            ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)staging, (ID3D11Resource*)source);
+            QueryPerformanceCounter(&efb_c1);
+            have_map = SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)staging, 0, D3D11_MAP_READ, 0, &mapped));
+            {
+                LARGE_INTEGER efb_c2;
+                QueryPerformanceCounter(&efb_c2);
+                g_efb_copyres_ms += efb_qpc_ms(efb_c0, efb_c1);
+                g_efb_map_ms += efb_qpc_ms(efb_c1, efb_c2);
+            }
+        }
+    }
+    {
         if (have_map) {
+            QueryPerformanceCounter(&efb_tx);
+            g_efb_acq_ms += efb_qpc_ms(efb_t0, efb_tx);
+            if (snap_map) g_efb_snap++; else g_efb_bb++;
             const uint8_t* src = (const uint8_t*)mapped.pData;
             /* Is the source we are about to sample actually the drawn frame? Scan a
              * coarse grid of the mapped backbuffer and report its brightness range.
@@ -2659,9 +2824,14 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                     fflush(stdout);
                 }
             }
-            float sx = (s_d3d11.vp_w > 0.0f) ? (s_d3d11.vp_w / 640.0f) : (float)desc.Width / 640.0f;
-            float sy = (s_d3d11.vp_h > 0.0f) ? (s_d3d11.vp_h / 480.0f) : (float)desc.Height / 480.0f;
-            uint32_t tiles_x = (dst_w + 3) / 4;
+            QueryPerformanceCounter(&efb_t0);   /* 5c.46 AP-CE: conversion clock starts here */
+            /* 5c.46 AP-CE: the tables were built with the source rectangle (see the acquisition
+             * block above), so the conversion only has to subtract the rectangle's origin and read
+             * the mapped bytes. sx_off/sy_off are 0 on the full-surface paths, which is why one
+             * loop shape serves both. The fallbacks exist for rows/columns beyond the 1024-entry
+             * tables (only a wide XFB can get there, and that layout never takes the sub-rect). */
+#define EFB_SRC_PX(g) ((g) < xcap ? xtab[(g)] - sx_off : efb_px_index(s_d3d11.vp_x, sx, x0, step, desc.Width, (uint32_t)(g)) - sx_off)
+#define EFB_SRC_PY(g) ((g) < ycap ? ytab[(g)] - sy_off : efb_py_index(s_d3d11.vp_y, sy, y0, step, desc.Height, (uint32_t)(g)) - sy_off)
             /* A/B: display copies may want a row-linear scanout buffer rather than the
              * 4x4-tiled texture layout. TLS_EFB_LINEAR=1 writes rows linearly (R,G,B,A)
              * so the two can be compared on one frame. The two VI scanout buffers are
@@ -2709,90 +2879,243 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                 }
             }
 
-            for (uint32_t gy = 0; gy < dst_h; gy++) {
-                uint32_t py = (uint32_t)(s_d3d11.vp_y + ((float)(y0 + gy * step) + 0.5f) * sy);
-                if (py >= desc.Height) py = desc.Height - 1;
-                const uint8_t* row = src + (size_t)py * mapped.RowPitch;
-                for (uint32_t gx = 0; gx < dst_w; gx++) {
-                    uint32_t px = (uint32_t)(s_d3d11.vp_x + ((float)(x0 + gx * step) + 0.5f) * sx);
-                    if (px >= desc.Width) px = desc.Width - 1;
-                    const uint8_t* p = row + (size_t)px * 4;
-                    uint8_t b = p[0], g = p[1], r = p[2], a = p[3];
-                    if (is_display_copy && !s_linear) {
-                        uint16_t* out = (uint16_t*)guest;
-                        uint32_t row = (y0 + gy) * 640u + (x0 + gx);
-                        out[row] = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-                    } else if (s_linear) {
-                        uint8_t* px = guest + ((size_t)gy * w + gx) * 4;
-                        px[0] = r; px[1] = g; px[2] = b; px[3] = a;
-                    } else if (!is_display_copy) {
-                        uint32_t tile = (gy / 4) * tiles_x + (gx / 4);
-                        uint32_t within = (gy % 4) * 4 + (gx % 4);
-                        /* R8 is the 8x4 GX_TF_I8 tile, not 4x4 - see
-                         * efb_r8_tile_8x4(). Opt-in so the title's R8 bloom
-                         * chain keeps the invariant it was measured with. */
-                        if (efb_r8_tile_8x4() && (format == 8 || format == 1)) {
-                            tiles_x = (dst_w + 7) / 8;
-                            tile = (gy / 4) * tiles_x + (gx / 8);
-                            within = (gy % 4) * 8 + (gx % 8);
+            /* 5c.46 AP-CE: the destination conversion, ONE LOOP PER LAYOUT instead of one branch
+             * chain per pixel. The cave runs ~1.4 Mpx/frame through here at ~10 ns/px (handover
+             * 5c.46 AP-CD §9.7), far more than 4 loads and 4 stores need, because every pixel
+             * re-decided three loop-invariant things: display / linear / tiled, the destination
+             * format, and efb_r8_tile_8x4() - whose branch even re-assigned tiles_x *inside* the
+             * loop, so the tile arithmetic could not be strength-reduced. None of that depends on
+             * the pixel's VALUE. So the mode is chosen once here, the format once, the source
+             * column once per copy, and the tile/within arithmetic is the same formula with /4 and
+             * %4 written as shifts and masks of the same values. The one write that changes shape
+             * is R4: its two nibbles used to be written as two read-modify-writes of one byte, and
+             * are now one whole-byte store of the same (even<<4)|odd - the final byte is identical,
+             * so the guest's nibble decoder cannot tell the difference.
+             *
+             * Byte-identity is the contract, not closeness: these destinations are textures the
+             * guest samples, and tools/invariant.ps1 compares the resulting frames exactly. The
+             * per-format branch chain below is the same decision tree as before, just hoisted. */
+            const uint32_t fmt = s_copy_fmt ? format : 6u;   /* no TLS_EFB_COPY_FMT = the legacy RGBA8 write */
+            if (is_display_copy && !s_linear) {
+                /* 16bpp linear scanout buffer (XFB): row = (y0+gy)*640 + x0 + gx. */
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    uint16_t* out = (uint16_t*)guest + (size_t)(y0 + gy) * 640u + x0;
+                    for (uint32_t gx = 0; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint8_t b = p[0], g = p[1], r = p[2];
+                        out[gx] = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+                    }
+                }
+            } else if (s_linear) {
+                /* Row-linear RGBA8: byte offset (gy*w + gx)*4. */
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    uint8_t* drow = guest + (size_t)gy * w * 4u;
+                    for (uint32_t gx = 0; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint8_t* q = drow + (size_t)gx * 4u;
+                        q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[3] = p[3];
+                    }
+                }
+            } else if (fmt == 4 || fmt == 10) {
+                /* GX_TF_RGB565: 32 B per 4x4 tile of big-endian u16. */
+                const uint32_t txs = (dst_w + 3) / 4;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 32u + (size_t)(gy & 3) * 8u;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        const uint8_t* p0 = row + (size_t)EFB_SRC_PX(gx + 0) * 4;
+                        const uint8_t* p1 = row + (size_t)EFB_SRC_PX(gx + 1) * 4;
+                        const uint8_t* p2 = row + (size_t)EFB_SRC_PX(gx + 2) * 4;
+                        const uint8_t* p3 = row + (size_t)EFB_SRC_PX(gx + 3) * 4;
+                        uint16_t v0 = (uint16_t)(((p0[2] >> 3) << 11) | ((p0[1] >> 2) << 5) | (p0[0] >> 3));
+                        uint16_t v1 = (uint16_t)(((p1[2] >> 3) << 11) | ((p1[1] >> 2) << 5) | (p1[0] >> 3));
+                        uint16_t v2 = (uint16_t)(((p2[2] >> 3) << 11) | ((p2[1] >> 2) << 5) | (p2[0] >> 3));
+                        uint16_t v3 = (uint16_t)(((p3[2] >> 3) << 11) | ((p3[1] >> 2) << 5) | (p3[0] >> 3));
+                        uint8_t q[8] = {
+                            (uint8_t)(v0 >> 8), (uint8_t)(v0 & 0xFF), (uint8_t)(v1 >> 8), (uint8_t)(v1 & 0xFF),
+                            (uint8_t)(v2 >> 8), (uint8_t)(v2 & 0xFF), (uint8_t)(v3 >> 8), (uint8_t)(v3 & 0xFF)
+                        };
+                        memcpy(guest + rowbase + (size_t)(gx >> 2) * 32u, q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint16_t v = (uint16_t)(((p[2] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[0] >> 3));
+                        uint8_t* t16 = guest + rowbase + (size_t)(gx >> 2) * 32u + (size_t)(gx & 3) * 2u;
+                        t16[0] = (uint8_t)(v >> 8);
+                        t16[1] = (uint8_t)(v & 0xFF);
+                    }
+                }
+            } else if (fmt == 5 || fmt == 11) {
+                /* GX_TF_RGB5A3: 32 B per 4x4 tile of big-endian u16, bit 15 = 1-bit alpha. */
+                const uint32_t txs = (dst_w + 3) / 4;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 32u + (size_t)(gy & 3) * 8u;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        const uint8_t* p0 = row + (size_t)EFB_SRC_PX(gx + 0) * 4;
+                        const uint8_t* p1 = row + (size_t)EFB_SRC_PX(gx + 1) * 4;
+                        const uint8_t* p2 = row + (size_t)EFB_SRC_PX(gx + 2) * 4;
+                        const uint8_t* p3 = row + (size_t)EFB_SRC_PX(gx + 3) * 4;
+                        uint16_t v0 = (uint16_t)(((p0[3] >> 7) << 15) | (((p0[2] * 31) / 255) << 10) | (((p0[1] * 31) / 255) << 5) | ((p0[0] * 31) / 255));
+                        uint16_t v1 = (uint16_t)(((p1[3] >> 7) << 15) | (((p1[2] * 31) / 255) << 10) | (((p1[1] * 31) / 255) << 5) | ((p1[0] * 31) / 255));
+                        uint16_t v2 = (uint16_t)(((p2[3] >> 7) << 15) | (((p2[2] * 31) / 255) << 10) | (((p2[1] * 31) / 255) << 5) | ((p2[0] * 31) / 255));
+                        uint16_t v3 = (uint16_t)(((p3[3] >> 7) << 15) | (((p3[2] * 31) / 255) << 10) | (((p3[1] * 31) / 255) << 5) | ((p3[0] * 31) / 255));
+                        uint8_t q[8] = {
+                            (uint8_t)(v0 >> 8), (uint8_t)(v0 & 0xFF), (uint8_t)(v1 >> 8), (uint8_t)(v1 & 0xFF),
+                            (uint8_t)(v2 >> 8), (uint8_t)(v2 & 0xFF), (uint8_t)(v3 >> 8), (uint8_t)(v3 & 0xFF)
+                        };
+                        memcpy(guest + rowbase + (size_t)(gx >> 2) * 32u, q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint16_t v = (uint16_t)(((p[3] >> 7) << 15) | (((p[2] * 31) / 255) << 10) | (((p[1] * 31) / 255) << 5) | ((p[0] * 31) / 255));
+                        uint8_t* t16 = guest + rowbase + (size_t)(gx >> 2) * 32u + (size_t)(gx & 3) * 2u;
+                        t16[0] = (uint8_t)(v >> 8);
+                        t16[1] = (uint8_t)(v & 0xFF);
+                    }
+                }
+            } else if (fmt == 3 || fmt == 9) {
+                /* GX_TF_IA8 (3) / RA8 (9): 32 B per 4x4 tile of (alpha, second) pairs; the second
+                 * channel is red in RA8 and the 0.30/0.59/0.11 luma in IA8. */
+                const uint32_t txs = (dst_w + 3) / 4;
+                const int ra8 = (fmt == 9);
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 32u + (size_t)(gy & 3) * 8u;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        const uint8_t* p0 = row + (size_t)EFB_SRC_PX(gx + 0) * 4;
+                        const uint8_t* p1 = row + (size_t)EFB_SRC_PX(gx + 1) * 4;
+                        const uint8_t* p2 = row + (size_t)EFB_SRC_PX(gx + 2) * 4;
+                        const uint8_t* p3 = row + (size_t)EFB_SRC_PX(gx + 3) * 4;
+                        uint8_t q[8] = {
+                            p0[3], ra8 ? p0[2] : (uint8_t)((p0[2] * 77 + p0[1] * 150 + p0[0] * 29) >> 8),
+                            p1[3], ra8 ? p1[2] : (uint8_t)((p1[2] * 77 + p1[1] * 150 + p1[0] * 29) >> 8),
+                            p2[3], ra8 ? p2[2] : (uint8_t)((p2[2] * 77 + p2[1] * 150 + p2[0] * 29) >> 8),
+                            p3[3], ra8 ? p3[2] : (uint8_t)((p3[2] * 77 + p3[1] * 150 + p3[0] * 29) >> 8)
+                        };
+                        memcpy(guest + rowbase + (size_t)(gx >> 2) * 32u, q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint8_t* t8 = guest + rowbase + (size_t)(gx >> 2) * 32u + (size_t)(gx & 3) * 2u;
+                        t8[0] = p[3];
+                        t8[1] = ra8 ? p[2] : (uint8_t)((p[2] * 77 + p[1] * 150 + p[0] * 29) >> 8);
+                    }
+                }
+            } else if (fmt == 7) {
+                /* GX_TF_A8: 32 B per 4x4 tile, one alpha byte per texel. */
+                const uint32_t txs = (dst_w + 3) / 4;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 32u + (size_t)(gy & 3) * 4u;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        uint8_t q[4] = {
+                            (row + (size_t)EFB_SRC_PX(gx + 0) * 4)[3], (row + (size_t)EFB_SRC_PX(gx + 1) * 4)[3],
+                            (row + (size_t)EFB_SRC_PX(gx + 2) * 4)[3], (row + (size_t)EFB_SRC_PX(gx + 3) * 4)[3]
+                        };
+                        memcpy(guest + rowbase + (size_t)(gx >> 2) * 32u, q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        guest[rowbase + (size_t)(gx >> 2) * 32u + (size_t)(gx & 3)] =
+                            (row + (size_t)EFB_SRC_PX(gx) * 4)[3];
+                    }
+                }
+            } else if (fmt == 8 || fmt == 1) {
+                /* GX_TF_I8/R8: 32 B per 4x4 tile of one byte per texel, or - when
+                 * TLS_R8_TILE_8X4 is on - the 8x4 tile the texture decoder calls GX_TF_I8 (see
+                 * efb_r8_tile_8x4(): the writer must agree with that decoder or the probe lies). */
+                const int tall8 = efb_r8_tile_8x4();
+                const uint32_t tw = tall8 ? 8u : 4u;            /* texels per tile row */
+                const uint32_t tws = tall8 ? 3u : 2u;           /* log2(tw) */
+                const uint32_t txs = tall8 ? (dst_w + 7) / 8 : (dst_w + 3) / 4;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 32u + (size_t)(gy & 3) * tw;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        uint8_t q[4] = {
+                            (row + (size_t)EFB_SRC_PX(gx + 0) * 4)[2], (row + (size_t)EFB_SRC_PX(gx + 1) * 4)[2],
+                            (row + (size_t)EFB_SRC_PX(gx + 2) * 4)[2], (row + (size_t)EFB_SRC_PX(gx + 3) * 4)[2]
+                        };
+                        memcpy(guest + rowbase + (size_t)(gx >> tws) * 32u + (gx & (tw - 1u)), q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        guest[rowbase + (size_t)(gx >> tws) * 32u + (gx & (tw - 1u))] =
+                            (row + (size_t)EFB_SRC_PX(gx) * 4)[2];
+                    }
+                }
+            } else if (fmt == 0) {
+                /* GX_TF_R4 (format id 0): 8x8 tiles, 32 B per tile, 4 bits per texel. Inside a tile
+                 * the bytes are row-major, 4 bytes per row of 8 texels, and the HIGH nibble is the
+                 * even texel - the exact inverse of decode_gx_texture()'s `case 0`. */
+                const uint32_t txs8 = (dst_w + 7) / 8;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 3) * txs8 * 32u + (size_t)(gy & 7) * 4u;
+                    uint32_t gx = 0;
+                    for (; gx + 7 < dst_w; gx += 8) {
+                        uint8_t q[4];
+                        for (int k = 0; k < 4; k++) {
+                            const uint8_t* pa = row + (size_t)EFB_SRC_PX(gx + 2u * (uint32_t)k) * 4;
+                            const uint8_t* pb = row + (size_t)EFB_SRC_PX(gx + 2u * (uint32_t)k + 1u) * 4;
+                            uint8_t ne = (uint8_t)((pa[2] >> 4) & 0x0F);
+                            uint8_t no = (uint8_t)((pb[2] >> 4) & 0x0F);
+                            q[k] = (uint8_t)((ne << 4) | no);
                         }
-                        if (s_copy_fmt && (format == 4 || format == 10)) {
-                            /* RGB565: 32-byte 4x4 tile of big-endian u16 */
-                            uint16_t v = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-                            uint8_t* t16 = guest + (size_t)tile * 32 + within * 2;
-                            t16[0] = (uint8_t)(v >> 8);
-                            t16[1] = (uint8_t)(v & 0xFF);
-                        } else if (s_copy_fmt && (format == 5 || format == 11)) {
-                            /* RGB5A3: 16-bit, alpha bit 15 clear => 1 bit alpha */
-                            uint16_t v = (uint16_t)(((a >> 7) << 15) |
-                                                    (((r * 31) / 255) << 10) |
-                                                    (((g * 31) / 255) << 5) |
-                                                    ((b * 31) / 255));
-                            uint8_t* t16 = guest + (size_t)tile * 32 + within * 2;
-                            t16[0] = (uint8_t)(v >> 8);
-                            t16[1] = (uint8_t)(v & 0xFF);
-                        } else if (s_copy_fmt && (format == 3 || format == 9)) {
-                            /* RA8 (9) = (alpha, red) pairs; IA8 (3) = (alpha, intensity).
-                             * Same 32-byte 4x4 tile, different second channel. */
-                            uint8_t* t8 = guest + (size_t)tile * 32 + within * 2;
-                            t8[0] = a;
-                            t8[1] = (format == 9) ? r
-                                                  : (uint8_t)((r * 77 + g * 150 + b * 29) >> 8);
-                        } else if (s_copy_fmt && format == 7) {
-                            /* A8: 32-byte 4x4 tile of alpha */
-                            guest[(size_t)tile * 32 + within] = a;
-                        } else if (s_copy_fmt && (format == 8 || format == 1)) {
-                            /* R8: 32-byte 4x4 tile of red. The bloom chain copies the
-                             * frame here to get a one-byte luminance image; writing
-                             * RGBA8 instead both mis-sized the destination and put the
-                             * intensity in the wrong byte. Format 1 is the same layout
-                             * (the Chapter-1 chain's id for it, 5c.25 §4c). */
-                            guest[(size_t)tile * 32 + within] = r;
-                        } else if (s_copy_fmt && format == 0) {
-                            /* R4 (format id 0): 8x8 tiles, 32 bytes per tile, 4 bits per texel.
-                             * This is the exact inverse of decode_gx_texture()'s `case 0`, which
-                             * is what the guest will use to sample it: inside a tile the bytes are
-                             * row-major, 4 bytes per row of 8 texels, and the HIGH nibble is the
-                             * even texel. Both halves must stay in step or the destination decodes
-                             * as a scrambled image that still has the right average - which is why
-                             * the old RGBA8 fallback looked plausible and measured wrong. */
-                            uint32_t tiles_x8 = (dst_w + 7) / 8;
-                            uint32_t tile8  = (gy / 8) * tiles_x8 + (gx / 8);
-                            uint32_t byte_i = (gy % 8) * 4 + (gx % 8) / 2;
-                            uint8_t  nib    = (uint8_t)((r >> 4) & 0x0F);
-                            uint8_t* t4     = guest + (size_t)tile8 * 32 + byte_i;
-                            if ((gx & 1u) == 0) *t4 = (uint8_t)((*t4 & 0x0Fu) | (uint8_t)(nib << 4));
-                            else                *t4 = (uint8_t)((*t4 & 0xF0u) | nib);
-                        } else {
-                            uint8_t* tile_base = guest + (size_t)tile * 64;
-                            tile_base[within * 2 + 0] = a;
-                            tile_base[within * 2 + 1] = r;
-                            tile_base[32 + within * 2 + 0] = g;
-                            tile_base[32 + within * 2 + 1] = b;
-                        }
+                        memcpy(guest + rowbase + (size_t)(gx >> 3) * 32u, q, sizeof(q));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint8_t nib = (uint8_t)((p[2] >> 4) & 0x0F);
+                        uint8_t* t4 = guest + rowbase + (size_t)(gx >> 3) * 32u + (size_t)(gx & 7) / 2u;
+                        if ((gx & 1u) == 0) *t4 = (uint8_t)((*t4 & 0x0Fu) | (uint8_t)(nib << 4));
+                        else                *t4 = (uint8_t)((*t4 & 0xF0u) | nib);
+                    }
+                }
+            } else {
+                /* GX_TF_RGBA8 (and the legacy "not implemented -> RGBA8" write): 32 B of
+                 * (alpha, red) pairs then 32 B of (green, blue) pairs per 4x4 tile. */
+                const uint32_t txs = (dst_w + 3) / 4;
+                for (uint32_t gy = 0; gy < dst_h; gy++) {
+                    const uint32_t py = EFB_SRC_PY(gy);
+                    const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+                    const size_t rowbase = (size_t)(gy >> 2) * txs * 64u + (size_t)(gy & 3) * 8u;
+                    uint32_t gx = 0;
+                    for (; gx + 3 < dst_w; gx += 4) {
+                        const uint8_t* p0 = row + (size_t)EFB_SRC_PX(gx + 0) * 4;
+                        const uint8_t* p1 = row + (size_t)EFB_SRC_PX(gx + 1) * 4;
+                        const uint8_t* p2 = row + (size_t)EFB_SRC_PX(gx + 2) * 4;
+                        const uint8_t* p3 = row + (size_t)EFB_SRC_PX(gx + 3) * 4;
+                        uint8_t ar[8] = { p0[3], p0[2], p1[3], p1[2], p2[3], p2[2], p3[3], p3[2] };
+                        uint8_t gb[8] = { p0[1], p0[0], p1[1], p1[0], p2[1], p2[0], p3[1], p3[0] };
+                        uint8_t* d = guest + rowbase + (size_t)(gx >> 2) * 64u;
+                        memcpy(d, ar, sizeof(ar));
+                        memcpy(d + 32, gb, sizeof(gb));
+                    }
+                    for (; gx < dst_w; gx++) {
+                        const uint8_t* p = row + (size_t)EFB_SRC_PX(gx) * 4;
+                        uint8_t* d = guest + rowbase + (size_t)(gx >> 2) * 64u + (size_t)(gx & 3) * 2u;
+                        d[0] = p[3]; d[1] = p[2]; d[32] = p[1]; d[33] = p[0];
                     }
                 }
             }
+#undef EFB_SRC_PX
+            QueryPerformanceCounter(&efb_tx);
+            g_efb_conv_ms += efb_qpc_ms(efb_t0, efb_tx);
             /* THE COPY IS A GUEST WRITE (5c.46 AP-BW). Everything above wrote straight into guest
              * RAM through `guest`, so no guest store and no tls_store_note() was involved - and this
              * is exactly what the shadow instrument reported: without this mark the entire MEM2 miss
@@ -2915,7 +3238,10 @@ static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32
                     s_chain_idx++;
                 }
             }
+            /* The shared snapshot map is unmapped by its owner; a private staging texture (full
+             * surface or the sub-rect cache) is unmapped here. */
             if (staging) ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)staging, 0);
+            else if (stage_cached) ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)stage_cached, 0);
             /* Dump a copy destination as a PPM, decoded with the same tile layout, so the
              * picture the guest will sample can be compared with the Dolphin reference
              * dump. TLS_EFB_DUMP=<frame> dumps the copies issued in that frame. */

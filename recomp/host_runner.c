@@ -546,6 +546,34 @@ static void host_pc_hist_report(int frame, u32 frame_blocks) {
  * the same as "this address has no handler". The exact-address gate there is sound by
  * construction because it is built from the switch's own labels. This wrapper only exists so
  * the loop body reads the same in every variant. */
+
+/* 5c.46 AP-CD §10: LR histogram at the two GX copy entries. Track A mapped the guest's 30 GXCopyTex
+ * call sites; the LR recorded here is exactly one of them (or the wrapper's return address), which is
+ * what decides WHICH path issues the cave's ~255 copies per frame. See the call site in
+ * tls_run_blocks() and the print in the frame report. */
+static int s_gxlr_on = -1;
+#define GXLR_SLOTS 64
+static u32 s_gxlr_site[GXLR_SLOTS];
+static u32 s_gxlr_which[GXLR_SLOTS];
+static u32 s_gxlr_cnt[GXLR_SLOTS];
+static u32 s_gxlr_n;
+static void host_gxcopy_note(CPUState* ctx, u32 pc) {
+    int which;
+    if (pc == 0x80615560u) which = 0;        /* GXCopyTex */
+    else if (pc == 0x80071D80u) which = 1;   /* gx_copyEfbRectToTexObj (the wrapper) */
+    else return;
+    const u32 lr = ctx->lr;
+    for (u32 i = 0; i < s_gxlr_n; i++) {
+        if (s_gxlr_site[i] == lr && s_gxlr_which[i] == (u32)which) { s_gxlr_cnt[i]++; return; }
+    }
+    if (s_gxlr_n < GXLR_SLOTS) {
+        s_gxlr_site[s_gxlr_n] = lr;
+        s_gxlr_which[s_gxlr_n] = (u32)which;
+        s_gxlr_cnt[s_gxlr_n] = 1;
+        s_gxlr_n++;
+    }
+}
+
 static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
     u32 blocks = 0;
     s_slice_sample_count = 0;
@@ -556,6 +584,13 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
             break;
         }
         u32 pc_before = ctx->pc;
+        /* 5c.46 AP-CD §10 (Track A -> Track B handoff): WHICH CALLER ISSUES THE EFB COPIES.
+         * The cave issues ~255 GXCopyTex calls per frame and the EFB-copy emulation is 13-14.5 ms
+         * of the frame. Track A mapped all 30 guest GXCopyTex sites; the LR at the wrapper entries
+         * names which of them fire. TLS_GXCOPY_LR=1 records the LR at each watched entry and prints
+         * the histogram every 30 frames. One cached branch per block when off. */
+        if (s_gxlr_on < 0) s_gxlr_on = getenv("TLS_GXCOPY_LR") ? 1 : 0;
+        if (s_gxlr_on) host_gxcopy_note(ctx, pc_before);
         if (!dolrecomp_call(ctx, ctx->pc)) return 0;
         if (ctx->exception) return 0;
         blocks++;
@@ -1801,6 +1836,16 @@ int main(int argc, char** argv) {
             printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)\n",
                    frame, frame_blocks, ms_vb, ms_cpu, ms_gfx, ms_tot, ms_tot > 0.0 ? 1000.0 / ms_tot : 0.0);
             fflush(stdout);
+            /* 5c.46 AP-CD §10: who is issuing the EFB copies (see host_gxcopy_note). */
+            if (s_gxlr_on) {
+                printf("[GxCopyLR] frame %d: %u site(s) this window\n", frame, s_gxlr_n);
+                for (u32 gi = 0; gi < s_gxlr_n; gi++) {
+                    printf("            %s lr=0x%08X  %u\n",
+                           s_gxlr_which[gi] ? "wrapper" : "GXCopyTex", s_gxlr_site[gi], s_gxlr_cnt[gi]);
+                    s_gxlr_cnt[gi] = 0;
+                }
+                fflush(stdout);
+            }
             /* 5c.46 AP-CD §4 follow-up: per-frame averages over this 30-frame window. "other" is the
              * rest of the CPU window - input, the drain loop, the getters and tls_debug_frame. */
             if (s_fs_on) {
@@ -1808,21 +1853,43 @@ int main(int argc, char** argv) {
                 extern double g_efb_ms;
                 extern unsigned long g_efb_n;
                 extern unsigned long long g_efb_px;
+                /* 5c.46 AP-CE: the copy's two halves, and how many copies took which source path.
+                 * ACQ is GetBuffer/CreateTexture2D/CopyResource/Map (a whole 1280x720 readback when
+                 * the copy reads the live backbuffer); CONV is the destination swizzle. */
+                extern double g_efb_acq_ms, g_efb_conv_ms;
+                extern double g_efb_copyres_ms, g_efb_map_ms;
+                extern unsigned long g_efb_snap, g_efb_bb, g_efb_subrect;
+                /* 5c.46 AP-CE: EVERY term here is per frame. g_efb_n is a 30-frame window count, so
+                 * it is divided like the milliseconds - §10 of the handover records that printing it
+                 * raw made "255 calls" read as 255 copies per frame when it is 8.5, and made the
+                 * per-call cost 30x too small. */
+                const double efb_nf = (double)g_efb_n / 30.0;
                 printf("[FrameSplit] frame %d: CPU %.2f ms/frame = blocks %.2f + drain %.2f + steps %.2f "
-                       "(alarms %.2f) + input %.2f + other %.2f | EFB copies %.2f ms in %lu calls, "
-                       "%.2f Mpx (%.2f ns/px, %.1f us/call)\n",
+                       "(alarms %.2f) + input %.2f + other %.2f | EFB copies %.2f ms in %.1f calls, "
+                       "%.2f Mpx (%.2f ns/px, %.1f us/call) | acq %.2f conv %.2f ms, snap %.1f bb %.1f "
+                       "sub %.1f (copy %.2f map %.2f)\n",
                        frame, avg_cpu, s_fs_blocks / 30.0, s_fs_drain / 30.0, s_fs_steps / 30.0,
                        s_fs_alarms / 30.0, s_fs_input / 30.0,
                        avg_cpu - (s_fs_blocks + s_fs_drain + s_fs_steps + s_fs_input) / 30.0,
-                       g_efb_ms / 30.0, g_efb_n,
+                       g_efb_ms / 30.0, efb_nf,
                        (double)g_efb_px / 30.0 / 1e6,
                        (g_efb_px ? (g_efb_ms / 30.0) * 1e6 / ((double)g_efb_px / 30.0) : 0.0),
-                       (g_efb_n ? (g_efb_ms / 30.0) * 1000.0 / (double)g_efb_n : 0.0));
+                       (efb_nf ? (g_efb_ms / 30.0) * 1000.0 / efb_nf : 0.0),
+                       g_efb_acq_ms / 30.0, g_efb_conv_ms / 30.0,
+                       (double)g_efb_snap / 30.0, (double)g_efb_bb / 30.0, (double)g_efb_subrect / 30.0,
+                       g_efb_copyres_ms / 30.0, g_efb_map_ms / 30.0);
                 fflush(stdout);
                 s_fs_blocks = s_fs_steps = s_fs_alarms = s_fs_drain = s_fs_input = s_fs_cpu = 0.0;
                 g_efb_ms = 0.0;
                 g_efb_n = 0;
                 g_efb_px = 0;
+                g_efb_acq_ms = 0.0;
+                g_efb_conv_ms = 0.0;
+                g_efb_copyres_ms = 0.0;
+                g_efb_map_ms = 0.0;
+                g_efb_snap = 0;
+                g_efb_bb = 0;
+                g_efb_subrect = 0;
             }
         }
 
