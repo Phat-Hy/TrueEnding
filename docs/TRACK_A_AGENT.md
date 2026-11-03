@@ -60,13 +60,32 @@ native slice. Two rules follow:
    run; regenerate it whenever Track B changes the runner, and work top-down among *game*
    functions.
 
-**C style rule for a portable build — new, and expensive to retrofit.** The game is big-endian
-PowerPC and the native build is little-endian x86-64. Where the original code type-puns memory or
-assumes big-endian layout (on-disc structures, save data, guest RAM blobs), write the C so the
-byte order is *explicit* (`be16/be32` helpers, byte-wise loads, or a documented conversion at the
-load boundary). The matched binary stays the oracle; the native build has to be able to compile
-this C with the bytes already converted. Prefer readable field access over `*(u32*)ptr` exactly
-because of this.
+**C style rule for a portable build — enforced from function one, no second pass.** The game is
+big-endian PowerPC and the native build is little-endian x86-64. Where the original code type-puns
+memory or assumes big-endian layout (on-disc structures, save data, guest RAM blobs), write the C so
+the byte order is *explicit* (`be16/be32` helpers, byte-wise loads, or a documented conversion at the
+load boundary). **Two things are forbidden because they compile and still break:**
+
+* **pointer punning over guest memory** — never `*(u32*)p`, never a struct overlay;
+* **MSB-first bitfields over a guest word** — `{ u32 hi:27; u32 f:1; … }` is correct for big-endian
+  MWCC and lands in the opposite half on little-endian x86-64.
+
+Track B measured how far the existing tree is from this (`python tools/port_build.py --endian-scan`):
+of the 990 asm-free units that compile for x86-64, **288 contain 996 punning casts and not one
+explicit `be*`/`read_be*` call**. That is the retrofit bill if the rule slips, which is why it is a
+rule now and not a later pass. In the vehicle form the accessor does the swap, so the rule there
+becomes: get the value through `mem_read32`/`mem_write32`, then use **explicit shifts and masks**.
+
+**The deliverable for the queue is vehicle-shaped C, not `src/` C** (`docs/TRACK_A_PILOT.md`): one
+file per function in `port/decompiled/` with a `// PORT-ROW:` header, `CPUState*` + `u32`/`f32`
+arguments and `mem_read*`/`mem_write*` accesses. Measured at a **median 1.5 min/function** over 31
+functions ("5c.46 AP-CL"). `src/` C takes guest *pointers* and would need a hand-written wrapper per
+function, so it is optional now. The hard classes — paired-single maths (5-15x) and anything with a
+call (not migratable yet) — are Track B's work items, not a reason to force them.
+
+**Report the tip hash.** Two Track A lines diverged on 2026-11-03 and the second was invisible to this
+repository (its base `5f233666` does not exist here). Every report and every handoff names
+`track-a @ <hash>`; push to `origin/track-a` at the end of each batch.
 
 ## 2. First tasks, in order
 

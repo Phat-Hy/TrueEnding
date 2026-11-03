@@ -24,6 +24,9 @@ def main():
     ap.add_argument('--src', default=os.path.join('port', 'generated', 'c_only'))
     ap.add_argument('--out', default=os.path.join('build', 'port'))
     ap.add_argument('--inc', default='include')
+    ap.add_argument('--endian-scan', action='store_true',
+                    help='count units that COMPILE but are not endianness-portable (bitfields over '
+                         'guest words, pointer punning) - the retrofit list, not a gate')
     args = ap.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -88,6 +91,32 @@ def main():
     print('x86-64 compile probe: %d/%d translation units compile (%.1f %%), %d excluded (port/exclude.txt)'
           % (ok, total, 100.0 * ok / total if total else 0.0, skipped))
     print('objects in %s, report in %s' % (args.out, os.path.join(args.out, 'compile_report.tsv')))
+    if args.endian_scan:
+        # 5c.46 AP-CM: "compiles" is not "portable". A unit that reads a guest word and then picks it
+        # apart with an MSB-first bitfield is correct for big-endian MWCC and WRONG on little-endian
+        # x86-64 (the field lands in the other half), and it compiles either way. Same for a u32*
+        # pun over guest memory. This scan is the retrofit list: explicit be16/be32/read_be*/write_be*
+        # is the standard (AP-CG §6), and the count here is how much of the existing C does not meet
+        # it yet.
+        bitfield = re.compile(r'\b(?:u8|u16|u32|s8|s16|s32|u64|s64)\s+\w+\s*:\s*\d+\s*;')
+        pun = re.compile(r'\*\s*\(\s*(?:u8|u16|u32|u64|s8|s16|s32|s64|f32|f64)\s*\*\s*\)')
+        be = re.compile(r'\b(?:be16|be32|be64|read_be16|read_be32|write_be16|write_be32)\s*\(')
+        rows = []
+        for fn in files:
+            if fn in excluded:
+                continue
+            text = open(os.path.join(args.src, fn), encoding='utf-8', errors='replace').read()
+            nb, npn, nbe = len(bitfield.findall(text)), len(pun.findall(text)), len(be.findall(text))
+            if nb or npn:
+                rows.append((nb + npn, fn, nb, npn, nbe))
+        rows.sort(reverse=True)
+        print('\nendianness retrofit list (%d unit(s) with bitfields or pointer puns; %d bitfield '
+              'decl(s), %d pun(s); explicit be*/read_be* calls in the tree: %d)'
+              % (len(rows), sum(r[2] for r in rows), sum(r[3] for r in rows),
+                 sum(len(be.findall(open(os.path.join(args.src, f), encoding="utf-8", errors="replace").read()))
+                     for f in files if f not in excluded)))
+        for n, fn, nb, npn, nbe in rows[:15]:
+            print('  %4d  %-44s bitfields=%3d puns=%3d be_calls=%3d' % (n, fn, nb, npn, nbe))
     if errs:
         print('\ndistinct causes (%d):' % len(errs))
         for msg, n in errs.most_common(12):

@@ -10,21 +10,28 @@ Read this before starting an agent on either one, because the shared parts are w
 
 ## The one thing to understand first
 
-**Track A progress does not change Track B's runtime.** The runner links no `src/` object: `${build}` chunks are
-recompiled from the retail DOL, so both tracks execute the same instructions. Track A *proves* them; Track B
-*runs* them. Track A's remaining work (data) is not consumed by Track B at all, because Track B reads retail data
-out of the DOL.
+**Track A's C is Track B's destination — it does change the port.** *(Retired 5c.46 AP-CG/AP-CL: this
+section used to say "Track A progress does not change Track B's runtime", which was true while the
+product was the recompiled runner and is false now that the product is a native build. That sentence
+kept Track A optimising byte-matching for days.)* The runner still links no `src/` object — the
+delivered chunks are recompiled from the retail DOL — but the **native port is built from Track A's
+C**: Track B swaps decompiled functions into the runner one at a time, verified by the gate. What
+Track B consumes today, in order of value:
 
-What Track A can hand Track B, in order of value:
-
-1. **Names.** `config/symbols.txt` has extents for 18 103 functions but only 411 human names; the other 17 692 are
-   `fn_XXXXXXXX`. Track B's probes (`TLS_READ_WATCH`, `TLS_WATCH_ADDR`, `TLS_DUMP_AT_PC`, `StoreWatch`) print raw
-   hex, and `build/recomp/generated/generated_symbols.h` already emits 36 180 `DOLRECOMP_SYMBOL_*` defines that no
-   probe uses yet. Naming is the cheapest, highest-yield thing Track A can do for Track B.
-2. **Readable behaviour of specific functions** — actual C decompilation (not asm matching) of the handful Track B
-   is stuck on. See `docs/TRACK_A_HANDOFF.md` §2 for the list.
-3. **Nothing else.** Matching the data section, the 38 sub-100 % battle/quest functions, or further SDK asm does
-   not move Track B.
+1. **Vehicle-shaped C for the queue.** For a leaf function, Track A writes
+   `port/decompiled/fn_<PC8>.c` (a `// PORT-ROW:` header, `CPUState*` + `u32`/`f32` arguments,
+   every guest access through `mem_read*`/`mem_write*`) and Track B's
+   `tools/port_pilot.py --absorb/--integrate` turns it into an accepted native function — **measured
+   at a median 1.5 minutes per function** over 31 functions (`5c.46 AP-CL`). `src/` C is optional;
+   it does not need MWCC matching.
+2. **Names.** `config/symbols.txt` had 411 human names when this was written; Track A reports
+   **1 581 of 18 103 (8.7 %)** on its own line — quote the line's tip hash with any number. Named
+   functions make `logs_ap/coverage.tsv` and the queue readable, and
+   `build/recomp/generated/generated_symbols.h` already emits 36 180 `DOLRECOMP_SYMBOL_*` defines
+   that no probe uses yet.
+3. **Nothing else.** Matching the data section, the 38 sub-100 % functions, and further SDK asm do
+   not move the port: SDK/libc is implemented natively, and byte-matching is no longer the metric
+   (`docs/NATIVE_PORT_PLAN.md`).
 
 ## Machine rules (these cost runs, they are not preferences)
 

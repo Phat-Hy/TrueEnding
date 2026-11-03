@@ -39,9 +39,12 @@ Write **one file per function** in `port/decompiled/`:
 
 ## Rules — a body that breaks one of these cannot be accepted
 
-1. **Guest memory is big-endian.** Every read/write of it goes through `mem_read8/16/32`,
-   `mem_write8/16/32` (declared in `cpu/cpu.h`). Never cast a guest address to a pointer, never
-   `memcpy` guest memory, never use a struct overlay.
+1. **Guest memory is big-endian, so the accessor does the swap and nothing else may.** Every read/write
+   of guest memory goes through `mem_read8/16/32`, `mem_write8/16/32` (declared in `cpu/cpu.h`).
+   Never cast a guest address to a pointer, never `memcpy` guest memory, never use a struct overlay,
+   and **never use an MSB-first bitfield over a guest word** (`{ u32 hi:27; … }` is correct for
+   big-endian MWCC and lands in the opposite half on x86-64 - and it compiles). Get the value through
+   the accessor and then use explicit shifts and masks.
 2. **Arguments**: list, in order, every GPR **and FPR** the body reads before writing it (`r3`, `r4`,
    …, `f1`, `f2`, …). The generated case passes `gpr[3+k]` to the k-th integer argument and
    `fpr[1+m]` to the m-th float argument (the PowerPC ABI files the two classes independently), so a
