@@ -434,7 +434,7 @@ Both are byte-exact at 100.0 % (objdiff), unit `main/game_motion` 20/20 at 100 %
      (**72/72 instructions, 0 diffs**). `lbl_80881088` also had to be declared `f32` (it is
      `.sdata2 data:float`, value `0.0f`) rather than `u32`.
 
-### 9.7 Two notes for the next agent
+### 9.7 Three notes for the next agent
 
 * **The verified baseline is 99.77 % fuzzy / 99.29 % matched / 99.77 % linked (999 / 1025 files), code
   7,424,564 / 7,477,608 B (17,992 / 18,155 functions), data 800 / 1,432,252 B.** §0 and §8.6 still
@@ -452,3 +452,127 @@ Both are byte-exact at 100.0 % (objdiff), unit `main/game_motion` 20/20 at 100 %
   (and `game_texture.c` the same for `...Fmt`) because their calls are still inline `asm`. That is
   link-safe today and will bite the first agent who converts one of those callers to C - fix the
   declaration in the same commit as that conversion, as `game_motion.c` does here.
+
+### 9.8 The per-TU `.sdata2` constant pool blocks conversions, and it is invisible in the source
+
+This is the trap that stops small conversions in still-mostly-`asm` units, and it looks like a
+compiler-mismatch bug until you see it. It was found on `fn_800B6A00` (`0x800B6A00`, **400 B, 100
+instructions**, the 2.8 % copy issuer at `src/game_texture.c`), which reached **95.7 %** with 7 diffs
+and could not be closed.
+
+**The symptom.** The only remaining diff is one instruction in the float tail:
+
+```
+target:   lis r6, lbl_80732E98@ha        mine:   (nothing)
+          lfd f6, lbl_80732E98@l(r6)             lfd f6, <magic>@sda21
+```
+
+Four bytes, and it makes the function 396 B instead of 400 B - so it is not "close", it is *wrong*.
+
+**The cause.** `lbl_80732E98` is `.rodata:0x80732E98`, `.double 4503601774854144` =
+`0x4330008000000000` = **2^52 + 2^31**, i.e. the constant MWCC 1.0 generates for `(f32)(unsigned)`
+conversions. Where *that generated constant lives* is a **per-translation-unit** decision:
+`-sdata2 48` puts a TU's generated float/double constants in `.sdata2` until the TU's pool reaches 48
+bytes, then spills to `.rodata`. The retail `game_texture.c` TU was real C and its pool is full - the
+run at `0x80880F50-0x80880F84` (`16, 32, 128/0, 0/0, 0, 32, 16, 0.25, 0.5, 0, 2, 1`) is that pool - so
+the magic spilled to `.rodata` and is referenced far (`@ha`/`@l`). Today the same TU is all inline
+`asm`, which only *names* those constants, so its pool starts empty, the magic lands in `.sdata2`, and
+MWCC emits the one-instruction `sda21` form. **No amount of source shaping fixes this.**
+
+**Proof.** Recompiling that one unit with `-sdata2 0` (all constants far) makes the function match
+**100 %: 100/100 instructions, 400 B, 0 diffs.** The C itself is correct; only the constant's section
+was wrong. The verified body is at the end of this section so it does not have to be re-derived.
+
+**What this means for the work order.** Any conversion whose target contains a *compiler-generated*
+float/double constant - `(f32)`/`(f64)` casts of integers, float literals that are not already named
+symbols - is blocked until that TU has ≥48 B of its own C-generated `.sdata2` constants. The
+`src/game_texture.c` UI cluster is exactly such a TU, which reframes item 4 of the work order: those
+functions are not "hours of register fiddling", they are **blocked behind converting the same file's
+other float-using functions first**. It also plausibly explains the ~25 byte-*fuzzy* conversions that
+§8.6 could not attribute - the signature to look for is the `@ha`/`@l` pair above versus a lone `sda21`
+load.
+
+Two ways forward, in order of honesty:
+
+1. **Convert the TU's earlier constant-bearing functions first** (faithful; the pool then fills by
+   itself and this function drops in unchanged).
+2. **Per-file `-sdata2 0`** (`configure.py` already keeps two flag sets, `cflags_base` and `cflags_os`,
+   so a per-file override is a small change). Verified to give 100 % here, but it is a **deviation from
+   the retail build's flags** and it will bite the first later conversion in that TU that legitimately
+   needs a real `.sdata2` constant.
+
+The verified C (100 % under `-sdata2 0`; needs `fn_806163C0`/`fn_806163E0` declared as returning `u32`
+taking `void *`, `fn_80615190(void *, u32)`, `fn_8005DFC8(u32,u32,void*,u32,f32,f32,f32,f32,f32)`,
+`fn_800B3454(void *)`, `seq_stepPlaybackTimer(void *)`, the `GX*` copy/z prototypes, and
+`lbl_80880F68/6C/70/74` as `f32`):
+
+```c
+void fn_800B6A00(void *p)
+{
+    u32 *gx = (u32 *)lbl_8087EEE0;
+    u8 *b = (u8 *)p;
+    u16 h;
+    u16 w;
+    void *dest;
+    u32 v;
+    u32 packed;
+    u8 bytes[4];
+
+    w = (u16)fn_806163C0(b + 0x5c);          /* GXTexObj width  */
+    h = (u16)fn_806163E0(b + 0x5c);          /* GXTexObj height */
+
+    v = gx[0x12];                            /* framebuffer clear colour, AARRGGBB */
+    dest = (void *)*(u32 *)(b + 0x84);
+    bytes[0] = (u8)(v >> 16);                /* -> GXColor {r,g,b,a} */
+    bytes[1] = (u8)(v >> 8);
+    bytes[2] = (u8)v;
+    bytes[3] = (u8)(v >> 24);
+    packed = *(u32 *)bytes;
+    fn_80615190(&packed, 0xffffff);          /* GXSetCopyClear(colour, 0x00FFFFFF) */
+
+    GXSetZMode(1, 3, 1);
+    GXSetTexCopySrc(0, 0, w, h);
+    GXSetTexCopyDst(w, h, 4, 0);             /* GX_TF_RGB565 */
+    GXCopyTex(dest, 1);
+    __GXFlushPixelEngine();
+
+    fn_800B3454(p);
+    seq_stepPlaybackTimer((void *)lbl_8087EEE0);
+
+    if (*(u32 *)(lbl_8087EFA8 + 0x308) != 0) {
+        s32 fw = *(u32 *)(lbl_8087EEE0 + 0x3c);   /* s32: the target divides signed */
+        s32 fh = *(u32 *)(lbl_8087EEE0 + 0x40);
+
+        fn_8005DFC8(lbl_8087EEB0, 0xffffffff, b + 0x5c, 0,
+                    lbl_80880F6C, (f32)(fh - fh / 4) - lbl_80880F70, lbl_80880F68,
+                    (f32)fw * lbl_80880F74, (f32)fh * lbl_80880F74);
+    }
+}
+```
+
+Two details in that body are worth keeping even if the function has to be re-derived later: the `gx`
+pointer local is what makes MWCC hoist `lwz r31, lbl_8087EEE0` above the two calls and then reuse `r31`
+for `h`, and the two `(f32)` arguments must be in exactly that order - the first is the *bottom quarter
+cut* (`fh - fh/4`) minus a constant, the second and third are `fw`/`fh` scaled - which is the opposite
+of what the linear reading of the target's tail suggests.
+
+### 9.9 What the gates actually prove (`orig/main.dol: OK` is not a byte comparison)
+
+Worth fixing before anyone leans on it again:
+
+* `orig/main.dol: OK` comes from `rule check = dtk.exe shasum -c orig\main.dol.sha1 -o build/SLSEXJ/ok`.
+  `orig/main.dol.sha1` contains `ed4f97b8...  orig/main.dol`, i.e. **the hash of the input file**, and
+  `shasum -c` verifies that **input**. It proves nobody edited the retail DOL; it says nothing about the
+  build. Direct check: `orig/main.dol` hashes to `ed4f97b8...` (8,178,976 B) while
+  `build/SLSEXJ/main.dol` hashes to `7d0c448f...` (8,105,408 B). The build is **not** byte-identical to
+  the retail DOL, and the check still prints OK - verified by making a function 4 bytes short and
+  watching the check pass.
+* The real byte comparison is the `dol_diff` target (`dtk.exe dol diff config.yml
+  build\SLSEXJ\main.elf`), and **it currently fails on the first symbol**: `Expected to find
+  _eti_init_info (type Object, size 0x20) at 0x80008194 / Instead, found ... size 0x30 at 0x80006C48`.
+  That failure is **pre-existing** - it reproduces with `src/game_motion.c` reverted to `41238a96` - so
+  it is not caused by these conversions; but it means the project has no working end-to-end DOL
+  comparison today.
+* Therefore the only gates that mean anything right now are the objdiff ones: **per-function 100.0 %,
+  unit all-100 %, and the `PROGRESS` line not dropping.** Treat `orig/main.dol: OK` as a
+  "the retail DOL is still pristine" guard only.
