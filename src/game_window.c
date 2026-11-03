@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_26(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void mem_realloc(void);
 extern void mem_getAllocSize(void);
 extern void fn_800904E0(void);
@@ -46,13 +46,13 @@ void fn_800A6F88(void);
 void fn_800A6FF0(void);
 u32 fn_800A70EC(void);
 void fn_800A70F4(void);
-void fn_800A72B0(void);
+void *fn_800A72B0(void *p, s32 count);
 u32 fn_800A72F0(void);
 void fn_800A72F8(void);
-void fn_800A7314(void);
+void *fn_800A7314(void *p, s32 count);
 u32 fn_800A7354(void);
 f32 fn_800A735C(void *p);
-void fn_800A7364(void);
+void *fn_800A7364(void *p, s32 count);
 void fn_800A73A4(void);
 void fn_800A787C(void);
 void fn_800A78E0(void);
@@ -577,26 +577,12 @@ lbl_fn_800A70F4_000006C0:
     blr
 }
 
-asm void fn_800A72B0(void)
+void *fn_800A72B0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A72B0_00000704
-    cmpwi r4, 0x0
-    ble lbl_fn_800A72B0_00000704
-    bl dtor_80084684
-lbl_fn_800A72B0_00000704:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 u32 fn_800A72F0(void)
@@ -617,26 +603,12 @@ lbl_fn_800A72F8_00000738:
     blr
 }
 
-asm void fn_800A7314(void)
+void *fn_800A7314(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A7314_00000768
-    cmpwi r4, 0x0
-    ble lbl_fn_800A7314_00000768
-    bl dtor_80084684
-lbl_fn_800A7314_00000768:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 u32 fn_800A7354(void)
@@ -649,26 +621,12 @@ f32 fn_800A735C(void *p)
     return *(f32 *)((u8 *)p + 4);
 }
 
-asm void fn_800A7364(void)
+void *fn_800A7364(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A7364_000007B8
-    cmpwi r4, 0x0
-    ble lbl_fn_800A7364_000007B8
-    bl dtor_80084684
-lbl_fn_800A7364_000007B8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800A73A4(void)

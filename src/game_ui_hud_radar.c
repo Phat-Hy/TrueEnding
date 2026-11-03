@@ -6,7 +6,7 @@ extern void _restgpr_26(void);
 extern void _restgpr_27(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void vec3_set(void);
 extern void vec3_copy(void);
 extern void scene_getRootNode(void);
@@ -110,8 +110,8 @@ void fn_801C0344(void);
 u32 fn_801C0358(void);
 void fn_801C0360(void);
 void fn_801C038C(void);
-void fn_801C039C(void);
-void fn_801C03DC(void);
+void *fn_801C039C(void *p, s32 count);
+void *fn_801C03DC(void *p, s32 count);
 void fn_801C041C(void);
 void fn_801C071C(void);
 void fn_801C0730(void *p, u32 val);
@@ -120,7 +120,7 @@ void fn_801C074C(void);
 void fn_801C0C04(void);
 void fn_801C0C08(void);
 void fn_801C0C70(void);
-void fn_801C0CC4(void);
+void *fn_801C0CC4(void *p, s32 count);
 void fn_801C0D04(void);
 void fn_801C0D80(void);
 void fn_801C1050(void *p, u32 val);
@@ -333,48 +333,20 @@ asm void fn_801C038C(void)
     b morph_updateMesh
 }
 
-asm void fn_801C039C(void)
+void *fn_801C039C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C039C_00000280
-    cmpwi r4, 0x0
-    ble lbl_fn_801C039C_00000280
-    bl dtor_80084684
-lbl_fn_801C039C_00000280:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801C03DC(void)
+void *fn_801C03DC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C03DC_000002C0
-    cmpwi r4, 0x0
-    ble lbl_fn_801C03DC_000002C0
-    bl dtor_80084684
-lbl_fn_801C03DC_000002C0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801C041C(void)
@@ -991,26 +963,12 @@ asm void fn_801C0C70(void)
     blr
 }
 
-asm void fn_801C0CC4(void)
+void *fn_801C0CC4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C0CC4_00000BA8
-    cmpwi r4, 0x0
-    ble lbl_fn_801C0CC4_00000BA8
-    bl dtor_80084684
-lbl_fn_801C0CC4_00000BA8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801C0D04(void)

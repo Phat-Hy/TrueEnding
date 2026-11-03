@@ -5,7 +5,7 @@
 extern void __files(void);
 extern void _restgpr_27(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void collision_testLineSegment(void);
 extern void mem_alloc(void);
 extern void mem_free(void);
@@ -100,11 +100,11 @@ void fn_801C7350(void);
 void fn_801C7390(void);
 void fn_801C774C(void);
 void fn_801C777C(void);
-void fn_801C7898(void);
-void fn_801C78D8(void);
+void *fn_801C7898(void *p, s32 count);
+void *fn_801C78D8(void *p, s32 count);
 void fn_801C7918(void);
 void fn_801C815C(void);
-void fn_801C82B8(void);
+void *fn_801C82B8(void *p, s32 count);
 void fn_801C82F8(void);
 void fn_801C87D8(void);
 void fn_801C8938(void);
@@ -490,48 +490,20 @@ lbl_fn_801C777C_0000052C:
     blr
 }
 
-asm void fn_801C7898(void)
+void *fn_801C7898(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C7898_00000570
-    cmpwi r4, 0x0
-    ble lbl_fn_801C7898_00000570
-    bl dtor_80084684
-lbl_fn_801C7898_00000570:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801C78D8(void)
+void *fn_801C78D8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C78D8_000005B0
-    cmpwi r4, 0x0
-    ble lbl_fn_801C78D8_000005B0
-    bl dtor_80084684
-lbl_fn_801C78D8_000005B0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801C7918(void)
@@ -1203,26 +1175,12 @@ lbl_fn_801C815C_00000F48:
     blr
 }
 
-asm void fn_801C82B8(void)
+void *fn_801C82B8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C82B8_00000F90
-    cmpwi r4, 0x0
-    ble lbl_fn_801C82B8_00000F90
-    bl dtor_80084684
-lbl_fn_801C82B8_00000F90:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801C82F8(void)

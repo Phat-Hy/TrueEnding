@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __register_global_object(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_803BAE54(void);
 extern void fn_803BD0FC(void);
 extern void fn_803BD22C(void);
@@ -32,7 +32,7 @@ void fn_804D807C(void);
 void *fn_804D8100(const void *p, u32 idx);
 void *fn_804D8110(void *p);
 void fn_804D8118(void);
-void net_voiceCodec_destroy(void);
+void *net_voiceCodec_destroy(void *p, s32 count);
 void *fn_804D81CC(void *p);
 void fn_804D81D4(void);
 void *fn_804D8248(void *p);
@@ -127,26 +127,12 @@ lbl_fn_804D8118_000000E8:
     blr
 }
 
-asm void net_voiceCodec_destroy(void)
+void *net_voiceCodec_destroy(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_net_voiceCodec_destroy_00000138
-    cmpwi r4, 0x0
-    ble lbl_net_voiceCodec_destroy_00000138
-    bl dtor_80084684
-lbl_net_voiceCodec_destroy_00000138:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void *fn_804D81CC(void *p)

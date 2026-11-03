@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_27(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void atn_Anim_setLayerAnimation(void);
 extern void atn_Anim_getLayerDuration(void);
 extern void fn_8010CA3C(void);
@@ -74,8 +74,8 @@ extern u32 lbl_80882404;
 /* Function declarations */
 void fn_801B0920(void);
 u32 fn_801B0D00(void);
-void fn_801B0D08(void);
-void fn_801B0D48(void);
+void *fn_801B0D08(void *p, s32 count);
+void *fn_801B0D48(void *p, s32 count);
 void fn_801B0D88(void);
 void fn_801B0ED0(void);
 void fn_801B11A8(void);
@@ -359,48 +359,20 @@ u32 fn_801B0D00(void)
     return 1;
 }
 
-asm void fn_801B0D08(void)
+void *fn_801B0D08(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0D08_00000410
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0D08_00000410
-    bl dtor_80084684
-lbl_fn_801B0D08_00000410:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B0D48(void)
+void *fn_801B0D48(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0D48_00000450
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0D48_00000450
-    bl dtor_80084684
-lbl_fn_801B0D48_00000450:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801B0D88(void)

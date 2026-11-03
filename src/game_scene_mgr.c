@@ -5,7 +5,7 @@
 extern void __files(void);
 extern void _restgpr_27(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void battle_findTargetSlotById(void);
 extern void collision_testLineSegment(void);
 extern void mem_alloc(void);
@@ -105,8 +105,8 @@ extern u32 lbl_808821BC;
 /* Function declarations */
 void fn_801A2A48(void);
 void fn_801A2B58(void);
-void fn_801A2C6C(void);
-void fn_801A2CAC(void);
+void *fn_801A2C6C(void *p, s32 count);
+void *fn_801A2CAC(void *p, s32 count);
 void fn_801A2CEC(void);
 void fn_801A34D4(void);
 void fn_801A3DFC(void);
@@ -265,48 +265,20 @@ lbl_fn_801A2B58_000001E8:
     blr
 }
 
-asm void fn_801A2C6C(void)
+void *fn_801A2C6C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801A2C6C_0000024C
-    cmpwi r4, 0x0
-    ble lbl_fn_801A2C6C_0000024C
-    bl dtor_80084684
-lbl_fn_801A2C6C_0000024C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801A2CAC(void)
+void *fn_801A2CAC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801A2CAC_0000028C
-    cmpwi r4, 0x0
-    ble lbl_fn_801A2CAC_0000028C
-    bl dtor_80084684
-lbl_fn_801A2CAC_0000028C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801A2CEC(void)

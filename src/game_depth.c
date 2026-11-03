@@ -2,6 +2,7 @@
 #pragma function_align 4
 
 /* External function declarations */
+extern void dtor_80084684(void *p);
 extern void GXInitTexCacheRegion(void);
 extern void __register_global_object(void);
 extern void _restgpr_25(void);
@@ -107,8 +108,8 @@ void fn_800D69A8(void);
 void fn_800D6A80(void);
 void fn_800D6A84(void);
 void fn_800D6B5C(void);
-void fn_800D6B60(void);
-void fn_800D6BA0(void);
+void *fn_800D6B60(void *p, s32 count);
+void *fn_800D6BA0(void *p, s32 count);
 void fn_800D6BE0(void);
 
 BOOL atn_TaskBase_isValid(atn_TaskBase* task)
@@ -1463,48 +1464,20 @@ void fn_800D6B5C(void)
     fn_800D6898();
 }
 
-asm void fn_800D6B60(void)
+void *fn_800D6B60(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800D6B60_000014C4
-    cmpwi r4, 0x0
-    ble lbl_fn_800D6B60_000014C4
-    bl dtor_80084684
-lbl_fn_800D6B60_000014C4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800D6BA0(void)
+void *fn_800D6BA0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800D6BA0_00001504
-    cmpwi r4, 0x0
-    ble lbl_fn_800D6BA0_00001504
-    bl dtor_80084684
-lbl_fn_800D6BA0_00001504:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800D6BE0(void)

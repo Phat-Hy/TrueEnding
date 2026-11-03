@@ -6,7 +6,7 @@ extern void _restgpr_21(void);
 extern void _restgpr_22(void);
 extern void _savegpr_21(void);
 extern void _savegpr_22(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sound_initChannelParams(void);
 extern void sound_releaseChannel(void);
 extern void talk_formatQuotedString(void);
@@ -144,9 +144,9 @@ u32 fn_8056312C(void);
 u32 fn_80563134(void);
 void fn_8056313C(void);
 void fn_805634D4(void);
-void fn_80563800(void);
-void fn_80563840(void);
-void fn_80563880(void);
+void *fn_80563800(void *p, s32 count);
+void *fn_80563840(void *p, s32 count);
+void *fn_80563880(void *p, s32 count);
 void fn_805638C0(void);
 void fn_80563A20(void);
 void fn_80563A64(void);
@@ -1319,70 +1319,28 @@ lbl_fn_805634D4_00000F2C:
     blr
 }
 
-asm void fn_80563800(void)
+void *fn_80563800(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80563800_00000F6C
-    cmpwi r4, 0x0
-    ble lbl_fn_80563800_00000F6C
-    bl dtor_80084684
-lbl_fn_80563800_00000F6C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_80563840(void)
+void *fn_80563840(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80563840_00000FAC
-    cmpwi r4, 0x0
-    ble lbl_fn_80563840_00000FAC
-    bl dtor_80084684
-lbl_fn_80563840_00000FAC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_80563880(void)
+void *fn_80563880(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80563880_00000FEC
-    cmpwi r4, 0x0
-    ble lbl_fn_80563880_00000FEC
-    bl dtor_80084684
-lbl_fn_80563880_00000FEC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_805638C0(void)

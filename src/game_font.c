@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void NANDSetAutoErrorMessaging(void);
 extern void __register_global_object(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void fn_8006B0C8(void);
@@ -84,7 +84,7 @@ void fn_800A2B94(void);
 void fn_800A2BD0(void);
 void fn_800A2C0C(void);
 void font_calcTextExtents(void);
-void fn_800A2D20(void);
+void *fn_800A2D20(void *p, s32 count);
 void fn_800A2D60(void);
 void fn_800A2DE0(void);
 void fn_800A4228(void);
@@ -327,26 +327,12 @@ lbl_font_calcTextExtents_000003E4:
     blr
 }
 
-asm void fn_800A2D20(void)
+void *fn_800A2D20(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A2D20_0000042C
-    cmpwi r4, 0x0
-    ble lbl_fn_800A2D20_0000042C
-    bl dtor_80084684
-lbl_fn_800A2D20_0000042C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800A2D60(void)

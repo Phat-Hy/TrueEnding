@@ -12,7 +12,7 @@ extern void _restgpr_26(void);
 extern void _savegpr_17(void);
 extern void _savegpr_22(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_80608020(void);
 extern void fn_806080A0(void);
 extern void fn_8060AE60(void);
@@ -85,7 +85,7 @@ void fn_80708C10(void);
 void fn_80708C50(void);
 void fn_80708CB0(void);
 void fn_80708CF0(void);
-void fn_80708D30(void);
+void *fn_80708D30(void *p, s32 count);
 void fn_80708D70(void);
 void fn_80708F70(void);
 void fn_80709000(void);
@@ -1742,26 +1742,12 @@ asm void fn_80708CF0(void)
     blr
 }
 
-asm void fn_80708D30(void)
+void *fn_80708D30(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80708D30_00001698
-    cmpwi r4, 0x0
-    ble lbl_fn_80708D30_00001698
-    bl dtor_80084684
-lbl_fn_80708D30_00001698:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80708D70(void)

@@ -8,7 +8,7 @@ extern void _restgpr_26(void);
 extern void _savegpr_16(void);
 extern void _savegpr_21(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void skill_calcTrajectory(void);
 extern void script_executeOpcode(void);
 extern void mem_alloc(void);
@@ -142,7 +142,7 @@ void fn_8054A690(void);
 void fn_8054A6EC(void);
 void fn_8054A754(void);
 void fn_8054A858(void);
-void fn_8054A8E4(void);
+void *fn_8054A8E4(void *p, s32 count);
 void fn_8054A924(void);
 void fn_8054A9AC(void);
 void fn_8054AF0C(void);
@@ -1023,26 +1023,12 @@ asm void fn_8054A858(void)
     blr
 }
 
-asm void fn_8054A8E4(void)
+void *fn_8054A8E4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8054A8E4_00000B7C
-    cmpwi r4, 0x0
-    ble lbl_fn_8054A8E4_00000B7C
-    bl dtor_80084684
-lbl_fn_8054A8E4_00000B7C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8054A924(void)

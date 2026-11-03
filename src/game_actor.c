@@ -9,7 +9,7 @@ extern void _restgpr_25(void);
 extern void _savegpr_20(void);
 extern void _savegpr_24(void);
 extern void _savegpr_25(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_80017128(void);
 extern void fn_8001794C(void);
 extern void fn_80018834(void);
@@ -140,7 +140,7 @@ void fn_800144FC(void);
 void fn_80014564(void);
 void atn_LH_Binary_destructor(void);
 void fn_800147F0(void);
-void fn_8001482C(void);
+void *fn_8001482C(void *p, s32 count);
 void fn_8001486C(void);
 void fn_80014998(void);
 void fn_800149E4(void);
@@ -953,26 +953,12 @@ asm void fn_800147F0(void)
     blr
 }
 
-asm void fn_8001482C(void)
+void *fn_8001482C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8001482C_00000AF4
-    cmpwi r4, 0x0
-    ble lbl_fn_8001482C_00000AF4
-    bl dtor_80084684
-lbl_fn_8001482C_00000AF4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8001486C(void)

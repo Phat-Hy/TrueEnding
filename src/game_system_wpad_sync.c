@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_25(void);
 extern void _savegpr_25(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_800144FC(void);
 extern void fn_80047B54(void);
 extern void fn_8004829C(void);
@@ -175,7 +175,7 @@ void fn_8036562C(void);
 void fn_80365708(void);
 void world_Manager_constructor(void);
 u32 fn_8036635C(void);
-void fn_80366364(void);
+void *fn_80366364(void *p, s32 count);
 void fn_803663A4(void);
 void world_Manager_destructor(void);
 
@@ -1332,26 +1332,12 @@ u32 fn_8036635C(void)
     return lbl_8087F8A8;
 }
 
-asm void fn_80366364(void)
+void *fn_80366364(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80366364_0000106C
-    cmpwi r4, 0x0
-    ble lbl_fn_80366364_0000106C
-    bl dtor_80084684
-lbl_fn_80366364_0000106C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_803663A4(void)

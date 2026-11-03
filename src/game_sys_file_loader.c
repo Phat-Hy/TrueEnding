@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_19(void);
 extern void _savegpr_19(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
 extern void talk_setSpeakerName(void);
@@ -67,7 +67,7 @@ extern u32 lbl_80882FCC;
 /* Function declarations */
 void fn_8021CCC4(void);
 void fn_8021CF08(void);
-void fn_8021CF4C(void);
+void *fn_8021CF4C(void *p, s32 count);
 void fn_8021CF8C(void);
 void fn_8021D4C4(void);
 void fn_8021D520(void);
@@ -277,26 +277,12 @@ lbl_fn_8021CF08_00000280:
     blr
 }
 
-asm void fn_8021CF4C(void)
+void *fn_8021CF4C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8021CF4C_000002B0
-    cmpwi r4, 0x0
-    ble lbl_fn_8021CF4C_000002B0
-    bl dtor_80084684
-lbl_fn_8021CF4C_000002B0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8021CF8C(void)

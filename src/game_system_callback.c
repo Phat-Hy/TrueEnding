@@ -2,7 +2,7 @@
 #pragma function_align 4
 
 /* External function declarations */
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void snd_findSoundNodeByName(void);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
@@ -89,7 +89,7 @@ void fn_80214BF4(void);
 void fn_80214E04(void *p);
 void fn_80214E14(void *p);
 void fn_80214E24(void);
-void fn_80214E94(void);
+void *fn_80214E94(void *p, s32 count);
 void fn_80214ED4(void);
 void fn_80214F38(void);
 void fn_80214F80(void);
@@ -1254,26 +1254,12 @@ lbl_fn_80214E24_00001018:
     blr
 }
 
-asm void fn_80214E94(void)
+void *fn_80214E94(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80214E94_0000105C
-    cmpwi r4, 0x0
-    ble lbl_fn_80214E94_0000105C
-    bl dtor_80084684
-lbl_fn_80214E94_0000105C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80214ED4(void)

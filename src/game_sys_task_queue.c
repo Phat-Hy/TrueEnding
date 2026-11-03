@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void dtor_80013D60(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void str_getData(void);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
@@ -106,7 +106,7 @@ void fn_8021A9CC(void);
 void fn_8021AA48(void);
 void fn_8021AAB8(void);
 void fn_8021AEF0(void);
-void fn_8021AF10(void);
+void *fn_8021AF10(void *p, s32 count);
 void fn_8021AF50(void);
 void fn_8021AF98(void);
 void fn_8021AFF4(void);
@@ -1708,26 +1708,12 @@ asm void fn_8021AEF0(void)
     blr
 }
 
-asm void fn_8021AF10(void)
+void *fn_8021AF10(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8021AF10_000015CC
-    cmpwi r4, 0x0
-    ble lbl_fn_8021AF10_000015CC
-    bl dtor_80084684
-lbl_fn_8021AF10_000015CC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8021AF50(void)

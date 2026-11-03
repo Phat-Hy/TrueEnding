@@ -7,7 +7,7 @@ extern void _restgpr_26(void);
 extern void _restgpr_27(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void boss_lookupActionEntry(void);
@@ -117,9 +117,9 @@ void fn_801CBB34(void);
 void fn_801CBE84(void);
 void fn_801CBEB8(void);
 u32 fn_801CBFE4(void *p);
-void fn_801CBFEC(void);
-void fn_801CC02C(void);
-void fn_801CC06C(void);
+void *fn_801CBFEC(void *p, s32 count);
+void *fn_801CC02C(void *p, s32 count);
+void *fn_801CC06C(void *p, s32 count);
 void fn_801CC0AC(void);
 void fn_801CC3AC(void);
 
@@ -1635,70 +1635,28 @@ u32 fn_801CBFE4(void *p)
     return *(u32 *)((u8 *)p + 0x30);
 }
 
-asm void fn_801CBFEC(void)
+void *fn_801CBFEC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801CBFEC_00001524
-    cmpwi r4, 0x0
-    ble lbl_fn_801CBFEC_00001524
-    bl dtor_80084684
-lbl_fn_801CBFEC_00001524:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801CC02C(void)
+void *fn_801CC02C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801CC02C_00001564
-    cmpwi r4, 0x0
-    ble lbl_fn_801CC02C_00001564
-    bl dtor_80084684
-lbl_fn_801CC02C_00001564:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801CC06C(void)
+void *fn_801CC06C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801CC06C_000015A4
-    cmpwi r4, 0x0
-    ble lbl_fn_801CC06C_000015A4
-    bl dtor_80084684
-lbl_fn_801CC06C_000015A4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801CC0AC(void)

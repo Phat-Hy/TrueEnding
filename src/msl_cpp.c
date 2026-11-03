@@ -6,7 +6,7 @@ extern void __files(void);
 extern void __register_global_object(void);
 extern void _restfpr_23(void);
 extern void _savefpr_23(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void fn_8001A270(void);
@@ -377,7 +377,7 @@ void *fn_8068BA50(void *a, void *b);
 void fn_8068BA58(void);
 void fn_8068BA5C(void *p, u16 mask);
 void fn_8068BA70(void *p, u32 val);
-void dtor_8068BA80(void);
+void *dtor_8068BA80(void *p, s32 count);
 void fn_8068BAC0(void);
 void fn_8068BB54(void);
 u32 fn_8068BC10(void *p, u32 val);
@@ -482,7 +482,7 @@ void fn_80691E28(void *p);
 void fn_80691E3C(void *p);
 void fn_80691E50(void);
 void dtor_80691E68(void);
-void dtor_80691EE4(void);
+void *dtor_80691EE4(void *p, s32 count);
 void fn_80691F24(void *p, int flag);
 void std_string_append(void);
 void fn_806926D4(void);
@@ -509,14 +509,14 @@ void fn_80693610(void);
 void fn_806936C0(void);
 s32 fn_80693730(void *unused, u32 ch, s32 def);
 void fn_80693744(void *p, void *val);
-void fn_80693758(void);
+void *fn_80693758(void *p, s32 count);
 void fn_80693798(void *p, void *val);
 void fn_806937AC(void);
 void fn_80693818(void);
 void fn_80693884(void);
 void fn_806939C8(void);
 void fn_80693AB8(void);
-void fn_80694008(void);
+void *fn_80694008(void *p, s32 count);
 void fn_80694048(void);
 void fn_8069407C(void);
 void fn_806940A8(void);
@@ -532,7 +532,7 @@ void fn_806950E0(void);
 void fn_8069512C(void *p);
 void dtor_80695138(void);
 void fn_8069519C(void);
-void fn_80695230(void);
+void *fn_80695230(void *p, s32 count);
 void fn_80695270(void);
 void msl_releaseRefCount(void);
 void strlen(void);
@@ -6053,26 +6053,12 @@ void fn_8068BA70(void *p, u32 val)
     *(u8 *)((u8 *)p + 4) = 1;
 }
 
-asm void dtor_8068BA80(void)
+void *dtor_8068BA80(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_dtor_8068BA80_00004BB4
-    cmpwi r4, 0x0
-    ble lbl_dtor_8068BA80_00004BB4
-    bl dtor_80084684
-lbl_dtor_8068BA80_00004BB4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8068BAC0(void)
@@ -13554,26 +13540,12 @@ lbl_dtor_80691E68_0000AFD4:
     blr
 }
 
-asm void dtor_80691EE4(void)
+void *dtor_80691EE4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_dtor_80691EE4_0000B018
-    cmpwi r4, 0x0
-    ble lbl_dtor_80691EE4_0000B018
-    bl dtor_80084684
-lbl_dtor_80691EE4_0000B018:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80691F24(void *p, int flag)
@@ -15363,26 +15335,12 @@ void fn_80693744(void *p, void *val)
     *(void **)p = lbl_807BBE40;
 }
 
-asm void fn_80693758(void)
+void *fn_80693758(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80693758_0000C88C
-    cmpwi r4, 0x0
-    ble lbl_fn_80693758_0000C88C
-    bl dtor_80084684
-lbl_fn_80693758_0000C88C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_80693798(void *p, void *val)
@@ -16033,26 +15991,12 @@ lbl_fn_80693AB8_0000D0F4:
     blr
 }
 
-asm void fn_80694008(void)
+void *fn_80694008(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80694008_0000D13C
-    cmpwi r4, 0x0
-    ble lbl_fn_80694008_0000D13C
-    bl dtor_80084684
-lbl_fn_80694008_0000D13C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80694048(void)
@@ -17365,26 +17309,12 @@ lbl_fn_8069519C_0000E314:
     blr
 }
 
-asm void fn_80695230(void)
+void *fn_80695230(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80695230_0000E364
-    cmpwi r4, 0x0
-    ble lbl_fn_80695230_0000E364
-    bl dtor_80084684
-lbl_fn_80695230_0000E364:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80695270(void)

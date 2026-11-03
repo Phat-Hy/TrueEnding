@@ -8,7 +8,7 @@ extern void _restgpr_27(void);
 extern void _savegpr_22(void);
 extern void _savegpr_25(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void atn_Model_findBoneIndex(void);
 extern void quest_checkCondition(void);
 extern void dialog_selectChoice(void);
@@ -60,13 +60,13 @@ extern u32 lbl_80888048;
 void fn_8056B2C4(void);
 void fn_8056B2E4(void);
 void fn_8056B38C(void *p);
-void fn_8056B398(void);
+void *fn_8056B398(void *p, s32 count);
 void fn_8056B3D8(void);
 void fn_8056B55C(void);
 void fn_8056BAA8(void);
 void fn_8056BD38(void);
 void fn_8056BF90(void);
-void fn_8056C39C(void);
+void *fn_8056C39C(void *p, s32 count);
 void fn_8056C3DC(void);
 void fn_8056CB24(void);
 
@@ -139,26 +139,12 @@ void fn_8056B38C(void *p)
     *(u8 *)((u8 *)p + 0x460) = 0;
 }
 
-asm void fn_8056B398(void)
+void *fn_8056B398(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8056B398_000000FC
-    cmpwi r4, 0x0
-    ble lbl_fn_8056B398_000000FC
-    bl dtor_80084684
-lbl_fn_8056B398_000000FC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8056B3D8(void)
@@ -1303,26 +1289,12 @@ lbl_fn_8056BF90_000010A0:
     blr
 }
 
-asm void fn_8056C39C(void)
+void *fn_8056C39C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8056C39C_00001100
-    cmpwi r4, 0x0
-    ble lbl_fn_8056C39C_00001100
-    bl dtor_80084684
-lbl_fn_8056C39C_00001100:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8056C3DC(void)

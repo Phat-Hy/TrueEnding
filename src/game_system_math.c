@@ -8,7 +8,7 @@ extern void _restgpr_25(void);
 extern void _savegpr_14(void);
 extern void _savegpr_17(void);
 extern void _savegpr_25(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void talk_parseQuotedString(void);
@@ -77,7 +77,7 @@ void fn_8020BE40(void);
 void fn_8020BF20(void);
 void fn_8020C000(void);
 void fn_8020C028(void);
-void fn_8020C07C(void);
+void *fn_8020C07C(void *p, s32 count);
 void fn_8020C0BC(void);
 void fn_8020C4B0(void);
 void fn_8020C4C8(void);
@@ -85,7 +85,7 @@ void fn_8020C5D4(void);
 void fn_8020CC64(void);
 void fn_8020D4E8(void);
 void fn_8020D548(void);
-void fn_8020D560(void);
+void *fn_8020D560(void *p, s32 count);
 void fn_8020D5A0(void);
 void fn_8020D608(void);
 
@@ -402,26 +402,12 @@ lbl_fn_8020C028_00000380:
     blr
 }
 
-asm void fn_8020C07C(void)
+void *fn_8020C07C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020C07C_000003B8
-    cmpwi r4, 0x0
-    ble lbl_fn_8020C07C_000003B8
-    bl dtor_80084684
-lbl_fn_8020C07C_000003B8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8020C0BC(void)
@@ -1916,26 +1902,12 @@ asm void fn_8020D548(void)
     blr
 }
 
-asm void fn_8020D560(void)
+void *fn_8020D560(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020D560_0000189C
-    cmpwi r4, 0x0
-    ble lbl_fn_8020D560_0000189C
-    bl dtor_80084684
-lbl_fn_8020D560_0000189C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8020D5A0(void)

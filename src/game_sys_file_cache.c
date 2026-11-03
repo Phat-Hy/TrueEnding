@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __files(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void fn_8003E120(void);
@@ -82,7 +82,7 @@ void fn_8021EB04(void);
 void fn_8021ECD0(void);
 void fn_8021ED08(void);
 void fn_8021F040(void);
-void fn_8021F054(void);
+void *fn_8021F054(void *p, s32 count);
 u32 fn_8021F094(void);
 void fn_8021F09C(void);
 void fn_8021F0D4(void);
@@ -91,7 +91,7 @@ void fn_8021F3E8(void);
 void fn_8021F47C(void);
 void fn_8021FAF4(void);
 void fn_8021FB40(void);
-void fn_8021FB58(void);
+void *fn_8021FB58(void *p, s32 count);
 void fn_8021FB98(void);
 void fn_8021FC00(void);
 void fn_8021FD7C(void);
@@ -485,26 +485,12 @@ asm void fn_8021F040(void)
     blr
 }
 
-asm void fn_8021F054(void)
+void *fn_8021F054(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8021F054_00000578
-    cmpwi r4, 0x0
-    ble lbl_fn_8021F054_00000578
-    bl dtor_80084684
-lbl_fn_8021F054_00000578:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 u32 fn_8021F094(void)
@@ -1305,26 +1291,12 @@ asm void fn_8021FB40(void)
     blr
 }
 
-asm void fn_8021FB58(void)
+void *fn_8021FB58(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8021FB58_0000107C
-    cmpwi r4, 0x0
-    ble lbl_fn_8021FB58_0000107C
-    bl dtor_80084684
-lbl_fn_8021FB58_0000107C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8021FB98(void)

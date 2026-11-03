@@ -6,7 +6,7 @@ extern void _restgpr_26(void);
 extern void _restgpr_27(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void atn_Anim_setLayerAnimation(void);
 extern void atn_Anim_getLayerTrack(void);
 extern void atn_Anim_getLayerDuration(void);
@@ -75,8 +75,8 @@ extern u32 lbl_80881F08;
 extern u32 lbl_80881F0C;
 
 /* Function declarations */
-void fn_801895B4(void);
-void fn_801895F4(void);
+void *fn_801895B4(void *p, s32 count);
+void *fn_801895F4(void *p, s32 count);
 void fn_80189634(void);
 void fn_801897B4(void);
 void fn_8018982C(void);
@@ -86,52 +86,24 @@ void fn_80189A30(void);
 void fn_80189A8C(void);
 void fn_80189B28(void);
 void fn_80189CB4(void);
-void fn_8018A490(void);
+void *fn_8018A490(void *p, s32 count);
 void fn_8018A4D0(void);
 void fn_8018A8CC(void);
 
-asm void fn_801895B4(void)
+void *fn_801895B4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801895B4_00000028
-    cmpwi r4, 0x0
-    ble lbl_fn_801895B4_00000028
-    bl dtor_80084684
-lbl_fn_801895B4_00000028:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801895F4(void)
+void *fn_801895F4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801895F4_00000068
-    cmpwi r4, 0x0
-    ble lbl_fn_801895F4_00000068
-    bl dtor_80084684
-lbl_fn_801895F4_00000068:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80189634(void)
@@ -1176,26 +1148,12 @@ lbl_fn_80189CB4_00000EA8:
     blr
 }
 
-asm void fn_8018A490(void)
+void *fn_8018A490(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8018A490_00000F04
-    cmpwi r4, 0x0
-    ble lbl_fn_8018A490_00000F04
-    bl dtor_80084684
-lbl_fn_8018A490_00000F04:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8018A4D0(void)

@@ -6,7 +6,7 @@ extern void _restgpr_20(void);
 extern void _restgpr_22(void);
 extern void _savegpr_20(void);
 extern void _savegpr_22(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void path_Object_constructor(void);
@@ -93,7 +93,7 @@ void fn_80134774(void);
 void fn_801347C8(void);
 void fn_80134800(void);
 void fn_80135284(void);
-void fn_801352F8(void);
+void *fn_801352F8(void *p, s32 count);
 void fn_80135338(void);
 void fn_8013537C(void);
 void fn_80135380(void);
@@ -979,26 +979,12 @@ asm void fn_80135284(void)
     blr
 }
 
-asm void fn_801352F8(void)
+void *fn_801352F8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801352F8_00000C58
-    cmpwi r4, 0x0
-    ble lbl_fn_801352F8_00000C58
-    bl dtor_80084684
-lbl_fn_801352F8_00000C58:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80135338(void)

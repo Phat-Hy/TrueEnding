@@ -16,7 +16,7 @@ extern void _savegpr_22(void);
 extern void _savegpr_25(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_800142C4(void);
 extern void fn_800142CC(void);
 extern void fn_800142D4(void);
@@ -149,14 +149,14 @@ void fn_80018D5C(void);
 void fn_80019254(void);
 void fn_800197A4(void);
 void fn_80019E88(void);
-void dtor_8001A228(void);
+void *dtor_8001A228(void *p, s32 count);
 void *fn_8001A268(void *obj);
 void fn_8001A270(void);
 void fn_8001A2DC(void);
 void fn_8001A34C(void);
 void fn_8001A39C(void *p);
 void dtor_8001A3A4(void);
-void fn_8001A404(void);
+void *fn_8001A404(void *p, s32 count);
 void fn_8001A444(void);
 void fn_8001A464(void);
 void fn_8001A510(void);
@@ -3607,26 +3607,12 @@ lbl_fn_80019E88_000030E0:
     blr
 }
 
-asm void dtor_8001A228(void)
+void *dtor_8001A228(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_dtor_8001A228_00003128
-    cmpwi r4, 0x0
-    ble lbl_dtor_8001A228_00003128
-    bl dtor_80084684
-lbl_dtor_8001A228_00003128:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void *fn_8001A268(void *obj)
@@ -3766,26 +3752,12 @@ lbl_dtor_8001A3A4_000032C0:
     blr
 }
 
-asm void fn_8001A404(void)
+void *fn_8001A404(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8001A404_00003304
-    cmpwi r4, 0x0
-    ble lbl_fn_8001A404_00003304
-    bl dtor_80084684
-lbl_fn_8001A404_00003304:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8001A444(void)

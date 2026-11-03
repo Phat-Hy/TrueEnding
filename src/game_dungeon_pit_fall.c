@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_19(void);
 extern void _savegpr_19(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_8007A530(void);
 extern void mem_alloc(void);
 extern void mem_getAllocSize(void);
@@ -87,7 +87,7 @@ void fn_803E836C(void);
 void fn_803E8698(void);
 void fn_803E877C(void);
 void fn_803E8820(void);
-void fn_803E8908(void);
+void *fn_803E8908(void *p, s32 count);
 void fn_803E8948(void);
 void fn_803E8A24(void);
 void fn_803E8A50(void);
@@ -1461,26 +1461,12 @@ lbl_fn_803E8820_0000148C:
     blr
 }
 
-asm void fn_803E8908(void)
+void *fn_803E8908(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_803E8908_000014C4
-    cmpwi r4, 0x0
-    ble lbl_fn_803E8908_000014C4
-    bl dtor_80084684
-lbl_fn_803E8908_000014C4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_803E8948(void)

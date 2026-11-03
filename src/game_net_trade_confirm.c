@@ -6,7 +6,7 @@ extern void __files(void);
 extern void __register_global_object(void);
 extern void _restgpr_23(void);
 extern void _savegpr_23(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
 extern void talk_setSpeakerName(void);
@@ -115,7 +115,7 @@ void fn_80530DB8(void);
 void fn_80530FB4(void);
 void fn_80531018(void);
 void fn_80531090(void);
-void fn_805311DC(void);
+void *fn_805311DC(void *p, s32 count);
 void fn_8053121C(void);
 void fn_8053133C(void);
 void fn_80531398(void);
@@ -1729,26 +1729,12 @@ lbl_fn_80531090_00001724:
     blr
 }
 
-asm void fn_805311DC(void)
+void *fn_805311DC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_805311DC_000017BC
-    cmpwi r4, 0x0
-    ble lbl_fn_805311DC_000017BC
-    bl dtor_80084684
-lbl_fn_805311DC_000017BC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8053121C(void)

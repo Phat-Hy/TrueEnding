@@ -19,7 +19,7 @@ extern void _savegpr_22(void);
 extern void _savegpr_24(void);
 extern void _savegpr_25(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_805EE150(void);
 extern void OSInitMutex(void);
 extern void PSMTXIdentity(void);
@@ -116,13 +116,13 @@ void fn_80725250(void);
 void net_listInsertNode(void);
 void net_listRemoveNode(void);
 void fn_80725300(void *p);
-void fn_80725310(void);
+void *fn_80725310(void *p, s32 count);
 void fn_80725350(void);
 void fn_80725480(void);
 void fn_80725670(void);
 void fn_807256E0(void);
 void fn_807257B0(void *p);
-void fn_807257C0(void);
+void *fn_807257C0(void *p, s32 count);
 void fn_80725800(void);
 void fn_80725930(void);
 void fn_80725B20(void);
@@ -1188,26 +1188,12 @@ void fn_80725300(void *p)
     *(const void **)p = lbl_807C65A4;
 }
 
-asm void fn_80725310(void)
+void *fn_80725310(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80725310_00000E48
-    cmpwi r4, 0x0
-    ble lbl_fn_80725310_00000E48
-    bl dtor_80084684
-lbl_fn_80725310_00000E48:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80725350(void)
@@ -1522,26 +1508,12 @@ void fn_807257B0(void *p)
     *(const void **)p = lbl_807C6590;
 }
 
-asm void fn_807257C0(void)
+void *fn_807257C0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_807257C0_000012F8
-    cmpwi r4, 0x0
-    ble lbl_fn_807257C0_000012F8
-    bl dtor_80084684
-lbl_fn_807257C0_000012F8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80725800(void)

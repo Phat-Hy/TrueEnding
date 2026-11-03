@@ -14,7 +14,7 @@ extern void _savegpr_20(void);
 extern void _savegpr_21(void);
 extern void _savegpr_22(void);
 extern void _savegpr_23(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_800610A0(void);
 extern void model_updateBoneTransforms(void);
 extern void atn_LH_Texture_update(void);
@@ -54,9 +54,9 @@ void fn_8005EEA0(void);
 void fn_8005EEE0(void);
 void fn_8005F36C(void);
 void fn_8005F90C(void);
-void atn_ComDrawTexture_destructor(void);
+void *atn_ComDrawTexture_destructor(void *p, s32 count);
 void fn_8005FD80(void);
-void atn_ComDrawTextureMask_destructor(void);
+void *atn_ComDrawTextureMask_destructor(void *p, s32 count);
 void fn_800602E8(void);
 void fn_800607C0(void);
 void equip_calcTotalStatBonuses(void);
@@ -2122,26 +2122,12 @@ lbl_fn_8005F90C_00001CE0:
     blr
 }
 
-asm void atn_ComDrawTexture_destructor(void)
+void *atn_ComDrawTexture_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawTexture_destructor_00001D68
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawTexture_destructor_00001D68
-    bl dtor_80084684
-lbl_atn_ComDrawTexture_destructor_00001D68:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8005FD80(void)
@@ -2500,26 +2486,12 @@ lbl_fn_8005FD80_00002228:
     blr
 }
 
-asm void atn_ComDrawTextureMask_destructor(void)
+void *atn_ComDrawTextureMask_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawTextureMask_destructor_000022D0
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawTextureMask_destructor_000022D0
-    bl dtor_80084684
-lbl_atn_ComDrawTextureMask_destructor_000022D0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800602E8(void)

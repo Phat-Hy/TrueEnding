@@ -10,7 +10,7 @@ extern void _restgpr_25(void);
 extern void _savegpr_14(void);
 extern void _savegpr_20(void);
 extern void _savegpr_25(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sound_initChannelParams(void);
 extern void sound_releaseChannel(void);
 extern void item_useConsumable(void);
@@ -126,7 +126,7 @@ void fn_80478518(void);
 void cutscene_cam_getTargetIndex(void);
 void fn_80478714(void);
 void fn_804787CC(void);
-void fn_804787EC(void);
+void *fn_804787EC(void *p, s32 count);
 void fn_8047882C(void);
 u32 fn_804788B4(void);
 void fn_804788BC(void);
@@ -1328,26 +1328,12 @@ asm void fn_804787CC(void)
     blr
 }
 
-asm void fn_804787EC(void)
+void *fn_804787EC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_804787EC_00000FE8
-    cmpwi r4, 0x0
-    ble lbl_fn_804787EC_00000FE8
-    bl dtor_80084684
-lbl_fn_804787EC_00000FE8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8047882C(void)

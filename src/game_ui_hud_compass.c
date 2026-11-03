@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __files(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_80053BD0(void);
 extern void mem_alloc(void);
 extern void mem_free(void);
@@ -86,9 +86,9 @@ void fn_801C61EC(void);
 void fn_801C6464(void);
 void fn_801C6CC8(void);
 void fn_801C6CDC(void);
-void fn_801C6ED0(void);
-void fn_801C6F10(void);
-void fn_801C6F50(void);
+void *fn_801C6ED0(void *p, s32 count);
+void *fn_801C6F10(void *p, s32 count);
+void *fn_801C6F50(void *p, s32 count);
 void fn_801C6F90(void);
 void fn_801C702C(void);
 void fn_801C706C(void);
@@ -1550,70 +1550,28 @@ lbl_fn_801C6CDC_000014E4:
     blr
 }
 
-asm void fn_801C6ED0(void)
+void *fn_801C6ED0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C6ED0_00001524
-    cmpwi r4, 0x0
-    ble lbl_fn_801C6ED0_00001524
-    bl dtor_80084684
-lbl_fn_801C6ED0_00001524:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801C6F10(void)
+void *fn_801C6F10(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C6F10_00001564
-    cmpwi r4, 0x0
-    ble lbl_fn_801C6F10_00001564
-    bl dtor_80084684
-lbl_fn_801C6F10_00001564:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801C6F50(void)
+void *fn_801C6F50(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801C6F50_000015A4
-    cmpwi r4, 0x0
-    ble lbl_fn_801C6F50_000015A4
-    bl dtor_80084684
-lbl_fn_801C6F50_000015A4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801C6F90(void)

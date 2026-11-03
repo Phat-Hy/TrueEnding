@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __register_global_object(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void talk_parseDialogue(void);
 extern void talk_parseDialogueTokens(void);
 extern void talk_copyUtf16String(void);
@@ -57,7 +57,7 @@ extern u32 lbl_80882F94;
 
 /* Function declarations */
 void fn_8021B2F8(void);
-void fn_8021BE40(void);
+void *fn_8021BE40(void *p, s32 count);
 void fn_8021BE80(void);
 void fn_8021BE98(void);
 void fn_8021BFA0(void);
@@ -854,26 +854,12 @@ lbl_fn_8021B2F8_00000B34:
     blr
 }
 
-asm void fn_8021BE40(void)
+void *fn_8021BE40(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8021BE40_00000B70
-    cmpwi r4, 0x0
-    ble lbl_fn_8021BE40_00000B70
-    bl dtor_80084684
-lbl_fn_8021BE40_00000B70:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8021BE80(void)

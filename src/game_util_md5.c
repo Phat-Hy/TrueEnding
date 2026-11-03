@@ -2,7 +2,7 @@
 #pragma function_align 4
 
 /* External function declarations */
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sound_updateActiveTasks(void);
 extern void fn_80046398(void);
 extern void fn_8059F72C(void);
@@ -121,7 +121,7 @@ u32 fn_8059E1B8(void);
 u32 fn_8059E1C0(void);
 void fn_8059E1C8(void);
 void fn_8059E220(void);
-void fn_8059E244(void);
+void *fn_8059E244(void *p, s32 count);
 u32 fn_8059E284(const void *p);
 void fn_8059E298(void);
 void fn_8059E2F0(void);
@@ -148,15 +148,15 @@ void fn_8059E3B0(void *p);
 void fn_8059E3B8(void);
 void fn_8059E740(void);
 void fn_8059E7F0(void);
-void fn_8059E910(void);
-void fn_8059E950(void);
+void *fn_8059E910(void *p, s32 count);
+void *fn_8059E950(void *p, s32 count);
 void fn_8059E990(void);
 void fn_8059E9A8(void);
 void fn_8059EA00(void);
 void fn_8059EA18(void);
 void fn_8059EA70(void);
 void fn_8059EA88(void);
-void fn_8059EAE0(void);
+void *fn_8059EAE0(void *p, s32 count);
 void fn_8059EB20(void);
 void fn_8059EBD8(void);
 void fn_8059EDE8(void);
@@ -798,26 +798,12 @@ asm void fn_8059E220(void)
     blr
 }
 
-asm void fn_8059E244(void)
+void *fn_8059E244(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8059E244_000007DC
-    cmpwi r4, 0x0
-    ble lbl_fn_8059E244_000007DC
-    bl dtor_80084684
-lbl_fn_8059E244_000007DC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 u32 fn_8059E284(const void *p)
@@ -1344,48 +1330,20 @@ asm void fn_8059E7F0(void)
     blr
 }
 
-asm void fn_8059E910(void)
+void *fn_8059E910(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8059E910_00000EA8
-    cmpwi r4, 0x0
-    ble lbl_fn_8059E910_00000EA8
-    bl dtor_80084684
-lbl_fn_8059E910_00000EA8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8059E950(void)
+void *fn_8059E950(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8059E950_00000EE8
-    cmpwi r4, 0x0
-    ble lbl_fn_8059E950_00000EE8
-    bl dtor_80084684
-lbl_fn_8059E950_00000EE8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8059E990(void)
@@ -1505,26 +1463,12 @@ lbl_fn_8059EA88_00001034:
     blr
 }
 
-asm void fn_8059EAE0(void)
+void *fn_8059EAE0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8059EAE0_00001078
-    cmpwi r4, 0x0
-    ble lbl_fn_8059EAE0_00001078
-    bl dtor_80084684
-lbl_fn_8059EAE0_00001078:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8059EB20(void)

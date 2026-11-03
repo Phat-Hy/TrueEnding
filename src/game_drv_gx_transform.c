@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_24(void);
 extern void _savegpr_24(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_805D7F90(void);
 extern void fn_805DB3D0(void);
 extern void fn_805DB4B0(void);
@@ -89,7 +89,7 @@ void fn_805D9EA0(void);
 void fn_805D9F00(void);
 void fn_805DA050(void);
 void fn_805DA160(void);
-void fn_805DA1B0(void);
+void *fn_805DA1B0(void *p, s32 count);
 void fn_805DA1F0(void *p, u32 a, u32 b);
 u8 fn_805DA200(void *p);
 u8 fn_805DA210(void *p);
@@ -113,7 +113,7 @@ u8 fn_805DA5C0(void *p);
 void fn_805DA5D0(void);
 void fn_805DA6A0(void);
 void fn_805DA7B0(void *p);
-void fn_805DA7C0(void);
+void *fn_805DA7C0(void *p, s32 count);
 void fn_805DA800(void);
 
 asm void fn_805D8E70(void)
@@ -1499,26 +1499,12 @@ asm void fn_805DA160(void)
     blr
 }
 
-asm void fn_805DA1B0(void)
+void *fn_805DA1B0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_805DA1B0_00001368
-    cmpwi r4, 0x0
-    ble lbl_fn_805DA1B0_00001368
-    bl dtor_80084684
-lbl_fn_805DA1B0_00001368:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_805DA1F0(void *p, u32 a, u32 b)
@@ -1974,26 +1960,12 @@ void fn_805DA7B0(void *p)
     *(void **)p = &lbl_8079A6F0;
 }
 
-asm void fn_805DA7C0(void)
+void *fn_805DA7C0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_805DA7C0_00001978
-    cmpwi r4, 0x0
-    ble lbl_fn_805DA7C0_00001978
-    bl dtor_80084684
-lbl_fn_805DA7C0_00001978:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_805DA800(void)

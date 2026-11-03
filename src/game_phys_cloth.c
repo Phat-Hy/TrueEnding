@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __register_global_object(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_dispatchByType(void);
 extern void fn_800119C0(void);
 extern void actor_getModelData(void);
@@ -88,9 +88,9 @@ void fn_8010D7B4(void);
 void fn_8010D808(void);
 void fn_8010D854(void);
 void fn_8010D98C(void);
-void fn_8010DA94(void);
-void fn_8010DAD4(void);
-void fn_8010DB14(void);
+void *fn_8010DA94(void *p, s32 count);
+void *fn_8010DAD4(void *p, s32 count);
+void *fn_8010DB14(void *p, s32 count);
 void fn_8010DB54(void);
 void fn_8010DB68(void);
 void fn_8010DB88(void *p);
@@ -341,70 +341,28 @@ lbl_fn_8010D98C_00000304:
     blr
 }
 
-asm void fn_8010DA94(void)
+void *fn_8010DA94(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8010DA94_0000034C
-    cmpwi r4, 0x0
-    ble lbl_fn_8010DA94_0000034C
-    bl dtor_80084684
-lbl_fn_8010DA94_0000034C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8010DAD4(void)
+void *fn_8010DAD4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8010DAD4_0000038C
-    cmpwi r4, 0x0
-    ble lbl_fn_8010DAD4_0000038C
-    bl dtor_80084684
-lbl_fn_8010DAD4_0000038C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8010DB14(void)
+void *fn_8010DB14(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8010DB14_000003CC
-    cmpwi r4, 0x0
-    ble lbl_fn_8010DB14_000003CC
-    bl dtor_80084684
-lbl_fn_8010DB14_000003CC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8010DB54(void)

@@ -7,7 +7,7 @@ extern void DCInvalidateRange(void);
 extern void __register_global_object(void);
 extern void _restgpr_27(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_8006945C(void);
 extern void gx_drawScreenQuad(void);
 extern void seq_stepPlaybackTimer(void);
@@ -77,9 +77,9 @@ void fn_800D7D00(void);
 void fn_800D7F18(void);
 void fn_800D8100(void);
 u32 fn_800D8104(void);
-void fn_800D810C(void);
-void fn_800D814C(void);
-void fn_800D818C(void);
+void *fn_800D810C(void *p, s32 count);
+void *fn_800D814C(void *p, s32 count);
+void *fn_800D818C(void *p, s32 count);
 void fn_800D81CC(void);
 void fn_800D82BC(void);
 void fn_800D8448(void *p);
@@ -1365,70 +1365,28 @@ u32 fn_800D8104(void)
     return 1;
 }
 
-asm void fn_800D810C(void)
+void *fn_800D810C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800D810C_000012EC
-    cmpwi r4, 0x0
-    ble lbl_fn_800D810C_000012EC
-    bl dtor_80084684
-lbl_fn_800D810C_000012EC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800D814C(void)
+void *fn_800D814C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800D814C_0000132C
-    cmpwi r4, 0x0
-    ble lbl_fn_800D814C_0000132C
-    bl dtor_80084684
-lbl_fn_800D814C_0000132C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800D818C(void)
+void *fn_800D818C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800D818C_0000136C
-    cmpwi r4, 0x0
-    ble lbl_fn_800D818C_0000136C
-    bl dtor_80084684
-lbl_fn_800D818C_0000136C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800D81CC(void)

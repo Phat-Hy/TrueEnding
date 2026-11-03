@@ -7,7 +7,7 @@ extern void _restgpr_19(void);
 extern void _restgpr_26(void);
 extern void _savegpr_19(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void collision_queryGeometry(void);
 extern void collision_testLineSegment(void);
 extern void mem_free(void);
@@ -108,7 +108,7 @@ void fn_801A4DC4(void);
 void fn_801A4DDC(void);
 void fn_801A4E08(void);
 void fn_801A59F4(void);
-void fn_801A5B9C(void);
+void *fn_801A5B9C(void *p, s32 count);
 void fn_801A5BDC(void);
 void fn_801A5E90(void);
 
@@ -1547,26 +1547,12 @@ lbl_fn_801A59F4_00001464:
     blr
 }
 
-asm void fn_801A5B9C(void)
+void *fn_801A5B9C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801A5B9C_000014A8
-    cmpwi r4, 0x0
-    ble lbl_fn_801A5B9C_000014A8
-    bl dtor_80084684
-lbl_fn_801A5B9C_000014A8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801A5BDC(void)

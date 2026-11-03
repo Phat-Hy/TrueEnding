@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_17(void);
 extern void _savegpr_17(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_8006969C(void);
 extern void fn_800696B4(void);
 extern void mem_alloc(void);
@@ -94,7 +94,7 @@ void fn_80441F24(void);
 void fn_80442A9C(void);
 void *fn_80442B48(void *obj);
 void fn_80442B50(void);
-void fn_80442E64(void);
+void *fn_80442E64(void *p, s32 count);
 void *fn_80442EA4(void *obj);
 void fn_80442EAC(void);
 void fn_80442ECC(void);
@@ -1211,26 +1211,12 @@ lbl_fn_80442B50_00000FF4:
     blr
 }
 
-asm void fn_80442E64(void)
+void *fn_80442E64(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80442E64_00001038
-    cmpwi r4, 0x0
-    ble lbl_fn_80442E64_00001038
-    bl dtor_80084684
-lbl_fn_80442E64_00001038:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void *fn_80442EA4(void *obj)

@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_23(void);
 extern void _savegpr_23(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_805CDD20(void);
 extern void fn_805CDDD0(void);
 extern void fn_805CE420(void);
@@ -66,7 +66,7 @@ void fn_805D8090(void);
 void fn_805D80B0(void);
 void fn_805D80D0(void);
 void fn_805D8130(void);
-void viewport_destroyContext(void);
+void *viewport_destroyContext(void *p, s32 count);
 void fn_805D8500(void *p, u32 val);
 u32 fn_805D8510(const void *p);
 void fn_805D8520(void);
@@ -1602,26 +1602,12 @@ lbl_fn_805D8130_00001570:
     blr
 }
 
-asm void viewport_destroyContext(void)
+void *viewport_destroyContext(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_viewport_destroyContext_00001688
-    cmpwi r4, 0x0
-    ble lbl_viewport_destroyContext_00001688
-    bl dtor_80084684
-lbl_viewport_destroyContext_00001688:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_805D8500(void *p, u32 val)

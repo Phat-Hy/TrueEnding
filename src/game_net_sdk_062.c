@@ -13,7 +13,7 @@ extern void _savegpr_23(void);
 extern void _savegpr_25(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void OSLockMutex(void);
 extern void OSUnlockMutex(void);
 extern void fn_8060AE60(void);
@@ -112,10 +112,10 @@ void fn_80721280(void *p, u32 val);
 void fn_80721290(void);
 void fn_80721460(void);
 void fn_807214D0(void);
-void fn_80721540(void);
+void *fn_80721540(void *p, s32 count);
 void fn_80721580(void);
 void fn_80721620(void);
-void fn_807216C0(void);
+void *fn_807216C0(void *p, s32 count);
 void fn_80721700(void *p, u8 val);
 void fn_80721710(void *p, u8 val);
 void fn_80721720(void);
@@ -1495,26 +1495,12 @@ asm void fn_807214D0(void)
     blr
 }
 
-asm void fn_80721540(void)
+void *fn_80721540(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80721540_000011FC
-    cmpwi r4, 0x0
-    ble lbl_fn_80721540_000011FC
-    bl dtor_80084684
-lbl_fn_80721540_000011FC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80721580(void)
@@ -1610,26 +1596,12 @@ lbl_fn_80721620_00001334:
     blr
 }
 
-asm void fn_807216C0(void)
+void *fn_807216C0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_807216C0_0000137C
-    cmpwi r4, 0x0
-    ble lbl_fn_807216C0_0000137C
-    bl dtor_80084684
-lbl_fn_807216C0_0000137C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_80721700(void *p, u8 val)

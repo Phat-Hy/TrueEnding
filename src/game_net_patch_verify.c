@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __files(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void vec3_copy(void);
 extern void fn_80042740(void);
 extern void mission_updateStub(void);
@@ -93,8 +93,8 @@ u32 fn_8053C1D8(void);
 void fn_8053C1E0(void);
 u32 fn_8053C204(void);
 void fn_8053C20C(void);
-void fn_8053C4E4(void);
-void fn_8053C524(void);
+void *fn_8053C4E4(void *p, s32 count);
+void *fn_8053C524(void *p, s32 count);
 void fn_8053C564(void);
 void fn_8053C6A8(void);
 void fn_8053C6CC(void);
@@ -102,7 +102,7 @@ void fn_8053C754(void);
 void fn_8053C78C(void);
 void fn_8053CEDC(void);
 u32 fn_8053CF00(void);
-void fn_8053CF08(void);
+void *fn_8053CF08(void *p, s32 count);
 void fn_8053CF48(void);
 void fn_8053D0F8(void);
 
@@ -1083,48 +1083,20 @@ lbl_fn_8053C20C_00000D14:
     blr
 }
 
-asm void fn_8053C4E4(void)
+void *fn_8053C4E4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8053C4E4_00000D54
-    cmpwi r4, 0x0
-    ble lbl_fn_8053C4E4_00000D54
-    bl dtor_80084684
-lbl_fn_8053C4E4_00000D54:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8053C524(void)
+void *fn_8053C524(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8053C524_00000D94
-    cmpwi r4, 0x0
-    ble lbl_fn_8053C524_00000D94
-    bl dtor_80084684
-lbl_fn_8053C524_00000D94:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8053C564(void)
@@ -1825,26 +1797,12 @@ u32 fn_8053CF00(void)
     return 0;
 }
 
-asm void fn_8053CF08(void)
+void *fn_8053CF08(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8053CF08_00001778
-    cmpwi r4, 0x0
-    ble lbl_fn_8053CF08_00001778
-    bl dtor_80084684
-lbl_fn_8053CF08_00001778:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8053CF48(void)

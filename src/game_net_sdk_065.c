@@ -12,7 +12,7 @@ extern void _restgpr_27(void);
 extern void _savegpr_15(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void OSUnlockMutex(void);
 extern void fn_805F3350(void);
 extern void GXSetVtxDesc(void);
@@ -81,7 +81,7 @@ void fn_80726680(void);
 void fn_80726760(void);
 void fn_807267C0(void);
 void fn_807267D0(void);
-void net_releaseBuffer(void);
+void *net_releaseBuffer(void *p, s32 count);
 void fn_80726B90(void);
 void fn_807274C0(void);
 void fn_80727540(void);
@@ -550,26 +550,12 @@ lbl_fn_807267D0_00000578:
     blr
 }
 
-asm void net_releaseBuffer(void)
+void *net_releaseBuffer(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_net_releaseBuffer_00000684
-    cmpwi r4, 0x0
-    ble lbl_net_releaseBuffer_00000684
-    bl dtor_80084684
-lbl_net_releaseBuffer_00000684:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80726B90(void)

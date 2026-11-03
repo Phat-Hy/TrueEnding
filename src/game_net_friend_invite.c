@@ -6,7 +6,7 @@ extern void OSSleepTicks(void);
 extern void __register_global_object(void);
 extern void _restgpr_20(void);
 extern void _savegpr_20(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void vec3_set(void);
 extern void scene_transformPoint(void);
 extern void scene_getCamera(void);
@@ -371,7 +371,7 @@ extern u32 lbl_808875D8;
 /* Function declarations */
 void fn_804D1400(void *p);
 void fn_804D1414(void);
-void fn_804D147C(void);
+void *fn_804D147C(void *p, s32 count);
 void fn_804D14BC(void);
 u32 net_getFriendManager(void);
 void net_friend_setErrorCode(void);
@@ -382,7 +382,7 @@ void *fn_804D16E8(void *p);
 u32 fn_804D16F4(void);
 void fn_804D16FC(void);
 void fn_804D1F70(void);
-void fn_804D1FDC(void);
+void *fn_804D1FDC(void *p, s32 count);
 void fn_804D201C(void);
 void *fn_804D24AC(void *obj);
 void fn_804D24B4(void);
@@ -429,26 +429,12 @@ lbl_fn_804D1414_00000060:
     blr
 }
 
-asm void fn_804D147C(void)
+void *fn_804D147C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_804D147C_000000A4
-    cmpwi r4, 0x0
-    ble lbl_fn_804D147C_000000A4
-    bl dtor_80084684
-lbl_fn_804D147C_000000A4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_804D14BC(void)
@@ -1239,26 +1225,12 @@ asm void fn_804D1F70(void)
     blr
 }
 
-asm void fn_804D1FDC(void)
+void *fn_804D1FDC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_804D1FDC_00000C04
-    cmpwi r4, 0x0
-    ble lbl_fn_804D1FDC_00000C04
-    bl dtor_80084684
-lbl_fn_804D1FDC_00000C04:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_804D201C(void)

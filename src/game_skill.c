@@ -12,7 +12,7 @@ extern void _savegpr_22(void);
 extern void _savegpr_23(void);
 extern void _savegpr_24(void);
 extern void _savegpr_25(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_8005ED68(void);
 extern void script_parseToken(void);
 extern void mem_realloc(void);
@@ -59,7 +59,7 @@ void fn_8006144C(void);
 void skill_calculateDamage(void);
 void skill_calcTrajectory(void);
 void fn_80061AE4(void);
-void atn_ComDrawFont_destructor(void);
+void *atn_ComDrawFont_destructor(void *p, s32 count);
 void fn_80061E2C(void);
 void fn_80062908(void);
 void fn_8006297C(void);
@@ -997,26 +997,12 @@ lbl_fn_80061AE4_00000CDC:
     blr
 }
 
-asm void atn_ComDrawFont_destructor(void)
+void *atn_ComDrawFont_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawFont_destructor_00000D74
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawFont_destructor_00000D74
-    bl dtor_80084684
-lbl_atn_ComDrawFont_destructor_00000D74:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_80061E2C(void)

@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_14(void);
 extern void _savegpr_14(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void scene_traverseNode(void);
 extern void route_findNextWaypoint(void);
 extern void route_interpolatePath(void);
@@ -54,10 +54,10 @@ void fn_8012AC40(void);
 void fn_8012AC64(void);
 void fn_8012AD20(void);
 void fn_8012AE50(void);
-void enemy_nav_destroyElement(void);
+void *enemy_nav_destroyElement(void *p, s32 count);
 void fn_8012B028(void);
 void fn_8012B0B0(void);
-void fn_8012B3A8(void);
+void *fn_8012B3A8(void *p, s32 count);
 void fn_8012B3E8(void);
 void enemy_updateNavSteering(void);
 
@@ -360,26 +360,12 @@ asm void fn_8012AE50(void)
     blr
 }
 
-asm void enemy_nav_destroyElement(void)
+void *enemy_nav_destroyElement(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_enemy_nav_destroyElement_00000440
-    cmpwi r4, 0x0
-    ble lbl_enemy_nav_destroyElement_00000440
-    bl dtor_80084684
-lbl_enemy_nav_destroyElement_00000440:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8012B028(void)
@@ -622,26 +608,12 @@ lbl_fn_8012B0B0_00000788:
     blr
 }
 
-asm void fn_8012B3A8(void)
+void *fn_8012B3A8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8012B3A8_00000800
-    cmpwi r4, 0x0
-    ble lbl_fn_8012B3A8_00000800
-    bl dtor_80084684
-lbl_fn_8012B3A8_00000800:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8012B3E8(void)

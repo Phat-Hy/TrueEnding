@@ -2,7 +2,7 @@
 #pragma function_align 4
 
 /* External function declarations */
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void talk_parseQuotedString(void);
@@ -68,14 +68,14 @@ extern u32 lbl_80882E98;
 void fn_8020D688(void);
 void fn_8020DA08(void);
 void fn_8020DA68(void *p);
-void fn_8020DA74(void);
+void *fn_8020DA74(void *p, s32 count);
 void fn_8020DAB4(void);
 void fn_8020DB18(void);
 void fn_8020DB58(void);
 void fn_8020DE0C(void);
 void fn_8020DF88(void);
 void fn_8020E990(void);
-void fn_8020EACC(void);
+void *fn_8020EACC(void *p, s32 count);
 void fn_8020EB0C(void);
 void time_wrapMilliseconds(void);
 u32 fn_8020EE58(void);
@@ -361,26 +361,12 @@ void fn_8020DA68(void *p)
     *(u16 *)((u8 *)p + 0x10) = 0;
 }
 
-asm void fn_8020DA74(void)
+void *fn_8020DA74(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020DA74_00000414
-    cmpwi r4, 0x0
-    ble lbl_fn_8020DA74_00000414
-    bl dtor_80084684
-lbl_fn_8020DA74_00000414:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8020DAB4(void)
@@ -1520,26 +1506,12 @@ lbl_fn_8020E990_00001410:
     blr
 }
 
-asm void fn_8020EACC(void)
+void *fn_8020EACC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020EACC_0000146C
-    cmpwi r4, 0x0
-    ble lbl_fn_8020EACC_0000146C
-    bl dtor_80084684
-lbl_fn_8020EACC_0000146C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8020EB0C(void)

@@ -12,7 +12,7 @@ extern void _savegpr_24(void);
 extern void _savegpr_25(void);
 extern void _savegpr_27(void);
 extern void dtor_80013D60(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sys_copyString(void);
 extern void sys_calcBufferOffset(void);
 extern void actor_validateIndex(void);
@@ -160,7 +160,7 @@ void fn_80041A50(void);
 void fn_80041A80(void);
 void fn_80041B8C(void);
 void fn_80041B90(void);
-void menu_destroyObject(void);
+void *menu_destroyObject(void *p, s32 count);
 void AreaEffConfig_destructor(void);
 void AreaEffConfig_execute(void);
 void fn_80041D44(void);
@@ -368,26 +368,12 @@ lbl_fn_80041B90_000001A0:
     blr
 }
 
-asm void menu_destroyObject(void)
+void *menu_destroyObject(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_menu_destroyObject_000001E4
-    cmpwi r4, 0x0
-    ble lbl_menu_destroyObject_000001E4
-    bl dtor_80084684
-lbl_menu_destroyObject_000001E4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void AreaEffConfig_destructor(void)

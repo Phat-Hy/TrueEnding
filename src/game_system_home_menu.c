@@ -9,7 +9,7 @@ extern void _savegpr_14(void);
 extern void _savegpr_23(void);
 extern void _savegpr_24(void);
 extern void dtor_80013D60(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sys_copyString(void);
 extern void sys_calcBufferOffset(void);
 extern void str_initFromCStr(void);
@@ -114,7 +114,7 @@ extern u32 lbl_8088568C;
 
 /* Function declarations */
 void fn_8035DE10(void);
-void fn_8035DF08(void);
+void *fn_8035DF08(void *p, s32 count);
 void fn_8035DF48(void);
 void fn_8035DFB8(void);
 void fn_8035E244(void);
@@ -206,26 +206,12 @@ lbl_fn_8035DE10_000000D8:
     blr
 }
 
-asm void fn_8035DF08(void)
+void *fn_8035DF08(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8035DF08_00000120
-    cmpwi r4, 0x0
-    ble lbl_fn_8035DF08_00000120
-    bl dtor_80084684
-lbl_fn_8035DF08_00000120:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8035DF48(void)

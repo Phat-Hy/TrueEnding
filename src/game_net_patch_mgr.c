@@ -7,7 +7,7 @@ extern void _restgpr_25(void);
 extern void _restgpr_27(void);
 extern void _savegpr_25(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void mem_alloc(void);
 extern void mem_free(void);
 extern void mem_getAllocSize(void);
@@ -46,12 +46,12 @@ void fn_8053A4E0(void);
 void fn_8053A514(void);
 void fn_8053AC6C(void);
 void fn_8053AC8C(void);
-void fn_8053ACDC(void);
+void *fn_8053ACDC(void *p, s32 count);
 void *fn_8053AD1C(void);
 void fn_8053AD28(void);
 u32 fn_8053AD4C(void);
 void fn_8053AD54(void);
-void fn_8053AEF8(void);
+void *fn_8053AEF8(void *p, s32 count);
 void fn_8053AF38(void);
 void fn_8053AFBC(void);
 void *fn_8053B02C(void *p);
@@ -1219,26 +1219,12 @@ lbl_fn_8053AC8C_00000FC4:
     blr
 }
 
-asm void fn_8053ACDC(void)
+void *fn_8053ACDC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8053ACDC_00001014
-    cmpwi r4, 0x0
-    ble lbl_fn_8053ACDC_00001014
-    bl dtor_80084684
-lbl_fn_8053ACDC_00001014:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void *fn_8053AD1C(void)
@@ -1388,26 +1374,12 @@ lbl_fn_8053AD54_000011F0:
     blr
 }
 
-asm void fn_8053AEF8(void)
+void *fn_8053AEF8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8053AEF8_00001230
-    cmpwi r4, 0x0
-    ble lbl_fn_8053AEF8_00001230
-    bl dtor_80084684
-lbl_fn_8053AEF8_00001230:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8053AF38(void)

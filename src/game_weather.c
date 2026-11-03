@@ -8,7 +8,7 @@ extern void _restgpr_26(void);
 extern void _savegpr_16(void);
 extern void _savegpr_22(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void battle_findTargetSlotById(void);
 extern void fn_80041A28(void);
 extern void fn_80044C30(void);
@@ -107,7 +107,7 @@ extern u32 lbl_80881380;
 
 /* Function declarations */
 void fn_800E70A8(void);
-void fn_800E70AC(void);
+void *fn_800E70AC(void *p, s32 count);
 void fn_800E70EC(void);
 void fn_800E7214(void);
 void fn_800E73EC(void);
@@ -121,26 +121,12 @@ void fn_800E8688(void);
 void fn_800E70A8(void) {
 }
 
-asm void fn_800E70AC(void)
+void *fn_800E70AC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800E70AC_0000002C
-    cmpwi r4, 0x0
-    ble lbl_fn_800E70AC_0000002C
-    bl dtor_80084684
-lbl_fn_800E70AC_0000002C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800E70EC(void)

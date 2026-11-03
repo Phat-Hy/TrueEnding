@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __register_global_object(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void talk_parseDialogue(void);
 extern void talk_parseDialogueTokens(void);
 extern void talk_copyUtf16String(void);
@@ -120,7 +120,7 @@ void fn_803B27DC(void *p);
 void fn_803B27F0(void *p);
 void fn_803B27F8(void);
 void fn_803B2870(void);
-void fn_803B29A8(void);
+void *fn_803B29A8(void *p, s32 count);
 void fn_803B29E8(void);
 void fn_803B2A40(void);
 void fn_803B2A68(void);
@@ -307,26 +307,12 @@ lbl_fn_803B2870_00000210:
     blr
 }
 
-asm void fn_803B29A8(void)
+void *fn_803B29A8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_803B29A8_00000250
-    cmpwi r4, 0x0
-    ble lbl_fn_803B29A8_00000250
-    bl dtor_80084684
-lbl_fn_803B29A8_00000250:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_803B29E8(void)

@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void __files(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void talk_parseQuotedString(void);
 extern void talk_scanQuotedString(void);
 extern void talk_setSpeakerName(void);
@@ -123,7 +123,7 @@ extern u32 lbl_80882D78;
 extern u32 lbl_80882D80;
 
 /* Function declarations */
-void fn_8020685C(void);
+void *fn_8020685C(void *p, s32 count);
 void fn_8020689C(void);
 void sys_findModuleById(void);
 u32 fn_80206B68(void);
@@ -134,7 +134,7 @@ void assert_formatLocation(void);
 void fn_80206D18(void);
 void weaponEffect_loadCSV(void);
 void fn_80207250(void);
-void fn_8020726C(void);
+void *fn_8020726C(void *p, s32 count);
 void fn_802072AC(void);
 void fn_80207310(void);
 void fn_802077F8(void *p);
@@ -152,26 +152,12 @@ void fn_80207F80(void);
 void fn_8020805C(void);
 void fn_80208144(void);
 
-asm void fn_8020685C(void)
+void *fn_8020685C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020685C_00000028
-    cmpwi r4, 0x0
-    ble lbl_fn_8020685C_00000028
-    bl dtor_80084684
-lbl_fn_8020685C_00000028:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_8020689C(void)
@@ -893,26 +879,12 @@ asm void fn_80207250(void)
     blr
 }
 
-asm void fn_8020726C(void)
+void *fn_8020726C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8020726C_00000A38
-    cmpwi r4, 0x0
-    ble lbl_fn_8020726C_00000A38
-    bl dtor_80084684
-lbl_fn_8020726C_00000A38:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_802072AC(void)

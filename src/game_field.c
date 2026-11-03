@@ -2,6 +2,7 @@
 #pragma function_align 4
 
 /* External function declarations */
+extern void dtor_80084684(void *p);
 extern void __register_global_object(void);
 extern void fn_80082970(void);
 extern void dungeon_destroyContext(void);
@@ -33,7 +34,7 @@ extern u32 lbl_8087EF08;
 void fn_80084110(void);
 void mem_alloc(void);
 void mem_free(void);
-void dtor_80084684(void);
+void dtor_80084684(void *p);
 void mem_realloc(void);
 void fn_800848B4(void);
 void field_initGridPoints(void);
@@ -54,7 +55,7 @@ void *fn_80084F7C(void *p);
 void fn_80084F84(void);
 void *fn_80084FA0(void *p);
 void fn_80084FA8(void);
-void fn_80084FD8(void);
+void *fn_80084FD8(void *p, s32 count);
 void fn_80085018(void *p);
 void fn_80085024(void);
 void fn_800850B4(void);
@@ -440,7 +441,7 @@ lbl_mem_free_00000544:
     blr
 }
 
-asm void dtor_80084684(void)
+asm void dtor_80084684(void *p)
 {
     nofralloc
     stwu r1, -0x10(r1)
@@ -1142,26 +1143,12 @@ lbl_fn_80084FA8_00000EB8:
     blr
 }
 
-asm void fn_80084FD8(void)
+void *fn_80084FD8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_80084FD8_00000EF0
-    cmpwi r4, 0x0
-    ble lbl_fn_80084FD8_00000EF0
-    bl dtor_80084684
-lbl_fn_80084FD8_00000EF0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_80085018(void *p)
