@@ -1307,3 +1307,76 @@ offset (`bpSentNot` 0x2, `dirtyState` 0x5fc, 0x254). `0x1c0` is the only observe
 two nearby arrays and a mislabelled name in one of them). Consolidating them into
 `include/revolution/gx/GXData.h` with one union at 0x1c0 is byte-neutral and would let a new unit start
 with a single `#include`; verify with `ninja` + `objdiff` per unit, not by eye.
+
+### 9.21 The repair pass: +60 functions / +908 B, and the last 38 blocks are a relocation wall
+
+Everything in 9.16-9.20 was **byte-neutral** (the asm being replaced already matched). This section is
+the first work in the session that moved the matched numbers **up**, and it is worth doing the same
+sweep at the start of every session because it is mechanical and it pays.
+
+#### Measure first: `report.json` already knows what is unmatched
+
+```python
+# every function below 100 %, with its unit and size
+import json
+r = json.load(open('build/SLSEXJ/report.json'))
+for u in r['units']:
+    for f in u.get('functions', []):
+        if (f.get('fuzzy_match_percent') or 100) < 100:
+            print('%-34s %-30s %6s B  %.3f%%' % (u['name'], f['name'], f['size'], f['fuzzy_match_percent']))
+```
+
+At the start of this session that printed **98 functions**: 38 `asm` blocks (35 012 B) and **60 C bodies
+(908 B) that earlier sessions had converted and left in place below 100 %** (47.5 %-99.5 %). The rule in
+9.18/9.19 - an unconvertible body goes back to asm because it lowers the matched-byte line - had not
+been applied to them (9.18 records `rev.ps1` failing on blocks `git show HEAD:file` plainly contains, and
+the checklist evidently stopped there).
+
+#### The revert that works: pull the original block out of git history
+
+The conversion commit is always a `-S` hit for `asm void <name>(`, so the block to restore is the text
+just before it:
+
+```
+git log --format=%H -S'asm void fn_801E6374(' -- src/game_net_packet.c   # oldest hit = last asm version
+git show <oldest>:src/game_net_packet.c                                  # extract 'asm void ... { ... }'
+```
+
+`build/repairstale.py` (gitignored) does it per function: splice the block over the C definition,
+restore the forward declaration from the same revision, rebuild the unit, and **keep the splice only if
+objdiff reports 100.0 %** - otherwise put the C body back. 60 of 60 restored, 0 rejected, 0 compile
+failures:
+
+```
+before:  99.77 % fuzzy, 99.29 % matched, 7,424,564 B, 17,992 / 18,155 functions
+after:   99.77 % fuzzy, 99.30 % matched, 7,425,472 B, 18,052 / 18,155 functions
+```
+
+48 of the 60 are the 9.18 zero-fill wall
+(`*(u32 *)((u8 *)p + 4) -= *(u32 *)((u8 *)p + 4)` for `lwz r0,4(r3); subf r0,r0,r0; stw`) - now reverted
+for good, do not re-derive. The rest are one-register walls except three that were genuinely fixable:
+`math_fabsf`, `math_absf`, `f32_abs` need the **double** result bound to a named local,
+
+```c
+f32 math_fabsf(f32 val) { f64 t = __fabs(val); return (f32)t; }   /* fabs f0,f1 ; frsp f1,f0 */
+```
+
+while `return __fabs(val);` coalesces to `fabs f1,f1; frsp f1,f1` (12 B, 96.667 %).
+
+#### The last 38 blocks (35 012 B) are a *relocation* wall, not a spelling problem
+
+After the pass the project has exactly 38 functions below 100 %, all `asm`, all in the 99.89-99.99 %
+band - one instruction each. Two mechanisms, neither reachable from the inline assembler:
+
+| example | retail | this tree | why |
+|---|---|---|---|
+| `btm_dev.c fn_806327B8` (452 B, 99.956 %) | `addic. r31, r0, <RELOC>` | `addic. r31, r0, 0x18` | the `@l` of `lbl_80820018` was transcribed as its literal value; writing `addic. r31, r0, lbl_80820018@l` does not assemble - `(33023) illegal object reference in constant expression`. `lis`/`addi` pairs take `@ha`/`@l` fine, this instruction cannot |
+| `trk.c TRKSaveExtended1Block` (452 B, 99.912 %) | `mfspr r30, HID2` (x2) | `mfspr r30, 1011` | name-only difference; SPR 1011 *is* HID2, so the bytes may already be identical |
+
+So the remaining 0.47 % of matched code needs either a **C body whose codegen emits that relocation**
+(the `addic.`+`@l` cases almost certainly come from `if (<array symbol address>)`, which the compiler
+lowers to `lis @ha` + `addic. @l` + `beq`), or an assembler that can express it. Before spending a
+session on them, check whether they matter to `ninja dol_diff` at all: a missing relocation whose
+addend is already the correct value may still link to identical bytes, in which case these 38 are a
+*bookkeeping* gap (objdiff compares relocations, the DOL does not) rather than a real difference.
+
