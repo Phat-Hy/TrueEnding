@@ -2240,9 +2240,41 @@ static void efb_dst_decode_texel(const uint8_t* guest, uint32_t format, uint32_t
  * G/B pairs, per tile). This is what produces the water reflection, the menu blur and
  * the guest's own VI framebuffers - none of which existed while the copy was ignored
  * (handover 5c.11). */
+/* 5c.46 AP-CD §9: the EFB copy path, priced. The IP sampler put 3 644 of 4 000 samples of the
+ * runner's busiest thread inside this function in the cave, so its cost needs to be a number and
+ * not an inference. g_efb_ms/g_efb_n are reset and printed by the runner's TLS_FRAME_SPLIT line. */
+double g_efb_ms = 0.0;
+unsigned long g_efb_n = 0;
+static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32_t y0,
+                                         uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
+                                         uint32_t pitch, uint32_t exec);
 static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0,
                                     uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                     uint32_t pitch, uint32_t exec) {
+    LARGE_INTEGER a, b;
+    static LARGE_INTEGER freq;
+    /* 5c.46 AP-CD §9: THE LAYER'S OWN EFB COPIES ARE REDUNDANT WHEN AURORA RENDERS. The guest
+     * issues ~255 copies per frame in the cave and each one costs a GPU readback (~54-100 us),
+     * measured at 19.6-26.0 ms/frame - the largest single term in the frame. Under aurora every
+     * copy is ALSO replayed by aurora's own GPU-side shadow-copy path (AP-BA: no guest code reads
+     * any of the five destinations as raw memory; AP-BL: a drawn texture bound at a copy
+     * destination resolves through aurora's copyTextures), and the layer's TEV - the only reader of
+     * these destinations in the layer - is skipped too. So the layer's copy is pure waste.
+     * TLS_AURORA_SKIP_COPIES=1 skips it; the gate is the test of whether that is true. */
+    static int s_skip_copies = -1;
+    if (s_skip_copies < 0) s_skip_copies = getenv("TLS_AURORA_SKIP_COPIES") ? 1 : 0;
+    if (s_skip_copies) { ++g_efb_n; return; }
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&a);
+    d3d11_efb_copy_to_guest_impl(dst_guest, x0, y0, x1, y1, format, half_scale, pitch, exec);
+    QueryPerformanceCounter(&b);
+    g_efb_ms += 1000.0 * (double)(b.QuadPart - a.QuadPart) / (double)freq.QuadPart;
+    ++g_efb_n;
+}
+
+static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32_t y0,
+                                         uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
+                                         uint32_t pitch, uint32_t exec) {
     if (!s_d3d11.device || !s_d3d11.context || !s_d3d11.swap_chain) return;
     /* Copy sequence number, read by the guest-side probes (TLS_DUMP_AT_PC prints it).
      * It answers the one question that decides whether the hero's defect is a write/alias

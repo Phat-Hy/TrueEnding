@@ -1805,13 +1805,18 @@ int main(int argc, char** argv) {
              * rest of the CPU window - input, the drain loop, the getters and tls_debug_frame. */
             if (s_fs_on) {
                 const double avg_cpu = s_fs_cpu / 30.0;
+                extern double g_efb_ms;
+                extern unsigned long g_efb_n;
                 printf("[FrameSplit] frame %d: CPU %.2f ms/frame = blocks %.2f + drain %.2f + steps %.2f "
-                       "(alarms %.2f) + input %.2f + other %.2f\n",
+                       "(alarms %.2f) + input %.2f + other %.2f | EFB copies %.2f ms in %lu calls\n",
                        frame, avg_cpu, s_fs_blocks / 30.0, s_fs_drain / 30.0, s_fs_steps / 30.0,
                        s_fs_alarms / 30.0, s_fs_input / 30.0,
-                       avg_cpu - (s_fs_blocks + s_fs_drain + s_fs_steps + s_fs_input) / 30.0);
+                       avg_cpu - (s_fs_blocks + s_fs_drain + s_fs_steps + s_fs_input) / 30.0,
+                       g_efb_ms / 30.0, g_efb_n);
                 fflush(stdout);
                 s_fs_blocks = s_fs_steps = s_fs_alarms = s_fs_drain = s_fs_input = s_fs_cpu = 0.0;
+                g_efb_ms = 0.0;
+                g_efb_n = 0;
             }
         }
 
