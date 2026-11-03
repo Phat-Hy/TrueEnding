@@ -4,15 +4,15 @@
 /* External function declarations */
 extern void _restgpr_26(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void *p, s32 count);
+extern void dtor_80084684(void *p);
 extern void sound_initChannelParams(void);
 extern void mission_updateStub(void);
 extern void fn_8005DFC8(void);
 extern void fn_8006FEBC(void);
 extern void gx_drawScreenQuad(void);
 extern void seq_stepPlaybackTimer(void);
-extern void seq_setViewportAndScissor(void);
-extern void fn_80076174(void);
+extern void seq_setViewportAndScissor(void *gx, u32 x, u32 y, u16 w, u16 h);
+extern void fn_80076174(void *mgr, u32 flag);
 extern void fn_800A9788(void);
 extern void fn_800A9794(void);
 extern void fn_800B33A8(void *p);
@@ -20,7 +20,7 @@ extern void fn_800B3454(void);
 extern void gx_captureEfbToTexture(void *obj, u32 clear);
 extern void gx_captureEfbToTextureFmt(void);
 struct atn_LH_Texture; struct atn_LH_Texture* atn_LH_Texture_constructor(struct atn_LH_Texture* this);
-extern void atn_LH_Texture_destructAndFree(void);
+extern void atn_LH_Texture_destructAndFree(void *tex, s32 x);
 extern void fn_800D5B58(void);
 extern void __GXFlushPixelEngine(void);
 extern void GXSetTexCopySrc(void);
@@ -28,8 +28,8 @@ extern void GXSetTexCopyDst(void);
 extern void fn_80615190(void);
 extern void GXCopyTex(void);
 extern void GXClampLightAngle(void);
-extern void fn_806163C0(void);
-extern void fn_806163E0(void);
+extern u32 fn_806163C0(void *tex);
+extern u32 fn_806163E0(void *tex);
 extern void GXSetZMode(void);
 extern void fn_8068A6D8(void);
 extern void fn_8068A918(void);
@@ -87,11 +87,11 @@ void fn_800B678C(void);
 void fn_800B67F8(void);
 void fn_800B6860(void);
 void fn_800B6878(void);
-void fn_800B687C(void);
+void *fn_800B687C(void *p, s32 count);
 void fn_800B68BC(void);
-void fn_800B6994(void);
+void fn_800B6994(void *p);
 void fn_800B6A00(void);
-void fn_800B6B90(void);
+void *fn_800B6B90(void *p, s32 count);
 void fn_800B6BEC(void);
 void fn_800B6C70(void);
 
@@ -465,7 +465,7 @@ void fn_800B66E0(void *p)
 void *fn_800B671C(void *p, s32 count)
 {
     if (p != 0 && count > 0) {
-        dtor_80084684(p, count);
+        dtor_80084684(p);
     }
     return p;
 }
@@ -563,29 +563,12 @@ asm void fn_800B6860(void)
     b fn_80076174
 }
 
-void fn_800B6878(void) {
-}
-
-asm void fn_800B687C(void)
+void *fn_800B687C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B687C_0000068C
-    cmpwi r4, 0x0
-    ble lbl_fn_800B687C_0000068C
-    bl dtor_80084684
-lbl_fn_800B687C_0000068C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800B68BC(void)
@@ -647,36 +630,15 @@ asm void fn_800B68BC(void)
     blr
 }
 
-asm void fn_800B6994(void)
+void fn_800B6994(void *p)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    stw r29, 0x14(r1)
-    mr r29, r3
-    lwz r31, lbl_8087EEE0
-    bl fn_800B33A8
-    addi r3, r29, 0x5c
-    bl fn_806163E0
-    clrlwi r30, r3, 16
-    addi r3, r29, 0x5c
-    bl fn_806163C0
-    clrlwi r6, r3, 16
-    mr r3, r31
-    mr r7, r30
-    li r4, 0x0
-    li r5, 0x0
-    bl seq_setViewportAndScissor
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    lwz r29, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u8 *b = (u8 *)p;
+    u32 gx = lbl_8087EEE0;
+    u16 h;
+
+    fn_800B33A8(p);
+    h = (u16)fn_806163E0(b + 0x5c);
+    seq_setViewportAndScissor((void *)gx, 0, 0, (u16)fn_806163C0(b + 0x5c), h);
 }
 
 asm void fn_800B6A00(void)
@@ -785,33 +747,15 @@ lbl_fn_800B6A00_00000958:
     blr
 }
 
-asm void fn_800B6B90(void)
+void *fn_800B6B90(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_800B6B90_000009B8
-    li r4, -0x1
-    addi r3, r3, 0x5c
-    bl atn_LH_Texture_destructAndFree
-    cmpwi r31, 0x0
-    ble lbl_fn_800B6B90_000009B8
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_800B6B90_000009B8:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        atn_LH_Texture_destructAndFree((u8 *)p + 0x5c, 0xffffffff);
+        if (count > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 asm void fn_800B6BEC(void)
