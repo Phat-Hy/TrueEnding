@@ -273,7 +273,17 @@ def build_runner(jobs: int = 12):
                 print(f"Compiling {src.name} -> {obj.name}...")
             # Support objects stay at -O2: they are small, compiled once, and the -O1/-O2
             # experiment below is about the 459 lifted chunks only (see the note there).
-            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O2"]
+            extra = []
+            if "port" in src.parts and "native" in src.parts:
+                # 5c.46 AP-CK follow-up: a native body must round like the POWERPC it replaces,
+                # i.e. each fadds/fmuls/fsubs rounds to f32 on its own. GCC's default at -O2 is
+                # -ffp-contract=fast, which FUSES a*b+c into one operation - measured on
+                # math_evaluateCurve1D (0x801F0544): the f32 result differed by exactly 1 ulp
+                # (native 3F34BC6B vs oracle 3F34BC6A) on every call. Bodies that need the
+                # guest's fused fmadds say so with fmaf(), so contraction can stay off for all
+                # of port/native/.
+                extra = ["-ffp-contract=off"]
+            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O2"] + extra
             res = subprocess.run(cmd)
             if res.returncode != 0:
                 print(f"Failed to compile {src}")

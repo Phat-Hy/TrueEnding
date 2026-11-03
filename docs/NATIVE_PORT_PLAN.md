@@ -233,7 +233,7 @@ frame-time payoff arrives in aggregate, when the budget stops binding.
 | executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
 | dispatches covered by C functions | same | to be established |
 | gate references identical | `tools/invariant.ps1` | PASS (with `TLS_NATIVE_CHARGE=1` too) |
-| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **2**: `0x800A05AC` (pure leaf: 177 448 calls / 3 387 720 dispatches charged over 3 520 frames) and `0x8008CD1C` `atn_Matrix_copy` (**the first STORE-writing function**: 1 629 081 calls, 39 097 944 stores journaled and rolled back, 156 391 776 bytes compared, 0 differing — 5c.46 AP-CK) |
+| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **33** (5c.46 AP-CL: a 3-agent pilot added 31 leaf functions in ~50 minutes, median 1.5 min/function; batch gate PASS with `[NativeMem] 415 450 568 bytes compared, 0 differing` and `[NativeCharge] 37 545 405 blocks over 3 929 677 calls`) |
 | native build reaches frame N | `port/` target | not started |
 | PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
 

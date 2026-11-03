@@ -98,7 +98,7 @@ def render(rows):
     decls.append(' * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */')
     decls.append('extern int  tls_native_probe(CPUState* ctx, u32 pc);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
-    decls.append('extern void tls_native_charge(u32 blocks);')
+    decls.append('extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */')
     decls.append('extern u32 g_native_charged_chained_calls;')
     decls.append('/* The downcount an oracle run starts from, and the threshold the recompiled chunks use')
     decls.append(' * to decide whether a block may continue past a return. See host_runner.c:')
@@ -120,9 +120,20 @@ def render(rows):
              ' * AP-CJ shape (body first, oracle second) was harmless only because the pilot never',
              ' * wrote memory. */']
     for r in rows:
+        # 5c.46 AP-CK follow-up: the PowerPC ABI puts integer arguments in r3..r10 and floating-point
+        # arguments in f1..f13 INDEPENDENTLY, so a mixed signature (u32,f32,u32) takes r3, f1, r4 -
+        # not three consecutive register numbers. Three pilot functions were blocked on this before
+        # the generator counted the two files separately; keep them separate.
         call = ['ctx']
-        for i, a in enumerate(r['args']):
-            call.append('ctx->fpr[%d]' % (1 + i) if a in FLOAT_TYPES else 'ctx->gpr[%d]' % (3 + i))
+        n_int = 0
+        n_f32 = 0
+        for a in r['args']:
+            if a in FLOAT_TYPES:
+                call.append('ctx->fpr[%d]' % (1 + n_f32))
+                n_f32 += 1
+            else:
+                call.append('ctx->gpr[%d]' % (3 + n_int))
+                n_int += 1
         cases.append('        case 0x%08X: {   /* %s -> native C */' % (r['pc'], r['fn']))
         cases.append('            tls_native_probe(ctx, 0x%08Xu);' % r['pc'])
         if r['ret'] == 'void':

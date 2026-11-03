@@ -4,6 +4,37 @@
 
 extern s32 tls_native_fn_800A05AC(CPUState* cpu, u32, u32, u32);
 extern void tls_native_fn_8008CD1C(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_8005B5F8(CPUState* cpu, u32);
+extern void tls_native_fn_80069060(CPUState* cpu, u32, u32, u32, u32, u32, u32);
+extern u32 tls_native_fn_80083614(CPUState* cpu, u32, u32);
+extern void tls_native_fn_80072914(CPUState* cpu, u32, u32);
+extern void tls_native_fn_80083E10(CPUState* cpu, u32, u32);
+extern void tls_native_fn_80091C10(CPUState* cpu, u32, u32, u32, u32);
+extern void tls_native_fn_80099F74(CPUState* cpu, u32, u32, u32, u32);
+extern u32 tls_native_fn_8009F448(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_800B3F40(CPUState* cpu, u32, u32);
+extern void tls_native_fn_8046F5CC(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_8004A600(CPUState* cpu, u32, u32, u32, u32, u32);
+extern u32 tls_native_fn_80056EB0(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_8005B8F8(CPUState* cpu, u32);
+extern u32 tls_native_fn_8006D680(CPUState* cpu, u32, u32, u32, u32, f32);
+extern u32 tls_native_fn_80071088(CPUState* cpu, u32, u32);
+extern void tls_native_fn_80076A28(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_80080528(CPUState* cpu, u32, u32);
+extern void tls_native_fn_80094E2C(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_800A1934(CPUState* cpu, u32, u32, u32, u32, u32);
+extern void tls_native_fn_800B3978(CPUState* cpu, u32, u32, u32, u32);
+extern u32 tls_native_fn_800C258C(CPUState* cpu, u32, u32);
+extern s32 tls_native_fn_800DC1DC(CPUState* cpu, u32);
+extern void tls_native_fn_800E0D70(CPUState* cpu, u32);
+extern void tls_native_fn_801F04FC(CPUState* cpu, u32, u32, f32);
+extern u32 tls_native_fn_8020F71C(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_80232B98(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_80233158(CPUState* cpu, u32, u32, u32, u32);
+extern f32 tls_native_fn_8023329C(CPUState* cpu, u32, u32, u32, u32, f32, f32);
+extern u32 tls_native_fn_80237B20(CPUState* cpu, u32, u32, u32);
+extern void tls_native_fn_804707D4(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_8046F834(CPUState* cpu, u32, u32, u32);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -17,7 +48,7 @@ extern int tls_oracle_call_original(CPUState* ctx, u32 address);
  * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */
 extern int  tls_native_probe(CPUState* ctx, u32 pc);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
-extern void tls_native_charge(u32 blocks);
+extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */
 extern u32 g_native_charged_chained_calls;
 /* The downcount an oracle run starts from, and the threshold the recompiled chunks use
  * to decide whether a block may continue past a return. See host_runner.c:

@@ -13,8 +13,10 @@
 #   c_function  a symbol defined in port/native/*.c with signature
 #               (CPUState* cpu, <args...>) returning <return>
 #   return      s32 | u32 | void | f32   (s32/u32 -> r3, f32 -> fpr1)
-#   args        comma-separated u32|s32|f32, or `none`. Argument i comes from gpr[3+i]
-#               (integer) or fpr[1+i] (float), as in the PowerPC ABI.
+#   args        comma-separated u32|s32|f32, or `none`. The PowerPC ABI files the two classes
+#               INDEPENDENTLY: the k-th integer argument comes from gpr[3+k], the m-th float
+#               argument from fpr[1+m], so `u32,f32,u32` takes r3, f1, r4. Mixed signatures are
+#               expressible and were needed by the queue (3 of the first 13 pilot functions).
 #
 # Rules:
 #   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
@@ -81,11 +83,19 @@
 # decrementer usage and that is charged back too, because `downcount` is what decides how many
 # dispatches a frame's loops cost. `[NativeCharge] <blocks> over <calls>` is the summary line.
 #
-# THE ORACLE'S OWN RUN IS CLAMPED: it starts from `tls_oracle_downcount()`, far below the threshold,
-# so the chunk cannot chain a `blr` into the caller. Without the clamp an oracle block started at a
-# function entry could run the caller and report ITS r3 - which is what made three calls in a 3 520-frame
-# run "disagree" with the native body (all three agreed once re-run clamped; two of them were values
-# the original can never return). That was the whole of 5c.46 AP-CI §2's "advisory only" status.
+# THE ORACLE'S RUN USES THE REAL DECREMENTER AND A SENTINEL RETURN ADDRESS (5c.46 AP-CL). The
+# recompiled chunk continues at a return target INSIDE it while the decrementer is not exhausted, so
+# a run started at a function entry used to chain into the caller and report that code's r3 (the
+# fidelity bug of AP-CJ). AP-CJ clamped the decrementer; AP-CL replaced the clamp with `s.lr =
+# 0x8FFFFFFC`, an address outside every chunk (chunks span 0x800081C0..0x807301C0), so the function's
+# `blr` ends the run at a target the chunk cannot chain into and the run keeps the REAL cycle budget.
+# Why it matters twice: the clamp made the oracle's BLOCK COUNT the worst case (one suspension per
+# back edge), which is right only when the dispatch happened with an exhausted decrementer - a batch
+# with ~110 000 slice-fresh dispatches accumulated enough over-charge to move the gate's reference
+# frames while the handover stayed 1680 (measured: logs_ap/gate_pilot33.log.a1, zero mismatches and
+# frames 2800/3500 still different). With the sentinel, `guard` IS the number of further dispatches
+# the original dispatch would have used, the charge is exact, and the batch passes
+# (logs_ap/gate_pilot33d.log.a1). Do not reintroduce the clamp.
 #
 # pc          c_function        return  args
 0x800A05AC      tls_native_fn_800A05AC  s32  u32,u32,u32      # ACCEPTED 2026-11-03 (5c.46 AP-CJ):
@@ -102,3 +112,37 @@
 #   [NativeCheck] lines, and `[NativeMem] … 0 differing byte(s)` over the bytes the two bodies wrote.
 #   Evidence: logs_ap/gate_native_stores.log.a1. See port/native/fn_8008CD1C.c for what the paired-
 #   single round trip does (denormal flush) and what it deliberately does not model (NaN payloads).
+# PILOT BATCH 1 (2026-11-03, docs/TRACK_A_PILOT.md) - decompiled by three pilot agents from the
+# assembly, absorbed by tools/port_pilot.py. Pending the batch gate run; the [NativeMem] line and
+# the gate's references decide, not the review.
+0x8005B5F8      tls_native_fn_8005B5F8  u32  u32         # talk_scanQuotedString, 240 B, rank 39
+0x80069060      tls_native_fn_80069060  void  u32,u32,u32,u32,u32,u32  # cmpr_encodeBlock, 552 B, rank 74
+0x80083614      tls_native_fn_80083614  u32  u32,u32      # atn_SmallAllocator_allocate, 332 B, rank 1
+0x80072914      tls_native_fn_80072914  void  u32,u32      # fn_80072914, 712 B, game_sequence.c, rank 198
+0x80083E10      tls_native_fn_80083E10  void  u32,u32      # fn_80083E10, 160 B, game_town.c, rank 148
+0x80091C10      tls_native_fn_80091C10  void  u32,u32,u32,u32  # fn_80091C10, 236 B, game_compass.c, rank 114
+0x80099F74      tls_native_fn_80099F74  void  u32,u32,u32,u32  # fn_80099F74, 164 B, game_focus.c, rank 81
+0x8009F448      tls_native_fn_8009F448  u32  u32,u32      # hud_copyBoneMatrices, 100 B, game_hud.c, rank 65
+0x800B3F40      tls_native_fn_800B3F40  u32  u32,u32      # fn_800B3F40, 276 B, game_draw_2d.c, rank 181
+0x8046F5CC      tls_native_fn_8046F5CC  void  u32,u32      # fn_8046F5CC, 616 B, game_boss_cocoon_laser_aim.c, rank 206
+0x8004A600	tls_native_fn_8004A600	u32	u32,u32,u32,u32,u32	# fn_8004A600, absorbed from fn_8004A600.c
+0x80056EB0	tls_native_fn_80056EB0	u32	u32,u32	# fn_80056EB0, absorbed from fn_80056EB0.c
+0x8005B8F8	tls_native_fn_8005B8F8	u32	u32	# talk_parseDialogueTokens, absorbed from fn_8005B8F8.c
+0x8006D680	tls_native_fn_8006D680	u32	u32,u32,u32,u32,f32	# fn_8006D680, absorbed from fn_8006D680.c
+0x80071088	tls_native_fn_80071088	u32	u32,u32	# fn_80071088, absorbed from fn_80071088.c
+0x80076A28	tls_native_fn_80076A28	void	u32,u32	# fn_80076A28, absorbed from fn_80076A28.c
+0x80080528	tls_native_fn_80080528	u32	u32,u32	# fn_80080528, absorbed from fn_80080528.c
+0x80094E2C	tls_native_fn_80094E2C	void	u32,u32	# fn_80094E2C, absorbed from fn_80094E2C.c
+0x800A1934	tls_native_fn_800A1934	u32	u32,u32,u32,u32,u32	# fn_800A1934, absorbed from fn_800A1934.c
+0x800B3978	tls_native_fn_800B3978	void	u32,u32,u32,u32	# fn_800B3978, absorbed from fn_800B3978.c
+0x800C258C	tls_native_fn_800C258C	u32	u32,u32	# fn_800C258C, absorbed from fn_800C258C.c
+0x800DC1DC	tls_native_fn_800DC1DC	s32	u32	# wcs_parseInt, absorbed from fn_800DC1DC.c
+0x800E0D70	tls_native_fn_800E0D70	void	u32	# fn_800E0D70, absorbed from fn_800E0D70.c
+0x801F04FC	tls_native_fn_801F04FC	void	u32,u32,f32	# curve_setKeyframeValue, absorbed from fn_801F04FC.c
+0x8020F71C	tls_native_fn_8020F71C	u32	u32,u32	# fn_8020F71C, absorbed from fn_8020F71C.c
+0x80232B98	tls_native_fn_80232B98	u32	u32,u32,u32	# fn_80232B98, absorbed from fn_80232B98.c
+0x80233158	tls_native_fn_80233158	u32	u32,u32,u32,u32	# fn_80233158, absorbed from fn_80233158.c
+0x8023329C	tls_native_fn_8023329C	f32	u32,u32,u32,u32,f32,f32	# effect_evalKeyframeCurve, absorbed from fn_8023329C.c
+0x80237B20	tls_native_fn_80237B20	u32	u32,u32,u32	# fn_80237B20, absorbed from fn_80237B20.c
+0x804707D4	tls_native_fn_804707D4	void	u32,u32,u32	# fn_804707D4, absorbed from fn_804707D4.c
+0x8046F834	tls_native_fn_8046F834	u32	u32,u32,u32	# fn_8046F834, absorbed from fn_8046F834.c

@@ -59,18 +59,23 @@ int tls_oracle_call_original(CPUState* ctx, u32 address) {
  * Only sound for side-effect-free functions, like the oracle itself (`CPUState s = *ctx` shares the
  * guest RAM, so a store would happen twice).
  * ============================================================================================ */
-u32 g_native_charged_blocks = 0;      /* pending charge for the block loop, consumed there */
+s32 g_native_charged_blocks = 0;      /* pending charge for the block loop. SIGNED: a dispatch that
+                                       * starts a slice must be able to give one block BACK (AP-CL) */
 u32 g_native_charged_chained_calls = 0; /* dispatches the original would have chained past */
-static u32 s_native_charge_total = 0; /* evidence for the run summary */
+static s64 s_native_charge_total = 0; /* evidence for the run summary (signed) */
 static u32 s_native_charge_calls = 0;
+static u32 s_native_charge_credit = 0;/* calls charged -1 because the dispatch started a slice */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
-void tls_native_charge(u32 blocks) {
+void tls_native_charge(int blocks) {
     s_native_charge_calls++;
-    if (!blocks) return;
+    if (blocks == 0) return;
     g_native_charged_blocks += blocks;
     s_native_charge_total += blocks;
-    s_native_charge_hist[blocks < 8u ? blocks - 1u : 7u]++;
+    if (blocks > 0)
+        s_native_charge_hist[blocks < 8 ? blocks - 1 : 7]++;
+    else
+        s_native_charge_credit++;
 }
 
 /* 5c.46 AP-CJ item 2: WHY THE DIFFERENTIAL ORACLE WAS ADVISORY ONLY, AND THE FIX.
@@ -142,6 +147,11 @@ s64 tls_oracle_downcount(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET - (1
  * ============================================================================================ */
 #define TLS_JOURNAL_CAP 32768
 
+/* 5c.46 AP-CL: an address OUTSIDE every recompiled chunk (chunks span 0x800081C0..0x807301C0).
+ * The oracle runs the original with s.lr = this, so its lr ends the run at a target the chunk
+ * cannot chain into (return_dispatch_<chunk> has no case for it) - see tls_native_probe. */
+#define TLS_ORACLE_LR 0x8FFFFFFCu
+
 /* Defined by the runner further down (and by tls_debug.c's own extern); the trace line needs it
  * before that definition because this block is above the platform section. */
 extern int g_runner_current_frame;
@@ -181,6 +191,8 @@ typedef struct {
     u32 exception;
     s64 dc_entry;
     int chained;
+    u32 sp_entry;      /* guest r1 at the call's entry                                  */
+    u32 sp_lo;         /* lowest r1 the original's blocks were seen at = its frame base */
 } TlsProbeState;
 
 /* Single-threaded guest: the chassis dispatches the guest CPU from one thread, and a migrated
@@ -195,6 +207,7 @@ static u32 s_native_mem_calls;       /* calls whose stores were compared */
 static u32 s_native_mem_stores;      /* stores journaled on both sides */
 static u32 s_native_mem_bytes;       /* bytes compared */
 static u32 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
+static u32 s_native_mem_stack;       /* bytes skipped because they are the callee's own frame */
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
 
 static u8* tls_journal_base(CPUState* cpu, u8 region) {
@@ -252,6 +265,26 @@ static int tls_native_compare_byte(u32 pc, u8 region, u32 off, u32 ea) {
     const TlsJournalEntry* o = tls_journal_first(s_j_orig, s_j_orig_n, region, off);
     const TlsJournalEntry* n = tls_journal_first(s_j_native, s_j_native_n, region, off);
     if (o == NULL && n == NULL) return 0;
+    /* The callee's OWN stack frame is dead memory: the original builds a frame in [sp_lo, sp_entry)
+     * (r1 sampled between the oracle's blocks), the native body keeps its locals on the HOST stack,
+     * and no caller can observe those bytes after the return. Comparing them would report every
+     * framed function as a mismatch, so they are excluded - and counted, so the summary says how
+     * much of the comparison was skipped. Everything outside that range, including globals BELOW
+     * the stack, is still compared. */
+    if (s_probe.sp_entry != 0u && ea < s_probe.sp_entry) {
+        /* Lower bound: min(sp_entry - WINDOW, sp_lo). The r1 sampling between blocks sees the frame
+         * base of a function that spans several blocks, but a leaf that runs in ONE block restores r1
+         * before the sample is taken - so the window is the fallback, and it is what catches
+         * math_evaluateCurve1D storing a pointer into its own frame. Checked against
+         * config/symbols.txt: there is no data symbol in [0x80894000, 0x80899000), i.e. nothing the
+         * game keeps 8 KiB below a stack pointer. */
+        u32 lo = (s_probe.sp_entry > 8192u) ? s_probe.sp_entry - 8192u : 0u;
+        if (s_probe.sp_lo < lo) lo = s_probe.sp_lo;
+        if (ea >= lo) {
+            s_native_mem_stack++;
+            return 0;
+        }
+    }
     const u8 entry = (o != NULL) ? o->before[off - o->off] : n->before[off - n->off];
     const u8 of = (o != NULL) ? o->after[off - o->off] : entry;
     const u8 nf = (n != NULL) ? n->after[off - n->off] : entry;
@@ -312,11 +345,29 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
 
     CPUState s = *ctx;
     u32 guard = 0;
-    /* The oracle must not share the chassis's cycle budget: with a fresh downcount the recompiled
-     * chunk CONTINUES at a return target inside itself, so a run does not stop at this function's
-     * `blr` - it chains into the caller and reports that code's r3 (5c.46 AP-CJ item 2). */
-    s_probe.chained = ctx->downcount > tls_oracle_chain_threshold();
-    s.downcount = tls_oracle_downcount();
+    /* 5c.46 AP-CL: run the original in the REAL cycle regime, and stop at its `blr` with a SENTINEL
+     * return address instead of clamping the decrementer.
+     *
+     * AP-CJ clamped the downcount because `return_dispatch_<chunk>` continues at the return target
+     * inside the chunk while the decrementer is not exhausted - so a run started at a function entry
+     * chained into the caller and reported that code's r3. The clamp fixed the fidelity bug but made
+     * the oracle's BLOCK COUNT the worst case (one suspension per back edge), which is only the real
+     * count when the dispatch happened with an exhausted decrementer. For a batch that is not a
+     * rounding detail: 110 234 slice-fresh dispatches over 3 520 frames accumulated enough over-charge
+     * to move the gate's reference frames while the handover stayed 1680.
+     *
+     * The sentinel is both faithful and exact: `s.lr` names an address outside every chunk, so the
+     * function's `blr` sets pc = sentinel and `return_dispatch_` - whose switch has no case for it -
+     * returns to us. The run therefore executes exactly what the original dispatch would have, in the
+     * same cycle budget, and `guard` is exactly the number of further dispatches it would have used.
+     * The frame save of `mflr` stores the sentinel instead of the caller's real lr, which is dead
+     * memory by definition (the store comparison excludes [sp_lo, sp_entry) and the rollback restores
+     * it anyway); a function that USES lr for anything but its own return is a call, which this
+     * vehicle refuses. */
+    s_probe.sp_entry = ctx->gpr[1];
+    s_probe.sp_lo = ctx->gpr[1];
+    s.lr = TLS_ORACLE_LR;
+    s.downcount = ctx->downcount;
     const s64 dc_start = s.downcount;
     s_probe.dc_entry = dc_start;
 
@@ -339,8 +390,13 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
         return 0;
     }
     s_probe.pc_after_first = s.pc;
-    while (s.pc != ctx->lr && ++guard < 200000u && !s.exception)
+    while (s.pc != TLS_ORACLE_LR && ++guard < 200000u && !s.exception) {
         if (!tls_oracle_call_original(&s, s.pc)) break;
+        /* Sample the stack pointer between blocks: the lowest value reached is the frame base, and
+         * the bytes in [sp_lo, sp_entry) are the callee's own frame - dead after the return, so the
+         * store comparison skips them (see tls_native_compare_byte). */
+        if (s.gpr[1] < s_probe.sp_lo) s_probe.sp_lo = s.gpr[1];
+    }
     s_j_armed = 0;
 
     /* Capture the original's final bytes at every range it stored to, then undo exactly those
@@ -386,11 +442,21 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
     }
 
     if (s_native_mode & 2) {
-        /* Charging, exactly, in the regime a chassis dispatch from a call site happens in: the
-         * original consumed `guard` further dispatches (this one is already counted by the block
-         * loop) and its decrementer cycles, which decide how many dispatches a frame's loops
-         * cost because a back edge suspends only while the decrementer is exhausted. */
-        tls_native_charge(guard);
+        /* Charging, exactly: `guard` is the number of further dispatches the original's dispatch
+         * would have used (the first one is already counted by the block loop), and the cycles are
+         * the original's own decrementer usage, which decide how many dispatches a frame's loops
+         * cost because a back edge suspends only while the decrementer is exhausted.
+         *
+         * NO ONE-BLOCK CORRECTION IS NEEDED - the sentinel oracle already accounts for chaining.
+         * A migrated function is reached when its caller's chunk RETURNS to the chassis at a
+         * cross-chunk `bl` (an intra-chunk `bl` is compiled as a direct goto and never dispatches
+         * the callee at all), so the callee's `blr` targets a pc in ANOTHER chunk:
+         * `return_dispatch_<callee_chunk>` has no case for it and returns to the chassis even with a
+         * fresh decrementer. The original therefore never chains past the callee's return, and
+         * `guard` - the suspensions inside the function - is the exact difference. (AP-CL measured
+         * the alternative: a -1 credit over-credits every cross-chunk call.) */
+        s_probe.chained = s.downcount > tls_oracle_chain_threshold();
+        tls_native_charge((int)guard);
         ctx->downcount -= (dc_start - s.downcount);
         if (s_probe.chained) g_native_charged_chained_calls++;
     }
@@ -432,24 +498,25 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
 
     if (s_native_mode & 1) {
         int equal = 1;
+        u32 shown_mine = value;          /* what the mismatch line reports: the COMPARED values */
+        u32 shown_theirs = (u32)s_probe.oracle_r3;
         if (ret_kind == 1) {
             /* The row's result is an f32 in fpr1. The oracle holds the extended f64 form, so the
              * comparison is on the f32 value (and NaNs compare equal, as a bit-compare would not). */
-            u32 mine, theirs;
             f64 oracle_fpr;
             f32 a = (f32)ctx->fpr[1];
             memcpy(&oracle_fpr, &s_probe.oracle_fpr1, sizeof(oracle_fpr));
             f32 b = (f32)oracle_fpr;
-            memcpy(&mine, &a, sizeof(mine));
-            memcpy(&theirs, &b, sizeof(theirs));
-            equal = (mine == theirs) || (isnan(a) && isnan(b));
+            memcpy(&shown_mine, &a, sizeof(shown_mine));
+            memcpy(&shown_theirs, &b, sizeof(shown_theirs));
+            equal = (shown_mine == shown_theirs) || (isnan(a) && isnan(b));
         } else if (ret_kind == 0) {
             equal = (u32)s_probe.oracle_r3 == value;
         }
         if (!equal && s_native_reports < 8) {
             s_native_reports++;
-            printf("[NativeCheck] %08X MISMATCH native=%08X oracle=%08X g3=%08X g4=%08X g5=%08X "
-                   "g6=%08X lr=%08X\n", pc, value, (u32)s_probe.oracle_r3,
+            printf("[NativeCheck] %08X MISMATCH %s native=%08X oracle=%08X g3=%08X g4=%08X g5=%08X "
+                   "g6=%08X lr=%08X\n", pc, ret_kind == 1 ? "fpr1" : "r3", shown_mine, shown_theirs,
                    s_probe.g3, s_probe.g4, s_probe.g5, s_probe.g6, ctx->lr);
             /* TLS_NATIVE_DIAG=1: WHY the two disagreed. Every oracle run is clamped now, so the
              * fields below are the ones that can still differ: how far the original ran, where
@@ -481,9 +548,10 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
 void tls_native_mem_summary(void) {
     if (!s_native_mem_calls && !getenv("TLS_NATIVE_CHECK")) return;
     printf("[NativeMem] %u call(s) stored, %u store(s) journaled (original + native), %u byte(s) "
-           "compared, %u differing byte(s), %u call(s) whose original wrote non-RAM memory\n",
+           "compared, %u differing byte(s), %u byte(s) in the callee's own stack frame (skipped), "
+           "%u call(s) whose original wrote non-RAM memory\n",
            s_native_mem_calls, s_native_mem_stores, s_native_mem_bytes, s_native_mem_bad,
-           s_native_nonram);
+           s_native_mem_stack, s_native_nonram);
     fflush(stdout);
 }
 
@@ -1243,8 +1311,14 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
          * is zero, one perfectly predicted branch. It is deliberately INSIDE the loop rather than
          * added to the return value, so every caller - the 300 000-block head slice, the drain, the
          * DVD/IPC callback steps and the alarm steps - sees the same accounting. */
-        if (g_native_charged_blocks) {
-            blocks += g_native_charged_blocks;
+        if (g_native_charged_blocks > 0) {
+            blocks += (u32)g_native_charged_blocks;
+            g_native_charged_blocks = 0;
+        } else if (g_native_charged_blocks < 0) {
+            /* AP-CL: one block back for a dispatch that started a slice (its continuation is
+             * dispatched separately, where the original ran it inside its own block). */
+            const u32 give_back = (u32)(-g_native_charged_blocks);
+            blocks = blocks > give_back ? blocks - give_back : 0u;
             g_native_charged_blocks = 0;
         }
         /* 5c.46 AP-BR §13 experiment 2 (performance session). Both hooks are inert unless
@@ -2572,15 +2646,15 @@ int main(int argc, char** argv) {
      * its return into the caller inside ONE block) is counted separately because a native case
      * cannot chain. */
     if (s_native_charge_calls || getenv("TLS_NATIVE_CHARGE")) {
-        printf("[NativeCharge] %u block(s) over %u native call(s) (%.3f blocks/call); "
+        printf("[NativeCharge] %lld block(s) over %u native call(s) (%.3f blocks/call); "
                "histogram b1=%u b2=%u b3=%u b4=%u b5=%u b6=%u b7=%u b8+=%u; "
-               "%u call(s) in the slice-fresh regime (approximate, see tls_oracle_downcount)\n",
-               s_native_charge_total, s_native_charge_calls,
+               "%u call(s) in the slice-fresh regime (%u of them charged -1 block, see AP-CL)\n",
+               (long long)s_native_charge_total, s_native_charge_calls,
                s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
                s_native_charge_hist[0], s_native_charge_hist[1], s_native_charge_hist[2],
                s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
                s_native_charge_hist[6], s_native_charge_hist[7],
-               g_native_charged_chained_calls);
+               g_native_charged_chained_calls, s_native_charge_credit);
         fflush(stdout);
     }
     /* 5c.46 AP-CK: the store half of the acceptance evidence. */
