@@ -6,9 +6,9 @@ extern void _restgpr_14(void);
 extern void _restgpr_19(void);
 extern void _savegpr_14(void);
 extern void _savegpr_19(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_8004CB70(void);
-extern void fn_8004CBB0(void);
+extern void fn_8004CBB0(void *a, void *b);
 extern void fn_800502A8(void);
 extern void fn_80051A88(void);
 extern void player_stepMovement(void);
@@ -97,9 +97,9 @@ void fn_80058EE4(void);
 void atn_ColliTree_testBox(void);
 void fn_80059240(void);
 void fn_80059264(void);
-void atn_ColliSphere_destructor(void);
-void atn_ColliCapsule_destructor(void);
-void atn_ColliBox_destructor(void);
+void *atn_ColliSphere_destructor(void *p, s32 flag);
+void *atn_ColliCapsule_destructor(void *p, s32 flag);
+void *atn_ColliBox_destructor(void *p, s32 flag);
 void atn_ColliObject_destructor(void);
 void atn_ColliTree_destructor(void);
 void fn_80059660(void);
@@ -1970,112 +1970,52 @@ lbl_fn_80059264_00001978:
     blr
 }
 
-asm void atn_ColliSphere_destructor(void)
+void *atn_ColliSphere_destructor(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_atn_ColliSphere_destructor_000019E8
-    beq lbl_atn_ColliSphere_destructor_000019D8
-    lis r4, lbl_807776A0@ha
-    addi r4, r4, lbl_807776A0@l
-    stw r4, 0x0(r3)
-    lwz r3, lbl_8087EE98
-    cmpwi r3, 0x0
-    beq lbl_atn_ColliSphere_destructor_000019D8
-    mr r4, r30
-    bl fn_8004CBB0
-lbl_atn_ColliSphere_destructor_000019D8:
-    cmpwi r31, 0x0
-    ble lbl_atn_ColliSphere_destructor_000019E8
-    mr r3, r30
-    bl dtor_80084684
-lbl_atn_ColliSphere_destructor_000019E8:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        if (p != 0) {
+            *(u32 *)p = (u32)lbl_807776A0;
+            if (lbl_8087EE98 != 0) {
+                fn_8004CBB0((void *)lbl_8087EE98, p);
+            }
+        }
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
-asm void atn_ColliCapsule_destructor(void)
+void *atn_ColliCapsule_destructor(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_atn_ColliCapsule_destructor_00001A5C
-    beq lbl_atn_ColliCapsule_destructor_00001A4C
-    lis r4, lbl_807776A0@ha
-    addi r4, r4, lbl_807776A0@l
-    stw r4, 0x0(r3)
-    lwz r3, lbl_8087EE98
-    cmpwi r3, 0x0
-    beq lbl_atn_ColliCapsule_destructor_00001A4C
-    mr r4, r30
-    bl fn_8004CBB0
-lbl_atn_ColliCapsule_destructor_00001A4C:
-    cmpwi r31, 0x0
-    ble lbl_atn_ColliCapsule_destructor_00001A5C
-    mr r3, r30
-    bl dtor_80084684
-lbl_atn_ColliCapsule_destructor_00001A5C:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        if (p != 0) {
+            *(u32 *)p = (u32)lbl_807776A0;
+            if (lbl_8087EE98 != 0) {
+                fn_8004CBB0((void *)lbl_8087EE98, p);
+            }
+        }
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
-asm void atn_ColliBox_destructor(void)
+void *atn_ColliBox_destructor(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_atn_ColliBox_destructor_00001AD0
-    beq lbl_atn_ColliBox_destructor_00001AC0
-    lis r4, lbl_807776A0@ha
-    addi r4, r4, lbl_807776A0@l
-    stw r4, 0x0(r3)
-    lwz r3, lbl_8087EE98
-    cmpwi r3, 0x0
-    beq lbl_atn_ColliBox_destructor_00001AC0
-    mr r4, r30
-    bl fn_8004CBB0
-lbl_atn_ColliBox_destructor_00001AC0:
-    cmpwi r31, 0x0
-    ble lbl_atn_ColliBox_destructor_00001AD0
-    mr r3, r30
-    bl dtor_80084684
-lbl_atn_ColliBox_destructor_00001AD0:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        if (p != 0) {
+            *(u32 *)p = (u32)lbl_807776A0;
+            if (lbl_8087EE98 != 0) {
+                fn_8004CBB0((void *)lbl_8087EE98, p);
+            }
+        }
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 asm void atn_ColliObject_destructor(void)

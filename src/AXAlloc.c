@@ -27,9 +27,9 @@ extern u32 lbl_8087FF68;
 
 /* Function declarations */
 void fn_80608610(void);
-void fn_806089C0(void);
-void fn_80608A30(void);
-void fn_80608AA0(void);
+void fn_806089C0(u32 a, u32 b);
+void fn_80608A30(u32 a, u32 b);
+void fn_80608AA0(u32 a, u32 b);
 
 asm void fn_80608610(void)
 {
@@ -279,95 +279,38 @@ lbl_fn_80608610_00000334:
     blr
 }
 
-asm void fn_806089C0(void)
+void fn_806089C0(u32 a, u32 b)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    stw r30, 0x8(r1)
-    mr r30, r4
-    bl OSDisableInterrupts
-    cmpwi r31, 0x0
-    stw r31, lbl_8087FF40
-    mr r31, r3
-    stw r30, lbl_8087FF34
-    bne lbl_fn_806089C0_000003F4
-    la r3, lbl_8087FF4C
-    li r4, 0x1
-    li r5, 0x3
-    bl memset
-lbl_fn_806089C0_000003F4:
-    mr r3, r31
-    bl OSRestoreInterrupts
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 state = OSDisableInterrupts();
+
+    lbl_8087FF40 = a;
+    lbl_8087FF34 = b;
+    if (a == 0) {
+        memset(&lbl_8087FF4C, 1, 3);
+    }
+    OSRestoreInterrupts(state);
 }
 
-asm void fn_80608A30(void)
+void fn_80608A30(u32 a, u32 b)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    stw r30, 0x8(r1)
-    mr r30, r4
-    bl OSDisableInterrupts
-    cmpwi r31, 0x0
-    stw r31, lbl_8087FF3C
-    mr r31, r3
-    stw r30, lbl_8087FF30
-    bne lbl_fn_80608A30_00000464
-    la r3, lbl_8087FF48
-    li r4, 0x1
-    li r5, 0x3
-    bl memset
-lbl_fn_80608A30_00000464:
-    mr r3, r31
-    bl OSRestoreInterrupts
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 state = OSDisableInterrupts();
+
+    lbl_8087FF3C = a;
+    lbl_8087FF30 = b;
+    if (a == 0) {
+        memset(&lbl_8087FF48, 1, 3);
+    }
+    OSRestoreInterrupts(state);
 }
 
-asm void fn_80608AA0(void)
+void fn_80608AA0(u32 a, u32 b)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    stw r30, 0x8(r1)
-    mr r30, r4
-    bl OSDisableInterrupts
-    cmpwi r31, 0x0
-    stw r31, lbl_8087FF38
-    mr r31, r3
-    stw r30, lbl_8087FF2C
-    bne lbl_fn_80608AA0_000004D4
-    la r3, lbl_8087FF44
-    li r4, 0x1
-    li r5, 0x3
-    bl memset
-lbl_fn_80608AA0_000004D4:
-    mr r3, r31
-    bl OSRestoreInterrupts
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 state = OSDisableInterrupts();
+
+    lbl_8087FF38 = a;
+    lbl_8087FF2C = b;
+    if (a == 0) {
+        memset(&lbl_8087FF44, 1, 3);
+    }
+    OSRestoreInterrupts(state);
 }

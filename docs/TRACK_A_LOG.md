@@ -1269,3 +1269,32 @@ Attempted and reverted (walls, both recorded):
 
 All five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical
 (7,424,564 B / 17,992 fn). 23 asm blocks retired.
+
+## Session 2026-11-03 - Batch 13: twelve teardown/setter wrappers in four units (1 200 B) to 100.0% matching C
+
+  * AXAlloc.c fn_806089C0/A30/AA0 (3x100 B) - interrupt-guarded global setters: OSDisableInterrupts,
+    store the two arguments into two SDA globals, memset(3) a third global only when the first argument
+    is 0, OSRestoreInterrupts. The three use different global triples (FF40/FF34/FF4C, FF3C/FF30/FF48,
+    FF38/FF2C/FF44) - the group is shape-identical, not label-identical, so the body must be re-templated
+    per member.
+  * game_event.c fn_800337F4/3F38/4760 (3x96 B) - set lbl_807C6A40+0x24 = 0x3c, +0x28 = 0x64, flag = 1,
+    then returns 7 if entity_checkActorType(*(void **)lbl_807C68C0) is nonzero else 1 (r = 1 is
+    materialised before the call, which is why the result is not a plain ternary).
+  * game_mission.c atn_ColliSphere/Capsule/Box_destructor (3x116 B) - deleting destructors: a redundant
+    second if (p) (reproduced with a nested if - MWCC reuses CR0 and emits a second beq with no second
+    cmpwi), vtable store lbl_807776A0, then the fn_8004CBB0(lbl_8087EE98, p) callback when the global is
+    set, then the conditional dtor guard.
+  * game_player_skill.c fn_8011FE64/FEC0/FF1C (3x88 B) - deleting destructors: atn_Task_destructor(p, 0)
+    then the conditional dtor guard.
+
+Declaration widenings this batch: atn_Task_destructor(void*, s32), fn_8004CBB0(void*, void*),
+entity_checkActorType(void*) -> s32, dtor_80084684(void*) in game_mission.c (it was (void) there, not
+(void*), which is a different regex - the compile failed once and the stale .o still reported 100.0,
+the 9.16 trap; caught by checking exit 0).
+
+Attempted and reverted: game_net_func_call fn_8050310C group (4x64 B) - a 12-byte struct copy that
+retail materialises through two dead stack temps. MWCC forwards the registers and drops the stack
+stores, so every spelling lands at 32 B instead of 64 B.
+
+Four units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+12 asm blocks retired.

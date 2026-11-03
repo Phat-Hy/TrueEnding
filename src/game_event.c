@@ -15,7 +15,7 @@ extern void fn_8001BC38(void);
 extern void fn_8001BC80(void);
 extern void fn_8001BCB4(void);
 extern void entity_isActive(void);
-extern void entity_checkActorType(void);
+extern s32 entity_checkActorType(void *p);
 extern void fn_8001C01C(void);
 extern void fn_8001C038(void);
 extern void fn_8001C068(void);
@@ -84,21 +84,21 @@ void fn_800334F4(void);
 void fn_80033588(void);
 void fn_800335FC(void);
 s32 fn_80033764(void);
-void fn_800337F4(void);
+s32 fn_800337F4(void);
 void fn_80033854(void);
 s32 fn_80033978(void);
 void fn_80033A54(void);
 s32 fn_80033C18(void);
 void fn_80033CF4(void);
 s32 fn_80033EA8(void);
-void fn_80033F38(void);
+s32 fn_80033F38(void);
 void fn_80033F98(void);
 s32 fn_800340F0(void);
 void fn_800341CC(void);
 s32 fn_800343E8(void);
 void fn_800344C4(void);
 s32 fn_800346D0(void);
-void fn_80034760(void);
+s32 fn_80034760(void);
 void fn_800347C0(void);
 s32 fn_80034A44(void);
 void fn_80034B20(void);
@@ -3960,34 +3960,17 @@ s32 fn_80033764(void)
     return -1;
 }
 
-asm void fn_800337F4(void)
+s32 fn_800337F4(void)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    lis r5, lbl_807C6A40@ha
-    lis r3, lbl_807C68C0@ha
-    stw r0, 0x14(r1)
-    addi r4, r5, lbl_807C6A40@l
-    li r6, 0x3c
-    li r0, 0x64
-    stw r31, 0xc(r1)
-    li r31, 0x1
-    stw r6, 0x24(r4)
-    lwz r3, lbl_807C68C0@l(r3)
-    stw r0, 0x28(r4)
-    stw r31, lbl_807C6A40@l(r5)
-    bl entity_checkActorType
-    cmpwi r3, 0x0
-    beq lbl_fn_800337F4_00003810
-    li r31, 0x7
-lbl_fn_800337F4_00003810:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 r = 1;
+
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0x3c;
+    *(u32 *)(lbl_807C6A40 + 0x28) = 0x64;
+    *(u32 *)lbl_807C6A40 = 1;
+    if (entity_checkActorType((void *)*(u32 *)lbl_807C68C0) != 0) {
+        r = 7;
+    }
+    return r;
 }
 
 asm void fn_80033854(void)
@@ -4438,34 +4421,17 @@ s32 fn_80033EA8(void)
     return -1;
 }
 
-asm void fn_80033F38(void)
+s32 fn_80033F38(void)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    lis r5, lbl_807C6A40@ha
-    lis r3, lbl_807C68C0@ha
-    stw r0, 0x14(r1)
-    addi r4, r5, lbl_807C6A40@l
-    li r6, 0x3c
-    li r0, 0x64
-    stw r31, 0xc(r1)
-    li r31, 0x1
-    stw r6, 0x24(r4)
-    lwz r3, lbl_807C68C0@l(r3)
-    stw r0, 0x28(r4)
-    stw r31, lbl_807C6A40@l(r5)
-    bl entity_checkActorType
-    cmpwi r3, 0x0
-    beq lbl_fn_80033F38_00003F54
-    li r31, 0x7
-lbl_fn_80033F38_00003F54:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 r = 1;
+
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0x3c;
+    *(u32 *)(lbl_807C6A40 + 0x28) = 0x64;
+    *(u32 *)lbl_807C6A40 = 1;
+    if (entity_checkActorType((void *)*(u32 *)lbl_807C68C0) != 0) {
+        r = 7;
+    }
+    return r;
 }
 
 asm void fn_80033F98(void)
@@ -4973,34 +4939,17 @@ s32 fn_800346D0(void)
     return -1;
 }
 
-asm void fn_80034760(void)
+s32 fn_80034760(void)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    lis r5, lbl_807C6A40@ha
-    lis r3, lbl_807C68C0@ha
-    stw r0, 0x14(r1)
-    addi r4, r5, lbl_807C6A40@l
-    li r6, 0x3c
-    li r0, 0x64
-    stw r31, 0xc(r1)
-    li r31, 0x1
-    stw r6, 0x24(r4)
-    lwz r3, lbl_807C68C0@l(r3)
-    stw r0, 0x28(r4)
-    stw r31, lbl_807C6A40@l(r5)
-    bl entity_checkActorType
-    cmpwi r3, 0x0
-    beq lbl_fn_80034760_0000477C
-    li r31, 0x7
-lbl_fn_80034760_0000477C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 r = 1;
+
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0x3c;
+    *(u32 *)(lbl_807C6A40 + 0x28) = 0x64;
+    *(u32 *)lbl_807C6A40 = 1;
+    if (entity_checkActorType((void *)*(u32 *)lbl_807C68C0) != 0) {
+        r = 7;
+    }
+    return r;
 }
 
 asm void fn_800347C0(void)

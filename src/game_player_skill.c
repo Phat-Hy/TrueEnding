@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void __files(void);
 extern void dtor_80013D60(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
 extern void str_initFromCStr(void);
@@ -18,7 +18,7 @@ extern void mem_getAllocSize(void);
 extern void fn_80089AD4(void);
 extern void map_processTrigger(void);
 extern void atn_Task_constructor(void);
-extern void atn_Task_destructor(void);
+extern void atn_Task_destructor(void *p, s32 flag);
 extern void atn_Task_unlink(void);
 extern void atn_Task_setActive(void);
 extern void bloom_processPasses(void);
@@ -94,11 +94,11 @@ void fn_8011FD84(void);
 void fn_8011FDB4(void);
 void fn_8011FE04(void);
 void skill_findNodeByTag(void);
-void fn_8011FE64(void);
+void *fn_8011FE64(void *p, s32 flag);
 void fn_8011FEBC(void);
-void fn_8011FEC0(void);
+void *fn_8011FEC0(void *p, s32 flag);
 void fn_8011FF18(void);
-void fn_8011FF1C(void);
+void *fn_8011FF1C(void *p, s32 flag);
 void fn_8011FF74(void);
 void fn_8011FF78(void);
 void fn_8011FFF8(void);
@@ -745,32 +745,15 @@ lbl_skill_findNodeByTag_000006D8:
     blr
 }
 
-asm void fn_8011FE64(void)
+void *fn_8011FE64(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8011FE64_00000724
-    li r4, 0x0
-    bl atn_Task_destructor
-    cmpwi r31, 0x0
-    ble lbl_fn_8011FE64_00000724
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8011FE64_00000724:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        atn_Task_destructor(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 void fn_8011FEBC(void)
@@ -778,32 +761,15 @@ void fn_8011FEBC(void)
     bloom_processPasses();
 }
 
-asm void fn_8011FEC0(void)
+void *fn_8011FEC0(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8011FEC0_00000780
-    li r4, 0x0
-    bl atn_Task_destructor
-    cmpwi r31, 0x0
-    ble lbl_fn_8011FEC0_00000780
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8011FEC0_00000780:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        atn_Task_destructor(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 void fn_8011FF18(void)
@@ -811,32 +777,15 @@ void fn_8011FF18(void)
     bloom_processPasses();
 }
 
-asm void fn_8011FF1C(void)
+void *fn_8011FF1C(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8011FF1C_000007DC
-    li r4, 0x0
-    bl atn_Task_destructor
-    cmpwi r31, 0x0
-    ble lbl_fn_8011FF1C_000007DC
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8011FF1C_000007DC:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        atn_Task_destructor(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 void fn_8011FF74(void)
