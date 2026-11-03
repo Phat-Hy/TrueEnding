@@ -1032,3 +1032,32 @@ the initialisation statements** (so `d` lands in the highest frame slot while `a
 and the one-case `switch` is what produces the `cmpwi r0, 7 / bne` tail with the flag store repeated in
 both paths. `rand() % span` is `divw`/`mullw`/`subf`, i.e. signed modulo - `rand()` must be declared
 `extern s32 rand(void)`.
+
+#### Result of the first sweep (measured)
+
+| batch | shape | functions | bytes |
+|---|---|---|---|
+| 3 | mixed helpers in game_draw_2d / game_pane | 14 | 1 684 |
+| 4 | dtor guard, game_stage_bgm | 30 | 1 920 |
+| 5 | dtor guard, 11 units | 82 | 5 248 |
+| 9 | dtor guard, all remaining 90 units | 177 | 11 328 |
+| 6 | `game_event` range-check + one-case switch, 2 shapes | 20 | 3 868 |
+| 7 | same family in game_stage / game_physics / game_collision | 34 | 6 088 |
+| 8 | same family in game_state / game_effect / game_action, plus a new 4-way `strcmp` dispatch in game_wii_home_menu_draw | 19 | 2 836 |
+| **total** | **8 distinct shapes** | **376** | **32 972** |
+
+The dtor guard is now **exhausted project-wide**: 289 of them are C and a re-scan finds zero.
+
+Two things this sweep proved about scaling:
+
+* **The shape count is the only real cost.** 376 functions came from 8 shapes; each new shape cost 1-4
+  iterations, each copy cost nothing. `build/shapes.ps1` finds them, `build/groupdump.ps1 -File x.c` prints one
+  representative body per group, `build/cvt.ps1` converts a batch, `build/swp.ps1` sweeps variants of one body.
+* **Variant files are not the source of truth.** Reusing `build/cv/NAME.c` for a copy silently reused a
+  *pre-correction* body twice (the 36-instruction `game_event` shape and the `game_collision` copies it was
+  applied to), scoring 91 % where the corrected body scores 100 %. Extract the winning body from `src/` once it
+  is at 100 % and template from that.
+
+Also: `game_field.c` **defines** `dtor_80084684` as an asm block, so widening its call sites requires widening
+that asm *header* to `asm void dtor_80084684(void *p)` - and `(?m)^...$` anchors need `\r?$` in this tree, or a
+CRLF file silently ignores the replacement (that is how a body got deleted and restored from HEAD in one step).
