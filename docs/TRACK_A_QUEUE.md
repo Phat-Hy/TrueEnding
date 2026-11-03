@@ -1,5 +1,14 @@
 # The Track A queue that actually pays Track B
 
+> **SUPERSEDED AS THE ORDERING (2026-11-03).** The project's destination is now a native x86-64
+> build from decompiled C (`docs/NATIVE_PORT_PLAN.md`), so the queue is no longer "routines that
+> appear in Track B's probe logs" and the acceptance test is no longer byte-matching. The ordering
+> is **measured runtime weight** from `logs_ap/coverage.tsv` (Track B's `TLS_COVERAGE=1`), which on
+> a 3 520-frame gate run executed **3 664 of 18 055 functions** and spends **80 % of dispatches in
+> the top 47**. Read `docs/TRACK_A_AGENT.md` §1-§2 for the rules (skip SDK/libc; order by
+> dispatches; behaviour-equal C, explicit byte order). The naming table below is still useful as a
+> record of what the probe logs hit before that instrument existed.
+
 Generated from Track B's own probe logs — not from a subsystem sweep. Method: every `reader_pc` / `cia` /
 frame `PC` / `block pc` value in `logs_ap/**/*.log` is resolved against `origin/track-a`'s `config/symbols.txt`,
 and the distinct routines are ranked by how often they appear.

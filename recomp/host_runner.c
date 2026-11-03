@@ -539,6 +539,105 @@ static void host_pc_hist_report(int frame, u32 frame_blocks) {
     fflush(stdout);
 }
 
+/* ---------------------------------------------------------------------------------------------
+ * 5c.46 AP-CF: NATIVE-PORT COVERAGE (TLS_COVERAGE=1) - THE DECOMPILE ORDER, MEASURED.
+ *
+ * The goal changed from "reproduce the retail binary" to "build the game natively from decompiled
+ * C". Those two goals rank functions in opposite directions: a byte-match target cares about how
+ * many bytes a function accounts for, a native port cares about how many times the game EXECUTES
+ * it - and about whether it runs at all, because a function the game never calls cannot break the
+ * port and is not worth decompiling first. So this samples the dispatch PC, resolves it to its
+ * function through config/symbols.txt, and writes logs_ap/coverage.tsv every 500 frames and at
+ * exit: rank, start, samples, share, size, name. Track A's queue is then ordered by measured
+ * runtime weight instead of by address or subsystem.
+ *
+ * It samples every 8th block, so a function must run ~8 blocks between sample points to appear.
+ * The file's claim is therefore "not sampled", never "not executed"; a reachability analysis is
+ * what settles the unexecuted set. Cost when enabled: one bisect per sampled block, ~1-2 ms per
+ * field frame - a coverage run is a measurement run, not a perf run.
+ * ------------------------------------------------------------------------------------------- */
+#define COV_SLOTS 16384
+static uint32_t s_cov_fn[COV_SLOTS];
+static uint32_t s_cov_cnt[COV_SLOTS];
+static uint32_t s_cov_n;
+static uint64_t s_cov_hits;
+static int      s_cov_on = -1;
+static int      s_cov_reg;
+
+typedef struct { uint32_t fn, cnt, size; } CovRow;
+static int cov_cmp(const void* a, const void* b) {
+    const CovRow* x = (const CovRow*)a;
+    const CovRow* y = (const CovRow*)b;
+    if (x->cnt != y->cnt) return x->cnt < y->cnt ? 1 : -1;
+    return x->fn > y->fn ? 1 : -1;
+}
+
+static void coverage_dump(void) {
+    if (s_cov_on != 1 || s_cov_n == 0) return;
+    static CovRow rows[COV_SLOTS];
+    uint32_t n = 0, bytes = 0;
+    for (uint32_t i = 0; i < COV_SLOTS; i++) {
+        if (!s_cov_fn[i]) continue;
+        uint32_t sz = 0;
+        tls_sym_fn_start(s_cov_fn[i], &sz);
+        rows[n].fn = s_cov_fn[i];
+        rows[n].cnt = s_cov_cnt[i];
+        rows[n].size = sz;
+        bytes += sz;
+        n++;
+    }
+    qsort(rows, n, sizeof(rows[0]), cov_cmp);
+    FILE* f = fopen("logs_ap/coverage.tsv", "wb");
+    if (f == NULL) return;
+    fprintf(f, "# samples=%llu distinct_functions=%u executed_bytes=%u\n",
+            (unsigned long long)s_cov_hits, n, bytes);
+    fprintf(f, "rank\tstart\tsamples\tshare_pct\tsize\tname\n");
+    for (uint32_t i = 0; i < n; i++) {
+        char nm[80];
+        tls_sym_format(rows[i].fn, nm, sizeof(nm));
+        fprintf(f, "%u\t0x%08X\t%u\t%.3f\t%u\t%s\n", i + 1, rows[i].fn, rows[i].cnt,
+                s_cov_hits ? 100.0 * (double)rows[i].cnt / (double)s_cov_hits : 0.0,
+                rows[i].size, nm);
+    }
+    fclose(f);
+    printf("[Coverage] %llu samples, %u distinct functions, %u B of executed code -> logs_ap/coverage.tsv\n",
+           (unsigned long long)s_cov_hits, n, bytes);
+    for (uint32_t i = 0; i < n && i < 15; i++) {
+        char nm[80];
+        tls_sym_format(rows[i].fn, nm, sizeof(nm));
+        printf("           %2u. %-44s %8u  %5.2f%%\n", i + 1, nm, rows[i].cnt,
+               s_cov_hits ? 100.0 * (double)rows[i].cnt / (double)s_cov_hits : 0.0);
+    }
+    fflush(stdout);
+}
+
+static int coverage_enabled(void) {
+    if (s_cov_on < 0) {
+        s_cov_on = getenv("TLS_COVERAGE") ? 1 : 0;
+        if (s_cov_on && !s_cov_reg) { s_cov_reg = 1; atexit(coverage_dump); }
+    }
+    return s_cov_on;
+}
+
+static inline void coverage_sample(uint32_t pc) {
+    static uint32_t cpc, cfn;
+    if (pc != cpc) { cfn = tls_sym_fn_start(pc, NULL); cpc = pc; }
+    const uint32_t fn = cfn;
+    if (!fn) return;
+    s_cov_hits++;
+    for (uint32_t i = 0; i < 16u; i++) {
+        const uint32_t slot = (fn * 2654435761u + i) & (COV_SLOTS - 1u);
+        if (s_cov_fn[slot] == fn) { s_cov_cnt[slot]++; return; }
+        if (!s_cov_fn[slot]) {
+            if (s_cov_n >= COV_SLOTS) return;
+            s_cov_fn[slot] = fn;
+            s_cov_cnt[slot] = 1;
+            s_cov_n++;
+            return;
+        }
+    }
+}
+
 /* 5c.46 AP-BR §13 experiment 3 (performance session): the dispatch cost experiment lives in
  * recomp/replacements.c (`tls_repl_gate`), because a cache of pc -> recompiled function was
  * measured to be UNSOUND: several replacement handlers return 0 *conditionally* and are then
@@ -610,6 +709,11 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
         if ((blocks & 31u) == 0u && s_pch_enabled_cached) {
             host_pc_hist_sample(ctx->pc);
         }
+        /* 5c.46 AP-CF: native-port coverage (see coverage_dump). Cached so the getenv lives in one
+         * place, and sampled every 8th block so the bisect does not dominate a coverage run. */
+        static int s_cov_cached = -1;
+        if (s_cov_cached < 0) s_cov_cached = coverage_enabled();
+        if (s_cov_cached && (blocks & 7u) == 0u) coverage_sample(pc_before);
         if ((blocks & 7u) == 0u) {
             host_watch_task_vtables(ctx, pc_before);
         }
@@ -1892,6 +1996,10 @@ int main(int argc, char** argv) {
                 g_efb_subrect = 0;
             }
         }
+
+        /* 5c.46 AP-CF: a coverage run's evidence lands on disk before the exit path can skip it
+         * (the runner terminates before the DLL teardown), so it is re-dumped periodically. */
+        if (s_cov_on == 1 && frame > 0 && frame % 500 == 0) coverage_dump();
 
         if (!enable_window && (frame % 60 == 0 || frame < 5)) {
             printf("[Runner] Headless Frame %d / %d (%d blks)\n", frame, max_frames, frame_blocks);

@@ -119,3 +119,27 @@ void tls_sym_format(uint32_t addr, char* out, size_t n) {
     }
     snprintf(out, n, "0x%08X", addr);
 }
+
+/* 5c.46 AP-CF: same bisect as tls_sym_format, but answering "which FUNCTION" - it returns the
+ * extent's start (0 when the address is outside every known function) so a cover counter can key on
+ * the function rather than on a block PC. The size test is identical to tls_sym_format's, so a PC
+ * that formats as a bare hex address here also counts as unknown. */
+uint32_t tls_sym_fn_start(uint32_t addr, uint32_t* size_out) {
+    if (s_sym_n < 0) tls_sym_load();
+    if (s_sym_n <= 0) return 0;
+    int lo = 0, hi = s_sym_n - 1, best = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (s_sym[mid].start <= addr) { best = mid; lo = mid + 1; }
+        else hi = mid - 1;
+    }
+    if (best >= 0) {
+        const TlsSymEnt* e = &s_sym[best];
+        uint32_t off = addr - e->start;
+        if (e->size ? (off < e->size) : (off == 0)) {
+            if (size_out) *size_out = e->size;
+            return e->start;
+        }
+    }
+    return 0;
+}

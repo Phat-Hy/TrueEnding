@@ -1,0 +1,154 @@
+# NATIVE PORT — the plan after the 2026-11-03 decision
+
+**Decision (owner, 2026-11-03): the destination is a native x86-64 build from decompiled C, not a
+faster static-recompilation runtime.** Runtime optimisation of the translation layer stops as a
+priority. The static-recompilation runner stays, and its role changes: it becomes the **oracle and
+the delivery vehicle** — the oracle because its gate (`tools/invariant.ps1`) is a byte-exact
+behavioural contract, the vehicle because decompiled functions can be swapped into it one at a
+time (see Phase 3).
+
+Anything below that reads like a promise is arithmetically supported; anything that reads like a
+guess is labelled as one.
+
+---
+
+## 1. The measured target (new, from `TLS_COVERAGE`)
+
+`recomp/host_runner.c` now has an execution-coverage meter (`TLS_COVERAGE=1`). It samples the
+dispatch PC every 8th block, resolves it to its function through `config/symbols.txt`, and writes
+`logs_ap/coverage.tsv` (`rank, start, samples, share, size, name`). One 3 520-frame run on the
+gate's own input script — Boot → Strap → Title → Menu → Game → Gurgan Cave → tutorial band:
+
+| measurement | value |
+|---|---|
+| frames / samples | 3 520 / 140 505 127 |
+| **distinct functions executed** | **3 664** of 18 055 (**20.3 %**) |
+| **executed code bytes** | **1 976 352 B** of 7 477 608 B (**26.4 %**) |
+| dispatches covered by the **top 2** functions | 52.9 % |
+| … by the top **47** functions | **80 %** |
+| … by the top **126** functions | 90 % |
+| … by the top **223** functions | 95 % |
+| … by the top **561** functions | 99 % |
+| samples in already-**named** functions | 794 functions, 84.7 % |
+| samples still in `fn_XXXXXXXX` | 2 870 functions, 15.2 % |
+
+Two facts change the plan:
+
+1. **The game executes a fifth of its functions on the path that matters.** "100 % readable C"
+   over 18 055 functions is the wrong target, and it is not what a native port needs: unexecuted
+   code cannot break the port. The target is **all *game* code on a playable path**, and the first
+   playable slice is `~561 functions / 1.98 MB` at 99 % of dispatches, `~223` at 95 %.
+2. **A third of the "executed" bytes are not game code.** The top of the list is
+   `SelectThread` **49.1 %** (the guest OS idle spin — it vanishes in a native build, where threads
+   are real threads), `__fill_mem` 3.9 %, `CXUncompressLZ` 2.8 %, `memcmp` 1.5 %,
+   `__save_gpr`/`__restore_gpr` ~1.9 %, `strlen` 0.7 %, `PSMTXConcat` 0.7 %. Those are **SDK and
+   libc**, which a native port *implements* (aurora for GX, the CRT for `mem*`, a native
+   decompressor) rather than decompiles. The game-code share of the first slice is therefore on
+   the order of **2 000-2 500 functions**, not 3 664.
+
+Caveats, stated so nobody reads more into the table than it says: one input script, one path
+(later chapters, battles, menus and cutscenes will add functions); sampled every 8th block, so
+3 664 is a **lower bound** and the TSV says "not sampled", never "not executed"; and
+`SelectThread` dominating dispatches is why the old flat `TLS_PC_HIST` looked like "spread across
+real rendering code" — keyed per function, half of the dispatch cost is one idle spin.
+
+## 2. What "done" means, per phase
+
+### Phase 0 — instrument and re-rank (this session, done)
+- Execution-coverage meter (above), `logs_ap/coverage.tsv`.
+- Track A's brief re-pointed: **objective = behaviour-equal C, ordered by measured runtime
+  weight**, no longer "% bytes matched". Byte-matching is *not* required for a native port; it was
+  the means to a byte-identical PowerPC relink, which is a different destination.
+- Exit criterion: Track A is working from `coverage.tsv` rank order and its progress metric is
+  "% of sampled dispatches whose function has readable C", not "% of binary matched".
+
+### Phase 1 — the native skeleton (Track B, runs in parallel with Phase 2)
+The decompiled C must compile for x86-64 against a platform layer. Deliverables:
+1. **`port/` build**: CMake/ninja target that compiles `src/` C for x86-64 with a
+   `TLS_PLATFORM` header replacing the PowerPC/SDK assumptions.
+2. **The SDK surface as native code**: GX → aurora (already built, `tools/aurora_spike` +
+   `recomp/gfx_d3d11.c` becomes the *oracle renderer*, not the product), OS threads/sync/alarms →
+   Win32, DVD/filesystem → file I/O over the extracted `pack/`+`preload/` assets, DSP/audio →
+   host audio, PAD/KPAD → host input, NAND saves → files. Much of this exists in `recomp/` as
+   *emulation*; Phase 1 re-targets it to a *native API* the decompiled C calls directly.
+3. **Endianness and ABI layer — the biggest unknown, named now.** The game is big-endian PowerPC.
+   Guest RAM structures, on-disc asset blobs, save files and any C that type-puns will be wrong on
+   little-endian x86. Decide per class: byte-swap at load boundaries (assets, saves), keep
+   on-disc formats as-is and convert on read, and require the decompiled C to access
+   multi-byte fields in a portable way (explicit `be16/be32` helpers) wherever the original code
+   assumes big-endian memory. **This requirement must reach Track A's C style guidance now**, or
+   thousands of functions will need a second pass.
+4. **A boot target**: the earliest visible milestone is the strap/title screen rendered by the
+   native build with no recompiled code for the functions already decompiled.
+
+### Phase 2 — decompile in dispatch order (Track A, the long pole)
+Behaviour-equal C, by `coverage.tsv` rank. Batching by subsystem where that speeds review, but the
+order is the runtime weight. Each function's verification is behavioural, not byte-exact: it must
+reproduce the oracle's output on the gate and on targeted scene captures.
+
+### Phase 3 — incremental cut-over (Track B + Track A together)
+A decompiled function is swapped into the **existing runner** as a native replacement
+(`recomp/replacements.c` already implements exactly this mechanism, keyed on guest PC), so:
+- the game stays **playable throughout** — the "native build with a shrinking PowerPC fallback",
+- every swap is verified by the existing gate against the same references,
+- the moment the fallback is empty for a path, that path *is* a native build.
+
+This is why the destination does not have to be reached before the game runs again: the port grows
+inside the running game, one measured function at a time.
+
+## 3. Verification strategy
+
+* **The gate is the contract, unchanged.** `tools/invariant.ps1`: handover 1 680, popup
+  `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B. A native replacement that moves any
+  of them is wrong.
+* **Differential testing per function**: the oracle (recompiled PPC binary) and the native build
+  must agree on guest memory at function boundaries. This is the piece that makes Phase 2
+  tractable at scale and is Phase 1 work (a harness that runs both and compares a defined memory
+  range per call).
+* **Scene captures**: the 12-frame field set and the six matched frames already exist as
+  additional picture references.
+
+## 4. Honest effort arithmetic
+
+* **First playable native slice** (Boot → title → cave, 99 % of dispatches): **561 functions**, of
+  which roughly 400-500 are *game* code once the SDK/libc tail is removed (those are implemented
+  natively, not decompiled). At Track A's measured style of work — naming batches of 19-29
+  routines, and one hours-long session per large function *when byte-matching was required* — and
+  with byte-matching no longer required, the order of magnitude is **2-4 months of continuous
+  agent work**, with Phase 1's platform layer at 3-6 weeks running in parallel.
+* **The whole game** (all chapters, all menus, all battle systems): a multiple of that — the
+  coverage run measures one path only. The honest statement is "2-4x the slice for the full game",
+  i.e. most of a year of continuous work: not "years of community effort", and not "one more
+  session".
+* **What it buys**: no per-block dispatch (105 ns/block and 321 000 blocks/frame disappear), no
+  emulated memory accessors, no EFB readback synchronisation, no double render, no 82 `TLS_*`
+  switches. The cave frame becomes whatever the native renderer costs — the same order as any
+  native Wii-era game on this hardware (single-digit to low-teens ms), not ~53 ms.
+
+## 5. What stops
+
+* Runtime optimisation of the translation layer (deferred copy servicing, present-path work,
+  recompiler tuning) is **deprioritised**. It is not wasted work: it produced the instruments
+  (§5c.46 AP-CE's copy split, `TLS_COVERAGE`) and the gate that the whole port is verified
+  against — and it stays available if the port stalls.
+* Track A stops optimising for `progress` (binary match %) and optimises for **executed coverage**
+  (`logs_ap/coverage.tsv` rank order, behaviour-equal C).
+* New GX-semantics work in the hand-rolled layer stays frozen (`AGENTS.md` §1).
+
+## 6. Metrics to track from now on
+
+| metric | source | today |
+|---|---|---|
+| executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
+| dispatches covered by C functions | same | to be established |
+| gate references identical | `tools/invariant.ps1` | PASS |
+| native build reaches frame N | `port/` target | not started |
+| PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
+
+## 7. First three actions
+
+1. **Phase 0 (done):** coverage meter + this document + Track A's brief re-pointed.
+2. **Phase 1 start:** `port/` skeleton compiling `src/` for x86-64 with the platform header and a
+   `be16/be32` discipline, and the differential-test harness stub.
+3. **Phase 2 start:** Track A takes the top 47 (`coverage.tsv`) — 80 % of dispatches — as its
+   first behaviour-equal-C batch, skipping SDK/libc entries on the list.

@@ -1,8 +1,10 @@
-# TRACK A AGENT BRIEF — byte-matching decompilation
+# TRACK A AGENT BRIEF — decompilation for a native build
 
-You are the Track A agent for **Project The Maybe(Not) Last Story** (native PC recompilation of
-The Last Story / Wii SLSEXJ). This file is your whole starting context; read it before anything
-else, then follow its first tasks in order.
+You are the Track A agent for **Project The Maybe(Not) Last Story** (The Last Story / Wii SLSEXJ).
+This file is your whole starting context; read it before anything else, then follow its first
+tasks in order. **Strategy changed 2026-11-03 — read §1 before you pick anything**: the objective
+is no longer a byte-identical PowerPC relink, it is a **native x86-64 build from decompiled C**.
+The full rationale is `docs/NATIVE_PORT_PLAN.md`.
 
 ## 0. Where you are
 
@@ -16,111 +18,114 @@ else, then follow its first tasks in order.
 * If `orig` or `build/compilers` ever look empty, the junctions were removed — recreate them with
   `New-Item -ItemType Junction -Path orig -Target 'G:\Program\Project The Maybe(Not) Last Story\orig'`.
 
-## 1. What Track A is, and what it is for
+## 1. What Track A is for now
 
-Track A reproduces the retail `main.dol` **byte-for-byte** from `src/` + `asm/` + `config/`.
+**The destination is a native x86-64 executable built from this decompilation**, with a native
+platform layer (GX through aurora, Win32 threads, file-based DVD, host audio) replacing the SDK.
+The static-recompilation runner is no longer the product; it is the **oracle and delivery
+vehicle**: its gate (`tools/invariant.ps1`, handover 1 680, popup `A81F3E35…`, content
+`54CB46BD…`) is the behavioural contract, and decompiled functions are swapped into it one at a
+time as native replacements, so the game stays playable throughout the port.
 
-Current state (verify it yourself in task 1, do not trust this table blindly):
+That changes what "good work" is:
+
+| old target | new target |
+|---|---|
+| % of the retail binary matched byte-for-byte | **% of executed dispatches whose function has readable C** |
+| order: address, subsystem, or byte count | **order: measured runtime weight** (`logs_ap/coverage.tsv`) |
+| 100 % byte-matching C (objdiff 0 % diff) | **behaviour-equivalent readable C** — matching is a sanity check, not a requirement |
+| every one of 18 055 functions | **the functions the game actually runs**, then the rest |
+
+**The measured target** (Track B's `TLS_COVERAGE=1`, one 3 520-frame gate run, written to
+`logs_ap/coverage.tsv`; the file is in the main checkout and is readable from your worktree too):
 
 | | |
 |---|---|
-| code matched | **99.30 %** (7 425 512 / 7 477 608 B) |
-| functions | 18 054 / 18 155 |
-| units | 999 / 1 025 linked |
-| remaining binary gap | **data**, 800 B of 1 432 252 B (0.06 %) |
-| readable C | ~2 000 functions |
-| `asm/` | 767 files, 126.8 MB of disassembly (the rest not yet C) |
-| `config/symbols.txt` | 18 103 extents, but only **411 human names** — 17 692 are `fn_XXXXXXXX` |
+| distinct functions executed | **3 664 of 18 055** (20.3 %) |
+| executed code bytes | **1 976 352 of 7 477 608** (26.4 %) |
+| top **47** functions | **80 %** of all dispatches |
+| top **126** / **223** / **561** | 90 % / 95 % / **99 %** |
+| named already | 794 functions, 84.7 % of samples |
+| still `fn_XXXXXXXX` | 2 870 functions, 15.2 % of samples |
 
-**The rule that decides your priorities:** Track A does not change Track B's runtime. The runner
-links no `src/` object — it recompiles the retail DOL — so matching the last data bytes, the last
-38 sub-100 % functions, or more SDK asm **does not move the game's speed or its picture at all**.
-What Track A can hand Track B, in order of value:
+So: **561 functions buy 99 % of the measured path.** That, not 18 055, is the first playable
+native slice. Two rules follow:
 
-1. **Names.** Every Track B probe prints raw hex (`0x805F89F0`); with a name it prints
-   `atn_Foo+0x24`. This is the cheapest, highest-yield thing you can do, and it makes every future
-   Track B profile readable.
-2. **Readable C of the functions Track B is stuck on** — the hot ones, or the ones named in
-   `docs/TRACK_A_HANDOFF.md` §2.
-3. Nothing else for Track B.
+1. **Skip the SDK and libc on that list — they are implemented, not decompiled.** `SelectThread`
+   (49.1 % of dispatches: the guest OS idle spin, which does not exist in a native build),
+   `__fill_mem`, `memcmp`, `strlen`, `__save_gpr`/`__restore_gpr`, `PSMTXConcat`, `PSVECMag`,
+   `CXUncompressLZ`, `__GXSetDirtyState`. Track B reimplements these natively; decompiling them
+   buys the port nothing. Work the `atn_*`, `gx_*`, model, HUD, task and sequence code.
+2. **Order by runtime weight, not by address.** `logs_ap/coverage.tsv` is generated from the real
+   run; regenerate it whenever Track B changes the runner, and work top-down among *game*
+   functions.
 
-So: **prefer value over count.** A batch of 55 four-byte getters is low value; naming and
-decompiling twenty functions the game actually spends time in is high value.
+**C style rule for a portable build — new, and expensive to retrofit.** The game is big-endian
+PowerPC and the native build is little-endian x86-64. Where the original code type-puns memory or
+assumes big-endian layout (on-disc structures, save data, guest RAM blobs), write the C so the
+byte order is *explicit* (`be16/be32` helpers, byte-wise loads, or a documented conversion at the
+load boundary). The matched binary stays the oracle; the native build has to be able to compile
+this C with the bytes already converted. Prefer readable field access over `*(u32*)ptr` exactly
+because of this.
 
 ## 2. First tasks, in order
 
-### Task 1 — prove the toolchain and record the baseline (do this first, once)
+### Task 1 — prove the toolchain and record the baseline (once)
 
 ```powershell
 cd G:\Program\tls-track-a
 python configure.py
-.\\tools\\w64devkit\\bin\\ninja.exe            # first run splits the DOL and builds 998 units
-python configure.py progress                  # prints the match percentage
+.\\tools\\w64devkit\\bin\\ninja.exe
+python configure.py progress
 ```
 
-The first `ninja` may take 10-20 minutes (it splits the DOL, generates `build/SLSEXJ/config.json`
-and rebuilds every unit). Record the `progress` output verbatim in your first commit message.
+Record the `progress` output in your first commit message. `progress` must not go **down** from
+work you do (it is the build's sanity check), but it is **no longer the objective**: a function
+decompiled to readable, behaviour-equivalent C that does not match MWCC's codegen is now
+acceptable, and in many cases preferable (the native build does not run MWCC's output).
 
-Known cross-track gap, fixed by copying: `tools/patch_ldscript.py` and `tools/project.py` exist only
-on `track-b`, but the configured build invokes `patch_ldscript.py` during the SPLIT step. They have
-been copied into your worktree; if you ever recreate it, copy them from the main checkout first, and
-consider committing them on `track-a` so the worktree is self-contained.
+### Task 2 — the coverage queue (the main work)
 
-### Task 2 — the EFB-copy issuer (the one name Track B still needs)
+Take the top of `logs_ap/coverage.tsv` and work down **among game functions**, decompiling one
+function at a time to readable C in `src/`:
 
-**Corrected 2026-11-03, after the first agent run.** The eight "hot PCs" this task used to list are
-**already named on `origin/track-a`, and they are leaf stubs**:
+1. Start with the top 47 (80 % of dispatches). At the time of writing they are dominated by
+   `atn_Reticle_updateDraw`, `atn_Model_loadNodeMatrices`, `atn_Model_loadTexMatrices`,
+   `atn_Model_updateMatrices`, `atn_Model_setupMeshMaterial`, `atn_Model_drawMeshNode`,
+   `reticle_updateTargetNodes`, `gx_beginQuadBatch`, `gx_applyRenderState`, `font_renderString`,
+   and several still-unnamed `fn_8009A490` / `fn_800BF558` / `fn_805ED2C0` / `fn_800B64DC`.
+2. Name the `fn_XXXXXXXX` entries on the list as you reach them — the name is what makes the
+   next coverage run readable, and it is the cheapest thing you do.
+3. Verify with `tools/objdiff-cli.exe diff -1 <unit> --format json` as a **sanity** check (a wild
+   diff means the C is probably not the function), and with the behavioural rule: the native
+   replacement must leave the gate's references unchanged.
+4. The copy-issuing question is answered (handover §5c.46 AP-CD §10): the cave's copies come from
+   ~22 direct `GXCopyTex` call sites, dominated by **`0x800A9E24`** and **`0x800C056C`**, and the
+   per-item wrapper `gx_copyEfbRectToTexObj` is *not* the issuer (79 of 28 800). Prefer those two
+   when you want the copy path in C.
 
-```
-0x805F89F0 2.7 %  PSMTXConcat          0x80695EF8 1.1 %  _restgpr_27 (SDK EABI)
-0x8008367C 0.8 %  atn_SmallAllocator_allocate+0x68       0x80695EAC 0.8 %  _savegpr_27
-0x805F93C0 0.7 %  PSMTXMultVec         0x805F9940 0.5 %  PSVECMag
-0x800BDB58 0.5 %  model_updateBoneTransforms             0x80006638 0.5 %  __fill_mem
-```
-
-A flat PC histogram attributes a callee's time to the callee, so Track B's profile was showing the
-*libraries the game leans on*, not the game code. **Do not spend budget naming leaves.** The target
-that is still genuinely missing and genuinely valuable is:
-
-**The guest function(s) that issue the cave's ~255 GX copy commands per frame.** Track B emulates
-each copy with a readback and spikes the frame; its EFB-copy path is 13-14 ms of the cave's 47 ms.
-Find the code that sets up those copies (the extent above the PC that writes **BP 0x52** / calls the
-`GXCopyTex`-equivalent setup), name it, and record in the handoff **how it is reached** (caller
-chain, module). If several functions issue copies, list them by frequency.
-
-If budget remains after that: the largest **caller** of `PSMTXConcat` / `PSVECMag` in the cave
-(model/bone code) is the second useful target — and say whether `model_updateBoneTransforms` is
-decompiled to C or only named. Do not chase leaf stubs.
-
-### Task 3 — readable C for the top few, one at a time
-
-Pick the top 3-5 from task 2 that are still `fn_XXXXXXXX`, and decompile them to readable C in
-`src/`. They are probably **large** (the cave's hot code is rendering/model/HUD), so expect hours,
-not minutes, per function — that is the trade you are making for value.
-
-Rules for this: `objdiff-cli diff` per function, 100 % match before you commit, and `.agents/skills/decomp-matching.md`
-for MWCC specifics (declaration order, `-inline deferred`, float constant placement, loop shape).
-
-### Task 4 — hand back
+### Task 3 — hand back
 
 Append to `docs/TRACK_A_HANDOFF.md` (in **your** worktree, `track-a`): what you named, what you
-decompiled, and anything Track B should now be able to read that it could not before. Track B merges
-`origin/track-a` regularly; that file is the handoff.
+decompiled, and **the executed-coverage number** you moved (the share of
+`logs_ap/coverage.tsv` samples whose functions now have C). Track B merges `origin/track-a`
+regularly; that file is the handoff.
 
 ## 3. Machine rules — these cost runs, they are not preferences
 
 1. **One `tls_runner.exe` at a time, host idle.** Track B's gate fingerprint is the handover frame:
-   it must be **1 680**. A loaded host moves it (660 / 780 / 900 / 960 / 1080) and every Track B
-   measurement taken then is **void, not a regression**. A 998-unit MWCC build saturates this
-   machine exactly like a running 3D game does.
+   it must be **1 680**. A loaded host moves it and every Track B measurement taken then is
+   **void, not a regression**. A 998-unit MWCC build saturates this machine exactly like a running
+   3D game does.
 2. **Never run the game.** You do not launch `build/recomp/tls_runner.exe`, ever.
 3. **Never run `tools/invariant.ps1`.** That is Track B's gate.
-4. **Never build or link `recomp/` or the aurora DLL** — Track B owns those, and Windows holds the
-   images while a run is in flight.
-5. **Lock the host before a long build** (the Track B agent does the same before a run):
-   create `G:\Program\Project The Maybe(Not) Last Story\logs_ap\HOST.lock` containing
+4. **Never build or link `recomp/` or the aurora DLL** — Track B owns those.
+5. **Lock the host before a long build**: create
+   `G:\Program\Project The Maybe(Not) Last Story\logs_ap\HOST.lock` containing
    `track-a-build <utc-timestamp>`; delete it when the build finishes. If the file exists and its
-   timestamp is under 30 minutes old, wait. If it is older, it is stale — replace it.
+   timestamp is under 30 minutes old, wait. If it is older, it is stale — replace it. **A second
+   agent has been observed in the Track B checkout**; if the lock vanished while your build ran,
+   assume a run was started and re-check its age before trusting any timing.
 
 ## 4. Path ownership
 
@@ -132,23 +137,30 @@ Commit **explicit paths**, never `git add -A` (the other agent may have unstaged
 repo). Commit on `track-a` only. Style, from the existing history:
 
 ```
-track-a: decompile <what> (<N> B) to 100.0% matching C
-track-a: Batch <N> - name <k> core <areas> routines (covers <calls> calls across <files> files)
+track-a: decompile <what> (<N> B) to readable C, coverage rank <n>
+track-a: Batch <N> - name <k> core <areas> routines (covers <c> calls across <files> files)
 ```
 
 ## 5. Verification, always
 
 ```powershell
-python configure.py progress          # the number must not go down; naming must not change it
+python configure.py progress          # must not go down; it is a build sanity check now
 .\\tools\\w64devkit\\bin\\ninja.exe   # must finish green
-tools\\objdiff-cli.exe diff -1 <unit> --format json   # per function, 0 % diff before committing
+tools\\objdiff-cli.exe diff -1 <unit> --format json   # sanity, not a 100 % requirement
 ```
 
-## 6. What "done" would look like
+Behaviour, not bytes, decides acceptance: a decompiled function is right when it computes what the
+retail code computes, and the native replacement leaves the gate's references unchanged.
 
-* `progress` at 99.30 % with the data gap closed (0.06 %) — the binary is then byte-identical.
-* The top Track B hot functions have names, and the three or four largest are readable C.
-* `docs/TRACK_A_HANDOFF.md` says what Track B can now read that it could not before.
+## 6. What "done" looks like
+
+* `logs_ap/coverage.tsv`'s top 561 **game** functions have readable C — that is 99 % of the
+  measured path and the first playable native slice (`docs/NATIVE_PORT_PLAN.md` §4).
+* The top 47 are readable C *and* named.
+* `docs/TRACK_A_HANDOFF.md` says what Track B can now compile natively that it could not before,
+  and the coverage percentage moved.
+* Beyond that: every executed function on every path, which the plan puts at "most of a year of
+  continuous work", not a session.
 
 If you run out of budget, stop at a committed, green state and write the handoff. Do not leave the
 build red.

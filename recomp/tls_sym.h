@@ -21,6 +21,12 @@ extern "C" {
  * `out` is always NUL-terminated. Safe to call before any other initialisation. */
 void tls_sym_format(uint32_t addr, char* out, size_t n);
 
+/* 5c.46 AP-CF: the START of the function containing `addr` (0 when unknown), with its size in
+ * `size_out` when that pointer is not NULL. `tls_sym_format` answers "which function and how far
+ * into it"; coverage counting needs "which function" alone, because two blocks of one function must
+ * aggregate to one row. */
+uint32_t tls_sym_fn_start(uint32_t addr, uint32_t* size_out);
+
 #ifdef __cplusplus
 }
 #endif
