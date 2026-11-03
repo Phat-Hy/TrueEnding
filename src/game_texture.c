@@ -4,7 +4,7 @@
 /* External function declarations */
 extern void _restgpr_26(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p, s32 count);
 extern void sound_initChannelParams(void);
 extern void mission_updateStub(void);
 extern void fn_8005DFC8(void);
@@ -15,9 +15,9 @@ extern void seq_setViewportAndScissor(void);
 extern void fn_80076174(void);
 extern void fn_800A9788(void);
 extern void fn_800A9794(void);
-extern void fn_800B33A8(void);
+extern void fn_800B33A8(void *p);
 extern void fn_800B3454(void);
-extern void gx_captureEfbToTexture(void);
+extern void gx_captureEfbToTexture(void *obj, u32 clear);
 extern void gx_captureEfbToTextureFmt(void);
 struct atn_LH_Texture; struct atn_LH_Texture* atn_LH_Texture_constructor(struct atn_LH_Texture* this);
 extern void atn_LH_Texture_destructAndFree(void);
@@ -33,7 +33,7 @@ extern void fn_806163E0(void);
 extern void GXSetZMode(void);
 extern void fn_8068A6D8(void);
 extern void fn_8068A918(void);
-extern void __construct_new_array(void);
+extern void __construct_new_array(void *array, void *ctor, void *dtor, u32 size, u32 count);
 
 /* External data declarations */
 extern u8 lbl_80732E28[];
@@ -80,8 +80,8 @@ void fn_800B64DC(void);
 void fn_800B65B4(void);
 void fn_800B6684(void);
 void fn_800B66A4(void);
-void fn_800B66E0(void);
-void fn_800B671C(void);
+void fn_800B66E0(void *p);
+void *fn_800B671C(void *p, s32 count);
 void fn_800B675C(void);
 void fn_800B678C(void);
 void fn_800B67F8(void);
@@ -431,17 +431,9 @@ lbl_fn_800B65B4_0000040C:
     blr
 }
 
-asm void fn_800B6684(void)
+void fn_800B6684(void)
 {
-    nofralloc
-    lis r3, lbl_807C74A0@ha
-    lis r4, mission_updateStub@ha
-    addi r3, r3, lbl_807C74A0@l
-    li r5, 0x0
-    addi r4, r4, mission_updateStub@l
-    li r6, 0xc
-    li r7, 0x10
-    b __construct_new_array
+    __construct_new_array(lbl_807C74A0, mission_updateStub, 0, 0xc, 0x10);
 }
 
 asm void fn_800B66A4(void)
@@ -464,46 +456,18 @@ asm void fn_800B66A4(void)
     blr
 }
 
-asm void fn_800B66E0(void)
+void fn_800B66E0(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    li r4, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    lwz r3, lbl_8087EFB4
-    bl gx_captureEfbToTexture
-    mr r3, r31
-    bl fn_800B33A8
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    gx_captureEfbToTexture((void *)lbl_8087EFB4, 0);
+    fn_800B33A8(p);
 }
 
-asm void fn_800B671C(void)
+void *fn_800B671C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B671C_0000052C
-    cmpwi r4, 0x0
-    ble lbl_fn_800B671C_0000052C
-    bl dtor_80084684
-lbl_fn_800B671C_0000052C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p, count);
+    }
+    return p;
 }
 
 asm void fn_800B675C(void)
