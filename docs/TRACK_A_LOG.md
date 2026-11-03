@@ -23,7 +23,7 @@ Next:     the 3-5 functions worth naming or decompiling next
 
 <!-- newest first -->
 
-### 2026-11-01 — Unit A2: C Decompilation of atn_LH_Texture Lifecycle Methods (256 B)
+### 2026-11-01 ï¿½ Unit A2: C Decompilation of atn_LH_Texture Lifecycle Methods (256 B)
 
 Numbers:  progress before -> after: 99.30 % -> 99.30 % (7,425,512 / 7,477,608 bytes, 18,054 / 18,155 functions)
 Self-check (asm void): git diff -U0 -- src/ shows -2 / +0 (net conversion: 2 functions converted from asm void to readable C)
@@ -43,7 +43,7 @@ Next:
 2. Batch 11 renames: Event::Puppeteer<atn::Model> and Event::Puppeteer<CharaTask> (lbl_8072F8A8, lbl_8072F8C8) and AI::Script::CharaAi family.
 
 
-### 2026-11-01 — Unit A2: C Decompilation of atn_LH_Texture and Task Manager Bootstrap Resolution
+### 2026-11-01 ï¿½ Unit A2: C Decompilation of atn_LH_Texture and Task Manager Bootstrap Resolution
 
 Numbers:  progress before -> after: 99.30 % -> 99.30 % (7,425,512 / 7,477,608 bytes, 18,054 / 18,155 functions)
 Self-check (asm void): git diff -U0 -- src/ shows -4 / +2 (net conversion: 2 functions converted from asm void to readable C)
@@ -68,7 +68,7 @@ Next:
 3. Batch 11 renames in Event::Puppeteer<atn::Model> and Event::Puppeteer<CharaTask> (lbl_8072F8A8, lbl_8072F8C8).
 
 
-### 2026-11-01 — Batch 10: atn::Fade*, atn::LensFlare, ArenaTask, AreaEffConfig, and Arms Renames (25 functions)
+### 2026-11-01 ï¿½ Batch 10: atn::Fade*, atn::LensFlare, ArenaTask, AreaEffConfig, and Arms Renames (25 functions)
 
 Numbers:  progress before -> after: 99.30 % -> 99.30 % (7,425,512 / 7,477,608 bytes, 18,054 / 18,155 functions)
 Named:
@@ -1190,3 +1190,22 @@ of conversions that are byte-fuzzy, not byte-exact - invisible in the rounded 99
 session are matching-neutral regardless: at a fixed HEAD and fixed split artifacts the count is 17,992 both
 with the rename applied and with it reverted. Also note the worktree is being driven concurrently by another
 Track A agent - before committing, re-check `git log --oneline -1`.
+
+## Session 2026-11-03 - Batch 10: six game_action state machines (1 392 B) to 100.0% matching C
+
+Two more copies of the battle state-machine family (Batch 6-8), found by uild/shapes.ps1 as the two
+largest remaining repeated groups in src/game_action.c. Both were converted verbatim from a landed
+sibling, because the body was already solved:
+
+  * fn_8002DA90 / fn_8002E47C / fn_8002ECCC (232 B each) - template game_collision.c:fn_80025980.
+    Reads lbl_807C68C0+0x8 (gate), +0x54 (hi) and +0x50 (lo); computes v = lo - hi/2 and a span; adds
+    rand() % span to v; fills a=0, b=0, c=v, d=*(lbl_807C68C0+0x20); calls
+    battle_getCharacterState(4, &d, &c, &b, &a); sets lbl_807C6A40 = 1; returns 5.
+  * fn_8002BBEC / fn_8002BF30 / fn_8002CC58 (220 B each) - template game_stage.c:fn_80020914.
+    Same gate and span arithmetic, but +0x4c (hi) / +0x48 (lo), d = v instead of the +0x20 load,
+    battle_getCharacterState(0, &d, &c, &b, &a); returns 7.
+
+Both variants keep the declaration order d, c, b, a (c=... before d=...) and the one-case switch, which
+is what produces the repeated flag store and the cmpwi tail. Each verified match=100, 0 diffs;
+main/game_action all-52 at 100.00. Full ninja exit 0, orig/main.dol: OK, progress identical
+(7,424,564 B / 17,992 fn) because the asm bodies already matched. 6 asm blocks retired.
