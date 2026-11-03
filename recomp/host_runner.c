@@ -1807,16 +1807,22 @@ int main(int argc, char** argv) {
                 const double avg_cpu = s_fs_cpu / 30.0;
                 extern double g_efb_ms;
                 extern unsigned long g_efb_n;
+                extern unsigned long long g_efb_px;
                 printf("[FrameSplit] frame %d: CPU %.2f ms/frame = blocks %.2f + drain %.2f + steps %.2f "
-                       "(alarms %.2f) + input %.2f + other %.2f | EFB copies %.2f ms in %lu calls\n",
+                       "(alarms %.2f) + input %.2f + other %.2f | EFB copies %.2f ms in %lu calls, "
+                       "%.2f Mpx (%.2f ns/px, %.1f us/call)\n",
                        frame, avg_cpu, s_fs_blocks / 30.0, s_fs_drain / 30.0, s_fs_steps / 30.0,
                        s_fs_alarms / 30.0, s_fs_input / 30.0,
                        avg_cpu - (s_fs_blocks + s_fs_drain + s_fs_steps + s_fs_input) / 30.0,
-                       g_efb_ms / 30.0, g_efb_n);
+                       g_efb_ms / 30.0, g_efb_n,
+                       (double)g_efb_px / 30.0 / 1e6,
+                       (g_efb_px ? (g_efb_ms / 30.0) * 1e6 / ((double)g_efb_px / 30.0) : 0.0),
+                       (g_efb_n ? (g_efb_ms / 30.0) * 1000.0 / (double)g_efb_n : 0.0));
                 fflush(stdout);
                 s_fs_blocks = s_fs_steps = s_fs_alarms = s_fs_drain = s_fs_input = s_fs_cpu = 0.0;
                 g_efb_ms = 0.0;
                 g_efb_n = 0;
+                g_efb_px = 0;
             }
         }
 

@@ -2245,6 +2245,7 @@ static void efb_dst_decode_texel(const uint8_t* guest, uint32_t format, uint32_t
  * not an inference. g_efb_ms/g_efb_n are reset and printed by the runner's TLS_FRAME_SPLIT line. */
 double g_efb_ms = 0.0;
 unsigned long g_efb_n = 0;
+unsigned long long g_efb_px = 0;   /* source pixels copied, for area-vs-call attribution */
 static void d3d11_efb_copy_to_guest_impl(uint32_t dst_guest, uint32_t x0, uint32_t y0,
                                          uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                          uint32_t pitch, uint32_t exec);
@@ -2264,6 +2265,7 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
     static int s_skip_copies = -1;
     if (s_skip_copies < 0) s_skip_copies = getenv("TLS_AURORA_SKIP_COPIES") ? 1 : 0;
     if (s_skip_copies) { ++g_efb_n; return; }
+    if (x1 >= x0 && y1 >= y0) g_efb_px += (unsigned long long)(x1 - x0 + 1) * (unsigned long long)(y1 - y0 + 1);
     if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&a);
     d3d11_efb_copy_to_guest_impl(dst_guest, x0, y0, x1, y1, format, half_scale, pitch, exec);
