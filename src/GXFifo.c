@@ -39,7 +39,7 @@ void GXSaveCPUFifo(void);
 u8 fn_80612A50(void);
 void GXGetFifoStatus(void);
 void GXGetFifoCount(const void *fifo, u32 *count, u32 *wrap);
-void fn_80612B10(void);
+u32 fn_80612B10(u32 v);
 void fn_80612B60(void);
 void fn_80612C00(void);
 void __GXFifoInit(void);
@@ -594,26 +594,16 @@ void GXGetFifoCount(const void *fifo, u32 *count, u32 *wrap)
     *wrap = *(const u32 *)((const u8 *)fifo + 0x18);
 }
 
-asm void fn_80612B10(void)
+u32 fn_80612B10(u32 v)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    stw r30, 0x8(r1)
-    mr r30, r3
-    lwz r31, lbl_8088008C
-    bl OSDisableInterrupts
-    stw r30, lbl_8088008C
-    bl OSRestoreInterrupts
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u32 old;
+    u32 level;
+
+    old = lbl_8088008C;
+    level = OSDisableInterrupts();
+    lbl_8088008C = v;
+    OSRestoreInterrupts(level);
+    return old;
 }
 
 asm void fn_80612B60(void)

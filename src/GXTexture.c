@@ -41,8 +41,8 @@ void fn_80616380(void *obj, void *val);
 void fn_80616390(void *obj, u32 val);
 u32 fn_806163A0(const void *obj);
 u32 fn_806163B0(const void *p);
-void fn_806163C0(void);
-void fn_806163E0(void);
+u16 fn_806163C0(void *p);
+u16 fn_806163E0(void *p);
 void *fn_80616400(const void *obj);
 u32 fn_80616410(const void *obj);
 u32 fn_80616420(const void *obj);
@@ -92,24 +92,14 @@ u32 fn_806163B0(const void *p)
     return (*(const u32 *)((const u8 *)p + 0xc) & 0x00ffffff) << 5;
 }
 
-asm void fn_806163C0(void)
+u16 fn_806163C0(void *p)
 {
-    nofralloc
-    lwz r0, 0x8(r3)
-    clrlwi r3, r0, 22
-    addi r0, r3, 0x1
-    clrlwi r3, r0, 16
-    blr
+    return (u16)((*(u32 *)((char *)p + 8) & 0x3ff) + 1);
 }
 
-asm void fn_806163E0(void)
+u16 fn_806163E0(void *p)
 {
-    nofralloc
-    lwz r0, 0x8(r3)
-    extrwi r3, r0, 10, 12
-    addi r0, r3, 0x1
-    clrlwi r3, r0, 16
-    blr
+    return (u16)(((*(u32 *)((char *)p + 8) >> 10) & 0x3ff) + 1);
 }
 
 void *fn_80616400(const void *obj)

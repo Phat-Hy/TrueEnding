@@ -12,6 +12,8 @@ typedef struct GXData {
 
 /* Three-bit distance-attenuation field at LSB 4..6. */
 typedef struct { u32 hi : 25; u32 distAttn : 3; u32 lo : 4; } LightAttnBits;
+/* Two 2-bit fields at LSB 0..1 and 2..3 of a caller-supplied word. */
+typedef struct { u32 hi : 28; u32 f1 : 2; u32 f0 : 2; } LightHeadBits;
 
 #define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
 #define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
@@ -59,7 +61,7 @@ void fn_80615700(void *light, f32 x, f32 y, f32 z, f32 w, f32 v, f32 u);
 void fn_80615720(void);
 void fn_806158C0(void);
 void fn_80615990(void *light, f32 x, f32 y, f32 z);
-void fn_806159A0(void);
+void fn_806159A0(void *light, f32 x, f32 y, f32 z);
 void fn_806159C0(void);
 void fn_80615AD0(void *dest, const void *src);
 void fn_80615AE0(void);
@@ -72,7 +74,7 @@ void fn_80615F30(void);
 void GXInitLightObj(void);
 void fn_80616200(void);
 void GXClampLightAngle(void);
-void fn_80616360(void);
+void fn_80616360(u32 *p, u32 a, u32 b);
 
 void fn_80615700(void *light, f32 x, f32 y, f32 z, f32 w, f32 v, f32 u)
 {
@@ -273,16 +275,12 @@ void fn_80615990(void *light, f32 x, f32 y, f32 z)
     p[2] = z;
 }
 
-asm void fn_806159A0(void)
+void fn_806159A0(void *light, f32 x, f32 y, f32 z)
 {
-    nofralloc
-    fneg f4, f1
-    fneg f1, f2
-    fneg f0, f3
-    stfs f4, 0x34(r3)
-    stfs f1, 0x38(r3)
-    stfs f0, 0x3c(r3)
-    blr
+    f32 *p = (f32 *)((char *)light + 0x34);
+    p[0] = -x;
+    p[1] = -y;
+    p[2] = -z;
 }
 
 asm void fn_806159C0(void)
@@ -980,12 +978,12 @@ lbl_GXClampLightAngle_00000C28:
     blr
 }
 
-asm void fn_80616360(void)
+void fn_80616360(u32 *p, u32 a, u32 b)
 {
-    nofralloc
-    lwz r0, 0x0(r3)
-    rlwimi r0, r4, 0, 30, 31
-    rlwimi r0, r5, 2, 28, 29
-    stw r0, 0x0(r3)
-    blr
+    u32 reg;
+
+    reg = *p;
+    ((LightHeadBits *)&reg)->f0 = a;
+    ((LightHeadBits *)&reg)->f1 = b;
+    *p = reg;
 }

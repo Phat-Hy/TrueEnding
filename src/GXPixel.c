@@ -26,19 +26,19 @@ extern u32 lbl_808800B8;
 /* Function declarations */
 void fn_80618F60(void);
 void fn_806190A0(void);
-void fn_80619260(void);
+void fn_80619260(void *p);
 void fn_806193D0(void);
 void fn_80619600(void);
 void fn_806196E0(void);
 void fn_806197B0(void);
 void fn_80619920(void);
-void fn_806199D0(void);
+void *fn_806199D0(void *p);
 void fn_80619A00(void);
 void mem_heap_free(void);
 void fn_80619B80(void);
 u16 fn_80619C60(void *p, u16 v);
 void fn_80619CB0(void);
-void fn_80619D40(void);
+void *fn_80619D40(void *p);
 void fn_80619D70(void);
 void fn_80619E90(void);
 void fn_80619F30(void);
@@ -271,7 +271,7 @@ lbl_fn_806190A0_000002D0:
     blr
 }
 
-asm void fn_80619260(void)
+asm void fn_80619260(void *p)
 {
     nofralloc
     stwu r1, -0x20(r1)
@@ -839,21 +839,10 @@ lbl_fn_80619920_00000A5C:
     blr
 }
 
-asm void fn_806199D0(void)
+void *fn_806199D0(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    bl fn_80619260
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    fn_80619260(p);
+    return p;
 }
 
 asm void fn_80619A00(void)
@@ -1086,21 +1075,10 @@ lbl_fn_80619CB0_00000DC0:
     blr
 }
 
-asm void fn_80619D40(void)
+void *fn_80619D40(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    bl fn_80619260
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    fn_80619260(p);
+    return p;
 }
 
 asm void fn_80619D70(void)

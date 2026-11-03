@@ -1565,3 +1565,42 @@ shortened by one word) - check the `lwz`/`stw` offsets in the diff first when th
 
 Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 15 asm blocks retired (14,707 -> 14,692).
+## Session 2026-11-03 - Batch 21: wrappers, bit extractors and an interrupt-locked swap (272 B)
+
+Eight functions, five units, 272 B, all at 100.0 %:
+
+| unit | function | bytes | shape |
+|---|---|---|---|
+| GXFrameBuf | fn_80615400 | 20 | `0x23c` 2-bit field at LSB 7..8 (a *second* bitfield view of the word fn_80614E40 uses at 12..13) |
+| GXFifo | fn_80612B10 | 68 | read the global, `OSDisableInterrupts`, store, `OSRestoreInterrupts`, return the old value |
+| GXPixel | fn_806199D0 | 48 | `fn_80619260(p); return p;` - the caller's pointer survives in a callee-saved register |
+| GXPixel | fn_80619D40 | 48 | the same body; two copies in one unit |
+| GXLight | fn_806159A0 | 28 | three `fneg` + three `stfs` at `light + 0x34` |
+| GXLight | fn_80616360 | 20 | two 2-bit fields at LSB 0..1 / 2..3 of a caller-supplied word |
+| GXTexture | fn_806163C0 | 20 | `(u16)((*(u32 *)(p + 8) & 0x3ff) + 1)` - `clrlwi` twice, the second one is the `u16` return |
+| GXTexture | fn_806163E0 | 20 | `(u16)(((*(u32 *)(p + 8) >> 10) & 0x3ff) + 1)` - `extrwi`, so a `>> 10` *is* expressible when it stands alone |
+
+Notes:
+
+* **Two bitfield views of one word are normal, not a mistake.** `0x23c` has a 2-bit field at LSB 12..13
+  (fn_80614E40) *and* one at LSB 7..8 (fn_80615400); each function gets its own typedef over the same
+  member. The same word is also read whole by `GXSetDispCopyDst`. Compose the views; do not try to make
+  one struct fit every user.
+* **A `>> 10` is only a wall when it has to fold into an `rlwimi`.** Standalone (`extrwi`, or a
+  `>> 1`/`>> 9` feeding a plain insert) it compiles exactly as in retail; the walls in §9.19/§9.20 are
+  specifically the cases where retail fold the shift into the *rotate* of an insert (`SH=31`/`SH=23`).
+* **Widening a callee's prototype also widens its `asm` header.** `fn_80619260` was declared and
+  defined `(void)`; calling it as `fn_80619260(p)` needs both the forward declaration *and* the
+  `asm void fn_80619260(void *p)` header changed (nofralloc bodies take parameters without changing a
+  byte). This is §9.16 lesson 5, hit again.
+* Wrappers that return their own argument are `void *` returning, not `void` - retail ends with
+  `mr r3, r31`, which only exists when the return value is used.
+
+Attempted and reverted: **fn_806156C0 (56 B) - 55 %.** Two BP writes of the constants `0x550003ff` and
+`0x560003ff` either side of a second `0x61` byte. The instruction multiset and the volatile order are
+both right, but retail hoists the second constant's `lis`/`addi` *and* puts its `stw` after the
+`li r0, 0` that belongs to `bpSentNot`, while this build keeps each `stb`/`stw` pair adjacent. That is
+pure scheduling across two volatile stores; no source spelling reaches it.
+
+Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+8 asm blocks retired (14,692 -> 14,684).
