@@ -6,7 +6,7 @@ extern void _restgpr_23(void);
 extern void _restgpr_27(void);
 extern void _savegpr_23(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void sys_noopCallback(void);
 extern void actor_validateIndex(void);
 extern void actor_dispatchMessage(void);
@@ -84,12 +84,12 @@ void fn_800897D4(void);
 void node_destroy(void);
 u32 fn_8008984C(void);
 u32 fn_80089854(void);
-void fn_8008985C(void);
-void fn_8008989C(void);
-void fn_800898DC(void);
-void fn_8008991C(void);
-void fn_8008995C(void);
-void fn_8008999C(void);
+void *fn_8008985C(void *p, s32 count);
+void *fn_8008989C(void *p, s32 count);
+void *fn_800898DC(void *p, s32 count);
+void *fn_8008991C(void *p, s32 count);
+void *fn_8008995C(void *p, s32 count);
+void *fn_8008999C(void *p, s32 count);
 void fn_800899DC(void);
 u32 area_getAreaId(const u32 *p);
 void fn_80089AD4(void);
@@ -501,136 +501,52 @@ u32 fn_80089854(void)
     return 1;
 }
 
-asm void fn_8008985C(void)
+void *fn_8008985C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8008985C_00000508
-    cmpwi r4, 0x0
-    ble lbl_fn_8008985C_00000508
-    bl dtor_80084684
-lbl_fn_8008985C_00000508:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8008989C(void)
+void *fn_8008989C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8008989C_00000548
-    cmpwi r4, 0x0
-    ble lbl_fn_8008989C_00000548
-    bl dtor_80084684
-lbl_fn_8008989C_00000548:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800898DC(void)
+void *fn_800898DC(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800898DC_00000588
-    cmpwi r4, 0x0
-    ble lbl_fn_800898DC_00000588
-    bl dtor_80084684
-lbl_fn_800898DC_00000588:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8008991C(void)
+void *fn_8008991C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8008991C_000005C8
-    cmpwi r4, 0x0
-    ble lbl_fn_8008991C_000005C8
-    bl dtor_80084684
-lbl_fn_8008991C_000005C8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8008995C(void)
+void *fn_8008995C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8008995C_00000608
-    cmpwi r4, 0x0
-    ble lbl_fn_8008995C_00000608
-    bl dtor_80084684
-lbl_fn_8008995C_00000608:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_8008999C(void)
+void *fn_8008999C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_8008999C_00000648
-    cmpwi r4, 0x0
-    ble lbl_fn_8008999C_00000648
-    bl dtor_80084684
-lbl_fn_8008999C_00000648:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800899DC(void)

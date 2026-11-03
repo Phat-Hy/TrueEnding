@@ -6,7 +6,7 @@ extern void _restgpr_20(void);
 extern void _restgpr_27(void);
 extern void _savegpr_20(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void fn_800584B4(void);
 extern void fn_80059240(void);
 extern void gimmick_updateAll(void);
@@ -71,15 +71,15 @@ void atn_ComDrawColliObject_execute(void);
 void atn_ComDrawColliTree_execute(void);
 void atn_ComDrawD3TextureMask_execute(void);
 void atn_ComDrawWindow_execute(void);
-void atn_ComDrawLine_destructor(void);
-void atn_ComDrawTextureAdd_destructor(void);
-void atn_ComDrawTextureMono_destructor(void);
-void atn_ComDrawTextureMaskMono_destructor(void);
-void atn_ComDrawFontSideFade_destructor(void);
-void atn_ComDrawColliObject_destructor(void);
-void atn_ComDrawColliTree_destructor(void);
-void atn_ComDrawD3TextureMask_destructor(void);
-void atn_ComDrawWindow_destructor(void);
+void *atn_ComDrawLine_destructor(void *p, s32 count);
+void *atn_ComDrawTextureAdd_destructor(void *p, s32 count);
+void *atn_ComDrawTextureMono_destructor(void *p, s32 count);
+void *atn_ComDrawTextureMaskMono_destructor(void *p, s32 count);
+void *atn_ComDrawFontSideFade_destructor(void *p, s32 count);
+void *atn_ComDrawColliObject_destructor(void *p, s32 count);
+void *atn_ComDrawColliTree_destructor(void *p, s32 count);
+void *atn_ComDrawD3TextureMask_destructor(void *p, s32 count);
+void *atn_ComDrawWindow_destructor(void *p, s32 count);
 
 asm void atn_ComDrawLine_execute(void)
 {
@@ -4043,200 +4043,74 @@ lbl_atn_ComDrawWindow_execute_00003A78:
     blr
 }
 
-asm void atn_ComDrawLine_destructor(void)
+void *atn_ComDrawLine_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawLine_destructor_00003B38
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawLine_destructor_00003B38
-    bl dtor_80084684
-lbl_atn_ComDrawLine_destructor_00003B38:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawTextureAdd_destructor(void)
+void *atn_ComDrawTextureAdd_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawTextureAdd_destructor_00003B78
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawTextureAdd_destructor_00003B78
-    bl dtor_80084684
-lbl_atn_ComDrawTextureAdd_destructor_00003B78:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawTextureMono_destructor(void)
+void *atn_ComDrawTextureMono_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawTextureMono_destructor_00003BB8
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawTextureMono_destructor_00003BB8
-    bl dtor_80084684
-lbl_atn_ComDrawTextureMono_destructor_00003BB8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawTextureMaskMono_destructor(void)
+void *atn_ComDrawTextureMaskMono_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawTextureMaskMono_destructor_00003BF8
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawTextureMaskMono_destructor_00003BF8
-    bl dtor_80084684
-lbl_atn_ComDrawTextureMaskMono_destructor_00003BF8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawFontSideFade_destructor(void)
+void *atn_ComDrawFontSideFade_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawFontSideFade_destructor_00003C38
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawFontSideFade_destructor_00003C38
-    bl dtor_80084684
-lbl_atn_ComDrawFontSideFade_destructor_00003C38:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawColliObject_destructor(void)
+void *atn_ComDrawColliObject_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawColliObject_destructor_00003C78
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawColliObject_destructor_00003C78
-    bl dtor_80084684
-lbl_atn_ComDrawColliObject_destructor_00003C78:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawColliTree_destructor(void)
+void *atn_ComDrawColliTree_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawColliTree_destructor_00003CB8
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawColliTree_destructor_00003CB8
-    bl dtor_80084684
-lbl_atn_ComDrawColliTree_destructor_00003CB8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawD3TextureMask_destructor(void)
+void *atn_ComDrawD3TextureMask_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawD3TextureMask_destructor_00003CF8
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawD3TextureMask_destructor_00003CF8
-    bl dtor_80084684
-lbl_atn_ComDrawD3TextureMask_destructor_00003CF8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void atn_ComDrawWindow_destructor(void)
+void *atn_ComDrawWindow_destructor(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_atn_ComDrawWindow_destructor_00003D38
-    cmpwi r4, 0x0
-    ble lbl_atn_ComDrawWindow_destructor_00003D38
-    bl dtor_80084684
-lbl_atn_ComDrawWindow_destructor_00003D38:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }

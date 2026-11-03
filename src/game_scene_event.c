@@ -5,7 +5,7 @@
 extern void __files(void);
 extern void _restgpr_26(void);
 extern void _savegpr_26(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void collision_testLineSegment(void);
 extern void mem_free(void);
 extern void map_debugLog(void);
@@ -114,16 +114,16 @@ void fn_801AFAC0(void);
 void fn_801AFF1C(void);
 void fn_801B0260(void);
 void fn_801B0300(void);
-void fn_801B0438(void);
-void fn_801B0478(void);
-void fn_801B04B8(void);
+void *fn_801B0438(void *p, s32 count);
+void *fn_801B0478(void *p, s32 count);
+void *fn_801B04B8(void *p, s32 count);
 void fn_801B04F8(void);
-void fn_801B0590(void);
-void fn_801B05D0(void);
-void fn_801B0610(void);
-void fn_801B0650(void);
-void fn_801B0690(void);
-void fn_801B06D0(void);
+void *fn_801B0590(void *p, s32 count);
+void *fn_801B05D0(void *p, s32 count);
+void *fn_801B0610(void *p, s32 count);
+void *fn_801B0650(void *p, s32 count);
+void *fn_801B0690(void *p, s32 count);
+void *fn_801B06D0(void *p, s32 count);
 void fn_801B0710(void);
 void fn_801B07D4(void);
 void fn_801B0854(void);
@@ -1612,70 +1612,28 @@ lbl_fn_801B0300_000014E4:
     blr
 }
 
-asm void fn_801B0438(void)
+void *fn_801B0438(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0438_00001520
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0438_00001520
-    bl dtor_80084684
-lbl_fn_801B0438_00001520:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B0478(void)
+void *fn_801B0478(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0478_00001560
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0478_00001560
-    bl dtor_80084684
-lbl_fn_801B0478_00001560:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B04B8(void)
+void *fn_801B04B8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B04B8_000015A0
-    cmpwi r4, 0x0
-    ble lbl_fn_801B04B8_000015A0
-    bl dtor_80084684
-lbl_fn_801B04B8_000015A0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801B04F8(void)
@@ -1724,136 +1682,52 @@ lbl_fn_801B04F8_00001630:
     blr
 }
 
-asm void fn_801B0590(void)
+void *fn_801B0590(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0590_00001678
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0590_00001678
-    bl dtor_80084684
-lbl_fn_801B0590_00001678:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B05D0(void)
+void *fn_801B05D0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B05D0_000016B8
-    cmpwi r4, 0x0
-    ble lbl_fn_801B05D0_000016B8
-    bl dtor_80084684
-lbl_fn_801B05D0_000016B8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B0610(void)
+void *fn_801B0610(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0610_000016F8
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0610_000016F8
-    bl dtor_80084684
-lbl_fn_801B0610_000016F8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B0650(void)
+void *fn_801B0650(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0650_00001738
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0650_00001738
-    bl dtor_80084684
-lbl_fn_801B0650_00001738:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B0690(void)
+void *fn_801B0690(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B0690_00001778
-    cmpwi r4, 0x0
-    ble lbl_fn_801B0690_00001778
-    bl dtor_80084684
-lbl_fn_801B0690_00001778:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801B06D0(void)
+void *fn_801B06D0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801B06D0_000017B8
-    cmpwi r4, 0x0
-    ble lbl_fn_801B06D0_000017B8
-    bl dtor_80084684
-lbl_fn_801B06D0_000017B8:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801B0710(void)

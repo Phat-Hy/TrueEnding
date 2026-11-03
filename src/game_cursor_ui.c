@@ -3,7 +3,7 @@
 
 /* External function declarations */
 extern void DCInvalidateRange(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void actor_dispatchMessage(void);
 extern void talk_formatQuotedString(void);
 extern void fn_800638B0(void);
@@ -102,13 +102,13 @@ void fn_800A8FF0(void);
 void fn_800A90FC(void);
 void fn_800A9100(void);
 void fn_800A9104(void);
-void fn_800A9154(void);
-void fn_800A9194(void);
-void fn_800A91D4(void);
-void fn_800A9214(void);
-void fn_800A9254(void);
+void *fn_800A9154(void *p, s32 count);
+void *fn_800A9194(void *p, s32 count);
+void *fn_800A91D4(void *p, s32 count);
+void *fn_800A9214(void *p, s32 count);
+void *fn_800A9254(void *p, s32 count);
 void fn_800A9294(void);
-void fn_800A92F0(void);
+void *fn_800A92F0(void *p, s32 count);
 void fn_800A9330(void);
 void fn_800A93C4(void);
 void fn_800A9450(void);
@@ -1210,114 +1210,44 @@ asm void fn_800A9104(void)
     blr
 }
 
-asm void fn_800A9154(void)
+void *fn_800A9154(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A9154_00000F84
-    cmpwi r4, 0x0
-    ble lbl_fn_800A9154_00000F84
-    bl dtor_80084684
-lbl_fn_800A9154_00000F84:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800A9194(void)
+void *fn_800A9194(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A9194_00000FC4
-    cmpwi r4, 0x0
-    ble lbl_fn_800A9194_00000FC4
-    bl dtor_80084684
-lbl_fn_800A9194_00000FC4:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800A91D4(void)
+void *fn_800A91D4(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A91D4_00001004
-    cmpwi r4, 0x0
-    ble lbl_fn_800A91D4_00001004
-    bl dtor_80084684
-lbl_fn_800A91D4_00001004:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800A9214(void)
+void *fn_800A9214(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A9214_00001044
-    cmpwi r4, 0x0
-    ble lbl_fn_800A9214_00001044
-    bl dtor_80084684
-lbl_fn_800A9214_00001044:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800A9254(void)
+void *fn_800A9254(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A9254_00001084
-    cmpwi r4, 0x0
-    ble lbl_fn_800A9254_00001084
-    bl dtor_80084684
-lbl_fn_800A9254_00001084:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800A9294(void)
@@ -1349,26 +1279,12 @@ lbl_fn_800A9294_000010DC:
     blr
 }
 
-asm void fn_800A92F0(void)
+void *fn_800A92F0(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800A92F0_00001120
-    cmpwi r4, 0x0
-    ble lbl_fn_800A92F0_00001120
-    bl dtor_80084684
-lbl_fn_800A92F0_00001120:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800A9330(void)

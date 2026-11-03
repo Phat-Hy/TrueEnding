@@ -6,7 +6,7 @@ extern void _restgpr_26(void);
 extern void _restgpr_27(void);
 extern void _savegpr_26(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void collision_testLineSegment(void);
 extern void atn_Model_findBoneIndex(void);
 extern void atn_Anim_setLayerAnimation(void);
@@ -101,16 +101,16 @@ void fn_801BB8BC(void);
 void fn_801BBBDC(void);
 void fn_801BBC48(void);
 void fn_801BBF84(void);
-void fn_801BC188(void);
-void fn_801BC1C8(void);
-void fn_801BC208(void);
-void fn_801BC248(void);
+void *fn_801BC188(void *p, s32 count);
+void *fn_801BC1C8(void *p, s32 count);
+void *fn_801BC208(void *p, s32 count);
+void *fn_801BC248(void *p, s32 count);
 void fn_801BC288(void);
 void fn_801BC3B4(void);
 void fn_801BC410(void);
 void fn_801BC4F4(void);
-void fn_801BC538(void);
-void fn_801BC578(void);
+void *fn_801BC538(void *p, s32 count);
+void *fn_801BC578(void *p, s32 count);
 void fn_801BC5B8(void);
 
 asm void fn_801BAC74(void)
@@ -1578,92 +1578,36 @@ lbl_fn_801BBF84_000014EC:
     blr
 }
 
-asm void fn_801BC188(void)
+void *fn_801BC188(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC188_0000153C
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC188_0000153C
-    bl dtor_80084684
-lbl_fn_801BC188_0000153C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801BC1C8(void)
+void *fn_801BC1C8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC1C8_0000157C
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC1C8_0000157C
-    bl dtor_80084684
-lbl_fn_801BC1C8_0000157C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801BC208(void)
+void *fn_801BC208(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC208_000015BC
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC208_000015BC
-    bl dtor_80084684
-lbl_fn_801BC208_000015BC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801BC248(void)
+void *fn_801BC248(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC248_000015FC
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC248_000015FC
-    bl dtor_80084684
-lbl_fn_801BC248_000015FC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801BC288(void)
@@ -1862,48 +1806,20 @@ asm void fn_801BC4F4(void)
     blr
 }
 
-asm void fn_801BC538(void)
+void *fn_801BC538(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC538_000018EC
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC538_000018EC
-    bl dtor_80084684
-lbl_fn_801BC538_000018EC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_801BC578(void)
+void *fn_801BC578(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_801BC578_0000192C
-    cmpwi r4, 0x0
-    ble lbl_fn_801BC578_0000192C
-    bl dtor_80084684
-lbl_fn_801BC578_0000192C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_801BC5B8(void)
