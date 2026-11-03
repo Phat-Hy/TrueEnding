@@ -11,6 +11,26 @@ typedef struct GXData {
     u32 peCtrl;             /* 0x022c */
 } GXData;
 
+/* The pixel-engine register file: a second SDA pointer global, with two-byte registers. */
+typedef struct PEData {
+    u16 word0;              /* 0x0000 */
+    u16 word2;              /* 0x0002 */
+    u16 word4;              /* 0x0004 */
+    u16 word6;              /* 0x0006 */
+    u16 word8;              /* 0x0008 */
+    u16 wordA;              /* 0x000a */
+    u16 wordC;              /* 0x000c */
+    u16 wordE;              /* 0x000e */
+} PEData;
+
+/* One-bit fields of the PE halfwords (16-bit containers, so the pads are 15 minus the LSB index). */
+typedef struct { u16 hi : 11; u16 bit4 : 1; u16 f3 : 3; u16 bit0 : 1; } PeWord0Bits;
+typedef struct { u16 hi : 12; u16 f : 1; u16 lo : 3; } PeWord2Bit3;
+typedef struct { u16 hi : 13; u16 f : 1; u16 lo : 2; } PeWord2Bit2;
+typedef struct { u16 hi : 11; u16 f : 1; u16 lo : 4; } PeWord2Bit4;
+typedef struct { u16 hi : 7; u16 bit8 : 1; u16 byte : 8; } PeWord4Bits;
+typedef struct { u16 hi : 14; u16 f : 2; } PeWord8Bits;
+
 #define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
 #define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
 
@@ -30,7 +50,7 @@ extern void __GXSetDirtyState(void);
 /* External SDA symbols */
 extern GXData *__GXData;
 extern u32 __memReg;
-extern u32 __peReg;
+extern PEData *__peReg;
 extern u8 lbl_808800A0[8];
 extern u8 lbl_808800A8;
 extern u32 lbl_808800AC;
@@ -42,17 +62,17 @@ void GXFlush(void);
 void fn_80613CC0(void);
 void fn_80613E30(void);
 void GXSetDrawSync(void);
-void fn_806140B0(void);
+u16 fn_806140B0(void);
 void fn_806140C0(void);
 void __GXFlushPixelEngine(void);
 void fn_806141C0(void);
-void fn_806141D0(void);
-void fn_806141F0(void);
+void fn_806141D0(u32 a);
+void fn_806141F0(u32 a);
 void fn_80614210(void);
-void fn_80614270(void);
-void fn_80614290(void);
-void fn_806142B0(void);
-void fn_806142D0(void);
+void fn_80614270(u32 a);
+void fn_80614290(u32 a, u32 b);
+void fn_806142B0(u32 a);
+void fn_806142D0(u32 a, u32 b, u32 c);
 void fn_806142F0(void);
 void fn_80614340(void);
 void fn_806143D0(void);
@@ -403,12 +423,9 @@ lbl_GXSetDrawSync_00000470:
     blr
 }
 
-asm void fn_806140B0(void)
+u16 fn_806140B0(void)
 {
-    nofralloc
-    lwz r3, __peReg
-    lhz r3, 0xe(r3)
-    blr
+    return __peReg->wordE;
 }
 
 asm void fn_806140C0(void)
@@ -489,25 +506,27 @@ asm void fn_806141C0(void)
     blr
 }
 
-asm void fn_806141D0(void)
+void fn_806141D0(u32 a)
 {
-    nofralloc
-    lwz r4, __peReg
-    li r0, 0x0
-    rlwimi r0, r3, 0, 30, 31
-    ori r0, r0, 0x4
-    sth r0, 0x8(r4)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = 0;
+    ((PeWord8Bits *)&reg)->f = a;
+    reg = reg | 4;
+    pe->word8 = reg;
 }
 
-asm void fn_806141F0(void)
+void fn_806141F0(u32 a)
 {
-    nofralloc
-    lwz r4, __peReg
-    lhz r0, 0x2(r4)
-    rlwimi r0, r3, 4, 27, 27
-    sth r0, 0x2(r4)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = pe->word2;
+    ((PeWord2Bit4 *)&reg)->f = a;
+    pe->word2 = reg;
 }
 
 asm void fn_80614210(void)
@@ -540,47 +559,51 @@ lbl_fn_80614210_00000650:
     blr
 }
 
-asm void fn_80614270(void)
+void fn_80614270(u32 a)
 {
-    nofralloc
-    lwz r4, __peReg
-    lhz r0, 0x2(r4)
-    rlwimi r0, r3, 3, 28, 28
-    sth r0, 0x2(r4)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = pe->word2;
+    ((PeWord2Bit3 *)&reg)->f = a;
+    pe->word2 = reg;
 }
 
-asm void fn_80614290(void)
+void fn_80614290(u32 a, u32 b)
 {
-    nofralloc
-    lwz r5, __peReg
-    li r0, 0x0
-    rlwimi r0, r4, 0, 24, 31
-    rlwimi r0, r3, 8, 23, 23
-    sth r0, 0x4(r5)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = 0;
+    ((PeWord4Bits *)&reg)->byte = b;
+    ((PeWord4Bits *)&reg)->bit8 = a;
+    pe->word4 = reg;
 }
 
-asm void fn_806142B0(void)
+void fn_806142B0(u32 a)
 {
-    nofralloc
-    lwz r4, __peReg
-    lhz r0, 0x2(r4)
-    rlwimi r0, r3, 2, 29, 29
-    sth r0, 0x2(r4)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = pe->word2;
+    ((PeWord2Bit2 *)&reg)->f = a;
+    pe->word2 = reg;
 }
 
-asm void fn_806142D0(void)
+void fn_806142D0(u32 a, u32 b, u32 c)
 {
-    nofralloc
-    lwz r6, __peReg
-    li r0, 0x0
-    rlwimi r0, r3, 0, 31, 31
-    rlwimi r0, r4, 1, 28, 30
-    rlwimi r0, r5, 4, 27, 27
-    sth r0, 0x0(r6)
-    blr
+    PEData *pe;
+    u16 reg;
+
+    pe = __peReg;
+    reg = 0;
+    ((PeWord0Bits *)&reg)->bit0 = a;
+    ((PeWord0Bits *)&reg)->f3 = b;
+    ((PeWord0Bits *)&reg)->bit4 = c;
+    pe->word0 = reg;
 }
 
 asm void fn_806142F0(void)

@@ -4,12 +4,19 @@
 typedef struct GXData {
     u16 pad00;              /* 0x0000 */
     u16 bpSentNot;          /* 0x0002 */
-    u8  pad04[0x174 - 0x004];
+    u8  pad04[0x170 - 0x004];
+    u32 texScale;           /* 0x0170 */
     u32 indMask;            /* 0x0174 */
+    u8  pad178[0x254 - 0x178];
+    u32 xf254;              /* 0x0254 */
+    u8  pad258[0x5fc - 0x258];
+    u32 dirtyState;         /* 0x05fc */
 } GXData;
 
 /* Low byte of a shadow word. */
 typedef struct { u32 hi : 24; u32 b : 8; } ByteBits;
+/* Three-bit field at LSB 16..18 of 0x254. */
+typedef struct { u32 hi : 13; u32 f : 3; u32 lo : 16; } Tex254Bits;
 
 #define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
 #define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
@@ -58,7 +65,7 @@ void fn_80616E80(void);
 void fn_80616EF0(void);
 void fn_80617030(void);
 void fn_80617130(void);
-void GXSetTexCoordScaleManually(void);
+void GXSetTexCoordScaleManually(u32 v);
 void GXInitTexObjDefault(void);
 void fn_80617270(void);
 void fn_806172D0(void);
@@ -1099,17 +1106,13 @@ lbl_fn_80617130_00000E48:
     blr
 }
 
-asm void GXSetTexCoordScaleManually(void)
+void GXSetTexCoordScaleManually(u32 v)
 {
-    nofralloc
-    lwz r4, __GXData
-    lwz r0, 0x254(r4)
-    rlwimi r0, r3, 16, 13, 15
-    stw r0, 0x254(r4)
-    lwz r0, 0x5fc(r4)
-    ori r0, r0, 0x6
-    stw r0, 0x5fc(r4)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    ((Tex254Bits *)&gx->xf254)->f = v;
+    gx->dirtyState = gx->dirtyState | 6;
 }
 
 asm void GXInitTexObjDefault(void)

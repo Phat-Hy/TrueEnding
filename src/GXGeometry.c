@@ -1,5 +1,30 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the words the C bodies here touch (same construction as GXTev.c). */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x07c - 0x004];
+    u32 xf0;                /* 0x007c */
+    u8  pad80[0x108 - 0x080];
+    u32 xf1[16];            /* 0x0108 */
+    u8  pad148[0x254 - 0x148];
+    u32 xf2;                /* 0x0254 */
+} GXData;
+
+/* 0x7c: byte at LSB 0..7 and a 3-bit field at LSB 16..18. */
+typedef struct { u32 hi : 13; u32 f : 3; u32 mid : 8; u32 lo : 8; } Xf0ABits;
+/* 0x7c: byte at LSB 8..15 and a 3-bit field at LSB 19..21. */
+typedef struct { u32 hi : 10; u32 f : 3; u32 mid : 3; u32 byte : 8; u32 lo : 8; } Xf0BBits;
+/* 0x108[n]: two adjacent single bits at LSB 18 and LSB 19. */
+typedef struct { u32 hi : 12; u32 b19 : 1; u32 b18 : 1; u32 lo : 18; } Xf1Bits;
+/* 0x254: a single bit at LSB 19. */
+typedef struct { u32 hi : 12; u32 f : 1; u32 lo : 19; } Xf2Bits;
+
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
+
 /* Runtime / ABI helpers */
 extern void _savegpr_22(void);
 extern void _restgpr_22(void);
@@ -15,17 +40,17 @@ extern void fn_806184E0(void);
 extern void GXSetIndTexCoordScale(void);
 
 /* External SDA symbols */
-extern u32 __GXData;
+extern GXData *__GXData;
 
 /* Function declarations */
 void __GXSetDirtyState(void);
 void GXBegin(void);
 void fn_806148E0(void);
-void fn_806149C0(void);
-void fn_80614A00(void);
-void fn_80614A40(void);
+void fn_806149C0(u32 a, u32 b);
+void fn_80614A00(u32 a, u32 b);
+void fn_80614A40(u32 idx, u32 a, u32 b);
 void fn_80614A80(void);
-void fn_80614AB0(void);
+void fn_80614AB0(u32 v);
 void fn_80614AF0(void);
 void fn_80614B20(void);
 
@@ -377,60 +402,49 @@ lbl_fn_806148E0_0000049C:
     blr
 }
 
-asm void fn_806149C0(void)
+void fn_806149C0(u32 a, u32 b)
 {
-    nofralloc
-    lwz r8, __GXData
-    lis r5, 0xcc01
-    li r6, 0x61
-    li r0, 0x0
-    lwz r7, 0x7c(r8)
-    rlwimi r7, r3, 0, 24, 31
-    rlwimi r7, r4, 16, 13, 15
-    stw r7, 0x7c(r8)
-    stb r6, -0x8000(r5)
-    lwz r3, 0x7c(r8)
-    stw r3, -0x8000(r5)
-    sth r0, 0x2(r8)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->xf0;
+    ((Xf0ABits *)&reg)->lo = a;
+    ((Xf0ABits *)&reg)->f = b;
+    gx->xf0 = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->xf0);
+    gx->bpSentNot = 0;
 }
 
-asm void fn_80614A00(void)
+void fn_80614A00(u32 a, u32 b)
 {
-    nofralloc
-    lwz r8, __GXData
-    lis r5, 0xcc01
-    li r6, 0x61
-    li r0, 0x0
-    lwz r7, 0x7c(r8)
-    rlwimi r7, r3, 8, 16, 23
-    rlwimi r7, r4, 19, 10, 12
-    stw r7, 0x7c(r8)
-    stb r6, -0x8000(r5)
-    lwz r3, 0x7c(r8)
-    stw r3, -0x8000(r5)
-    sth r0, 0x2(r8)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->xf0;
+    ((Xf0BBits *)&reg)->byte = a;
+    ((Xf0BBits *)&reg)->f = b;
+    gx->xf0 = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->xf0);
+    gx->bpSentNot = 0;
 }
 
-asm void fn_80614A40(void)
+void fn_80614A40(u32 idx, u32 a, u32 b)
 {
-    nofralloc
-    lwz r9, __GXData
-    slwi r0, r3, 2
-    lis r6, 0xcc01
-    li r3, 0x61
-    add r8, r9, r0
-    li r0, 0x0
-    lwz r7, 0x108(r8)
-    rlwimi r7, r4, 18, 13, 13
-    rlwimi r7, r5, 19, 12, 12
-    stw r7, 0x108(r8)
-    stb r3, -0x8000(r6)
-    lwz r3, 0x108(r8)
-    stw r3, -0x8000(r6)
-    sth r0, 0x2(r9)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->xf1[idx];
+    ((Xf1Bits *)&reg)->b18 = a;
+    ((Xf1Bits *)&reg)->b19 = b;
+    gx->xf1[idx] = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->xf1[idx]);
+    gx->bpSentNot = 0;
 }
 
 asm void fn_80614A80(void)
@@ -448,38 +462,27 @@ asm void fn_80614A80(void)
     blr
 }
 
-asm void fn_80614AB0(void)
+void fn_80614AB0(u32 v)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r5, 0xcc01
-    li r6, 0x61
-    lis r4, 0xfe08
-    lwz r0, 0x254(r7)
-    rlwimi r0, r3, 19, 12, 12
-    stw r0, 0x254(r7)
-    li r0, 0x0
-    stb r6, -0x8000(r5)
-    stw r4, -0x8000(r5)
-    stb r6, -0x8000(r5)
-    lwz r3, 0x254(r7)
-    stw r3, -0x8000(r5)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    ((Xf2Bits *)&gx->xf2)->f = v;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(0xfe080000);
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->xf2);
+    gx->bpSentNot = 0;
 }
 
-asm void fn_80614AF0(void)
+void fn_80614AF0(void)
 {
-    nofralloc
-    lis r4, 0xcc01
-    li r0, 0x61
-    stb r0, -0x8000(r4)
-    li r0, 0x0
-    lwz r5, __GXData
-    lwz r3, 0x254(r5)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r5)
-    blr
+    GXData *gx;
+
+    GX_FIFO_U8(0x61);
+    gx = __GXData;
+    GX_FIFO_U32(gx->xf2);
+    gx->bpSentNot = 0;
 }
 
 asm void fn_80614B20(void)

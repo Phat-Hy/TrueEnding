@@ -55,7 +55,7 @@ extern f32 lbl_808887A8;
 extern f32 lbl_808887AC;
 
 /* Function declarations */
-void fn_80615700(void);
+void fn_80615700(void *light, f32 x, f32 y, f32 z, f32 w, f32 v, f32 u);
 void fn_80615720(void);
 void fn_806158C0(void);
 void fn_80615990(void *light, f32 x, f32 y, f32 z);
@@ -74,16 +74,15 @@ void fn_80616200(void);
 void GXClampLightAngle(void);
 void fn_80616360(void);
 
-asm void fn_80615700(void)
+void fn_80615700(void *light, f32 x, f32 y, f32 z, f32 w, f32 v, f32 u)
 {
-    nofralloc
-    stfs f1, 0x10(r3)
-    stfs f2, 0x14(r3)
-    stfs f3, 0x18(r3)
-    stfs f4, 0x1c(r3)
-    stfs f5, 0x20(r3)
-    stfs f6, 0x24(r3)
-    blr
+    f32 *p = (f32 *)((char *)light + 0x10);
+    p[0] = x;
+    p[1] = y;
+    p[2] = z;
+    p[3] = w;
+    p[4] = v;
+    p[5] = u;
 }
 
 asm void fn_80615720(void)

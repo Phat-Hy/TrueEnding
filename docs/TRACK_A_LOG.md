@@ -1520,3 +1520,48 @@ Attempted and reverted:
 
 Six units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 9 asm blocks retired (14,716 -> 14,707).
+## Session 2026-11-03 - Batch 20: GXGeometry's XF words and the pixel-engine register file (500 B)
+
+Fifteen more C bodies from the same construction, in five units, 500 B. Fourteen landed at 100.0 % on
+the first spelling:
+
+| unit | function | bytes | shape |
+|---|---|---|---|
+| GXGeometry | fn_806149C0 | 52 | `0x7c`: byte at LSB 0..7 + 3-bit field at 16..18, store then reload |
+| GXGeometry | fn_80614A00 | 52 | same word, byte at LSB 8..15 + 3-bit field at 19..21 |
+| GXGeometry | fn_80614A40 | 60 | `xf1[stage]` (0x108+4n), two adjacent single bits at LSB 18/19 |
+| GXGeometry | fn_80614AB0 | 60 | `0x254` bit 19, then *two* BP writes: constant `0xfe080000`, then the shadow word |
+| GXGeometry | fn_80614AF0 | 36 | flush of `0x254` |
+| GXFrameBuf | fn_80614E40 | 32 | `0x23c` 2-bit field at LSB 12..13, then `0x24c &= ~0x3000` |
+| GXTexture | GXSetTexCoordScaleManually | 32 | `0x254` 3-bit field at LSB 16..18, then `dirtyState \|= 6` |
+| GXLight | fn_80615700 | 28 | six `stfs` from `light + 0x10` (the fn_80615990 shape in the same unit) |
+| GXMisc | fn_806140B0 | 12 | `return __peReg->wordE;` - a `u16` return type is what emits `lhz` |
+| GXMisc | fn_806141D0 | 24 | PE halfword at +8: 2-bit field at LSB 0..1, then `\|= 4` |
+| GXMisc | fn_806141F0 | 20 | PE halfword at +2: single bit at LSB 4 |
+| GXMisc | fn_80614270 | 20 | same, single bit at LSB 3 |
+| GXMisc | fn_806142B0 | 20 | same, single bit at LSB 2 |
+| GXMisc | fn_80614290 | 24 | PE halfword at +4: byte at LSB 0..7 + single bit at LSB 8 |
+| GXMisc | fn_806142D0 | 28 | PE halfword at +0: bit 0, 3 bits at LSB 1..3, bit 4 |
+
+Three additions to the method:
+
+1. **`__peReg` is a second SDA pointer global, and the pixel-engine registers are *halfwords*.**
+   `extern PEData *__peReg;` with `{ u16 word0, word2, word4, word6, word8, wordA, wordC, wordE; }`
+   makes the seven GXMisc setters one-liners. The bitfield trick works on a `u16` container exactly
+   as on `u32` - the pads are `15 - lsb_index` instead of `31 - lsb_index`, and the emitted
+   `rlwimi`/`sth` pair matches retail instruction for instruction.
+2. **A byte-wide store on a u16 needs the container to be the local, not the member.** `reg = pe->word2;
+   ((Bits *)&reg)->f = v; pe->word2 = reg;` gives `lhz` + `rlwimi` + `sth` (what retail does); a direct
+   bitfield store on `&pe->word2` re-loads and re-stores twice.
+3. **The ready set's line numbers go stale the moment a unit grows.** Three bodies in this batch were
+   first written from `build/ready.ps1`'s `file:line` output *after* the struct block had already pushed
+   the unit down by ~30 lines, so two of them were the wrong function (one scored 18.1 %, one 99.5 % -
+   the 99.5 % one was a genuine off-by-4 struct pad, the 18.1 % one was the neighbour).
+   Always re-locate by `Select-String -Pattern "^asm void NAME\\("` before trusting a line number.
+
+Also measured: a wrong pad in the partial `GXData` produces an *off-by-4 store displacement* and a
+score around 99.5 % rather than a compile error (GXTexture's `xf254` sat at 0x258 until `pad04` was
+shortened by one word) - check the `lwz`/`stw` offsets in the diff first when the shapes look identical.
+
+Five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+15 asm blocks retired (14,707 -> 14,692).

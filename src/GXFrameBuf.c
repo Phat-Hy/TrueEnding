@@ -11,7 +11,12 @@ typedef struct GXData {
     u32 cpDispStride;       /* 0x023c */
     u32 cpTexSrc;           /* 0x0240 */
     u32 cpTexSrcHi;         /* 0x0244 */
+    u32 cpTexDst;           /* 0x0248 */
+    u32 cpClr;              /* 0x024c */
 } GXData;
+
+/* Two-bit field at LSB 12..13 of 0x23c. */
+typedef struct { u32 hi : 18; u32 f : 2; u32 lo : 12; } StrideBits;
 
 /* A BP copy-rectangle word: command byte on top, two 10-bit coordinates below it. */
 typedef struct { u32 cmd : 8; u32 zero : 4; u32 y : 10; u32 x : 10; } CopyRectBits;
@@ -33,7 +38,7 @@ void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht);
 void GXSetTexCopySrc(u16 left, u16 top, u16 wd, u16 ht);
 void GXSetDispCopyDst(void);
 void GXSetTexCopyDst(void);
-void fn_80614E40(void);
+void fn_80614E40(u32 v);
 void fn_80614E60(void);
 void fn_80614E90(void);
 void fn_806150C0(void);
@@ -172,17 +177,13 @@ lbl_GXSetTexCopyDst_00000130:
     blr
 }
 
-asm void fn_80614E40(void)
+void fn_80614E40(u32 v)
 {
-    nofralloc
-    lwz r4, __GXData
-    lwz r0, 0x23c(r4)
-    rlwimi r0, r3, 12, 18, 19
-    stw r0, 0x23c(r4)
-    lwz r0, 0x24c(r4)
-    rlwinm r0, r0, 0, 20, 17
-    stw r0, 0x24c(r4)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    ((StrideBits *)&gx->cpDispStride)->f = v;
+    gx->cpClr = gx->cpClr & ~0x3000u;
 }
 
 asm void fn_80614E60(void)
