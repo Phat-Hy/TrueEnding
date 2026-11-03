@@ -624,14 +624,18 @@ lbl_fn_8051166C_00000730:
     blr
 }
 
-void fn_80511708(void)
+asm void fn_80511708(void)
 {
-    fn_80511668(4);
+    nofralloc
+    li r3, 0x4
+    b fn_80511668
 }
 
-void fn_80511710(void)
+asm void fn_80511710(void)
 {
-    fn_80511668(2);
+    nofralloc
+    li r3, 0x2
+    b fn_80511668
 }
 
 asm void fn_80511718(void)

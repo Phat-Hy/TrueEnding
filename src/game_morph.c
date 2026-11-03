@@ -68,7 +68,7 @@ void fn_800CA6C4(void);
 void fn_800CA798(void *p);
 void fn_800CA7D4(void *p, s32 val);
 void fn_800CA7E8(void);
-void fn_800CA834(void *p);
+void fn_800CA834(void);
 void fn_800CA844(void);
 void fn_800CA8B0(void);
 void fn_800CA8E0(void);
@@ -434,9 +434,13 @@ lbl_fn_800CA7E8_000003F4:
     blr
 }
 
-void fn_800CA834(void *p)
+asm void fn_800CA834(void)
 {
-    fn_80049CDC(*(void **)lbl_8087EE90, *(void **)((u8 *)p + 0x98));
+    nofralloc
+    mr r4, r3
+    lwz r3, lbl_8087EE90
+    lwz r4, 0x98(r4)
+    b fn_80049CDC
 }
 
 asm void fn_800CA844(void)

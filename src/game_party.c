@@ -53,7 +53,7 @@ void atn_Polynomial2Curve_evaluate(void);
 void atn_Polynomial2Curve_getDerivative(void);
 void atn_Polynomial2Curve_getDuration(void);
 void atn_Polynomial1Curve_getDerivative(void);
-f32 atn_Polynomial1Curve_getDuration(const void *p, f32 t);
+void atn_Polynomial1Curve_getDuration(void);
 void atn_ConstantCurve_getDerivative(void *p, f32 scale);
 f32 atn_ConstantCurve_getDuration(void *p);
 void atn_CosinusCurve_getDerivative(void *p, f32 scale);
@@ -1777,9 +1777,13 @@ asm void atn_Polynomial1Curve_getDerivative(void)
     blr
 }
 
-f32 atn_Polynomial1Curve_getDuration(const void *p, f32 t)
+asm void atn_Polynomial1Curve_getDuration(void)
 {
-    return t * *(const f32 *)((const u8 *)p + 0xc) + *(const f32 *)((const u8 *)p + 0x10);
+    nofralloc
+    lfs f2, 0xc(r3)
+    lfs f0, 0x10(r3)
+    fmadds f1, f2, f1, f0
+    blr
 }
 
 void atn_ConstantCurve_getDerivative(void *p, f32 scale)

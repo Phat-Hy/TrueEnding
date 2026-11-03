@@ -104,7 +104,7 @@ u32 fn_80116B98(void *p);
 f32 fn_80116BA4(const void *p);
 void *fn_80116BAC(void *p);
 void fn_80116BB4(void);
-void fn_80116BB8(void *p, double val);
+void fn_80116BB8(void);
 u32 fn_80116BC8(void *p);
 void actor_calcSpawnTransform(void);
 u32 fn_80116E64(void);
@@ -154,11 +154,13 @@ void fn_80116BB4(void)
 {
 }
 
-void fn_80116BB8(void *p, double val)
+asm void fn_80116BB8(void)
 {
-    f32 f = (f32)val;
-    *(f32 *)((u8 *)p + 0x1fc) = val;
-    *(f32 *)((u8 *)p + 0x50) = f;
+    nofralloc
+    frsp f0, f1
+    stfs f1, 0x1fc(r3)
+    stfs f0, 0x50(r3)
+    blr
 }
 
 u32 fn_80116BC8(void *p)

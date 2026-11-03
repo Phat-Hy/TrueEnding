@@ -90,7 +90,7 @@ void fn_80722E80(void *p);
 u32 fn_80722E90(const void *p);
 u32 fn_80722EB0(const void *p);
 u32 fn_80722ED0(const void *p);
-void fn_80722EF0(void *p);
+void fn_80722EF0(void);
 void fn_80722F00(void *p);
 void fn_80722F10(void *p);
 void fn_80722F20(void *p);
@@ -896,9 +896,11 @@ u32 fn_80722ED0(const void *p)
     return *(const u8 *)((const u8 *)p + 0xcc) != 0;
 }
 
-void fn_80722EF0(void *p)
+asm void fn_80722EF0(void)
 {
-    fn_80722E80((u8 *)p - 0xb4);
+    nofralloc
+    subi r3, r3, 0xb4
+    b fn_80722E80
 }
 
 void fn_80722F00(void *p)

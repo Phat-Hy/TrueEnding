@@ -129,7 +129,7 @@ void fn_80565F38(void);
 void fn_80566014(void);
 void fn_805660E0(void);
 void fn_8056639C(void);
-void fn_805663FC(void *p);
+void fn_805663FC(void);
 void fn_8056640C(void *p);
 u32 fn_8056641C(void *p);
 void fn_80566424(void);
@@ -502,9 +502,13 @@ lbl_fn_8056639C_000004A0:
     blr
 }
 
-void fn_805663FC(void *p)
+asm void fn_805663FC(void)
 {
-    *(u32 *)((u8 *)p + 0x28) &= ~0x6;
+    nofralloc
+    lwz r0, 0x28(r3)
+    rlwinm r0, r0, 0, 30, 28
+    stw r0, 0x28(r3)
+    blr
 }
 
 void fn_8056640C(void *p)

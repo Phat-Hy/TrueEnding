@@ -130,7 +130,7 @@ void fn_8052ACD4(void *p, u32 val);
 void fn_8052ACDC(void);
 void fn_8052AFAC(void);
 void fn_8052AFF4(void *p);
-void fn_8052B004(void *p);
+void fn_8052B004(void);
 void fn_8052B014(void);
 void fn_8052B190(void);
 void *fn_8052B7F4(void *p);
@@ -804,9 +804,13 @@ void fn_8052AFF4(void *p)
     *(u32 *)((u8 *)p + 4) = 0;
 }
 
-void fn_8052B004(void *p)
+asm void fn_8052B004(void)
 {
-    *(u32 *)((u8 *)p + 4) = 0;
+    nofralloc
+    lwz r0, 0x4(r3)
+    subf r0, r0, r0
+    stw r0, 0x4(r3)
+    blr
 }
 
 asm void fn_8052B014(void)

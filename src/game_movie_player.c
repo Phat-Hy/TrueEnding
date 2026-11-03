@@ -65,7 +65,7 @@ extern u32 lbl_8088528C;
 
 /* Function declarations */
 u32 fn_80339F04(const void *p);
-void fn_80339F14(void *p, u32 val);
+void fn_80339F14(void);
 void *fn_80339F24(void *p, u32 idx);
 void fn_80339F34(void);
 void fn_80339F5C(void *p, u32 idx, f32 val);
@@ -84,9 +84,13 @@ u32 fn_80339F04(const void *p)
     return ((*(const u32 *)((const u8 *)p + 0x54c) >> 3) & 1) ^ 1;
 }
 
-void fn_80339F14(void *p, u32 val)
+asm void fn_80339F14(void)
 {
-    *(u32 *)((u8 *)p + 0x3dc) = (*(u32 *)((u8 *)p + 0x3dc) & ~0x80000000) | ((val & 1) << 31);
+    nofralloc
+    lwz r0, 0x3dc(r3)
+    rlwimi r0, r4, 31, 0, 0
+    stw r0, 0x3dc(r3)
+    blr
 }
 
 void *fn_80339F24(void *p, u32 idx)

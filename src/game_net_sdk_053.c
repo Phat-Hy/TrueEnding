@@ -143,7 +143,7 @@ void fn_8070F3C0(void);
 u32 fn_8070F3D0(void *p);
 u32 fn_8070F3E0(void *p);
 u32 fn_8070F3F0(void *p);
-void fn_8070F400(void *p);
+void fn_8070F400(void);
 void fn_8070F410(void *p);
 void fn_8070F420(void *p);
 void fn_8070F430(void *p);
@@ -2217,9 +2217,11 @@ u32 fn_8070F3F0(void *p)
     return *(u8 *)((u8 *)p + 0xcc);
 }
 
-void fn_8070F400(void *p)
+asm void fn_8070F400(void)
 {
-    fn_8070F3B0((u8 *)p - 0xb4);
+    nofralloc
+    subi r3, r3, 0xb4
+    b fn_8070F3B0
 }
 
 void fn_8070F410(void *p)

@@ -209,8 +209,8 @@ void fn_80679F14(void);
 void TRKTargetSetInputPendingPtr(void *val);
 u32 fn_80679F8C(u32 val);
 void fn_80679F94(void);
-void fn_8067A024(u8 val);
-u8 fn_8067A02C(void);
+void fn_8067A024(void);
+void fn_8067A02C(void);
 void fn_8067A034(void);
 void fn_8067A238(void);
 void fn_8067A388(void);
@@ -6398,14 +6398,18 @@ lbl_fn_80679F94_00005104:
     blr
 }
 
-void fn_8067A024(u8 val)
+asm void fn_8067A024(void)
 {
-    lbl_80880338 = val;
+    nofralloc
+    stb r3, lbl_80880338
+    blr
 }
 
-u8 fn_8067A02C(void)
+asm void fn_8067A02C(void)
 {
-    return lbl_80880338;
+    nofralloc
+    lbz r3, lbl_80880338
+    blr
 }
 
 asm void fn_8067A034(void)

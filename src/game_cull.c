@@ -119,7 +119,7 @@ void *fn_800D9880(const void *p, u32 idx);
 void fn_800D9890(void);
 void *fn_800D98B0(const void *p, u32 idx);
 void *fn_800D98C0(void *obj);
-void fn_800D98C8(f32 *p, f32 c);
+void fn_800D98C8(void);
 void fn_800D98DC(void);
 void fn_800D98F4(void);
 void fn_800D9918(void);
@@ -1511,11 +1511,14 @@ void *fn_800D98C0(void *obj)
     return *(void **)((char *)obj + 4);
 }
 
-void fn_800D98C8(f32 *p, f32 c)
+asm void fn_800D98C8(void)
 {
-    p[0] = lbl_80881230;
-    p[1] = lbl_80881230;
-    p[2] = c;
+    nofralloc
+    lfs f0, lbl_80881230
+    stfs f0, 0x0(r3)
+    stfs f0, 0x4(r3)
+    stfs f1, 0x8(r3)
+    blr
 }
 
 asm void fn_800D98DC(void)

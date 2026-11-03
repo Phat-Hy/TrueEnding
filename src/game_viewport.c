@@ -102,7 +102,7 @@ void fn_800F7F98(void *p, u32 val);
 u32 viewport_getGlobalContext(void);
 void viewport_initAudioInstances(void *unused, void *a, void *b);
 u32 fn_800F7FB4(const void *p);
-void *fn_800F7FBC(void *p);
+void fn_800F7FBC(void);
 void vec3_normalize(void);
 void viewport_getNextSequenceId(void *v);
 void fn_800F7FF8(void);
@@ -119,7 +119,7 @@ void fn_800F84BC(void *p, f32 a, f32 b);
 void *fn_800F84C8(void *p);
 void fn_800F84D0(void *p, void *val);
 void fn_800F84D8(void);
-f32 math_lerpf(const f32 *a, const f32 *b, f32 t);
+void math_lerpf(void);
 void *fn_800F8538(void *p, s32 idx);
 void fn_800F8544(void);
 s32 system_getNextSequenceId(s32* obj);
@@ -1064,12 +1064,17 @@ u32 fn_800F7FB4(const void *p)
     return *(const u32 *)((const char *)p + 0x146c);
 }
 
-void *fn_800F7FBC(void *p)
+asm void fn_800F7FBC(void)
 {
-    if (*(s32 *)((u8 *)p + 0x14a8) < 0) {
-        return (u8 *)p + 0x148c;
-    }
-    return (u8 *)p + 0x600;
+    nofralloc
+    lwz r0, 0x14a8(r3)
+    srwi. r0, r0, 31
+    beq lbl_fn_800F7FBC_00000D80
+    addi r3, r3, 0x148c
+    blr
+lbl_fn_800F7FBC_00000D80:
+    addi r3, r3, 0x600
+    blr
 }
 
 asm void vec3_normalize(void)
@@ -1494,9 +1499,14 @@ asm void fn_800F84D8(void)
     blr
 }
 
-f32 math_lerpf(const f32 *a, const f32 *b, f32 t)
+asm void math_lerpf(void)
 {
-    return t * (*b - *a) + *a;
+    nofralloc
+    lfs f0, 0x0(r4)
+    lfs f2, 0x0(r3)
+    fsubs f0, f0, f2
+    fmadds f1, f1, f0, f2
+    blr
 }
 
 void *fn_800F8538(void *p, s32 idx)

@@ -1330,7 +1330,8 @@ lbl_vec3_toEulerAngles_000010C8:
 
 f32 math_fabsf(f32 val)
 {
-    return __fabs(val);
+    f64 t = __fabs(val);
+    return (f32)t;
 }
 
 asm void fn_8001122C(void)
@@ -3866,7 +3867,8 @@ lbl_math_wrapAngle_000032D8:
 
 f32 math_absf(f32 val)
 {
-    return __fabs(val);
+    f64 t = __fabs(val);
+    return (f32)t;
 }
 
 void vec3_add(f32 *out, const f32 *a, const f32 *b)

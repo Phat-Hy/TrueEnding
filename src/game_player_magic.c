@@ -261,7 +261,8 @@ void* magic_getOffset51C(void* ptr)
 
 f32 f32_abs(f32 val)
 {
-    return __fabs(val);
+    f64 t = __fabs(val);
+    return (f32)t;
 }
 
 asm void fn_8012256C(void)

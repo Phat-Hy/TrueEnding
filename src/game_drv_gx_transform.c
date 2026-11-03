@@ -101,7 +101,7 @@ u8 fn_805DA280(void *p);
 u8 fn_805DA290(void *p);
 u32 fn_805DA2A0(void);
 u16 fn_805DA2B0(void *p);
-s8 fn_805DA2C0(void *p);
+void fn_805DA2C0(void);
 void fn_805DA2D0(void);
 void fn_805DA2F0(void);
 void fn_805DA310(void);
@@ -1576,9 +1576,13 @@ u16 fn_805DA2B0(void *p)
     return *(u16 *)(*(u8 **)(*(u8 **)((u8 *)p + 0x14) + 8) + 0xa);
 }
 
-s8 fn_805DA2C0(void *p)
+asm void fn_805DA2C0(void)
 {
-    return *(s8 *)(*(u8 **)((u8 *)p + 0x14) + 1);
+    nofralloc
+    lwz r3, 0x14(r3)
+    lbz r3, 0x1(r3)
+    extsb r3, r3
+    blr
 }
 
 asm void fn_805DA2D0(void)

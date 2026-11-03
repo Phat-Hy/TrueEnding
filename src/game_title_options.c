@@ -113,10 +113,10 @@ extern u32 lbl_80885C14;
 
 /* Function declarations */
 void fn_803B2780(void);
-void fn_803B27AC(void *p);
-void fn_803B27C0(void *p);
+void fn_803B27AC(void);
+void fn_803B27C0(void);
 void fn_803B27D4(void *p);
-void fn_803B27DC(void *p);
+void fn_803B27DC(void);
 void fn_803B27F0(void *p);
 void fn_803B27F8(void);
 void fn_803B2870(void);
@@ -159,14 +159,24 @@ lbl_fn_803B2780_00000014:
     blr
 }
 
-void fn_803B27AC(void *p)
+asm void fn_803B27AC(void)
 {
-    fn_80394190((u8 *)p + *(s32 *)((u8 *)p + 0x3c) - 0xc);
+    nofralloc
+    li r11, 0x3c
+    lwzx r11, r3, r11
+    add r3, r3, r11
+    subi r3, r3, 0xc
+    b fn_80394190
 }
 
-void fn_803B27C0(void *p)
+asm void fn_803B27C0(void)
 {
-    fn_803940E8((u8 *)p + *(s32 *)((u8 *)p + 0x3c) - 0x14);
+    nofralloc
+    li r11, 0x3c
+    lwzx r11, r3, r11
+    add r3, r3, r11
+    subi r3, r3, 0x14
+    b fn_803940E8
 }
 
 void fn_803B27D4(void *p)
@@ -174,9 +184,14 @@ void fn_803B27D4(void *p)
     fn_803940E8((u8 *)p - 0xc);
 }
 
-void fn_803B27DC(void *p)
+asm void fn_803B27DC(void)
 {
-    fn_80394208((u8 *)p + *(s32 *)((u8 *)p + 0x3c) - 0x4c);
+    nofralloc
+    li r11, 0x3c
+    lwzx r11, r3, r11
+    add r3, r3, r11
+    subi r3, r3, 0x4c
+    b fn_80394208
 }
 
 void fn_803B27F0(void *p)

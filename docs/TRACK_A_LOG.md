@@ -1661,3 +1661,67 @@ whole-file write, and normalise `\r\r\n` -> `\r\n` first.
 
 Four units (game_manager, wpad_core, msl_cpp) all-100; full ninja exit 0, orig/main.dol: OK, progress
 identical (7,424,564 B / 17,992 fn). 11 asm blocks retired (14,684 -> 14,673).
+## Session 2026-11-03 - Repair pass: 60 stale sub-100 C bodies restored to 100.0% asm (+60 functions)
+
+The first change this session that moved the matched numbers **up**. A project-wide sweep of
+`build/SLSEXJ/report.json` found **98 functions below 100 %**: 38 hand-written `asm` blocks (35 012 B)
+and **60 C bodies (908 B) that earlier sessions had converted and then left in place below 100 %**
+(47.5 % - 99.5 %). `docs/TRACK_A_HANDOFF.md` 9.18/9.19 says an unconvertible body must go back to asm
+because it lowers the matched-byte line; these 60 were never reverted (the notes in 9.18 record `rev.ps1`
+failing on blocks `git show HEAD:file` plainly contains, and the checklist evidently stopped there).
+
+Each was restored by pulling its **original `asm` block out of git history** - the conversion commit is
+always a `-S` hit for `asm void <name>(`, so the text before that commit is the block to put back:
+
+```
+git log --format=%H -S'asm void fn_801E6374(' -- src/game_net_packet.c
+git show <oldest>:src/game_net_packet.c     # extract `asm void ... { ... }`
+```
+
+A driver script (`build/repairstale.py`, gitignored) does this per function, splices the block over the
+C definition, restores the original forward declaration from the same revision, rebuilds the unit, and
+**only keeps the splice if objdiff reports 100.0 %** - otherwise it puts the C body back. Result: 60 of
+60 restored, 0 rejected, 0 compile failures.
+
+Measured effect (the gate run after it):
+
+```
+before:  99.77 % fuzzy, 99.29 % matched, 7,424,564 B, 17,992 / 18,155 functions
+after:   99.77 % fuzzy, 99.30 % matched, 7,425,472 B, 18,052 / 18,155 functions
+```
+
++60 matched functions, +908 matched bytes, no unit dropped. asm blocks 14,673 -> 14,730.
+
+Two families were in that 60, and both are now understood rather than guessed:
+
+* **48 of them are the §9.18 "zero-fill" wall**, e.g. `*(u32 *)((u8 *)p + 4) -= *(u32 *)((u8 *)p + 4)`
+  for retail's `lwz r0,4(r3); subf r0,r0,r0; stw`. MWCC folds every `x - x` spelling to `li r0,0`.
+  Reverted for good - do not re-derive.
+* **The rest are one-register walls** (`lbz r3,8(r3)` vs `lbz r0,8(r3); extsb r3,r0`,
+  `stfs f1` vs `stfs f0` after an `frsp`) plus three `fabs` bodies that **are** fixable and are now C:
+  `math_fabsf`, `math_absf`, `f32_abs` all needed the *double* result bound to a named local, i.e.
+  `f64 t = __fabs(val); return (f32)t;` gives retail's `fabs f0,f1; frsp f1,f0`, while
+  `return __fabs(val);` coalesces to `fabs f1,f1; frsp f1,f1` (12 B, 96.667 %).
+
+### The remaining gap is 38 blocks / 35 012 B, and it is a *relocation* wall
+
+After this pass the whole project has exactly 38 functions below 100 %, all `asm`, all in the
+99.89-99.99 % band, i.e. one instruction each. Two mechanisms were identified, and neither is reachable
+from the inline assembler:
+
+* **A missing relocation.** `btm_dev.c fn_806327B8` (452 B, 99.956 %) differs at one instruction:
+  retail has `addic. r31, r0, <RELOC>` where this tree has `addic. r31, r0, 0x18` - the `@l` of
+  `lbl_80820018` transcribed as its literal value. Writing `addic. r31, r0, lbl_80820018@l` does not
+  assemble: `(33023) illegal object reference in constant expression`. `lis`/`addi` pairs take `@ha`/`@l`
+  fine; this instruction cannot.
+* **A naming-only difference.** `trk.c TRKSaveExtended1Block` (452 B, 99.912 %) differs only at two
+  `mfspr r30/r28, HID2` - SP register 1011, which objdiff renders by name on the retail side and as
+  `1011` on ours.
+
+So the last 0.47 % of matched code needs either a C body whose codegen happens to emit that
+relocation (likely for the `addic.`-with-`@l` cases: `if (globalAddress)` on an array symbol), or an
+assembler that can express it. **Do not spend a session transcribing these by hand** - measure first
+whether `ninja dol_diff` shows them at all, since a missing relocation whose addend is already correct
+may still link to identical bytes.
+
+Full ninja exit 0, orig/main.dol: OK.

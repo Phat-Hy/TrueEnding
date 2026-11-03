@@ -94,7 +94,7 @@ void fn_80710650(void *p, void *arg2);
 void fn_80710670(void);
 void fn_807106D0(void);
 void fn_80710740(void);
-void fn_807107B0(void *p, void *arg2);
+void fn_807107B0(void);
 void fn_807107C0(void *p, void *arg2);
 void fn_807107D0(void *p, void *arg2);
 void fn_807107E0(void);
@@ -102,7 +102,7 @@ void fn_80710810(void);
 void fn_807108E0(void);
 void fn_80710910(void);
 void fn_80710940(void);
-u32 fn_807109D0(void *p);
+void fn_807109D0(void);
 void fn_807109E0(void *p, u32 val);
 void fn_807109F0(void *p);
 void fn_80710A00(void);
@@ -122,7 +122,7 @@ void net_alarm_scheduleTimeout(void);
 void fn_807114E0(void);
 void net_resetAllSockets(void);
 void fn_80711630(void);
-u32 fn_807116A0(const void *p);
+void fn_807116A0(void);
 void fn_807116B0(void);
 void fn_80711770(void);
 void fn_807117C0(void);
@@ -1050,9 +1050,12 @@ lbl_fn_80710740_00000CC4:
     blr
 }
 
-void fn_807107B0(void *p, void *arg2)
+asm void fn_807107B0(void)
 {
-    fn_8070EE90((u8 *)p + 8, arg2, 0xd0);
+    nofralloc
+    li r6, 0xd0
+    addi r3, r3, 0x8
+    b fn_8070EE90
 }
 
 void fn_807107C0(void *p, void *arg2)
@@ -1212,9 +1215,13 @@ asm void fn_80710940(void)
     blr
 }
 
-u32 fn_807109D0(void *p)
+asm void fn_807109D0(void)
 {
-    return *(u32 *)((u8 *)p + 0x4) - *(u32 *)((u8 *)p + 0x8);
+    nofralloc
+    lwz r4, 0x14(r3)
+    lwz r0, 0x10(r3)
+    subf r3, r4, r0
+    blr
 }
 
 void fn_807109E0(void *p, u32 val)
@@ -2155,9 +2162,13 @@ lbl_fn_80711630_00001BB4:
     blr
 }
 
-u32 fn_807116A0(const void *p)
+asm void fn_807116A0(void)
 {
-    return *(const u32 *)((const u8 *)p + 0x8) + *(const u32 *)((const u8 *)p + 0x4);
+    nofralloc
+    lwz r3, 0x4(r3)
+    lwz r0, 0x8(r3)
+    add r3, r0, r3
+    blr
 }
 
 asm void fn_807116B0(void)

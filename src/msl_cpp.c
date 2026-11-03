@@ -375,7 +375,7 @@ void fn_8068B730(void);
 void fn_8068B770(void);
 void *fn_8068BA50(void *a, void *b);
 void fn_8068BA58(void);
-void fn_8068BA5C(void *p, u16 mask);
+void fn_8068BA5C(void);
 void fn_8068BA70(void *p, u32 val);
 void *dtor_8068BA80(void *p, s32 count);
 void fn_8068BAC0(void);
@@ -426,11 +426,11 @@ u32 fn_8068EA38(void);
 void fn_8068EA40(void);
 s32 fn_8068EA68(void *p, s8 val);
 void fn_8068EA70(void);
-void fn_8068EAF8(void *a, void *b);
+void fn_8068EAF8(void);
 s32 fn_8068EB0C(void);
 s64 fn_8068EB14(void);
 void fn_8068EB20(void);
-void fn_8068EBA8(void *a, void *b);
+void fn_8068EBA8(void);
 s32 fn_8068EBBC(void);
 s64 fn_8068EBC4(void);
 void fn_8068EBD0(void);
@@ -478,8 +478,8 @@ void fn_80691C9C(void);
 u32 fn_80691CFC(void);
 void fn_80691D08(void);
 u32 fn_80691E1C(void);
-void fn_80691E28(void *p);
-void fn_80691E3C(void *p);
+void fn_80691E28(void);
+void fn_80691E3C(void);
 void fn_80691E50(void);
 void dtor_80691E68(void);
 void *dtor_80691EE4(void *p, s32 count);
@@ -488,9 +488,9 @@ void std_string_append(void);
 void fn_806926D4(void);
 void fn_8069293C(void);
 void fn_8069298C(void);
-s32 fn_806929FC(void *p, u8 ch);
+void fn_806929FC(void);
 void fn_80692A10(void);
-s32 fn_80692ADC(void *p, u8 ch);
+void fn_80692ADC(void);
 void fn_80692AF0(void);
 void *fn_80692BBC(void *a, void *b);
 void fn_80692BC4(void);
@@ -507,7 +507,7 @@ void fn_80693400(void);
 void fn_80693508(void);
 void fn_80693610(void);
 void fn_806936C0(void);
-s32 fn_80693730(void *unused, u32 ch, s32 def);
+void fn_80693730(void);
 void fn_80693744(void *p, void *val);
 void *fn_80693758(void *p, s32 count);
 void fn_80693798(void *p, void *val);
@@ -6042,9 +6042,14 @@ void *fn_8068BA50(void *a, void *b)
 void fn_8068BA58(void) {
 }
 
-void fn_8068BA5C(void *p, u16 mask)
+asm void fn_8068BA5C(void)
 {
-    *(u16 *)((u8 *)p + 0x30) |= mask;
+    nofralloc
+    mr r5, r3
+    lhz r3, 0x30(r3)
+    or r0, r3, r4
+    sth r0, 0x30(r5)
+    blr
 }
 
 void fn_8068BA70(void *p, u32 val)
@@ -9644,9 +9649,14 @@ lbl_fn_8068EA70_00007BF0:
     blr
 }
 
-void fn_8068EAF8(void *a, void *b)
+asm void fn_8068EAF8(void)
 {
-    fn_8067D5C0(b, 1, *(void **)((u8 *)a + 0x50));
+    nofralloc
+    mr r6, r3
+    mr r3, r4
+    lwz r6, 0x50(r6)
+    li r4, 0x1
+    b fn_8067D5C0
 }
 
 s32 fn_8068EB0C(void)
@@ -9702,9 +9712,14 @@ lbl_fn_8068EB20_00007CA0:
     blr
 }
 
-void fn_8068EBA8(void *a, void *b)
+asm void fn_8068EBA8(void)
 {
-    fn_8067D5C0(b, 1, *(void **)((u8 *)a + 0x50));
+    nofralloc
+    mr r6, r3
+    mr r3, r4
+    lwz r6, 0x50(r6)
+    li r4, 0x1
+    b fn_8067D5C0
 }
 
 s32 fn_8068EBBC(void)
@@ -13485,14 +13500,24 @@ u32 fn_80691E1C(void)
     return 0xffff;
 }
 
-void fn_80691E28(void *p)
+asm void fn_80691E28(void)
 {
-    fn_8068C440((u8 *)p + *(s32 *)((u8 *)p + 0x3c) - 0xc);
+    nofralloc
+    li r11, 0x3c
+    lwzx r11, r3, r11
+    add r3, r3, r11
+    subi r3, r3, 0xc
+    b fn_8068C440
 }
 
-void fn_80691E3C(void *p)
+asm void fn_80691E3C(void)
 {
-    fn_8068C370((u8 *)p + *(s32 *)((u8 *)p + 0x3c) - 0x8);
+    nofralloc
+    li r11, 0x3c
+    lwzx r11, r3, r11
+    add r3, r3, r11
+    subi r3, r3, 0x8
+    b fn_8068C370
 }
 
 void fn_80691E50(void)
@@ -14326,10 +14351,14 @@ lbl_fn_8069298C_0000BAEC:
     blr
 }
 
-s32 fn_806929FC(void *p, u8 ch)
+asm void fn_806929FC(void)
 {
-    const s8 *tbl = *(const s8 **)((const u8 *)p + 0x10);
-    return tbl[ch];
+    nofralloc
+    lwz r3, 0x10(r3)
+    clrlwi r0, r4, 24
+    lbzx r0, r3, r0
+    extsb r3, r0
+    blr
 }
 
 asm void fn_80692A10(void)
@@ -14392,10 +14421,14 @@ lbl_fn_80692A10_0000BBE0:
     blr
 }
 
-s32 fn_80692ADC(void *p, u8 ch)
+asm void fn_80692ADC(void)
 {
-    const s8 *tbl = *(const s8 **)((const u8 *)p + 0xc);
-    return tbl[ch];
+    nofralloc
+    lwz r3, 0xc(r3)
+    clrlwi r0, r4, 24
+    lbzx r0, r3, r0
+    extsb r3, r0
+    blr
 }
 
 asm void fn_80692AF0(void)
@@ -15321,12 +15354,14 @@ lbl_fn_806936C0_0000C81C:
     blr
 }
 
-s32 fn_80693730(void *unused, u32 ch, s32 def)
+asm void fn_80693730(void)
 {
-    if (ch <= 0xff) {
-        return (s8)ch;
-    }
-    return def;
+    nofralloc
+    cmplwi r4, 0xff
+    extsb r3, r4
+    blelr
+    mr r3, r5
+    blr
 }
 
 void fn_80693744(void *p, void *val)

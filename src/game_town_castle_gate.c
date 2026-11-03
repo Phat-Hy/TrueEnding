@@ -65,7 +65,7 @@ void fn_803D6E7C(void);
 u32 fn_803D6EA0(void *p);
 u32 fn_803D6EAC(void *p);
 void *fn_803D6EB8(void *p);
-f32 fn_803D6EC0(const f32 *p);
+void fn_803D6EC0(void);
 u32 fn_803D6ED4(void *p);
 u32 fn_803D6EDC(void *p);
 void fn_803D6EEC(void);
@@ -224,9 +224,14 @@ void *fn_803D6EB8(void *p)
     return (u8 *)p + 0x624;
 }
 
-f32 fn_803D6EC0(const f32 *p)
+asm void fn_803D6EC0(void)
 {
-    return p[2] * p[2] + p[0] * p[0];
+    nofralloc
+    lfs f1, 0x8(r3)
+    lfs f0, 0x0(r3)
+    fmuls f1, f1, f1
+    fmadds f1, f0, f0, f1
+    blr
 }
 
 u32 fn_803D6ED4(void *p)

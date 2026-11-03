@@ -90,8 +90,8 @@ void fn_80712EC0(void);
 void fn_80712FC0(void);
 void fn_80713040(void);
 void fn_80713120(void);
-void fn_80713190(void *p, u8 val);
-void fn_807131A0(void *p, u8 val);
+void fn_80713190(void);
+void fn_807131A0(void);
 void fn_807131B0(void *p, u32 a, u32 b);
 void fn_807131C0(void);
 BOOL fn_807132B0(const void *p);
@@ -1717,14 +1717,18 @@ lbl_fn_80713120_000015B0:
     blr
 }
 
-void fn_80713190(void *p, u8 val)
+asm void fn_80713190(void)
 {
-    fn_807121F0((u8 *)p + 0x110, val);
+    nofralloc
+    addi r3, r3, 0x110
+    b fn_807121F0
 }
 
-void fn_807131A0(void *p, u8 val)
+asm void fn_807131A0(void)
 {
-    fn_80712200((u8 *)p + 0x110, val);
+    nofralloc
+    addi r3, r3, 0x110
+    b fn_80712200
 }
 
 void fn_807131B0(void *p, u32 a, u32 b)
