@@ -24,8 +24,8 @@ extern void GXBegin(void);
 extern void GXSetTexCopySrc(u16 x, u16 y, u16 w, u16 h);
 extern void GXSetTexCopyDst(u16 w, u16 h, u32 fmt, u8 mipmap);
 extern void GXCopyTex(void *dest, u8 clear);
-extern void GXInitLightObj(void);
-extern void GXClampLightAngle(void);
+extern void GXInitLightObj(void *texObj, void *image, u16 width, u16 height, u32 format, u8 wrapS, u8 wrapT, u8 mipmap);
+extern void GXClampLightAngle(void *texObj, u8 minFilter, u8 magFilter, f32 minLod, f32 maxLod, f32 lodBias, u8 biasClamp, u8 edgeLod, u8 maxAniso);
 extern void fn_80617A10(void);
 extern void fn_806180B0(void);
 extern void fn_80618290(void);
@@ -46,7 +46,7 @@ extern u32 lbl_8087D908;
 extern u32 lbl_8087D90C;
 extern u32 lbl_8087EEE0;
 extern u32 lbl_8087EFA8;
-extern u32 lbl_80881088;
+extern f32 lbl_80881088;
 extern u32 lbl_80881094;
 extern u32 lbl_80881098;
 extern u32 lbl_808810C8;
@@ -61,7 +61,7 @@ void motion_initTransform(void);
 void fn_800BFC18(void);
 void fn_800BFCB4(void);
 void gx_captureEfbToTexture(void *obj, u32 clear);
-void gx_captureEfbToTextureFmt(void);
+void gx_captureEfbToTextureFmt(void *obj, u32 clear, s32 fmt);
 void fn_800C06B0(void);
 void fn_800C08B0(void);
 void fn_800C0900(void);
@@ -1578,84 +1578,67 @@ void gx_captureEfbToTexture(void *obj, u32 clear)
     __GXFlushPixelEngine();
 }
 
-asm void gx_captureEfbToTextureFmt(void)
+/*
+ * Full-framebuffer EFB capture into obj+0x79c; the captured pixels are then wrapped in a
+ * GXTexObj living at obj+0x77c with the caller's texel format.
+ * 0x80615FF0 (named GXInitLightObj) is really GXInitTexObj and 0x80616250
+ * (named GXClampLightAngle) is really GXInitTexObjLOD - see docs/TRACK_A_HANDOFF.md 8.6.
+ * Format 0x16 is kept as-is; every other format is replaced by 3 (GX_TF_IA8).
+ */
+/*
+ * Full-framebuffer EFB capture into obj+0x79c; the captured pixels are then wrapped in a
+ * GXTexObj living at obj+0x77c with the caller's texel format.
+ * 0x80615FF0 (named GXInitLightObj) is really GXInitTexObj and 0x80616250
+ * (named GXClampLightAngle) is really GXInitTexObjLOD - see docs/TRACK_A_HANDOFF.md 8.6.
+ * Format 0x16 is kept as-is; every other format is replaced by 3 (GX_TF_IA8).
+ */
+void gx_captureEfbToTextureFmt(void *obj, u32 clear, s32 fmt)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    addi r11, r1, 0x20
-    bl _savegpr_27
-    lwz r6, lbl_8087EEE0
-    mr r27, r3
-    mr r28, r4
-    mr r29, r5
-    lwz r31, 0x3c(r6)
-    li r3, 0x0
-    lwz r30, 0x40(r6)
-    li r4, 0x0
-    clrlwi r5, r31, 16
-    clrlwi r6, r30, 16
-    bl GXSetTexCopySrc
-    mr r5, r29
-    clrlwi r3, r31, 16
-    clrlwi r4, r30, 16
-    li r6, 0x0
-    bl GXSetTexCopyDst
-    lwz r3, 0x79c(r27)
-    clrlwi r4, r28, 24
-    bl GXCopyTex
-    bl __GXFlushPixelEngine
-    cmpwi r29, 0x16
-    beq lbl_gx_captureEfbToTextureFmt_00001560
-    lwz r4, 0x79c(r27)
-    addi r3, r27, 0x77c
-    clrlwi r5, r31, 16
-    clrlwi r6, r30, 16
-    li r7, 0x3
-    li r8, 0x0
-    li r9, 0x0
-    li r10, 0x0
-    bl GXInitLightObj
-    lfs f1, lbl_80881088
-    addi r3, r27, 0x77c
-    li r4, 0x0
-    li r5, 0x0
-    fmr f2, f1
-    li r6, 0x0
-    fmr f3, f1
-    li r7, 0x0
-    li r8, 0x0
-    bl GXClampLightAngle
-    b lbl_gx_captureEfbToTextureFmt_000015AC
-lbl_gx_captureEfbToTextureFmt_00001560:
-    lwz r4, 0x79c(r27)
-    addi r3, r27, 0x77c
-    clrlwi r5, r31, 16
-    clrlwi r6, r30, 16
-    li r7, 0x16
-    li r8, 0x0
-    li r9, 0x0
-    li r10, 0x0
-    bl GXInitLightObj
-    lfs f1, lbl_80881088
-    addi r3, r27, 0x77c
-    li r4, 0x0
-    li r5, 0x0
-    fmr f2, f1
-    li r6, 0x0
-    fmr f3, f1
-    li r7, 0x0
-    li r8, 0x0
-    bl GXClampLightAngle
-lbl_gx_captureEfbToTextureFmt_000015AC:
-    addi r11, r1, 0x20
-    bl _restgpr_27
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u32 base = lbl_8087EEE0;
+    u8 *p = (u8 *)obj;
+    u32 w;
+    u32 h;
+
+    w = *(u32 *)(base + 0x3c);
+    h = *(u32 *)(base + 0x40);
+
+    GXSetTexCopySrc(0, 0, (u16)w, (u16)h);
+    GXSetTexCopyDst((u16)w, (u16)h, fmt, 0);
+    GXCopyTex((void *)*(u32 *)(p + 0x79c), (u8)clear);
+    __GXFlushPixelEngine();
+
+    if (fmt != 0x16) {
+        GXInitLightObj((void *)(p + 0x77c), (void *)*(u32 *)(p + 0x79c),
+                       (u16)w, (u16)h, 3, 0, 0, 0);
+        GXClampLightAngle((void *)(p + 0x77c), 0, 0, lbl_80881088,
+                          lbl_80881088, lbl_80881088, 0, 0, 0);
+    } else {
+        GXInitLightObj((void *)(p + 0x77c), (void *)*(u32 *)(p + 0x79c),
+                       (u16)w, (u16)h, 0x16, 0, 0, 0);
+        GXClampLightAngle((void *)(p + 0x77c), 0, 0, lbl_80881088,
+                          lbl_80881088, lbl_80881088, 0, 0, 0);
+    }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 asm void fn_800C06B0(void)
 {
