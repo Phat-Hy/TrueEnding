@@ -7,7 +7,7 @@ extern void fn_8001A65C(void);
 extern void fn_8001A8A4(void);
 extern void fn_8001AC54(void);
 extern void battle_calcActorDistance(void);
-extern void battle_getCharacterState(void);
+extern void battle_getCharacterState(s32 a, s32 *p1, s32 *p2, s32 *p3, s32 *p4);
 extern void fn_8001B5DC(void);
 extern void fn_8001B634(void);
 extern void fn_8001BB04(void);
@@ -22,7 +22,7 @@ extern void fn_8001C068(void);
 extern void effect_createEmitter(void);
 extern void effect_evaluateState(void);
 extern void effect_testLifetime(void);
-extern void rand(void);
+extern s32 rand(void);
 
 /* External data declarations */
 extern u8 lbl_8072FF60[];
@@ -50,57 +50,57 @@ void fn_80030F80(void);
 void fn_80031004(void);
 void fn_80031178(void);
 void fn_800312EC(void);
-void fn_800313D4(void);
+s32 fn_800313D4(void);
 void fn_800314B0(void);
 void fn_80031688(void);
 void fn_80031758(void);
 void fn_800317AC(void);
-void fn_8003191C(void);
+s32 fn_8003191C(void);
 void fn_800319AC(void);
-void fn_80031B28(void);
-void fn_80031C04(void);
+s32 fn_80031B28(void);
+s32 fn_80031C04(void);
 void fn_80031CE0(void);
 void fn_80031DE4(void);
 void fn_80031E38(void);
-void fn_80032000(void);
+s32 fn_80032000(void);
 void fn_80032090(void);
-void fn_8003226C(void);
-void fn_80032348(void);
+s32 fn_8003226C(void);
+s32 fn_80032348(void);
 void fn_80032424(void);
 void fn_80032470(void);
-void fn_8003268C(void);
+s32 fn_8003268C(void);
 void fn_80032768(void);
-void fn_800328D8(void);
+s32 fn_800328D8(void);
 void fn_800329B4(void);
-void fn_80032D60(void);
+s32 fn_80032D60(void);
 void fn_80032DF0(void);
 void fn_80032F04(void);
-void fn_80032F18(void);
+s32 fn_80032F18(void);
 void fn_80032FA8(void);
 void fn_80033020(void);
 void fn_80033040(void);
-void fn_80033418(void);
+s32 fn_80033418(void);
 void fn_800334F4(void);
 void fn_80033588(void);
 void fn_800335FC(void);
-void fn_80033764(void);
+s32 fn_80033764(void);
 void fn_800337F4(void);
 void fn_80033854(void);
-void fn_80033978(void);
+s32 fn_80033978(void);
 void fn_80033A54(void);
-void fn_80033C18(void);
+s32 fn_80033C18(void);
 void fn_80033CF4(void);
-void fn_80033EA8(void);
+s32 fn_80033EA8(void);
 void fn_80033F38(void);
 void fn_80033F98(void);
-void fn_800340F0(void);
+s32 fn_800340F0(void);
 void fn_800341CC(void);
-void fn_800343E8(void);
+s32 fn_800343E8(void);
 void fn_800344C4(void);
-void fn_800346D0(void);
+s32 fn_800346D0(void);
 void fn_80034760(void);
 void fn_800347C0(void);
-void fn_80034A44(void);
+s32 fn_80034A44(void);
 void fn_80034B20(void);
 
 asm void fn_8003002C(void)
@@ -1562,69 +1562,42 @@ lbl_fn_800312EC_00001390:
     blr
 }
 
-asm void fn_800313D4(void)
+s32 fn_800313D4(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_800313D4_00001448
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_800313D4_00001408
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_800313D4_00001408:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_800313D4_0000144C
-lbl_fn_800313D4_00001448:
-    li r0, -0x1
-lbl_fn_800313D4_0000144C:
-    cmpwi r0, 0x7
-    bne lbl_fn_800313D4_00001468
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_800313D4_0000146C
-lbl_fn_800313D4_00001468:
-    li r3, -0x1
-lbl_fn_800313D4_0000146C:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_800314B0(void)
@@ -1957,49 +1930,31 @@ lbl_fn_800317AC_000018DC:
     blr
 }
 
-asm void fn_8003191C(void)
+s32 fn_8003191C(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_8003191C_00001918
-    li r0, -0x1
-    b lbl_fn_8003191C_00001924
-lbl_fn_8003191C_00001918:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_8003191C_00001924:
-    cmpwi r0, 0x1
-    bne lbl_fn_8003191C_0000196C
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_8003191C_00001970
-lbl_fn_8003191C_0000196C:
-    li r3, -0x1
-lbl_fn_8003191C_00001970:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_800319AC(void)
@@ -2112,134 +2067,80 @@ lbl_fn_800319AC_00001AEC:
     blr
 }
 
-asm void fn_80031B28(void)
+s32 fn_80031B28(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80031B28_00001B9C
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80031B28_00001B5C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80031B28_00001B5C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80031B28_00001BA0
-lbl_fn_80031B28_00001B9C:
-    li r0, -0x1
-lbl_fn_80031B28_00001BA0:
-    cmpwi r0, 0x7
-    bne lbl_fn_80031B28_00001BBC
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80031B28_00001BC0
-lbl_fn_80031B28_00001BBC:
-    li r3, -0x1
-lbl_fn_80031B28_00001BC0:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
-asm void fn_80031C04(void)
+s32 fn_80031C04(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80031C04_00001C78
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80031C04_00001C38
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80031C04_00001C38:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80031C04_00001C7C
-lbl_fn_80031C04_00001C78:
-    li r0, -0x1
-lbl_fn_80031C04_00001C7C:
-    cmpwi r0, 0x7
-    bne lbl_fn_80031C04_00001C98
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80031C04_00001C9C
-lbl_fn_80031C04_00001C98:
-    li r3, -0x1
-lbl_fn_80031C04_00001C9C:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80031CE0(void)
@@ -2477,49 +2378,31 @@ lbl_fn_80031E38_00001FC0:
     blr
 }
 
-asm void fn_80032000(void)
+s32 fn_80032000(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_80032000_00001FFC
-    li r0, -0x1
-    b lbl_fn_80032000_00002008
-lbl_fn_80032000_00001FFC:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_80032000_00002008:
-    cmpwi r0, 0x1
-    bne lbl_fn_80032000_00002050
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_80032000_00002054
-lbl_fn_80032000_00002050:
-    li r3, -0x1
-lbl_fn_80032000_00002054:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_80032090(void)
@@ -2656,134 +2539,80 @@ lbl_fn_80032090_0000222C:
     blr
 }
 
-asm void fn_8003226C(void)
+s32 fn_8003226C(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_8003226C_000022E0
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_8003226C_000022A0
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_8003226C_000022A0:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_8003226C_000022E4
-lbl_fn_8003226C_000022E0:
-    li r0, -0x1
-lbl_fn_8003226C_000022E4:
-    cmpwi r0, 0x7
-    bne lbl_fn_8003226C_00002300
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_8003226C_00002304
-lbl_fn_8003226C_00002300:
-    li r3, -0x1
-lbl_fn_8003226C_00002304:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
-asm void fn_80032348(void)
+s32 fn_80032348(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80032348_000023BC
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80032348_0000237C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80032348_0000237C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80032348_000023C0
-lbl_fn_80032348_000023BC:
-    li r0, -0x1
-lbl_fn_80032348_000023C0:
-    cmpwi r0, 0x7
-    bne lbl_fn_80032348_000023DC
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80032348_000023E0
-lbl_fn_80032348_000023DC:
-    li r3, -0x1
-lbl_fn_80032348_000023E0:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80032424(void)
@@ -2969,69 +2798,42 @@ lbl_fn_80032470_00002648:
     blr
 }
 
-asm void fn_8003268C(void)
+s32 fn_8003268C(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_8003268C_00002700
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_8003268C_000026C0
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_8003268C_000026C0:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_8003268C_00002704
-lbl_fn_8003268C_00002700:
-    li r0, -0x1
-lbl_fn_8003268C_00002704:
-    cmpwi r0, 0x7
-    bne lbl_fn_8003268C_00002720
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_8003268C_00002724
-lbl_fn_8003268C_00002720:
-    li r3, -0x1
-lbl_fn_8003268C_00002724:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80032768(void)
@@ -3141,69 +2943,42 @@ lbl_fn_80032768_00002898:
     blr
 }
 
-asm void fn_800328D8(void)
+s32 fn_800328D8(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_800328D8_0000294C
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_800328D8_0000290C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_800328D8_0000290C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_800328D8_00002950
-lbl_fn_800328D8_0000294C:
-    li r0, -0x1
-lbl_fn_800328D8_00002950:
-    cmpwi r0, 0x7
-    bne lbl_fn_800328D8_0000296C
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_800328D8_00002970
-lbl_fn_800328D8_0000296C:
-    li r3, -0x1
-lbl_fn_800328D8_00002970:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_800329B4(void)
@@ -3471,49 +3246,31 @@ lbl_fn_800329B4_00002D20:
     blr
 }
 
-asm void fn_80032D60(void)
+s32 fn_80032D60(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_80032D60_00002D5C
-    li r0, -0x1
-    b lbl_fn_80032D60_00002D68
-lbl_fn_80032D60_00002D5C:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_80032D60_00002D68:
-    cmpwi r0, 0x1
-    bne lbl_fn_80032D60_00002DB0
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_80032D60_00002DB4
-lbl_fn_80032D60_00002DB0:
-    li r3, -0x1
-lbl_fn_80032D60_00002DB4:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_80032DF0(void)
@@ -3607,49 +3364,31 @@ asm void fn_80032F04(void)
     blr
 }
 
-asm void fn_80032F18(void)
+s32 fn_80032F18(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_80032F18_00002F14
-    li r0, -0x1
-    b lbl_fn_80032F18_00002F20
-lbl_fn_80032F18_00002F14:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_80032F18_00002F20:
-    cmpwi r0, 0x1
-    bne lbl_fn_80032F18_00002F68
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_80032F18_00002F6C
-lbl_fn_80032F18_00002F68:
-    li r3, -0x1
-lbl_fn_80032F18_00002F6C:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_80032FA8(void)
@@ -3973,69 +3712,42 @@ lbl_fn_80033040_000033CC:
     blr
 }
 
-asm void fn_80033418(void)
+s32 fn_80033418(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80033418_0000348C
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80033418_0000344C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80033418_0000344C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80033418_00003490
-lbl_fn_80033418_0000348C:
-    li r0, -0x1
-lbl_fn_80033418_00003490:
-    cmpwi r0, 0x7
-    bne lbl_fn_80033418_000034AC
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80033418_000034B0
-lbl_fn_80033418_000034AC:
-    li r3, -0x1
-lbl_fn_80033418_000034B0:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_800334F4(void)
@@ -4221,49 +3933,31 @@ lbl_fn_800335FC_0000371C:
     blr
 }
 
-asm void fn_80033764(void)
+s32 fn_80033764(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_80033764_00003760
-    li r0, -0x1
-    b lbl_fn_80033764_0000376C
-lbl_fn_80033764_00003760:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_80033764_0000376C:
-    cmpwi r0, 0x1
-    bne lbl_fn_80033764_000037B4
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_80033764_000037B8
-lbl_fn_80033764_000037B4:
-    li r3, -0x1
-lbl_fn_80033764_000037B8:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_800337F4(void)
@@ -4385,69 +4079,42 @@ lbl_fn_80033854_00003938:
     blr
 }
 
-asm void fn_80033978(void)
+s32 fn_80033978(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80033978_000039EC
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80033978_000039AC
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80033978_000039AC:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80033978_000039F0
-lbl_fn_80033978_000039EC:
-    li r0, -0x1
-lbl_fn_80033978_000039F0:
-    cmpwi r0, 0x7
-    bne lbl_fn_80033978_00003A0C
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80033978_00003A10
-lbl_fn_80033978_00003A0C:
-    li r3, -0x1
-lbl_fn_80033978_00003A10:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80033A54(void)
@@ -4580,69 +4247,42 @@ lbl_fn_80033A54_00003BD8:
     blr
 }
 
-asm void fn_80033C18(void)
+s32 fn_80033C18(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80033C18_00003C8C
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80033C18_00003C4C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80033C18_00003C4C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80033C18_00003C90
-lbl_fn_80033C18_00003C8C:
-    li r0, -0x1
-lbl_fn_80033C18_00003C90:
-    cmpwi r0, 0x7
-    bne lbl_fn_80033C18_00003CAC
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80033C18_00003CB0
-lbl_fn_80033C18_00003CAC:
-    li r3, -0x1
-lbl_fn_80033C18_00003CB0:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80033CF4(void)
@@ -4771,49 +4411,31 @@ lbl_fn_80033CF4_00003E64:
     blr
 }
 
-asm void fn_80033EA8(void)
+s32 fn_80033EA8(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_80033EA8_00003EA4
-    li r0, -0x1
-    b lbl_fn_80033EA8_00003EB0
-lbl_fn_80033EA8_00003EA4:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_80033EA8_00003EB0:
-    cmpwi r0, 0x1
-    bne lbl_fn_80033EA8_00003EF8
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_80033EA8_00003EFC
-lbl_fn_80033EA8_00003EF8:
-    li r3, -0x1
-lbl_fn_80033EA8_00003EFC:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_80033F38(void)
@@ -4948,69 +4570,42 @@ lbl_fn_80033F98_000040AC:
     blr
 }
 
-asm void fn_800340F0(void)
+s32 fn_800340F0(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_800340F0_00004164
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_800340F0_00004124
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_800340F0_00004124:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_800340F0_00004168
-lbl_fn_800340F0_00004164:
-    li r0, -0x1
-lbl_fn_800340F0_00004168:
-    cmpwi r0, 0x7
-    bne lbl_fn_800340F0_00004184
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_800340F0_00004188
-lbl_fn_800340F0_00004184:
-    li r3, -0x1
-lbl_fn_800340F0_00004188:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_800341CC(void)
@@ -5165,69 +4760,42 @@ lbl_fn_800341CC_000043A8:
     blr
 }
 
-asm void fn_800343E8(void)
+s32 fn_800343E8(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_800343E8_0000445C
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_800343E8_0000441C
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_800343E8_0000441C:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_800343E8_00004460
-lbl_fn_800343E8_0000445C:
-    li r0, -0x1
-lbl_fn_800343E8_00004460:
-    cmpwi r0, 0x7
-    bne lbl_fn_800343E8_0000447C
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_800343E8_00004480
-lbl_fn_800343E8_0000447C:
-    li r3, -0x1
-lbl_fn_800343E8_00004480:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_800344C4(void)
@@ -5378,49 +4946,31 @@ lbl_fn_800344C4_0000468C:
     blr
 }
 
-asm void fn_800346D0(void)
+s32 fn_800346D0(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C6A40@ha
-    stw r0, 0x24(r1)
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x10(r3)
-    cmpwi r0, 0x1
-    blt lbl_fn_800346D0_000046CC
-    li r0, -0x1
-    b lbl_fn_800346D0_000046D8
-lbl_fn_800346D0_000046CC:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r0, 0x1
-lbl_fn_800346D0_000046D8:
-    cmpwi r0, 0x1
-    bne lbl_fn_800346D0_00004720
-    li r0, 0x0
-    stw r0, 0x14(r1)
-    addi r4, r1, 0x8
-    addi r5, r1, 0xc
-    stw r0, 0x10(r1)
-    addi r6, r1, 0x10
-    addi r7, r1, 0x14
-    li r3, 0x0
-    stw r0, 0xc(r1)
-    stw r0, 0x8(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x1
-    b lbl_fn_800346D0_00004724
-lbl_fn_800346D0_00004720:
-    li r3, -0x1
-lbl_fn_800346D0_00004724:
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(s32 *)(lbl_807C6A40 + 0x10) >= 1) {
+        r = -1;
+    } else {
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 1;
+    }
+    switch (r) {
+    case 1:
+        d = 0;
+        c = 0;
+        b = 0;
+        a = 0;
+        battle_getCharacterState(0, &a, &b, &c, &d);
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_80034760(void)
@@ -5641,69 +5191,42 @@ lbl_fn_800347C0_00004A04:
     blr
 }
 
-asm void fn_80034A44(void)
+s32 fn_80034A44(void)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    lis r4, lbl_807C68C0@ha
-    stw r0, 0x24(r1)
-    addi r4, r4, lbl_807C68C0@l
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    lwz r0, 0x8(r4)
-    cmpwi r0, 0x0
-    beq lbl_fn_80034A44_00004AB8
-    lwz r3, 0x4c(r4)
-    lwz r4, 0x48(r4)
-    srwi r0, r3, 31
-    add r0, r0, r3
-    srawi r0, r0, 1
-    subf r31, r0, r4
-    add r0, r4, r0
-    subf. r30, r31, r0
-    ble lbl_fn_80034A44_00004A78
-    bl rand
-    divw r0, r3, r30
-    mullw r0, r0, r30
-    subf r0, r0, r3
-    add r31, r31, r0
-lbl_fn_80034A44_00004A78:
-    li r0, 0x0
-    stw r0, 0x8(r1)
-    addi r4, r1, 0x14
-    addi r5, r1, 0x10
-    stw r0, 0xc(r1)
-    addi r6, r1, 0xc
-    addi r7, r1, 0x8
-    li r3, 0x0
-    stw r0, 0x10(r1)
-    stw r31, 0x14(r1)
-    bl battle_getCharacterState
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r0, 0x7
-    b lbl_fn_80034A44_00004ABC
-lbl_fn_80034A44_00004AB8:
-    li r0, -0x1
-lbl_fn_80034A44_00004ABC:
-    cmpwi r0, 0x7
-    bne lbl_fn_80034A44_00004AD8
-    lis r3, lbl_807C6A40@ha
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r3)
-    li r3, 0x7
-    b lbl_fn_80034A44_00004ADC
-lbl_fn_80034A44_00004AD8:
-    li r3, -0x1
-lbl_fn_80034A44_00004ADC:
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    s32 r;
+    s32 hi;
+    s32 lo;
+    s32 v;
+    s32 span;
+    s32 d;
+    s32 c;
+    s32 b;
+    s32 a;
+
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        hi = *(s32 *)(lbl_807C68C0 + 0x4c);
+        lo = *(s32 *)(lbl_807C68C0 + 0x48);
+        v = lo - hi / 2;
+        span = lo + hi / 2 - v;
+        if (span > 0) {
+            v += rand() % span;
+        }
+        a = 0;
+        b = 0;
+        c = 0;
+        d = v;
+        battle_getCharacterState(0, &d, &c, &b, &a);
+        *(u32 *)lbl_807C6A40 = 1;
+        r = 7;
+    } else {
+        r = -1;
+    }
+    switch (r) {
+    case 7:
+        *(u32 *)lbl_807C6A40 = 1;
+        return 7;
+    }
+    return -1;
 }
 
 asm void fn_80034B20(void)
