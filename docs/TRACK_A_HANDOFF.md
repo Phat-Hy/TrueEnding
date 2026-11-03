@@ -926,3 +926,9 @@ ever matters, the lever is a different compiler version, not more C spellings.
 (stack-matrix scheduler) · `fn_800B3A94` 424 B (mip alloc + the 8-way fill wall) · `fn_800B3978` 284 B
 (address-selected min) · `fn_800B2D2C` 236 B (float temps) · `fn_800ACFC8` 296 B (same min shape) ·
 `fn_800B3770` 256 B (pair swap) · `atn_HUD_drawNodeList`/`fn_800B35F8`/`fn_800B326C` (vtable `r12`).
+**Correction to §9.13.** `model_updateBoneTransforms` was attempted again from the body printed in
+§9.13 and from five variants of it (named `off = slot * 4`, named tail pointer, declaration reorders).
+Nothing exceeded **89.8 %**: retail keeps `slot * 4` in `r7`, `next`/`rec` both in `r5` and `m + off`
+in the dead `r4`, while this build gives `next` `r7`, `rec` `r3` and `m + off` `r5`. §9.13's "97.5 % with
+28/28 instructions" is **not reproducible from the body as written**, so treat that body as an
+approximation, not a near-miss: re-derive it or leave it as asm. It is 112 B at 100.0 % as asm today.
