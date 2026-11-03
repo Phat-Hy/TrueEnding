@@ -571,6 +571,9 @@ void *fn_800B687C(void *p, s32 count)
     return p;
 }
 
+void fn_800B6878(void) {
+}
+
 asm void fn_800B68BC(void)
 {
     nofralloc
