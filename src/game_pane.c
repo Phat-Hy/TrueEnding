@@ -15,8 +15,8 @@ extern void fn_8005DFC8(void);
 extern void seq_stepPlaybackTimer(void);
 extern void seq_setViewportAndScissor(void);
 extern void seq_bindSlotResource(void);
-extern void dungeon_initGlobalContext(void);
-extern void town_registerInteractionPoint(void);
+extern u32 dungeon_initGlobalContext(void);
+extern u32 town_registerInteractionPoint(void *a, u32 b, u32 c, u32 d, void *e, void *f, u32 g, u32 h);
 extern void gx_allocTextureBuffer(void);
 extern void layout_drawPane(void);
 extern void motion_initTransform(void);
@@ -34,9 +34,9 @@ extern void GXSetTexCopyDst(void);
 extern void GXCopyTex(void);
 extern void GXInitLightDistAttn(void);
 extern void GXInitLightSpot(void);
-extern void GXGetTexBufferSize(void);
-extern void GXInitLightObj(void);
-extern void GXClampLightAngle(void);
+extern u32 GXGetTexBufferSize(u32 w, u32 h, u32 fmt, u32 mipmap, u32 expand);
+extern void GXInitLightObj(void *dst, u32 tex, u32 w, u32 h, u32 fmt, u32 a, u32 b, u32 c);
+extern void GXClampLightAngle(void *l, u32 a, u32 b, f32 x, f32 y, f32 z, u32 c, u32 d, u32 e);
 extern void GXDrawDone(void);
 extern void fn_80616EF0(void);
 extern void fn_80617030(void);
@@ -94,7 +94,7 @@ extern u32 lbl_80880D94;
 extern u32 lbl_80880D98;
 extern u32 lbl_80880D9C;
 extern u32 lbl_80880DA0;
-extern u32 lbl_80880DA8;
+extern f32 lbl_80880DA8;
 extern u32 lbl_80880DAC;
 extern u32 lbl_80880DB0;
 extern u32 lbl_80880DB4;
@@ -109,7 +109,7 @@ extern u32 lbl_80880DCC;
 void fn_800AB774(void);
 void fn_800ABD84(void *p);
 void fn_800ABD94(void);
-void fn_800AC5F4(void);
+void *fn_800AC5F4(void *p);
 void fn_800AC6DC(void);
 void fn_800ACCB8(void);
 void fn_800ACFC8(void);
@@ -1068,67 +1068,27 @@ lbl_fn_800ABD94_00000E68:
     blr
 }
 
-asm void fn_800AC5F4(void)
+void *fn_800AC5F4(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    lis r4, lbl_80778DB8@ha
-    li r5, 0x1
-    stw r0, 0x14(r1)
-    li r0, -0x1
-    addi r4, r4, lbl_80778DB8@l
-    li r6, 0x0
-    stw r31, 0xc(r1)
-    li r7, 0x0
-    stw r30, 0x8(r1)
-    mr r30, r3
-    stw r4, 0x0(r3)
-    li r4, 0x100
-    stw r0, 0x6c(r3)
-    stw r0, 0x70(r3)
-    stw r0, 0x74(r3)
-    stw r0, 0x78(r3)
-    li r3, 0x100
-    bl GXGetTexBufferSize
-    mr r31, r3
-    bl dungeon_initGlobalContext
-    lis r7, lbl_80732C00@ha
-    mr r4, r31
-    addi r7, r7, lbl_80732C00@l
-    li r5, 0x20
-    mr r8, r7
-    li r6, 0x6
-    li r9, 0x0
-    li r10, 0x0
-    bl town_registerInteractionPoint
-    stw r3, 0x68(r30)
-    mr r4, r3
-    addi r3, r30, 0x48
-    li r5, 0x100
-    li r6, 0x100
-    li r7, 0x1
-    li r8, 0x0
-    li r9, 0x0
-    li r10, 0x0
-    bl GXInitLightObj
-    lfs f1, lbl_80880DA8
-    addi r3, r30, 0x48
-    li r4, 0x1
-    li r5, 0x1
-    fmr f2, f1
-    li r6, 0x0
-    fmr f3, f1
-    li r7, 0x0
-    li r8, 0x0
-    bl GXClampLightAngle
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *b = (u8 *)p;
+    u32 size;
+    u32 ctx;
+    u32 tex;
+    f32 f;
+
+    *(u32 *)b = (u32)lbl_80778DB8;
+    *(u32 *)(b + 0x6c) = 0xffffffff;
+    *(u32 *)(b + 0x70) = 0xffffffff;
+    *(u32 *)(b + 0x74) = 0xffffffff;
+    *(u32 *)(b + 0x78) = 0xffffffff;
+    size = GXGetTexBufferSize(0x100, 0x100, 1, 0, 0);
+    ctx = dungeon_initGlobalContext();
+    tex = town_registerInteractionPoint((void *)ctx, size, 0x20, 6, lbl_80732C00, lbl_80732C00, 0, 0);
+    *(u32 *)(b + 0x68) = tex;
+    GXInitLightObj(b + 0x48, tex, 0x100, 0x100, 1, 0, 0, 0);
+    f = lbl_80880DA8;
+    GXClampLightAngle(b + 0x48, 1, 1, f, f, f, 0, 0, 0);
+    return p;
 }
 
 asm void fn_800AC6DC(void)

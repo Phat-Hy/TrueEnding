@@ -16,11 +16,14 @@ the rules. This file is the work order.
 ## 0. Where things stand (measured, do not re-derive)
 
 ```
-python configure.py progress
-  All:  99.77% fuzzy, 99.30% matched, 99.77% linked (999 / 1025 files)
-  Code: 7,425,512 / 7,477,608 bytes (18,054 / 18,155 functions)
-  Data: 800 / 1,432,252 bytes (0.06%)
+build/SLSEXJ/report.json @ 5f233666 (re-measured at the start of the 9.16 session)
+  All:  99.7676% fuzzy, 99.29063% matched, 99.77153% complete (999 / 1025 units complete)
+  Code: 7,424,564 / 7,477,608 bytes matched (17,992 / 18,155 functions)
+  Data: 800 / 1,432,252 bytes (0.0559%)
 ```
+
+Conversions in §9.15-§9.16 are **byte-neutral for progress**: the asm bodies they replace already scored
+100.0, so the numbers above are unchanged by them. The deliverable is C, not percentage.
 
 `src/` is **inline assembly**, not C: 998 files, 17,968 `asm` function bodies, **0 C bodies**. Matching is
 byte-for-byte, so **names never change the bytes** — renaming is safe for the match and does not require
@@ -821,3 +824,105 @@ slot in `.data`) disappeared: the compile still succeeded, and the loss only sur
 `undefined: 'fn_800B6878'` at **link** time. Two guardrails now exist in this clone's helper: a
 `MaxLines` span check, and the habit of running `git diff --stat` plus a full
 `ninja` (not just the unit) after every splice batch.
+
+### 9.16 Batch 3: fourteen asm blocks became C at 100.0 %, and the walls are now named precisely
+
+This session retired **14 hand-written asm blocks** (1 684 B) into matching C with **no change to the
+progress numbers** (conversions are byte-neutral: the asm already scored 100.0). Landed in
+`src/game_draw_2d.c` (13) and `src/game_pane.c` (1):
+
+| unit | function | bytes | instrs | what it is |
+|---|---|---|---|---|
+| game_draw_2d | `fn_800B2E18` | 16 | 4 | tail-call wrapper: `fn_800502A8(d, (u8 *)a + 0x30)` |
+| game_draw_2d | `fn_800B2E5C` | 64 | 16 | dtor guard (§9.15 shape) |
+| game_draw_2d | `fn_800B322C` | 64 | 16 | dtor guard, same body |
+| game_draw_2d | `fn_800B3878` | 64 | 16 | dtor guard, same body |
+| game_draw_2d | `fn_800B38B8` | 64 | 16 | dtor guard, same body |
+| game_draw_2d | `fn_800B38F8` | 64 | 16 | dtor guard, same body |
+| game_draw_2d | `fn_800B3938` | 64 | 16 | dtor guard, same body |
+| game_draw_2d | `fn_800B320C` | 28 | 7 | tail-call wrapper: `route_createSegment(q, *(u32 *)(p+8), p+4, 0, 0)` |
+| game_draw_2d | `fn_800B375C` | 20 | 5 | `lbl_8087EFB0 = 0; *(u32 *)(tex + 0x954) = 0;` |
+| game_draw_2d | `fn_800B3C3C` | 140 | 35 | 5-iteration free loop + vtable store + dtor |
+| game_draw_2d | `fn_800B33A8` | 172 | 43 | sprite-batch begin: GX state + `p->14 & 1` |
+| game_draw_2d | `fn_800B365C` | 256 | 64 | two GX batches + param copy (`GXSetTexCopySrc/Dst`, `GXCopyTex`) |
+| game_draw_2d | `fn_800B23C8` | 436 | 109 | route-node builder: 11 straight-line calls |
+| game_pane | `fn_800AC5F4` | 232 | 58 | texture-pane ctor (alloc, light obj, clamp angle) |
+
+**The ready set is much larger than §9.12 said.** §9.12's triage only listed functions that *touch a float
+constant*, because that is what the far-form test detects. A function with **no** float constants at all is
+invisible to that test and equally convertible. Corrected inventory of asm blocks per unit:
+
+| unit | asm blocks | with zero far-form floats (convertible) |
+|---|---|---|
+| `game_draw_2d.c` | 28 | **25** |
+| `game_pane.c` | 6 | 2 |
+| `game_layout.c` | 5 | 2 |
+
+So the near-term ceiling in these three units alone is ~30 blocks / ~5 KB, not the 12 functions §9.12 listed.
+Also, §9.12's guess that `fn_800AA6C4` (134 instrs) is "nine 4x4 matrix templates + vtable" is close but the
+shape is hostile: it builds nine `s * identity` 4x4 matrices **on the stack** from two `.sdata2` floats
+(`lbl_80880D50/0D54`) and copies them into `p+8, +0x18, ...` with interleaved `psq_l`/`psq_st`, frame `0xd0`.
+Reproducing MWCC's exact interleaving of those 134 instructions is a scheduling problem, not a semantics one.
+
+#### Tools (in `build/`, gitignored, rewrite from these descriptions)
+
+* `cvt.ps1 -File -Names -Unit` — replaces `asm void NAME(void) { ... }` with C from `build/cv/NAME.c`,
+  **derives the forward declaration from the definition's own signature line** (so the "redeclared as"
+  trap cannot recur), rebuilds one unit and prints the per-function diff. Guards: the anchor is the exact
+  header + a column-0 `}`, a `MaxLines` span check, and the file's `asm void` count must fall by exactly
+  `-Names.Count`.
+* `swp.ps1 -File -Name -Bodies a.c,b.c,... -Unit -Sym` — sweeps candidate bodies for a function that is
+  already C, leaves the best-scoring one in place, prints every score. This is the iteration engine.
+* `rev.ps1 -File -Names` — restores an asm block *and* its declaration from `HEAD`. A 96-99 % body lowers
+  the matched-byte line, so an unconvertible function must go back to asm; this makes that one command.
+
+#### Lessons that cost iterations
+
+1. **The compile must be checked before the score is trusted.** If the unit build fails, the old `.o` stays
+   and objdiff reports the *previous* — sometimes 100.0 % — result. Two conversions "succeeded" this way
+   before the failure was noticed. Always confirm exit 0.
+2. **A float constant declared `extern u32` silently emits a u32->f32 conversion.** `f32 v = lbl_80880F00;`
+   with `extern u32 lbl_80880F00;` produces `lwz` + stack round-trip + `lfs` + `fsubs` with the `0x4330`
+   magic: 3-5 extra instructions, a bigger frame, and a cascade of register-name diffs that looks like an
+   allocation problem. It is not — declare the constant `f32`. This alone explained the first failures of
+   `fn_800B2D2C` and `fn_800B326C`.
+3. **Every register set before a `bl` is an argument, including duplicates.** `town_registerInteractionPoint`
+   takes **8** args and its 5th and 6th are both `lbl_80732C00` (`lis r7` then `mr r8, r7`);
+   `GXClampLightAngle` takes **9**. Reading only the `li rN` lines misses the `mr r8, r7` duplicate and
+   under-counts by one, which shows up as an 8-byte-short function at ~96 %.
+4. **A callee's return value can be the next call's argument with no instruction in between.** In
+   `fn_800AC5F4` the context passed to `town_registerInteractionPoint` is the return value of
+   `dungeon_initGlobalContext` — already in `r3`, so there is no `mr`. The source must be
+   `ctx = dungeon_initGlobalContext();` **with a non-void return type**; a void declaration makes the
+   call unrepresentable.
+5. **Widening a prototype can require widening an asm block in the same file.** `fn_800B257C` is still an
+   `asm void f(void)` body but is now called with 3 arguments, so its *asm header* had to become
+   `asm void fn_800B257C(void *p, void *e, s32 flag)` — otherwise MWCC rejects the caller's definition
+   ("redeclared as"). `nofralloc` bodies take parameters without changing a byte.
+6. **Callee-saved allocation is monotone in declaration order.** With N values live across calls MWCC uses
+   `r(32-N)..r31` in declaration order (params first, then locals). That makes declaration order the knob
+   and explains most "one register off" diffs: `fn_800B3C3C` needed `u8 *q; s32 i;` (not the semantic
+   order) to put `q` in `r31`.
+7. **`? &a : &b` is how MWCC compiles a min/max over memory operands**, and it looks alarming
+   (`stfs` four values to the frame, `mr r5, r6` / `addi r5, r1, 8`, `lfs f0, 0(r5)`, `frsp`). Both
+   `fn_800B3978` and the second half of `fn_800B2D2C` are this shape. Nothing was landed for them.
+
+#### The walls, now measured rather than guessed
+
+| shape | example | best score reached | why it cannot cross |
+|---|---|---|---|
+| virtual dispatch | `atn_HUD_drawNodeList` (92 B), `fn_800B35F8` (92 B), `fn_800B326C` (188 B) | **99.565 %**, identical size and count | target chains both loads through `r12` (`lwz r12,0(r3)` / `lwz r12,0x10(r12)`); MWCC always materialises the vtable in a fresh scratch (`r5`). Eight spellings tried (direct cast, `((fp**)v)[n]`, typedef'd vtable, struct member, hoisted local, `u32` local, two-step, function-pointer local) |
+| float temp allocation | `fn_800B2D2C` (236 B) | **95.475 %**, exact size/frame/spill slots | the `f32 d[3]` local-array shape reproduces the three `stfs` spills at `0x8/0xc/0x10` and the frame, but not which of `f1..f5` holds which product; all six statement orders scored 95.1-95.5 |
+| 8-way unrolled fill | `fn_800B3F40` (276 B) | 65.8 % (hoisted base: frame appears) / 45.4 % (advancing pointer: no unroll) | retail both re-loads `p->buf` per store *and* unrolls 8-wide; each property is reachable alone, not together |
+| register pair swap | `fn_800B2E2C` (48 B) | 97.5 % | `lbl_80732DD0` lands in `r5` where retail used `r6` (and `1` takes the other); six body spellings, same class as §9.15's `fn_800B66A4` |
+| register pair swap | `fn_800B3770` (256 B) | 96.016 % | `p` gets `r30` and `gx` `r31`; retail is the reverse. Reordering declarations, splitting the reloaded `gx` into a second local and adding `u16` call-site casts each moved the score but not the pair |
+
+All five were **reverted to asm**, so the units stay all-100. Do not re-derive them; if the allocation wall
+ever matters, the lever is a different compiler version, not more C spellings.
+
+#### Still open (largest first, all zero far-form floats)
+
+`fn_800AA8DC` 1 348 B · `fn_800B2EA0` 872 B · `fn_800B3CC8` 632 B (has a `bctrl`) · `fn_800AA6C4` 536 B
+(stack-matrix scheduler) · `fn_800B3A94` 424 B (mip alloc + the 8-way fill wall) · `fn_800B3978` 284 B
+(address-selected min) · `fn_800B2D2C` 236 B (float temps) · `fn_800ACFC8` 296 B (same min shape) ·
+`fn_800B3770` 256 B (pair swap) · `atn_HUD_drawNodeList`/`fn_800B35F8`/`fn_800B326C` (vtable `r12`).

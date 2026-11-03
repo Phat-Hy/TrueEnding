@@ -6,42 +6,42 @@ extern void _restgpr_24(void);
 extern void _restgpr_27(void);
 extern void _savegpr_24(void);
 extern void _savegpr_27(void);
-extern void dtor_80084684(void);
+extern void dtor_80084684(void *p);
 extern void item_testLineOfSight(void);
-extern void fn_800500FC(void);
-extern void fn_800502A8(void);
-extern void fn_80071D68(void);
-extern void fn_80071D74(void);
-extern void gx_drawScreenQuad(void);
+extern void fn_800500FC(void *a, void *b);
+extern void fn_800502A8(void *a, void *b);
+extern void fn_80071D68(void *gx, void *tex);
+extern void fn_80071D74(void *gx);
+extern void gx_drawScreenQuad(void *gx);
 extern void seq_stepPlaybackTimer(void);
-extern void seq_setViewportAndScissor(void);
-extern void gx_applyRenderState(void);
+extern void seq_setViewportAndScissor(void *gx, s32 x, s32 y, s32 w, s32 h);
+extern void gx_applyRenderState(void *gx);
 extern void seq_bindSlotResource(void);
-extern void gx_setRenderStateParam(void);
+extern void gx_setRenderStateParam(void *gx, s32 a, s32 b);
 extern void fn_800848B4(void);
-extern void mem_getAllocSize(void);
-extern void route_findNextWaypoint(void);
-extern void route_interpolatePath(void);
-extern void route_createSegment(void);
-extern void route_createWaypoint(void);
-extern void fn_80088AF4(void);
-extern void node_createNamedChild(void);
-extern void gx_allocTextureBuffer(void);
+extern void mem_getAllocSize(u32 block);
+extern void route_findNextWaypoint(void *n, u8 *name, void *src, s32 a, s32 b, s32 c, s32 d, s32 e);
+extern void route_interpolatePath(void *n, u8 *name, void *src, f32 a, f32 b, f32 c, s32 d, s32 e);
+extern void route_createSegment(void *a, u32 b, void *c, s32 d, s32 e);
+extern void route_createWaypoint(void *n, u8 *name, void *src, f32 a, f32 b, f32 c, s32 d, s32 e);
+extern void fn_80088AF4(void *n, u8 *name, void *src, f32 a, f32 b, f32 c, s32 d, s32 e);
+extern void *node_createNamedChild(void *a, u8 *name);
+extern void gx_allocTextureBuffer(void *gx, s32 w, s32 h, s32 fmt);
 extern void layout_drawPane(void);
 extern void fn_800B448C(void);
 extern void fn_800B4694(void);
 extern void fn_800B47AC(void);
 extern void motion_initTransform(void);
-extern void gx_captureEfbToTexture(void);
+extern void gx_captureEfbToTexture(void *tex, u32 flag);
 extern void fn_80476194(void);
 extern void fn_804761B0(void);
 extern void PSMTXMultVecArraySR(void);
 extern void __GXSetVtxDesc(void);
 extern void GXClearVtxDesc(void);
 extern void __GXFlushPixelEngine(void);
-extern void GXSetTexCopySrc(void);
-extern void GXSetTexCopyDst(void);
-extern void GXCopyTex(void);
+extern void GXSetTexCopySrc(s32 x, s32 y, s32 w, s32 h);
+extern void GXSetTexCopyDst(s32 w, s32 h, s32 fmt, s32 mip);
+extern void GXCopyTex(void *dest, s32 clear);
 extern void GXInitLightDistAttn(void);
 extern void GXInitLightSpot(void);
 extern void GXInitLightObj(void);
@@ -52,7 +52,7 @@ extern void GXSetTevDirect(void);
 extern void GXSetTevOrder(void);
 extern void GXSetNumTevStages(void);
 extern void GXSetTevAlphaIn(void);
-extern void GXSetZCompLoc(void);
+extern void GXSetZCompLoc(s32 before);
 extern void rand(void);
 extern void std_sin(void);
 extern void std_cos(void);
@@ -73,46 +73,46 @@ extern u32 lbl_8087EF8C;
 extern u32 lbl_8087EFA8;
 extern u32 lbl_8087EFB0;
 extern u32 lbl_8087EFB4;
-extern u32 lbl_80880ECC;
-extern u32 lbl_80880ED0;
+extern f32 lbl_80880ECC;
+extern f32 lbl_80880ED0;
 extern u32 lbl_80880EE0;
-extern u32 lbl_80880EF0;
-extern u32 lbl_80880EF4;
-extern u32 lbl_80880EFC;
-extern u32 lbl_80880F00;
-extern u32 lbl_80880F04;
-extern u32 lbl_80880F08;
-extern u32 lbl_80880F0C;
-extern u32 lbl_80880F10;
-extern u32 lbl_80880F14;
-extern u32 lbl_80880F18;
+extern f32 lbl_80880EF0;
+extern f32 lbl_80880EF4;
+extern f32 lbl_80880EFC;
+extern f32 lbl_80880F00;
+extern f32 lbl_80880F04;
+extern f32 lbl_80880F08;
+extern f32 lbl_80880F0C;
+extern f32 lbl_80880F10;
+extern f32 lbl_80880F14;
+extern f32 lbl_80880F18;
 extern u32 lbl_80880F1C;
 extern u32 lbl_80880F20;
 extern u32 lbl_80880F28;
-extern u32 lbl_80880F30;
+extern f32 lbl_80880F30;
 extern u32 lbl_80880F34;
 extern u32 lbl_80880F38;
-extern u32 lbl_80880F4C;
+extern f32 lbl_80880F4C;
 
 /* Function declarations */
 void fn_800B23C4(void);
-void fn_800B23C8(void);
-void fn_800B257C(void);
+void fn_800B23C8(void *p, void *a);
+void fn_800B257C(void *p, void *e, s32 flag);
 void fn_800B28F8(void);
 void fn_800B2D2C(void);
-void fn_800B2E18(void);
+void fn_800B2E18(void *a, void *b, void *c, void *d);
 void fn_800B2E28(void);
 void fn_800B2E2C(void);
-void fn_800B2E5C(void);
+void *fn_800B2E5C(void *p, s32 count);
 void fn_800B2E9C(void);
 void fn_800B2EA0(void);
 void fn_800B3208(void);
-void fn_800B320C(void);
+void fn_800B320C(void *p, void *q);
 void fn_800B3228(void);
-void fn_800B322C(void);
+void *fn_800B322C(void *p, s32 count);
 void fn_800B326C(void);
 void fn_800B3328(void);
-void fn_800B33A8(void);
+void fn_800B33A8(void *p);
 void fn_800B3454(void);
 void atn_HUD_drawNodeList(void);
 void fn_800B34C0(void);
@@ -120,18 +120,18 @@ void fn_800B35F4(void);
 void fn_800B35F8(void);
 void fn_800B3654(void);
 void fn_800B3658(void);
-void fn_800B365C(void);
+void fn_800B365C(void *p);
 void fn_800B375C(void);
 void fn_800B3770(void);
 void fn_800B3870(void);
 void fn_800B3874(void);
-void fn_800B3878(void);
-void fn_800B38B8(void);
-void fn_800B38F8(void);
-void fn_800B3938(void);
+void *fn_800B3878(void *p, s32 count);
+void *fn_800B38B8(void *p, s32 count);
+void *fn_800B38F8(void *p, s32 count);
+void *fn_800B3938(void *p, s32 count);
 void fn_800B3978(void);
 void fn_800B3A94(void);
-void fn_800B3C3C(void);
+void *fn_800B3C3C(void *p, s32 count);
 void fn_800B3CC8(void);
 void fn_800B3F40(void);
 
@@ -139,121 +139,27 @@ void fn_800B23C4(void)
 {
 }
 
-asm void fn_800B23C8(void)
+void fn_800B23C8(void *p, void *a)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    stw r31, 0x1c(r1)
-    lis r31, lbl_80732D3C@ha
-    stw r30, 0x18(r1)
-    stw r29, 0x14(r1)
-    mr r29, r3
-    mr r3, r4
-    addi r4, r31, lbl_80732D3C@l
-    bl node_createNamedChild
-    addi r31, r31, lbl_80732D3C@l
-    lwz r7, 0x48(r29)
-    mr r30, r3
-    addi r5, r29, 0x48
-    addi r4, r31, 0xa
-    li r6, 0x0
-    li r8, 0x1
-    li r9, 0x0
-    li r10, 0x0
-    bl route_findNextWaypoint
-    lfs f1, lbl_80880EFC
-    mr r3, r30
-    lfs f2, lbl_80880EF4
-    addi r4, r31, 0x10
-    lfs f3, lbl_80880F00
-    addi r5, r29, 0x20
-    li r6, 0x0
-    li r7, 0x0
-    bl fn_80088AF4
-    lfs f1, lbl_80880ECC
-    mr r3, r30
-    lfs f2, lbl_80880EF0
-    addi r4, r31, 0x16
-    lfs f3, lbl_80880F00
-    addi r5, r29, 0x14
-    li r6, 0x0
-    li r7, 0x0
-    bl route_createWaypoint
-    lfs f1, lbl_80880ED0
-    mr r3, r30
-    lfs f2, lbl_80880F04
-    addi r4, r31, 0x20
-    lfs f3, lbl_80880F08
-    addi r5, r29, 0x4c
-    li r6, 0x0
-    li r7, 0x0
-    bl route_interpolatePath
-    lfs f1, lbl_80880ED0
-    mr r3, r30
-    lfs f2, lbl_80880F04
-    addi r4, r31, 0x28
-    lfs f3, lbl_80880F08
-    addi r5, r29, 0x50
-    li r6, 0x0
-    li r7, 0x0
-    bl route_interpolatePath
-    lfs f1, lbl_80880EF0
-    mr r3, r30
-    lfs f2, lbl_80880F0C
-    addi r4, r31, 0x30
-    lfs f3, lbl_80880F10
-    addi r5, r29, 0x54
-    li r6, 0x0
-    li r7, 0x0
-    bl route_interpolatePath
-    lfs f1, lbl_80880ED0
-    mr r3, r30
-    lfs f2, lbl_80880F0C
-    addi r4, r31, 0x35
-    lfs f3, lbl_80880F10
-    addi r5, r29, 0x58
-    li r6, 0x0
-    li r7, 0x0
-    bl route_interpolatePath
-    lfs f1, lbl_80880ED0
-    mr r3, r30
-    lfs f2, lbl_80880F0C
-    addi r4, r31, 0x3c
-    lfs f3, lbl_80880F10
-    addi r5, r29, 0x5c
-    li r6, 0x0
-    li r7, 0x0
-    bl route_interpolatePath
-    lfs f1, lbl_80880F14
-    mr r3, r30
-    lfs f2, lbl_80880F18
-    addi r4, r31, 0x47
-    lfs f3, lbl_80880F00
-    addi r5, r29, 0x30
-    li r6, 0x0
-    li r7, 0x0
-    bl route_createWaypoint
-    lfs f1, lbl_80880F14
-    mr r3, r30
-    lfs f2, lbl_80880F18
-    addi r4, r31, 0x50
-    lfs f3, lbl_80880F00
-    addi r5, r29, 0x3c
-    li r6, 0x0
-    li r7, 0x0
-    bl route_createWaypoint
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    lwz r29, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u8 *b = (u8 *)p;
+    void *n;
+    u8 *s;
+
+    s = lbl_80732D3C;
+    n = node_createNamedChild(a, s);
+    route_findNextWaypoint(n, s + 0xa, b + 0x48, 0, *(u32 *)(b + 0x48), 1, 0, 0);
+    fn_80088AF4(n, s + 0x10, b + 0x20, lbl_80880EFC, lbl_80880EF4, lbl_80880F00, 0, 0);
+    route_createWaypoint(n, s + 0x16, b + 0x14, lbl_80880ECC, lbl_80880EF0, lbl_80880F00, 0, 0);
+    route_interpolatePath(n, s + 0x20, b + 0x4c, lbl_80880ED0, lbl_80880F04, lbl_80880F08, 0, 0);
+    route_interpolatePath(n, s + 0x28, b + 0x50, lbl_80880ED0, lbl_80880F04, lbl_80880F08, 0, 0);
+    route_interpolatePath(n, s + 0x30, b + 0x54, lbl_80880EF0, lbl_80880F0C, lbl_80880F10, 0, 0);
+    route_interpolatePath(n, s + 0x35, b + 0x58, lbl_80880ED0, lbl_80880F0C, lbl_80880F10, 0, 0);
+    route_interpolatePath(n, s + 0x3c, b + 0x5c, lbl_80880ED0, lbl_80880F0C, lbl_80880F10, 0, 0);
+    route_createWaypoint(n, s + 0x47, b + 0x30, lbl_80880F14, lbl_80880F18, lbl_80880F00, 0, 0);
+    route_createWaypoint(n, s + 0x50, b + 0x3c, lbl_80880F14, lbl_80880F18, lbl_80880F00, 0, 0);
 }
 
-asm void fn_800B257C(void)
+asm void fn_800B257C(void *p, void *e, s32 flag)
 {
     nofralloc
     stwu r1, -0xd0(r1)
@@ -833,13 +739,9 @@ lbl_fn_800B2D2C_00000A24:
     blr
 }
 
-asm void fn_800B2E18(void)
+void fn_800B2E18(void *a, void *b, void *c, void *d)
 {
-    nofralloc
-    mr r4, r3
-    mr r3, r6
-    addi r4, r4, 0x30
-    b fn_800502A8
+    fn_800502A8(d, (u8 *)a + 0x30);
 }
 
 void fn_800B2E28(void)
@@ -863,26 +765,12 @@ asm void fn_800B2E2C(void)
     blr
 }
 
-asm void fn_800B2E5C(void)
+void *fn_800B2E5C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B2E5C_00000AC0
-    cmpwi r4, 0x0
-    ble lbl_fn_800B2E5C_00000AC0
-    bl dtor_80084684
-lbl_fn_800B2E5C_00000AC0:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 void fn_800B2E9C(void)
@@ -1117,42 +1005,21 @@ void fn_800B3208(void)
 {
 }
 
-asm void fn_800B320C(void)
+void fn_800B320C(void *p, void *q)
 {
-    nofralloc
-    mr r5, r3
-    mr r3, r4
-    lwz r4, 0x8(r5)
-    addi r5, r5, 0x4
-    li r6, 0x0
-    li r7, 0x0
-    b route_createSegment
+    route_createSegment(q, *(u32 *)((u8 *)p + 8), (u8 *)p + 4, 0, 0);
 }
 
 void fn_800B3228(void)
 {
 }
 
-asm void fn_800B322C(void)
+void *fn_800B322C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B322C_00000E90
-    cmpwi r4, 0x0
-    ble lbl_fn_800B322C_00000E90
-    bl dtor_80084684
-lbl_fn_800B322C_00000E90:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800B326C(void)
@@ -1251,52 +1118,19 @@ lbl_fn_800B3328_00000FB8:
     blr
 }
 
-asm void fn_800B33A8(void)
+void fn_800B33A8(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    stw r30, 0x8(r1)
-    mr r30, r3
-    lwz r31, lbl_8087EEE0
-    mr r3, r31
-    bl gx_drawScreenQuad
-    lwz r4, lbl_8087EFB4
-    mr r3, r31
-    addi r4, r4, 0x18c
-    bl fn_80071D68
-    mr r3, r31
-    li r4, 0x6
-    li r5, 0x0
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x8
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x9
-    li r5, 0x2
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0xa
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    bl gx_applyRenderState
-    lwz r4, 0x14(r30)
-    li r0, 0x0
-    lwz r3, lbl_8087EFB4
-    clrlwi r4, r4, 31
-    stw r4, 0x954(r3)
-    stw r0, 0x18(r30)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    void *gx = (void *)lbl_8087EEE0;
+
+    gx_drawScreenQuad(gx);
+    fn_80071D68(gx, (u8 *)lbl_8087EFB4 + 0x18c);
+    gx_setRenderStateParam(gx, 6, 0);
+    gx_setRenderStateParam(gx, 8, 1);
+    gx_setRenderStateParam(gx, 9, 2);
+    gx_setRenderStateParam(gx, 10, 1);
+    gx_applyRenderState(gx);
+    *(u32 *)((u8 *)lbl_8087EFB4 + 0x954) = *(u32 *)((u8 *)p + 0x14) & 1;
+    *(u32 *)((u8 *)p + 0x18) = 0;
 }
 
 void fn_800B3454(void)
@@ -1458,83 +1292,34 @@ void fn_800B3658(void)
 {
 }
 
-asm void fn_800B365C(void)
+void fn_800B365C(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    stw r30, 0x8(r1)
-    mr r30, r3
-    lwz r31, lbl_8087EEE0
-    mr r3, r31
-    bl gx_drawScreenQuad
-    lwz r4, lbl_8087EFB4
-    mr r3, r31
-    addi r4, r4, 0x18c
-    bl fn_80071D68
-    mr r3, r31
-    li r4, 0x6
-    li r5, 0x0
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x8
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x9
-    li r5, 0x2
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0xa
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    bl gx_applyRenderState
-    lwz r4, 0x14(r30)
-    li r3, 0x0
-    lwz r5, lbl_8087EFB4
-    li r0, 0x1
-    clrlwi r6, r4, 31
-    li r4, 0xb
-    stw r6, 0x954(r5)
-    li r5, 0x0
-    stw r3, 0x18(r30)
-    lwz r31, lbl_8087EEE0
-    stb r0, lbl_8087EFB0
-    mr r3, r31
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x8
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0x9
-    li r5, 0x2
-    bl gx_setRenderStateParam
-    mr r3, r31
-    li r4, 0xa
-    li r5, 0x1
-    bl gx_setRenderStateParam
-    mr r3, r31
-    bl gx_applyRenderState
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    void *gx = (void *)lbl_8087EEE0;
+
+    gx_drawScreenQuad(gx);
+    fn_80071D68(gx, (u8 *)lbl_8087EFB4 + 0x18c);
+    gx_setRenderStateParam(gx, 6, 0);
+    gx_setRenderStateParam(gx, 8, 1);
+    gx_setRenderStateParam(gx, 9, 2);
+    gx_setRenderStateParam(gx, 10, 1);
+    gx_applyRenderState(gx);
+    *(u32 *)((u8 *)lbl_8087EFB4 + 0x954) = *(u32 *)((u8 *)p + 0x14) & 1;
+    *(u32 *)((u8 *)p + 0x18) = 0;
+    *(u8 *)&lbl_8087EFB0 = 1;
+    gx = (void *)lbl_8087EEE0;
+    gx_setRenderStateParam(gx, 0xb, 0);
+    gx_setRenderStateParam(gx, 8, 1);
+    gx_setRenderStateParam(gx, 9, 2);
+    gx_setRenderStateParam(gx, 10, 1);
+    gx_applyRenderState(gx);
 }
 
-asm void fn_800B375C(void)
+void fn_800B375C(void)
 {
-    nofralloc
-    lwz r3, lbl_8087EFB4
-    li r0, 0x0
-    stb r0, lbl_8087EFB0
-    stw r0, 0x954(r3)
-    blr
+    u8 *p = (u8 *)lbl_8087EFB4;
+
+    *(u8 *)&lbl_8087EFB0 = 0;
+    *(u32 *)(p + 0x954) = 0;
 }
 
 asm void fn_800B3770(void)
@@ -1614,92 +1399,36 @@ void fn_800B3874(void)
 {
 }
 
-asm void fn_800B3878(void)
+void *fn_800B3878(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B3878_000014DC
-    cmpwi r4, 0x0
-    ble lbl_fn_800B3878_000014DC
-    bl dtor_80084684
-lbl_fn_800B3878_000014DC:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800B38B8(void)
+void *fn_800B38B8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B38B8_0000151C
-    cmpwi r4, 0x0
-    ble lbl_fn_800B38B8_0000151C
-    bl dtor_80084684
-lbl_fn_800B38B8_0000151C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800B38F8(void)
+void *fn_800B38F8(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B38F8_0000155C
-    cmpwi r4, 0x0
-    ble lbl_fn_800B38F8_0000155C
-    bl dtor_80084684
-lbl_fn_800B38F8_0000155C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
-asm void fn_800B3938(void)
+void *fn_800B3938(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    beq lbl_fn_800B3938_0000159C
-    cmpwi r4, 0x0
-    ble lbl_fn_800B3938_0000159C
-    bl dtor_80084684
-lbl_fn_800B3938_0000159C:
-    mr r3, r31
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0 && count > 0) {
+        dtor_80084684(p);
+    }
+    return p;
 }
 
 asm void fn_800B3978(void)
@@ -1905,46 +1634,23 @@ lbl_fn_800B3A94_00001844:
     blr
 }
 
-asm void fn_800B3C3C(void)
+void *fn_800B3C3C(void *p, s32 count)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x24(r1)
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    stw r29, 0x14(r1)
-    mr r29, r4
-    stw r28, 0x10(r1)
-    mr r28, r3
-    beq lbl_fn_800B3C3C_000018E0
-    lis r4, lbl_807790B0@ha
-    mr r31, r28
-    addi r4, r4, lbl_807790B0@l
-    stw r4, 0x0(r3)
-    li r30, 0x0
-lbl_fn_800B3C3C_000018B8:
-    lwz r3, 0x14(r31)
-    bl mem_getAllocSize
-    addi r30, r30, 0x1
-    addi r31, r31, 0x4
-    cmpwi r30, 0x5
-    blt lbl_fn_800B3C3C_000018B8
-    cmpwi r29, 0x0
-    ble lbl_fn_800B3C3C_000018E0
-    mr r3, r28
-    bl dtor_80084684
-lbl_fn_800B3C3C_000018E0:
-    lwz r31, 0x1c(r1)
-    mr r3, r28
-    lwz r30, 0x18(r1)
-    lwz r29, 0x14(r1)
-    lwz r28, 0x10(r1)
-    lwz r0, 0x24(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u8 *q;
+    s32 i;
+
+    if (p != 0) {
+        *(u32 *)p = (u32)lbl_807790B0;
+        q = (u8 *)p;
+        for (i = 0; i < 5; i++) {
+            mem_getAllocSize(*(u32 *)(q + 0x14));
+            q += 4;
+        }
+        if (count > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 asm void fn_800B3CC8(void)
