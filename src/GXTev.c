@@ -1,5 +1,48 @@
 #include "revolution/types.h"
 
+/* GX internal state, partial: only the fields the C bodies in this unit touch are named;
+   the unnamed spans are sized so every named field lands on its retail offset. */
+typedef struct GXData {
+    u16 pad00;              /* 0x0000 */
+    u16 bpSentNot;          /* 0x0002 */
+    u8  pad04[0x7c];        /* 0x0004 */
+    u32 mtxIdx;             /* 0x0080 */
+    u8  pad84[0x13c];       /* 0x0084 */
+    u32 tevSwapMode[16];    /* 0x01c0 */
+    u32 tevKsel[8];         /* 0x0200 */
+    u32 tevAlpha[4];        /* 0x0220 */
+    u8  pad230[0x24];       /* 0x0230 */
+    u32 genMode;            /* 0x0254 */
+    u8  pad258[0x2ec];      /* 0x0258 */
+    f32 vpX;                /* 0x0544 */
+    f32 vpY;                /* 0x0548 */
+    f32 vpW;                /* 0x054c */
+    f32 vpH;                /* 0x0550 */
+    f32 vpNear;             /* 0x0554 */
+    f32 vpFar;              /* 0x0558 */
+    u8  pad55c[0xa0];       /* 0x055c */
+    u32 dirtyState;         /* 0x05fc */
+} GXData;
+
+/* Bitfield views of the packed GX shadow words (big-endian: the first member takes the MSBs). */
+typedef struct { u32 hi : 18; u32 nTevStages : 4; u32 lo : 10; } GenModeBits;
+typedef struct { u32 hi : 26; u32 mtx : 6; } MtxIdxBits;
+typedef struct { u32 hi : 28; u32 zCompLoc : 1; u32 lo : 3; } CompLocBits;
+typedef struct { u32 hi : 27; u32 dither : 1; u32 lo : 4; } DitherBits;
+typedef struct { u32 hi : 29; u32 alphaUpdate : 1; u32 lo : 2; } AlphaUpdBits;
+typedef struct { u32 hi : 25; u32 colorUpdate : 1; u32 lo : 6; } ColorUpdBits;
+typedef struct { u32 hi : 23; u32 enable : 1; u32 alpha : 8; } DstAlphaBits;
+typedef struct { u32 hi : 27; u32 updateEnable : 1; u32 func : 3; u32 compareEnable : 1; } ZModeBits;
+typedef struct { u32 hi : 28; u32 texSwap : 2; u32 rasSwap : 2; } TevSwapBits;
+typedef struct { u32 hi : 13; u32 odd : 5; u32 mid : 5; u32 even : 5; u32 lo : 4; } TevKselBits;
+typedef struct { u32 hi : 8; u32 odd : 5; u32 mid : 5; u32 even : 5; u32 lo : 9; } TevKaBits;
+typedef struct { u32 b0 : 8; u32 mid : 22; u32 f1 : 1; u32 f0 : 1; } TevBits11;
+typedef struct { u32 hi : 8; u32 f5 : 2; u32 f6 : 3; u32 f3 : 3; u32 b1 : 8; u32 b0 : 8; } TevEnvBits;
+
+/* Write-gather pipe: every GX command starts with its id byte here. */
+#define GX_FIFO_U8(v)  (*(volatile u8 *)0xcc008000 = (v))
+#define GX_FIFO_U32(v) (*(volatile u32 *)0xcc008000 = (v))
+
 /* External functions referenced */
 extern void __GXFlushTextureState(void);
 extern void __GXSetDirtyState(void);
@@ -15,8 +58,8 @@ extern u8 lbl_807B0E10[];
 extern u8 lbl_807B0E38[];
 
 /* External SDA symbols */
-extern u32 __GXData;
-extern u32 __cpReg;
+extern GXData *__GXData;
+extern u8 *__cpReg;
 extern f32 lbl_808887B8;
 extern f32 lbl_808887BC;
 extern f32 lbl_808887C0;
@@ -31,9 +74,9 @@ extern f32 lbl_808887F8;
 extern f32 lbl_808887FC;
 
 /* Function declarations */
-void GXSetTevKColorSel(void);
-void GXSetTevKAlphaSel(void);
-void GXSetTevSwapMode(void);
+void GXSetTevKColorSel(u32 stage, u32 sel);
+void GXSetTevKAlphaSel(u32 stage, u32 sel);
+void GXSetTevSwapMode(u32 stage, u32 rasSel, u32 texSel);
 void GXSetTevSwapModeTable(void);
 void fn_806177B0(void);
 void fn_806177F0(void);
@@ -42,13 +85,13 @@ void GXSetNumTevStages(void);
 void fn_80617A10(void);
 void fn_80617C40(void);
 void GXSetTevAlphaIn(void);
-void GXSetZCompLoc(void);
-void GXSetDither(void);
-void GXSetZMode(void);
-void GXSetColorUpdate(void);
+void GXSetZCompLoc(u32 beforeTex);
+void GXSetDither(u32 enable);
+void GXSetZMode(u32 compareEnable, u32 func, u32 updateEnable);
+void GXSetColorUpdate(u32 enable);
 void GXSetBlendMode(void);
-void GXSetAlphaUpdate(void);
-void GXSetDstAlpha(void);
+void GXSetAlphaUpdate(u32 enable);
+void GXSetDstAlpha(u32 enable, u32 alpha);
 void fn_80617F80(void);
 void fn_80617FC0(void);
 void fn_80618030(void);
@@ -58,10 +101,10 @@ void fn_80618290(void);
 void fn_80618300(void);
 void GXLoadPosMtxImm(void);
 void GXLoadNrmMtxImm3x3(void);
-void GXSetCurrentMtx(void);
+void GXSetCurrentMtx(u32 id);
 void GXLoadTexMtxImm(void);
 void fn_806184E0(void);
-void GXSetViewport(void);
+void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 zNear, f32 zFar);
 void fn_806185A0(void);
 void GXSetScissor(void);
 void fn_80618630(void);
@@ -70,78 +113,53 @@ void GXSetIndTexCoordScale(void);
 void __GXSetTevKonst(void);
 void fn_80618F50(void);
 
-asm void GXSetTevKColorSel(void)
+void GXSetTevKColorSel(u32 stage, u32 sel)
 {
-    nofralloc
-    clrlwi. r0, r3, 31
-    lwz r5, __GXData
-    extlwi r0, r3, 30, 1
-    add r3, r5, r0
-    beq lbl_GXSetTevKColorSel_00000024
-    lwz r0, 0x200(r3)
-    rlwimi r0, r4, 14, 13, 17
-    stw r0, 0x200(r3)
-    b lbl_GXSetTevKColorSel_00000030
-lbl_GXSetTevKColorSel_00000024:
-    lwz r0, 0x200(r3)
-    rlwimi r0, r4, 4, 23, 27
-    stw r0, 0x200(r3)
-lbl_GXSetTevKColorSel_00000030:
-    lis r4, 0xcc01
-    li r0, 0x61
-    stb r0, -0x8000(r4)
-    li r0, 0x0
-    lwz r3, 0x200(r3)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r5)
-    blr
+    GXData *gx;
+    u32 *w;
+
+    gx = __GXData;
+    w = &gx->tevKsel[stage >> 1];
+    if (stage & 1) {
+        ((TevKselBits *)w)->odd = sel;
+    } else {
+        ((TevKselBits *)w)->even = sel;
+    }
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(*w);
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetTevKAlphaSel(void)
+void GXSetTevKAlphaSel(u32 stage, u32 sel)
 {
-    nofralloc
-    clrlwi. r0, r3, 31
-    lwz r5, __GXData
-    extlwi r0, r3, 30, 1
-    add r3, r5, r0
-    beq lbl_GXSetTevKAlphaSel_00000074
-    lwz r0, 0x200(r3)
-    rlwimi r0, r4, 19, 8, 12
-    stw r0, 0x200(r3)
-    b lbl_GXSetTevKAlphaSel_00000080
-lbl_GXSetTevKAlphaSel_00000074:
-    lwz r0, 0x200(r3)
-    rlwimi r0, r4, 9, 18, 22
-    stw r0, 0x200(r3)
-lbl_GXSetTevKAlphaSel_00000080:
-    lis r4, 0xcc01
-    li r0, 0x61
-    stb r0, -0x8000(r4)
-    li r0, 0x0
-    lwz r3, 0x200(r3)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r5)
-    blr
+    GXData *gx;
+    u32 *w;
+
+    gx = __GXData;
+    w = &gx->tevKsel[stage >> 1];
+    if (stage & 1) {
+        ((TevKaBits *)w)->odd = sel;
+    } else {
+        ((TevKaBits *)w)->even = sel;
+    }
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(*w);
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetTevSwapMode(void)
+void GXSetTevSwapMode(u32 stage, u32 rasSel, u32 texSel)
 {
-    nofralloc
-    lwz r9, __GXData
-    slwi r0, r3, 2
-    lis r6, 0xcc01
-    li r3, 0x61
-    add r8, r9, r0
-    li r0, 0x0
-    lwz r7, 0x1c0(r8)
-    rlwimi r7, r4, 0, 30, 31
-    rlwimi r7, r5, 2, 28, 29
-    stw r7, 0x1c0(r8)
-    stb r3, -0x8000(r6)
-    lwz r3, 0x1c0(r8)
-    stw r3, -0x8000(r6)
-    sth r0, 0x2(r9)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevSwapMode[stage];
+    ((TevSwapBits *)&reg)->rasSwap = rasSel;
+    ((TevSwapBits *)&reg)->texSwap = texSel;
+    gx->tevSwapMode[stage] = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->tevSwapMode[stage]);
+    gx->bpSentNot = 0;
 }
 
 asm void GXSetTevSwapModeTable(void)
@@ -613,71 +631,62 @@ asm void GXSetTevAlphaIn(void)
     blr
 }
 
-asm void GXSetZCompLoc(void)
+void GXSetZCompLoc(u32 beforeTex)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r4, 0xcc01
-    li r5, 0x61
-    li r0, 0x0
-    lwz r6, 0x220(r7)
-    rlwimi r6, r3, 3, 28, 28
-    stb r5, -0x8000(r4)
-    stw r6, -0x8000(r4)
-    stw r6, 0x220(r7)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[0];
+    ((CompLocBits *)&reg)->zCompLoc = beforeTex;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevAlpha[0] = reg;
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetDither(void)
+void GXSetDither(u32 enable)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r4, 0xcc01
-    li r5, 0x61
-    li r0, 0x0
-    lwz r6, 0x220(r7)
-    rlwimi r6, r3, 4, 27, 27
-    stb r5, -0x8000(r4)
-    stw r6, -0x8000(r4)
-    stw r6, 0x220(r7)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[0];
+    ((DitherBits *)&reg)->dither = enable;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevAlpha[0] = reg;
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetZMode(void)
+void GXSetZMode(u32 compareEnable, u32 func, u32 updateEnable)
 {
-    nofralloc
-    lwz r9, __GXData
-    lis r6, 0xcc01
-    li r7, 0x61
-    li r0, 0x0
-    lwz r8, 0x228(r9)
-    rlwimi r8, r3, 0, 31, 31
-    rlwimi r8, r4, 1, 28, 30
-    stb r7, -0x8000(r6)
-    rlwimi r8, r5, 4, 27, 27
-    stw r8, -0x8000(r6)
-    stw r8, 0x228(r9)
-    sth r0, 0x2(r9)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[2];
+    ((ZModeBits *)&reg)->compareEnable = compareEnable;
+    ((ZModeBits *)&reg)->func = func;
+    ((ZModeBits *)&reg)->updateEnable = updateEnable;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevAlpha[2] = reg;
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetColorUpdate(void)
+void GXSetColorUpdate(u32 enable)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r4, 0xcc01
-    li r5, 0x61
-    li r0, 0x0
-    lwz r6, 0x22c(r7)
-    rlwimi r6, r3, 6, 25, 25
-    stw r6, 0x22c(r7)
-    stb r5, -0x8000(r4)
-    lwz r3, 0x22c(r7)
-    stw r3, -0x8000(r4)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[3];
+    ((ColorUpdBits *)&reg)->colorUpdate = enable;
+    gx->tevAlpha[3] = reg;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(gx->tevAlpha[3]);
+    gx->bpSentNot = 0;
 }
 
 asm void GXSetBlendMode(void)
@@ -729,37 +738,33 @@ lbl_GXSetBlendMode_000008BC:
     blr
 }
 
-asm void GXSetAlphaUpdate(void)
+void GXSetAlphaUpdate(u32 enable)
 {
-    nofralloc
-    lwz r7, __GXData
-    lis r4, 0xcc01
-    li r5, 0x61
-    li r0, 0x0
-    lwz r6, 0x220(r7)
-    rlwimi r6, r3, 2, 29, 29
-    stb r5, -0x8000(r4)
-    stw r6, -0x8000(r4)
-    stw r6, 0x220(r7)
-    sth r0, 0x2(r7)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[0];
+    ((AlphaUpdBits *)&reg)->alphaUpdate = enable;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevAlpha[0] = reg;
+    gx->bpSentNot = 0;
 }
 
-asm void GXSetDstAlpha(void)
+void GXSetDstAlpha(u32 enable, u32 alpha)
 {
-    nofralloc
-    lwz r8, __GXData
-    lis r5, 0xcc01
-    li r6, 0x61
-    li r0, 0x0
-    lwz r7, 0x224(r8)
-    rlwimi r7, r4, 0, 24, 31
-    rlwimi r7, r3, 8, 23, 23
-    stb r6, -0x8000(r5)
-    stw r7, -0x8000(r5)
-    stw r7, 0x224(r8)
-    sth r0, 0x2(r8)
-    blr
+    GXData *gx;
+    u32 reg;
+
+    gx = __GXData;
+    reg = gx->tevAlpha[1];
+    ((DstAlphaBits *)&reg)->alpha = alpha;
+    ((DstAlphaBits *)&reg)->enable = enable;
+    GX_FIFO_U8(0x61);
+    GX_FIFO_U32(reg);
+    gx->tevAlpha[1] = reg;
+    gx->bpSentNot = 0;
 }
 
 asm void fn_80617F80(void)
@@ -1086,17 +1091,13 @@ asm void GXLoadNrmMtxImm3x3(void)
     blr
 }
 
-asm void GXSetCurrentMtx(void)
+void GXSetCurrentMtx(u32 id)
 {
-    nofralloc
-    lwz r4, __GXData
-    lwz r0, 0x80(r4)
-    rlwimi r0, r3, 0, 26, 31
-    stw r0, 0x80(r4)
-    lwz r0, 0x5fc(r4)
-    oris r0, r0, 0x400
-    stw r0, 0x5fc(r4)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    ((MtxIdxBits *)&gx->mtxIdx)->mtx = id;
+    gx->dirtyState = gx->dirtyState | 0x04000000u;
 }
 
 asm void GXLoadTexMtxImm(void)
@@ -1195,20 +1196,18 @@ asm void fn_806184E0(void)
     blr
 }
 
-asm void GXSetViewport(void)
+void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 zNear, f32 zFar)
 {
-    nofralloc
-    lwz r3, __GXData
-    stfs f1, 0x544(r3)
-    stfs f2, 0x548(r3)
-    stfs f3, 0x54c(r3)
-    stfs f4, 0x550(r3)
-    stfs f5, 0x554(r3)
-    stfs f6, 0x558(r3)
-    lwz r0, 0x5fc(r3)
-    oris r0, r0, 0x1000
-    stw r0, 0x5fc(r3)
-    blr
+    GXData *gx;
+
+    gx = __GXData;
+    gx->vpX = left;
+    gx->vpY = top;
+    gx->vpW = wd;
+    gx->vpH = ht;
+    gx->vpNear = zNear;
+    gx->vpFar = zFar;
+    gx->dirtyState = gx->dirtyState | 0x10000000u;
 }
 
 asm void fn_806185A0(void)
@@ -1865,11 +1864,7 @@ lbl___GXSetTevKonst_000018F0:
     blr
 }
 
-asm void fn_80618F50(void)
+void fn_80618F50(void)
 {
-    nofralloc
-    lwz r3, __cpReg
-    li r0, 0x4
-    sth r0, 0x4(r3)
-    blr
+    *(u16 *)(__cpReg + 4) = 4;
 }

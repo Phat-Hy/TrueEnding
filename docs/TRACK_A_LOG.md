@@ -1404,3 +1404,68 @@ the stale object reporting 100.0 - the trap again).
 
 One unit all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
 1 asm block retired.
+
+## Session 2026-11-03 - Batch 18: twelve GX TEV/Pixel BP setters (592 B) to 100.0% matching C
+
+First landing of the *SDK* pool: `src/GXTev.c` kept 37 asm blocks because `__GXData` was declared
+`extern u32`, so no shadow-word access was expressible in C. Declaring `extern GXData *__GXData` (the
+retail slot is a *pointer*, loaded with `lwz rN, __GXData`) plus a partial `GXData` whose unnamed pads
+put every named field on its retail offset unlocks the whole unit, and the official SDK bodies then
+reproduce byte-for-byte. Twelve functions, all first try except where noted:
+
+| function | bytes | shape |
+|---|---|---|
+| fn_80618F50 | 16 | `*(u16 *)(__cpReg + 4) = 4` |
+| GXSetCurrentMtx | 32 | shadow word + `dirtyState \|= 0x04000000` |
+| GXSetViewport | 44 | six `stfs` + `dirtyState \|= 0x10000000` |
+| GXSetZCompLoc | 44 | `0x61` BP write of the cached shadow word |
+| GXSetDither | 44 | same |
+| GXSetAlphaUpdate | 44 | same |
+| GXSetColorUpdate | 48 | shadow stored *before* the write, so the value is re-loaded |
+| GXSetDstAlpha | 48 | two fields of one word: one `lwz`, two `rlwimi`, one `stw` |
+| GXSetZMode | 52 | three fields; MWCC puts the `stb` between the second and third `rlwimi` |
+| GXSetTevSwapMode | 60 | indexed shadow word `tevSwapMode[stage]` + reload |
+| GXSetTevKColorSel | 80 | `stage & 1` picks one of two 5-bit fields of `tevKsel[stage >> 1]` |
+| GXSetTevKAlphaSel | 80 | same word, fields at 19..23 / 9..13 |
+
+**The two idioms that make this work** (both new, both reusable):
+
+1. **A packed word insert is a bitfield store on a register-resident local.** `reg = (reg & ~M) |
+   ((v << s) & M)` does *not* fold: MWCC emits `rlwinm` + `rlwimi`, one instruction too many. A
+   one-member bitfield struct over the same local (`((ZModeBits *)&reg)->func = f;`) compiles to a
+   bare `rlwimi`, which is exactly the retail form. Field position is chosen MSB-first: for a 1-bit
+   field at LSB `k` write `{ u32 hi : 31-k; u32 f : 1; u32 lo : k; }`, and so on. This is what gets
+   `GXSetDstAlpha` its single load with two `rlwimi`s and `GXSetZMode` its interleaved `stb`.
+2. **`GX_WRITE_U8/U32` are volatile byte stores at `0xcc008000`, and the volatile store is what
+   forces the shadow re-load.** `GXSetColorUpdate` and `GXSetTevSwapMode` store the shadow word
+   *before* the FIFO writes and then read it back (`lwz r3, 0x22c(r7)`) - a plain C spelling of "store
+   the field, then send the word" reproduces that, whereas caching the value in a local instead
+   gives the `GXSetZCompLoc` form. Both spellings are needed; which one a function uses is visible
+   in the asm (store before or after the `stb`).
+
+Also: a `GXBool` parameter stores `sth r0, 0x2(rN)` for `bpSentNot`, so that field is `u16`, not `u8`.
+
+Reverted, and why:
+
+* **GXSetNumTevStages (36 B) - 97.222 %, register-pair swap.** The bitfield form is right (9
+  instructions, 36 B, identical instruction sequence) but retail computes `nStages - 1` into `r0`
+  and loads the shadow word into `r3`, while this build mutates the parameter in place (`subi r3,r3,1`)
+  and loads into `r0`. Eight spellings (u8/s8/u32/s32 locals, value first, pointer first, bitfield on
+  the pointer, bitfield on the local word, `__GXData` direct) all give the identical 9 instructions
+  and the identical swap - the same wall as the 3x284 B group. Reverted.
+* **__GXSetIndTexMtx (40 B) - 56.4 %.** Retail allocates the three live values as ptr=r4, const
+  `0x1005`=r5, FIFO base=r6 and *hoists* the pointer load above the last `stw r3`; every spelling
+  here allocates const=r4, FIFO=r5, ptr=r6 (or reuses r3 for the pointer). Instruction count and
+  multiset match; only the register assignment and one load slot differ. Reverted.
+* **fn_80617F80 (52 B) and fn_806177B0 (56 B) - 51 %.** Field mapping nailed (the `0x44` / `0xf300`
+  builders), but retail schedules the third `rlwimi` *after* the `lwz __GXData` and keeps the insert
+  constant in r0; the build here emits all inserts first and puts the constant in r3. Splitting the
+  pointer read out as a mid-chain local moved fn_806177B0 from 13.6 % to 51.1 % and no further.
+  Reverted.
+* psq: GXLoadPosMtxImm (80 B), fn_80618240 (68 B), fn_80618300 (76 B), fn_806185A0 (32 B) are the
+  §9.19 12-byte float-vector `psq_l`/`psq_st` wall seen again, now project-wide in the SDK pool.
+* fn_80618630 (60 B) needs a 10-bit field of `(v + 0x156) >> 1`; the `>> 1` is folded into the
+  `rlwimi` rotate (`SH=31`), which a bitfield insert cannot express.
+
+One unit all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+12 asm blocks retired (14,727 -> 14,715).
