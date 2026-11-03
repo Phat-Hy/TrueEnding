@@ -576,3 +576,70 @@ Worth fixing before anyone leans on it again:
 * Therefore the only gates that mean anything right now are the objdiff ones: **per-function 100.0 %,
   unit all-100 %, and the `PROGRESS` line not dropping.** Treat `orig/main.dol: OK` as a
   "the retail DOL is still pristine" guard only.
+
+### 9.10 Which targets are convertible *today*: the far-form float triage
+
+§9.8 gives a mechanical test, so the work order can be filtered instead of discovered the hard way. A
+compiler-generated float/double constant that the retail TU spilled to `.rodata` is loaded **far**:
+`lis rN, sym@ha` + `lfs/lfd f, sym@l(rN)`. A constant that stayed in `.sdata2` is loaded `sda21`. So:
+**a function containing any far-form `lfs`/`lfd` needs a generated constant, and is blocked** until its
+TU has produced 48 B of `.sdata2` constants of its own. (`fctiwz`+`stfd`+`lwz` - float *to* int - needs
+no constant and is not a blocker.)
+
+Scanning every `lfs/lfd ... @l(rN)` in `asm/asm/auto_0*_text.s` and bucketing by `config/symbols.txt`
+extent gives the whole copy-issuer list in one pass:
+
+| function | size | instrs | far-form floats | verdict |
+|---|---|---|---|---|
+| `layout_drawPane` | 1592 | 398 | 1 (`lbl_80732B30`) | **blocked** (item 3) |
+| `fn_800B8F40` | 1564 | 391 | 1 (`lbl_80732ED0`) | blocked |
+| `fn_800B8964` | 1500 | 375 | 2 | blocked |
+| `fn_800AE568` | 1900 | 475 | 2 (`lbl_80732C78`) | blocked |
+| `fn_800ABD94` | 2144 | 536 | 4 (`lbl_80732BB0/BB8`) | blocked |
+| `fn_800A9E64` | 2144 | 536 | 2 (`lbl_80732B30`) | blocked |
+| `fn_800AC6DC` | 1500 | 375 | 3 (`lbl_80732BE8`) | blocked |
+| `fn_800B6A00` | 400 | 100 | 1 (`lbl_80732E98`) | blocked (C is verified, §9.8) |
+| `fn_800AF544` | 2300 | 575 | 2 (`lbl_80732C78`) | blocked |
+| `fn_800AFFEC` | 2224 | 556 | 2 (`lbl_80732CC0`) | blocked |
+| `fn_800AB774` | 1552 | 388 | 1 (`lbl_80732BB0`) | blocked |
+| `fn_800AD834` (mip chain) | 3380 | 845 | 3 (`lbl_80732C30`) | blocked |
+| **`tex_bakeCharacterTexture`** | **1252** | **313** | **0** | **convertible - the largest unblocked copy issuer** |
+| **`gx_copyEfbRectToTexObj`** | **132** | **33** | **0** | **convertible - done, §9.11** |
+
+That is the whole point: **item 3 and ten of the twelve item-4 functions are blocked by one 8-byte
+constant each**, not by register work. `tex_bakeCharacterTexture` (`0x800D7278`) is the one large
+unblocked issuer, and it is also one of the four per-item sites of §8.2 (path 4, the bake step), so it
+is the natural next conversion.
+
+**How to unblock a TU (the pool-order rule).** The retail TU's `.sdata2` constants are laid out in
+compilation order, so the *earliest* ones were generated before the pool hit 48 B. Convert a TU's
+functions in that order - the ones whose generated constants sit at the low `.sdata2` addresses - and
+each one lands in `.sdata2` in *your* build too (pool still under 48 B), matching. Once your build has
+generated 48 B, the next constant spills to `.rodata` and that function matches as well. The pool
+boundary is visible directly: the first function that needs a far-form load is the first one past the
+cap. For the UI cluster that means `layout_drawPane` / `fn_800A9E64` are the *last* of their TU, not the
+first - the opposite of the order the copy-share table suggests.
+
+### 9.11 `gx_copyEfbRectToTexObj` (`0x80071D80`, 132 B) - 100.0 %, first try
+
+The wrapper every `atn_Model_updateAnimation` queue flush goes through (79 copies, §9.1). It reads the
+source rect size from the GX state object, asks the destination texobj for its format, and copies:
+
+```c
+void gx_copyEfbRectToTexObj(void *src, void *tex)
+{
+    GXSetTexCopySrc(0, 0, (u16)*(u32 *)((u8 *)src + 0x3c), (u16)*(u32 *)((u8 *)src + 0x40));
+    GXSetTexCopyDst((u16)*(u32 *)((u8 *)src + 0x3c), (u16)*(u32 *)((u8 *)src + 0x40),
+                    fn_80616400(tex), 0);
+    GXCopyTex((void *)*(u32 *)((u8 *)tex + 0x28), 0);
+    __GXFlushPixelEngine();
+}
+```
+
+**33/33 instructions, 0 diffs.** Why it falls out with no fuss: the rect fields are referenced *twice*
+from `src` rather than cached in locals, so MWCC re-loads them per call exactly as the target does -
+had they been `u32 w = ...; u32 h = ...;` the second call would have reused callee-saved registers and
+the whole body would have shifted. `fn_80616400` (`0x80616400`, `lwz r3, 0x14(r3)` + `blr`) is
+`GXGetTexObjFmt`. `game_script.c` needed the same four `GX*` prototypes plus
+`u32 fn_80616400(void *)`; the `GXCopyTex` clear flag is a plain literal `0`, so no `clrlwi` appears and
+the `u8` parameter is correct there.
