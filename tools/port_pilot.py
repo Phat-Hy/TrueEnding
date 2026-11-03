@@ -222,6 +222,11 @@ def integrate(exclude):
     text = manifest.read_text(encoding='utf-8')
     have = set(int(m.group(1), 16) for m in
                re.finditer(r'^(0x[0-9A-Fa-f]{8})\s', text, re.M))
+    # 5c.46 AP-CN: a pc that `recomp/replacements.c` already answers must never get a row - the same
+    # address would be wired twice (gen_repl_gate asserts "missing or duplicated case labels") and the
+    # row would silently override a hand-written workaround. Found three times by hand before this
+    # check existed, twice more in Track A's second batch (0x800928B0, 0x800DEEDC).
+    replaced = existing_replacements()
     rows = []
     for unit in sorted(OUT.glob('*.c')):
         src = unit.read_text(encoding='utf-8', errors='replace')
@@ -230,6 +235,9 @@ def integrate(exclude):
             continue
         pc = int(m.group(1), 16)
         if pc in have or pc in exclude:
+            continue
+        if pc in replaced:
+            print('  SKIP 0x%08X: recomp/replacements.c already answers it' % pc)
             continue
         name = re.search(r'Port of (\S+) \(', src)
         label = name.group(1) if name else unit.stem

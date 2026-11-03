@@ -142,6 +142,11 @@ def render(rows):
             # the body left there, which the ABI says is not part of the result).
             cases.append('            %s(%s);' % (r['fn'], ', '.join(call)))
             cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 2);' % r['pc'])
+        elif r['ret'] == 'f64':
+            # A DOUBLE result is the full 64 bits of fpr1 - `f32` would truncate it and a 1-ulp
+            # difference in a double is invisible in a float compare, so it gets its own kind.
+            cases.append('            ctx->fpr[1] = (double)%s(%s);' % (r['fn'], ', '.join(call)))
+            cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 3);' % r['pc'])
         elif r['ret'] in FLOAT_TYPES:
             cases.append('            ctx->fpr[1] = (double)%s(%s);' % (r['fn'], ', '.join(call)))
             cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 1);' % r['pc'])

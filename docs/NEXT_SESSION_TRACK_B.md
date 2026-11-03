@@ -18,7 +18,7 @@ runtime. The runner is the vehicle; every migrated function is verified by the g
 |---|---|
 | runner | **`…`** — the acceptance protocol with the **sentinel oracle + real decrementer** (AP-CL: exact charge), store journal/rollback/byte comparison (AP-CK), clamped-decrementer helpers kept only for diagnosis, `TLS_NATIVE_TRACE` / `TLS_NATIVE_DIAG` |
 | gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save 1 348 992 / 29 344 B, zero `[NativeCheck]`, `[NativeMem] … 0 differing byte(s)` (`logs_ap/gate_pilot33d.log.a1`) |
-| natives | **45 functions migrated and accepted** (2 protocol-era + 31 pilot + 12 Track A handover). `[NativeCharge] 37 062 502 block(s) over 12 496 688 native call(s)`; gate PASS `logs_ap/gate_batch45.log.a1` |
+| natives | **52 functions migrated and accepted** (2 protocol-era + 31 pilot + 12 + 7 Track A handovers). `[NativeCharge] 38 214 744 block(s) over 13 051 394 native call(s)`; gate PASS `logs_ap/gate_batch52.log.a1` |
 | pilot | 3 agents, 40 leaf functions, **~50 minutes**, median **1.5 min/function** (agent 2: 13 in 14 min). 31 DONE, 1 PARTIAL, 7 held back with named reasons — `docs/TRACK_A_PILOT.md`, AP-CL §5 |
 | batch tooling | `tools/port_pilot.py` — `--select` (file-disjoint partitions, excludes existing replacements), `--absorb` (compile with the runner's flags), `--integrate` (manifest rows + copy into `port/native/`) |
 | manifest | `port/native/manifest.tsv`: 33 rows + THE STORE RULE + the sentinel-oracle rule. Mixed int/float args are expressible (`u32,f32,u32` = r3, f1, r4) |
@@ -39,16 +39,18 @@ Expect **frame 300 CPU ~9-12 ms** on a quiet host. Take `logs_ap/HOST.lock` befo
 
 ## Next work, in order
 
-1. **Calls — the only wall that matters now.** The leaf seam is empty: 105 leaves in the queue (10
-   paired-single, ~39 written), **9 tail-only**, **335 with `bl`/`bctrl`**, and Track A's stricter
-   filter leaves ~19 eligible leaves (`5c.46 AP-CN`). Land the **continuation split**: the caller is
+1. **Calls — the only wall that matters now.** The leaf seam is **~3 batches wide, not empty**: 78
+   true leaves after Track A's stricter filter, **~31 remaining** after its second handover
+   (`5c.46 AP-CO` §2), 10 of them paired-single; **9 tail-only**; **335 with `bl`/`bctrl`**. Leaf
+   batches continue *in parallel* with the call work. Land the **continuation split**: the caller is
    cut at each `bl` into pieces keyed by the guest pc the chassis dispatches, and each piece returns
    the pc to continue at (a `pc` return kind in the manifest) instead of always `ctx->lr`. That is
    exactly what a cross-chunk `bl` already does (`ctx->lr = ret; ctx->pc = target; return;`), so the
    chassis counts the callee's and the caller's blocks natively and **nothing is charged**. Start with
    a **tail call** — `atn_Matrix_concat` (16 B) calls `PSMTXConcat`, which the chassis already replaces,
    and needs no continuation at all: set the arguments, `ctx->pc = callee`, return, `lr` untouched.
-   Then tell Track A to spend its batch on the **158 integer-only `bl` functions ≤ 1 KB**.
+   Then take Track A's caller batches (whole-function C + `// CALLS:` headers, which this session
+   splits mechanically).
 2. **The paired-single layer, exported.** Three pilot functions needed the emulator's PSQ model
    (`extend_f32_bits`, `ps_muls0`, `ps_madds0` + tie correction, `psq_store_value`'s denormal flush,
    `fres`), and one body (`0x800B4390`) was marked PARTIAL because being bit-equal meant **copying

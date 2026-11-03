@@ -510,13 +510,25 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
             memcpy(&shown_mine, &a, sizeof(shown_mine));
             memcpy(&shown_theirs, &b, sizeof(shown_theirs));
             equal = (shown_mine == shown_theirs) || (isnan(a) && isnan(b));
+        } else if (ret_kind == 3) {
+            /* 5c.46 AP-CN: an f64 result (e.g. runtime_clampDouble, a double argument in f1 and an
+             * s32 in r3). Compare the full 64 bits; an f32 compare would hide a 1-ulp difference and
+             * is what a `f32` row would have done. */
+            u64 mine, theirs;
+            f64 oracle_value;
+            memcpy(&mine, &ctx->fpr[1], sizeof(mine));
+            memcpy(&oracle_value, &s_probe.oracle_fpr1, sizeof(oracle_value));
+            theirs = s_probe.oracle_fpr1;
+            equal = (mine == theirs) || (isnan(ctx->fpr[1]) && isnan(oracle_value));
+            shown_mine = (u32)(mine >> 32);
+            shown_theirs = (u32)(theirs >> 32);
         } else if (ret_kind == 0) {
             equal = (u32)s_probe.oracle_r3 == value;
         }
         if (!equal && s_native_reports < 8) {
             s_native_reports++;
             printf("[NativeCheck] %08X MISMATCH %s native=%08X oracle=%08X g3=%08X g4=%08X g5=%08X "
-                   "g6=%08X lr=%08X\n", pc, ret_kind == 1 ? "fpr1" : "r3", shown_mine, shown_theirs,
+                   "g6=%08X lr=%08X\n", pc, ret_kind == 1 ? "fpr1" : (ret_kind == 3 ? "fpr1-hi64" : "r3"), shown_mine, shown_theirs,
                    s_probe.g3, s_probe.g4, s_probe.g5, s_probe.g6, ctx->lr);
             /* TLS_NATIVE_DIAG=1: WHY the two disagreed. Every oracle run is clamped now, so the
              * fields below are the ones that can still differ: how far the original ran, where

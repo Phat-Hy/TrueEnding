@@ -24,7 +24,7 @@ Track B consumes today, in order of value:
    `tools/port_pilot.py --absorb/--integrate` turns it into an accepted native function — **measured
    at a median 1.5 minutes per function** over 31 functions (`5c.46 AP-CL`). `src/` C is optional;
    it does not need MWCC matching.
-2. **Names.** `config/symbols.txt` had 411 human names when this was written; Track A reports
+2. **Names.** `config/symbols.txt` had 411 human names when this was written and **1 569** now; both Track A lines carry an identical name set (diffed by address, 2026-11-03), so there is nothing to merge for them and Track A reports
    **1 581 of 18 103 (8.7 %)** on its own line — quote the line's tip hash with any number. Named
    functions make `logs_ap/coverage.tsv` and the queue readable, and
    `build/recomp/generated/generated_symbols.h` already emits 36 180 `DOLRECOMP_SYMBOL_*` defines
