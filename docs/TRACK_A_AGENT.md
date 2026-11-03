@@ -66,26 +66,31 @@ on `track-b`, but the configured build invokes `patch_ldscript.py` during the SP
 been copied into your worktree; if you ever recreate it, copy them from the main checkout first, and
 consider committing them on `track-a` so the worktree is self-contained.
 
-### Task 2 — name the hot functions (cheap, high yield)
+### Task 2 — the EFB-copy issuer (the one name Track B still needs)
 
-Track B profiled the cave frame and these are the guest PCs that actually burn time
-(`TLS_PC_HIST`, 3 000-sample windows, field frames 2 092-2 194). Several are already named — check
-`config/symbols.txt` before adding anything:
+**Corrected 2026-11-03, after the first agent run.** The eight "hot PCs" this task used to list are
+**already named on `origin/track-a`, and they are leaf stubs**:
 
 ```
-0x805F89F0  2.7 %    0x80695EF8  1.1 %    0x8008367C  0.8 %  (already atn_SmallAllocator_allocate+0x68)
-0x80695EAC  0.8 %    0x805F93C0  0.7 %    0x805F9940  0.5 %
-0x800BDB58  0.5 %    0x80006638  0.5 %
+0x805F89F0 2.7 %  PSMTXConcat          0x80695EF8 1.1 %  _restgpr_27 (SDK EABI)
+0x8008367C 0.8 %  atn_SmallAllocator_allocate+0x68       0x80695EAC 0.8 %  _savegpr_27
+0x805F93C0 0.7 %  PSMTXMultVec         0x805F9940 0.5 %  PSVECMag
+0x800BDB58 0.5 %  model_updateBoneTransforms             0x80006638 0.5 %  __fill_mem
 ```
 
-For each: find the containing function extent in `config/symbols.txt`, identify what it does
-(callers via `tools/dol_xref.py` / `tools/find_xref.py`, callees, the data it touches), and give it
-a real name. Naming does not change matching, so `progress` must be **identical** before and after —
-that is your verification. Commit with the names and the evidence.
+A flat PC histogram attributes a callee's time to the callee, so Track B's profile was showing the
+*libraries the game leans on*, not the game code. **Do not spend budget naming leaves.** The target
+that is still genuinely missing and genuinely valuable is:
 
-Also useful to Track B and cheap: the `d3d11_efb_copy_to_guest` path spends its time in **guest
-code that issues ~255 EFB copies per frame** in the cave. If you find the guest function that
-issues those copies, name it — it is the single most valuable name for the next Track B session.
+**The guest function(s) that issue the cave's ~255 GX copy commands per frame.** Track B emulates
+each copy with a readback and spikes the frame; its EFB-copy path is 13-14 ms of the cave's 47 ms.
+Find the code that sets up those copies (the extent above the PC that writes **BP 0x52** / calls the
+`GXCopyTex`-equivalent setup), name it, and record in the handoff **how it is reached** (caller
+chain, module). If several functions issue copies, list them by frequency.
+
+If budget remains after that: the largest **caller** of `PSMTXConcat` / `PSVECMag` in the cave
+(model/bone code) is the second useful target — and say whether `model_updateBoneTransforms` is
+decompiled to C or only named. Do not chase leaf stubs.
 
 ### Task 3 — readable C for the top few, one at a time
 
