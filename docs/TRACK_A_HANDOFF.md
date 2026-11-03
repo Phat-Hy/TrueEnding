@@ -692,3 +692,92 @@ index every `lfs`/`lfd` in `asm/asm/auto_0*_text.s`, classify `@sda21(` as near 
 bucket by `config/symbols.txt` extent, print per-TU tables. ~40 lines of PowerShell - worth re-writing
 rather than rediscovering.
 
+### 9.13 `model_updateBoneTransforms`: 97.5 %, three register names from done
+
+§9.5 flagged that this function is named but not C, has 66 sites / 36 callers, and is a ring-buffer
+append (not skinning). It is **not** blocked (zero far-form float constants), it is 112 B / 28
+instructions, and the reconstruction below reaches **97.5 %: 28/28 instructions, identical 112 B, no
+structural diff** - the only remaining differences are three register *names*. It is not committed,
+because a 97.5 % function lowers the matched-byte line.
+
+What it does (verified from the body, and it corrects the earlier guesses):
+
+```c
+void model_updateBoneTransforms(void *mgr, void *matrix, u32 slot, f32 weight)
+{
+    u8 *m = (u8 *)mgr;
+    s32 head;
+    s32 next;
+    u8 *rec;
+
+    if (*(u32 *)(m + slot * 4) == 0) {          /* per-slot list head must be non-NULL */
+        return;
+    }
+
+    head = *(s32 *)(m + 0xf8);                   /* ring write cursor   */
+    next = head + 0x10;                          /* stride 0x10         */
+    if (next > *(s32 *)(m + 0xf4)) {             /* *signed* compare vs cap */
+        rec = 0;
+    } else {
+        *(s32 *)(m + 0xf8) = next;
+        rec = (u8 *)(*(u32 *)(m + 0xf0) + head); /* base + old cursor   */
+    }
+    if (rec == 0) {                              /* wrap -> silently drop */
+        return;
+    }
+
+    *(u32 *)(rec + 0x0) = (u32)matrix;           /* record: {matrixPtr, weight, slotLink} */
+    *(f32 *)(rec + 0x4) = weight;
+    *(u32 *)(rec + 0x8) = 0;
+
+    *(u32 *)(rec + 0x8) = *(u32 *)((u8 *)m + slot * 4 + 0x50);   /* push onto slot list */
+    *(u32 *)((u8 *)m + slot * 4 + 0x50) = (u32)rec;
+    *(u32 *)((u8 *)m + slot * 4 + 0xa0) = *(u32 *)((u8 *)m + slot * 4 + 0xa0) + 1;  /* count++ */
+}
+```
+
+**The exact remaining diff** (target → ours):
+
+```
+slwi r7,r5,2          ->  slwi r5,r5,2           (slot*4 temp)
+lwzx r0,r3,r7         ->  lwzx r0,r3,r5
+addi r5,r6,0x10       ->  addi r7,r6,0x10        (next)
+cmpw r5,r0            ->  cmpw r7,r0
+stw  r5,0xf8(r3)      ->  stw  r7,0xf8(r3)
+add  r5,r0,r6         ->  add  r6,r0,r6          (rec)
+stw  r4,0(r5)  (x3)   ->  stw  r4,0(r6)  ...
+stfs f1,4(r5)         ->  stfs f1,4(r6)
+```
+
+Target: `head`→r6, `next`→r5, `rec`→r5 (rec reuses next's register), `slot*4`→r7.
+Ours: `head`→r6, `next`→r7, `rec`→r6 (rec reuses *head*'s register), `slot*4`→r5.
+
+So MWCC coalesced the record pointer onto `head` where the retail compiler left it on a fresh register
+that happened to be `next`'s. Ten variants were tried - all six declaration orders of
+`head`/`next`/`rec` (96.9-97.5 %), `rec` as `u32`, `m` as `u32 *`, and no `m` local at all (79-90 %) -
+and none moved the allocation. Next things worth trying, in order: making `next`'s live range end
+before `rec` is defined (e.g. computing `rec` from a *second* load of `0xf8` so the value is not a
+shared local), or forcing `rec` into a fresh register with a dummy third branch. Everything else about
+this function is solved, so it should be a short job from here.
+
+### 9.14 `tex_bakeCharacterTexture` is a multi-session target, not an afternoon
+
+§9.10 named it the largest *unblocked* copy issuer (1252 B / 313 instructions, zero far-form floats),
+so it is available. It is also the hardest shape in the UI cluster:
+
+* `stmw r14, 0x48(r1)` - **all 18 callee-saved registers are live at once** (r14-r31), so every
+  declaration-order guess perturbs a large fraction of the 313 instructions;
+* three nested loops plus a fourth inner loop (`26` `lbl_` labels), one with a `bdnz` and an `rlwimi`
+  nibble swizzle;
+* two virtual dispatches through a vtable (`lwz r12, 0x0(r3)` / `lwz r12, 0xc(r12)` / `bctrl`);
+* 13 helper calls (`GXGetTexBufferSize`, `GXCopyTex`, `GXSetTexCopySrc/Dst`, `GXDrawDone`, `GXFlush`,
+  `memset`, `DCInvalidateRange`/`DCFlushRange`, `seq_setViewportAndScissor`, `fn_800C0FBC`,
+  `fn_800D6E48`, `fn_806163C0/E0/400`, `fn_80478198`, `fn_806140C0`, `gx_drawScreenQuad`,
+  `seq_stepPlaybackTimer`).
+
+For comparison, this session's successful conversions were 33-72 instructions with 2-5 live
+callee-saved registers. Reconstructing 313 instructions with an 18-register frame is a multi-pass job
+of the same class as `layout_drawPane`, and it should be budgeted as one - start it when there is room
+for 30+ objdiff iterations, not at the end of a session. Its loop structure and helper list are already
+mapped in §8.2 (path 4, `0x800D73A0-0x800D7518`, one copy per bake step) if that helps.
+
