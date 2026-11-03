@@ -21,18 +21,18 @@ void fn_8005B05C(void);
 void fn_8005B064(void);
 void talk_parseQuotedString(void);
 void talk_scanQuotedString(void);
-void talk_setSpeakerName(void);
+void talk_setSpeakerName(char *p, char *s);
 void talk_parseDialogue(void);
 void talk_parseDialogueTokens(void);
 void talk_copyUtf16String(void);
 void talk_formatQuotedString(void);
 void talk_parseQuotes(void);
-void talk_copySpeakerName(void);
+void talk_copySpeakerName(char *p, char *s);
 void fn_8005BD10(void);
 void fn_8005BEF8(void);
 void fn_8005BFAC(void);
 void fn_8005BFCC(void);
-void fn_8005C1F8(void);
+void fn_8005C1F8(char *p, char *s);
 void fn_8005C220(void);
 void atn_SinusCurve_destructor(void);
 void talk_executeCommand(void);
@@ -533,20 +533,16 @@ lbl_talk_scanQuotedString_00000674:
     blr
 }
 
-asm void talk_setSpeakerName(void)
+void talk_setSpeakerName(char *p, char *s)
 {
-    nofralloc
-    li r6, 0x0
-lbl_talk_setSpeakerName_00000690:
-    lbz r0, 0x0(r4)
-    add r5, r3, r6
-    stb r0, 0x610(r5)
-    extsb. r0, r0
-    beqlr
-    addi r6, r6, 0x1
-    addi r4, r4, 0x1
-    b lbl_talk_setSpeakerName_00000690
-    blr
+    s32 i = 0;
+    for (;;) {
+        if ((p[i + 0x610] = *s) == 0) {
+            return;
+        }
+        i++;
+        s++;
+    }
 }
 
 asm void talk_parseDialogue(void)
@@ -1004,20 +1000,16 @@ lbl_talk_parseQuotes_00000C74:
     blr
 }
 
-asm void talk_copySpeakerName(void)
+void talk_copySpeakerName(char *p, char *s)
 {
-    nofralloc
-    li r6, 0x0
-lbl_talk_copySpeakerName_00000C90:
-    lbz r0, 0x0(r4)
-    add r5, r3, r6
-    stb r0, 0x610(r5)
-    extsb. r0, r0
-    beqlr
-    addi r6, r6, 0x1
-    addi r4, r4, 0x1
-    b lbl_talk_copySpeakerName_00000C90
-    blr
+    s32 i = 0;
+    for (;;) {
+        if ((p[i + 0x610] = *s) == 0) {
+            return;
+        }
+        i++;
+        s++;
+    }
 }
 
 asm void fn_8005BD10(void)
@@ -1402,20 +1394,16 @@ lbl_fn_8005BFCC_00001184:
     blr
 }
 
-asm void fn_8005C1F8(void)
+void fn_8005C1F8(char *p, char *s)
 {
-    nofralloc
-    li r6, 0x0
-lbl_fn_8005C1F8_000011A0:
-    lbz r0, 0x0(r4)
-    add r5, r3, r6
-    stb r0, 0x610(r5)
-    extsb. r0, r0
-    beqlr
-    addi r6, r6, 0x1
-    addi r4, r4, 0x1
-    b lbl_fn_8005C1F8_000011A0
-    blr
+    s32 i = 0;
+    for (;;) {
+        if ((p[i + 0x610] = *s) == 0) {
+            return;
+        }
+        i++;
+        s++;
+    }
 }
 
 asm void fn_8005C220(void)

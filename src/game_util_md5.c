@@ -50,7 +50,7 @@ extern void fn_80718ED0(void);
 extern void fn_80718F50(void);
 extern void net_packetDebugLog(void);
 extern void net_logWarning(void);
-extern void net_listClearAll(void);
+extern void net_listClearAll(void *p, s32 flag);
 extern void fn_80726310(void);
 extern void fn_807263E0(void);
 extern void fn_80726470(void);
@@ -150,12 +150,12 @@ void fn_8059E740(void);
 void fn_8059E7F0(void);
 void *fn_8059E910(void *p, s32 count);
 void *fn_8059E950(void *p, s32 count);
-void fn_8059E990(void);
-void fn_8059E9A8(void);
-void fn_8059EA00(void);
-void fn_8059EA18(void);
-void fn_8059EA70(void);
-void fn_8059EA88(void);
+void fn_8059E990(void *p);
+void *fn_8059E9A8(void *p, s32 flag);
+void fn_8059EA00(void *p);
+void *fn_8059EA18(void *p, s32 flag);
+void fn_8059EA70(void *p);
+void *fn_8059EA88(void *p, s32 flag);
 void *fn_8059EAE0(void *p, s32 count);
 void fn_8059EB20(void);
 void fn_8059EBD8(void);
@@ -1346,121 +1346,61 @@ void *fn_8059E950(void *p, s32 count)
     return p;
 }
 
-asm void fn_8059E990(void)
+void fn_8059E990(void *q)
 {
-    nofralloc
-    addi r4, r3, 0x4
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r4, 0x4(r3)
-    stw r4, 0x8(r3)
-    blr
+    struct S { u32 a; u32 b; u32 c; } *s = (struct S *)q;
+    s->a = 0;
+    s->b = (u32)((u8 *)q + 4);
+    s->c = (u32)((u8 *)q + 4);
 }
 
-asm void fn_8059E9A8(void)
+void *fn_8059E9A8(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8059E9A8_00000F54
-    li r4, 0x0
-    bl net_listClearAll
-    cmpwi r31, 0x0
-    ble lbl_fn_8059E9A8_00000F54
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8059E9A8_00000F54:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        net_listClearAll(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
-asm void fn_8059EA00(void)
+void fn_8059EA00(void *q)
 {
-    nofralloc
-    addi r4, r3, 0x4
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r4, 0x4(r3)
-    stw r4, 0x8(r3)
-    blr
+    struct S { u32 a; u32 b; u32 c; } *s = (struct S *)q;
+    s->a = 0;
+    s->b = (u32)((u8 *)q + 4);
+    s->c = (u32)((u8 *)q + 4);
 }
 
-asm void fn_8059EA18(void)
+void *fn_8059EA18(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8059EA18_00000FC4
-    li r4, 0x0
-    bl net_listClearAll
-    cmpwi r31, 0x0
-    ble lbl_fn_8059EA18_00000FC4
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8059EA18_00000FC4:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        net_listClearAll(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
-asm void fn_8059EA70(void)
+void fn_8059EA70(void *q)
 {
-    nofralloc
-    addi r4, r3, 0x4
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    stw r4, 0x4(r3)
-    stw r4, 0x8(r3)
-    blr
+    struct S { u32 a; u32 b; u32 c; } *s = (struct S *)q;
+    s->a = 0;
+    s->b = (u32)((u8 *)q + 4);
+    s->c = (u32)((u8 *)q + 4);
 }
 
-asm void fn_8059EA88(void)
+void *fn_8059EA88(void *p, s32 flag)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    cmpwi r3, 0x0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    stw r30, 0x8(r1)
-    mr r30, r3
-    beq lbl_fn_8059EA88_00001034
-    li r4, 0x0
-    bl net_listClearAll
-    cmpwi r31, 0x0
-    ble lbl_fn_8059EA88_00001034
-    mr r3, r30
-    bl dtor_80084684
-lbl_fn_8059EA88_00001034:
-    mr r3, r30
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    if (p != 0) {
+        net_listClearAll(p, 0);
+        if (flag > 0) {
+            dtor_80084684(p);
+        }
+    }
+    return p;
 }
 
 void *fn_8059EAE0(void *p, s32 count)

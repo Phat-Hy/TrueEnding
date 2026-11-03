@@ -1237,3 +1237,35 @@ restored to asm; the bodies are preserved in build/cv/c9.c..cO.c if a future com
 
 main/game_net_func_call 32/32 at 100.00. Full ninja exit 0, orig/main.dol: OK, progress identical
 (7,424,564 B / 17,992 fn). 4 asm blocks retired; strcmp in that unit widened to s32(const char*, const char*).
+
+## Session 2026-11-03 - Batch 12: 23 small wrappers across five units (944 B) to 100.0% matching C
+
+Five of the remaining repeated-shape groups, all converted from a single body each:
+
+  * ax.c fn_80608450/B0/530/590 (4x32 B) - *p = (u32)base + count * 0x600 + 0x480, two counters
+    (lbl_8087FF10 / lbl_8087FF0C) x two rings (lbl_807D1740 / lbl_807D2940). First try.
+  * game_util_md5.c fn_8059E990/A00/A70 (3x24 B) - a three-field init: word0 = 0, word1 = word2 =
+    (u32)(p + 4). A struct-typed pointer is required; the void* spelling lets MWCC fold the store
+    address into the value register (stw r4, 0(r4) instead of stw r4, 4(r3)).
+  * game_util_md5.c fn_8059E9A8/A18/A88 (3x88 B) - deleting destructor: net_listClearAll(p,0) then the
+    conditional dtor guard. net_listClearAll widened to (void*, s32).
+  * game_talk.c talk_setSpeakerName / talk_copySpeakerName / fn_8005C1F8 (3x40 B) - inlined
+    strcpy(&p[0x610], s): copy, test the sign-extended byte, return on NUL, else advance both.
+  * bta_sys.c bta_sys_logEvent / _log / _traceDebug / fn_80629870/890/8B0/8D0 (7x24 B) - logging
+    shims: if (lbl_80880178 == 0) fn_80629750(a);. The argument is the wrapper's own first parameter,
+    which is why no li r3 appears; the callee is variadic (its prologue saves f1-f8 and tests cr1),
+    which is what emits crclr 6 before the tail branch. The flag is a byte (lbz), so the declaration
+    is u8 rather than the u32 it carried.
+  * game_state.c fn_80036F8C/1E0/4E0 (3x64 B) - copies lbl_807C68C0+0x80 and +0x7c into
+    lbl_807C6A40+0x20/+0x28, zeroes +0x18/+0x1c/+0x24, sets lbl_807C6A40 = 1 and returns 1 (r3 = 1 is
+    the return value, which is why the void spelling scores 94.7). The loads must be written inline in
+    the store expressions; naming them as locals flips the register allocation.
+
+Attempted and reverted (walls, both recorded):
+  * game_net_patch_verify.c fn_8053C1B4/1E0/CEDC (3x36 B) - virtual tail call
+    o->vtable[2](o, 1). 98.889 %: target chains both loads through r12, MWCC materialises the
+    vtable in a fresh scratch (r5). Same wall as 9.16; the bctr tail call itself does reproduce.
+  * (earlier in the session) the 9x284 B metaclass group, src/t callee-saved pair.
+
+All five units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical
+(7,424,564 B / 17,992 fn). 23 asm blocks retired.

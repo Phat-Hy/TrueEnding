@@ -81,13 +81,13 @@ void fn_80036C94(void);
 void fn_80036CC4(void);
 void fn_80036CF8(void);
 void fn_80036E3C(void);
-void fn_80036F8C(void);
+s32 fn_80036F8C(void);
 void fn_80036FCC(void);
 void fn_800370D4(void);
-void fn_800371E0(void);
+s32 fn_800371E0(void);
 void fn_80037220(void);
 void fn_80037364(void);
-void fn_800374E0(void);
+s32 fn_800374E0(void);
 void fn_80037520(void);
 void fn_80037664(void);
 void fn_800377AC(void);
@@ -2487,25 +2487,15 @@ lbl_fn_80036E3C_0000201C:
     blr
 }
 
-asm void fn_80036F8C(void)
+s32 fn_80036F8C(void)
 {
-    nofralloc
-    lis r3, lbl_807C68C0@ha
-    lis r7, lbl_807C6A40@ha
-    addi r3, r3, lbl_807C68C0@l
-    li r0, 0x1
-    addi r6, r7, lbl_807C6A40@l
-    lwz r5, 0x80(r3)
-    li r8, 0x0
-    lwz r4, 0x7c(r3)
-    stw r8, 0x18(r6)
-    li r3, 0x1
-    stw r8, 0x1c(r6)
-    stw r5, 0x20(r6)
-    stw r8, 0x24(r6)
-    stw r4, 0x28(r6)
-    stw r0, lbl_807C6A40@l(r7)
-    blr
+    *(u32 *)(lbl_807C6A40 + 0x18) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x1c) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x20) = *(u32 *)(lbl_807C68C0 + 0x80);
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x28) = *(u32 *)(lbl_807C68C0 + 0x7c);
+    *(u32 *)lbl_807C6A40 = 1;
+    return 1;
 }
 
 asm void fn_80036FCC(void)
@@ -2661,25 +2651,15 @@ lbl_fn_800370D4_00002274:
     blr
 }
 
-asm void fn_800371E0(void)
+s32 fn_800371E0(void)
 {
-    nofralloc
-    lis r3, lbl_807C68C0@ha
-    lis r7, lbl_807C6A40@ha
-    addi r3, r3, lbl_807C68C0@l
-    li r0, 0x1
-    addi r6, r7, lbl_807C6A40@l
-    lwz r5, 0x80(r3)
-    li r8, 0x0
-    lwz r4, 0x7c(r3)
-    stw r8, 0x18(r6)
-    li r3, 0x1
-    stw r8, 0x1c(r6)
-    stw r5, 0x20(r6)
-    stw r8, 0x24(r6)
-    stw r4, 0x28(r6)
-    stw r0, lbl_807C6A40@l(r7)
-    blr
+    *(u32 *)(lbl_807C6A40 + 0x18) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x1c) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x20) = *(u32 *)(lbl_807C68C0 + 0x80);
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x28) = *(u32 *)(lbl_807C68C0 + 0x7c);
+    *(u32 *)lbl_807C6A40 = 1;
+    return 1;
 }
 
 asm void fn_80037220(void)
@@ -2882,25 +2862,15 @@ lbl_fn_80037364_00002570:
     blr
 }
 
-asm void fn_800374E0(void)
+s32 fn_800374E0(void)
 {
-    nofralloc
-    lis r3, lbl_807C68C0@ha
-    lis r7, lbl_807C6A40@ha
-    addi r3, r3, lbl_807C68C0@l
-    li r0, 0x1
-    addi r6, r7, lbl_807C6A40@l
-    lwz r5, 0x80(r3)
-    li r8, 0x0
-    lwz r4, 0x7c(r3)
-    stw r8, 0x18(r6)
-    li r3, 0x1
-    stw r8, 0x1c(r6)
-    stw r5, 0x20(r6)
-    stw r8, 0x24(r6)
-    stw r4, 0x28(r6)
-    stw r0, lbl_807C6A40@l(r7)
-    blr
+    *(u32 *)(lbl_807C6A40 + 0x18) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x1c) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x20) = *(u32 *)(lbl_807C68C0 + 0x80);
+    *(u32 *)(lbl_807C6A40 + 0x24) = 0;
+    *(u32 *)(lbl_807C6A40 + 0x28) = *(u32 *)(lbl_807C68C0 + 0x7c);
+    *(u32 *)lbl_807C6A40 = 1;
+    return 1;
 }
 
 asm void fn_80037520(void)

@@ -104,7 +104,7 @@ extern u32 lbl_80880168;
 extern u32 lbl_8088016C;
 extern u32 lbl_80880170;
 extern u32 lbl_80880174;
-extern u32 lbl_80880178;
+extern u8 lbl_80880178;
 extern u32 lbl_8088017C;
 extern u32 lbl_80880180;
 extern u32 lbl_80880184;
@@ -132,14 +132,14 @@ void fn_80629670(void);
 void fn_806296E0(void);
 void fn_80629710(void *p);
 void fn_80629720(void);
-void fn_80629750(void);
-void bta_sys_logEvent(void);
-void bta_sys_log(void);
-void bta_sys_traceDebug(void);
-void fn_80629870(void);
-void fn_80629890(void);
-void fn_806298B0(void);
-void fn_806298D0(void);
+void fn_80629750(u32 fmt, ...);
+void bta_sys_logEvent(u32 a);
+void bta_sys_log(u32 a);
+void bta_sys_traceDebug(u32 a);
+void fn_80629870(u32 a);
+void fn_80629890(u32 a);
+void fn_806298B0(u32 a);
+void fn_806298D0(u32 a);
 void fn_806298F0(void);
 void fn_80629910(void);
 void fn_806299F0(void);
@@ -1350,7 +1350,7 @@ asm void fn_80629720(void)
     blr
 }
 
-asm void fn_80629750(void)
+asm void fn_80629750(u32 fmt, ...)
 {
     nofralloc
     stwu r1, -0x80(r1)
@@ -1401,81 +1401,53 @@ lbl_fn_80629750_000010B4:
     blr
 }
 
-asm void bta_sys_logEvent(void)
+void bta_sys_logEvent(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void bta_sys_log(void)
+void bta_sys_log(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void bta_sys_traceDebug(void)
+void bta_sys_traceDebug(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void fn_80629870(void)
+void fn_80629870(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void fn_80629890(void)
+void fn_80629890(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void fn_806298B0(void)
+void fn_806298B0(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
-asm void fn_806298D0(void)
+void fn_806298D0(u32 a)
 {
-    nofralloc
-    lbz r0, lbl_80880178
-    cmpwi r0, 0x0
-    bnelr
-    crclr 6
-    b fn_80629750
-    blr
+    if (lbl_80880178 == 0) {
+        fn_80629750(a);
+    }
 }
 
 void fn_806298F0(void)

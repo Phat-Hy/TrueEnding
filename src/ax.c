@@ -52,16 +52,16 @@ void fn_80608230(void);
 void fn_806082D0(void);
 void fn_806083F0(void);
 void fn_80608430(void);
-void fn_80608450(void);
+void fn_80608450(void *p);
 void fn_80608470(void);
 void fn_80608490(void);
-void fn_806084B0(void);
+void fn_806084B0(void *p);
 void fn_806084D0(void);
 void fn_80608510(void);
-void fn_80608530(void);
+void fn_80608530(void *p);
 void fn_80608550(void);
 void fn_80608570(void);
-void fn_80608590(void);
+void fn_80608590(void *p);
 void fn_806085B0(void);
 void fn_806085F0(void);
 
@@ -573,17 +573,9 @@ asm void fn_80608430(void)
     blr
 }
 
-asm void fn_80608450(void)
+void fn_80608450(void *p)
 {
-    nofralloc
-    lwz r0, lbl_8087FF10
-    lis r4, lbl_807D1740@ha
-    addi r4, r4, lbl_807D1740@l
-    mulli r0, r0, 0x600
-    add r4, r4, r0
-    addi r0, r4, 0x480
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)p = (u32)lbl_807D1740 + lbl_8087FF10 * 0x600 + 0x480;
 }
 
 asm void fn_80608470(void)
@@ -612,17 +604,9 @@ asm void fn_80608490(void)
     blr
 }
 
-asm void fn_806084B0(void)
+void fn_806084B0(void *p)
 {
-    nofralloc
-    lwz r0, lbl_8087FF0C
-    lis r4, lbl_807D1740@ha
-    addi r4, r4, lbl_807D1740@l
-    mulli r0, r0, 0x600
-    add r4, r4, r0
-    addi r0, r4, 0x480
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)p = (u32)lbl_807D1740 + lbl_8087FF0C * 0x600 + 0x480;
 }
 
 asm void fn_806084D0(void)
@@ -656,17 +640,9 @@ asm void fn_80608510(void)
     blr
 }
 
-asm void fn_80608530(void)
+void fn_80608530(void *p)
 {
-    nofralloc
-    lwz r0, lbl_8087FF10
-    lis r4, lbl_807D2940@ha
-    addi r4, r4, lbl_807D2940@l
-    mulli r0, r0, 0x600
-    add r4, r4, r0
-    addi r0, r4, 0x480
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)p = (u32)lbl_807D2940 + lbl_8087FF10 * 0x600 + 0x480;
 }
 
 asm void fn_80608550(void)
@@ -695,17 +671,9 @@ asm void fn_80608570(void)
     blr
 }
 
-asm void fn_80608590(void)
+void fn_80608590(void *p)
 {
-    nofralloc
-    lwz r0, lbl_8087FF0C
-    lis r4, lbl_807D2940@ha
-    addi r4, r4, lbl_807D2940@l
-    mulli r0, r0, 0x600
-    add r4, r4, r0
-    addi r0, r4, 0x480
-    stw r0, 0x0(r3)
-    blr
+    *(u32 *)p = (u32)lbl_807D2940 + lbl_8087FF0C * 0x600 + 0x480;
 }
 
 asm void fn_806085B0(void)
