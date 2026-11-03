@@ -55,17 +55,17 @@ extern void GXSetDrawSync(void);
 extern void __GXFlushPixelEngine(void);
 extern void fn_80614B20(void);
 extern void GXSetDispCopySrc(void);
-extern void GXSetTexCopySrc(void);
+extern void GXSetTexCopySrc(u16 x, u16 y, u16 w, u16 h);
 extern void GXSetDispCopyDst(void);
-extern void GXSetTexCopyDst(void);
+extern void GXSetTexCopyDst(u16 w, u16 h, u32 fmt, u8 mipmap);
 extern void fn_80614E90(void);
 extern void fn_806150C0(void);
 extern void fn_80615190(void);
 extern void __GXSetSamplePattern(void);
 extern void fn_80615400(void);
 extern void GXCopyDisp(void);
-extern void GXCopyTex(void);
-extern void fn_80616400(void);
+extern void GXCopyTex(void *dest, u8 clear);
+extern u32 fn_80616400(void *tex);
 extern void GXDrawDone(void);
 extern void GXSetZCompLoc(void);
 extern void GXSetZMode(void);
@@ -158,7 +158,7 @@ void gx_syncFrameFifo(void);
 void fn_80071D60(void *p, u32 val);
 void fn_80071D68(void *unused, void *p);
 void fn_80071D74(void *unused, void *p);
-void gx_copyEfbRectToTexObj(void);
+void gx_copyEfbRectToTexObj(void *src, void *tex);
 
 asm void script_executeOpcode(void)
 {
@@ -3395,40 +3395,11 @@ void fn_80071D74(void *unused, void *p)
     fn_80618290(p, 1);
 }
 
-asm void gx_copyEfbRectToTexObj(void)
+void gx_copyEfbRectToTexObj(void *src, void *tex)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r4
-    li r4, 0x0
-    stw r30, 0x8(r1)
-    mr r30, r3
-    lwz r5, 0x3c(r3)
-    li r3, 0x0
-    lwz r0, 0x40(r30)
-    clrlwi r5, r5, 16
-    clrlwi r6, r0, 16
-    bl GXSetTexCopySrc
-    mr r3, r31
-    bl fn_80616400
-    lwz r0, 0x40(r30)
-    mr r5, r3
-    lwz r3, 0x3c(r30)
-    li r6, 0x0
-    clrlwi r4, r0, 16
-    clrlwi r3, r3, 16
-    bl GXSetTexCopyDst
-    lwz r3, 0x28(r31)
-    li r4, 0x0
-    bl GXCopyTex
-    bl __GXFlushPixelEngine
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    GXSetTexCopySrc(0, 0, (u16)*(u32 *)((u8 *)src + 0x3c), (u16)*(u32 *)((u8 *)src + 0x40));
+    GXSetTexCopyDst((u16)*(u32 *)((u8 *)src + 0x3c), (u16)*(u32 *)((u8 *)src + 0x40),
+                    fn_80616400(tex), 0);
+    GXCopyTex((void *)*(u32 *)((u8 *)tex + 0x28), 0);
+    __GXFlushPixelEngine();
 }
