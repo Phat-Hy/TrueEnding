@@ -114,9 +114,12 @@ migrating a function. `tools/port_native.py` turns it into `recomp/tls_native_ca
 `case 0x…:` blocks inserted into `replacements.c`'s address switch) and
 `recomp/tls_native_decls.h`; `tools/gen_repl_gate.py` scans the cases file so a manifest row cannot
 fail to run; `tools/recomp_harness.py` compiles `port/native/*.c` and regenerates both files on
-every build. Each generated case also carries a **differential oracle**
-(`TLS_NATIVE_CHECK=1`): it re-runs the original PowerPC function in a scratch `CPUState` through
-`tls_oracle_call_original()` and compares `r3`, so a migration is accepted on behaviour.
+every build. Each generated case also carries a **differential oracle** (`TLS_NATIVE_CHECK=1`) and a
+**block/cycle meter** (`TLS_NATIVE_CHARGE=1`): `tls_native_probe()` re-runs the original PowerPC
+function in a scratch `CPUState` through `tls_oracle_call_original()` at ENTRY state, journals its
+guest stores and rolls them back, charges its dispatches and decrementer cycles; `tls_native_verify()`
+then compares the native body's result **and its stores** against the original's, so a migration is
+accepted on behaviour and on memory, not on "the gate still looks right".
 
 **But the first pilot found a wall that changes the acceptance test.** `0x800A05AC`
 (`fn_800A05AC`, a 20-instruction linear search) was implemented, wired and measured: the
@@ -134,9 +137,17 @@ So the acceptance protocol for a migration is not "the gate still passes" — it
    the original's decrementer usage back into `ctx->downcount`, because the recompiled chunks
    suspend a loop at every back edge once the decrementer is exhausted — so it decides how many
    dispatches a frame's loops cost. `TLS_NATIVE_CHARGE=1` for gate runs.
-2. **Verify with the gate and the oracle** under charging. Picture-identical + zero oracle
-   mismatches = accepted.
-3. **Measure performance with charging off** — that is the real frame-rate number, and it is
+2. **Make the check sound for stores** (5c.46 AP-CK). The oracle re-runs the original against the
+   *shared* guest RAM, so a function that stores must have those stores **journaled, rolled back
+   and compared**: the generated case calls `tls_native_probe()` before the native body (run the
+   original at entry state, journal its writes, capture the bytes it left, undo them in reverse
+   order, charge blocks + cycles) and `tls_native_verify()` after it (compare the native body's
+   stores byte for byte against the original's, then the result register). Stores outside
+   MEM1/MEM2 cannot be undone and are reported as `NON-RAM-STORE` — such a function is refused.
+3. **Verify with the gate and the oracle** under charging. Picture-identical + zero oracle
+   mismatches + `[NativeMem] … 0 differing byte(s)` = accepted. The manifest's header carries the
+   rule (MEM1/MEM2 only, `mem_write*` only, leaves only, keep the original's read/store order).
+4. **Measure performance with charging off** — that is the real frame-rate number, and it is
    expected to *move the picture* until enough of the frame is native that the budget stops binding
    (which is the end state anyway: a native build has no block budget).
 
@@ -222,7 +233,7 @@ frame-time payoff arrives in aggregate, when the budget stops binding.
 | executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
 | dispatches covered by C functions | same | to be established |
 | gate references identical | `tools/invariant.ps1` | PASS (with `TLS_NATIVE_CHARGE=1` too) |
-| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **1** (`0x800A05AC`, 177 448 calls / 3 387 720 dispatches charged over 3 520 frames) |
+| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **2**: `0x800A05AC` (pure leaf: 177 448 calls / 3 387 720 dispatches charged over 3 520 frames) and `0x8008CD1C` `atn_Matrix_copy` (**the first STORE-writing function**: 1 629 081 calls, 39 097 944 stores journaled and rolled back, 156 391 776 bytes compared, 0 differing — 5c.46 AP-CK) |
 | native build reaches frame N | `port/` target | not started |
 | PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
 

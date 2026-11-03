@@ -3,109 +3,28 @@
 #define TLS_NATIVE_DECLS_H
 
 extern s32 tls_native_fn_800A05AC(CPUState* cpu, u32, u32, u32);
+extern void tls_native_fn_8008CD1C(CPUState* cpu, u32, u32);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
 extern int tls_oracle_call_original(CPUState* ctx, u32 address);
 
-/* 5c.46 AP-CJ: the migration acceptance protocol's meter. Host-side because the
- * frame budget and the block loop live there (host_runner.c). */
+/* 5c.46 AP-CK: the store-sound acceptance protocol. probe() runs the ORIGINAL in
+ * a scratch CPUState at ENTRY state with the guest-write journal armed, captures its
+ * stores, rolls them back, charges its blocks/cycles (TLS_NATIVE_CHARGE) and arms
+ * the journal for the native body; verify() compares the native body's r3 (or
+ * fpr1) AND its stores against the original's. Both are no-ops unless
+ * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */
+extern int  tls_native_probe(CPUState* ctx, u32 pc);
+extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
 extern void tls_native_charge(u32 blocks);
 extern u32 g_native_charged_chained_calls;
 /* The downcount an oracle run starts from, and the threshold the recompiled chunks use
  * to decide whether a block may continue past a return. See host_runner.c:
- * tls_oracle_downcount() - an old, fresh decrementer let the oracle chain into the
+ * tls_oracle_downcount() - a fresh decrementer let the oracle chain into the
  * caller and report ITS r3, which is what made three calls disagree with the native. */
 extern s64 tls_oracle_chain_threshold(void);
 extern s64 tls_oracle_downcount(void);
-
-static inline void tls_native_observe_800A05AC(CPUState* ctx, u32 native_r3) {
-    /* mode bit 0 = TLS_NATIVE_CHECK, bit 1 = TLS_NATIVE_CHARGE. -1 = unread. */
-    static int mode = -1;
-    static int trace_left = 0;
-    static int reports = 0, aborts = 0;
-    if (mode < 0) {
-        mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
-        {   /* TLS_NATIVE_TRACE=<n>: the first n calls, with their caller. */
-            const char* tr = getenv("TLS_NATIVE_TRACE");
-            trace_left = tr ? atoi(tr) : 0;
-        }
-    }
-    if (!mode && trace_left <= 0) return;
-    CPUState s = *ctx;
-    u32 guard = 0;
-    /* The oracle must not share the chassis's cycle budget: with a fresh downcount
-     * the recompiled chunk CONTINUES at a return target inside itself, so the run
-     * does not stop at this function's blr - it chains into the caller and reports
-     * that code's r3. Forcing an exhausted downcount makes every block return at
-     * its own end, so the block sequence is the function's own. */
-    const int chained_regime = ctx->downcount > tls_oracle_chain_threshold();
-    s.downcount = tls_oracle_downcount();
-    const s64 dc_start = s.downcount;
-    if (!tls_oracle_call_original(&s, 0x800A05ACu)) {
-        /* Never charge a run we could not perform: an uncharted charge would
-         * corrupt the very budget this protocol exists to keep honest. */
-        if (aborts < 4) {
-            aborts++;
-            printf("[NativeCheck] 800A05AC ORACLE-MISSING (no original function at this address) - not charged, not compared\n");
-            fflush(stdout);
-        }
-        return;
-    }
-    const u32 pc_after_first = s.pc;   /* TLS_NATIVE_DIAG only */
-    while (s.pc != ctx->lr && ++guard < 200000u && !s.exception)
-        if (!tls_oracle_call_original(&s, s.pc)) break;
-    if (s.exception || guard >= 200000u) {
-        if (aborts < 4) {
-            aborts++;
-            printf("[NativeCheck] 800A05AC ORACLE-ABORT exception=%08X pc=%08X guard=%u - not charged, not counted as a mismatch\n", s.exception, s.pc, guard);
-            fflush(stdout);
-        }
-        return;
-    }
-    if (mode & 2) {
-        /* Charging, exactly, in the regime a chassis dispatch from a call site
-         * happens in: the original consumed `guard` further dispatches (this one
-         * is already counted by the block loop) and
-         * (dc_start - s.downcount) cycles of decrementer. Charging the cycles
-         * matters because a back edge suspends only while the decrementer is
-         * exhausted, so it decides how many dispatches a frame's loops cost. */
-        tls_native_charge(guard);
-        ctx->downcount -= (dc_start - s.downcount);
-        if (chained_regime) g_native_charged_chained_calls++;
-    }
-    if (trace_left > 0) {
-        trace_left--;
-            printf("[NativeTrace] 800A05AC frame=%d lr=%08X g3=%08X g4=%08X g5=%08X g6=%08X blocks=%u dcyc=%lld oracle_r3=%08X native_r3=%08X\n", g_runner_current_frame, ctx->lr, ctx->gpr[3], ctx->gpr[4], ctx->gpr[5], ctx->gpr[6], 1u + guard, (long long)(dc_start - s.downcount), (u32)s.gpr[3], native_r3);
-        fflush(stdout);
-    }
-    if ((mode & 1) && (u32)s.gpr[3] != native_r3 && reports < 8) {
-        reports++;
-        printf("[NativeCheck] 800A05AC MISMATCH native=%08X oracle=%08X g3=%08X g4=%08X g5=%08X g6=%08X lr=%08X\n", native_r3, (u32)s.gpr[3], ctx->gpr[3], ctx->gpr[4], ctx->gpr[5], ctx->gpr[6], ctx->lr);
-        /* TLS_NATIVE_DIAG=1: WHY the two disagreed. The oracle re-runs the
-         * ORIGINAL in a COPY of the CPU, so a disagreement means the copy did
-         * not execute the same block sequence as the dispatch did. The fields
-         * below are the ones that decide that: which pc the first block left
-         * (it chains into the caller when the decrementer is fresh), whether
-         * this dispatch was in that slice-fresh regime, and whether a second,
-         * independent run with the clamped decrementer agrees. */
-        if (getenv("TLS_NATIVE_DIAG")) {
-            printf("[NativeDiag] 800A05AC guard=%u pc_entry=%08X pc_after_first=%08X pc_end=%08X dc_entry=%lld dc_end=%lld chained=%d exc=%08X\n", guard, 0x800A05ACu, pc_after_first, s.pc, (long long)dc_start, (long long)s.downcount, chained_regime, s.exception);
-            {   /* an independent second run, same clamped protocol */
-                CPUState s2 = *ctx;
-                u32 g2 = 0;
-                s2.downcount = tls_oracle_downcount();
-                if (tls_oracle_call_original(&s2, 0x800A05ACu)) {
-                    while (s2.pc != ctx->lr && ++g2 < 200000u && !s2.exception)
-                        if (!tls_oracle_call_original(&s2, s2.pc)) break;
-                }
-                printf("[NativeDiag] 800A05AC rerun r3=%08X guard=%u pc=%08X exc=%08X\n", (u32)s2.gpr[3], g2, s2.pc, s2.exception);
-            }
-            fflush(stdout);
-        }
-        fflush(stdout);
-    }
-}
 
 #endif /* TLS_NATIVE_DECLS_H */
 

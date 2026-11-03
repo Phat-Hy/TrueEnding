@@ -43,8 +43,36 @@
 #
 # ACCEPTED = the gate passes with `-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1"` AND zero
 # [NativeCheck] mismatches AND handover 1680. Speed is then measured with charging OFF.
-# Charging runs the original, so a charged run measures behaviour, not speed, and - like the check -
-# it is only sound for side-effect-free functions (the scratch CPUState shares guest RAM).
+#
+# THE STORE RULE (5c.46 AP-CK, 2026-11-03) - READ THIS BEFORE THE NEXT ROW. The oracle charges by
+# RUNNING THE ORIGINAL against the same guest RAM, so until AP-CK it was only sound for PURE
+# functions; a store executed twice. Row 0x800A05AC read memory only, which is exactly why it could
+# be the pilot and why it proved the protocol, not the class. The generated case now calls
+# tls_native_probe() BEFORE the native body and tls_native_verify() AFTER it (recomp/tls_native_decls.h,
+# recomp/host_runner.c):
+#   * probe arms the guest-write journal (cpu.h: TLS_JOURNAL_MEM1/MEM2), runs the ORIGINAL at ENTRY
+#     state, captures the bytes it left at every range it stored to, ROLLS THEM BACK in reverse order
+#     (so the native body sees the same entry memory) and charges its blocks/cycles;
+#   * verify compares the native body's stores against the original's BYTE FOR BYTE over the union of
+#     both sides' writes, and the run prints `[NativeMem] <calls> call(s) stored, <stores>, <bytes>
+#     compared, <differing byte(s)>` at exit. A migration is accepted on its STORES, not only on r3.
+# The rules that follow from it, and the ones a row must satisfy to be accepted:
+#   1. STORES MUST BE IN MEM1 OR MEM2. A store through an external hook (the GX FIFO, a hardware
+#      register) cannot be undone: probe reports `[NativeCheck] … NON-RAM-STORE at …` and the run is
+#      NOT acceptable a second time, because re-running such a function duplicates the side effect.
+#   2. THE BODY MUST STORE THROUGH mem_write*(). A host write that bypasses the accessors (a few
+#      replacements write into cpu->ram directly) is invisible to the journal, so it is neither
+#      rolled back nor compared. Leaves only for now - for that and for rule 4.
+#   3. ORDER / ALIASING. Probe requires the ORIGINAL's run to see the call's entry state, so the
+#      native body may read whatever the original read; but if it must read memory it modified
+#      itself, write the body in the original's own order (fn_8008CD1C.c: load all 48 bytes, then
+#      store - the assembly's snapshot order, which is what makes an overlapping copy correct).
+#   4. MORE THAN 32768 STORES IN ONE CALL stops the run (`JOURNAL-OVERFLOW`, exit 3) rather than
+#      measuring a partially rolled-back memory. A function that big needs a page shadow, not a log.
+#   5. THE RESULT REGISTER IS THE MANIFEST'S `return`. `void` rows are compared on memory only; that
+#      is the whole point for a store function (0x8008CD1C's own r3 is not part of its result).
+# What acceptance does NOT prove: behaviour outside the gate's path. A migration is equal on the
+# measured 3520 frames, byte for byte on every store it made there - not a proof for all inputs.
 #
 # ONE MORE THING THE PROTOCOL NEEDS, found while accepting row 0x800A05AC (5c.46 AP-CJ): the CHARGE
 # IS DATA-DEPENDENT AND LARGE. The recompiled chunks suspend a loop at every back edge while the
@@ -65,3 +93,12 @@
 #   content 54CB46BD…, save 1348992/29344, zero [NativeCheck] over 177 448 calls and 3 387 720 blocks
 #   charged (19.091/call). Evidence: logs_ap/gate_native_accept.log.a1 (reproduced digit for digit by
 #   logs_ap/gate_native_charge2.log.a1). Cycle info: ~1 000 RENDER field frames, 2 slice-fresh calls.
+#   PURE: reads memory, stores none - so it says nothing about the store rule below except that it
+#   cannot break it.
+0x8008CD1C      tls_native_fn_8008CD1C  void  u32,u32         # ACCEPTED 2026-11-03 (5c.46 AP-CK):
+#   atn_Matrix_copy, 12 instructions, a 48-byte matrix snapshot copy through psq_l/psq_st. THE FIRST
+#   MIGRATED FUNCTION THAT WRITES GUEST MEMORY, and therefore the first one accepted on its stores:
+#   gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1 at the unchanged references, zero
+#   [NativeCheck] lines, and `[NativeMem] … 0 differing byte(s)` over the bytes the two bodies wrote.
+#   Evidence: logs_ap/gate_native_stores.log.a1. See port/native/fn_8008CD1C.c for what the paired-
+#   single round trip does (denormal flush) and what it deliberately does not model (NaN payloads).

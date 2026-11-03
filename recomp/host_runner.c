@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <stdbool.h>
 
 #include "cpu/cpu.h"
@@ -101,6 +102,454 @@ void tls_native_charge(u32 blocks) {
  * function's own loop body. */
 s64 tls_oracle_chain_threshold(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET; }
 s64 tls_oracle_downcount(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET - (1LL << 32); }
+
+/* ============================================================================================
+ * 5c.46 AP-CK - THE STORE-SOUND ORACLE: JOURNAL, ROLL BACK, COMPARE.
+ *
+ * THE WALL AP-CJ LEFT. The check and the charge both work by RUNNING THE ORIGINAL, in a scratch
+ * CPUState that shares the guest RAM. That is sound only for a function that never writes memory:
+ * a store executes twice, and `r3` can agree while the guest's memory has moved twice. The pilot
+ * (0x800A05AC) read memory only, which is exactly why it could be the pilot and why it proved the
+ * *protocol* and not the *class* - the 449-function queue is mostly stores.
+ *
+ * WHAT THIS DOES, per native call (only when TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE is set):
+ *
+ *   1. RUN THE ORIGINAL FIRST, before the native body, so it sees the same entry memory. The
+ *      journal (cpu.h: TLS_JOURNAL_MEM1/MEM2/OTHER) is armed, so every store the original makes
+ *      is recorded with its pre-write bytes; MMIO stores are counted separately because nothing
+ *      can undo those and a function that makes one must be REFUSED, not accepted.
+ *   2. CAPTURE THE ORIGINAL'S FINAL BYTES at every journaled range, then ROLL THEM BACK in reverse
+ *      order, so the guest RAM is exactly as it was at the call's entry when the native body runs.
+ *   3. RUN THE NATIVE BODY, journaling its stores the same way.
+ *   4. COMPARE FINAL MEMORY byte for byte over the union of both sides' stores: entry value for a
+ *      byte neither wrote, the last write's value for a byte either did. That is the assertion the
+ *      oracle never made - a migration is now accepted on its STORES, not only on r3.
+ *
+ * WHY FINAL MEMORY AND NOT THE WRITE SEQUENCE. Two bodies that write the same bytes in a different
+ * order are equivalent; two that write different bytes are not. The journal exists to make the
+ * comparison possible and the rollback exact, not to impose an order.
+ *
+ * WHAT IT CANNOT SEE, and therefore what the manifest's rule says. (a) A store outside MEM1/MEM2
+ * (the GX FIFO, a hardware register) is reported as NON-RAM-STORE and the run is not acceptable,
+ * because it cannot be undone. (b) A host write that bypasses mem_write*() entirely - a few
+ * replacements write into cpu->ram directly - is invisible to the journal; leaves only, and the
+ * rule is written down. (c) A call that stores more than TLS_JOURNAL_CAP times cannot be rolled
+ * back, so the run stops rather than measuring corrupt memory.
+ *
+ * ORDER MATTERS AND IT CHANGED. AP-CJ's helper ran the native body first and the oracle second,
+ * which is harmless for a pure function and wrong for a store: the oracle would have read the
+ * native body's writes. The generated case is now probe (before) / body / verify (after).
+ * ============================================================================================ */
+#define TLS_JOURNAL_CAP 32768
+
+/* Defined by the runner further down (and by tls_debug.c's own extern); the trace line needs it
+ * before that definition because this block is above the platform section. */
+extern int g_runner_current_frame;
+
+typedef struct {
+    u32 off;        /* byte offset inside the region */
+    u32 ea;         /* guest effective address (evidence) */
+    u16 size;       /* 1, 2, 4 or 8 */
+    u8  region;     /* TLS_JOURNAL_MEM1 | TLS_JOURNAL_MEM2 */
+    u8  before[8];  /* bytes as they were before this store */
+    u8  after[8];   /* bytes as they were when the run ended */
+} TlsJournalEntry;
+
+static TlsJournalEntry s_j_orig[TLS_JOURNAL_CAP];
+static TlsJournalEntry s_j_native[TLS_JOURNAL_CAP];
+static TlsJournalEntry* s_j_active;
+static CPUState* s_j_cpu;
+static u32 s_j_n;                    /* entries in the active array */
+static u32 s_j_native_n;             /* entries the native body made (last call) */
+static u32 s_j_orig_n;               /* entries the original made (last call) */
+static u32 s_j_other;                /* non-RAM stores the original made (last call) */
+static u32 s_j_other_ea;
+static int s_j_phase;                /* 0 = original (roll back), 1 = native (compare only) */
+static int s_j_armed;
+static int s_j_overflow;
+
+typedef struct {
+    int active;                      /* probe ran; verify may look at it */
+    u32 pc;
+    u32 g3, g4, g5, g6;              /* the call's arguments, captured for the evidence lines */
+    u32 blocks;                      /* guard: the original's further dispatches */
+    s64 dcyc;                        /* decrementer cycles the original consumed */
+    u32 oracle_r3;
+    u64 oracle_fpr1;                 /* for fpr-returning rows */
+    u32 pc_after_first;
+    u32 pc_end;
+    u32 exception;
+    s64 dc_entry;
+    int chained;
+} TlsProbeState;
+
+/* Single-threaded guest: the chassis dispatches the guest CPU from one thread, and a migrated
+ * leaf cannot re-enter a probe (the oracle bypasses the replacement gate). */
+static TlsProbeState s_probe;
+static int s_native_mode = -1;       /* bit0 = TLS_NATIVE_CHECK, bit1 = TLS_NATIVE_CHARGE */
+static int s_native_trace_left;
+static int s_native_aborts;
+static int s_native_reports;
+static int s_native_mem_reports;
+static u32 s_native_mem_calls;       /* calls whose stores were compared */
+static u32 s_native_mem_stores;      /* stores journaled on both sides */
+static u32 s_native_mem_bytes;       /* bytes compared */
+static u32 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
+static u32 s_native_nonram;          /* calls the original wrote MMIO on */
+
+static u8* tls_journal_base(CPUState* cpu, u8 region) {
+    return (region == TLS_JOURNAL_MEM1) ? cpu->ram : cpu->mem2;
+}
+
+/* The journal callback (cpu.c: tls_journal_store). Runs on the guest's store path, so it only
+ * appends: the pre-write bytes are still in memory at this point, which is what makes the undo
+ * log exact even when one address is written several times. */
+static void tls_journal_write(u32 off, u32 size, u32 ea, u32 region, void* user) {
+    (void)user;
+    if (!s_j_armed) return;
+    if (region == TLS_JOURNAL_OTHER) {
+        /* MMIO / external hook. Nothing can undo it, and a re-run of a function that does it
+         * duplicates the side effect - count it and let the run report itself unacceptable. */
+        if (s_j_phase == 0) {
+            if (s_j_other == 0) s_j_other_ea = ea;
+            s_j_other++;
+        }
+        return;
+    }
+    if (s_j_n >= TLS_JOURNAL_CAP) { s_j_overflow = 1; return; }
+    TlsJournalEntry* e = &s_j_active[s_j_n++];
+    e->off = off;
+    e->ea = ea;
+    e->size = (u16)size;
+    e->region = (u8)region;
+    memcpy(e->before, tls_journal_base(s_j_cpu, e->region) + off, size);
+    memset(e->after, 0, sizeof e->after);
+}
+
+/* Read the bytes a store range held when its run ended (called before the rollback). */
+static void tls_journal_capture_after(CPUState* cpu, TlsJournalEntry* e) {
+    memcpy(e->after, tls_journal_base(cpu, e->region) + e->off, e->size);
+}
+
+static void tls_journal_restore(CPUState* cpu, const TlsJournalEntry* e) {
+    memcpy(tls_journal_base(cpu, e->region) + e->off, e->before, e->size);
+}
+
+/* First (earliest) entry covering this byte: for a byte written more than once, its `before` is
+ * the value the region held at entry, which is the value a side that did not write it retains. */
+static const TlsJournalEntry* tls_journal_first(const TlsJournalEntry* arr, u32 n,
+                                                u8 region, u32 off) {
+    for (u32 i = 0; i < n; i++) {
+        const TlsJournalEntry* e = &arr[i];
+        if (e->region == region && off >= e->off && off < (u32)e->off + e->size) return e;
+    }
+    return NULL;
+}
+
+/* Compare one byte of guest memory between the two runs. Returns 1 on a difference (and prints
+ * it, rate-limited), 0 otherwise. `ea` is only used for the evidence line. */
+static int tls_native_compare_byte(u32 pc, u8 region, u32 off, u32 ea) {
+    const TlsJournalEntry* o = tls_journal_first(s_j_orig, s_j_orig_n, region, off);
+    const TlsJournalEntry* n = tls_journal_first(s_j_native, s_j_native_n, region, off);
+    if (o == NULL && n == NULL) return 0;
+    const u8 entry = (o != NULL) ? o->before[off - o->off] : n->before[off - n->off];
+    const u8 of = (o != NULL) ? o->after[off - o->off] : entry;
+    const u8 nf = (n != NULL) ? n->after[off - n->off] : entry;
+    s_native_mem_bytes++;
+    if (of == nf) return 0;
+    s_native_mem_bad++;   /* every differing byte, not just the ones the print cap allows */
+    if (s_native_mem_reports < 8) {
+        s_native_mem_reports++;
+        printf("[NativeCheck] %08X MISMATCH-MEM at %08X (region %u off %08X): entry %02X "
+               "oracle %02X native %02X (oracle stored this byte: %s, native: %s)\n",
+               pc, ea, (unsigned)region, off, entry, of, nf,
+               o != NULL ? "yes" : "no", n != NULL ? "yes" : "no");
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* Walk every byte either run stored to. Returns the number of differing bytes. */
+static int tls_native_compare_memory(u32 pc) {
+    int bad = 0;
+    for (u32 i = 0; i < s_j_orig_n; i++) {
+        const TlsJournalEntry* e = &s_j_orig[i];
+        for (u32 b = 0; b < e->size; b++)
+            bad += tls_native_compare_byte(pc, e->region, e->off + b, e->ea + b);
+    }
+    for (u32 i = 0; i < s_j_native_n; i++) {
+        const TlsJournalEntry* e = &s_j_native[i];
+        for (u32 b = 0; b < e->size; b++)
+            bad += tls_native_compare_byte(pc, e->region, e->off + b, e->ea + b);
+    }
+    return bad;
+}
+
+/* Lay the probe down before the native body: run the ORIGINAL at entry state, undo its stores,
+ * charge its blocks/cycles, and arm the journal for the native body.
+ *
+ * Returns 1 when the probe is active (verify must then be called), 0 when the protocol is off or
+ * the original could not be run. */
+int tls_native_probe(CPUState* ctx, u32 pc) {
+    if (s_native_mode < 0) {
+        s_native_mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
+        const char* tr = getenv("TLS_NATIVE_TRACE");
+        s_native_trace_left = tr ? atoi(tr) : 0;
+        /* Registering the journal is what makes the check sound for stores, so it is armed for
+         * the charge too: an oracle run without the rollback would corrupt the very run it
+         * measures. It stays NULL (one not-taken branch per store) when the protocol is off. */
+        if (s_native_mode || s_native_trace_left > 0)
+            ppc_set_mem_write_journal(tls_journal_write, NULL);
+    }
+    s_probe.active = 0;
+    if (!s_native_mode && s_native_trace_left <= 0) return 0;
+
+    s_probe.pc = pc;
+    s_probe.g3 = ctx->gpr[3];
+    s_probe.g4 = ctx->gpr[4];
+    s_probe.g5 = ctx->gpr[5];
+    s_probe.g6 = ctx->gpr[6];
+
+    CPUState s = *ctx;
+    u32 guard = 0;
+    /* The oracle must not share the chassis's cycle budget: with a fresh downcount the recompiled
+     * chunk CONTINUES at a return target inside itself, so a run does not stop at this function's
+     * `blr` - it chains into the caller and reports that code's r3 (5c.46 AP-CJ item 2). */
+    s_probe.chained = ctx->downcount > tls_oracle_chain_threshold();
+    s.downcount = tls_oracle_downcount();
+    const s64 dc_start = s.downcount;
+    s_probe.dc_entry = dc_start;
+
+    s_j_cpu = ctx;
+    s_j_active = s_j_orig;
+    s_j_n = 0;
+    s_j_other = 0;
+    s_j_overflow = 0;
+    s_j_phase = 0;
+    s_j_armed = 1;
+
+    if (!tls_oracle_call_original(&s, pc)) {
+        s_j_armed = 0;
+        if (s_native_aborts < 4) {
+            s_native_aborts++;
+            printf("[NativeCheck] %08X ORACLE-MISSING (no original function at this address) - "
+                   "not charged, not compared\n", pc);
+            fflush(stdout);
+        }
+        return 0;
+    }
+    s_probe.pc_after_first = s.pc;
+    while (s.pc != ctx->lr && ++guard < 200000u && !s.exception)
+        if (!tls_oracle_call_original(&s, s.pc)) break;
+    s_j_armed = 0;
+
+    /* Capture the original's final bytes at every range it stored to, then undo exactly those
+     * stores (reverse order, so multiple writes to one address unwind correctly). */
+    for (u32 i = 0; i < s_j_n; i++) tls_journal_capture_after(ctx, &s_j_orig[i]);
+    for (u32 i = s_j_n; i-- > 0;) tls_journal_restore(ctx, &s_j_orig[i]);
+    s_j_orig_n = s_j_n;
+
+    if (s_j_overflow) {
+        /* The undo is incomplete: continuing would measure memory the oracle double-wrote. */
+        printf("[NativeCheck] %08X JOURNAL-OVERFLOW: the original made more than %u stores in "
+               "one call - the rollback is incomplete, stopping rather than measuring corrupt "
+               "memory\n", pc, (unsigned)TLS_JOURNAL_CAP);
+        fflush(stdout);
+        exit(3);
+    }
+    if (s_j_other != 0) {
+        s_native_nonram++;
+        if (s_native_aborts < 4) {
+            s_native_aborts++;
+            printf("[NativeCheck] %08X NON-RAM-STORE at %08X: the original wrote through an "
+                   "external hook (%u store(s)) - it cannot be undone, so this migration is NOT "
+                   "acceptable\n", pc, s_j_other_ea, s_j_other);
+            fflush(stdout);
+        }
+    }
+
+    s_probe.exception = s.exception;
+    s_probe.blocks = guard;
+    s_probe.dcyc = dc_start - s.downcount;
+    s_probe.oracle_r3 = (u32)s.gpr[3];
+    memcpy(&s_probe.oracle_fpr1, &s.fpr[1], sizeof(u64));
+    s_probe.pc_end = s.pc;
+
+    if (s.exception || guard >= 200000u) {
+        if (s_native_aborts < 4) {
+            s_native_aborts++;
+            printf("[NativeCheck] %08X ORACLE-ABORT exception=%08X pc=%08X guard=%u - not "
+                   "charged, not counted as a mismatch\n", pc, s.exception, s.pc, guard);
+            fflush(stdout);
+        }
+        return 0;
+    }
+
+    if (s_native_mode & 2) {
+        /* Charging, exactly, in the regime a chassis dispatch from a call site happens in: the
+         * original consumed `guard` further dispatches (this one is already counted by the block
+         * loop) and its decrementer cycles, which decide how many dispatches a frame's loops
+         * cost because a back edge suspends only while the decrementer is exhausted. */
+        tls_native_charge(guard);
+        ctx->downcount -= (dc_start - s.downcount);
+        if (s_probe.chained) g_native_charged_chained_calls++;
+    }
+
+    /* Phase B: journal the native body's own stores so verify can compare them. */
+    s_j_active = s_j_native;
+    s_j_n = 0;
+    s_j_phase = 1;
+    s_j_armed = 1;
+    s_probe.active = 1;
+    return 1;
+}
+
+/* Compare the native body's result and stores against the original's, and print the evidence.
+ * `ret_kind`: 0 = integer result in r3, 1 = f32 result in fpr1, 2 = void (memory is the only
+ * observable, which is exactly what the store comparison is for). */
+void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
+    if (!s_probe.active) return;
+    s_j_armed = 0;
+    s_probe.active = 0;
+
+    if (s_j_overflow) {
+        printf("[NativeCheck] %08X JOURNAL-OVERFLOW (native body): more than %u stores - stopping "
+               "rather than comparing an incomplete journal\n", pc, (unsigned)TLS_JOURNAL_CAP);
+        fflush(stdout);
+        exit(3);
+    }
+    s_j_native_n = s_j_n;
+    for (u32 i = 0; i < s_j_n; i++) tls_journal_capture_after(ctx, &s_j_native[i]);
+
+    /* THE ASSERTION THE ORACLE NEVER MADE: the two bodies must leave guest memory equal. */
+    if (s_j_orig_n != 0 || s_j_native_n != 0) {
+        s_native_mem_calls++;
+        s_native_mem_stores += s_j_orig_n + s_j_native_n;
+        if (tls_native_compare_memory(pc) == 0) {
+            /* equal - the interesting half of the evidence is the summary line at exit */
+        }
+    }
+
+    if (s_native_mode & 1) {
+        int equal = 1;
+        if (ret_kind == 1) {
+            /* The row's result is an f32 in fpr1. The oracle holds the extended f64 form, so the
+             * comparison is on the f32 value (and NaNs compare equal, as a bit-compare would not). */
+            u32 mine, theirs;
+            f64 oracle_fpr;
+            f32 a = (f32)ctx->fpr[1];
+            memcpy(&oracle_fpr, &s_probe.oracle_fpr1, sizeof(oracle_fpr));
+            f32 b = (f32)oracle_fpr;
+            memcpy(&mine, &a, sizeof(mine));
+            memcpy(&theirs, &b, sizeof(theirs));
+            equal = (mine == theirs) || (isnan(a) && isnan(b));
+        } else if (ret_kind == 0) {
+            equal = (u32)s_probe.oracle_r3 == value;
+        }
+        if (!equal && s_native_reports < 8) {
+            s_native_reports++;
+            printf("[NativeCheck] %08X MISMATCH native=%08X oracle=%08X g3=%08X g4=%08X g5=%08X "
+                   "g6=%08X lr=%08X\n", pc, value, (u32)s_probe.oracle_r3,
+                   s_probe.g3, s_probe.g4, s_probe.g5, s_probe.g6, ctx->lr);
+            /* TLS_NATIVE_DIAG=1: WHY the two disagreed. Every oracle run is clamped now, so the
+             * fields below are the ones that can still differ: how far the original ran, where
+             * its blocks stopped, and whether this dispatch started a fresh slice. */
+            if (getenv("TLS_NATIVE_DIAG")) {
+                printf("[NativeDiag] %08X guard=%u pc_entry=%08X pc_after_first=%08X pc_end=%08X "
+                       "dc_entry=%lld dc_end=%lld chained=%d exc=%08X\n",
+                       pc, s_probe.blocks, pc, s_probe.pc_after_first, s_probe.pc_end,
+                       (long long)s_probe.dc_entry, (long long)(s_probe.dc_entry - s_probe.dcyc),
+                       s_probe.chained, s_probe.exception);
+            }
+            fflush(stdout);
+        }
+    }
+
+    if (s_native_trace_left > 0) {
+        s_native_trace_left--;
+        printf("[NativeTrace] %08X frame=%d lr=%08X g3=%08X g4=%08X g5=%08X g6=%08X blocks=%u "
+               "dcyc=%lld oracle_r3=%08X native_r3=%08X stores o=%u n=%u\n",
+               pc, g_runner_current_frame, ctx->lr, s_probe.g3, s_probe.g4, s_probe.g5,
+               s_probe.g6, 1u + s_probe.blocks, (long long)s_probe.dcyc, s_probe.oracle_r3,
+               value, s_j_orig_n, s_j_native_n);
+        fflush(stdout);
+    }
+}
+
+/* The store half of the acceptance evidence: one line per run, printed when the check ran or was
+ * asked for. `0 mismatch(es)` over N stored bytes is what "accepted on its stores" means. */
+void tls_native_mem_summary(void) {
+    if (!s_native_mem_calls && !getenv("TLS_NATIVE_CHECK")) return;
+    printf("[NativeMem] %u call(s) stored, %u store(s) journaled (original + native), %u byte(s) "
+           "compared, %u differing byte(s), %u call(s) whose original wrote non-RAM memory\n",
+           s_native_mem_calls, s_native_mem_stores, s_native_mem_bytes, s_native_mem_bad,
+           s_native_nonram);
+    fflush(stdout);
+}
+
+/* 5c.46 AP-CK: A TEST OF THE JOURNAL ITSELF, because an IDEMPOTENT function cannot prove that the
+ * undo works - a 48-byte copy ends up with the same bytes whether the oracle's stores were rolled
+ * back or not. This does what a copy cannot: writes the SAME word twice with different values,
+ * writes a second word, then rolls back. It checks (a) every store was journaled with its pre-write
+ * bytes, (b) the restore walks the log in reverse order so the repeated address unwinds to its
+ * ORIGINAL value rather than to the first overwrite, and (c) guest memory is exactly as it was.
+ *
+ * Off unless TLS_NATIVE_SELFTEST=1, and it restores the 8 bytes it touches (that is what it is
+ * testing). A FAIL is fatal: without a working journal the store comparison is vacuous, so no run
+ * after it may be read as an acceptance. */
+static u32 tls_selftest_be32(const u8* b) {
+    return ((u32)b[0] << 24) | ((u32)b[1] << 16) | ((u32)b[2] << 8) | (u32)b[3];
+}
+
+static void tls_native_journal_selftest(CPUState* ctx) {
+    if (!getenv("TLS_NATIVE_SELFTEST")) return;
+    const u32 ea = 0x80000400u;            /* low MEM1; saved by the journal, restored by it */
+    const u32 v0 = mem_read32(ctx, ea);
+    const u32 v1 = mem_read32(ctx, ea + 4u);
+    const u32 w0 = 0xA5A5A5A5u;
+    const u32 w2 = 0x5A5A5A5Au;
+
+    if (g_mem_write_journal == NULL) ppc_set_mem_write_journal(tls_journal_write, NULL);
+    s_j_cpu = ctx;
+    s_j_active = s_j_orig;
+    s_j_n = 0;
+    s_j_other = 0;
+    s_j_overflow = 0;
+    s_j_phase = 0;
+    s_j_armed = 1;
+    mem_write32(ctx, ea, w0);              /* store 0: word A = w0          */
+    mem_write32(ctx, ea + 4u, ~v1);        /* store 1: word B = ~v1         */
+    mem_write32(ctx, ea, w2);              /* store 2: word A again = w2    */
+    s_j_armed = 0;
+    for (u32 i = 0; i < s_j_n; i++) tls_journal_capture_after(ctx, &s_j_orig[i]);
+
+    const int n = (int)s_j_n;
+    const u32 b0 = n > 0 ? tls_selftest_be32(s_j_orig[0].before) : 0;
+    const u32 b1 = n > 1 ? tls_selftest_be32(s_j_orig[1].before) : 0;
+    const u32 b2 = n > 2 ? tls_selftest_be32(s_j_orig[2].before) : 0;
+    const u32 a2 = n > 2 ? tls_selftest_be32(s_j_orig[2].after) : 0;
+
+    for (u32 i = s_j_n; i-- > 0;) tls_journal_restore(ctx, &s_j_orig[i]);
+    const u32 r0 = mem_read32(ctx, ea);
+    const u32 r1 = mem_read32(ctx, ea + 4u);
+
+    const int ok = n == 3 &&
+                   b0 == v0 &&            /* first store saw the entry value      */
+                   b1 == v1 &&
+                   b2 == w0 &&            /* duplicate store saw the FIRST write  */
+                   a2 == w2 &&            /* and its final value was the second   */
+                   r0 == v0 && r1 == v1;  /* reverse-order undo restored memory   */
+    printf("[NativeSelftest] %s: %d store(s) journaled; pre-write bytes %08X/%08X/%08X "
+           "(entry, entry, after-first-write); last final %08X; restored %08X/%08X vs %08X/%08X\n",
+           ok ? "PASS" : "FAIL", n, b0, b1, b2, a2, r0, r1, v0, v1);
+    fflush(stdout);
+    if (!ok) {
+        printf("[NativeSelftest] the write journal cannot undo a repeated store: the acceptance "
+               "protocol's store comparison is NOT sound on this build - refusing to continue\n");
+        fflush(stdout);
+        exit(4);
+    }
+}
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -403,6 +852,10 @@ static void init_wii_low_memory(CPUState* cpu) {
     // Pre-initialize NAND and FS library readiness flags
     mem_write32(cpu, 0x80880120, 2); // s_libState = 2 (NAND_LIB_INITIALIZED)
     mem_write32(cpu, 0x8087E8C0, 1); // __fsFd = 1 (ISFS initialized)
+
+    /* 5c.46 AP-CK: prove the write journal can undo a REPEATED store before anything is accepted
+     * with it (TLS_NATIVE_SELFTEST=1; inert and silent otherwise). */
+    tls_native_journal_selftest(cpu);
 }
 
 static inline bool tls_is_system_idle(CPUState* ctx) {
@@ -2130,6 +2583,8 @@ int main(int argc, char** argv) {
                g_native_charged_chained_calls);
         fflush(stdout);
     }
+    /* 5c.46 AP-CK: the store half of the acceptance evidence. */
+    tls_native_mem_summary();
 
     if (enable_audio) {
         audio_player_shutdown();

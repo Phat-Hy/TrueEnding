@@ -25,12 +25,18 @@ the block/cycle METER for phase-neutral charging:
     TLS_NATIVE_TRACE=N    print the first N calls with lr + args + the oracle's block count
 
 A migration is ACCEPTED when the gate passes with `TLS_NATIVE_CHARGE=1` under `TLS_NATIVE_CHECK=1`
-with zero mismatches; performance is measured with charging OFF (that is the real frame-rate number,
-and its picture is expected to move until the budget stops binding).
+with zero mismatches AND zero [NativeMem] mismatches; performance is measured with charging OFF
+(that is the real frame-rate number, and its picture is expected to move until the budget stops
+binding).
 
-CHARGING RUNS THE ORIGINAL, so - like the check - it is only sound for functions with no side
-effects: `CPUState s = *ctx` shares the guest RAM, so a function that stores to guest memory would
-store twice.
+STORES (5c.46 AP-CK). The oracle re-runs the ORIGINAL against the SAME guest RAM, so re-running a
+function that writes memory would write twice. The generated case therefore calls
+`tls_native_probe()` before the native body and `tls_native_verify()` after it (host_runner.c):
+probe arms the guest-write journal, runs the original at entry state, captures the bytes it left,
+ROLLS THEM BACK in reverse order, charges its blocks/cycles, and arms the journal for the native
+body; verify compares the native body's stores against the original's byte for byte over the union
+of both sides' writes, so a migration is accepted on its STORES as well as on its result. Stores
+that cannot be undone (MMIO / the GX FIFO, reported as NON-RAM-STORE) make the run unacceptable.
 
 Usage: python tools/port_native.py [--check]
 """
@@ -84,159 +90,54 @@ def render(rows):
     decls.append(' * generated.h, which this translation unit does not include. */')
     decls.append('extern int tls_oracle_call_original(CPUState* ctx, u32 address);')
     decls.append('')
-    decls.append('/* 5c.46 AP-CJ: the migration acceptance protocol\'s meter. Host-side because the')
-    decls.append(' * frame budget and the block loop live there (host_runner.c). */')
+    decls.append('/* 5c.46 AP-CK: the store-sound acceptance protocol. probe() runs the ORIGINAL in')
+    decls.append(' * a scratch CPUState at ENTRY state with the guest-write journal armed, captures its')
+    decls.append(' * stores, rolls them back, charges its blocks/cycles (TLS_NATIVE_CHARGE) and arms')
+    decls.append(' * the journal for the native body; verify() compares the native body\'s r3 (or')
+    decls.append(' * fpr1) AND its stores against the original\'s. Both are no-ops unless')
+    decls.append(' * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */')
+    decls.append('extern int  tls_native_probe(CPUState* ctx, u32 pc);')
+    decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
     decls.append('extern void tls_native_charge(u32 blocks);')
     decls.append('extern u32 g_native_charged_chained_calls;')
     decls.append('/* The downcount an oracle run starts from, and the threshold the recompiled chunks use')
     decls.append(' * to decide whether a block may continue past a return. See host_runner.c:')
-    decls.append(' * tls_oracle_downcount() - an old, fresh decrementer let the oracle chain into the')
+    decls.append(' * tls_oracle_downcount() - a fresh decrementer let the oracle chain into the')
     decls.append(' * caller and report ITS r3, which is what made three calls disagree with the native. */')
     decls.append('extern s64 tls_oracle_chain_threshold(void);')
     decls.append('extern s64 tls_oracle_downcount(void);')
     decls.append('')
-    # 5c.46 AP-CI/AP-CJ: the differential oracle AND the charging meter in one pass. TLS_NATIVE_CHECK
-    # re-runs the ORIGINAL PowerPC function in a scratch CPUState (dolrecomp_call_original bypasses
-    # the replacement) and compares r3, so a migrated function is accepted on behaviour rather than
-    # on "the gate still looks right". TLS_NATIVE_CHARGE publishes the original's block count and its
-    # decrementer usage so the frame's budget cuts at the same guest point.
-    # Only sound for functions with no side effects: `s = *ctx` shares the guest RAM, so a function
-    # that stores to guest memory would store twice.
-    for r in rows:
-        args = r['args']
-        decls.append('static inline void tls_native_observe_%08X(CPUState* ctx, u32 native_r3) {'
-                     % r['pc'])
-        decls.append('    /* mode bit 0 = TLS_NATIVE_CHECK, bit 1 = TLS_NATIVE_CHARGE. -1 = unread. */')
-        decls.append('    static int mode = -1;')
-        decls.append('    static int trace_left = 0;')
-        decls.append('    static int reports = 0, aborts = 0;')
-        decls.append('    if (mode < 0) {')
-        decls.append('        mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | '
-                     '(getenv("TLS_NATIVE_CHARGE") ? 2 : 0);')
-        decls.append('        {   /* TLS_NATIVE_TRACE=<n>: the first n calls, with their caller. */')
-        decls.append('            const char* tr = getenv("TLS_NATIVE_TRACE");')
-        decls.append('            trace_left = tr ? atoi(tr) : 0;')
-        decls.append('        }')
-        decls.append('    }')
-        decls.append('    if (!mode && trace_left <= 0) return;')
-        decls.append('    CPUState s = *ctx;')
-        decls.append('    u32 guard = 0;')
-        decls.append('    /* The oracle must not share the chassis\'s cycle budget: with a fresh downcount')
-        decls.append('     * the recompiled chunk CONTINUES at a return target inside itself, so the run')
-        decls.append('     * does not stop at this function\'s blr - it chains into the caller and reports')
-        decls.append('     * that code\'s r3. Forcing an exhausted downcount makes every block return at')
-        decls.append('     * its own end, so the block sequence is the function\'s own. */')
-        decls.append('    const int chained_regime = ctx->downcount > tls_oracle_chain_threshold();')
-        decls.append('    s.downcount = tls_oracle_downcount();')
-        decls.append('    const s64 dc_start = s.downcount;')
-        decls.append('    if (!tls_oracle_call_original(&s, 0x%08Xu)) {' % r['pc'])
-        decls.append('        /* Never charge a run we could not perform: an uncharted charge would')
-        decls.append('         * corrupt the very budget this protocol exists to keep honest. */')
-        decls.append('        if (aborts < 4) {')
-        decls.append('            aborts++;')
-        decls.append('            printf("[NativeCheck] %08X ORACLE-MISSING (no original function at '
-                     'this address) - not charged, not compared\\n");' % r['pc'])
-        decls.append('            fflush(stdout);')
-        decls.append('        }')
-        decls.append('        return;')
-        decls.append('    }')
-        decls.append('    const u32 pc_after_first = s.pc;   /* TLS_NATIVE_DIAG only */')
-        decls.append('    while (s.pc != ctx->lr && ++guard < 200000u && !s.exception)')
-        decls.append('        if (!tls_oracle_call_original(&s, s.pc)) break;')
-        decls.append('    if (s.exception || guard >= 200000u) {')
-        decls.append('        if (aborts < 4) {')
-        decls.append('            aborts++;')
-        decls.append(('            printf("[NativeCheck] {pc} ORACLE-ABORT exception=%08X pc=%08X '
-                      'guard=%u - not charged, not counted as a mismatch\\n", s.exception, s.pc, '
-                      'guard);').format(pc='%08X' % r['pc']))
-        decls.append('            fflush(stdout);')
-        decls.append('        }')
-        decls.append('        return;')
-        decls.append('    }')
-        decls.append('    if (mode & 2) {')
-        decls.append('        /* Charging, exactly, in the regime a chassis dispatch from a call site')
-        decls.append('         * happens in: the original consumed `guard` further dispatches (this one')
-        decls.append('         * is already counted by the block loop) and')
-        decls.append('         * (dc_start - s.downcount) cycles of decrementer. Charging the cycles')
-        decls.append('         * matters because a back edge suspends only while the decrementer is')
-        decls.append('         * exhausted, so it decides how many dispatches a frame\'s loops cost. */')
-        decls.append('        tls_native_charge(guard);')
-        decls.append('        ctx->downcount -= (dc_start - s.downcount);')
-        decls.append('        if (chained_regime) g_native_charged_chained_calls++;')
-        decls.append('    }')
-        decls.append('    if (trace_left > 0) {')
-        decls.append('        trace_left--;')
-        decls.append(('            printf("[NativeTrace] {pc} frame=%d lr=%08X g3=%08X g4=%08X '
-                      'g5=%08X g6=%08X blocks=%u dcyc=%lld oracle_r3=%08X native_r3=%08X\\n", '
-                      'g_runner_current_frame, ctx->lr, ctx->gpr[3], ctx->gpr[4], ctx->gpr[5], '
-                      'ctx->gpr[6], 1u + guard, (long long)(dc_start - s.downcount), '
-                      '(u32)s.gpr[3], native_r3);')
-                     .format(pc='%08X' % r['pc']))
-        decls.append('        fflush(stdout);')
-        decls.append('    }')
-        decls.append('    if ((mode & 1) && (u32)s.gpr[3] != native_r3 && reports < 8) {')
-        decls.append('        reports++;')
-        decls.append(('        printf("[NativeCheck] {pc} MISMATCH native=%08X oracle=%08X '
-                      'g3=%08X g4=%08X g5=%08X g6=%08X lr=%08X\\n", native_r3, (u32)s.gpr[3], '
-                      'ctx->gpr[3], ctx->gpr[4], ctx->gpr[5], ctx->gpr[6], ctx->lr);')
-                     .format(pc='%08X' % r['pc']))
-        decls.append('        /* TLS_NATIVE_DIAG=1: WHY the two disagreed. The oracle re-runs the')
-        decls.append('         * ORIGINAL in a COPY of the CPU, so a disagreement means the copy did')
-        decls.append('         * not execute the same block sequence as the dispatch did. The fields')
-        decls.append('         * below are the ones that decide that: which pc the first block left')
-        decls.append('         * (it chains into the caller when the decrementer is fresh), whether')
-        decls.append('         * this dispatch was in that slice-fresh regime, and whether a second,')
-        decls.append('         * independent run with the clamped decrementer agrees. */')
-        decls.append('        if (getenv("TLS_NATIVE_DIAG")) {')
-        decls.append(('            printf("[NativeDiag] {pc} guard=%u pc_entry=%08X '
-                      'pc_after_first=%08X pc_end=%08X dc_entry=%lld dc_end=%lld chained=%d '
-                      'exc=%08X\\n", '
-                      'guard, 0x{pc}u, pc_after_first, s.pc, (long long)dc_start, '
-                      '(long long)s.downcount, chained_regime, s.exception);').format(pc='%08X' % r['pc']))
-        decls.append('            {   /* an independent second run, same clamped protocol */')
-        decls.append('                CPUState s2 = *ctx;')
-        decls.append('                u32 g2 = 0;')
-        decls.append('                s2.downcount = tls_oracle_downcount();')
-        decls.append('                if (tls_oracle_call_original(&s2, 0x%08Xu)) {' % r['pc'])
-        decls.append('                    while (s2.pc != ctx->lr && ++g2 < 200000u && !s2.exception)')
-        decls.append('                        if (!tls_oracle_call_original(&s2, s2.pc)) break;')
-        decls.append('                }')
-        decls.append(('                printf("[NativeDiag] {pc} rerun r3=%08X guard=%u pc=%08X '
-                      'exc=%08X\\n", (u32)s2.gpr[3], g2, s2.pc, s2.exception);')
-                     .format(pc='%08X' % r['pc']))
-        decls.append('            }')
-        decls.append('            fflush(stdout);')
-        decls.append('        }')
-        decls.append('        fflush(stdout);')
-        decls.append('    }')
-        decls.append('}')
-        decls.append('')
     decls += ['#endif /* TLS_NATIVE_DECLS_H */', '']
 
     cases = ['/* Generated by tools/port_native.py - do not edit.',
              ' * One case per port/native/manifest.tsv row: run the native C instead of the',
-             ' * recompiled PowerPC blocks. argc is fixed by the manifest signature. */']
+             ' * recompiled PowerPC blocks. argc is fixed by the manifest signature.',
+             ' *',
+             ' * 5c.46 AP-CK: probe() runs BEFORE the native body and verify() AFTER it, in that',
+             ' * order on purpose. The oracle re-runs the ORIGINAL against the shared guest RAM, so',
+             ' * it has to see the call\'s ENTRY memory; probe() journals the original\'s stores and',
+             ' * rolls them back, and verify() compares the native body\'s stores against them. The',
+             ' * AP-CJ shape (body first, oracle second) was harmless only because the pilot never',
+             ' * wrote memory. */']
     for r in rows:
         call = ['ctx']
         for i, a in enumerate(r['args']):
             call.append('ctx->fpr[%d]' % (1 + i) if a in FLOAT_TYPES else 'ctx->gpr[%d]' % (3 + i))
-        if r['ret'] == 'void':
-            body = '            %s(%s);' % (r['fn'], ', '.join(call))
-            store = ''
-        elif r['ret'] in FLOAT_TYPES:
-            body = '            const double r = (double)%s(%s);' % (r['fn'], ', '.join(call))
-            store = '            ctx->fpr[1] = r;'
-        else:
-            body = '            const u32 r = (u32)%s(%s);' % (r['fn'], ', '.join(call))
-            store = '            ctx->gpr[3] = r;'
         cases.append('        case 0x%08X: {   /* %s -> native C */' % (r['pc'], r['fn']))
-        cases.append(body)
-        # The oracle MUST run before gpr[3] is written: it re-runs the original function with the
-        # same arguments, and gpr[3] is argument 1 (fpr[1] likewise for float rows). It also meters
-        # the phase (TLS_NATIVE_CHARGE) - see the function's own comment in tls_native_decls.h.
-        cases.append('            tls_native_observe_%08X(ctx, r);' % r['pc'])
-        if store:
-            cases.append(store)
+        cases.append('            tls_native_probe(ctx, 0x%08Xu);' % r['pc'])
+        if r['ret'] == 'void':
+            # A void body that returns its result in r3 without declaring it: the manifest's
+            # column is the contract, so void rows are compared on memory only (r3 is whatever
+            # the body left there, which the ABI says is not part of the result).
+            cases.append('            %s(%s);' % (r['fn'], ', '.join(call)))
+            cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 2);' % r['pc'])
+        elif r['ret'] in FLOAT_TYPES:
+            cases.append('            ctx->fpr[1] = (double)%s(%s);' % (r['fn'], ', '.join(call)))
+            cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 1);' % r['pc'])
+        else:
+            cases.append('            const u32 r = (u32)%s(%s);' % (r['fn'], ', '.join(call)))
+            cases.append('            ctx->gpr[3] = r;')
+            cases.append('            tls_native_verify(ctx, 0x%08Xu, r, 0);' % r['pc'])
         cases.append('            ctx->pc = ctx->lr;')
         cases.append('            return 1;')
         cases.append('        }')

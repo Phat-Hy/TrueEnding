@@ -1,0 +1,194 @@
+Subject: [PATCH 0003] guest write journal: region tags (MEM1/MEM2/OTHER) and the oracle rollback
+
+5c.46 AP-CK. The native-replacement oracle re-runs the ORIGINAL function in a scratch
+CPUState that SHARES the guest RAM, so a migrated function that STORES executed its
+stores twice. g_mem_write_journal existed but was (a) MEM1-only, (b) called after a
+host-pointer range test inside the inline fast paths, and (c) had no user.
+
+This patch makes the journal fit to undo (and compare) a run:
+  * the callback gains the guest effective address and a REGION tag so MEM2 stores are
+    journaled too, and a store that goes to an external hook (the GX FIFO, a hardware
+    register) is reported as TLS_JOURNAL_OTHER instead of being silently invisible -
+    the oracle must REFUSE such a function, because nothing can undo that store;
+  * the inline fast paths call one out-of-line resolver (tls_journal_store) only while a
+    journal is registered, so the shipped path pays the same one load and not-taken
+    branch as before;
+  * the out-of-line slow paths and mem_write64 journal through the same resolver.
+
+Nothing else changes: the store note, the dirty bitmap and the external hooks are
+untouched. The undo/comparison itself lives in the host (recomp/host_runner.c:
+tls_native_probe / tls_native_verify).
+
+diff --git a/src/cpu/cpu.h b/src/cpu/cpu.h
+index c0b643c5..50626ebf 100644
+--- a/src/cpu/cpu.h
++++ b/src/cpu/cpu.h
+@@ -124,11 +124,34 @@ struct CPUState {
+     PPCCacheControl cache_control;
+ };
+ 
+-typedef void (*PPCMemWriteJournal)(u32 offset, u32 size, void* user);
++/* ---------------------------------------------------------------------------------------------
++ * GUEST WRITE JOURNAL (extended 5c.46 AP-CK for the port's store-sound acceptance oracle).
++ *
++ * Called BEFORE a store lands, for every store the accessors make and for every store the
++ * fallbacks hand to an external hook (the GX FIFO, hardware registers): that last case is why
++ * `region` exists. The native-replacement oracle re-runs the ORIGINAL function in a scratch
++ * CPUState that SHARES the guest RAM, so a store would otherwise happen twice - the journal is
++ * what lets the host undo exactly those stores (and compare them, byte for byte, against the
++ * native body's).
++ *
++ *   region  TLS_JOURNAL_MEM1    offset is a byte offset inside cpu->ram   (MEM1)
++ *           TLS_JOURNAL_MEM2    offset is a byte offset inside cpu->mem2  (MEM2)
++ *           TLS_JOURNAL_OTHER   the store goes to an external hook (MMIO): `ea` is the guest
++ *                               address and nothing can undo it. The oracle must REFUSE such a
++ *                               function - re-running it duplicates a side effect.
++ *
++ * `ea` is always the guest effective address. The callback runs on the guest's hot path while
++ * armed, so it must only append to a buffer: no printing, no allocation.
++ * -------------------------------------------------------------------------------------------- */
++typedef void (*PPCMemWriteJournal)(u32 offset, u32 size, u32 ea, u32 region, void* user);
++#define TLS_JOURNAL_MEM1  0u
++#define TLS_JOURNAL_MEM2  1u
++#define TLS_JOURNAL_OTHER 2u
+ extern PPCMemWriteJournal g_mem_write_journal;
+ extern void* g_mem_write_journal_user;
+ extern u8 g_locked_cache[0x10000];
+ void ppc_set_mem_write_journal(PPCMemWriteJournal fn, void* user);
++void tls_journal_store(CPUState* cpu, u8* host, u32 ea, u32 size);
+ 
+ bool cpu_init(CPUState* cpu);
+ bool cpu_alloc_mem2(CPUState* cpu, u32 size); //mem 2 only exists after first aloc
+@@ -239,8 +262,7 @@ static inline void mem_write32(CPUState* cpu, u32 addr, u32 value) {
+     u8* p = ppc_mem_host(cpu, addr, 4);
+     if (!p) { mem_write32_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 4, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 4);
+     write_be32(p, value);
+ }
+ 
+@@ -256,8 +278,7 @@ static inline void mem_write16(CPUState* cpu, u32 addr, u16 value) {
+     u8* p = ppc_mem_host(cpu, addr, 2);
+     if (!p) { mem_write16_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 2, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 2);
+     write_be16(p, value);
+ }
+ 
+@@ -273,8 +294,7 @@ static inline void mem_write8(CPUState* cpu, u32 addr, u8 value) {
+     u8* p = ppc_mem_host(cpu, addr, 1);
+     if (!p) { mem_write8_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 1, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 1);
+     *p = value;
+ }
+ 
+diff --git a/src/cpu/cpu.c b/src/cpu/cpu.c
+index 452c63ec..40c04e43 100644
+--- a/src/cpu/cpu.c
++++ b/src/cpu/cpu.c
+@@ -209,6 +209,7 @@ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 8) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 8);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 8);
+             return;
+@@ -217,11 +218,34 @@ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 8, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 8);
+     write_be64(host, value);
+ }
+ 
++/* Resolve a store to its journal region and hand it to the host callback (5c.46 AP-CK).
++ *
++ * Out of line on purpose: it only ever runs while a journal is armed (the port's acceptance
++ * oracle and the store watch), so the shipped path pays one load and one not-taken branch - the
++ * same test the old MEM1-only inline guard made - and the shipped path's cost does not grow.
++ * `host` may be NULL, which means the store is going to an external hook (MMIO: the GX FIFO,
++ * hardware registers) and cannot be undone; that is TLS_JOURNAL_OTHER, which the oracle treats
++ * as a refusal rather than a rollback. */
++void tls_journal_store(CPUState* cpu, u8* host, u32 ea, u32 size) {
++    u32 region = TLS_JOURNAL_OTHER;
++    u32 offset = 0;
++    if (host != NULL) {
++        if (host >= cpu->ram && host < cpu->ram + cpu->ram_size) {
++            region = TLS_JOURNAL_MEM1;
++            offset = (u32)(host - cpu->ram);
++        } else if (cpu->mem2 != NULL && cpu->mem2_size != 0 &&
++                   host >= cpu->mem2 && host < cpu->mem2 + cpu->mem2_size) {
++            region = TLS_JOURNAL_MEM2;
++            offset = (u32)(host - cpu->mem2);
++        }
++    }
++    g_mem_write_journal(offset, size, ea, region, g_mem_write_journal_user);
++}
++
+ /* The 8/16/32-bit accessors are now inline fast paths in cpu.h; these are the out-of-line
+  * fallbacks they call for anything the two-subtraction test cannot resolve (unmapped
+  * addresses, external hooks, a size crossing the end of a region, MEM2 before allocation).
+@@ -243,6 +267,7 @@ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 4) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 4);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 4);
+             return;
+@@ -251,8 +276,7 @@ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 4, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 4);
+     write_be32(host, value);
+ }
+ 
+@@ -272,6 +296,7 @@ void mem_write16_slow(CPUState* cpu, u32 addr, u16 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 2) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 2);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 2);
+             return;
+@@ -280,8 +305,7 @@ void mem_write16_slow(CPUState* cpu, u32 addr, u16 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 2, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 2);
+     write_be16(host, value);
+ }
+ 
+@@ -464,6 +488,7 @@ void mem_write8_slow(CPUState* cpu, u32 addr, u8 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 1);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 1);
+             return;
+@@ -472,8 +497,7 @@ void mem_write8_slow(CPUState* cpu, u32 addr, u8 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 1, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 1);
+     *host = value;
+ }
+ 
