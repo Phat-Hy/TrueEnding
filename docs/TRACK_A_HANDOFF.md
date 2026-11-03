@@ -781,3 +781,43 @@ of the same class as `layout_drawPane`, and it should be budgeted as one - start
 for 30+ objdiff iterations, not at the end of a session. Its loop structure and helper list are already
 mapped in §8.2 (path 4, `0x800D73A0-0x800D7518`, one copy per bake step) if that helps.
 
+
+### 9.15 Batches 1-2 in game_texture.c (six conversions, 420 B)
+
+Continuing the ready set from §9.12 after layout_drawPane turned out to be blocked:
+
+| function | bytes | what it does |
+|---|---|---|
+| `fn_800B6684` | 32 | `__construct_new_array(lbl_807C74A0, mission_updateStub, 0, 0xc, 0x10)` - element ctor is `mission_updateStub` |
+| `fn_800B66E0` | 60 | EFB capture into `lbl_8087EFB4` then `fn_800B33A8(p)` |
+| `fn_800B671C` | 64 | dtor guard: `if (p && count > 0) dtor_80084684(p); return p;` |
+| `fn_800B687C` | 64 | same dtor guard (a second copy of the same helper shape) |
+| `fn_800B6994` | 108 | viewport/scissor from the texobj at `p+0x5c`: `seq_setViewportAndScissor(gx, 0, 0, w, h)` |
+| `fn_800B6B90` | 92 | destructor: frees the `atn_LH_Texture` at `p+0x5c`, then conditionally dtor's the object |
+
+All six are 100.0 % and unit `main/game_texture` is all-100. Three things they cost, all reusable:
+
+* **`dtor_80084684` takes ONE argument, not two.** The target calls it after `atn_LH_Texture_destructAndFree`
+  without setting `r4`; a two-argument prototype forces an `mr r4, r31` and makes `fn_800B6B90`
+  96 B instead of 92 B. The `count > 0` test in the source is a guard on the caller's own parameter,
+  not an argument.
+* **Do not cache call-argument address expressions in a local.** `fn_800B6994` first came out 4 B
+  long because `(u8 *)p + 0x5c` was CSE'd into a register and each call became `mr r3, r31`; the
+  target has two independent `addi r3, r29, 0x5c`. Same lesson as §9.6's texobj address, and the same
+  fix: form it from a byte-pointer local and let each call re-materialise it.
+* **`fn_800B6678`-class register swaps are the wall.** Four functions were attempted and reverted at
+  96.9-99.6 % with **identical instruction counts and sizes**, differing only in which of two temporaries
+  got `r5` versus `r6`/`r7`: the two vtable constructors `fn_800B66A4` (60 B, 97.7 %),
+  `fn_800B675C` (48 B, 97.5 %), `fn_800B6BEC` (132 B) and the virtual-dispatch loop `fn_800B678C`
+  (108 B, 99.6 %, where the target chains both vtable loads through `r12` and C codegen insists on an
+  intermediate register). Declaration order, `u32 *` vs `u8 *` bases, hoisted locals, store order and
+  `void /*` casts were all tried; none moved the allocation. Budget these as "known-shape, stuck on
+  allocation" rather than as fresh work.
+
+**Tooling hazard worth knowing.** The splice helper writes the file *before* compiling, so a failed
+variant leaves the file modified - and an over-wide `Start..Next` range silently deletes whatever sits
+between the two anchors. That is how `fn_800B6878` (an empty function whose only reference is a vtable
+slot in `.data`) disappeared: the compile still succeeded, and the loss only surfaced as
+`undefined: 'fn_800B6878'` at **link** time. Two guardrails now exist in this clone's helper: a
+`MaxLines` span check, and the habit of running `git diff --stat` plus a full
+`ninja` (not just the unit) after every splice batch.
