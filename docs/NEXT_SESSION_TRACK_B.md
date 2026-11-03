@@ -18,7 +18,7 @@ runtime. The runner is the vehicle; every migrated function is verified by the g
 |---|---|
 | runner | **`…`** — the acceptance protocol with the **sentinel oracle + real decrementer** (AP-CL: exact charge), store journal/rollback/byte comparison (AP-CK), clamped-decrementer helpers kept only for diagnosis, `TLS_NATIVE_TRACE` / `TLS_NATIVE_DIAG` |
 | gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save 1 348 992 / 29 344 B, zero `[NativeCheck]`, `[NativeMem] … 0 differing byte(s)` (`logs_ap/gate_pilot33d.log.a1`) |
-| natives | **52 functions migrated and accepted** (2 protocol-era + 31 pilot + 12 + 7 Track A handovers). `[NativeCharge] 38 214 744 block(s) over 13 051 394 native call(s)`; gate PASS `logs_ap/gate_batch52.log.a1` |
+| natives | **55 functions migrated and accepted** (2 protocol-era + 31 pilot + 12 + 7 Track A handovers + **3 tail calls**). `[NativeCharge] 38 214 744 block(s) over 15 646 702 native call(s)`; gate PASS `logs_ap/gate_tail7.log.a1` |
 | pilot | 3 agents, 40 leaf functions, **~50 minutes**, median **1.5 min/function** (agent 2: 13 in 14 min). 31 DONE, 1 PARTIAL, 7 held back with named reasons — `docs/TRACK_A_PILOT.md`, AP-CL §5 |
 | batch tooling | `tools/port_pilot.py` — `--select` (file-disjoint partitions, excludes existing replacements), `--absorb` (compile with the runner's flags), `--integrate` (manifest rows + copy into `port/native/`) |
 | manifest | `port/native/manifest.tsv`: 33 rows + THE STORE RULE + the sentinel-oracle rule. Mixed int/float args are expressible (`u32,f32,u32` = r3, f1, r4) |
@@ -39,7 +39,17 @@ Expect **frame 300 CPU ~9-12 ms** on a quiet host. Take `logs_ap/HOST.lock` befo
 
 ## Next work, in order
 
-1. **Calls — the only wall that matters now.** The leaf seam is **~3 batches wide, not empty**: 78
+1. **Calls — the wall, and the first half of it is done.** The `pc` return kind and the optional
+   tail-target column landed (`5c.46 AP-CP`): a body returns the guest pc to continue at, the chassis
+   dispatches it, `lr` is untouched, and the oracle stops at the target. **Three tail calls are
+   accepted** (`0x8008CD50` `atn_Matrix_concat` -> `PSMTXConcat`, `0x800763C0`, `0x80490EA0`); five
+   more tail-only rows exist in the queue. **What is not done: a `bl` caller with a continuation.**
+   The next step is the split: cut the caller at each `bl` into pieces keyed by the guest pc the
+   chassis dispatches, each returning the next pc, entry piece charging the cycles/blocks and
+   continuation pieces charging **nothing**. The probe already takes an explicit stop pc, which is the
+   piece boundary. **A same-chunk tail call cannot be accepted yet** (`0x800A05FC`, held): the
+   original's in-chunk `b` runs the callee inside the *first* block, so the oracle cannot stop at the
+   boundary and its store comparison covers the callee's frame. The leaf seam is **~3 batches wide, not empty**: 78
    true leaves after Track A's stricter filter, **~31 remaining** after its second handover
    (`5c.46 AP-CO` §2), 10 of them paired-single; **9 tail-only**; **335 with `bl`/`bctrl`**. Leaf
    batches continue *in parallel* with the call work. Land the **continuation split**: the caller is

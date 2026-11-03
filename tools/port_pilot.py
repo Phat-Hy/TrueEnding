@@ -274,8 +274,6 @@ def integrate(exclude):
         if pc in held:
             print('  HOLD 0x%08X: listed in port/decompiled/HOLD.txt' % pc)
             continue
-        if pc in done:
-            continue                      # already migrated and accepted
         if pc in replaced:
             print('  SKIP 0x%08X: recomp/replacements.c already answers it' % pc)
             continue

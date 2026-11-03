@@ -6,3 +6,4 @@
 0x801F0544  # 1-ulp f32 result: interpolation arithmetic order, not contraction
 0x800B4390  # PARTIAL: duplicates ~150 lines of cpu.c's PSQ model (needs the exported layer)
 0x800B543C  # NON-RAM-STORE: writes 0xE00001A0 through a data-dependent pointer
+0x800A05FC  # same-chunk TAIL (target 0x800A0610 is in the same chunk): the oracle cannot stop at the boundary - its first block runs the callee and stores the callee frame, so the store comparison cannot check this body. Needs the piece split.

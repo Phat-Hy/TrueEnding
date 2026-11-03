@@ -54,6 +54,9 @@ extern u32 tls_native_fn_80476194(CPUState* cpu, u32);
 extern u32 tls_native_fn_804761B0(CPUState* cpu, u32);
 extern void tls_native_fn_80618290(CPUState* cpu, u32, u32);
 extern u32 tls_native_fn_8071C4B0(CPUState* cpu, u32, s32);
+extern u32 tls_native_fn_8008CD50(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_800763C0(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_80490EA0(CPUState* cpu, u32);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -66,6 +69,7 @@ extern int tls_oracle_call_original(CPUState* ctx, u32 address);
  * fpr1) AND its stores against the original's. Both are no-ops unless
  * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */
 extern int  tls_native_probe(CPUState* ctx, u32 pc);
+extern int  tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
 extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */
 extern u32 g_native_charged_chained_calls;

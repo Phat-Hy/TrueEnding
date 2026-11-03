@@ -113,3 +113,37 @@ know (a structure offset you inferred, a denormal/NaN caveat, an assumption).
 ## Your partition
 
 Given in your prompt, one line per function: `rank pc name file bytes asm_line`.
+
+
+## Tail calls: the `pc` row (5c.46 AP-CP)
+
+A function whose assembly ends in `b <symbol>` (a TAIL call, not `bl`) is migratable today. It needs
+no continuation at all, so it is the same one-file shape with two differences:
+
+```
+// PORT-ROW: 0x8008CD50  tls_native_fn_8008CD50  pc  u32,u32,u32  0x805F89F0
+```
+
+* the `return` column is **`pc`**: the body returns the guest pc to continue at, not a result;
+* the optional **5th column** is the tail target in hex. It makes the oracle stop exactly where the
+  original's block ended and lets the harness charge one block back when the target is in the same
+  chunk as the entry (there the original chained inside the block; the chassis dispatches the callee
+  separately, so one block has to be given back - measured, and it is the difference between a PASS
+  and a frame-3500 failure).
+
+The body sets the callee's argument registers explicitly and returns the target; `lr` must not be
+touched on the tail path, so the callee returns to your caller:
+
+```c
+u32 tls_native_fn_8008CD50(CPUState* cpu, u32 dst, u32 a, u32 b) {
+    cpu->gpr[3] = b;                 /* the callee's r3 = our r5 */
+    cpu->gpr[4] = a;                 /* unchanged */
+    cpu->gpr[5] = dst;               /* the callee's r5 = our r3 */
+    return 0x805F89F0u;              /* b PSMTXConcat */
+}
+```
+
+A function with paths that *return* (`blr`) instead of calling returns `cpu->lr` on those paths - see
+`port/decompiled/fn_800763C0.c` (a setter with a tail call on one path only). Add a comment
+`// TAIL: 0x<target>` next to the PORT-ROW line so a reviewer can see the target without reading the
+body.

@@ -65,6 +65,7 @@ u32 g_native_charged_chained_calls = 0; /* dispatches the original would have ch
 static s64 s_native_charge_total = 0; /* evidence for the run summary (signed) */
 static u32 s_native_charge_calls = 0;
 static u32 s_native_charge_credit = 0;/* calls charged -1 because the dispatch started a slice */
+static u32 s_native_tail_credit = 0;  /* same-chunk tail calls, charged -1 (AP-CP) */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
 void tls_native_charge(int blocks) {
@@ -151,6 +152,15 @@ s64 tls_oracle_downcount(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET - (1
  * The oracle runs the original with s.lr = this, so its lr ends the run at a target the chunk
  * cannot chain into (return_dispatch_<chunk> has no case for it) - see tls_native_probe. */
 #define TLS_ORACLE_LR 0x8FFFFFFCu
+
+/* 5c.46 AP-CP: the base of the recompiled chunk that contains `pc`. The chunk table maps
+ * 0x800081C0 + i*0x4000, so this is exact for every pc in it (and 0 for the 0x80004000 boot chunk).
+ * The oracle uses it to stop where the ORIGINAL dispatch would end: a return to a caller in another
+ * chunk, or a tail call to another chunk, both leave the chunk; a loop back edge does not. */
+static u32 tls_chunk_base(u32 pc) {
+    if (pc < 0x800081C0u) return 0u;
+    return 0x800081C0u + ((pc - 0x800081C0u) / 0x4000u) * 0x4000u;
+}
 
 /* Defined by the runner further down (and by tls_debug.c's own extern); the trace line needs it
  * before that definition because this block is above the platform section. */
@@ -323,7 +333,7 @@ static int tls_native_compare_memory(u32 pc) {
  *
  * Returns 1 when the probe is active (verify must then be called), 0 when the protocol is off or
  * the original could not be run. */
-int tls_native_probe(CPUState* ctx, u32 pc) {
+static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc) {
     if (s_native_mode < 0) {
         s_native_mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
         const char* tr = getenv("TLS_NATIVE_TRACE");
@@ -390,7 +400,15 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
         return 0;
     }
     s_probe.pc_after_first = s.pc;
-    while (s.pc != TLS_ORACLE_LR && ++guard < 200000u && !s.exception) {
+    /* Stop where the original dispatch ends: at the sentinel (a return whose lr we replaced) or as
+     * soon as the run leaves the function's own chunk. AP-CP: a TAIL CALL is exactly the second
+     * case - `b <callee>` sets pc to a target in another chunk, the chunk returns to us, and the
+     * chassis then dispatches the callee in the native path too. Leaving the chunk is therefore the
+     * natural boundary for a caller as well as for a leaf; the loop only continues for in-chunk back
+     * edges (loop suspensions). */
+    const u32 entry_chunk = tls_chunk_base(pc);
+    while (s.pc != TLS_ORACLE_LR && s.pc != stop_pc && tls_chunk_base(s.pc) == entry_chunk &&
+           ++guard < 200000u && !s.exception) {
         if (!tls_oracle_call_original(&s, s.pc)) break;
         /* Sample the stack pointer between blocks: the lowest value reached is the frame base, and
          * the bytes in [sp_lo, sp_entry) are the callee's own frame - dead after the return, so the
@@ -456,7 +474,16 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
          * `guard` - the suspensions inside the function - is the exact difference. (AP-CL measured
          * the alternative: a -1 credit over-credits every cross-chunk call.) */
         s_probe.chained = s.downcount > tls_oracle_chain_threshold();
-        tls_native_charge((int)guard);
+        /* 5c.46 AP-CP: a tail call whose target is in the SAME chunk never left the chunk in the
+         * original - `b <target>` was an in-chunk goto, so the callee ran inside the same block and
+         * the chassis never dispatched it. The native case returns the target pc and the chassis
+         * dispatches it as its own block, so give exactly one block back. A target in ANOTHER chunk
+         * is the opposite case: the chunk returned to the chassis in both paths, no adjustment. */
+        {
+            const int same_chunk_tail = (stop_pc != 0u) && (tls_chunk_base(stop_pc) == entry_chunk);
+            if (same_chunk_tail) s_native_tail_credit++;
+            tls_native_charge((int)guard - (same_chunk_tail ? 1 : 0));
+        }
         ctx->downcount -= (dc_start - s.downcount);
         if (s_probe.chained) g_native_charged_chained_calls++;
     }
@@ -468,6 +495,17 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
     s_j_armed = 1;
     s_probe.active = 1;
     return 1;
+}
+
+/* 5c.46 AP-CP: a migration whose oracle run stops at an explicit pc - a tail call now, and a call
+ * continuation when the `bl` split lands - instead of at the chunk boundary. */
+int tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc) {
+    return tls_probe_impl(ctx, pc, stop_pc);
+}
+
+/* The plain entry: the oracle stops at the sentinel (a return) or at the chunk boundary. */
+int tls_native_probe(CPUState* ctx, u32 pc) {
+    return tls_probe_impl(ctx, pc, 0u);
 }
 
 /* Compare the native body's result and stores against the original's, and print the evidence.
@@ -2660,13 +2698,14 @@ int main(int argc, char** argv) {
     if (s_native_charge_calls || getenv("TLS_NATIVE_CHARGE")) {
         printf("[NativeCharge] %lld block(s) over %u native call(s) (%.3f blocks/call); "
                "histogram b1=%u b2=%u b3=%u b4=%u b5=%u b6=%u b7=%u b8+=%u; "
-               "%u call(s) in the slice-fresh regime (%u of them charged -1 block, see AP-CL)\n",
+               "%u call(s) ended with a non-exhausted decrementer (%u charged -1 block); "
+               "%u same-chunk tail call(s) charged -1 block (AP-CP)\n",
                (long long)s_native_charge_total, s_native_charge_calls,
                s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
                s_native_charge_hist[0], s_native_charge_hist[1], s_native_charge_hist[2],
                s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
                s_native_charge_hist[6], s_native_charge_hist[7],
-               g_native_charged_chained_calls, s_native_charge_credit);
+               g_native_charged_chained_calls, s_native_charge_credit, s_native_tail_credit);
         fflush(stdout);
     }
     /* 5c.46 AP-CK: the store half of the acceptance evidence. */
