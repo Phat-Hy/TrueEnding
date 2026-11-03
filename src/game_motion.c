@@ -21,9 +21,9 @@ extern void __GXInitVtxDesc(void);
 extern void GXSetVtxAttrFmt(void);
 extern void __GXFlushPixelEngine(void);
 extern void GXBegin(void);
-extern void GXSetTexCopySrc(void);
-extern void GXSetTexCopyDst(void);
-extern void GXCopyTex(void);
+extern void GXSetTexCopySrc(u16 x, u16 y, u16 w, u16 h);
+extern void GXSetTexCopyDst(u16 w, u16 h, u32 fmt, u8 mipmap);
+extern void GXCopyTex(void *dest, u8 clear);
 extern void GXInitLightObj(void);
 extern void GXClampLightAngle(void);
 extern void fn_80617A10(void);
@@ -60,7 +60,7 @@ void motion_updateFogAdj(void);
 void motion_initTransform(void);
 void fn_800BFC18(void);
 void fn_800BFCB4(void);
-void gx_captureEfbToTexture(void);
+void gx_captureEfbToTexture(void *obj, u32 clear);
 void gx_captureEfbToTextureFmt(void);
 void fn_800C06B0(void);
 void fn_800C08B0(void);
@@ -1563,43 +1563,19 @@ lbl_fn_800BFCB4_000011A8:
     blr
 }
 
-asm void gx_captureEfbToTexture(void)
+void gx_captureEfbToTexture(void *obj, u32 clear)
 {
-    nofralloc
-    stwu r1, -0x20(r1)
-    mflr r0
-    stw r0, 0x24(r1)
-    stw r31, 0x1c(r1)
-    stw r30, 0x18(r1)
-    stw r29, 0x14(r1)
-    mr r29, r4
-    li r4, 0x0
-    stw r28, 0x10(r1)
-    mr r28, r3
-    li r3, 0x0
-    lwz r5, lbl_8087EEE0
-    lwz r30, 0x40(r5)
-    lwz r31, 0x3c(r5)
-    clrlwi r6, r30, 16
-    clrlwi r5, r31, 16
-    bl GXSetTexCopySrc
-    clrlwi r3, r31, 16
-    clrlwi r4, r30, 16
-    li r5, 0x6
-    li r6, 0x0
-    bl GXSetTexCopyDst
-    lwz r3, 0x774(r28)
-    clrlwi r4, r29, 24
-    bl GXCopyTex
-    bl __GXFlushPixelEngine
-    lwz r0, 0x24(r1)
-    lwz r31, 0x1c(r1)
-    lwz r30, 0x18(r1)
-    lwz r29, 0x14(r1)
-    lwz r28, 0x10(r1)
-    mtlr r0
-    addi r1, r1, 0x20
-    blr
+    u32 base = lbl_8087EEE0;
+    u32 w;
+    u32 h;
+
+    h = *(u32 *)(base + 0x40);
+    w = *(u32 *)(base + 0x3c);
+
+    GXSetTexCopySrc(0, 0, (u16)w, (u16)h);
+    GXSetTexCopyDst((u16)w, (u16)h, 6, 0);
+    GXCopyTex((void *)*(u32 *)((u8 *)obj + 0x774), (u8)clear);
+    __GXFlushPixelEngine();
 }
 
 asm void gx_captureEfbToTextureFmt(void)
