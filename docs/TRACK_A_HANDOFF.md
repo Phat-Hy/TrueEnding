@@ -492,14 +492,10 @@ other float-using functions first**. It also plausibly explains the ~25 byte-*fu
 §8.6 could not attribute - the signature to look for is the `@ha`/`@l` pair above versus a lone `sda21`
 load.
 
-Two ways forward, in order of honesty:
-
-1. **Convert the TU's earlier constant-bearing functions first** (faithful; the pool then fills by
-   itself and this function drops in unchanged).
-2. **Per-file `-sdata2 0`** (`configure.py` already keeps two flag sets, `cflags_base` and `cflags_os`,
-   so a per-file override is a small change). Verified to give 100 % here, but it is a **deviation from
-   the retail build's flags** and it will bite the first later conversion in that TU that legitimately
-   needs a real `.sdata2` constant.
+Two ways forward were proposed here and **both are now disproved - see §9.12**. The 48-byte pool
+correctly explains *which* functions are blocked, but filling it does not unblock them: the constant
+would still be a *compiler-generated local* symbol carried in our own object, which objdiff records as a
+data-section diff. Read §9.12 before spending time on this.
 
 The verified C (100 % under `-sdata2 0`; needs `fn_806163C0`/`fn_806163E0` declared as returning `u32`
 taking `void *`, `fn_80615190(void *, u32)`, `fn_8005DFC8(u32,u32,void*,u32,f32,f32,f32,f32,f32)`,
@@ -643,3 +639,56 @@ the whole body would have shifted. `fn_80616400` (`0x80616400`, `lwz r3, 0x14(r3
 `GXGetTexObjFmt`. `game_script.c` needed the same four `GX*` prototypes plus
 `u32 fn_80616400(void *)`; the `GXCopyTex` clear flag is a plain literal `0`, so no `clrlwi` appears and
 the `u8` parameter is correct there.
+
+### 9.12 Correction to 9.8: the blocker is **data ownership**, not the pool
+
+§9.8 said "convert the TU's earlier functions, the pool fills, and the blocked function then drops in".
+**That is wrong**, and the experiment that disproves it takes two minutes:
+
+* Take `gx_captureEfbToTextureFmt` (100.0 % as committed) and replace its `lbl_80881088` arguments with
+  the literal `0.0f`. Instructions: **72/72 identical, 0 diffs**. objdiff score: **99.861, not 100.0**.
+* The residual is a **data diff**: the object gains `.sdata2=4` and objdiff reports
+  `DATA DIFF: [.sdata2-0] size=4`. The reference object has **no** `.sdata2` section at all - the retail
+  `.sdata2` bytes are owned by the separate split data objects (`asm/asm/auto_11_*_sdata2.s`), not by
+  the code object.
+* The same effect was already visible in the `fn_800B6A00` `-sdata2 0` run: 100/100 instructions, 99.9 %.
+
+So the rule is architectural, not a compiler quirk:
+
+> **A function is convertible to 100.0 % only if every constant it touches already exists as a named
+> symbol.** Anything the compiler must *generate* - a float/double literal, the `(f32)(unsigned)`
+> magic, a jump table, a string, a `static const` - becomes a section in our object, and the reference
+> object has no matching section. The instructions match; the object does not.
+
+That is why every conversion in this file references `lbl_80881088`, `lbl_8087EEE0`, `lbl_80880D28`… by
+name: named externs generate no data.
+
+**Consequences.**
+
+1. §9.10's far-form test is still the right triage - it finds exactly the functions that would need a
+   generated constant - but "blocked" is *terminal under the current build*, not "blocked until the pool
+   fills". `layout_drawPane` and the ten blocked copy issuers need a **data-matching milestone** (let C
+   own `.sdata2`/`.rodata` for a section, drop the corresponding split data object, then conversions may
+   generate constants) before they can be finished. That is a project decision - it changes what
+   "matched" means for every unit at once - and should not be started casually.
+2. **The conversion work available today is the "ready" set**, i.e. functions with zero far-form float
+   loads. Per TU (from the triage):
+
+| TU | convertible now | instructions |
+|---|---|---|
+| `game_script.c` | `gx_copyEfbRectToTexObj` - done, §9.11 | 33 |
+| `game_layout.c` | `fn_800AA6C4` (134), `fn_800AA8DC` (337), `fn_800A9E54` (4), `fn_800AAE20` (3) | **478** |
+| `game_texture.c` | `fn_800B64DC` 54, `fn_800B68BC` 54, `fn_800B6BEC` 33, `fn_800B678C` 27, `fn_800B6994` 27, `fn_800B67F8` 26, plus eight stubs ≤ 33 (`fn_800B6B90`, `fn_800B687C`, `fn_800B6878`, `fn_800B6860`, `fn_800B675C`, `fn_800B671C`, `fn_800B66E0`, `fn_800B66A4`, `fn_800B6684`) | **~400** |
+| `game_texture.c` | `tex_bakeCharacterTexture` (313) - **not** blocked, the largest ready copy issuer | 313 |
+
+3. The triage's `minAddr` column has a second use: it is the **retail compilation order** of the TU
+   (float constants are emitted in source order), so it shows which functions the retail compiler saw
+   first. Both `game_layout.c` (`0x80880D28` → `0x80880D74`) and `game_texture.c`
+   (`0x80880F54` → `0x80880F74`) stop at 32 B of float constants before spilling to `.rodata`
+   (`0x80732B30`, `0x80732E98`, `0x80732ED0`, …), i.e. the 48-byte cap includes alignment padding.
+
+**Reusable method.** `build/poolscan.ps1` / `build/poolorder.ps1` in this session's clone implement it:
+index every `lfs`/`lfd` in `asm/asm/auto_0*_text.s`, classify `@sda21(` as near and `@l(` as far,
+bucket by `config/symbols.txt` extent, print per-TU tables. ~40 lines of PowerShell - worth re-writing
+rather than rediscovering.
+
