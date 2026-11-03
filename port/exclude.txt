@@ -1,0 +1,19 @@
+# Translation units the native port REPLACES rather than compiles.
+#
+# These are CRT/SDK implementations - the PowerPC `memcpy`, the MSL C library, OSError's report
+# machinery, the boot-time `__init_hardware` - whose behaviour the host C runtime and the port's
+# platform layer already provide. Their decompiled bodies are for the matching build; the native
+# build must not link them, because they implement the very interfaces it gets from the OS.
+#
+# Keep this list short and justified: an entry here is a claim that nothing in the file is game
+# code. Everything removed from the list must compile cleanly.
+memcpy.c
+memset.c
+msl_c.c
+msl_cpp.c
+OSError.c
+__init_hardware.c
+# The exception/context switch handlers these two call are asm-only (`DecrementerExceptionHandler`,
+# `OSSwitchFPUContext`); on x86-64 the OS layer provides real threads and no PPC exception model.
+OSAlarm.c
+OSContext.c

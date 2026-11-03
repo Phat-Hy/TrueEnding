@@ -32,19 +32,24 @@ gate's own input script — Boot → Strap → Title → Menu → Game → Gurga
 | samples in already-**named** functions | 794 functions, 84.7 % |
 | samples still in `fn_XXXXXXXX` | 2 870 functions, 15.2 % |
 
-Two facts change the plan:
+Two facts change the plan, and a third was found while starting Phase 1:
 
 1. **The game executes a fifth of its functions on the path that matters.** "100 % readable C"
-   over 18 055 functions is the wrong target, and it is not what a native port needs: unexecuted
-   code cannot break the port. The target is **all *game* code on a playable path**, and the first
-   playable slice is `~561 functions / 1.98 MB` at 99 % of dispatches, `~223` at 95 %.
-2. **A third of the "executed" bytes are not game code.** The top of the list is
-   `SelectThread` **49.1 %** (the guest OS idle spin — it vanishes in a native build, where threads
-   are real threads), `__fill_mem` 3.9 %, `CXUncompressLZ` 2.8 %, `memcmp` 1.5 %,
-   `__save_gpr`/`__restore_gpr` ~1.9 %, `strlen` 0.7 %, `PSMTXConcat` 0.7 %. Those are **SDK and
-   libc**, which a native port *implements* (aurora for GX, the CRT for `mem*`, a native
-   decompressor) rather than decompiles. The game-code share of the first slice is therefore on
-   the order of **2 000-2 500 functions**, not 3 664.
+   over 18 055 functions is the wrong target: unexecuted code cannot break the port. The target is
+   **all *game* code on a playable path**. The 99 % slice is **561 functions**: **449 are game code
+   still written as MWCC assembly (449 776 B)**, 29 are already C, 90 are SDK/libc (implemented
+   natively). That 449-function / 450 KB set is the first playable slice.
+2. **By dispatch share about a third of the executed set is SDK/idle; by bytes it is almost none.**
+   `SelectThread` alone is 49.1 % of dispatches (the guest OS idle spin, absent in a native build),
+   `__fill_mem` 3.9 %, `CXUncompressLZ` 2.8 %, `memcmp` 1.5 %, `__save_gpr`/`__restore_gpr` 1.9 %,
+   `strlen` 0.7 %, `PSMTXConcat` 0.7 %. SDK/libc is *implemented* by the port, not decompiled — and
+   it is only **33 KB of the 1.95 MB of executed code (1.7 %)**. The decompile target is therefore
+   **3 024 game functions / 1 921 252 B** for the whole measured path.
+3. **`src/` is a matching build, not a C tree — the finding that reorders Phase 1.** It holds
+   **2 481 real C definitions** and **15 495 `asm void NAME(...) { ... }` blocks** written in MWCC
+   inline assembly so the PowerPC binary reproduces byte-for-byte. The existing C reaches only
+   **11 608 B of the executed code (0.6 %)**; the hot path is asm. So the native build's critical
+   path is **asm → C conversion**, not the platform layer.
 
 Caveats, stated so nobody reads more into the table than it says: one input script, one path
 (later chapters, battles, menus and cutscenes will add functions); sampled every 8th block, so
@@ -63,23 +68,39 @@ real rendering code" — keyed per function, half of the dispatch cost is one id
   "% of sampled dispatches whose function has readable C", not "% of binary matched".
 
 ### Phase 1 — the native skeleton (Track B, runs in parallel with Phase 2)
-The decompiled C must compile for x86-64 against a platform layer. Deliverables:
-1. **`port/` build**: CMake/ninja target that compiles `src/` C for x86-64 with a
-   `TLS_PLATFORM` header replacing the PowerPC/SDK assumptions.
-2. **The SDK surface as native code**: GX → aurora (already built, `tools/aurora_spike` +
-   `recomp/gfx_d3d11.c` becomes the *oracle renderer*, not the product), OS threads/sync/alarms →
-   Win32, DVD/filesystem → file I/O over the extracted `pack/`+`preload/` assets, DSP/audio →
-   host audio, PAD/KPAD → host input, NAND saves → files. Much of this exists in `recomp/` as
-   *emulation*; Phase 1 re-targets it to a *native API* the decompiled C calls directly.
-3. **Endianness and ABI layer — the biggest unknown, named now.** The game is big-endian PowerPC.
-   Guest RAM structures, on-disc asset blobs, save files and any C that type-puns will be wrong on
-   little-endian x86. Decide per class: byte-swap at load boundaries (assets, saves), keep
-   on-disc formats as-is and convert on read, and require the decompiled C to access
-   multi-byte fields in a portable way (explicit `be16/be32` helpers) wherever the original code
-   assumes big-endian memory. **This requirement must reach Track A's C style guidance now**, or
-   thousands of functions will need a second pass.
-4. **A boot target**: the earliest visible milestone is the strap/title screen rendered by the
-   native build with no recompiled code for the functions already decompiled.
+
+**Built this session (first increment):**
+1. `tools/port_split.py` — separates each `src/*.c` into (a) an **asm-free translation unit** in
+   `port/generated/c_only/` and (b) the **asm inventory** (`port/generated/asm_inventory.tsv`:
+   file, name, line, bytes, executed samples, share). It also elides MWCC inline-asm *statements*
+   inside C bodies (`asm { sync }` in `OSCache.c`, `asm { nop }` in `dvd.c`) — PowerPC cache/MMU
+   control with no x86-64 meaning — and drops asm prototypes.
+2. `port/include/tls_port_types.h` — force-included type and **byte-order** layer (`be16/be32/be64`,
+   `read_be16/read_be32`, `write_be*`). It exists because the SDK header every unit includes
+   (`include/revolution/types.h`) says `#include "types.h"`, which resolves to itself under GCC's
+   search order, so no typedefs arrive — a force-include fixes it without touching one decompiled
+   line.
+3. `tools/port_build.py` — the compile probe: builds the asm-free units for x86-64 with the
+   project's own `tools/w64devkit` GCC and reports per-unit results + grouped error causes.
+   **Result: 990/990 units compile (100 %), 8 documented exclusions** (`port/exclude.txt`: the CRT
+   `memcpy`/`memset`, MSL C/C++, `OSError`, `__init_hardware`, and the two OS files whose exception
+   handlers are asm-only — all of which the port implements natively).
+4. `tools/port_queue.py` → `docs/PORT_DECOMPILE_QUEUE.md` — the 449-function queue, ordered by
+   dispatch weight, with the per-file byte table.
+
+**Remaining deliverables:**
+1. **Native targets**: a linkable library from the compiled units plus `main` and the SDK shims —
+   the step from "compiles" to "runs".
+2. **The SDK surface as native code**: GX → aurora (already built; `recomp/gfx_d3d11.c` becomes the
+   *oracle renderer*), OS threads/sync/alarms → Win32, DVD/filesystem → file I/O over the extracted
+   `pack/`+`preload/` assets, DSP/audio → host audio, PAD/KPAD → host input, NAND saves → files.
+   Much of this exists in `recomp/` as *emulation*; Phase 1 re-targets it to a *native API*.
+3. **Endianness discipline in new C — the biggest retrofit risk.** The game is big-endian PowerPC;
+   this build is little-endian x86-64. On-disc structures, save data and guest-RAM blobs must go
+   through `be16/be32/read_be32`, and conversion happens at the load boundary. **This is Track A's
+   style rule now** (its brief carries it), and the cost of ignoring it grows with every function.
+4. **A boot target**: the earliest visible milestone is the strap/title screen rendered by native
+   code with no recompiled function on that path.
 
 ### Phase 2 — decompile in dispatch order (Track A, the long pole)
 Behaviour-equal C, by `coverage.tsv` rank. Batching by subsystem where that speeds review, but the
@@ -110,12 +131,15 @@ inside the running game, one measured function at a time.
 
 ## 4. Honest effort arithmetic
 
-* **First playable native slice** (Boot → title → cave, 99 % of dispatches): **561 functions**, of
-  which roughly 400-500 are *game* code once the SDK/libc tail is removed (those are implemented
-  natively, not decompiled). At Track A's measured style of work — naming batches of 19-29
-  routines, and one hours-long session per large function *when byte-matching was required* — and
-  with byte-matching no longer required, the order of magnitude is **2-4 months of continuous
-  agent work**, with Phase 1's platform layer at 3-6 weeks running in parallel.
+* **First playable native slice** (Boot → title → cave, 99 % of dispatches): **449 game functions,
+  449 776 B of PowerPC assembly to turn into C** (plus 90 SDK/libc functions the port implements and
+   29 functions already C). At ~1 KB / ~250 instructions per function, and at the pace of
+   *behaviour-equal* C (no MWCC matching, no objdiff 0 % loop) of roughly 1-3 hours each, that is
+   **450-1,350 agent-hours, i.e. 3-5 months of continuous work**. The platform layer runs in
+   parallel and is no longer the critical path.
+* **The whole measured path** (everything the 3 520-frame run executes): **3 024 game functions /
+   1 921 252 B** — 6.8x the slice by bytes, so **most of a year**, consistent with the earlier
+   estimate but now derived from the inventory rather than assumed.
 * **The whole game** (all chapters, all menus, all battle systems): a multiple of that — the
   coverage run measures one path only. The honest statement is "2-4x the slice for the full game",
   i.e. most of a year of continuous work: not "years of community effort", and not "one more
