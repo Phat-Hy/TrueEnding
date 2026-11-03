@@ -117,7 +117,7 @@ void fn_80717340(void);
 void fn_80717490(void);
 void fn_80717590(void);
 void fn_807175E0(void);
-void fn_80717630(void);
+void fn_80717630(u32 *p);
 void fn_80717680(void);
 void fn_807176D0(void);
 void fn_80717740(void *p);
@@ -2026,31 +2026,19 @@ lbl_fn_807175E0_000018B4:
     blr
 }
 
-asm void fn_80717630(void)
+void fn_80717630(u32 *p)
 {
-    nofralloc
-    lwz r4, 0x0(r3)
-    cmpwi r4, 0x0
-    beq lbl_fn_80717630_0000190C
-    lwz r0, 0x8(r4)
-    cmplw r0, r3
-    bne lbl_fn_80717630_000018F4
-    li r0, 0x0
-    stw r0, 0x8(r4)
-lbl_fn_80717630_000018F4:
-    lwz r4, 0x0(r3)
-    lwz r0, 0xc(r4)
-    cmplw r0, r3
-    bne lbl_fn_80717630_0000190C
-    li r0, 0x0
-    stw r0, 0xc(r4)
-lbl_fn_80717630_0000190C:
-    lwz r0, 0x0(r3)
-    cmpwi r0, 0x0
-    beqlr
-    li r0, 0x0
-    stw r0, 0x0(r3)
-    blr
+    if (*(u32 **)p != 0) {
+        if ((*(u32 **)p)[2] == (u32)p) {
+            (*(u32 **)p)[2] = 0;
+        }
+        if ((*(u32 **)p)[3] == (u32)p) {
+            (*(u32 **)p)[3] = 0;
+        }
+    }
+    if (*p != 0) {
+        *p = 0;
+    }
 }
 
 asm void fn_80717680(void)

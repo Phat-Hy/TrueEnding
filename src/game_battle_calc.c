@@ -8,11 +8,11 @@ extern void mem_alloc(void);
 extern void camera_updateTargetMode(void);
 extern void colli_findDynamicSlot(void);
 extern void colli_findStaticSlot(void);
-extern void fn_80107274(void);
+extern void fn_80107274(void *a, void *b);
 extern void fn_80107380(void);
 extern void fn_801079C0(void);
 extern void fn_80107A68(void);
-extern void fn_80107B30(void);
+extern void fn_80107B30(void *a, void *b, void *c);
 extern void fn_80107BD8(void);
 extern void fn_80107CEC(void);
 extern void fn_80107D94(void);
@@ -49,7 +49,7 @@ extern u32 lbl_80881B2C;
 
 /* Function declarations */
 void fn_801684A0(void);
-void fn_80168788(void);
+void fn_80168788(void *p);
 void fn_801687D8(void);
 void fn_80168824(void);
 void fn_80168B1C(void);
@@ -273,30 +273,14 @@ lbl_fn_801684A0_000002CC:
     blr
 }
 
-asm void fn_80168788(void)
+void fn_80168788(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    lwz r0, lbl_8087F048
-    cmpwi r0, 0x0
-    beq lbl_fn_80168788_00000324
-    addi r4, r31, 0xb0
-    mr r3, r0
-    mr r5, r4
-    bl fn_80107B30
-    lwz r3, lbl_8087F048
-    mr r4, r31
-    bl fn_80107274
-lbl_fn_80168788_00000324:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *q = (u8 *)p;
+
+    if (lbl_8087F048 != 0) {
+        fn_80107B30((void *)lbl_8087F048, q + 0xb0, q + 0xb0);
+        fn_80107274((void *)lbl_8087F048, q);
+    }
 }
 
 asm void fn_801687D8(void)

@@ -20,7 +20,7 @@ extern void map_processTrigger(void);
 extern void atn_Task_constructor(void);
 extern void atn_Task_destructor(void *p, s32 flag);
 extern void atn_Task_unlink(void);
-extern void atn_Task_setActive(void);
+extern void atn_Task_setActive(void *a, s32 b);
 extern void bloom_processPasses(void);
 extern void str_parseInt(void);
 extern void str_skipWhitespace(void);
@@ -31,7 +31,7 @@ extern void fn_80120D44(void);
 extern void fn_80120E38(void);
 extern void fn_80120E48(void);
 extern void fn_80120F4C(void);
-extern void actor_setState(void);
+extern void actor_setState(void *a, s32 b);
 extern void task_getWorkerByIndex(void);
 extern void res_MsgHandle_ctor(void);
 extern void res_Resource_destructor(void);
@@ -91,7 +91,7 @@ void fn_8011FC84(void);
 void fn_8011FD04(void);
 void fn_8011FD5C(void);
 void fn_8011FD84(void);
-void fn_8011FDB4(void);
+void fn_8011FDB4(void *p);
 void fn_8011FE04(void);
 void skill_findNodeByTag(void);
 void *fn_8011FE64(void *p, s32 flag);
@@ -680,31 +680,15 @@ lbl_fn_8011FD84_0000062C:
     blr
 }
 
-asm void fn_8011FDB4(void)
+void fn_8011FDB4(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    lwz r31, 0x48(r3)
-    b lbl_fn_8011FDB4_0000066C
-lbl_fn_8011FDB4_00000650:
-    mr r3, r31
-    li r4, 0x2
-    bl actor_setState
-    mr r3, r31
-    li r4, 0x0
-    bl atn_Task_setActive
-    lwz r31, 0x1424(r31)
-lbl_fn_8011FDB4_0000066C:
-    cmpwi r31, 0x0
-    bne lbl_fn_8011FDB4_00000650
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *e = *(u8 **)((u8 *)p + 0x48);
+
+    while (e != 0) {
+        actor_setState(e, 2);
+        atn_Task_setActive(e, 0);
+        e = *(u8 **)(e + 0x1424);
+    }
 }
 
 asm void fn_8011FE04(void)

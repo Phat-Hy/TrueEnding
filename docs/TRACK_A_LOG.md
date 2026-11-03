@@ -1332,3 +1332,39 @@ atn_Anim_getLayerDuration -> f32(void*,s32).
 
 All eleven units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical
 (7,424,564 B / 17,992 fn). 11 asm blocks retired.
+
+## Session 2026-11-03 - Batch 15: ten more one-off functions (800 B) to 100.0% matching C
+
+  * game_effect.c fn_8003C074 / fn_8003B2A4 (2x80 B) - copy lbl_807C68C0+0x7c.. into
+    lbl_807C6A40+0x1c.., clear +0x3c, set the flag, return 1 (the same family as the game_state
+    writers from Batch 12; the loads must stay inline in the store expressions).
+  * game_event.c fn_800302A0 (80 B) - state gate: `if (lbl_807C68C0+8) { if (lbl_807C6A40+0x50 >= 0xc8)
+    return 7 with flag=1; return 1 with flag=1; } return -1;` (the -1 must be the fall-through, not an
+    early return).
+  * game_net_sdk_057.c fn_80717630 (80 B) - unlink: both children re-read `*(u32 **)p` after the
+    conditional store (the store can alias, so a cached local gives 76 B instead of 80).
+  * game_camp_party_select.c fn_803B8758 (80 B) - guarded mode setter with a two-armed argument split.
+  * game_camp_party_select.c fn_803B80F4 / fn_803B8270 (2x80 B) - constructor (vtable store + four
+    field clears, returns p) and its destructor (clear byte, conditional mem_getAllocSize + null).
+  * game_battle.c fn_8001A34C (80 B) - `strcmp(*(char **)q, *(char **)lbl_80775BC0) == 0` then
+    `p + 0xc` or null; the `s32 eq = ...` idiom again.
+  * game_player_skill.c fn_8011FDB4 (80 B) - walk `p->0x48` through `+0x1424`, actor_setState(2) and
+    atn_Task_setActive(0) per node.
+  * game_battle_calc.c fn_80168788 (80 B) - guarded 3-arg + 2-arg call pair on a global; the address
+    argument must come from a named local (`u8 *q = p`), not the parameter, or it is computed in r3.
+
+Attempted and reverted (three shapes added to the wall list):
+  * game_quest_sub_dialog fn_8048A350 and game_post_radial_blur fn_802CCAAC - 12-byte float vector
+    copies. Retail copies them with `psq_l`/`psq_st` (two floats) plus a scalar third; neither a
+    three-`u32` copy nor a `struct {f32 x,y,z}` assignment makes MWCC emit paired-single stores
+    (46 % / 33 %, and 68 B / 104 B instead of 80 B). The trigger for psq codegen is still unknown.
+  * btm_inq fn_80635AEC (99.5 %), btm_sec fn_80637274 (72 %), game_gauge fn_800A05AC (98 %),
+    game_net_sdk_021 fn_806CCF50 (97 %) - correct instruction sequence, base register off by one.
+
+Declaration notes: `extern void f(void);` is NOT `extern void f();` - a regex for the latter silently
+misses the former (this cost a stale-object 100.0 twice today, once here with mem_getAllocSize).
+Widened: strcmp (game_battle), fn_80107274/fn_80107B30, atn_Task_setActive/actor_setState,
+atn_Task_constructor, mem_getAllocSize.
+
+Seven units all-100. Full ninja exit 0, orig/main.dol: OK, progress identical (7,424,564 B / 17,992 fn).
+10 asm blocks retired.

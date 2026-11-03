@@ -57,14 +57,14 @@ void fn_8003A988(void);
 void fn_8003AAD8(void);
 s32 fn_8003ACA8(void);
 void fn_8003AD38(void);
-void fn_8003B2A4(void);
+s32 fn_8003B2A4(void);
 void fn_8003B2F4(void);
 void fn_8003B680(void);
 void fn_8003B7D0(void);
 s32 fn_8003B9A0(void);
 void fn_8003BA30(void);
 void fn_8003BEB0(void);
-void fn_8003C074(void);
+s32 fn_8003C074(void);
 void fn_8003C0C4(void);
 void fn_8003C454(void);
 void fn_8003C5A4(void);
@@ -1866,29 +1866,16 @@ lbl_fn_8003AD38_00001938:
     blr
 }
 
-asm void fn_8003B2A4(void)
+s32 fn_8003B2A4(void)
 {
-    nofralloc
-    lis r5, lbl_807C68C0@ha
-    lis r10, lbl_807C6A40@ha
-    addi r5, r5, lbl_807C68C0@l
-    li r0, 0x1
-    addi r9, r10, lbl_807C6A40@l
-    lwz r11, 0x7c(r5)
-    lwz r8, 0x80(r5)
-    li r4, 0x0
-    lwz r7, 0x84(r5)
-    li r3, 0x1
-    lwz r6, 0x88(r5)
-    lwz r5, 0x90(r5)
-    stw r11, 0x1c(r9)
-    stw r8, 0x20(r9)
-    stw r7, 0x24(r9)
-    stw r6, 0x28(r9)
-    stw r5, 0x30(r9)
-    stw r4, 0x3c(r9)
-    stw r0, lbl_807C6A40@l(r10)
-    blr
+    *(u32 *)(lbl_807C6A40 + 0x1c) = *(u32 *)(lbl_807C68C0 + 0x7c);
+    *(u32 *)(lbl_807C6A40 + 0x20) = *(u32 *)(lbl_807C68C0 + 0x80);
+    *(u32 *)(lbl_807C6A40 + 0x24) = *(u32 *)(lbl_807C68C0 + 0x84);
+    *(u32 *)(lbl_807C6A40 + 0x28) = *(u32 *)(lbl_807C68C0 + 0x88);
+    *(u32 *)(lbl_807C6A40 + 0x30) = *(u32 *)(lbl_807C68C0 + 0x90);
+    *(u32 *)(lbl_807C6A40 + 0x3c) = 0;
+    *(u32 *)lbl_807C6A40 = 1;
+    return 1;
 }
 
 asm void fn_8003B2F4(void)
@@ -2840,29 +2827,16 @@ lbl_fn_8003BEB0_00002704:
     blr
 }
 
-asm void fn_8003C074(void)
+s32 fn_8003C074(void)
 {
-    nofralloc
-    lis r5, lbl_807C68C0@ha
-    lis r10, lbl_807C6A40@ha
-    addi r5, r5, lbl_807C68C0@l
-    li r0, 0x1
-    addi r9, r10, lbl_807C6A40@l
-    lwz r11, 0x7c(r5)
-    lwz r8, 0x80(r5)
-    li r4, 0x0
-    lwz r7, 0x84(r5)
-    li r3, 0x1
-    lwz r6, 0x88(r5)
-    lwz r5, 0x8c(r5)
-    stw r11, 0x1c(r9)
-    stw r8, 0x20(r9)
-    stw r7, 0x24(r9)
-    stw r6, 0x28(r9)
-    stw r5, 0x2c(r9)
-    stw r4, 0x3c(r9)
-    stw r0, lbl_807C6A40@l(r10)
-    blr
+    *(u32 *)(lbl_807C6A40 + 0x1c) = *(u32 *)(lbl_807C68C0 + 0x7c);
+    *(u32 *)(lbl_807C6A40 + 0x20) = *(u32 *)(lbl_807C68C0 + 0x80);
+    *(u32 *)(lbl_807C6A40 + 0x24) = *(u32 *)(lbl_807C68C0 + 0x84);
+    *(u32 *)(lbl_807C6A40 + 0x28) = *(u32 *)(lbl_807C68C0 + 0x88);
+    *(u32 *)(lbl_807C6A40 + 0x2c) = *(u32 *)(lbl_807C68C0 + 0x8c);
+    *(u32 *)(lbl_807C6A40 + 0x3c) = 0;
+    *(u32 *)lbl_807C6A40 = 1;
+    return 1;
 }
 
 asm void fn_8003C0C4(void)

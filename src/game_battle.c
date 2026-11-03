@@ -79,7 +79,7 @@ extern void PSVECMag(void);
 extern void PSVECDotProduct(void);
 extern void PSVECCrossProduct(void);
 extern void rand(void);
-extern void strcmp(void);
+extern s32 strcmp(const char *a, const char *b);
 extern void std_sin(void);
 extern void msl_releaseRefCount(void);
 
@@ -153,7 +153,7 @@ void *dtor_8001A228(void *p, s32 count);
 void *fn_8001A268(void *obj);
 void fn_8001A270(void);
 void fn_8001A2DC(void);
-void fn_8001A34C(void);
+u8 *fn_8001A34C(u8 *p, u8 **q);
 void fn_8001A39C(void *p);
 void dtor_8001A3A4(void);
 void *fn_8001A404(void *p, s32 count);
@@ -3689,31 +3689,14 @@ lbl_fn_8001A2DC_00003208:
     blr
 }
 
-asm void fn_8001A34C(void)
+u8 *fn_8001A34C(u8 *p, u8 **q)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    lis r5, lbl_80775BC0@ha
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    lwz r3, 0x0(r4)
-    lwz r4, lbl_80775BC0@l(r5)
-    bl strcmp
-    cntlzw r0, r3
-    srwi. r0, r0, 5
-    beq lbl_fn_8001A34C_0000325C
-    addi r3, r31, 0xc
-    b lbl_fn_8001A34C_00003260
-lbl_fn_8001A34C_0000325C:
-    li r3, 0x0
-lbl_fn_8001A34C_00003260:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    s32 eq = (strcmp(*(char **)q, *(char **)lbl_80775BC0) == 0);
+
+    if (eq) {
+        return p + 0xc;
+    }
+    return 0;
 }
 
 void fn_8001A39C(void *p)

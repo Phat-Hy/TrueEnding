@@ -38,7 +38,7 @@ void fn_8003002C(void);
 void fn_800300CC(void);
 void fn_8003015C(void);
 void fn_80030220(void);
-void fn_800302A0(void);
+s32 fn_800302A0(void);
 void fn_800302F0(void);
 void fn_800303C0(void);
 void fn_80030494(void);
@@ -293,31 +293,17 @@ asm void fn_80030220(void)
     blr
 }
 
-asm void fn_800302A0(void)
+s32 fn_800302A0(void)
 {
-    nofralloc
-    lis r3, lbl_807C68C0@ha
-    addi r3, r3, lbl_807C68C0@l
-    lwz r0, 0x8(r3)
-    cmpwi r0, 0x0
-    beq lbl_fn_800302A0_000002BC
-    lis r4, lbl_807C6A40@ha
-    addi r3, r4, lbl_807C6A40@l
-    lwz r0, 0x50(r3)
-    cmpwi r0, 0xc8
-    blt lbl_fn_800302A0_000002AC
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r3, 0x7
-    blr
-lbl_fn_800302A0_000002AC:
-    li r0, 0x1
-    stw r0, lbl_807C6A40@l(r4)
-    li r3, 0x1
-    blr
-lbl_fn_800302A0_000002BC:
-    li r3, -0x1
-    blr
+    if (*(u32 *)(lbl_807C68C0 + 8) != 0) {
+        if (*(s32 *)(lbl_807C6A40 + 0x50) >= 0xc8) {
+            *(u32 *)lbl_807C6A40 = 1;
+            return 7;
+        }
+        *(u32 *)lbl_807C6A40 = 1;
+        return 1;
+    }
+    return -1;
 }
 
 asm void fn_800302F0(void)

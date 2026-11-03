@@ -16,7 +16,7 @@ extern void gmk_LoadHandle_constructor(void);
 extern void script_executeCommand(void);
 extern void mem_alloc(void);
 extern void mem_realloc(void);
-extern void mem_getAllocSize(void);
+extern void mem_getAllocSize(void *p);
 extern void fn_800A4228(void);
 extern void fn_800A48B8(void);
 extern void fn_800A49C4(void);
@@ -25,7 +25,7 @@ extern void fn_800A4D00(void);
 extern void fn_800A4E08(void);
 extern void msg_getMessageById(void);
 extern void msg_getMessageString(void);
-extern void atn_Task_constructor(void);
+extern void atn_Task_constructor(void *p);
 extern void atn_Task_destructor(void);
 extern void bloom_processPasses(void);
 extern void fn_803BDEE4(void);
@@ -107,11 +107,11 @@ void fn_803B7AD0(void);
 void fn_803B7E20(void);
 void fn_803B7FC8(void);
 void fn_803B807C(void);
-void fn_803B80F4(void);
+void *fn_803B80F4(void *p);
 void fn_803B8144(void);
 void fn_803B8160(void);
 void fn_803B8200(void);
-void fn_803B8270(void);
+void fn_803B8270(void *p);
 void fn_803B82C0(void);
 void fn_803B834C(void);
 void fn_803B83A4(void);
@@ -119,7 +119,7 @@ void fn_803B8454(void);
 void fn_803B84DC(void);
 void fn_803B854C(void);
 void fn_803B85EC(void);
-void fn_803B8758(void);
+void fn_803B8758(void *p, s32 v);
 void fn_803B87A8(void);
 void fn_803B8AC4(void);
 void fn_803B8B08(void);
@@ -578,29 +578,15 @@ lbl_fn_803B807C_0000060C:
     blr
 }
 
-asm void fn_803B80F4(void)
+void *fn_803B80F4(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    mr r31, r3
-    bl atn_Task_constructor
-    lis r3, lbl_8078B548@ha
-    li r0, 0x0
-    addi r3, r3, lbl_8078B548@l
-    stw r3, 0x0(r31)
-    mr r3, r31
-    stb r0, 0x148(r31)
-    stw r0, 0x14c(r31)
-    stw r0, 0x150(r31)
-    stb r0, 0x154(r31)
-    lwz r31, 0xc(r1)
-    lwz r0, 0x14(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    atn_Task_constructor(p);
+    *(u32 *)p = (u32)lbl_8078B548;
+    *(u8 *)((u8 *)p + 0x148) = 0;
+    *(u32 *)((u8 *)p + 0x14c) = 0;
+    *(u32 *)((u8 *)p + 0x150) = 0;
+    *(u8 *)((u8 *)p + 0x154) = 0;
+    return p;
 }
 
 asm void fn_803B8144(void)
@@ -696,30 +682,15 @@ lbl_fn_803B8200_00000788:
     blr
 }
 
-asm void fn_803B8270(void)
+void fn_803B8270(void *p)
 {
-    nofralloc
-    stwu r1, -0x10(r1)
-    mflr r0
-    stw r0, 0x14(r1)
-    stw r31, 0xc(r1)
-    li r31, 0x0
-    stw r30, 0x8(r1)
-    mr r30, r3
-    lwz r0, 0x150(r3)
-    stb r31, 0x154(r3)
-    cmpwi r0, 0x0
-    beq lbl_fn_803B8270_000007D8
-    mr r3, r0
-    bl mem_getAllocSize
-    stw r31, 0x150(r30)
-lbl_fn_803B8270_000007D8:
-    lwz r0, 0x14(r1)
-    lwz r31, 0xc(r1)
-    lwz r30, 0x8(r1)
-    mtlr r0
-    addi r1, r1, 0x10
-    blr
+    u8 *b = *(u8 **)((u8 *)p + 0x150);
+
+    *(u8 *)((u8 *)p + 0x154) = 0;
+    if (b != 0) {
+        mem_getAllocSize(b);
+        *(u32 *)((u8 *)p + 0x150) = 0;
+    }
 }
 
 asm void fn_803B82C0(void)
@@ -1073,31 +1044,22 @@ lbl_fn_803B85EC_00000C70:
     blr
 }
 
-asm void fn_803B8758(void)
+void fn_803B8758(void *p, s32 v)
 {
-    nofralloc
-    lwz r5, lbl_8087F0A8
-    lwz r0, 0x198(r5)
-    cmpwi r0, 0x0
-    bnelr
-    cmpwi r4, 0x0
-    li r0, 0x1
-    stw r0, 0xc84(r3)
-    blt lbl_fn_803B8758_00000CB4
-    stw r4, 0xc88(r3)
-    stw r4, 0xc8c(r3)
-    b lbl_fn_803B8758_00000CCC
-lbl_fn_803B8758_00000CB4:
-    li r0, 0x10
-    stw r0, 0xc8c(r3)
-    li r0, 0x0
-    stw r0, 0xc88(r3)
-    stw r0, lbl_8087DCCC
-    stw r0, lbl_8087DCC8
-lbl_fn_803B8758_00000CCC:
-    li r0, 0x0
-    stw r0, 0xd60(r3)
-    blr
+    if (*(u32 *)(lbl_8087F0A8 + 0x198) != 0) {
+        return;
+    }
+    *(u32 *)((u8 *)p + 0xc84) = 1;
+    if (v >= 0) {
+        *(u32 *)((u8 *)p + 0xc88) = v;
+        *(u32 *)((u8 *)p + 0xc8c) = v;
+    } else {
+        *(u32 *)((u8 *)p + 0xc8c) = 0x10;
+        *(u32 *)((u8 *)p + 0xc88) = 0;
+        lbl_8087DCCC = 0;
+        lbl_8087DCC8 = 0;
+    }
+    *(u32 *)((u8 *)p + 0xd60) = 0;
 }
 
 asm void fn_803B87A8(void)
