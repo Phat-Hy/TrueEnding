@@ -19,7 +19,7 @@ The runner is the vehicle; every migrated function is verified by the gate.
 ## Read in this order
 
 1. `docs/NATIVE_PORT_PLAN.md` — the plan, the arithmetic, the phases.
-2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-CU** — the batch, the continuation-frame rule, the observed
+2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-CW**, **AP-CV**, **AP-CU** — the batches, the continuation-frame rule, the observed
    in-block call and its negative test, the staged-int helper, and the counter that does not add up.
 3. **AP-CT** — the batch rule (rows per instruction), the MERGE/CROSS split, the multi-exit refusal.
    **AP-CS** — the ROTATE, the MERGE, the piece probe. **AP-CR** — the in-block call and the corrected
@@ -37,7 +37,7 @@ The runner is the vehicle; every migrated function is verified by the gate.
 | gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 567 691 068 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `31 071 314` calls, `[NativePiece] 18 279 646` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch12.log.a1`) |
 | natives | 173 rows, all accepted — 123 inherited + **50 this session** in three batches: `fn_80095300` **28 of 31 pieces** and `fn_800CE6E0` **13 of 20** (AP-CV), `atn_Model_loadNodeMatrices` **9 of 13** (AP-CW), plus AP-CU's `fn_80075F58` 9, `seq_stepPlaybackTimer` 9, `save_parseSlotStats` 9, `cmpr_encodeTexture` 1. 101 piece rows from 17 splits, 2 in-block rows, 5 mixed rows, 1 inline row |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk bl is not a piece), and the HELD note for fn_8071C420 (migrates, gate passes, cannot be CHECKED — AP-CS §5) |
-| tooling | `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; it is how this batch's four functions were picked |
+| tooling | `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; it is how this session's six functions were picked |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (0x80234C84, 0x8009A018, 0x801F0544, 0x800B4390, 0x800B543C, 0x800A05FC); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. Not touched |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
@@ -59,24 +59,25 @@ the gate for evidence.
 
 ## Next work, in order
 
-1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (75 per `--classify`, `migrated 115 / 190`), sorted by *clean pieces ÷ instructions* — and note
-   that the unit of work is now **the piece, not the function**: a piece whose branch leaves it into a path
-   containing a *different* call is the multi-exit class, but leaving that piece to the original chunk is
-   always safe (the row before it hands over a pc, and a pc with no row runs the recompiled code). The
-   triage's top of the queue: **`fn_80219F84` 114 clean pieces of 121, `gx_drawScreenQuad` 112 of 119,
-   `fn_800AE568` 60 of 65, `fn_800AAE2C` 49 of 49 (594 instructions), `fn_800AB774` 47 of 50,
-   `layout_drawPane` 46 of 51, `fn_80073A6C` 46 of 51, `fn_80095300` 28 of 31 at 3.6 instructions/row**.
-   `--plan <pc> --asm --rows`, then `--check-rows`, then one gate run per ~20-30 rows (~4-5 min; a row
-   change is ~33 s). Still priced and unwritten: `task_lookupTagIndex` (2 pieces / 80 instructions of
-   unrolled search), `sys_copyString` / `talk_parseDialogue` / `talk_parseQuotedString` (MSL string
-   tagging: `rlwinm.` bit-30 tests, `mem_read8`-heavy), `cam_initTrajectoryParams` (6 pieces, one MERGE).
-2. **THE CHARGE COUNTERS DO NOT AGREE — one hour with `TLS_NATIVE_TRACE`, before anyone quotes them per
+1. **THE CHARGE COUNTERS DO NOT AGREE — one hour with `TLS_NATIVE_TRACE`, before anyone quotes them per
    row** (AP-CU §6). `cmpr_encodeTexture` moves the charge TOTAL by **+1 038 059** blocks (≈16 per call,
    matching its in-block callee's 1 037 744 absorbed dispatches) but `[NativeCharge]`'s "native call(s)"
    by **+19** and its `b8+` bucket by **+21**. The two runs that bound it are
    `logs_ap/gate_batch10b.log.a1` (with the row) and `logs_ap/gate_batch10_nocmpr.log.a1` (without:
    **40 602 903 blocks, digit-identical to the 95-row run**, 0 differing bytes). The block total is
    corroborated by two independent deltas; the call count and the histogram are not.
+2. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (75 per `--classify`, `migrated 115 / 190`), sorted by *clean pieces ÷ instructions* — and note
+   that the unit of work is now **the piece, not the function**: a piece whose branch leaves it into a path
+   containing a *different* call is the multi-exit class, but leaving that piece to the original chunk is
+   always safe (the row before it hands over a pc, and a pc with no row runs the recompiled code). The
+   triage's top of the queue: **`fn_80219F84` 114 clean pieces of 121, `gx_drawScreenQuad` 112 of 119,
+   `fn_800AE568` 60 of 65, `fn_800AAE2C` 49 of 49 (594 instructions), `fn_800AB774` 47 of 50,
+   `layout_drawPane` 46 of 51, `fn_80073A6C` 46 of 51** (`fn_80095300` 28 of 31 and `fn_800CE6E0` 13 of 20 are
+   now taken — AP-CV — so the triage list moves down).
+   `--plan <pc> --asm --rows`, then `--check-rows`, then one gate run per ~20-30 rows (~4-5 min; a row
+   change is ~33 s). Still priced and unwritten: `task_lookupTagIndex` (2 pieces / 80 instructions of
+   unrolled search), `sys_copyString` / `talk_parseDialogue` / `talk_parseQuotedString` (MSL string
+   tagging: `rlwinm.` bit-30 tests, `mem_read8`-heavy), `cam_initTrajectoryParams` (6 pieces, one MERGE).
 3. **THE 62 BLOCKED FUNCTIONS** — an in-chunk callee that calls OUT of the chunk: the original's block
    ends MID-CALLEE, so the next piece must be keyed INSIDE another function. This is the only structural
    gap left (`tls_native_guest_call` refuses them with `INLINE-LEFT-CHUNK`), and the triage's `dirty`
@@ -126,7 +127,9 @@ the gate for evidence.
   dispatch lr). A CONTINUATION piece cannot use it — that gap is item 7.
 * The charge must be EXACT. Real `ctx->downcount`, `s.lr = TLS_ORACLE_LR`, stop at the sentinel, at the
   row's boundary pc, at a chunk exit, or (pieces) at the dispatch lr. A clean piece charges **zero**
-  blocks — measured again this batch: 27 piece rows, `[NativeCharge]` digit-identical to the 95-row run.
+  blocks — measured three times: 27 piece rows at a digit-identical `[NativeCharge]` (AP-CU §5), 9 rows at
+   **zero** blocks (AP-CW §2), and 41 rows at **+52 542** only because one carries an in-block call whose
+   callee yields twice per call (AP-CV §3).
 * The caller's linkage area `[sp_entry, sp_entry+8)` and the callee's frame `[sp_lo, sp_entry)` are
   excluded from the store comparison. Without the first, EVERY `bl` caller fails `MISMATCH-MEM` on 4 bytes
   per call. `port/native/*.c` compiles with `-ffp-contract=off`; a float ARGUMENT goes through
@@ -143,7 +146,7 @@ the gate for evidence.
   ~4-5 min, a row change ~33 s (the 459 chunks do NOT rebuild on a `recomp/*.h` change; only touching
   `tools/DolRecomp/src/cpu/*.c|h` costs the full rebuild).
 * The gate's internal call population is NOT bit-deterministic, its references are. Compare per-row counts
-  (`[NativePiece]`, `[NativeInline]`, `[NativeMem]`, the histogram), never just the total — this batch's
+  (`[NativePiece]`, `[NativeInline]`, `[NativeMem]`, the histogram), never just the total — the earliest batch's
   per-row diff against `logs_ap/gate_batch9.log.a1` is the evidence that no pre-existing row moved.
 * A row can run without taking the path you care about: read `[NativeInline]`'s per-pc lines before
   claiming a mechanism. A same-chunk CALLER never dispatches the callee's row (the original goto runs it
