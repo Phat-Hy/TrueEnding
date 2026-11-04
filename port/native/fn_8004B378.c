@@ -1,9 +1,9 @@
-/* Port of item_useConsumable (0x8004B378, game_item.c) - 22 of its pieces, EMITTED by tools/port_emit_pieces.py from
+/* Port of item_useConsumable (0x8004B378, game_item.c) - 23 of its pieces, EMITTED by tools/port_emit_pieces.py from
  * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the
  * translator's fixed table, which for the arithmetic/paired-single families calls THE SAME CORE
  * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /
  * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.
- * 17 pieces are REFUSED rather than approximated - every one of them is a branch chain
+ * 16 pieces are REFUSED rather than approximated - every one of them is a branch chain
  * (cmpwi/bc/b/mtctr), i.e. the multi-exit shape AP-CT 4 says the manifest cannot express yet.
  *
  * A piece is dispatched with r1 already at the frame (a continuation) or is the entry (its
@@ -33,6 +33,7 @@
 // PORT-ROW: 0x8004BCD0  tls_native_fn_8004BCD0  pc  none  0x805F89F0  0x8004BCE0
 // PORT-ROW: 0x8004BCE0  tls_native_fn_8004BCE0  pc  none  0x805F93C0  0x8004BD54
 // PORT-ROW: 0x8004BDF4  tls_native_fn_8004BDF4  pc  none  0x805F8CA0  0x8004BE78
+// PORT-ROW: 0x8004BF0C  tls_native_fn_8004BF0C  pc  none  ret:1524
 #include <string.h>
 #include <math.h>
 #include "cpu/cpu.h"
@@ -417,4 +418,29 @@ u32 tls_native_fn_8004BDF4(CPUState* cpu) {
     ppc_psq_store_inline(cpu, 5u, cpu->gpr[30] + (u32)(s32)32, false, 0u, false, 0x8004BE70u);   /* psq_st f5, 32(r30), 0, 0 */
     cpu->lr = 0x8004BE78u;
     return 0x805F8CA0u;
+}
+
+u32 tls_native_fn_8004BF0C(CPUState* cpu) {
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)1524);   /* lwz r0,1524(r1) */
+    ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)1512, false, 0u, false, 0x8004BF10u);   /* psq_l f31, 1512(r1), 0, 0 */
+    cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1504);   /* lfd f31,1504(r1) */
+    ppc_psq_load_inline(cpu, 30u, cpu->gpr[1] + (u32)(s32)1496, false, 0u, false, 0x8004BF18u);   /* psq_l f30, 1496(r1), 0, 0 */
+    cpu->fpr[30] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1488);   /* lfd f30,1488(r1) */
+    ppc_psq_load_inline(cpu, 29u, cpu->gpr[1] + (u32)(s32)1480, false, 0u, false, 0x8004BF20u);   /* psq_l f29, 1480(r1), 0, 0 */
+    cpu->fpr[29] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1472);   /* lfd f29,1472(r1) */
+    ppc_psq_load_inline(cpu, 28u, cpu->gpr[1] + (u32)(s32)1464, false, 0u, false, 0x8004BF28u);   /* psq_l f28, 1464(r1), 0, 0 */
+    cpu->fpr[28] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1456);   /* lfd f28,1456(r1) */
+    ppc_psq_load_inline(cpu, 27u, cpu->gpr[1] + (u32)(s32)1448, false, 0u, false, 0x8004BF30u);   /* psq_l f27, 1448(r1), 0, 0 */
+    cpu->fpr[27] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1440);   /* lfd f27,1440(r1) */
+    ppc_psq_load_inline(cpu, 26u, cpu->gpr[1] + (u32)(s32)1432, false, 0u, false, 0x8004BF38u);   /* psq_l f26, 1432(r1), 0, 0 */
+    cpu->fpr[26] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1424);   /* lfd f26,1424(r1) */
+    ppc_psq_load_inline(cpu, 25u, cpu->gpr[1] + (u32)(s32)1416, false, 0u, false, 0x8004BF40u);   /* psq_l f25, 1416(r1), 0, 0 */
+    cpu->fpr[25] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1408);   /* lfd f25,1408(r1) */
+    ppc_psq_load_inline(cpu, 24u, cpu->gpr[1] + (u32)(s32)1400, false, 0u, false, 0x8004BF48u);   /* psq_l f24, 1400(r1), 0, 0 */
+    cpu->fpr[24] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)1392);   /* lfd f24,1392(r1) */
+    cpu->gpr[31] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)1388);   /* lwz r31,1388(r1) */
+    cpu->gpr[30] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)1384);   /* lwz r30,1384(r1) */
+    cpu->lr = cpu->gpr[0];   /* mtlr r0 */
+    cpu->gpr[1] = cpu->gpr[1] + 1520u;   /* addi r1,r1,1520 */
+    return cpu->lr;   /* blr */
 }

@@ -269,6 +269,7 @@ static u32 s_native_mem_bytes;       /* bytes compared */
 static u32 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
 static u32 s_native_mem_stack;       /* bytes skipped because they are the callee's own frame */
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
+static u32 s_native_nonram_reports;  /* how many of those the log has named (cap 16, AP-DG) */
 static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
 
 /* 5c.46 AP-DE: THE LOCKED L1 SCRATCHPAD IS A THIRD JOURNALABLE REGION, and it is not MMIO.
@@ -565,8 +566,12 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
     }
     if (s_j_other != 0) {
         s_native_nonram++;
-        if (s_native_aborts < 4) {
-            s_native_aborts++;
+        /* 5c.46 AP-DG: this print has its OWN cap (16 distinct rows) instead of sharing the 4-line
+         * abort cap. A gate run with a GX-FIFO-writing piece in it reported exactly one pc because the
+         * shared cap was spent, and the class is what the next batch has to remove; a run that names
+         * one row out of three costs another 5-minute gate to find the second. */
+        if (s_native_nonram_reports < 16) {
+            s_native_nonram_reports++;
             printf("[NativeCheck] %08X NON-RAM-STORE at %08X: the original wrote through an "
                    "external hook (%u store(s)) - it cannot be undone, so this migration is NOT "
                    "acceptable\n", pc, s_j_other_ea, s_j_other);

@@ -15,7 +15,18 @@ plan_path, out_c, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
 
 def parse(path):
     pieces, cur = {}, None
+    badsites = set()
     for l in open(path, encoding='utf-8', errors='replace'):
+        # 5c.46 AP-DG: an in-chunk `bl` whose CALLEE leaves the chunk cannot be absorbed. The plan
+        # already says so per call site ("REFUSE: the callee LEAVES the chunk"), and until now only the
+        # queue's class filter acted on it - so a `--fns` batch that named a `blocked` function emitted
+        # the row anyway and the runner stopped the whole check with one INLINE-LEFT-CHUNK line
+        # (measured on 0x8009C45C, whose piece holds THREE such calls). The emitter now refuses the
+        # piece, which is where the rule belongs.
+        mb = re.match(r'\s+(?:inline|tail)\s+([0-9A-F]{8})\s+->\s+0x[0-9A-F]{8}.*REFUSE:', l)
+        if mb:
+            badsites.add(mb.group(1))
+            continue
         m = re.match(r'\s*piece (\d+): pc 0x([0-9A-F]{8}) \.\. 0x([0-9A-F]{8})  (.*)$', l)
         if m:
             cur = m.group(2)
@@ -30,10 +41,77 @@ def parse(path):
             pieces[cur]['ins'].append((m2.group(1), m2.group(2), m2.group(3).strip()))
         if l.strip().startswith('piece ') and cur and not m2:
             pass
-    return pieces
+    return pieces, badsites
 
 IMM = r'(-?\d+)'
 def reg(s): return int(s[1:])
+
+# 5c.46 AP-DG: A STORE OUTSIDE THE JOURNALABLE REGIONS CANNOT BE PROBED, so the piece that makes one
+# is refused here instead of at the gate. The probe runs the ORIGINAL, journals its stores and UNDOES
+# them; a GX-FIFO write (0xCC008000) goes through the external hook, so it cannot be undone - the
+# oracle leaves 36 words in the FIFO, the guest's command stream is corrupted, and the run turns black.
+# Measured this session: one such row (0x800C0390, `lis r10,-13311` + `stfs f30,-32768(r10)`) cost a
+# 5-minute gate that produced 24 697 NON-RAM-STORE calls, 0 draws and 11.5 M piece checks instead of
+# 32.9 M. The EA is a lis-built constant in the standard idiom, so it can be computed here: track
+# `lis`/`addi`/`li`/`mr` forward through the piece and refuse a store whose base is KNOWN and outside
+# RAM. An unknown base is allowed, exactly as before - this only refuses what it can prove.
+RAM_RANGES = ((0x80000000, 0x84000000),   # MEM1, 64 MiB
+              (0x90000000, 0x94000000),   # MEM2, 64 MiB
+              (0xE0000000, 0xE0010000))   # the locked L1 scratchpad (AP-DE)
+# Kinds whose FIRST operand is a GPR destination: they kill a tracked constant for that register.
+DEST_FIRST = frozenset((
+    'lis', 'li', 'addi', 'addis', 'add', 'addic', 'addic.', 'subf', 'or', 'ori', 'and', 'andi.',
+    'xor', 'xori', 'slw', 'srw', 'srawi', 'sraw', 'rlwinm', 'rlwimi', 'rlwinm.', 'cntlzw', 'cntlzw.',
+    'lwz', 'lwzu', 'lbz', 'lbzu', 'lhz', 'lha', 'lhzu', 'lwzx', 'lbzx', 'lhzx', 'lhas', 'extsb',
+    'extsb.', 'extsh', 'extsh.', 'divw', 'divwu', 'mullw', 'mulli', 'neg', 'mr', 'not', 'addze',
+    'subf.', 'or.', 'and.', 'xor.', 'add.'))
+
+
+def _journalable(ea):
+    return any(lo <= ea < hi for lo, hi in RAM_RANGES)
+
+
+def store_hazard(ins):
+    """Refuse a piece whose store has a LIS-BUILT base outside every journalable region."""
+    known = {}
+    for addr, kind, ops in ins:
+        parts = [x.strip() for x in ops.split(',')]
+        if parts and parts[0].startswith('r') and kind in DEST_FIRST:
+            d = parts[0]
+            if kind == 'lis' and len(parts) > 1:
+                try:
+                    known[d] = (int(parts[1], 0) & 0xFFFF) << 16
+                    continue
+                except ValueError:
+                    pass
+            elif kind in ('addi', 'addis') and len(parts) > 2 and parts[1] in known:
+                try:
+                    delta = int(parts[2], 0) << (16 if kind == 'addis' else 0)
+                    known[d] = (known[parts[1]] + delta) & 0xFFFFFFFF
+                    continue
+                except ValueError:
+                    pass
+            elif kind == 'li' and len(parts) > 1:
+                try:
+                    known[d] = int(parts[1], 0) & 0xFFFFFFFF
+                    continue
+                except ValueError:
+                    pass
+            elif kind == 'mr' and len(parts) > 1 and parts[1] in known:
+                known[d] = known[parts[1]]
+                continue
+            known.pop(d, None)
+        if kind.startswith('st') or kind.startswith('psq_st'):
+            m = re.search(r'(-?\d+)\(r(\d+)\)', ops)
+            if m and kind not in ('stwu', 'stwu.'):
+                ea = (known.get('r' + m.group(2), None))
+                if ea is not None:
+                    ea = (ea + int(m.group(1))) & 0xFFFFFFFF
+                    if not _journalable(ea):
+                        return '%s at 0x%08X is outside every journalable region (the FIFO/MMIO ' \
+                               'cannot be undone by the probe)' % (kind, ea)
+    return None
+
 
 class Refuse(Exception): pass
 
@@ -409,10 +487,45 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
     else:
         raise Refuse(kind + ' ' + ops)
 
-pieces = parse(plan_path)
+pieces, badsites = parse(plan_path)
 emitted, refused = [], []
 for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     rest = p['rest']
+    bad = [a for a, k, o in p['ins'] if a in badsites]
+    if bad:
+        refused.append((p['piece'], pc, 'in-block callee leaves the chunk (site 0x%s)' % bad[0]))
+        continue
+    hz = store_hazard(p['ins'])
+    if hz:
+        refused.append((p['piece'], pc, hz))
+        continue
+    mh = re.match(r'runs out of the chunk at 0x([0-9A-F]{8})', rest)
+    if mh:
+        # 5c.46 AP-DG: THE PIECE THAT RUNS OFF A 16 KiB CHUNK BOUNDARY. The recompiler ends every chunk
+        # file with `ctx->pc = <next chunk base>; return;`, so the ORIGINAL's block ended there and the
+        # chassis dispatched the next chunk as its own block. The row is therefore a plain 4-column
+        # `pc` row: the body renders the straight-line stream and returns the boundary pc, which is
+        # exactly what the oracle's chunk-exit stop reports as pc_end. It charges 0 (guard = 0 for a
+        # stream with no loop yield) and the dispatch it costs is the one the original spent.
+        handover = mh.group(1)
+        why = None
+        if not p['ins']:
+            why = 'empty instruction stream'
+        elif p['ins'][-1][1] in ('bl', 'blr'):
+            why = 'ends in a transfer at the chunk boundary'
+        if why:
+            refused.append((p['piece'], pc, why)); continue
+        body, callees = [], []
+        last = len(p['ins']) - 1
+        try:
+            for i, (addr, kind, ops) in enumerate(p['ins']):
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+        except Refuse as e:
+            refused.append((p['piece'], pc, str(e))); continue
+        body.append('    return 0x%su;   /* runs off the 16 KiB chunk boundary */' % handover)
+        emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
+                        'body': body, 'ins': p['ins'], 'lr_off': None, 'handover': handover})
+        continue
     m = re.match(r'call 0x([0-9A-F]{8}), continuation 0x([0-9A-F]{8})', rest)
     if not m and rest.startswith('returns (no call)'):
         # 5c.46 AP-DE: THE RETURNING PIECE. Every split's LAST piece ends in `blr` rather than handing
@@ -489,7 +602,10 @@ for r in refused[:40]:
 if '--write' in sys.argv:
     lines = []
     for e in emitted:
-        if e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
+        if e.get('handover') is not None:   # runs off the chunk boundary: plain 4 columns
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # -> 0x%s (chunk exit)'
+                         % (e['pc'], e['pc'], e['handover']))
+        elif e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
             lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  ret:%d' % (e['pc'], e['pc'], e['lr_off']))
         else:
             lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s'
@@ -518,7 +634,10 @@ if '--write' in sys.argv:
     open(out_c, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
     rows = []
     for e in emitted:
-        if e['callee'] is None:
+        if e.get('handover') is not None:
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (runs off the chunk boundary at '
+                        '0x%s - 4 columns)' % (e['pc'], e['pc'], e['piece'], e['handover']))
+        elif e['callee'] is None:
             rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\tret:%d\t# piece %d (returns the caller\'s lr from r1+%d)'
                         % (e['pc'], e['pc'], e['lr_off'], e['piece'], e['lr_off']))
         else:

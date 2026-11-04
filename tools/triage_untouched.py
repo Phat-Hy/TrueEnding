@@ -25,7 +25,9 @@ for r, f, ch, d in P._queue_rows():
     cuts = [p["pc"] for p in pieces]
     clean = [p for p in pieces if not P.piece_hazards(funcs, chunks, f, p, cuts)]
     def ninstr(q):
-        return sum(1 for a, m, o in chunks.instrs(P.chunk_base(f["addr"])) if q["pc"] <= a < q["end"])
+        # 5c.46 AP-DG: a piece's instructions live in the chunk of the PIECE's pc, which is not the
+        # entry's chunk for a function that crosses a 16 KiB boundary.
+        return sum(1 for a, m, o in chunks.instrs(P.chunk_base(q["pc"])) if q["pc"] <= a < q["end"])
     ci = sum(ninstr(p) for p in clean)
     rows.append((len(clean), ci / max(1, len(clean)), r["rank"], f["addr"], r["name"], r["file"], cls, len(pieces), ci))
 rows.sort(key=lambda x: (-x[0], x[1]))

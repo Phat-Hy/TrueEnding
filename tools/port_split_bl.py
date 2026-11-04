@@ -116,6 +116,16 @@ def chunk_base(pc):
     return TEXT_CHUNK_BASE + ((pc - TEXT_CHUNK_BASE) // CHUNK_SIZE) * CHUNK_SIZE
 
 
+def chunk_bases(lo, hi):
+    """Every chunk base the address range [lo, hi) touches, in order (5c.46 AP-DG)."""
+    b = chunk_base(lo)
+    out = [b]
+    while b + CHUNK_SIZE < hi:
+        b += CHUNK_SIZE
+        out.append(b)
+    return out
+
+
 class Transfer:
     """One control transfer as the RECOMPILER emitted it. `kind` is the only truth that matters."""
     __slots__ = ('site', 'mnem', 'kind', 'target', 'cont')
@@ -192,6 +202,19 @@ class Chunks:
             seen.add(i[0])
             deduped.append(i)
         deduped.sort()
+        # 5c.46 AP-DG: THE CHUNK'S LAST INSTRUCTION FALLS THROUGH INTO THE NEXT CHUNK. The recompiler
+        # ends every chunk file with `ctx->pc = <next chunk base>; return;`, and the parser attaches
+        # those lines to the last instruction's body, so that instruction looks like a TAIL transfer to
+        # the next chunk. It is not a call and not a function exit - it is the same function continuing
+        # in the next chunk - so it gets its own kind. Without it a chunk-aware plan() would cut the
+        # function at a "tail" that is a fall-through, and a function ending exactly on a boundary would
+        # lose its last piece to a bogus tail row.
+        if deduped:
+            last_addr = deduped[-1][0]
+            for t in uniq:
+                if (t.site == last_addr and t.kind == 'tail'
+                        and t.target == base + CHUNK_SIZE):
+                    t.kind = 'fallthrough'
         self._cache[base] = (deduped, uniq)
         return deduped, uniq
 
@@ -297,18 +320,30 @@ def function_transfers(funcs, chunks, f):
     the same goto. The symbol extent is the only thing that tells the two apart (0x800A05FC's
     `b 0x800A0610` is atn_Anim_evalNodeTransform, the next function, in the same chunk), so promote
     those and drop the true local branches.
+
+    5c.46 AP-DG: a function whose extent CROSSES a 16 KiB chunk boundary has its transfers emitted
+    into TWO chunk files, so reading one chunk (the entry's) loses every call in the second. The
+    chunks are unions of 16 KiB windows, so the function is read window by window and the transfers
+    are merged by site. `fallthrough` (the chunk file's own `ctx->pc = <next chunk>; return;`) is
+    dropped like a local branch: it is the same function continuing, not a transfer.
     """
     out = []
-    for t in chunks.transfers(chunk_base(f['addr'])):
-        if not (f['addr'] <= t.site < f['end']):
-            continue
-        if t.kind == 'branch':
-            if f['addr'] <= t.target < f['end']:
-                continue                     # an ordinary local branch
-            t = Transfer(t.site, t.mnem, 'tail', t.target, 0)
-        elif t.kind == 'tail' and f['addr'] <= t.target < f['end']:
-            continue                         # a jump inside the extent: not a call
-        out.append(t)
+    seen = set()
+    for base in chunk_bases(f['addr'], f['end']):
+        for t in chunks.transfers(base):
+            if not (f['addr'] <= t.site < f['end']) or t.site in seen:
+                continue
+            seen.add(t.site)
+            if t.kind in ('branch', 'fallthrough'):
+                if f['addr'] <= t.target < f['end']:
+                    continue                 # an ordinary local branch / the next chunk
+                if t.kind == 'fallthrough':
+                    continue
+                t = Transfer(t.site, t.mnem, 'tail', t.target, 0)
+            elif t.kind == 'tail' and f['addr'] <= t.target < f['end']:
+                continue                         # a jump inside the extent: not a call
+            out.append(t)
+    out.sort(key=lambda t: t.site)
     return out
 
 
@@ -330,7 +365,6 @@ def exits_of(funcs, chunks, f, seen=None, depth=0):
     if f['addr'] in seen or depth > 12:
         return []
     seen.add(f['addr'])
-    base = chunk_base(f['addr'])
     bad = []
     for t in function_transfers(funcs, chunks, f):
         if t.kind == 'indirect':
@@ -338,7 +372,7 @@ def exits_of(funcs, chunks, f, seen=None, depth=0):
         elif t.kind == 'call-out':
             bad.append((t.site, 'cross-chunk call -> %08X' % t.target, t.target))
         elif t.kind == 'tail':
-            if chunk_base(t.target) != base:
+            if chunk_base(t.target) != chunk_base(t.site):
                 bad.append((t.site, 'cross-chunk tail -> %08X' % t.target, t.target))
             else:
                 g = function_of(funcs, t.target)
@@ -353,14 +387,13 @@ def exits_of(funcs, chunks, f, seen=None, depth=0):
 
 def own_exits(funcs, chunks, f):
     """The function's OWN exits: cross-chunk calls/tails and indirect transfers (not in-chunk)."""
-    base = chunk_base(f['addr'])
     bad = []
     for t in function_transfers(funcs, chunks, f):
         if t.kind == 'indirect':
             bad.append((t.site, 'indirect %s' % t.mnem, 0))
         elif t.kind == 'call-out':
             bad.append((t.site, 'cross-chunk call -> %08X' % t.target, t.target))
-        elif t.kind == 'tail' and chunk_base(t.target) != base:
+        elif t.kind == 'tail' and chunk_base(t.target) != chunk_base(t.site):
             bad.append((t.site, 'cross-chunk tail -> %08X' % t.target, t.target))
     return bad
 
@@ -369,9 +402,8 @@ def inline_blocked(funcs, chunks, f):
     """The in-chunk calls this function makes whose CALLEE leaves the chunk (so no body can absorb
     it): [(site, callee, [(exit_site, what, target)])]. Empty means every in-block call is sound."""
     out = []
-    base = chunk_base(f['addr'])
     for t in calls_of(funcs, chunks, f):
-        if not (t.kind == 'call-in' or (t.kind == 'tail' and chunk_base(t.target) == base)):
+        if not (t.kind == 'call-in' or (t.kind == 'tail' and chunk_base(t.target) == chunk_base(t.site))):
             continue
         g = function_of(funcs, t.target)
         if g is None:
@@ -384,14 +416,13 @@ def inline_blocked(funcs, chunks, f):
 
 def classify(funcs, chunks, f):
     """The single word a migration planner needs."""
-    base = chunk_base(f['addr'])
     calls = calls_of(funcs, chunks, f)
     if any(t.kind == 'indirect' for t in calls):
         return 'indirect', calls
     outs = [t for t in calls if t.kind == 'call-out'
-            or (t.kind == 'tail' and chunk_base(t.target) != base)]
+            or (t.kind == 'tail' and chunk_base(t.target) != chunk_base(t.site))]
     ins = [t for t in calls if t.kind == 'call-in'
-           or (t.kind == 'tail' and chunk_base(t.target) == base)]
+           or (t.kind == 'tail' and chunk_base(t.target) == chunk_base(t.site))]
     if not calls:
         return 'leaf', calls
     if not outs and not ins:
@@ -406,16 +437,31 @@ def classify(funcs, chunks, f):
 
 
 def plan(funcs, chunks, f):
-    """The piece table for one function: pieces are the pcs the chassis would dispatch."""
+    """The piece table for one function: pieces are the pcs the chassis would dispatch.
+
+    5c.46 AP-DG: A PIECE NEVER CROSSES A 16 KiB CHUNK BOUNDARY, because the ORIGINAL's block never
+    did either - the recompiler ends every chunk file with `ctx->pc = <next chunk base>; return;`, so
+    the chassis dispatches the next chunk's first pc as its own block. Before this, 19 of the 105
+    queued functions (26 of the 400) were planned from their entry chunk alone: a call in the second
+    chunk was invisible (so the piece was never cut there), and the piece that ran off the boundary
+    was printed with a truncated instruction stream and refused as "returns but does not end in blr".
+    The boundary is now a cut like a call's continuation, and the piece that ends on it carries
+    `cross` - a 4-column `pc` row whose body returns the boundary pc, which is exactly the datum the
+    oracle's chunk-exit stop yields.
+    """
     lo, hi = f['addr'], f['end']
     calls = calls_of(funcs, chunks, f)
-    cuts = sorted({t.cont for t in calls if t.kind == 'call-out' and lo < t.cont < hi})
-    starts = [lo] + cuts
+    cuts = {t.cont for t in calls if t.kind == 'call-out' and lo < t.cont < hi}
+    for b in chunk_bases(lo, hi)[1:]:
+        if lo < b < hi:
+            cuts.add(b)
+    starts = sorted({lo} | cuts)
     pieces = []
     for k, start in enumerate(starts):
         end = starts[k + 1] if k + 1 < len(starts) else hi
         inside = [t for t in calls if start <= t.site < end]
-        pieces.append({'pc': start, 'end': end, 'calls': inside})
+        cross = end == chunk_base(start) + CHUNK_SIZE and end < hi
+        pieces.append({'pc': start, 'end': end, 'calls': inside, 'cross': cross})
     return pieces, calls
 
 
@@ -435,7 +481,7 @@ def piece_hazards(funcs, chunks, f, piece, cuts):
     """
     lo, hi = piece['pc'], piece['end']
     out = []
-    for addr, mnem, ops in chunks.instrs(chunk_base(f['addr'])):
+    for addr, mnem, ops in chunks.instrs(chunk_base(piece['pc'])):
         if not (lo <= addr < hi):
             continue
         if mnem not in ('b', 'bc', 'bcl', 'bdnz', 'bdz', 'bcctr'):
@@ -497,7 +543,14 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
             if t.kind in ('call-out', 'tail'):
                 exit_tr = t
         inline = [t for t in p['calls'] if t.kind == 'call-in']
-        if exit_tr is None:
+        if exit_tr is None and p.get('cross'):
+            # 5c.46 AP-DG: the piece runs off the end of its 16 KiB chunk. The original's block ended
+            # there too (the chassis dispatched the next chunk as its own block), so the row is a
+            # plain 4-column `pc` row whose body returns the boundary pc - no lr, no callee.
+            shape = ('runs out of the chunk at 0x%08X (4 columns, body returns 0x%08X)'
+                     % (p['end'], p['end']))
+            rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
+        elif exit_tr is None:
             shape = 'returns (no call): 4 columns, body returns cpu->lr or the restored lr'
             rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
         elif exit_tr.kind == 'tail':
@@ -689,9 +742,16 @@ def check_rows():
         base = chunk_base(pc)
         # In-block calls the body MUST make: every in-chunk call in the row's own extent (and, for a
         # continuation piece, in the piece's range). A `pc` row that names a cross-chunk tail is not
-        # an in-block call - that path still hands the target to the chassis.
+        # an in-block call - that path still hands the target to the chassis. The extent is bounded by
+        # THE CHUNK as well as by the continuation (5c.46 AP-DG): a piece never crosses its 16 KiB
+        # boundary, so a 4-column row's (or a tail row's) extent is not the whole rest of the symbol.
+        # Before that bound, a hand-over piece's audit swallowed every later call in the function and
+        # reported one MISSING in-block call for the boundary row of fn_80497874 (0x804981AC).
+        lo_need = pc
+        hi_need = min(int(cont, 16) if cont is not None else f['end'],
+                      base + CHUNK_SIZE)
         need = [t for t in function_transfers(funcs, chunks, f)
-                if pc <= t.site < (int(cont, 16) if cont is not None else f['end'])
+                if lo_need <= t.site < hi_need
                 and t.kind in ('call-in', 'tail')
                 and chunk_base(t.target) == base]
         have = set()

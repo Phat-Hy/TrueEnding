@@ -1,14 +1,20 @@
-/* Port of fn_800742C8 (0x800742C8, game_sequence.c) - 28 of its pieces, EMITTED by tools/port_emit_pieces.py from
- * `port_split_bl.py --plan --asm`: every instruction rendered through the translator's fixed
- * table, and 10 pieces REFUSED rather than approximated (the staged-int/pool pairs, the branch
- * chains and the prologue/epilogue - see the plan's refusals). Read the bodies, then the gate
- * checks every row (pc, lr, stores byte for byte).
+/* Port of fn_800742C8 (0x800742C8, game_sequence.c) - 32 of its pieces, EMITTED by tools/port_emit_pieces.py from
+ * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the
+ * translator's fixed table, which for the arithmetic/paired-single families calls THE SAME CORE
+ * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /
+ * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.
+ * 6 pieces are REFUSED rather than approximated - every one of them is a branch chain
+ * (cmpwi/bc/b/mtctr), i.e. the multi-exit shape AP-CT 4 says the manifest cannot express yet.
  *
- * A continuation piece is dispatched with r1 AT the frame, so any stw/stfd/stb it makes to
- * r1-relative slots is reproduced and compared (AP-CU 3); the stores it makes through a pointer
- * (r29/r27/...) land in MEM1/MEM2 and are compared too.
+ * A piece is dispatched with r1 already at the frame (a continuation) or is the entry (its
+ * stwu/mflr/stmw frame lies below entry_sp and is reproduced anyway, AP-CX 4 / AP-CY 4), and the
+ * rows are verified on the pc they continue at, the lr the callee returns through, and the stores
+ * byte for byte (AP-CQ/AP-CS). Piece bodies read their registers directly, so `args` is `none`.
  */
+// PORT-ROW: 0x800742C8  tls_native_fn_800742C8  pc  none  0x80695E8C  0x800742DC
 // PORT-ROW: 0x800744F8  tls_native_fn_800744F8  pc  none  0x80613960  0x80074514
+// PORT-ROW: 0x80074580  tls_native_fn_80074580  pc  none  0x800D5E18  0x800745E4
+// PORT-ROW: 0x80074604  tls_native_fn_80074604  pc  none  0x805F8DA0  0x80074670
 // PORT-ROW: 0x80074670  tls_native_fn_80074670  pc  none  0x805F89F0  0x80074690
 // PORT-ROW: 0x80074690  tls_native_fn_80074690  pc  none  0x805F89F0  0x800746A0
 // PORT-ROW: 0x800746A0  tls_native_fn_800746A0  pc  none  0x805F89F0  0x800746B0
@@ -36,13 +42,31 @@
 // PORT-ROW: 0x8007488C  tls_native_fn_8007488C  pc  none  0x80617420  0x800748A4
 // PORT-ROW: 0x800748A4  tls_native_fn_800748A4  pc  none  0x806174C0  0x800748C0
 // PORT-ROW: 0x800748C0  tls_native_fn_800748C0  pc  none  0x80695ED8  0x800748C8
+// PORT-ROW: 0x800748C8  tls_native_fn_800748C8  pc  none  ret:500
 #include <string.h>
+#include <math.h>
 #include "cpu/cpu.h"
+/* tls_native_guest_call (recomp/tls_native_decls.h, generated from the manifest). */
+#include "tls_native_decls.h"
 
 static f32 tls_f32_of(u32 bits) { f32 v; memcpy(&v, &bits, sizeof(v)); return v; }
 static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f32 tls_ldf32(CPUState* cpu, u32 ea) { return tls_f32_of(mem_read32(cpu, ea)); }
 static void tls_stf32(CPUState* cpu, u32 ea, f32 v) { mem_write32(cpu, ea, tls_f32_bits(v)); }
+static f64 tls_ldf64(CPUState* cpu, u32 ea) { u64 b = mem_read64(cpu, ea); f64 v; memcpy(&v, &b, sizeof(v)); return v; }
+static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); mem_write64(cpu, ea, b); }
+static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
+static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
+static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+
+u32 tls_native_fn_800742C8(CPUState* cpu) {
+    { u32 ea = cpu->gpr[1] + (u32)(s32)-496; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -496(r1) */
+    cpu->gpr[0] = cpu->lr;   /* mflr r0 */
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)500, cpu->gpr[0]);   /* stw r0,500(r1) */
+    cpu->gpr[11] = cpu->gpr[1] + 496u;   /* addi r11,r1,496 */
+    cpu->lr = 0x800742DCu;
+    return 0x80695E8Cu;
+}
 
 u32 tls_native_fn_800744F8(CPUState* cpu) {
     cpu->gpr[3] = cpu->gpr[25];   /* or r3, r25, r25 */
@@ -55,14 +79,74 @@ u32 tls_native_fn_800744F8(CPUState* cpu) {
     return 0x80613960u;
 }
 
+u32 tls_native_fn_80074580(CPUState* cpu) {
+    cpu->fpr[9] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31536);   /* lfs f9,-31536(r2) */
+    cpu->gpr[3] = cpu->gpr[1] + 360u;   /* addi r3,r1,360 */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31532);   /* lfs f0,-31532(r2) */
+    cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31504);   /* lfs f5,-31504(r2) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)404, (f32)cpu->fpr[9]);   /* stfs f9,404(r1) */
+    cpu->gpr[19] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r19,-26380(r13) */
+    cpu->fpr[7] = cpu->fpr[5];   /* fmr f7, f5 */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)396, (f32)cpu->fpr[9]);   /* stfs f9,396(r1) */
+    cpu->fpr[8] = cpu->fpr[5];   /* fmr f8, f5 */
+    cpu->fpr[6] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31492);   /* lfs f6,-31492(r2) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)392, (f32)cpu->fpr[9]);   /* stfs f9,392(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)388, (f32)cpu->fpr[9]);   /* stfs f9,388(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)384, (f32)cpu->fpr[9]);   /* stfs f9,384(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)376, (f32)cpu->fpr[9]);   /* stfs f9,376(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)372, (f32)cpu->fpr[9]);   /* stfs f9,372(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)368, (f32)cpu->fpr[9]);   /* stfs f9,368(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)364, (f32)cpu->fpr[9]);   /* stfs f9,364(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)400, (f32)cpu->fpr[0]);   /* stfs f0,400(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)380, (f32)cpu->fpr[0]);   /* stfs f0,380(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)360, (f32)cpu->fpr[0]);   /* stfs f0,360(r1) */
+    cpu->fpr[4] = (f64)tls_ldf32(cpu, cpu->gpr[19] + (u32)(s32)864);   /* lfs f4,864(r19) */
+    cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[19] + (u32)(s32)860);   /* lfs f3,860(r19) */
+    cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[19] + (u32)(s32)856);   /* lfs f2,856(r19) */
+    cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[19] + (u32)(s32)852);   /* lfs f1,852(r19) */
+    cpu->lr = 0x800745E4u;
+    return 0x800D5E18u;
+}
+
+u32 tls_native_fn_80074604(CPUState* cpu) {
+    cpu->gpr[0] = 1u;   /* li r0,1 */
+    mem_write8(cpu, cpu->gpr[13] + (u32)(s32)-26588, (u8)cpu->gpr[0]);   /* stb r0,-26588(r13) */
+    cpu->gpr[21] = 0x807C0000u;   /* lis r21,-32644 */
+    cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31532);   /* lfs f7,-31532(r2) */
+    cpu->gpr[21] = cpu->gpr[21] + 28616u;   /* addi r21,r21,28616 */
+    cpu->gpr[20] = cpu->gpr[1] + 312u;   /* addi r20,r1,312 */
+    tls_stf32(cpu, cpu->gpr[21] + (u32)(s32)8, (f32)cpu->fpr[7]);   /* stfs f7,8(r21) */
+    cpu->gpr[3] = cpu->gpr[19] + 880u;   /* addi r3,r19,880 */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31536);   /* lfs f0,-31536(r2) */
+    cpu->gpr[4] = cpu->gpr[1] + 264u;   /* addi r4,r1,264 */
+    tls_stf32(cpu, cpu->gpr[21] + (u32)(s32)12, (f32)cpu->fpr[7]);   /* stfs f7,12(r21) */
+    ppc_psq_load_inline(cpu, 1u, cpu->gpr[19] + (u32)(s32)468, false, 0u, false, 0x80074630u);   /* psq_l f1, 468(r19), 0, 0 */
+    ppc_psq_load_inline(cpu, 2u, cpu->gpr[19] + (u32)(s32)476, false, 0u, false, 0x80074634u);   /* psq_l f2, 476(r19), 0, 0 */
+    ppc_psq_load_inline(cpu, 3u, cpu->gpr[19] + (u32)(s32)484, false, 0u, false, 0x80074638u);   /* psq_l f3, 484(r19), 0, 0 */
+    ppc_psq_load_inline(cpu, 4u, cpu->gpr[19] + (u32)(s32)492, false, 0u, false, 0x8007463Cu);   /* psq_l f4, 492(r19), 0, 0 */
+    ppc_psq_load_inline(cpu, 5u, cpu->gpr[19] + (u32)(s32)500, false, 0u, false, 0x80074640u);   /* psq_l f5, 500(r19), 0, 0 */
+    ppc_psq_load_inline(cpu, 6u, cpu->gpr[19] + (u32)(s32)508, false, 0u, false, 0x80074644u);   /* psq_l f6, 508(r19), 0, 0 */
+    ppc_psq_store_inline(cpu, 6u, cpu->gpr[20] + (u32)(s32)40, false, 0u, false, 0x80074648u);   /* psq_st f6, 40(r20), 0, 0 */
+    ppc_psq_store_inline(cpu, 2u, cpu->gpr[20] + (u32)(s32)8, false, 0u, false, 0x8007464Cu);   /* psq_st f2, 8(r20), 0, 0 */
+    ppc_psq_store_inline(cpu, 4u, cpu->gpr[20] + (u32)(s32)24, false, 0u, false, 0x80074650u);   /* psq_st f4, 24(r20), 0, 0 */
+    ppc_psq_store_inline(cpu, 1u, cpu->gpr[20] + (u32)(s32)0, false, 0u, false, 0x80074654u);   /* psq_st f1, 0(r20), 0, 0 */
+    ppc_psq_store_inline(cpu, 3u, cpu->gpr[20] + (u32)(s32)16, false, 0u, false, 0x80074658u);   /* psq_st f3, 16(r20), 0, 0 */
+    ppc_psq_store_inline(cpu, 5u, cpu->gpr[20] + (u32)(s32)32, false, 0u, false, 0x8007465Cu);   /* psq_st f5, 32(r20), 0, 0 */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)324, (f32)cpu->fpr[0]);   /* stfs f0,324(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)340, (f32)cpu->fpr[0]);   /* stfs f0,340(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)356, (f32)cpu->fpr[0]);   /* stfs f0,356(r1) */
+    cpu->lr = 0x80074670u;
+    return 0x805F8DA0u;
+}
+
 u32 tls_native_fn_80074670(CPUState* cpu) {
-    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + 4294935760u);   /* lfs f0,-31536(r2) */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31536);   /* lfs f0,-31536(r2) */
     cpu->gpr[4] = cpu->gpr[20];   /* or r4, r20, r20 */
-    tls_stf32(cpu, cpu->gpr[1] + 276u, (f32)cpu->fpr[0]);   /* stfs f0,276(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)276, (f32)cpu->fpr[0]);   /* stfs f0,276(r1) */
     cpu->gpr[3] = cpu->gpr[1] + 264u;   /* addi r3,r1,264 */
     cpu->gpr[5] = cpu->gpr[1] + 120u;   /* addi r5,r1,120 */
-    tls_stf32(cpu, cpu->gpr[1] + 292u, (f32)cpu->fpr[0]);   /* stfs f0,292(r1) */
-    tls_stf32(cpu, cpu->gpr[1] + 308u, (f32)cpu->fpr[0]);   /* stfs f0,308(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)292, (f32)cpu->fpr[0]);   /* stfs f0,292(r1) */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)308, (f32)cpu->fpr[0]);   /* stfs f0,308(r1) */
     cpu->lr = 0x80074690u;
     return 0x805F89F0u;
 }
@@ -296,4 +380,11 @@ u32 tls_native_fn_800748C0(CPUState* cpu) {
     cpu->gpr[11] = cpu->gpr[1] + 496u;   /* addi r11,r1,496 */
     cpu->lr = 0x800748C8u;
     return 0x80695ED8u;
+}
+
+u32 tls_native_fn_800748C8(CPUState* cpu) {
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)500);   /* lwz r0,500(r1) */
+    cpu->lr = cpu->gpr[0];   /* mtlr r0 */
+    cpu->gpr[1] = cpu->gpr[1] + 496u;   /* addi r1,r1,496 */
+    return cpu->lr;   /* blr */
 }

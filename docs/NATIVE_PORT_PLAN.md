@@ -206,13 +206,24 @@ body's own. The helper refuses the one case it cannot absorb — a callee whose 
 chunk, because then the ORIGINAL's block ended there and no body can resume — and the planning tool
 follows every in-chunk callee transitively to refuse those rows before they are written.
 
-Those two mechanisms also **corrected the call wall's arithmetic.** `tools/port_split_bl.py` was
+**A piece never crosses a 16 KiB chunk boundary (2026-11-04, `5c.46 AP-DG`).** The recompiler ends every
+chunk file with `ctx->pc = <next chunk base>; return;`, so the ORIGINAL's block ended at the boundary and the
+chassis dispatched the next chunk as its own block. The piece table now cuts there, and the piece that runs
+off the boundary is a 4-column `pc` row whose body returns the boundary pc — the same datum the oracle's
+chunk-exit stop already reports, so it is verified like any other pc row and charged 0. Before this, the
+planner read one chunk per function, so for the **19 of the 103 queued functions (26 of the 400)** whose
+extent spans two chunks every call in the second chunk was invisible and the boundary piece was refused on a
+truncated instruction stream (AP-DG §2).
+
+Those three mechanisms also **corrected the call wall's arithmetic.** `tools/port_split_bl.py` was
 classifying transfers from the instruction COMMENT stream, which prints a local branch and a call the
 same way, so every unconditional `b` inside a function read as a tail call to a same-chunk target. Read
 from the code the recompiler actually emits, the **400** game functions in the 99 % slice are **71 leaf /
-169 split (8 tail-only + 161 real multi-piece splits = 2 157 pieces) / 8 inline / 13 mixed / 62 blocked /
-77 indirect**: **190 expressible today**, not 31 + a hard 248. The 62 blocked are the residue that does
-need the deferred design — pieces keyed INSIDE another function.
+166 split / 8 inline / 13 mixed / 63 blocked / 79 indirect**: **187 expressible today**, and **178 migrated
++ 49 partial = 227 with at least one row** (`--classify`, after AP-DG's 1 179 rows). The 63 blocked are the
+residue that does need the deferred design — pieces keyed INSIDE another function's chunk — and the
+**multi-exit manifest form** (the emitter's branch-chain pieces) is what stands between the port and the
+rest of the slice; the clean-piece queue is drained (37 untouched functions / 36 pieces / 16 rows).
 
 
 ## 3. Verification strategy

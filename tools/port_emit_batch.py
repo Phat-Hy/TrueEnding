@@ -78,8 +78,18 @@ for pc, name, src_file in FNS:
         ' * byte for byte (AP-CQ/AP-CS). Piece bodies read their registers directly, so `args` is `none`.\n'
         ' */\n') % (name, pc, src_file, n_em, n_rf)
     body = (out.with_suffix('.c')).read_text(encoding='utf-8')
-    (ROOT / 'port' / 'native' / ('fn_%s.c' % pc)).write_text(head + body, encoding='utf-8',
-                                                             newline='\n')
+    # 5c.46 AP-DG: NEVER OVERWRITE A HAND-WRITTEN BODY. The wholesale rewrite below is safe for a body
+    # this tool wrote (the emitter is deterministic, so every row that already had one gets a
+    # byte-identical body back - AP-DD 4), but a HAND-written body is not: measured, one run of this
+    # batch rewrote port/native/fn_8071C420.c down to the two pieces the table could render and dropped
+    # the loop in the third, leaving a manifest row pointing at a function that no longer existed. The
+    # emitter stamps its own header, and anything without that stamp is left alone.
+    target = ROOT / 'port' / 'native' / ('fn_%s.c' % pc)
+    if target.exists() and 'EMITTED by tools/port_emit_pieces.py' not in target.read_text(
+            encoding='utf-8', errors='replace')[:400]:
+        print('%-32s REFUSED to overwrite a hand-written body: %s' % (name, target.name))
+        continue
+    target.write_text(head + body, encoding='utf-8', newline='\n')
     rows = (ROOT / 'build' / ('emit_%s.c.rows' % pc)).read_text(encoding='utf-8').splitlines()
     # 5c.46 AP-DD: a re-emit of an ALREADY-migrated function (e.g. one whose refused piece the table
     # can now render) must add only the rows the manifest does not have yet, or the same pc would be

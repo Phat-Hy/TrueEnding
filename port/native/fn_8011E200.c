@@ -1,9 +1,9 @@
-/* Port of fn_8011E200 (0x8011E200, game_player_combat.c) - 25 of its pieces, EMITTED by tools/port_emit_pieces.py from
+/* Port of fn_8011E200 (0x8011E200, game_player_combat.c) - 26 of its pieces, EMITTED by tools/port_emit_pieces.py from
  * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the
  * translator's fixed table, which for the arithmetic/paired-single families calls THE SAME CORE
  * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /
  * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.
- * 10 pieces are REFUSED rather than approximated - every one of them is a branch chain
+ * 9 pieces are REFUSED rather than approximated - every one of them is a branch chain
  * (cmpwi/bc/b/mtctr), i.e. the multi-exit shape AP-CT 4 says the manifest cannot express yet.
  *
  * A piece is dispatched with r1 already at the frame (a continuation) or is the entry (its
@@ -36,9 +36,12 @@
 // PORT-ROW: 0x8011E6F0  tls_native_fn_8011E6F0  pc  none  0x80098948  0x8011E708
 // PORT-ROW: 0x8011E734  tls_native_fn_8011E734  pc  none  0x80099010  0x8011E740
 // PORT-ROW: 0x8011E740  tls_native_fn_8011E740  pc  none  0x80098948  0x8011E758
+// PORT-ROW: 0x8011E80C  tls_native_fn_8011E80C  pc  none  ret:308
 #include <string.h>
 #include <math.h>
 #include "cpu/cpu.h"
+/* tls_native_guest_call (recomp/tls_native_decls.h, generated from the manifest). */
+#include "tls_native_decls.h"
 
 static f32 tls_f32_of(u32 bits) { f32 v; memcpy(&v, &bits, sizeof(v)); return v; }
 static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }
@@ -251,4 +254,11 @@ u32 tls_native_fn_8011E740(CPUState* cpu) {
     cpu->gpr[4] = 1u;   /* li r4,1 */
     cpu->lr = 0x8011E758u;
     return 0x80098948u;
+}
+
+u32 tls_native_fn_8011E80C(CPUState* cpu) {
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)308);   /* lwz r0,308(r1) */
+    cpu->lr = cpu->gpr[0];   /* mtlr r0 */
+    cpu->gpr[1] = cpu->gpr[1] + 304u;   /* addi r1,r1,304 */
+    return cpu->lr;   /* blr */
 }

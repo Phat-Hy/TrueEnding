@@ -26,6 +26,17 @@
 #               with the oracle sentinel, so the check is the piece's own return (5c.46 AP-DF);
 #               a 4-column form of the same row is a returning piece the probe cannot verify.
 #
+# THE CHUNK-EXIT ROW (5c.46 AP-DG). A PIECE NEVER CROSSES A 16 KiB CHUNK BOUNDARY, because the
+# original's block never did: the recompiler ends every chunk file with `ctx->pc = <next chunk base>;
+# return;`, so the chassis dispatched the next chunk as its own block. `tools/port_split_bl.py` cuts a
+# function at each boundary, and the piece that runs off the end of its chunk is a 4-column `pc` row:
+# the body renders the straight-line stream and RETURNS THE BOUNDARY PC, which is exactly what the
+# oracle's chunk-exit stop reports as pc_end, so tls_native_verify_piece checks it like any other pc
+# row. It is charged 0 (guard = 0: the original's block ended there too, and the dispatch the chassis
+# spends at the boundary pc is one the original also spent). Before AP-DG the 19 of 105 queued
+# functions whose extent crosses a boundary were planned from their entry chunk alone, so a call in
+# the second chunk was invisible and the boundary piece was printed with a TRUNCATED stream.
+#
 # Rules:
 #   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
 #   * a function that calls other guest functions is migrated as a CONTINUATION SPLIT - several
@@ -329,14 +340,17 @@
 0x800D68BC	tls_native_fn_800D68BC	pc	none	0x80616430	0x800D68C8	# piece 1: keep the first result in r30, second call
 0x800D68C8	tls_native_fn_800D68C8	pc	none	0x806163B0	0x800D68D4	# piece 2: keep its low byte in r29, third call
 0x800D68D4	tls_native_fn_800D68D4	pc	none	# piece 3: look the key up (or insert at arg5 % count), return one of four arrays
-# HELD 2026-11-04 (AP-CS): fn_8071C420 (0x8071C420) migrates and the gate PASSES with its three rows,
-# but it cannot be CHECKED: 0x8071C488's epilogue returns the caller's lr out of the frame, that caller
-# pc (0x8071CCF0) is in the SAME chunk as the piece, so the piece's oracle chains into the CALLER and its
-# pc_end is a wander (MISMATCH-PC native=8071CCF0 oracle=805F1E80, guard=5). tls_native_probe_piece's
-# "returned to the dispatch lr" stop does NOT help here - for a CONTINUATION piece the dispatch lr is
-# the callee's return address (the piece's own pc), not the caller's lr. Zero [NativeCheck] is part of
-# the protocol, so it stays out. Body kept at port/native/HELD_fn_8071C420.c.txt; the fix is a probe
-# that can name the frame-restored return pc (e.g. the previous piece's own continuation).
+# ---- THE HELD CONTINUATION PIECE REVIVED (5c.46 AP-DG). fn_8071C420 was held since AP-CS for the
+# reason AP-DF then fixed: its last piece (0x8071C488) is a RETURNING piece whose epilogue restores the
+# CALLER's lr from [r1+36], so when the caller lives in the piece's own chunk the oracle ran on into it
+# and reported a wander as pc_end (MISMATCH-PC native=8071CCF0 oracle=805F1E80, guard=5). The `ret:36`
+# token makes tls_native_probe_piece_return() put the oracle sentinel in that slot, so the piece's own
+# `blr` leaves every chunk and the check is the piece's return pc. Rows 0 and 1 are unchanged from the
+# held body; 0x8071C420 allocates a 32-byte frame and remembers r31/r30, 0x8071C448 walks up to
+# *(self+2060) slots of 56 bytes storing f31 as a SINGLE (stfs, not stfd) under the bit mask.
+0x8071C420	tls_native_fn_8071C420	pc	u32,u32,f32	0x805F1E80	0x8071C448	# piece 0: frame, save lr/f31/r31/r30, first call
+0x8071C448	tls_native_fn_8071C448	pc	none	0x805F1EC0	0x8071C488	# piece 1: the mask walk, second call
+0x8071C488	tls_native_fn_8071C488	pc	none	ret:36	# piece 2: RETURNING - restores f31/r31/r30, lr from r1+36, blr
 # BATCH AP-CT (2026-11-04) - the second batch: many-piece functions, where a few instructions of
 # code produce several rows because every call was its own dispatch in the original too.
 0x800B33A8	tls_native_fn_800B33A8	pc	u32	0x80071E04	0x800B33CC	# fn_800B33A8 piece 0: frame + r31/r30, first of SEVEN consecutive calls
@@ -1270,3 +1284,475 @@
 0x8047483C	tls_native_fn_8047483C	pc	none	ret:292	# piece 15 (returns the caller's lr)
 # ---- fn_800ACCB8 (0x800ACCB8, game_pane.c): 7 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
 0x800ACFB8	tls_native_fn_800ACFB8	pc	none	ret:68	# piece 7 (returns the caller's lr)
+# ---- sys_copyString (0x8000EB8C, game_system.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x8000EB8C	tls_native_fn_8000EB8C	pc	none	0x8069533C	0x8000EBB4	# piece 0
+# ---- actor_validateIndex (0x80013DC4, game_actor.c): 3 of its pieces, EMITTED from the plan (8 refused), 3 new row(s).
+# ---- fn_800500FC (0x800500FC, game_player.c): 2 of its pieces, EMITTED from the plan (3 refused), 2 new row(s).
+0x800500FC	tls_native_fn_800500FC	pc	none	0x80695EA0	0x80050118	# piece 0
+0x80050298	tls_native_fn_80050298	pc	none	ret:84	# piece 4 (returns the caller's lr from r1+84)
+# ---- player_transformBoundingSphe (0x80051CD8, game_player.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x80051CD8	tls_native_fn_80051CD8	pc	none	0x805F8CA0	0x80051D44	# piece 0
+0x80051D44	tls_native_fn_80051D44	pc	none	0x805F93C0	0x80051D68	# piece 1
+# ---- fn_80054038 (0x80054038, game_ai.c): 10 of its pieces, EMITTED from the plan (8 refused), 10 new row(s).
+0x80054038	tls_native_fn_80054038	pc	none	0x80695EA4	0x80054054	# piece 0
+0x800540B4	tls_native_fn_800540B4	pc	none	0x805F9990	0x800540F4	# piece 2
+0x8005415C	tls_native_fn_8005415C	pc	none	0x805F9990	0x8005419C	# piece 4
+0x8005419C	tls_native_fn_8005419C	pc	none	# piece 5 (runs off the chunk boundary at 0x800541C0 - 4 columns)
+0x800541C0	tls_native_fn_800541C0	pc	none	0x805F9920	0x800541EC	# piece 6
+0x8005426C	tls_native_fn_8005426C	pc	none	0x805F9990	0x8005427C	# piece 9
+0x80054458	tls_native_fn_80054458	pc	none	0x805F99B0	0x80054468	# piece 11
+0x80054468	tls_native_fn_80054468	pc	none	0x805F99B0	0x80054478	# piece 12
+0x80054478	tls_native_fn_80054478	pc	none	0x805F9990	0x80054484	# piece 13
+0x8005453C	tls_native_fn_8005453C	pc	none	ret:308	# piece 17 (returns the caller's lr from r1+308)
+# ---- atn_ColliObject_testRay (0x80058120, game_mission.c): 1 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
+0x80058120	tls_native_fn_80058120	pc	none	0x80051A88	0x80058154	# piece 0
+# ---- mission_updateObjectiveTarge (0x800588FC, game_mission.c): 5 of its pieces, EMITTED from the plan (2 refused), 5 new row(s).
+0x800588FC	tls_native_fn_800588FC	pc	none	0x80472C90	0x80058928	# piece 0
+0x80058958	tls_native_fn_80058958	pc	none	0x805F9940	0x80058978	# piece 2
+0x80058978	tls_native_fn_80058978	pc	none	0x805F9940	0x8005899C	# piece 3
+0x8005899C	tls_native_fn_8005899C	pc	none	0x805F9940	0x800589C0	# piece 4
+0x800589C0	tls_native_fn_800589C0	pc	none	0x805F9940	0x800589D4	# piece 5
+# ---- talk_parseQuotedString (0x8005B3CC, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x8005B3CC	tls_native_fn_8005B3CC	pc	none	0x80006648	0x8005B3F0	# piece 0
+# ---- talk_parseDialogue (0x8005B710, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x8005B710	tls_native_fn_8005B710	pc	none	0x80006648	0x8005B734	# piece 0
+# ---- talk_formatQuotedString (0x8005B9CC, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x8005B9CC	tls_native_fn_8005B9CC	pc	none	0x80006648	0x8005B9F0	# piece 0
+# ---- fn_8005E838 (0x8005E838, game_equip.c): 6 of its pieces, EMITTED from the plan (7 refused), 6 new row(s).
+0x8005E838	tls_native_fn_8005E838	pc	none	0x80695E90	0x8005E8B4	# piece 0
+0x8005E9CC	tls_native_fn_8005E9CC	pc	none	0x805F93C0	0x8005EA1C	# piece 3
+0x8005EA1C	tls_native_fn_8005EA1C	pc	none	0x805F93C0	0x8005EA70	# piece 4
+0x8005EA70	tls_native_fn_8005EA70	pc	none	0x805F93C0	0x8005EAC0	# piece 5
+0x8005ECE8	tls_native_fn_8005ECE8	pc	none	0x80695EDC	0x8005ED58	# piece 11
+0x8005ED58	tls_native_fn_8005ED58	pc	none	ret:484	# piece 12 (returns the caller's lr from r1+484)
+# ---- fn_8005F36C (0x8005F36C, game_equip.c): 4 of its pieces, EMITTED from the plan (8 refused), 4 new row(s).
+0x8005F36C	tls_native_fn_8005F36C	pc	none	0x80695E8C	0x8005F410	# piece 0
+0x8005F628	tls_native_fn_8005F628	pc	none	0x805F93C0	0x8005F65C	# piece 4
+0x8005F864	tls_native_fn_8005F864	pc	none	0x80695ED8	0x8005F8FC	# piece 10
+0x8005F8FC	tls_native_fn_8005F8FC	pc	none	ret:516	# piece 11 (returns the caller's lr from r1+516)
+# ---- script_executeCommand (0x8006F420, game_script.c): 1 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
+# ---- fn_8006FAB0 (0x8006FAB0, game_script.c): 3 of its pieces, EMITTED from the plan (3 refused), 3 new row(s).
+0x8006FAB0	tls_native_fn_8006FAB0	pc	none	0x80695E8C	0x8006FAEC	# piece 0
+0x8006FC7C	tls_native_fn_8006FC7C	pc	none	0x805F9990	0x8006FC8C	# piece 2
+0x8006FDC8	tls_native_fn_8006FDC8	pc	none	ret:356	# piece 5 (returns the caller's lr from r1+356)
+# ---- fn_800704DC (0x800704DC, game_script.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
+0x800704DC	tls_native_fn_800704DC	pc	none	0x80695E98	0x80070520	# piece 0
+0x80070520	tls_native_fn_80070520	pc	none	0x805F97D0	0x80070664	# piece 1
+0x800709E4	tls_native_fn_800709E4	pc	none	ret:404	# piece 3 (returns the caller's lr from r1+404)
+# ---- gx_applyRenderState (0x800761A8, game_sequence.c): 3 of its pieces, EMITTED from the plan (8 refused), 3 new row(s).
+0x80076250	tls_native_fn_80076250	pc	none	0x80617E40	0x80076258	# piece 1
+0x80076274	tls_native_fn_80076274	pc	none	0x80617E40	0x8007627C	# piece 3
+0x80076380	tls_native_fn_80076380	pc	none	0x80617DA0	0x8007638C	# piece 9
+# ---- fn_80076BE4 (0x80076BE4, game_sequence.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
+0x80076C1C	tls_native_fn_80076C1C	pc	none	0x806130F0	0x80076C24	# piece 1
+0x80076C24	tls_native_fn_80076C24	pc	none	0x806136C0	0x80076C30	# piece 2
+0x80076C30	tls_native_fn_80076C30	pc	none	ret:20	# piece 3 (returns the caller's lr from r1+20)
+# ---- fn_80080048 (0x80080048, game_world.c): 4 of its pieces, EMITTED from the plan (8 refused), 4 new row(s).
+0x80080048	tls_native_fn_80080048	pc	none	0x80695EAC	0x800800AC	# piece 0
+0x800804C0	tls_native_fn_800804C0	pc	none	ret:196	# piece 11 (returns the caller's lr from r1+196)
+# ---- dtor_80084684 (0x80084684, game_field.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
+0x800846E4	tls_native_fn_800846E4	pc	none	ret:20	# piece 3 (returns the caller's lr from r1+20)
+# ---- fn_8008E818 (0x8008E818, game_marker.c): 5 of its pieces, EMITTED from the plan (5 refused), 5 new row(s).
+0x8008ED70	tls_native_fn_8008ED70	pc	none	0x804761CC	0x8008ED7C	# piece 4
+0x8008EE3C	tls_native_fn_8008EE3C	pc	none	0x80695EEC	0x8008EEBC	# piece 8
+0x8008EEBC	tls_native_fn_8008EEBC	pc	none	ret:708	# piece 9 (returns the caller's lr from r1+708)
+# ---- fn_8008F5F8 (0x8008F5F8, game_marker.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
+0x8008F5F8	tls_native_fn_8008F5F8	pc	none	0x80695E9C	0x8008F61C	# piece 0
+0x8008F61C	tls_native_fn_8008F61C	pc	none	0x805F9420	0x8008F754	# piece 1
+0x8008FA14	tls_native_fn_8008FA14	pc	none	ret:308	# piece 3 (returns the caller's lr from r1+308)
+# ---- atn_Model_draw (0x8008FA24, game_marker.c): 5 of its pieces, EMITTED from the plan (5 refused), 5 new row(s).
+0x8008FA24	tls_native_fn_8008FA24	pc	none	0x80695EA0	0x8008FAB0	# piece 0
+0x80090060	tls_native_fn_80090060	pc	none	0x8004FF58	0x80090098	# piece 4
+0x80090228	tls_native_fn_80090228	pc	none	0x80695EEC	0x800902AC	# piece 8
+0x800902AC	tls_native_fn_800902AC	pc	none	ret:836	# piece 9 (returns the caller's lr from r1+836)
+# ---- fn_80094D88 (0x80094D88, game_target.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x80094E18	tls_native_fn_80094E18	pc	none	ret:52	# piece 2 (returns the caller's lr from r1+52)
+# ---- atn_Lockon_updateTargetTextu (0x800954DC, game_lockon.c): 2 of its pieces, EMITTED from the plan (6 refused), 2 new row(s).
+0x800954DC	tls_native_fn_800954DC	pc	none	0x80695EA0	0x80095528	# piece 0
+0x80095740	tls_native_fn_80095740	pc	none	ret:164	# piece 7 (returns the caller's lr from r1+164)
+# ---- fn_8009A490 (0x8009A490, game_focus.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x8009A4C8	tls_native_fn_8009A4C8	pc	none	0x805F89F0	0x8009A4D8	# piece 1
+# ---- fn_8009A504 (0x8009A504, game_focus.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x8009A548	tls_native_fn_8009A548	pc	none	0x805F89F0	0x8009A558	# piece 1
+# ---- atn_Model_drawSubNodes (0x8009B93C, game_reticle.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x8009B9D4	tls_native_fn_8009B9D4	pc	none	ret:68	# piece 2 (returns the caller's lr from r1+68)
+# ---- atn_Model_setupMeshMaterial (0x8009BF3C, game_reticle.c): 15 of its pieces, EMITTED from the plan (13 refused), 15 new row(s).
+0x8009C108	tls_native_fn_8009C108	pc	none	0x806175F0	0x8009C180	# piece 6
+0x8009C180	tls_native_fn_8009C180	pc	none	0x80615B60	0x8009C194	# piece 7
+0x8009C1B0	tls_native_fn_8009C1B0	pc	none	0x8007642C	0x8009C1C0	# piece 9
+0x8009C1E4	tls_native_fn_8009C1E4	pc	none	0x80615B60	0x8009C1F8	# piece 11
+0x8009C1F8	tls_native_fn_8009C1F8	pc	none	0x806175F0	0x8009C22C	# piece 12
+0x8009C22C	tls_native_fn_8009C22C	pc	none	0x80617520	0x8009C240	# piece 13
+0x8009C240	tls_native_fn_8009C240	pc	none	0x80617520	0x8009C254	# piece 14
+0x8009C254	tls_native_fn_8009C254	pc	none	0x80617520	0x8009C268	# piece 15
+0x8009C3A4	tls_native_fn_8009C3A4	pc	none	0x806175F0	0x8009C41C	# piece 19
+0x8009C41C	tls_native_fn_8009C41C	pc	none	0x80615B60	0x8009C430	# piece 20
+0x8009C44C	tls_native_fn_8009C44C	pc	none	0x8007642C	0x8009C45C	# piece 22
+0x8009C484	tls_native_fn_8009C484	pc	none	0x80617730	0x8009C4B0	# piece 24
+0x8009C4E0	tls_native_fn_8009C4E0	pc	none	0x800761A8	0x8009C4E8	# piece 26
+0x8009C4E8	tls_native_fn_8009C4E8	pc	none	ret:228	# piece 27 (returns the caller's lr from r1+228)
+# ---- fn_8009C84C (0x8009C84C, game_reticle.c): 4 of its pieces, EMITTED from the plan (3 refused), 4 new row(s).
+0x8009CC18	tls_native_fn_8009CC18	pc	none	ret:292	# piece 6 (returns the caller's lr from r1+292)
+# ---- hud_updateTargetReticle (0x8009E6EC, game_hud.c): 3 of its pieces, EMITTED from the plan (11 refused), 3 new row(s).
+0x8009E890	tls_native_fn_8009E890	pc	none	0x8004FF58	0x8009E8B8	# piece 3
+# ---- atn_HUD_projectWorldPoints (0x8009F4AC, game_hud.c): 3 of its pieces, EMITTED from the plan (4 refused), 3 new row(s).
+0x8009F670	tls_native_fn_8009F670	pc	none	0x80695EF8	0x8009F678	# piece 5
+0x8009F678	tls_native_fn_8009F678	pc	none	ret:196	# piece 6 (returns the caller's lr from r1+196)
+# ---- fn_800A0448 (0x800A0448, game_gauge.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x800A0448	tls_native_fn_800A0448	pc	none	0x80473F50	0x800A0460	# piece 0
+0x800A0484	tls_native_fn_800A0484	pc	none	ret:20	# piece 2 (returns the caller's lr from r1+20)
+# ---- fn_800A5B40 (0x800A5B40, game_msg.c): 1 of its pieces, EMITTED from the plan (5 refused), 1 new row(s).
+0x800A5B40	tls_native_fn_800A5B40	pc	none	0x80682544	0x800A5B7C	# piece 0
+# ---- fn_800A81F8 (0x800A81F8, game_cursor_ui.c): 5 of its pieces, EMITTED from the plan (2 refused), 5 new row(s).
+0x800A8338	tls_native_fn_800A8338	pc	none	0x805F99B0	0x800A835C	# piece 1
+0x800A835C	tls_native_fn_800A835C	pc	none	0x805F9920	0x800A8364	# piece 2
+0x800A8380	tls_native_fn_800A8380	pc	none	0x805F98D0	0x800A83A4	# piece 4
+0x800A83A4	tls_native_fn_800A83A4	pc	none	0x805F9990	0x800A83C4	# piece 5
+0x800A83C4	tls_native_fn_800A83C4	pc	none	ret:196	# piece 6 (returns the caller's lr from r1+196)
+# ---- fn_800A8CB8 (0x800A8CB8, game_cursor_ui.c): 6 of its pieces, EMITTED from the plan (2 refused), 6 new row(s).
+0x800A8DF4	tls_native_fn_800A8DF4	pc	none	0x805F98D0	0x800A8E5C	# piece 1
+0x800A8E5C	tls_native_fn_800A8E5C	pc	none	0x805F98D0	0x800A8E68	# piece 2
+0x800A8E68	tls_native_fn_800A8E68	pc	none	0x805F99B0	0x800A8E78	# piece 3
+0x800A8E78	tls_native_fn_800A8E78	pc	none	0x805F99B0	0x800A8E88	# piece 4
+0x800A8EE4	tls_native_fn_800A8EE4	pc	none	0x805F9990	0x800A8EF0	# piece 6
+0x800A8EF0	tls_native_fn_800A8EF0	pc	none	ret:228	# piece 7 (returns the caller's lr from r1+228)
+# ---- fn_800B5528 (0x800B5528, game_sprite.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x800B5984	tls_native_fn_800B5984	pc	none	ret:228	# piece 2 (returns the caller's lr from r1+228)
+# ---- fn_800BEDA8 (0x800BEDA8, game_model.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_800BFCB4 (0x800BFCB4, game_motion.c): 22 of its pieces, EMITTED from the plan (16 refused), 14 new row(s).
+0x800C01BC	tls_native_fn_800C01BC	pc	none	# piece 22 (runs off the chunk boundary at 0x800C01C0 - 4 columns)
+0x800C02E8	tls_native_fn_800C02E8	pc	none	0x80613520	0x800C0300	# piece 27
+0x800C0300	tls_native_fn_800C0300	pc	none	0x80613520	0x800C0318	# piece 28
+0x800C0318	tls_native_fn_800C0318	pc	none	0x805F95A0	0x800C0358	# piece 29
+0x800C0358	tls_native_fn_800C0358	pc	none	0x80618290	0x800C0364	# piece 30
+0x800C0364	tls_native_fn_800C0364	pc	none	0x805F8980	0x800C036C	# piece 31
+0x800C036C	tls_native_fn_800C036C	pc	none	0x80618350	0x800C0378	# piece 32
+0x800C0378	tls_native_fn_800C0378	pc	none	0x80618400	0x800C0380	# piece 33
+0x800C0380	tls_native_fn_800C0380	pc	none	0x80614790	0x800C0390	# piece 34
+0x800C04E0	tls_native_fn_800C04E0	pc	none	0x80695EE8	0x800C04F8	# piece 36
+0x800C04F8	tls_native_fn_800C04F8	pc	none	ret:260	# piece 37 (returns the caller's lr from r1+260)
+# ---- fn_800C06B0 (0x800C06B0, game_motion.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x800C08A0	tls_native_fn_800C08A0	pc	none	ret:68	# piece 2 (returns the caller's lr from r1+68)
+# ---- fn_800C24B4 (0x800C24B4, game_skeleton.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x800C24B4	tls_native_fn_800C24B4	pc	none	0x80477FDC	0x800C24D4	# piece 0
+0x800C24F8	tls_native_fn_800C24F8	pc	none	ret:20	# piece 3 (returns the caller's lr from r1+20)
+# ---- fn_800E0F84 (0x800E0F84, game_particle.c): 2 of its pieces, EMITTED from the plan (4 refused), 2 new row(s).
+0x800E108C	tls_native_fn_800E108C	pc	none	0x80013F78	0x800E10AC	# piece 3
+0x800E1134	tls_native_fn_800E1134	pc	none	ret:52	# piece 5 (returns the caller's lr from r1+52)
+# ---- fn_800E114C (0x800E114C, game_particle.c): 2 of its pieces, EMITTED from the plan (3 refused), 2 new row(s).
+0x800E133C	tls_native_fn_800E133C	pc	none	0x80013F78	0x800E135C	# piece 3
+0x800E135C	tls_native_fn_800E135C	pc	none	ret:68	# piece 4 (returns the caller's lr from r1+68)
+# ---- cam_initTrajectoryParams (0x800EC440, game_cam_controller.c): 5 of its pieces, EMITTED from the plan (1 refused), 5 new row(s).
+0x800EC440	tls_native_fn_800EC440	pc	none	0x8069533C	0x800EC484	# piece 0
+0x800EC484	tls_native_fn_800EC484	pc	none	0x80013DC4	0x800EC494	# piece 1
+0x800EC494	tls_native_fn_800EC494	pc	none	0x80013F78	0x800EC4B8	# piece 2
+# ---- fn_800EC7F0 (0x800EC7F0, game_cam_controller.c): 2 of its pieces, EMITTED from the plan (5 refused), 2 new row(s).
+# ---- cam_setLookAtTarget (0x800ED42C, game_cam_controller.c): 1 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
+# ---- fn_800F3EF4 (0x800F3EF4, game_frustum.c): 16 of its pieces, EMITTED from the plan (34 refused), 16 new row(s).
+0x800F3EF4	tls_native_fn_800F3EF4	pc	none	0x80695E98	0x800F3F38	# piece 0
+0x800F427C	tls_native_fn_800F427C	pc	none	0x80103600	0x800F4288	# piece 6
+0x800F4928	tls_native_fn_800F4928	pc	none	0x80103600	0x800F4934	# piece 25
+0x800F4D94	tls_native_fn_800F4D94	pc	none	0x801055A8	0x800F4DA0	# piece 36
+0x800F4DA0	tls_native_fn_800F4DA0	pc	none	0x80109F7C	0x800F4DA8	# piece 37
+0x800F4DA8	tls_native_fn_800F4DA8	pc	none	0x80375184	0x800F4DB0	# piece 38
+0x800F4EEC	tls_native_fn_800F4EEC	pc	none	0x8010AEF4	0x800F4EF4	# piece 40
+0x800F4EF4	tls_native_fn_800F4EF4	pc	none	0x8010C3E4	0x800F4EFC	# piece 41
+0x800F4EFC	tls_native_fn_800F4EFC	pc	none	0x80107584	0x800F4F04	# piece 42
+0x800F4F04	tls_native_fn_800F4F04	pc	none	0x8010A868	0x800F4F0C	# piece 43
+0x800F52E0	tls_native_fn_800F52E0	pc	none	ret:388	# piece 49 (returns the caller's lr from r1+388)
+# ---- fn_80103FD4 (0x80103FD4, game_collision_bsp.c): 7 of its pieces, EMITTED from the plan (24 refused), 7 new row(s).
+0x80103FD4	tls_native_fn_80103FD4	pc	none	0x80695E78	0x80104078	# piece 0
+0x80104078	tls_native_fn_80104078	pc	none	0x80210220	0x8010409C	# piece 1
+0x80105500	tls_native_fn_80105500	pc	none	ret:596	# piece 30 (returns the caller's lr from r1+596)
+# ---- fn_801055A8 (0x801055A8, game_collision_query.c): 2 of its pieces, EMITTED from the plan (11 refused), 2 new row(s).
+# ---- fn_8010C3E4 (0x8010C3E4, game_phys_spring.c): 3 of its pieces, EMITTED from the plan (6 refused), 3 new row(s).
+0x8010C3E4	tls_native_fn_8010C3E4	pc	none	0x80695E88	0x8010C428	# piece 0
+0x8010C830	tls_native_fn_8010C830	pc	none	0x80219558	0x8010C83C	# piece 6
+0x8010C938	tls_native_fn_8010C938	pc	none	ret:212	# piece 8 (returns the caller's lr from r1+212)
+# ---- fn_80147A18 (0x80147A18, game_quest_reward.c): 1 of its pieces, EMITTED from the plan (5 refused), 1 new row(s).
+# ---- fn_801EC158 (0x801EC158, game_net_sync.c): 31 of its pieces, EMITTED from the plan (7 refused), 31 new row(s).
+0x801EC158	tls_native_fn_801EC158	pc	none	0x80695EAC	0x801EC16C	# piece 0
+0x801EC3E0	tls_native_fn_801EC3E0	pc	none	0x800DC6B4	0x801EC3E8	# piece 3
+0x801EC3E8	tls_native_fn_801EC3E8	pc	none	0x801F04FC	0x801EC400	# piece 4
+0x801EC400	tls_native_fn_801EC400	pc	none	0x801F04FC	0x801EC414	# piece 5
+0x801EC414	tls_native_fn_801EC414	pc	none	0x801F04FC	0x801EC428	# piece 6
+0x801EC428	tls_native_fn_801EC428	pc	none	0x801F04FC	0x801EC43C	# piece 7
+0x801EC43C	tls_native_fn_801EC43C	pc	none	0x801F04FC	0x801EC450	# piece 8
+0x801EC450	tls_native_fn_801EC450	pc	none	0x801F0544	0x801EC468	# piece 9
+0x801EC49C	tls_native_fn_801EC49C	pc	none	0x800DC6B4	0x801EC4A4	# piece 11
+0x801EC4A4	tls_native_fn_801EC4A4	pc	none	0x801F04FC	0x801EC4BC	# piece 12
+0x801EC4BC	tls_native_fn_801EC4BC	pc	none	0x801F04FC	0x801EC4D0	# piece 13
+0x801EC4D0	tls_native_fn_801EC4D0	pc	none	0x801F04FC	0x801EC4E4	# piece 14
+0x801EC4E4	tls_native_fn_801EC4E4	pc	none	0x801F04FC	0x801EC4F8	# piece 15
+0x801EC4F8	tls_native_fn_801EC4F8	pc	none	0x801F0544	0x801EC510	# piece 16
+0x801EC544	tls_native_fn_801EC544	pc	none	0x800DC6B4	0x801EC54C	# piece 18
+0x801EC54C	tls_native_fn_801EC54C	pc	none	0x801F04FC	0x801EC564	# piece 19
+0x801EC564	tls_native_fn_801EC564	pc	none	0x801F0544	0x801EC570	# piece 20
+0x801EC588	tls_native_fn_801EC588	pc	none	0x800DC6B4	0x801EC590	# piece 22
+0x801EC590	tls_native_fn_801EC590	pc	none	0x801F0364	0x801EC5A8	# piece 23
+0x801EC5A8	tls_native_fn_801EC5A8	pc	none	0x801F03AC	0x801EC5B4	# piece 24
+0x801EC5CC	tls_native_fn_801EC5CC	pc	none	0x800DC6B4	0x801EC5D4	# piece 26
+0x801EC5D4	tls_native_fn_801EC5D4	pc	none	0x801F04FC	0x801EC5EC	# piece 27
+0x801EC5EC	tls_native_fn_801EC5EC	pc	none	0x801F04FC	0x801EC600	# piece 28
+0x801EC600	tls_native_fn_801EC600	pc	none	0x801F04FC	0x801EC614	# piece 29
+0x801EC614	tls_native_fn_801EC614	pc	none	0x801F04FC	0x801EC628	# piece 30
+0x801EC628	tls_native_fn_801EC628	pc	none	0x801F0544	0x801EC640	# piece 31
+0x801EC674	tls_native_fn_801EC674	pc	none	0x800DC6B4	0x801EC67C	# piece 33
+0x801EC67C	tls_native_fn_801EC67C	pc	none	0x801F04FC	0x801EC694	# piece 34
+0x801EC694	tls_native_fn_801EC694	pc	none	0x801F0544	0x801EC6A0	# piece 35
+0x801EC6A0	tls_native_fn_801EC6A0	pc	none	0x80695EF8	0x801EC6B0	# piece 36
+0x801EC6B0	tls_native_fn_801EC6B0	pc	none	ret:68	# piece 37 (returns the caller's lr from r1+68)
+# ---- fn_801F1048 (0x801F1048, game_net_rank.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x801F1048	tls_native_fn_801F1048	pc	none	0x801F4484	0x801F106C	# piece 0
+# ---- fn_801F3E20 (0x801F3E20, game_save_header.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x801F3E9C	tls_native_fn_801F3E9C	pc	none	0x8006F72C	0x801F3EC0	# piece 1
+# ---- fn_801F72D4 (0x801F72D4, game_save_crc.c): 1 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
+0x801F72D4	tls_native_fn_801F72D4	pc	none	0x800DC6B4	0x801F731C	# piece 0
+# ---- save_writeBackupSlot (0x801F7590, game_save_backup.c): 1 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
+0x801F7590	tls_native_fn_801F7590	pc	none	0x800DC6B4	0x801F75D8	# piece 0
+# ---- fn_80205BE8 (0x80205BE8, game_system_log.c): 4 of its pieces, EMITTED from the plan (5 refused), 4 new row(s).
+0x8020683C	tls_native_fn_8020683C	pc	none	ret:68	# piece 8 (returns the caller's lr from r1+68)
+# ---- task_lookupTagIndex (0x802180A8, game_sys_task_worker.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x802180A8	tls_native_fn_802180A8	pc	none	0x800DC6B4	0x802180B8	# piece 0
+# ---- fn_8022C3F0 (0x8022C3F0, game_res_texture.c): 2 of its pieces, EMITTED from the plan (5 refused), 2 new row(s).
+0x8022C3F0	tls_native_fn_8022C3F0	pc	none	0x80695E9C	0x8022C414	# piece 0
+0x8022C9B8	tls_native_fn_8022C9B8	pc	none	ret:100	# piece 6 (returns the caller's lr from r1+100)
+# ---- fn_8022D790 (0x8022D790, game_res_model.c): 2 of its pieces, EMITTED from the plan (4 refused), 2 new row(s).
+0x8022D790	tls_native_fn_8022D790	pc	none	0x80695EA8	0x8022D7A4	# piece 0
+0x8022DA60	tls_native_fn_8022DA60	pc	none	ret:68	# piece 5 (returns the caller's lr from r1+68)
+# ---- fn_80230034 (0x80230034, game_res_motion.c): 3 of its pieces, EMITTED from the plan (2 refused), 3 new row(s).
+0x80230034	tls_native_fn_80230034	pc	none	0x80695E9C	0x80230050	# piece 0
+0x802301C0	tls_native_fn_802301C0	pc	none	0x80695EE8	0x802301DC	# piece 3
+0x802301DC	tls_native_fn_802301DC	pc	none	ret:116	# piece 4 (returns the caller's lr from r1+116)
+# ---- fn_802301EC (0x802301EC, game_res_motion.c): 2 of its pieces, EMITTED from the plan (5 refused), 2 new row(s).
+0x802301EC	tls_native_fn_802301EC	pc	none	0x80695EAC	0x80230210	# piece 0
+0x80230770	tls_native_fn_80230770	pc	none	ret:308	# piece 6 (returns the caller's lr from r1+308)
+# ---- fn_80230F3C (0x80230F3C, game_res_motion.c): 4 of its pieces, EMITTED from the plan (7 refused), 4 new row(s).
+0x802311CC	tls_native_fn_802311CC	pc	none	0x805F9940	0x802311F0	# piece 5
+0x802311F0	tls_native_fn_802311F0	pc	none	0x805F9940	0x80231214	# piece 6
+# ---- fn_80231508 (0x80231508, game_res_sound.c): 5 of its pieces, EMITTED from the plan (4 refused), 5 new row(s).
+0x8023158C	tls_native_fn_8023158C	pc	none	0x805F8E70	0x8023159C	# piece 1
+0x8023159C	tls_native_fn_8023159C	pc	none	0x805F89F0	0x802315AC	# piece 2
+0x80231684	tls_native_fn_80231684	pc	none	0x805F89F0	0x80231694	# piece 5
+0x80231694	tls_native_fn_80231694	pc	none	0x805F89F0	0x802316A4	# piece 6
+0x80231710	tls_native_fn_80231710	pc	none	ret:340	# piece 8 (returns the caller's lr from r1+340)
+# ---- fn_80232D04 (0x80232D04, game_res_sound.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x80232D04	tls_native_fn_80232D04	pc	none	0x80695E9C	0x80232D28	# piece 0
+0x80232E38	tls_native_fn_80232E38	pc	none	ret:84	# piece 3 (returns the caller's lr from r1+84)
+# ---- fn_80233678 (0x80233678, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x80233800	tls_native_fn_80233800	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36)
+# ---- fn_80233B40 (0x80233B40, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+0x80233D64	tls_native_fn_80233D64	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36)
+# ---- fn_80233D74 (0x80233D74, game_res_effect.c): 2 of its pieces, EMITTED from the plan (20 refused), 2 new row(s).
+0x802341C0	tls_native_fn_802341C0	pc	none	0x80680CF8	0x802341C4	# piece 10
+# ---- fn_80235968 (0x80235968, game_res_font.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_80236B84 (0x80236B84, game_res_msg.c): 2 of its pieces, EMITTED from the plan (3 refused), 2 new row(s).
+0x80236B84	tls_native_fn_80236B84	pc	none	0x80695E90	0x80236BA8	# piece 0
+0x80236FEC	tls_native_fn_80236FEC	pc	none	ret:164	# piece 4 (returns the caller's lr from r1+164)
+# ---- fn_80236FFC (0x80236FFC, game_res_msg.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x80236FFC	tls_native_fn_80236FFC	pc	none	0x80695EA8	0x80237010	# piece 0
+0x8023719C	tls_native_fn_8023719C	pc	none	ret:52	# piece 3 (returns the caller's lr from r1+52)
+# ---- world_getGlobalFlag (0x80370174, game_system_kpad_read.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+# ---- fn_8039AB10 (0x8039AB10, game_system_net_ghost.c): 7 of its pieces, EMITTED from the plan (4 refused), 7 new row(s).
+0x8039AF40	tls_native_fn_8039AF40	pc	none	ret:404	# piece 10 (returns the caller's lr from r1+404)
+# ---- fn_8039B2BC (0x8039B2BC, game_system_net_ghost.c): 5 of its pieces, EMITTED from the plan (6 refused), 5 new row(s).
+0x8039B3FC	tls_native_fn_8039B3FC	pc	none	0x805F8E70	0x8039B43C	# piece 2
+0x8039B43C	tls_native_fn_8039B43C	pc	none	0x805F89F0	0x8039B44C	# piece 3
+0x8039B7A0	tls_native_fn_8039B7A0	pc	none	ret:516	# piece 10 (returns the caller's lr from r1+516)
+# ---- fn_804918A4 (0x804918A4, game_coliseum_enemy.c): 3 of its pieces, EMITTED from the plan (6 refused), 3 new row(s).
+0x804918A4	tls_native_fn_804918A4	pc	none	0x80695E9C	0x804918C8	# piece 0
+0x80491D40	tls_native_fn_80491D40	pc	none	ret:116	# piece 8 (returns the caller's lr from r1+116)
+# ---- fn_80497874 (0x80497874, game_coliseum_ranking.c): 24 of its pieces, EMITTED from the plan (20 refused), 15 new row(s).
+0x804981AC	tls_native_fn_804981AC	pc	none	# piece 35 (runs off the chunk boundary at 0x804981C0 - 4 columns)
+0x804981F4	tls_native_fn_804981F4	pc	none	0x805F89F0	0x80498204	# piece 37
+0x8049824C	tls_native_fn_8049824C	pc	none	0x805F89F0	0x8049825C	# piece 39
+0x8049825C	tls_native_fn_8049825C	pc	none	0x805F89F0	0x8049829C	# piece 40
+0x80498344	tls_native_fn_80498344	pc	none	ret:1508	# piece 43 (returns the caller's lr from r1+1508)
+# ---- fn_805391E8 (0x805391E8, game_net_spectate_hud.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x805391E8	tls_native_fn_805391E8	pc	none	0x800081C0	0x8053920C	# piece 0
+# ---- fn_80565F38 (0x80565F38, game_wii_mii_parser.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x80565FCC	tls_native_fn_80565FCC	pc	none	0x800C258C	0x80565FD8	# piece 1
+0x80565FFC	tls_native_fn_80565FFC	pc	none	ret:36	# piece 3 (returns the caller's lr from r1+36)
+# ---- fn_8059E9A8 (0x8059E9A8, game_util_md5.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+# ---- net_getGlobalContext (0x807187D0, game_net_sdk_058.c): 4 of its pieces, EMITTED from the plan (1 refused), 4 new row(s).
+0x8071883C	tls_native_fn_8071883C	pc	none	0x805F4BC0	0x80718844	# piece 1
+0x80718844	tls_native_fn_80718844	pc	none	0x805F30F0	0x8071884C	# piece 2
+0x8071884C	tls_native_fn_8071884C	pc	none	0x80695420	0x80718864	# piece 3
+0x80718864	tls_native_fn_80718864	pc	none	ret:20	# piece 4 (returns the caller's lr from r1+20)
+# ---- fn_8071C420 (0x8071C420, game_net_sdk_060.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- net_listClearAll (0x80725170, game_net_sdk_064.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- atn_Model_setupMeshMaterial (0x8009BF3C, game_reticle.c): 14 of its pieces, EMITTED from the plan (14 refused), 0 new row(s).
+# ---- fn_800F3EF4 (0x800F3EF4, game_event_cutscene_cam.c): 16 of its pieces, EMITTED from the plan (34 refused), 0 new row(s).
+# ---- sys_copyString (0x8000EB8C, game_system.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- actor_validateIndex (0x80013DC4, game_actor.c): 3 of its pieces, EMITTED from the plan (8 refused), 0 new row(s).
+# ---- fn_800500FC (0x800500FC, game_player.c): 2 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- player_transformBoundingSphe (0x80051CD8, game_player.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80054038 (0x80054038, game_ai.c): 10 of its pieces, EMITTED from the plan (8 refused), 0 new row(s).
+# ---- atn_ColliObject_testRay (0x80058120, game_mission.c): 1 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- mission_updateObjectiveTarge (0x800588FC, game_mission.c): 5 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- talk_parseQuotedString (0x8005B3CC, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- talk_parseDialogue (0x8005B710, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- talk_formatQuotedString (0x8005B9CC, game_talk.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_8005E838 (0x8005E838, game_equip.c): 6 of its pieces, EMITTED from the plan (7 refused), 0 new row(s).
+# ---- fn_8005F36C (0x8005F36C, game_equip.c): 4 of its pieces, EMITTED from the plan (8 refused), 0 new row(s).
+# ---- script_executeCommand (0x8006F420, game_script.c): 1 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- fn_8006FAB0 (0x8006FAB0, game_script.c): 3 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- fn_800704DC (0x800704DC, game_script.c): 3 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- gx_applyRenderState (0x800761A8, game_sequence.c): 3 of its pieces, EMITTED from the plan (8 refused), 0 new row(s).
+# ---- fn_80076BE4 (0x80076BE4, game_sequence.c): 3 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80080048 (0x80080048, game_world.c): 4 of its pieces, EMITTED from the plan (8 refused), 0 new row(s).
+# ---- dtor_80084684 (0x80084684, game_field.c): 3 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_8008E818 (0x8008E818, game_marker.c): 5 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_8008F5F8 (0x8008F5F8, game_marker.c): 3 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- atn_Model_draw (0x8008FA24, game_marker.c): 5 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_80094D88 (0x80094D88, game_target.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- atn_Lockon_updateTargetTextu (0x800954DC, game_lockon.c): 2 of its pieces, EMITTED from the plan (6 refused), 0 new row(s).
+# ---- fn_8009A490 (0x8009A490, game_focus.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_8009A504 (0x8009A504, game_focus.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- atn_Model_drawSubNodes (0x8009B93C, game_reticle.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- atn_Model_setupMeshMaterial (0x8009BF3C, game_reticle.c): 14 of its pieces, EMITTED from the plan (14 refused), 0 new row(s).
+# ---- fn_8009C84C (0x8009C84C, game_reticle.c): 4 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- hud_updateTargetReticle (0x8009E6EC, game_hud.c): 3 of its pieces, EMITTED from the plan (11 refused), 0 new row(s).
+# ---- atn_HUD_projectWorldPoints (0x8009F4AC, game_hud.c): 3 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_800A0448 (0x800A0448, game_gauge.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_800A5B40 (0x800A5B40, game_msg.c): 1 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_800A81F8 (0x800A81F8, game_cursor_ui.c): 5 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_800A8CB8 (0x800A8CB8, game_cursor_ui.c): 6 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_800B5528 (0x800B5528, game_sprite.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_800BEDA8 (0x800BEDA8, game_model.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_800BFCB4 (0x800BFCB4, game_motion.c): 21 of its pieces, EMITTED from the plan (17 refused), 0 new row(s).
+# ---- fn_800C06B0 (0x800C06B0, game_motion.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_800C24B4 (0x800C24B4, game_skeleton.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_800E0F84 (0x800E0F84, game_particle.c): 2 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_800E114C (0x800E114C, game_particle.c): 2 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- cam_initTrajectoryParams (0x800EC440, game_cam_controller.c): 5 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_800EC7F0 (0x800EC7F0, game_cam_controller.c): 2 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- cam_setLookAtTarget (0x800ED42C, game_cam_controller.c): 1 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_800F3EF4 (0x800F3EF4, game_frustum.c): 16 of its pieces, EMITTED from the plan (34 refused), 0 new row(s).
+# ---- fn_80103FD4 (0x80103FD4, game_collision_bsp.c): 7 of its pieces, EMITTED from the plan (24 refused), 0 new row(s).
+# ---- fn_801055A8 (0x801055A8, game_collision_query.c): 2 of its pieces, EMITTED from the plan (11 refused), 0 new row(s).
+# ---- fn_8010C3E4 (0x8010C3E4, game_phys_spring.c): 3 of its pieces, EMITTED from the plan (6 refused), 0 new row(s).
+# ---- fn_80147A18 (0x80147A18, game_quest_reward.c): 1 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_801EC158 (0x801EC158, game_net_sync.c): 31 of its pieces, EMITTED from the plan (7 refused), 0 new row(s).
+# ---- fn_801F1048 (0x801F1048, game_net_rank.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_801F3E20 (0x801F3E20, game_save_header.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_801F72D4 (0x801F72D4, game_save_crc.c): 1 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- save_writeBackupSlot (0x801F7590, game_save_backup.c): 1 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_80205BE8 (0x80205BE8, game_system_log.c): 4 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- task_lookupTagIndex (0x802180A8, game_sys_task_worker.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_8022C3F0 (0x8022C3F0, game_res_texture.c): 2 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_8022D790 (0x8022D790, game_res_model.c): 2 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_80230034 (0x80230034, game_res_motion.c): 3 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_802301EC (0x802301EC, game_res_motion.c): 2 of its pieces, EMITTED from the plan (5 refused), 0 new row(s).
+# ---- fn_80230F3C (0x80230F3C, game_res_motion.c): 4 of its pieces, EMITTED from the plan (7 refused), 0 new row(s).
+# ---- fn_80231508 (0x80231508, game_res_sound.c): 5 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_80232D04 (0x80232D04, game_res_sound.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_80233678 (0x80233678, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80233B40 (0x80233B40, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80233D74 (0x80233D74, game_res_effect.c): 2 of its pieces, EMITTED from the plan (20 refused), 0 new row(s).
+# ---- fn_80235968 (0x80235968, game_res_font.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80236B84 (0x80236B84, game_res_msg.c): 2 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- fn_80236FFC (0x80236FFC, game_res_msg.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- world_getGlobalFlag (0x80370174, game_system_kpad_read.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_8039AB10 (0x8039AB10, game_system_net_ghost.c): 7 of its pieces, EMITTED from the plan (4 refused), 0 new row(s).
+# ---- fn_8039B2BC (0x8039B2BC, game_system_net_ghost.c): 5 of its pieces, EMITTED from the plan (6 refused), 0 new row(s).
+# ---- fn_804918A4 (0x804918A4, game_coliseum_enemy.c): 3 of its pieces, EMITTED from the plan (6 refused), 0 new row(s).
+# ---- fn_80497874 (0x80497874, game_coliseum_ranking.c): 24 of its pieces, EMITTED from the plan (20 refused), 0 new row(s).
+# ---- fn_805391E8 (0x805391E8, game_net_spectate_hud.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80565F38 (0x80565F38, game_wii_mii_parser.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_8059E9A8 (0x8059E9A8, game_util_md5.c): 1 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- net_getGlobalContext (0x807187D0, game_net_sdk_058.c): 4 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- net_listClearAll (0x80725170, game_net_sdk_064.c): 1 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80073A6C (0x80073A6C, game_sequence.c): 58 of its pieces, EMITTED from the plan (7 refused), 37 new row(s).
+0x80073A6C	tls_native_fn_80073A6C	pc	none	0x80695E84	0x80073A80	# piece 0
+0x800741B4	tls_native_fn_800741B4	pc	none	# piece 50 (runs off the chunk boundary at 0x800741C0 - 4 columns)
+0x800741C0	tls_native_fn_800741C0	pc	none	0x80617460	0x800741D0	# piece 51
+0x800741D0	tls_native_fn_800741D0	pc	none	0x806176F0	0x800741E0	# piece 52
+0x800741E0	tls_native_fn_800741E0	pc	none	0x80617220	0x800741E8	# piece 53
+0x800741E8	tls_native_fn_800741E8	pc	none	0x80617420	0x80074200	# piece 54
+0x80074200	tls_native_fn_80074200	pc	none	0x806174C0	0x8007421C	# piece 55
+0x8007421C	tls_native_fn_8007421C	pc	none	0x80617880	0x80074230	# piece 56
+0x80074230	tls_native_fn_80074230	pc	none	0x806173E0	0x80074248	# piece 57
+0x80074248	tls_native_fn_80074248	pc	none	0x80617460	0x80074264	# piece 58
+0x80074264	tls_native_fn_80074264	pc	none	0x806176F0	0x80074274	# piece 59
+0x80074274	tls_native_fn_80074274	pc	none	0x80617220	0x8007427C	# piece 60
+0x8007427C	tls_native_fn_8007427C	pc	none	0x80617420	0x80074294	# piece 61
+0x80074294	tls_native_fn_80074294	pc	none	0x806174C0	0x800742B0	# piece 62
+0x800742B0	tls_native_fn_800742B0	pc	none	0x80695ED0	0x800742B8	# piece 63
+0x800742B8	tls_native_fn_800742B8	pc	none	ret:148	# piece 64 (returns the caller's lr from r1+148)
+# ---- fn_8022DD1C (0x8022DD1C, game_res_model.c): 44 of its pieces, EMITTED from the plan (38 refused), 32 new row(s).
+0x8022FAB4	tls_native_fn_8022FAB4	pc	none	ret:3924	# piece 81 (returns the caller's lr from r1+3924)
+# ---- item_useConsumable (0x8004B378, game_item.c): 23 of its pieces, EMITTED from the plan (16 refused), 18 new row(s).
+0x8004BF0C	tls_native_fn_8004BF0C	pc	none	ret:1524	# piece 38 (returns the caller's lr from r1+1524)
+# ---- fn_800AB774 (0x800AB774, game_pane.c): 45 of its pieces, EMITTED from the plan (5 refused), 16 new row(s).
+0x800AB774	tls_native_fn_800AB774	pc	none	0x80695EA8	0x800AB7A8	# piece 0
+0x800ABA24	tls_native_fn_800ABA24	pc	none	0x8068A850	0x800ABAA8	# piece 15
+0x800ABAA8	tls_native_fn_800ABAA8	pc	none	0x8068AD58	0x800ABAB4	# piece 16
+0x800ABAB4	tls_native_fn_800ABAB4	pc	none	0x800D5C84	0x800ABADC	# piece 17
+0x800ABADC	tls_native_fn_800ABADC	pc	none	0x8068A850	0x800ABAE8	# piece 18
+0x800ABAE8	tls_native_fn_800ABAE8	pc	none	0x8068AD58	0x800ABAF8	# piece 19
+0x800ABAF8	tls_native_fn_800ABAF8	pc	none	0x800D5C84	0x800ABB2C	# piece 20
+0x800ABB2C	tls_native_fn_800ABB2C	pc	none	0x8068A850	0x800ABB38	# piece 21
+0x800ABB38	tls_native_fn_800ABB38	pc	none	0x8068AD58	0x800ABB48	# piece 22
+0x800ABB48	tls_native_fn_800ABB48	pc	none	0x800D5C84	0x800ABB7C	# piece 23
+0x800ABB7C	tls_native_fn_800ABB7C	pc	none	0x8068A850	0x800ABB88	# piece 24
+0x800ABB88	tls_native_fn_800ABB88	pc	none	0x8068AD58	0x800ABB98	# piece 25
+0x800ABB98	tls_native_fn_800ABB98	pc	none	0x800D5C84	0x800ABBCC	# piece 26
+0x800ABC94	tls_native_fn_800ABC94	pc	none	0x80617460	0x800ABCB8	# piece 37
+0x800ABD4C	tls_native_fn_800ABD4C	pc	none	0x80695EF4	0x800ABD74	# piece 48
+0x800ABD74	tls_native_fn_800ABD74	pc	none	ret:468	# piece 49 (returns the caller's lr from r1+468)
+# ---- layout_drawPane (0x800A981C, game_layout.c): 44 of its pieces, EMITTED from the plan (7 refused), 15 new row(s).
+0x800A981C	tls_native_fn_800A981C	pc	none	0x80695EA4	0x800A9840	# piece 0
+0x800A9C44	tls_native_fn_800A9C44	pc	none	0x805F90D0	0x800A9C68	# piece 25
+0x800A9C68	tls_native_fn_800A9C68	pc	none	0x805F90D0	0x800A9C88	# piece 26
+0x800A9C88	tls_native_fn_800A9C88	pc	none	0x805F90D0	0x800A9CAC	# piece 27
+0x800A9D74	tls_native_fn_800A9D74	pc	none	0x80617460	0x800A9D98	# piece 38
+0x800A9E2C	tls_native_fn_800A9E2C	pc	none	0x80695EF0	0x800A9E44	# piece 49
+0x800A9E44	tls_native_fn_800A9E44	pc	none	ret:772	# piece 50 (returns the caller's lr from r1+772)
+# ---- fn_8046D1EC (0x8046D1EC, game_boss_cocoon_weak.c): 15 of its pieces, EMITTED from the plan (39 refused), 13 new row(s).
+# ---- atn_ComDrawFont_execute (0x80067480, game_enemy.c): 33 of its pieces, EMITTED from the plan (8 refused), 13 new row(s).
+0x80067480	tls_native_fn_80067480	pc	none	0x80695EAC	0x80067494	# piece 0
+0x80067828	tls_native_fn_80067828	pc	none	0x806176F0	0x80067878	# piece 36
+0x800678AC	tls_native_fn_800678AC	pc	none	ret:84	# piece 40 (returns the caller's lr from r1+84)
+# ---- atn_ComDrawTextureMask_execute (0x80065B34, game_enemy.c): 40 of its pieces, EMITTED from the plan (12 refused), 12 new row(s).
+0x80065B34	tls_native_fn_80065B34	pc	none	0x800761A8	0x80065B60	# piece 0
+0x80066078	tls_native_fn_80066078	pc	none	ret:84	# piece 51 (returns the caller's lr from r1+84)
+# ---- fn_8012133C (0x8012133C, game_player_equip.c): 14 of its pieces, EMITTED from the plan (21 refused), 10 new row(s).
+# ---- quest_evaluateConditions (0x80144710, game_quest_flow.c): 12 of its pieces, EMITTED from the plan (9 refused), 7 new row(s).
+# ---- fn_8039AB10 (0x8039AB10, game_system_net_ghost.c): 7 of its pieces, EMITTED from the plan (4 refused), 6 new row(s).
+# ---- fn_8011E200 (0x8011E200, game_player_combat.c): 26 of its pieces, EMITTED from the plan (9 refused), 6 new row(s).
+0x8011E80C	tls_native_fn_8011E80C	pc	none	ret:308	# piece 34 (returns the caller's lr from r1+308)
+# ---- fn_803CD598 (0x803CD598, game_town_crowd_ai.c): 8 of its pieces, EMITTED from the plan (9 refused), 5 new row(s).
+# ---- fn_800AAE2C (0x800AAE2C, game_layout.c): 48 of its pieces, EMITTED from the plan (1 refused), 5 new row(s).
+0x800AAE2C	tls_native_fn_800AAE2C	pc	none	0x800C0508	0x800AAE64	# piece 0
+0x800AB348	tls_native_fn_800AB348	pc	none	0x806175F0	0x800AB3C0	# piece 9
+0x800AB3C0	tls_native_fn_800AB3C0	pc	none	0x806175F0	0x800AB438	# piece 10
+0x800AB438	tls_native_fn_800AB438	pc	none	0x806175F0	0x800AB4B0	# piece 11
+0x800AB754	tls_native_fn_800AB754	pc	none	ret:436	# piece 48 (returns the caller's lr from r1+436)
+# ---- fn_800742C8 (0x800742C8, game_sequence.c): 32 of its pieces, EMITTED from the plan (6 refused), 4 new row(s).
+0x800742C8	tls_native_fn_800742C8	pc	none	0x80695E8C	0x800742DC	# piece 0
+0x80074580	tls_native_fn_80074580	pc	none	0x800D5E18	0x800745E4	# piece 5
+0x80074604	tls_native_fn_80074604	pc	none	0x805F8DA0	0x80074670	# piece 7
+0x800748C8	tls_native_fn_800748C8	pc	none	ret:500	# piece 37 (returns the caller's lr from r1+500)
+# ---- fn_80478204 (0x80478204, game_event_cutscene_cam.c): 8 of its pieces, EMITTED from the plan (8 refused), 3 new row(s).
+# ---- fn_80475F20 (0x80475F20, game_event_cutscene_mgr.c): 8 of its pieces, EMITTED from the plan (8 refused), 3 new row(s).
+# ---- fn_80474678 (0x80474678, game_boss_cocoon_shockwave.c): 8 of its pieces, EMITTED from the plan (8 refused), 3 new row(s).
+# ---- msg_drawText (0x80236938, game_res_msg.c): 6 of its pieces, EMITTED from the plan (3 refused), 3 new row(s).
+# ---- fn_80205BE8 (0x80205BE8, game_system_log.c): 4 of its pieces, EMITTED from the plan (5 refused), 3 new row(s).
+# ---- fn_8009C84C (0x8009C84C, game_reticle.c): 4 of its pieces, EMITTED from the plan (3 refused), 3 new row(s).
+# ---- fn_8039B2BC (0x8039B2BC, game_system_net_ghost.c): 5 of its pieces, EMITTED from the plan (6 refused), 2 new row(s).
+# ---- fn_80230F3C (0x80230F3C, game_res_motion.c): 4 of its pieces, EMITTED from the plan (7 refused), 2 new row(s).
+# ---- fn_800BFCB4 (0x800BFCB4, game_motion.c): 21 of its pieces, EMITTED from the plan (17 refused), 2 new row(s).
+# ---- hud_updateTargetReticle (0x8009E6EC, game_hud.c): 3 of its pieces, EMITTED from the plan (11 refused), 2 new row(s).
+# ---- fn_80093158 (0x80093158, game_target.c): 11 of its pieces, EMITTED from the plan (18 refused), 2 new row(s).
+# ---- fn_8008E818 (0x8008E818, game_marker.c): 5 of its pieces, EMITTED from the plan (5 refused), 2 new row(s).
+# ---- dtor_80084684 (0x80084684, game_field.c): 3 of its pieces, EMITTED from the plan (1 refused), 2 new row(s).
+# ---- fn_80717D10 (0x80717D10, game_net_sdk_057.c): 9 of its pieces, EMITTED from the plan (6 refused), 1 new row(s).
+# ---- fn_80233D74 (0x80233D74, game_res_effect.c): 2 of its pieces, EMITTED from the plan (20 refused), 1 new row(s).
+# ---- fn_80233B40 (0x80233B40, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_80233678 (0x80233678, game_res_effect.c): 2 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_800B5528 (0x800B5528, game_sprite.c): 2 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_800ACCB8 (0x800ACCB8, game_pane.c): 7 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- atn_Anim_evalNodeTransform (0x800A0610, game_gauge.c): 12 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
+# ---- atn_HUD_projectWorldPoints (0x8009F4AC, game_hud.c): 3 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
+# ---- atn_Model_drawSubNodes (0x8009B93C, game_reticle.c): 2 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).

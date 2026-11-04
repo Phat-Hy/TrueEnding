@@ -29,6 +29,13 @@ Set-Location $root
 Get-ChildItem env: | Where-Object { $_.Name -like 'TLS_*' } | ForEach-Object { Remove-Item "env:$($_.Name)" -ErrorAction SilentlyContinue }
 $env:TLS_AURORA         = '1'
 $env:TLS_AURORA_PUBLISH = '1'
+# 5c.46 AP-DG: THE PROTOCOL IS ARMED BY DEFAULT, because a check that is not armed is not a check.
+# Measured: this script run without -ExtraEnv reported "[NativeCheck] 0 line(s) - clean" over a batch
+# whose row wrote the GX FIFO (0xCC008000) through the external hook - the probe never ran, the log had
+# no [NativePiece] line at all, and the gate then failed on 24 697 NON-RAM-STORE calls. -ExtraEnv can
+# still override any of these (it is applied below, in order), and the run's own [NativePiece] summary
+# is checked at the end: if the protocol did not arm, this script fails instead of reporting clean.
+$env:TLS_NATIVE_CHECK = '1'
 # The gate's own input script (tools/invariant.ps1 $INPUT), so the same content runs.
 $env:TLS_INPUT_SCRIPT   = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 if ($ExtraEnv) {
@@ -56,6 +63,15 @@ Write-Host "=== $Tag ($Frames frames) ==="
 Write-Host ("exit={0}  wall={1:N1}s  log: {2}" -f $exit, $wall, $log)
 
 $checks = Select-String -Path $log -Pattern '^\[NativeCheck\]'
+# 5c.46 AP-DG: AN UNARMED RUN IS NOT A CLEAN RUN. The only proof the protocol ran is the journal's own
+# summary - [NativePiece] is printed by tls_native_probe_piece()'s accounting, so its absence means no
+# probe ran and "[NativeCheck] 0 line(s)" says nothing at all (that is exactly how a GX-FIFO-writing row
+# passed this script and then failed the gate on 24 697 NON-RAM-STORE calls).
+$armed = Select-String -Path $log -Pattern '^\[NativePiece\] [0-9]'
+if (-not $armed) {
+    Write-Host "[NativeCheck] THE PROTOCOL DID NOT ARM - no [NativePiece] summary in the log, so this run proves nothing. Check TLS_NATIVE_CHECK." -ForegroundColor Red
+    exit 2
+}
 if ($checks) {
     Write-Host ("[NativeCheck] {0} line(s) - THE BATCH IS NOT GATEABLE:" -f $checks.Count) -ForegroundColor Red
     $kinds = $checks | ForEach-Object { ($_.Line -split ' ')[3] } | Group-Object | Sort-Object Count -Descending

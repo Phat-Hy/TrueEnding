@@ -13,10 +13,24 @@
  * the mask test comes AFTER the shift, so a mask of 1 stores one slot and then stops. The store is
  * `stfs`, not `stfd`: the f64 register is narrowed to a single, which is what the frame slot at +24
  * does NOT do (that one is a full 8-byte f64 save of the CALLER's f31).
+ *
+ * 5c.46 AP-DG: THE LAST PIECE IS A `ret:36` ROW NOW, and that is the only thing that changed since
+ * AP-CS held this body. 0x8071C488 is a RETURNING piece - it restores the CALLER's lr from [r1+36]
+ * with `lwz r0,36(r1)` / `mtlr r0` and ends in `blr` - so its target is data-dependent and, when the
+ * caller lives in the piece's own 16 KiB chunk, the oracle used to chain into the caller and report a
+ * wander as pc_end (AP-CS 5: MISMATCH-PC native=8071CCF0 oracle=805F1E80, guard=5). AP-DF's
+ * tls_native_probe_piece_return() replaces that frame slot with the oracle sentinel for the duration
+ * of the original's run, so the original's own `blr` leaves every chunk and the run stops at the
+ * piece's return - no assumption, and the check is the piece's own return pc.
+ *
+ * HAND-WRITTEN, not emitted: piece 1 is a LOOP (the emitter's table has no branch chain), so this file
+ * must never be rewritten by tools/port_emit_batch.py - which is why that tool now refuses to overwrite
+ * a body whose header it does not recognise (AP-DG 6, measured: a batch run re-emitted this file down
+ * to two of its three functions and dropped the loop).
  */
 // PORT-ROW: 0x8071C420  tls_native_fn_8071C420  pc  u32,u32,f32  0x805F1E80  0x8071C448
 // PORT-ROW: 0x8071C448  tls_native_fn_8071C448  pc  none  0x805F1EC0  0x8071C488
-// PORT-ROW: 0x8071C488  tls_native_fn_8071C488  pc  none
+// PORT-ROW: 0x8071C488  tls_native_fn_8071C488  pc  none  ret:36
 #include "cpu/cpu.h"
 #include <string.h>
 
