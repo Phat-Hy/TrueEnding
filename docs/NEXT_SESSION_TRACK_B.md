@@ -1,9 +1,10 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-CS** before anything else — it is the batch you are inheriting, it is accepted end to end,
-> and it records the three things the gate taught that the planner could not: a MERGE, a ROTATE, and a
-> piece whose caller lives in its own chunk (which is why `tls_native_probe_piece` exists).
+> §5c.46 **AP-CT** before anything else — it is the batch you are inheriting (95 rows, accepted),
+> and with **AP-CS** it records the four things the gate taught that the planner could not: a ROTATE,
+> a MERGE, a piece whose caller lives in its own chunk (`tls_native_probe_piece`), and the multi-exit
+> piece the manifest still cannot express.
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. Track A (decompilation) reports from a
@@ -29,16 +30,16 @@ runtime. The runner is the vehicle; every migrated function is verified by the g
 
 | | |
 |---|---|
-| runner | built from the committed sources, `sha256 FEE9FDB5…` (`logs_ap/exe_batch5.sha256`); **`83` manifest rows**. Everything AP-CR had, plus **`tls_native_probe_piece`** (the probe every `pc` row uses: it also stops when the run comes back to the dispatch lr) and `--check-rows` clean at 83/83 |
-| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, zero `[NativeCheck]`, `[NativeMem] 510 983 340 bytes compared, 0 differing`, `[NativeCharge] 40 525 413 blocks` over 20 111 924 calls, `[NativePiece] 7 255 416 checked, 0 wrong pc, 0 wrong lr`, `[NativeInline] 199 198 in-block calls absorbing 3 545 710 dispatches` (`logs_ap/gate_batch5.log.a1`) |
-| natives | **83 rows, all accepted**: 2 protocol-era, 31 pilot, 19 Track A, **7 tail calls**, **14 piece rows (6 splits)**, 1 in-block row (`0x800A09D0`), 3 mixed rows (`fn_8007A36C`), and this batch's 17: 4 tail-only (`0x800763FC`, `0x801FECE0`, `0x801FED70`, `0x801FEDBC`), `fn_80490E38`+cont, `fn_80051A88`+cont, `fn_8071CBC0`+cont, `fn_800D6898`+3 conts, `fn_8007A41C`+2 conts |
+| runner | built from the committed sources, `sha256 ADBA71D2…` (`logs_ap/exe_batch9.sha256`); **`95` manifest rows**, `--check-rows` clean at 95/95. Everything AP-CR/AP-CS had, plus `[NativePiece]`'s list raised to 64 rows and `[NativeInline]`'s to 32 (the 16-slot cap silently hid every piece past the sixteenth once the batch passed 16) |
+| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, zero `[NativeCheck]`, `[NativeMem] 511 533 420 bytes compared, 0 differing`, `[NativeCharge] 40 602 903 blocks` over 20 734 984 calls, `[NativePiece] 7 878 476 checked, 0 wrong pc, 0 wrong lr`, `[NativeInline] 199 198 in-block calls absorbing 3 545 710 dispatches` (`logs_ap/gate_batch9.log.a1`) |
+| natives | **95 rows, all accepted**: 2 protocol-era, 31 pilot, 19 Track A, **11 tail calls**, **24 piece rows (10 splits)**, 1 in-block row (`0x800A09D0`), 3 mixed rows (`fn_8007A36C`). AP-CS added 17 (4 tail-only + 5 continuation splits), AP-CT added 12 (`fn_800B33A8` = **8 rows from 43 instructions**, all dispatched 6 693 times; `save_computeCrc32` = 2; `fn_800C0A50` = 2, 15 instructions, the smallest MERGE case) |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the `pc`/tail rule (5th column), **THE CONTINUATION SPLIT** (6th column), **THE IN-BLOCK CALL** (a same-chunk `bl` is not a piece), and the **HELD note for `fn_8071C420`** (migrates, gate passes, cannot be CHECKED — see AP-CS §5) |
 | tooling | `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + **BRANCH … MERGE/CROSS/OUT** hazards), `--list N`, `--classify`, **`--check-rows`** (a row missing an in-block call, or a piece boundary in the same chunk, FAILS) |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800B4390`, `0x800B543C`, `0x800A05FC`); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **Not touched** |
 | DLL | `D3F7E31D…` (`G:/Program/aurora-spike/build2/libtls_aurora_live.dll`), untouched |
 | control band | frame 300 CPU **10.17-18.86 ms** across this session's runs; always quote the run's own Gfx time. Session-start control: `logs_ap/perf/base_next6.log` (10.17 CPU / 16.65 Gfx) |
-| call wall | **400 game functions with a generated chunk** in the 99 % slice, classified from the EMITTED code: **71 leaf** (54 with rows), **169 split** = 8 tail-only (all done) + 161 real splits = 2 157 pieces, **8 inline**, **13 mixed**, **62 blocked**, **77 indirect**. **Expressible: 190, of which 31 have rows** |
+| call wall | **400 game functions with a generated chunk** in the 99 % slice, classified from the EMITTED code: **71 leaf** (54 with rows), **169 split** = 8 tail-only (all done) + 161 real splits = 2 157 pieces, **8 inline**, **13 mixed**, **62 blocked**, **77 indirect**. **Expressible: 190, of which 41 have rows** |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (`logs_ap/coverage.tsv`) |
 | Track A | hands over **files** (no pushes, no writes into the live worktree) from its own line: `G:\Program\TrueEnding-TrackA\build\port_batch{,2}\`; treat the hash as provenance only — the bodies absorb because they compile here and the gate accepts them |
 
@@ -55,11 +56,17 @@ and **does not reach the band where most rows run** — use the gate for evidenc
 
 ## Next work, in order
 
-1. **BATCH THE 159 REMAINING EXPRESSIBLE FUNCTIONS.** Pick by dispatch weight (`logs_ap/coverage.tsv`)
-   then by size; `python tools/port_split_bl.py --list 40` and `--plan <name> --asm --rows` print the
-   piece table, the row templates, the in-block calls and the hazards. Write the bodies in
-   `port/native/`, run **`--check-rows`**, then one gate run per ~20 rows (~4-5 min; a row change is
-   ~33 s). This session's rate: 17 rows in 7 bodies and 3 gate runs (two of those spent on defects).
+1. **BATCH THE 149 REMAINING EXPRESSIBLE FUNCTIONS.** Sort by **pieces ÷ instructions** — the
+   many-piece functions are the cheapest rows in the queue (AP-CT: 8 rows from 43 instructions, all
+   eight dispatched 6 693 times). `python tools/port_split_bl.py --list 40` and `--plan <name> --asm
+   --rows` print the piece table, the row templates, the in-block calls and the hazards; write the
+   bodies in `port/native/`, run **`--check-rows`**, then one gate run per ~20 rows (~4-5 min; a row
+   change is ~33 s). The families AP-CT priced and did not write: `fn_80075F58` and
+   `seq_stepPlaybackTimer` (9 pieces each, both the u32→double staging idiom `lis 0x43300000` +
+   `xoris` + `lfd`/`fsubs` — write ONE helper first), `task_lookupTagIndex` (2 pieces / 80
+   instructions of unrolled search), `sys_copyString` / `talk_parseDialogue` /
+   `talk_parseQuotedString` (MSL string-tagging: `rlwinm.` bit-30 tests, `mem_read8`-heavy),
+   `cam_initTrajectoryParams` (6 pieces, one MERGE).
 2. **THE STORE-CARRYING IN-BLOCK CALL IS STILL UNOBSERVED** (AP-CR §5). `fn_8007A36C`/`fn_8007A41C`
    both put their in-block call behind a data-dependent branch the gate's data never takes.
    `cmpr_encodeTexture` (0x80069288, 468 B, inline, two UNCONDITIONAL in-block calls, `cmpr_encodeBlock`
@@ -86,12 +93,17 @@ and **does not reach the band where most rows run** — use the gate for evidenc
 
 * **A same-chunk `bl` is a GOTO, not a dispatch** — the body calls `tls_native_guest_call`, never a
   piece, and the callee's native row is deliberately NOT called (the reference ran the original body).
+* **A BYTE ACCESS MUST BE `mem_read8`/`mem_write8`.** `(u8)mem_read32(cpu, ea)` reads the MOST
+  SIGNIFICANT byte of the big-endian word at `ea`, not the byte at `ea`; the staged-byte and
+  string-tagging routines are all `lbz`/`stb` and a cast silently reads the wrong byte.
 * **`rlwinm rD,rS,SH,0,31` is a ROTATE, not a shift.** A body that writes `x << SH` is wrong whenever
   bits leave the top; the gate named it as `MISMATCH-PC` plus one missing store. Ranges with a partial
   mask (`0,29` / `0,27` / `31,31`) are shifts/masks, and those ARE fine as C shifts.
 * **A piece is not a range of instructions.** `--plan` prints `BRANCH … MERGE` when a branch lands on
   another piece's entry: the body must run that path INLINE (duplicate the epilogue), because handing
-  the pc over adds a dispatch the original never spent.
+  the pc over adds a dispatch the original never spent. A branch PAST the continuation to a DIFFERENT
+  call (`BRANCH … CROSS`, e.g. `dtor_80084684`) is NOT expressible: one row has one 6th column, so a
+  piece with two callees and two continuations cannot say which lr it means. Refused, not measured.
 * **A piece whose CALLER is in the same chunk needs the piece probe.** `tls_native_probe_piece` stops
   the oracle when the run comes back to the dispatch lr — for an ENTRY piece that is the caller's
   return address, and without it the oracle chained into the caller and charged 3 blocks per call
@@ -137,10 +149,11 @@ and **does not reach the band where most rows run** — use the gate for evidenc
 
 ## Definition of done for the session
 
-**One batch of ≥ 25 rows from the 159 remaining expressible functions, gate-accepted**, with
+**One batch of ≥ 25 rows from the 149 remaining expressible functions, gate-accepted**, with
 `--check-rows` clean, one gate PASS under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1`, zero `[NativeCheck]`
 of every kind, `[NativeMem] 0 differing byte(s)`, the references unchanged (`handover 1 680`, popup
 `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B) — **and** the store-carrying in-block call
 OBSERVED (item 2), so the last claim AP-CR states by construction is measured. Leaves are done, tail
-calls are done, cross-chunk `bl` callers are done, in-block calls are done; the 159-function batch, the
-62 `blocked` and the 77 `indirect` are what stand between the vehicle and the queue.
+calls are done, cross-chunk `bl` callers are done, in-block calls are done; the 149-function batch, the
+62 `blocked` and the 77 `indirect` are what stand between the vehicle and the queue, plus the
+multi-exit manifest form AP-CT §4 names.

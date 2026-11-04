@@ -310,6 +310,20 @@
 # the callee's return address (the piece's own pc), not the caller's lr. Zero [NativeCheck] is part of
 # the protocol, so it stays out. Body kept at port/native/HELD_fn_8071C420.c.txt; the fix is a probe
 # that can name the frame-restored return pc (e.g. the previous piece's own continuation).
+# BATCH AP-CT (2026-11-04) - the second batch: many-piece functions, where a few instructions of
+# code produce several rows because every call was its own dispatch in the original too.
+0x800B33A8	tls_native_fn_800B33A8	pc	u32	0x80071E04	0x800B33CC	# fn_800B33A8 piece 0: frame + r31/r30, first of SEVEN consecutive calls
+0x800B33CC	tls_native_fn_800B33CC	pc	none	0x80071D68	0x800B33DC	# piece 1
+0x800B33DC	tls_native_fn_800B33DC	pc	none	0x80076760	0x800B33EC	# piece 2 (id 6, mode 0)
+0x800B33EC	tls_native_fn_800B33EC	pc	none	0x80076760	0x800B33FC	# piece 3 (id 8, mode 1)
+0x800B33FC	tls_native_fn_800B33FC	pc	none	0x80076760	0x800B340C	# piece 4 (id 9, mode 2)
+0x800B340C	tls_native_fn_800B340C	pc	none	0x80076760	0x800B341C	# piece 5 (id 10, mode 1)
+0x800B341C	tls_native_fn_800B341C	pc	none	0x800761A8	0x800B3424	# piece 6: gx_applyRenderState
+0x800B3424	tls_native_fn_800B3424	pc	none	# piece 7: flags&1 into the table, zero self+24, epilogue
+0x801F6C80	tls_native_fn_801F6C80	pc	u32,u32	0x800DC6B4	0x801F6CB0	# save_computeCrc32 piece 0: stages two bytes + f31 on the frame, then calls
+0x801F6CB0	tls_native_fn_801F6CB0	pc	none	# piece 1: 12-byte entry search (s8 compares) or append, then the epilogue
+0x800C0A50	tls_native_fn_800C0A50	pc	u32	0x800B5994	0x800C0A6C	# fn_800C0A50 piece 0: MERGE - the r3==0 path runs `r3=1` + the epilogue inline
+0x800C0A6C	tls_native_fn_800C0A6C	pc	none	# piece 1: cntlzw(r3)>>5, then the epilogue
 0x8007A41C	tls_native_fn_8007A41C	pc	none	0x80695EAC	0x8007A430	# fn_8007A41C (the twin of fn_8007A36C) piece 0: frame + bl _savegpr_27
 0x8007A430	tls_native_fn_8007A430	pc	u32,u32	0x80695EF8	0x8007A4BC	# piece 1: object fill + 68-byte record walk with fn_80079EFC IN-BLOCK
 0x8007A4BC	tls_native_fn_8007A4BC	pc	none	# piece 2: restore lr from the frame, drop it, return

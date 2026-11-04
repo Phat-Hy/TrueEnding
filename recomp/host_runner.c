@@ -696,7 +696,10 @@ static u32 s_native_pc_checked;
  * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
  * nothing, and the first candidate (fn_800C08B0) turned out to call on a path its own content does
  * not take. 16 slots is enough for a batch's worth of pieces and costs nothing until a row runs. */
-#define TLS_PIECE_PCS 16
+/* 5c.46 AP-CT: the cap was 16, which was enough for two splits and useless at 95 rows - the list
+ * silently hid every piece row past the sixteenth. 64 covers a batch; the TOTAL on the first line
+ * is always right regardless, so the list is evidence, not accounting. */
+#define TLS_PIECE_PCS 64
 static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
 static u32 s_piece_pc_n;
 
@@ -794,7 +797,7 @@ void tls_native_piece_summary(void) {
  * has already consumed the slice; that changes how many times this loop iterates and nothing about
  * the guest's state or the block charge.
  * ============================================================================================ */
-#define TLS_INLINE_PCS 16
+#define TLS_INLINE_PCS 32
 static struct { u32 pc; u32 n; u32 disp; } s_inline_pc[TLS_INLINE_PCS];
 static u32 s_inline_pc_n;
 static u32 s_inline_calls;
