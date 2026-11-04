@@ -419,6 +419,42 @@ def plan(funcs, chunks, f):
     return pieces, calls
 
 
+def piece_hazards(funcs, chunks, f, piece, cuts):
+    """Branches whose target leaves the piece's LINEAR range - the thing that makes a piece's body
+    more than a range of instructions.
+
+    A piece is cut at a continuation pc, but the original's control flow does not respect that cut:
+    a conditional or unconditional branch may jump INTO another piece's range (a MERGE) or past it.
+    The body must then implement that path ITSELF (inline), because handing the pc over would add a
+    chassis dispatch the original never spent - measured on `fn_80490E38`: its `beq` lands exactly on
+    the call's continuation, so a body that returned the continuation pc for the skip path counted one
+    block more than the original.
+
+    Returns [(site, mnem, target, what)] where what is 'merge' (lands on/after a cut pc),
+    'cross' (jumps into a later instruction range) or 'out' (leaves the function).
+    """
+    lo, hi = piece['pc'], piece['end']
+    out = []
+    for addr, mnem, ops in chunks.instrs(chunk_base(f['addr'])):
+        if not (lo <= addr < hi):
+            continue
+        if mnem not in ('b', 'bc', 'bcl', 'bdnz', 'bdz', 'bcctr'):
+            continue
+        t = ops.split(',')[-1].strip()
+        if not t.startswith('0x'):
+            continue
+        tgt = int(t, 16)
+        if lo <= tgt < hi:
+            continue                       # an ordinary local branch: stays inside the piece
+        if tgt in cuts:
+            out.append((addr, mnem, tgt, 'merge'))
+        elif tgt < f['addr'] or tgt >= f['end']:
+            out.append((addr, mnem, tgt, 'out'))
+        else:
+            out.append((addr, mnem, tgt, 'cross'))
+    return out
+
+
 def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     print('function %s (0x%08X, %u B, %s)' % (f['name'], f['addr'], f['end'] - f['addr'],
                                               f['section']))
@@ -476,6 +512,10 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
         extra = ('  [+%d in-block call(s): %s]'
                  % (len(inline), ' '.join('%08X' % t.target for t in inline))) if inline else ''
         print('  piece %d: pc 0x%08X .. 0x%08X  %s%s' % (k, p['pc'], p['end'], shape, extra))
+        for site, mnem, tgt, what in piece_hazards(funcs, chunks, f, p, [q['pc'] for q in pieces]):
+            print('      BRANCH %08X %-6s -> %08X  %s: the body must take this path INLINE (handing '
+                  'the pc over would add a dispatch the original never spent)'
+                  % (site, mnem, tgt, what.upper()))
         if show_asm:
             for addr, mnem, ops in chunks.instrs(chunk_base(p['pc'])):
                 if p['pc'] <= addr < p['end']:

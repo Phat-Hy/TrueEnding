@@ -250,3 +250,18 @@ inside piece 1; the three pieces were accepted, dispatched 372 702 times each, c
 gate's data never takes is NOT proven by the gate. `fn_8007A36C`'s in-block call fired zero times in
 3 520 frames (`[NativeInline]` unchanged). Read `[NativeInline]`'s per-pc lines, and prefer call sites
 that are unconditional.
+
+### Three rules a body must not get wrong (5c.46 AP-CS, all measured by the gate)
+
+* **`rlwinm rD,rS,SH,0,31` is a ROTATE.** Write `tls_rotl32(x, SH)`, never `x << SH`: when the mask
+  spans the whole word the bits that leave the top come back at the bottom, and a shift is wrong
+  whenever they do not. A mask that does NOT span the word (`0,29`, `0,27`, `1,31`, `31,31`, `16,31`)
+  is a shift/mask and C's `<<`/`>>`/`&` are exact. This one cost a gate run: the wrong body flipped a
+  branch and the gate reported `MISMATCH-PC` plus a store the original made and the body did not.
+* **A piece is not a range of instructions.** `python tools/port_split_bl.py --plan <pc>` prints
+  `BRANCH … MERGE` when a branch lands on another piece's entry pc: the original's `goto` ran that code
+  in the SAME block, so YOUR body must run it too (duplicate the epilogue there). Returning that pc
+  instead adds a chassis dispatch the original never spent, and the picture moves.
+* **A piece's frame work is exact, not decorative.** Save/restore lr, r31..rN and any `stfd` slot in
+  guest memory exactly as the assembly does, and restore what the epilogue restores - the oracle
+  compares the stores byte for byte and the pc/lr the piece continues at.

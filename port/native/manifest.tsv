@@ -284,3 +284,32 @@
 0x8007A36C	tls_native_fn_8007A36C	pc	none	0x80695EAC	0x8007A380	# fn_8007A36C piece 0: frame + bl _savegpr_27
 0x8007A380	tls_native_fn_8007A380	pc	u32,u32	0x80695EF8	0x8007A40C	# piece 1: zeros + 4.0f-fills the object, walks 68-byte records calling fn_80079EFC IN-BLOCK
 0x8007A40C	tls_native_fn_8007A40C	pc	none	# piece 2: restore lr from the frame, drop it, return the caller's lr
+# BATCH AP-CS (2026-11-04) - the first batch after the in-block call. Four TAIL-ONLY rows (one `pc`
+# row each, 5th column) and four continuation splits, all read off `--plan` and audited by
+# `--check-rows`. One of them is the planner's MERGE hazard (fn_80490E38's `beq` lands exactly on the
+# call's continuation, so piece 0 runs the epilogue inline - see port/native/fn_80490E38.c).
+0x800763FC	tls_native_fn_800763FC	pc	u32,u32,u32	0x806165B0	# seq_bindSlotResource: slot setter, tail call on one path
+0x801FECE0	tls_native_fn_801FECE0	pc	u32,u32	0x801F04FC	# thread_findAndNotify: list search, tail call on a match
+0x801FED70	tls_native_fn_801FED70	pc	u32,u32,u32	0x801F04FC	# fn_801FED70: same search, index*8 stride
+0x801FEDBC	tls_native_fn_801FEDBC	pc	u32,u32,u32	0x801F04FC	# thread_findTaskById: same search, other offsets
+0x80490E38	tls_native_fn_80490E38	pc	u32	0x8009EB20	0x80490E78	# fn_80490E38 piece 0: counter bump + conditional call; MERGE - the epilogue is inlined
+0x80490E78	tls_native_fn_80490E78	pc	none	# fn_80490E38 piece 1: bump the 15-bit counter, restore r31/lr, return the old counter
+0x8071CBC0	tls_native_fn_8071CBC0	pc	u32,u32	0x8070A5E0	0x8071CBE0	# fn_8071CBC0 piece 0: frame + r29, then a cross-chunk call
+0x8071CBE0	tls_native_fn_8071CBE0	pc	none	# piece 1: 8 slots, fn_8071C4B0 IN-BLOCK, saturating counter at +3644
+0x80051A88	tls_native_fn_80051A88	pc	u32,u32	0x805F9920	0x80051ADC	# fn_80051A88 piece 0: builds the difference vector on the frame, then calls
+0x80051ADC	tls_native_fn_80051ADC	pc	none	# piece 1: (a.z+b.z)^2 vs the callee's f1, returns 0/1
+0x800D6898	tls_native_fn_800D6898	pc	u32,u32,u32	0x80616400	0x800D68BC	# fn_800D6898 piece 0: frame + stmw r27..r31, then the first of three calls
+0x800D68BC	tls_native_fn_800D68BC	pc	none	0x80616430	0x800D68C8	# piece 1: keep the first result in r30, second call
+0x800D68C8	tls_native_fn_800D68C8	pc	none	0x806163B0	0x800D68D4	# piece 2: keep its low byte in r29, third call
+0x800D68D4	tls_native_fn_800D68D4	pc	none	# piece 3: look the key up (or insert at arg5 % count), return one of four arrays
+# HELD 2026-11-04 (AP-CS): fn_8071C420 (0x8071C420) migrates and the gate PASSES with its three rows,
+# but it cannot be CHECKED: 0x8071C488's epilogue returns the caller's lr out of the frame, that caller
+# pc (0x8071CCF0) is in the SAME chunk as the piece, so the piece's oracle chains into the CALLER and its
+# pc_end is a wander (MISMATCH-PC native=8071CCF0 oracle=805F1E80, guard=5). tls_native_probe_piece's
+# "returned to the dispatch lr" stop does NOT help here - for a CONTINUATION piece the dispatch lr is
+# the callee's return address (the piece's own pc), not the caller's lr. Zero [NativeCheck] is part of
+# the protocol, so it stays out. Body kept at port/native/HELD_fn_8071C420.c.txt; the fix is a probe
+# that can name the frame-restored return pc (e.g. the previous piece's own continuation).
+0x8007A41C	tls_native_fn_8007A41C	pc	none	0x80695EAC	0x8007A430	# fn_8007A41C (the twin of fn_8007A36C) piece 0: frame + bl _savegpr_27
+0x8007A430	tls_native_fn_8007A430	pc	u32,u32	0x80695EF8	0x8007A4BC	# piece 1: object fill + 68-byte record walk with fn_80079EFC IN-BLOCK
+0x8007A4BC	tls_native_fn_8007A4BC	pc	none	# piece 2: restore lr from the frame, drop it, return

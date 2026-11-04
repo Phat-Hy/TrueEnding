@@ -139,6 +139,11 @@ def render(rows):
     decls.append(' * TLS_NATIVE_CHECK / TLS_NATIVE_CHARGE / TLS_NATIVE_TRACE is set. */')
     decls.append('extern int  tls_native_probe(CPUState* ctx, u32 pc);')
     decls.append('extern int  tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc);')
+    decls.append('/* 5c.46 AP-CS: the probe every `pc` row uses. It also stops when the run comes back\n'
+                 ' * to the DISPATCH lr - a piece whose caller is in the SAME chunk returns there, and\n'
+                 ' * without the stop the oracle chained into the caller and over-charged (fn_80490E38:\n'
+                 ' * 3 blocks per call that the original never spent). */')
+    decls.append('extern int  tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
     decls.append('/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to')
     decls.append(' * continue at against the pc the ORIGINAL\'s block actually ended at (the')
@@ -214,11 +219,12 @@ def render(rows):
             # plain probe is used - the oracle stops at the chunk boundary, which IS the callee pc -
             # and the row's 6th column is checked against ctx->lr. Its target is guaranteed to be in
             # another chunk by load(), which is what makes "leaves the chunk" the right stop.
-            if r['tail'] is not None and r['cont'] is None:
-                cases.append('            tls_native_probe_tail(ctx, 0x%08Xu, 0x%08Xu);'
-                             % (r['pc'], r['tail']))
-            else:
-                cases.append('            tls_native_probe(ctx, 0x%08Xu);' % r['pc'])
+            # 5c.46 AP-CS: EVERY `pc` row uses the piece probe - the `pc`/'piece' probes also stop
+            # when the run comes back to the DISPATCH's lr, which is the only thing that makes a
+            # piece whose caller lives in the same chunk verifiable (and exactly charged). A row with
+            # a 5th column keeps its explicit boundary pc; one without passes 0.
+            cases.append('            tls_native_probe_piece(ctx, 0x%08Xu, %s);'
+                         % (r['pc'], ('0x%08Xu' % r['tail']) if r['tail'] is not None else '0u'))
             cases.append('            const u32 next_pc = (u32)%s(%s);' % (r['fn'], ', '.join(call)))
             cases.append('            tls_native_verify_piece(ctx, 0x%08Xu, next_pc, %s);'
                          % (r['pc'], ('0x%08Xu' % r['cont']) if r['cont'] is not None else '0u'))

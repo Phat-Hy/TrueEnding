@@ -1,0 +1,74 @@
+/* Port of fn_8071C420 (0x8071C420, 132 B, game_net_sdk_060.c) - a three-piece split whose FLOAT
+ * argument is also a saved non-volatile register (f31), so the frame carries an f64.
+ *
+ *   PIECE 0  0x8071C420  frame; save lr, f31 (stfd), r31, r30; r31 = arg4, r30 = arg3;
+ *                        f31 = f1 (the f32 argument);                bl 0x805F1E80
+ *   PIECE 1  0x8071C448  walk up to *(self+2060) slots of 56 bytes, storing f31 as a SINGLE into
+ *                        slot+2952 while the bit mask `mask` (r31) has its low bit set; `mask >>= 1`
+ *                        after every slot and the walk stops early when the mask empties.
+ *                                                                    bl 0x805F1EC0
+ *   PIECE 2  0x8071C488  lwz lr / lfd f31 / lwz r31 / lwz r30 / drop the frame / blr
+ *
+ * TWO DETAILS. The count at +2060 is re-read EVERY pass (`lwz r0,2060(r30)` is inside the loop), and
+ * the mask test comes AFTER the shift, so a mask of 1 stores one slot and then stops. The store is
+ * `stfs`, not `stfd`: the f64 register is narrowed to a single, which is what the frame slot at +24
+ * does NOT do (that one is a full 8-byte f64 save of the CALLER's f31).
+ */
+// PORT-ROW: 0x8071C420  tls_native_fn_8071C420  pc  u32,u32,f32  0x805F1E80  0x8071C448
+// PORT-ROW: 0x8071C448  tls_native_fn_8071C448  pc  none  0x805F1EC0  0x8071C488
+// PORT-ROW: 0x8071C488  tls_native_fn_8071C488  pc  none
+#include "cpu/cpu.h"
+#include <string.h>
+
+static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
+static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }
+
+u32 tls_native_fn_8071C420(CPUState* cpu, u32 a, u32 b, f32 f1) {
+    const u32 entry_sp = cpu->gpr[1];
+    const u32 frame = entry_sp - 32u;
+    mem_write32(cpu, frame, entry_sp);                  /* stwu r1,-32(r1) */
+    cpu->gpr[1] = frame;
+    mem_write32(cpu, frame + 36u, cpu->lr);             /* stw r0,36(r1) */
+    mem_write64(cpu, frame + 24u, tls_f64_bits(cpu->fpr[31]));   /* stfd f31,24(r1) */
+    cpu->fpr[31] = (f64)f1;                             /* fmr f31,f1 */
+    mem_write32(cpu, frame + 20u, cpu->gpr[31]);        /* stw r31,20(r1) */
+    cpu->gpr[31] = b;                                   /* or r31,r4,r4 */
+    mem_write32(cpu, frame + 16u, cpu->gpr[30]);        /* stw r30,16(r1) */
+    cpu->gpr[30] = a;                                   /* or r30,r3,r3 */
+    cpu->lr = 0x8071C448u;
+    return 0x805F1E80u;                                 /* bl 0x805F1E80 */
+}
+
+u32 tls_native_fn_8071C448(CPUState* cpu) {
+    const u32 self = cpu->gpr[30];                      /* or r4,r30,r30 */
+    u32 mask = cpu->gpr[31];                            /* r31 */
+    const u32 stored = tls_f32_bits((f32)cpu->fpr[31]); /* stfs f31 narrows to a single */
+    u32 base = self;                                    /* r4 */
+    u32 i = 0u;                                         /* li r5,0 */
+
+    for (;;) {
+        if ((s32)i >= (s32)mem_read32(cpu, self + 2060u))   /* lwz r0,2060(r30); cmpw r5,r0 */
+            break;
+        if (mask == 0u)                                     /* cmpwi r31,0; bc 4,2 */
+            break;
+        if ((mask & 1u) != 0u)                              /* rlwinm. r0,r31,0,31,31 */
+            mem_write32(cpu, base + 2952u, stored);         /* stfs f31,2952(r4) */
+        mask >>= 1;                                         /* rlwinm r31,r31,31,1,31 */
+        base += 56u;                                        /* addi r4,r4,56 */
+        i++;                                                /* addi r5,r5,1 */
+    }
+
+    cpu->lr = 0x8071C488u;
+    return 0x805F1EC0u;                                 /* bl 0x805F1EC0 */
+}
+
+u32 tls_native_fn_8071C488(CPUState* cpu) {
+    const u32 frame = cpu->gpr[1];
+    const u64 f31_bits = mem_read64(cpu, frame + 24u);   /* lfd f31,24(r1) */
+    cpu->lr = mem_read32(cpu, frame + 36u);             /* lwz r0,36(r1); mtlr r0 */
+    memcpy(&cpu->fpr[31], &f31_bits, sizeof(f64));
+    cpu->gpr[31] = mem_read32(cpu, frame + 20u);        /* lwz r31,20(r1) */
+    cpu->gpr[30] = mem_read32(cpu, frame + 16u);        /* lwz r30,16(r1) */
+    cpu->gpr[1] = frame + 32u;                          /* addi r1,r1,32 */
+    return cpu->lr;                                     /* blr */
+}

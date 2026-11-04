@@ -350,7 +350,7 @@ static int tls_native_compare_memory(u32 pc) {
  *
  * Returns 1 when the probe is active (verify must then be called), 0 when the protocol is off or
  * the original could not be run. */
-static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc) {
+static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_lr) {
     if (s_native_mode < 0) {
         s_native_mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
         const char* tr = getenv("TLS_NATIVE_TRACE");
@@ -419,14 +419,24 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc) {
         return 0;
     }
     s_probe.pc_after_first = s.pc;
-    /* Stop where the original dispatch ends: at the sentinel (a return whose lr we replaced) or as
-     * soon as the run leaves the function's own chunk. AP-CP: a TAIL CALL is exactly the second
-     * case - `b <callee>` sets pc to a target in another chunk, the chunk returns to us, and the
-     * chassis then dispatches the callee in the native path too. Leaving the chunk is therefore the
-     * natural boundary for a caller as well as for a leaf; the loop only continues for in-chunk back
-     * edges (loop suspensions). */
+    /* Stop where the original dispatch ends: at the sentinel (a return whose lr we replaced), at the
+     * row's explicit boundary pc (a tail call / a piece's callee), as soon as the run leaves the
+     * function's own chunk, or - for a `pc` ROW - as soon as it comes back to the DISPATCH's lr.
+     *
+     * That last condition is 5c.46 AP-CS. A piece is dispatched by the chassis, so ctx->lr is the
+     * address the caller expects to continue at; a piece whose epilogue restores lr FROM THE FRAME
+     * (every last piece, and every piece that can take a return path) therefore returns to exactly
+     * that pc. Without the condition the oracle only noticed a chunk exit, so when the CALLER lives
+     * in the same 16 KB chunk the run CHAINED INTO THE CALLER: fn_80490E38's merge path was charged
+     * 3 blocks per call that the original never spent (387 047 calls in one gate run) and the frame
+     * moved. With it, the run stops at the function's own return, guard = 0, and the charge is
+     * exact. Whole-function rows do not need it (their prologue saved our SENTINEL, so their
+     * epilogue restores the sentinel, not entry_lr), which is why it is only armed for `pc` rows. */
+    const u32 entry_lr = ctx->lr;
     const u32 entry_chunk = tls_chunk_base(pc);
-    while (s.pc != TLS_ORACLE_LR && s.pc != stop_pc && tls_chunk_base(s.pc) == entry_chunk &&
+    while (s.pc != TLS_ORACLE_LR && s.pc != stop_pc &&
+           !(stop_at_entry_lr && s.pc == entry_lr) &&
+           tls_chunk_base(s.pc) == entry_chunk &&
            ++guard < 200000u && !s.exception) {
         if (!tls_oracle_call_original(&s, s.pc)) break;
         /* Sample the stack pointer between blocks: the lowest value reached is the frame base, and
@@ -519,12 +529,19 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc) {
 /* 5c.46 AP-CP: a migration whose oracle run stops at an explicit pc - a tail call now, and a call
  * continuation when the `bl` split lands - instead of at the chunk boundary. */
 int tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc) {
-    return tls_probe_impl(ctx, pc, stop_pc);
+    return tls_probe_impl(ctx, pc, stop_pc, 1);
+}
+
+/* 5c.46 AP-CS: the probe a `pc` ROW uses. Same as the tail probe (an explicit boundary pc when the
+ * row has one) PLUS the "the run came back to the dispatch's lr" stop, which is what makes a piece
+ * verifiable and exactly charged when its caller lives in the same chunk - see the loop's comment. */
+int tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc) {
+    return tls_probe_impl(ctx, pc, stop_pc, 1);
 }
 
 /* The plain entry: the oracle stops at the sentinel (a return) or at the chunk boundary. */
 int tls_native_probe(CPUState* ctx, u32 pc) {
-    return tls_probe_impl(ctx, pc, 0u);
+    return tls_probe_impl(ctx, pc, 0u, 0);
 }
 
 /* 5c.46 AP-CQ: a piece's own checks live in tls_native_verify_piece, which then calls
