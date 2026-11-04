@@ -465,6 +465,164 @@ def plan(funcs, chunks, f):
     return pieces, calls
 
 
+# ---- 5c.46 AP-DH: THE REGION - what the ORIGINAL's block actually runs -------------------------
+#
+# A piece (one dispatch pc) is ONE chassis block, and the recompiled chunk does not stop at a
+# conditional branch: it `goto label_<target>`s inside the same C call. So the code a row must
+# implement is not the piece's linear range - it is the set of instructions REACHABLE from the pc
+# without passing an exit. Until AP-DH the table refused every piece that contained a branch, which
+# is what `port_survey_queue.py` priced as the branch wall (cmpwi 52 / b 25 / cmplw 14 / bc 9 ...).
+#
+# The exits are the same four the vehicle already handles, plus the two it refuses:
+#     call      a `bl` to ANOTHER chunk: the chunk set lr and returned, the chassis dispatched it
+#     return    `blr`/`bclr`: pc = lr (restored from the frame by the piece's own mtlr)
+#     boundary  the stream runs off the 16 KiB chunk (the chunk file's own `pc = next; return;`)
+#     tail      a branch to ANOTHER chunk (`ctx->pc = <target>; return;`)
+#     indirect  bctrl/bctr/blrl/bcctr - the target is data-dependent (the 79 `indirect` functions)
+#     out       a branch to an address the chunk does not emit - cannot be rendered
+#
+# A MERGE or a CROSS is NOT an exit: it is an edge, and the region simply includes the code it
+# reaches. That is the whole of the multi-exit form, and it is why the row needs no exit SET in the
+# end - the body returns the pc of whichever exit its own control flow took, the oracle stops at the
+# same one (a call or a tail leaves the chunk; a return goes to the sentinel in the frame slot;
+# a boundary is the chunk's last instruction), and `tls_native_verify_piece` compares them.
+REGION_LIMIT = 1200         # a region larger than this is refused rather than emitted (the largest
+                            # real one on the untouched queue is 759, in fn_800EC7F0, whose three
+                            # entry pieces reach most of its 3 132 bytes; the median is 39)
+INDIRECT_MNEMS = ('bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl')
+RETURN_MNEMS = ('blr', 'bclr')
+BRANCH_MNEMS = ('b', 'bc', 'bcl', 'bdnz', 'bdz', 'bclr')
+
+
+def _last_target(ops):
+    t = ops.split(',')[-1].strip()
+    return int(t, 16) if t.startswith('0x') else None
+
+
+def _is_branch(m):
+    return m in BRANCH_MNEMS or m == 'b'
+
+
+def region_of(chunks, pc, limit=REGION_LIMIT):
+    """(members, exits, calls, bad): the instruction set the ORIGINAL runs from `pc` until it exits.
+
+    members  [(addr, mnem, ops)] sorted by address. NOT contiguous - a `b` skips code, and a branch
+             into another piece's range pulls THAT code in, which is the MERGE/CROSS the old planner
+             refused and this includes.
+    exits    [(addr, kind, target, cont)] kind in call / return / tail / boundary
+    calls    [(site, target)] the in-chunk `bl` sites the body must make in-block
+    bad      a refusal string, or None
+    """
+    base = chunk_base(pc)
+    ins = {a: (m, o) for a, m, o in chunks.instrs(base)}
+    boundary = base + CHUNK_SIZE
+    members = {}
+    exits = []
+    calls = []
+    bad = None
+    work = [pc]
+    while work:
+        a = work.pop()
+        while True:
+            if a in members:
+                break
+            if a == boundary:
+                break                       # the fall-through exit is recorded by the renderer
+            if a not in ins:
+                bad = 'region: branch to 0x%08X, which the chunk does not emit' % a
+                break
+            m, ops = ins[a]
+            members[a] = (m, ops)
+            if len(members) > limit:
+                bad = 'region: more than %d instructions reachable from 0x%08X' % (limit, pc)
+                break
+            if m in INDIRECT_MNEMS:
+                exits.append((a, 'indirect', 0, 0))
+                break
+            if m in RETURN_MNEMS:
+                exits.append((a, 'return', 0, 0))
+                break
+            if m == 'bl':
+                tgt = _last_target(ops)
+                if tgt is None:
+                    bad = 'region: bl without a target at 0x%08X' % a
+                    break
+                if chunk_base(tgt) != base:
+                    exits.append((a, 'call', tgt, a + 4))
+                    break
+                calls.append((a, tgt))
+                a += 4
+                continue
+            if m in ('b',) or m in ('bc', 'bcl', 'bdnz', 'bdz') or m == 'bclr':
+                tgt = _last_target(ops)
+                if m == 'bclr':
+                    exits.append((a, 'return', 0, 0))
+                    break
+                if tgt is None:
+                    bad = 'region: %s without a target at 0x%08X' % (m, a)
+                    break
+                if chunk_base(tgt) != base:
+                    exits.append((a, 'tail', tgt, 0))
+                    if m == 'b':
+                        break               # unconditional and it leaves the chunk
+                    a += 4
+                    continue
+                if m == 'b':
+                    a = tgt
+                    continue                # unconditional in-chunk jump: one successor
+                work.append(tgt)            # conditional: the target AND the fall-through
+                a += 4
+                continue
+            a += 4
+        if bad:
+            break
+    if bad:
+        return [], [], [], bad
+    order = sorted(members)
+    exit_addrs = {e[0] for e in exits}
+    # A fall-through that leaves the chunk is the chunk file's own exit.
+    for i, a in enumerate(order):
+        m, ops = members[a]
+        if a in exit_addrs or m in ('b',) or m in RETURN_MNEMS or m in INDIRECT_MNEMS:
+            continue
+        nxt = order[i + 1] if i + 1 < len(order) else None
+        if nxt != a + 4:
+            if a + 4 == boundary:
+                exits.append((a, 'boundary', boundary, 0))
+            else:
+                return [], [], [], ('region: 0x%08X falls through to 0x%08X, which the region does '
+                                    'not contain' % (a, a + 4))
+    exits.sort()
+    # 5c.46 AP-DH: A REGION MAY NOT CONTAIN A LOOP - yet. A back edge means the body would run the
+    # loop to completion in ONE dispatch, while the ORIGINAL suspends at that back edge whenever its
+    # decrementer is exhausted (which, inside a frame, it always is) and re-dispatches the loop head.
+    # The oracle then measures those re-dispatches as `guard` and the charge restores them - and that
+    # is the feedback that cost this session's first gate: row 0x800C0AF0 ran a 1 057-iteration scan
+    # per call, charged 1 057 blocks, and the charge ALSO subtracts the oracle's cycles from
+    # ctx->downcount (`dc_entry` was -2 119 387 and falling), so every call started deeper into the
+    # exhausted regime and the next one suspended more. Measured: 1 080 436 calls, 1.1 G charged
+    # blocks (the whole 3 520-frame budget), and the guest never reached the title.
+    # The fix is a HAND-OVER at the back edge - `return <loop head>` with the original's own suspend
+    # test - which is the "same-chunk branch exit" the next session must measure. Until then a loop
+    # region is refused rather than gated.
+    for a, m, o in [(a, members[a][0], members[a][1]) for a in order]:
+        if m in ('b', 'bc', 'bcl', 'bdnz', 'bdz'):
+            t = _last_target(o)
+            if t is not None and t <= a and chunk_base(t) == chunk_base(a):
+                return [], [], [], ('region: contains a LOOP (back edge 0x%08X %s -> 0x%08X); a loop '
+                                    'yield must be handed over, not run inline' % (a, m, t))
+    return [(a, members[a][0], members[a][1]) for a in order], exits, calls, None
+
+
+def has_branch(ins):
+    """Does the piece hold a branch the linear renderer cannot express? (-> the region form)"""
+    return any(m in BRANCH_MNEMS for _a, m, _o in ins)
+
+
+def piece_region(chunks, piece):
+    return region_of(chunks, piece['pc'])
+
+
 def piece_hazards(funcs, chunks, f, piece, cuts):
     """Branches whose target leaves the piece's LINEAR range - the thing that makes a piece's body
     more than a range of instructions.
@@ -536,32 +694,58 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     print('pieces:')
     rows = []
     for k, p in enumerate(pieces):
+        # 5c.46 AP-DH: A PIECE THAT CONTAINS A BRANCH IS A REGION, not a range. The original's block
+        # follows the branch inside the same C call, so the body must contain the code every path
+        # reaches - including a path that lands in ANOTHER piece's range (the MERGE/CROSS the old
+        # planner refused). `region_of()` is that set; the row is still one `pc` row, because the
+        # body returns the pc of whichever exit its own control flow took and the oracle stops at the
+        # same one.
+        linear = [(a, m, o) for a, m, o in chunks.instrs(chunk_base(p['pc']))
+                  if p['pc'] <= a < p['end']]
+        region = None
+        if has_branch(linear):
+            members, exits, rcalls, bad = region_of(chunks, p['pc'])
+            region = (members, exits, rcalls, bad)
+            nret = sum(1 for e in exits if e[1] == 'return')
+            shape = ('REGION %d insn(s), %d exit(s), chunk 0x%08X+0x4000, %s'
+                     % (len(members), len(exits), chunk_base(p['pc']),
+                        ('%d return(s)' % nret) if nret else 'no return'))
+            if bad:
+                shape += '  REFUSED: ' + bad
+            note = ', '.join(sorted({e[1] for e in exits})) or 'none'
+            rows.append('# REGION from 0x%08X: exits %s (row: pc none [+ ret:<off> when a return '
+                        'exit exists])' % (p['pc'], note))
         # The piece's EXIT is what decides its row shape - a piece may also contain in-block calls,
         # which are NOT exits (the body absorbs them).
-        exit_tr = None
-        for t in p['calls']:
-            if t.kind in ('call-out', 'tail'):
-                exit_tr = t
-        inline = [t for t in p['calls'] if t.kind == 'call-in']
-        if exit_tr is None and p.get('cross'):
-            # 5c.46 AP-DG: the piece runs off the end of its 16 KiB chunk. The original's block ended
-            # there too (the chassis dispatched the next chunk as its own block), so the row is a
-            # plain 4-column `pc` row whose body returns the boundary pc - no lr, no callee.
-            shape = ('runs out of the chunk at 0x%08X (4 columns, body returns 0x%08X)'
-                     % (p['end'], p['end']))
-            rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
-        elif exit_tr is None:
-            shape = 'returns (no call): 4 columns, body returns cpu->lr or the restored lr'
-            rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
-        elif exit_tr.kind == 'tail':
-            shape = 'tail to 0x%08X (5 columns)' % exit_tr.target
-            rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X'
-                        % (p['pc'], p['pc'], exit_tr.target))
         else:
-            shape = 'call 0x%08X, continuation 0x%08X (6 columns)' % (exit_tr.target,
-                                                                     exit_tr.cont)
-            rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X  0x%08X'
-                        % (p['pc'], p['pc'], exit_tr.target, exit_tr.cont))
+            exit_tr = None
+            for t in p['calls']:
+                if t.kind in ('call-out', 'tail'):
+                    exit_tr = t
+            inline = [t for t in p['calls'] if t.kind == 'call-in']
+            if exit_tr is None and p.get('cross'):
+                # 5c.46 AP-DG: the piece runs off the end of its 16 KiB chunk. The original's block
+                # ended there too (the chassis dispatched the next chunk as its own block), so the row
+                # is a plain 4-column `pc` row whose body returns the boundary pc - no lr, no callee.
+                shape = ('runs out of the chunk at 0x%08X (4 columns, body returns 0x%08X)'
+                         % (p['end'], p['end']))
+                rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
+            elif exit_tr is None:
+                shape = 'returns (no call): 4 columns, body returns cpu->lr or the restored lr'
+                rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
+            elif exit_tr.kind == 'tail':
+                shape = 'tail to 0x%08X (5 columns)' % exit_tr.target
+                rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X'
+                            % (p['pc'], p['pc'], exit_tr.target))
+            else:
+                shape = 'call 0x%08X, continuation 0x%08X (6 columns)' % (exit_tr.target,
+                                                                         exit_tr.cont)
+                rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X  0x%08X'
+                            % (p['pc'], p['pc'], exit_tr.target, exit_tr.cont))
+        if region is None:
+            inline = [t for t in p['calls'] if t.kind == 'call-in']
+        else:
+            inline = [Transfer(s, 'bl', 'call-in', t, s + 4) for s, t in region[2]]
         extra = ('  [+%d in-block call(s): %s]'
                  % (len(inline), ' '.join('%08X' % t.target for t in inline))) if inline else ''
         print('  piece %d: pc 0x%08X .. 0x%08X  %s%s' % (k, p['pc'], p['end'], shape, extra))
@@ -569,7 +753,21 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
             print('      BRANCH %08X %-6s -> %08X  %s: the body must take this path INLINE (handing '
                   'the pc over would add a dispatch the original never spent)'
                   % (site, mnem, tgt, what.upper()))
-        if show_asm:
+        if region is not None:
+            members, exits, rcalls, bad = region
+            for a, kind, tgt, cont in exits:
+                if kind == 'call':
+                    print('      EXIT %08X call 0x%08X cont 0x%08X' % (a, tgt, cont))
+                elif kind == 'tail':
+                    print('      EXIT %08X tail 0x%08X' % (a, tgt))
+                elif kind == 'boundary':
+                    print('      EXIT %08X boundary 0x%08X' % (a, tgt))
+                else:
+                    print('      EXIT %08X %s' % (a, kind))
+            if show_asm:
+                for addr, mnem, ops in members:
+                    print('      %08X  %-8s %s' % (addr, mnem, ops))
+        elif show_asm:
             for addr, mnem, ops in chunks.instrs(chunk_base(p['pc'])):
                 if p['pc'] <= addr < p['end']:
                     print('      %08X  %-8s %s' % (addr, mnem, ops))
@@ -740,20 +938,31 @@ def check_rows():
             f = {'name': host['name'], 'addr': pc, 'end': host['end'], 'section': host['section'],
                  'size': host['end'] - pc}
         base = chunk_base(pc)
-        # In-block calls the body MUST make: every in-chunk call in the row's own extent (and, for a
-        # continuation piece, in the piece's range). A `pc` row that names a cross-chunk tail is not
-        # an in-block call - that path still hands the target to the chassis. The extent is bounded by
-        # THE CHUNK as well as by the continuation (5c.46 AP-DG): a piece never crosses its 16 KiB
-        # boundary, so a 4-column row's (or a tail row's) extent is not the whole rest of the symbol.
-        # Before that bound, a hand-over piece's audit swallowed every later call in the function and
-        # reported one MISSING in-block call for the boundary row of fn_80497874 (0x804981AC).
-        lo_need = pc
-        hi_need = min(int(cont, 16) if cont is not None else f['end'],
-                      base + CHUNK_SIZE)
-        need = [t for t in function_transfers(funcs, chunks, f)
-                if lo_need <= t.site < hi_need
-                and t.kind in ('call-in', 'tail')
-                and chunk_base(t.target) == base]
+        # 5c.46 AP-DH: a REGION row's in-block calls are the ones its own reachable set requires, which
+        # is not the row's address extent (a branch pulls in another piece's code, and a `b` into
+        # another function in the same chunk is INLINED rather than called). So the audit asks the
+        # same function the emitter asked: region_of(). For every non-region row the set is the same
+        # one the old rule produced, so nothing that was audited before stops being audited.
+        members, exits, rcalls, rbad = region_of(chunks, pc)
+        is_region = (rbad is None) and has_branch(members)
+        if is_region:
+            need = [Transfer(s, 'bl', 'call-in', t, s + 4) for s, t in rcalls]
+        else:
+            # In-block calls the body MUST make: every in-chunk call in the row's own extent (and, for
+            # a continuation piece, in the piece's range). A `pc` row that names a cross-chunk tail is
+            # not an in-block call - that path still hands the target to the chassis. The extent is
+            # bounded by THE CHUNK as well as by the continuation (5c.46 AP-DG): a piece never crosses
+            # its 16 KiB boundary, so a 4-column row's (or a tail row's) extent is not the whole rest
+            # of the symbol. Before that bound, a hand-over piece's audit swallowed every later call in
+            # the function and reported one MISSING in-block call for the boundary row of fn_80497874
+            # (0x804981AC).
+            lo_need = pc
+            hi_need = min(int(cont, 16) if cont is not None else f['end'],
+                          base + CHUNK_SIZE)
+            need = [t for t in function_transfers(funcs, chunks, f)
+                    if lo_need <= t.site < hi_need
+                    and t.kind in ('call-in', 'tail')
+                    and chunk_base(t.target) == base]
         have = set()
         if body:
             for m in re.finditer(r'tls_native_guest_call\s*\(\s*cpu\s*,\s*(0x[0-9A-Fa-f]{8})u?',
@@ -771,13 +980,24 @@ def check_rows():
             # three parts: the chunk's own code ends the piece in `blr`, it restores lr from the frame
             # with an `mtlr` (otherwise the body would return the callee's continuation - its own pc -
             # and dispatch itself forever), and the body returns cpu->lr rather than a constant.
+            # 5c.46 AP-DH: for a REGION row "ends in blr" becomes "contains a return exit", because
+            # the region's last instruction is whichever exit sorts last, not necessarily the blr.
             code = [(a, m, o) for a, m, o in chunks.instrs(base) if pc <= a < f['end']]
             while code and code[-1][1] == 'nop':
                 code.pop()
-            if not code or code[-1][1] != 'blr':
-                note.append('`ret` but the piece does not end in blr')
-            if not any(m == 'mtlr' for _, m, _ in code):
-                note.append('`ret` without an mtlr in the piece (cpu->lr is the callee continuation)')
+            if is_region:
+                if not any(e[1] == 'return' for e in exits):
+                    note.append('`ret` but the region has no return exit')
+                if not any(m == 'mtlr' for _a, m, _o in members):
+                    off = str(stop).split(':', 1)[1]
+                    if off not in ('0', 'None'):
+                        note.append('`ret` without an mtlr in the region')
+            else:
+                if not code or code[-1][1] != 'blr':
+                    note.append('`ret` but the piece does not end in blr')
+                if not any(m == 'mtlr' for _, m, _ in code):
+                    note.append('`ret` without an mtlr in the piece (cpu->lr is the callee '
+                                'continuation)')
             if not (body and re.search(r'return\s+cpu->lr\s*;', body)):
                 note.append('`ret` but the body does not `return cpu->lr`')
         elif ret == 'pc' and cont is None and stop is not None:

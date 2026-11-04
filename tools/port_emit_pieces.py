@@ -72,7 +72,15 @@ def _journalable(ea):
 
 
 def store_hazard(ins):
-    """Refuse a piece whose store has a LIS-BUILT base outside every journalable region."""
+    """Refuse a piece whose store has a LIS-BUILT base outside every journalable region.
+
+    5c.46 AP-DH: the base must have come from a `lis` (a high-half constant) for the refusal to be
+    sound. The first form of this rule refused ANY known base outside RAM, and a register whose
+    tracked value had gone stale (a write the tracker does not model) then looked like a store to
+    0x12 - which cost fn_804716B8 and fn_80081514 their rows. A small constant is never a real EA,
+    so it is a tracking artifact, not evidence; the class this rule exists for (the GX FIFO at
+    0xCC008000) is always `lis`-built, and that is still refused.
+    """
     known = {}
     for addr, kind, ops in ins:
         parts = [x.strip() for x in ops.split(',')]
@@ -80,20 +88,20 @@ def store_hazard(ins):
             d = parts[0]
             if kind == 'lis' and len(parts) > 1:
                 try:
-                    known[d] = (int(parts[1], 0) & 0xFFFF) << 16
+                    known[d] = ((int(parts[1], 0) & 0xFFFF) << 16, True)
                     continue
                 except ValueError:
                     pass
             elif kind in ('addi', 'addis') and len(parts) > 2 and parts[1] in known:
                 try:
                     delta = int(parts[2], 0) << (16 if kind == 'addis' else 0)
-                    known[d] = (known[parts[1]] + delta) & 0xFFFFFFFF
+                    known[d] = ((known[parts[1]][0] + delta) & 0xFFFFFFFF, known[parts[1]][1])
                     continue
                 except ValueError:
                     pass
             elif kind == 'li' and len(parts) > 1:
                 try:
-                    known[d] = int(parts[1], 0) & 0xFFFFFFFF
+                    known[d] = (int(parts[1], 0) & 0xFFFFFFFF, False)
                     continue
                 except ValueError:
                     pass
@@ -104,9 +112,9 @@ def store_hazard(ins):
         if kind.startswith('st') or kind.startswith('psq_st'):
             m = re.search(r'(-?\d+)\(r(\d+)\)', ops)
             if m and kind not in ('stwu', 'stwu.'):
-                ea = (known.get('r' + m.group(2), None))
-                if ea is not None:
-                    ea = (ea + int(m.group(1))) & 0xFFFFFFFF
+                k = known.get('r' + m.group(2), None)
+                if k is not None and k[1]:
+                    ea = (k[0] + int(m.group(1))) & 0xFFFFFFFF
                     if not _journalable(ea):
                         return '%s at 0x%08X is outside every journalable region (the FIFO/MMIO ' \
                                'cannot be undone by the probe)' % (kind, ea)
@@ -115,6 +123,64 @@ def store_hazard(ins):
 
 class Refuse(Exception): pass
 
+# 5c.46 AP-DH: THE BRANCH FAMILY. A piece that contains a branch is a REGION (port_split_bl.region_of),
+# not a range: the original's block followed the branch inside one C call, so the body must render the
+# whole reachable set as C control flow. Every shape below is copied from the code the RECOMPILER
+# emitted for the same instruction (the chunk files), not from the ISA manual:
+#   cmpwi/cmplw/...  write CR0 as `cr_bits << 28` with LT=8 GT=4 EQ=2 and SO from xer bit 31
+#   bc BO,BI,t       BO=12 branches when CR[BI] is SET, BO=4 when it is CLEAR, BO=16 decrements CTR
+#   bclr BO,BI       the same test, to LR
+# BI is the absolute CR bit (4*field+bit), and the chunk tests it as `cr & (0x80000000u >> BI)`.
+CR_SET_FIELDS = {'cror': '|', 'crorc': '|', 'crxor': '^', 'crand': '&', 'crandc': '&',
+                 'creqv': '==', 'crnand': '&', 'crnor': '|', 'crxnor': '^'}
+CR_MNEMS = ('cror', 'crorc', 'crxor', 'crand', 'crandc', 'creqv', 'crnand', 'crnor')
+CMP_MNEMS = ('cmpwi', 'cmpw', 'cmplwi', 'cmplw', 'cmpi', 'cmp', 'cmpli', 'cmpl')
+# The record forms the integer table below must set CR0 for (the chunk does; a later `bc` reads it).
+REC0 = ('srawi.', 'sraw.', 'neg.', 'extsb.', 'extsh.', 'add.', 'subf.', 'and.', 'or.', 'xor.',
+        'cntlzw.', 'mullw.', 'addic.')
+
+
+def _cr0_lines(expr, shift=28):
+    """The chunk's CR0/CRn update, verbatim (see `neg.` / `extsb.` in any chunk file)."""
+    return ['    { u32 cr_bits = 0; s32 cr_value = (s32)(%s);' % expr,
+            '      if (cr_value < 0)  cr_bits |= 0x8u;',
+            '      if (cr_value > 0)  cr_bits |= 0x4u;',
+            '      if (cr_value == 0) cr_bits |= 0x2u;',
+            '      cr_bits |= (cpu->xer >> 31) & 1u;',
+            '      cpu->cr = (cpu->cr & 0x%08Xu) | (cr_bits << %du); }'
+            % ((~(0xF << shift)) & 0xFFFFFFFF, shift)]
+
+
+def _cr_test(bo, bi):
+    """The C condition of a `bc`/`bclr`, as the chunk renders it."""
+    if bo == 12:
+        return '(cpu->cr & 0x%08Xu) != 0u' % (0x80000000 >> bi)
+    if bo == 4:
+        return '(cpu->cr & 0x%08Xu) == 0u' % (0x80000000 >> bi)
+    if bo == 16:
+        return '(--cpu->ctr) != 0u'
+    if bo == 18:
+        return '(--cpu->ctr) == 0u'
+    raise Refuse('bc BO=%d (only 12 / 4 / 16 / 18 are emitted by this code)' % bo)
+
+
+def _bc_operands(ops, want_target):
+    """(BO, BI, target) for `bc BO, BI[, target]` or `bclr BO, BI`."""
+    parts = [x.strip() for x in ops.split(',')]
+    if len(parts) < 2:
+        raise Refuse('bc operand shape: ' + ops)
+    bo, bi = int(parts[0], 0), int(parts[1], 0)
+    tgt = None
+    if want_target:
+        if not parts[2].startswith('0x'):
+            raise Refuse('bc without a numeric target: ' + ops)
+        tgt = int(parts[2], 16)
+    return bo, bi, tgt
+
+
+def _ea_of_ops(base, off):
+    return ea_of(base, off)
+
 def ea_of(base, off):
     """PowerPC effective address: rA == 0 means the literal offset, else gpr[rA] + offset."""
     b = 0 if base == 'r0' else reg(base)
@@ -122,15 +188,23 @@ def ea_of(base, off):
         return '(u32)(s32)%d' % off
     return 'cpu->gpr[%d] + (u32)(s32)%d' % (b, off)
 
-def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False):
+def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None):
     """Render one instruction, converting any operand-parse surprise into an honest refusal."""
     try:
-        _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last)
+        _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last, region)
     except AttributeError:
         raise Refuse(kind + ' ' + ops)
 
 
-def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False):
+_TGT = re.compile(r'0x([0-9A-F]{8})$')
+
+
+def _last_target(ops):
+    m = _TGT.search(ops.strip())
+    return int(m.group(1), 16) if m else None
+
+
+def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None):
     """Append C lines for one instruction. kind is the mnemonic."""
     if kind == 'mr':
         m = re.match(r'r(\d+), r(\d+)$', ops)
@@ -217,12 +291,20 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         op = {'ori': '|', 'oris': '|', 'xori': '^', 'xoris': '^', 'andi.': '&', 'andis.': '&'}[kind]
         body.append('    cpu->gpr[%d] = cpu->gpr[%d] %s 0x%08Xu;   /* %s %s */'
                     % (d, a, op, v, kind, ops))
+        # 5c.46 AP-DH: `andi.`/`andis.` are ALWAYS record forms - they set CR0, and a `bc` that tests
+        # CR0 immediately after them is how this game tests a flag bit. The table did not write CR0
+        # here, which was invisible while no piece could contain a branch; the first region batch
+        # exposed it (0x80013E14 `rlwinm.` then a CR0 test).
+        if kind in ('andi.', 'andis.'):
+            body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('addic', 'addic.'):
         # CA is set too, but only adde/subfe READ it and both are refused, so the sum is the body.
         m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
         d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
         body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* %s %s */'
                     % (d, a, v & 0xFFFFFFFF, kind, ops))
+        if kind == 'addic.':
+            body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('and.', 'or.', 'nor.', 'xor.'):
         m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
         d, a, b = (int(x) for x in m.groups())
@@ -232,6 +314,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             C = '%s %s %s' % ('cpu->gpr[%d]' % a, op, 'cpu->gpr[%d]' % b)
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+        body += _cr0_lines('cpu->gpr[%d]' % d)      # 5c.46 AP-DH: the record bit sets CR0
     elif kind == 'mfcr':
         m = re.match(r'r(\d+)$', ops)
         body.append('    cpu->gpr[%d] = cpu->cr;   /* mfcr r%d */' % (int(m.group(1)), int(m.group(1))))
@@ -355,6 +438,12 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             body.append('    cpu->gpr[%d] = tls_rotl32(cpu->gpr[%d], %d) & 0x%08Xu;   /* %s %s */'
                         % (d, s, sh, mask, kind, ops))
+        # 5c.46 AP-DH: `rlwinm.` is a RECORD FORM - it sets CR0 from the result, and this game tests
+        # flag bits with `rlwinm. rX, rY, S, 31, 31` followed by `bc`. Without the CR0 write a region
+        # takes the wrong path in its own body, which the oracle sees immediately: measured on
+        # 0x80013E14 in actor_validateIndex, the first row of the first region batch.
+        if kind.endswith('.'):
+            body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('mflr', 'mtlr'):
         m = re.match(r'r(\d+)$', ops)
         r = int(m.group(1))
@@ -470,6 +559,22 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
     elif kind == 'bl':
         m = re.match(r'0x([0-9A-F]{8})$', ops)
         tgt = m.group(1)
+        if region is not None:
+            # 5c.46 AP-DH: inside a region every call site decides its own exit. An in-chunk `bl`
+            # was `ctx->lr = <pc+4>; goto label_<callee>` in the original, so the body runs it
+            # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
+            # continuation being this instruction's own address + 4 - never a value typed twice.
+            r_aset, r_boundary, r_base = region
+            if tgt in ibset:
+                body.append('    tls_native_guest_call(cpu, 0x%su);   /* in-block call %s */'
+                            % (tgt, ops))
+                return
+            if r_base <= int(tgt, 16) < r_boundary:
+                raise Refuse('in-chunk call 0x%s is not marked in-block by the plan' % tgt)
+            body.append('    cpu->lr = 0x%08Xu;   /* continuation of the call at %s */'
+                        % (int(pc, 16) + 4, pc))
+            body.append('    return 0x%su;' % tgt)
+            return
         if tgt in ibset and not last:
             # 5c.46 AP-DD: an in-chunk `bl` INSIDE a piece. The original chunk did
             # `ctx->lr = <cont>; goto label_<tgt>;`, so the callee ran inside this block and the
@@ -482,10 +587,279 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         callee.append(tgt)
         body.append('    cpu->lr = 0x%su;' % cont)
         body.append('    return 0x%su;' % callee[-1])
+    elif kind in CMP_MNEMS:
+        # cmpwi rA, imm / cmpw rA, rB / cmplw rA, rB / cmplwi rA, imm, with an optional `crN` first
+        # operand. The chunk's shape (any chunk file): cr_bits in bits 28..31 of ctx->cr for CR0,
+        # shifted by 4 for each field; unsigned for the `l` forms.
+        parts = [x.strip() for x in ops.split(',')]
+        crf = 0
+        if parts[0].startswith('cr'):
+            crf = int(parts[0][2:])
+            parts = parts[1:]
+        unsigned = kind.startswith('cmpl')
+        if len(parts) == 2:
+            ra, second = parts
+            if second.startswith('r'):
+                ea_expr = ('cpu->gpr[%d]' % int(second[1:]), 'cpu->gpr[%d]' % int(ra[1:]))
+            else:
+                ea_expr = ('%du' % (int(second, 0) & 0xFFFFFFFF), 'cpu->gpr[%d]' % int(ra[1:]))
+        elif len(parts) == 3:      # the explicit-zero form `cmpwi rA, 0, imm`
+            ra, mid, second = parts
+            ea_expr = ('%du' % (int(second, 0) & 0xFFFFFFFF), 'cpu->gpr[%d]' % int(ra[1:]))
+        else:
+            raise Refuse(ops)
+        b_expr, a_expr = ea_expr
+        cast = 'u32' if unsigned else 's32'
+        shift = 28 - 4 * crf
+        body.append('    { %s val_a = (%s)(%s); %s val_b = (%s)(%s); u32 cr_bits = 0;'
+                    % (cast, cast, a_expr, cast, cast, b_expr))
+        body.append('      if (val_a < val_b)  cr_bits |= 0x8u;')
+        body.append('      if (val_a > val_b)  cr_bits |= 0x4u;')
+        body.append('      if (val_a == val_b) cr_bits |= 0x2u;')
+        body.append('      cr_bits |= (cpu->xer >> 31) & 1u;')
+        body.append('      cpu->cr = (cpu->cr & 0x%08Xu) | (cr_bits << %du); }   /* %s %s */'
+                    % ((~(0xF << shift)) & 0xFFFFFFFF, shift, kind, ops))
+    elif kind in CR_MNEMS:
+        # cror/crxor/... crbD, crbA, crbB - one CR bit each, BI = 4*field+bit. The chunk's shape:
+        # `a = (cr >> (31-BI_A)) & 1; ... cr = (cr & ~mask) | (value ? mask : 0)`.
+        m = re.match(r'(\d+), (\d+), (\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, b = (int(x) for x in m.groups())
+        op = {'cror': '|', 'crorc': '|', 'crxor': '^', 'crand': '&', 'crandc': '&',
+              'creqv': '==', 'crnand': '&', 'crnor': '|'}[kind]
+        if kind in ('crorc', 'crnand', 'crnor', 'crandc'):
+            raise Refuse('%s (not emitted by this code yet)' % kind)
+        body.append('    { u32 a = (cpu->cr >> (31u - %du)) & 1u;' % a)
+        body.append('      u32 b = (cpu->cr >> (31u - %du)) & 1u;' % b)
+        body.append('      u32 mask = 0x%08Xu;' % (0x80000000 >> d))
+        if kind == 'creqv':
+            body.append('      u32 value = (a == b) & 1u;')
+        else:
+            body.append('      u32 value = (a %s b) & 1u;' % op)
+        body.append('      cpu->cr = (cpu->cr & ~mask) | (value ? mask : 0u); }   /* %s %s */'
+                    % (kind, ops))
+    elif kind == 'mtctr':
+        m = re.match(r'r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        body.append('    cpu->ctr = cpu->gpr[%d];   /* mtctr %s */' % (int(m.group(1)), ops))
+    elif re.match(r'^m[tf]gqr[0-7]$', kind):
+        # The chunk's GQR model is a plain array (`ctx->gqr[6] = ctx->gpr[4];`), and the psq helpers
+        # take the REGISTER INDEX and read it, so a dynamically built GQR (atn_Curve_evaluate packs a
+        # type/scale into r0 and stores it in GQR6) needs nothing but this assignment.
+        m = re.match(r'r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        n, r = int(kind[-1]), int(m.group(1))
+        if kind.startswith('mt'):
+            body.append('    cpu->gqr[%d] = cpu->gpr[%d];   /* %s */' % (n, r, kind))
+        else:
+            body.append('    cpu->gpr[%d] = cpu->gqr[%d];   /* %s */' % (r, n, kind))
+    elif kind in ('subfic', 'subfc', 'subfe'):
+        # The chunk's shapes: subfic = imm + ~rA + 1, subfc = rB + ~rA + 1, subfe = rB + ~rA + CA,
+        # each storing CA into xer bit 29. subfe is the one an `addze`/multi-word sequence needs.
+        if kind == 'subfic':
+            m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+            d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            body.append('    { u64 res = (u64)(u32)%du + (u64)(~cpu->gpr[%d]) + 1u;'
+                        % (v & 0xFFFFFFFF, a))
+            body.append('      cpu->gpr[%d] = (u32)res;' % d)
+        else:
+            m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            d, a, b = (int(x) for x in m.groups())
+            body.append('    { u32 a = ~cpu->gpr[%d]; u32 b = cpu->gpr[%d];' % (a, b))
+            if kind == 'subfc':
+                body.append('      u64 wide = (u64)b + (u64)a + 1u;')
+            else:
+                body.append('      u32 carry = (cpu->xer >> 29) & 1u;')
+                body.append('      u64 wide = (u64)a + (u64)b + carry;')
+            body.append('      cpu->gpr[%d] = (u32)wide;' % d)
+        body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | '
+                    '(((u32)(res >> 32) & 1u) << 29); }   /* %s %s */' % (kind, ops))
+    elif kind == 'addze':
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        body.append('    { u32 a = cpu->gpr[%d];' % a)
+        body.append('      u64 wide = (u64)a + ((cpu->xer >> 29) & 1u);')
+        body.append('      u32 res = (u32)wide;')
+        body.append('      cpu->gpr[%d] = res;' % d)
+        body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | '
+                    '(((u32)(wide >> 32) & 1u) << 29); }   /* addze %s */' % ops)
+    elif kind in ('rlwimi', 'rlwimi.'):
+        m = re.match(r'r(\d+), r(\d+), (\d+), (\d+), (\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, s, sh, mb, me = (int(x) for x in m.groups())
+        mask = ((0xFFFFFFFF >> mb) & (0xFFFFFFFF << (31 - me))) & 0xFFFFFFFF
+        body.append('    { u32 rot = tls_rotl32(cpu->gpr[%d], %du);' % (s, sh))
+        body.append('      cpu->gpr[%d] = (cpu->gpr[%d] & 0x%08Xu) | (rot & 0x%08Xu); }'
+                    '   /* %s %s */' % (d, d, (~mask) & 0xFFFFFFFF, mask, kind, ops))
+        if kind.endswith('.'):
+            body += _cr0_lines('cpu->gpr[%d]' % d)
+    elif kind == 'lwzu':
+        m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+        ea = ea_of(base, off)
+        body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read32(cpu, ea); cpu->gpr[%d] = ea; }'
+                    '   /* lwzu %s */' % (ea, d, reg(base), ops))
+    elif kind in ('sthbrx', 'stwbrx'):
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        s, a, b = (int(x) for x in m.groups())
+        ea = 'cpu->gpr[%d]' % b if a == 0 else 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b)
+        if kind == 'sthbrx':
+            body.append('    { u32 ea = %s; u16 v = (u16)cpu->gpr[%d];'
+                        ' mem_write8(cpu, ea, (u8)(v & 0xFFu));'
+                        ' mem_write8(cpu, ea + 1u, (u8)(v >> 8)); }   /* sthbrx %s */'
+                        % (ea, s, ops))
+        else:
+            body.append('    { u32 ea = %s; u32 v = cpu->gpr[%d];'
+                        ' mem_write8(cpu, ea, (u8)(v & 0xFFu));'
+                        ' mem_write8(cpu, ea + 1u, (u8)((v >> 8) & 0xFFu));'
+                        ' mem_write8(cpu, ea + 2u, (u8)((v >> 16) & 0xFFu));'
+                        ' mem_write8(cpu, ea + 3u, (u8)(v >> 24)); }   /* stwbrx %s */'
+                        % (ea, s, ops))
+    elif kind in ('srawi.', 'sraw.', 'neg.', 'extsb.', 'extsh.'):
+        base_kind = kind[:-1]
+        if base_kind == 'srawi':
+            m = re.match(r'r(\d+), r(\d+), (\d+)$', ops)
+            d, a, sh = (int(x) for x in m.groups())
+            # The record form also writes CA (xer bit 29), which a following subfe/addze reads.
+            body.append('    { u32 value = cpu->gpr[%d]; bool ca;' % a)
+            body.append('      if (%du == 0u) ca = false;' % sh)
+            body.append('      else ca = (value & 0x80000000u) && ((value << (32u - %du)) != 0);'
+                        % sh)
+            body.append('      cpu->gpr[%d] = (u32)((s32)value >> %du);' % (d, sh))
+            body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }')
+        elif base_kind == 'sraw':
+            m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            d, a, b = (int(x) for x in m.groups())
+            body.append('    { u32 sh = cpu->gpr[%d] & 63u; u32 value = cpu->gpr[%d];'
+                        ' bool ca = false;' % (b, a))
+            body.append('      if (sh > 31u) { cpu->gpr[%d] = (value & 0x80000000u) ?'
+                        ' 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }' % d)
+            body.append('      else { cpu->gpr[%d] = (u32)((s32)value >> sh); ca = sh == 0u ? false'
+                        ' : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }' % d)
+            body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }')
+        elif base_kind == 'neg':
+            m = re.match(r'r(\d+), r(\d+)$', ops)
+            d, a = int(m.group(1)), int(m.group(2))
+            body.append('    cpu->gpr[%d] = (u32)(0u - cpu->gpr[%d]);   /* %s */' % (d, a, kind))
+        elif base_kind == 'extsb':
+            m = re.match(r'r(\d+), r(\d+)$', ops)
+            d, a = int(m.group(1)), int(m.group(2))
+            body.append('    cpu->gpr[%d] = (u32)(s32)(s8)cpu->gpr[%d];   /* %s */' % (d, a, kind))
+        else:
+            m = re.match(r'r(\d+), r(\d+)$', ops)
+            d, a = int(m.group(1)), int(m.group(2))
+            body.append('    cpu->gpr[%d] = (u32)(s32)(s16)cpu->gpr[%d];   /* %s */' % (d, a, kind))
+        body += _cr0_lines('cpu->gpr[%d]' % d)
+    elif kind in ('b', 'bc', 'bclr'):
+        # 5c.46 AP-DH: ONLY inside a region, where every edge is rendered and every exit is the
+        # body's own. The linear path never sees these (port_split_bl cuts pieces so that it does
+        # not), so reaching here without a region is a planner disagreement, not a translator gap.
+        if region is None:
+            raise Refuse('%s in a piece that is not a region' % kind)
+        aset, boundary, base = region
+        def _edge(tgt):
+            # An edge that stays in the region is a label; one that leaves it is an EXIT (the chunk's
+            # own `pc = <target>; return;`), which the body performs by returning the pc.
+            return ('goto label_%08X;' % tgt) if tgt in aset else ('return 0x%08Xu;' % tgt)
+        if kind == 'b':
+            tgt = _last_target(ops)
+            body.append('    %s   /* b %s */' % (_edge(tgt), ops))
+            return
+        if kind == 'bclr':
+            bo, bi, _ = _bc_operands(ops, False)
+            body.append('    if (%s) return cpu->lr;   /* %s */' % (_cr_test(bo, bi), ops))
+            return
+        bo, bi, tgt = _bc_operands(ops, True)
+        body.append('    if (%s) %s   /* %s */' % (_cr_test(bo, bi), _edge(tgt), ops))
     elif kind in ('nop',):
         body.append('    /* nop */')
     else:
         raise Refuse(kind + ' ' + ops)
+
+def region_lr_slot(ins, is_entry):
+    """(off|None, why): the frame slot every return in a REGION restores lr from.
+
+    A region's `blr`/`bclr` returns the CALLER's lr, which the epilogue loaded with `mtlr rX` from
+    `[r1 + off]`; that offset is the manifest's `ret:<off>` and the slot the probe replaces with the
+    oracle sentinel (5c.46 AP-DF). Tracked in ADDRESS ORDER, because the region is a control-flow
+    graph, not one path - but this code puts the epilogue in one place, so every return must name the
+    same slot, and a disagreement is refused rather than guessed.
+
+    5c.46 AP-DH: a region that NEVER writes lr (`no mtlr`) needs no slot at all - its `blr` returns
+    the lr the chassis dispatched it with, which for the FUNCTION'S ENTRY piece is exactly the
+    caller's continuation. That is what `fn_800C0900` is (a 336-byte switch with five `blr` exits and
+    no frame); for a mid-function piece the same shape would return its own pc, so it stays refused.
+
+    5c.46 AP-DH: THE OFFSET IS ENTRY-RELATIVE, and the first region batch proved it the hard way.
+    The probe writes its sentinel at `ctx->gpr[1] + off`, and ctx->gpr[1] is the r1 the dispatch
+    ARRIVED with. A mid-function piece is dispatched with r1 already at the frame, so its
+    `lwz r0, 52(r1)` is at entry_sp + 52 - that is why AP-DF's 16 returning pieces were right. An
+    ENTRY piece runs the prologue first: `stwu r1, -48(r1)` moves r1 to entry_sp - 48, so its
+    `stw r0, 52(r1)` / `lwz r0, 52(r1)` is at entry_sp + 4 and the sentinel written at +52 was never
+    read - the epilogue restored the REAL lr, the oracle chained into the caller, and the mismatch
+    surface was a garbage pc (0x3F800000, the float 1.0f) with guard 0. Measured on the first row of
+    the first region batch (0x80013DC4, actor_validateIndex). So the walk carries r1's own
+    adjustment (`stwu`/`addi r1`) and reports `sp_delta + off`.
+    """
+    last_lwz = {}
+    cur = None
+    wrote_lr = False
+    sp = 0
+    seen = []
+    for addr, kind, ops in ins:
+        if kind in ('stwu', 'stwu.'):
+            m = re.match(r'r1, ' + IMM + r'\(r1\)$', ops)
+            if m:
+                sp += int(m.group(1))
+        elif kind == 'addi':
+            m = re.match(r'r1, r1, ' + IMM + '$', ops)
+            if m:
+                sp += int(m.group(1))
+        elif kind in ('lwz', 'lwzu'):
+            m = re.match(r'(r\d+), (-?\d+)\(r1\)$', ops)
+            if m:
+                last_lwz[m.group(1)] = int(m.group(2)) + sp
+        elif kind == 'mtlr':
+            reg = ops.strip()
+            cur = last_lwz.get(reg)
+            wrote_lr = True
+        elif kind in ('blr', 'bclr'):
+            seen.append((addr, kind, cur))
+    if not seen:
+        return None, None                      # no return exit: the row is 4 columns
+    if is_entry:
+        # 5c.46 AP-DH: THE ENTRY PIECE NEEDS NO SENTINEL AT ALL. Its own prologue does
+        # `mflr r0; stw r0, off(r1)` and its epilogue does `lwz r0, off(r1); mtlr r0; blr`, so the
+        # value round-trips and the return address is the lr the CHASSIS dispatched with - which is
+        # the caller's continuation by construction (a call or a tail put it there). So the body
+        # returns cpu->lr and the row is 4 columns. Planting a sentinel in the frame here is not just
+        # unnecessary, it is WRONG: the probe would read that slot before the piece runs, and for an
+        # entry piece the slot holds the CALLER's linkage garbage (the function has not saved its lr
+        # yet) - measured on 0x80013DC4, where the body returned the garbage value and the oracle's
+        # epilogue restored its own sentinel, so the run never stopped where the row said.
+        return None, None
+    if not wrote_lr:
+        a, k, _ = seen[0]
+        return None, ('%s at 0x%s returns the dispatch lr in a piece that is not the function '
+                      'entry (it would return its own pc)' % (k, a))
+    offs = {s[2] for s in seen}
+    if None in offs:
+        a, k, _ = [s for s in seen if s[2] is None][0]
+        return None, ('returns without naming the frame slot of lr (%s at 0x%s has no '
+                      'lwz rX,off(r1) feeding its mtlr)' % (k, a))
+    if len(offs) != 1:
+        return None, ('returns from %d different frame slots (%s) - the row can name only one'
+                      % (len(offs), ', '.join('r1+%d' % o for o in sorted(offs))))
+    return offs.pop(), None
+
 
 pieces, badsites = parse(plan_path)
 emitted, refused = [], []
@@ -500,6 +874,38 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         refused.append((p['piece'], pc, hz))
         continue
     mh = re.match(r'runs out of the chunk at 0x([0-9A-F]{8})', rest)
+    mr = re.match(r'REGION (\d+) insn\(s\), (\d+) exit\(s\), chunk 0x([0-9A-F]{8})\+0x4000', rest)
+    if mr:
+        # 5c.46 AP-DH: THE MULTI-EXIT ROW. The piece contains a branch, so the body is the whole
+        # instruction set every path reaches (port_split_bl.region_of), rendered as C control flow:
+        # each address is a label, each branch edge a `goto`, and each EXIT the body's own hand-over
+        # - `cpu->lr = cont; return callee` at a cross-chunk call, `return cpu->lr` at a `blr`, and
+        # `return <boundary>` where the stream runs off the chunk. One row covers all of them because
+        # the row's value IS the pc the body stopped at, and the probe stops the original at the same
+        # place (a call leaves the chunk, a return hits the frame-slot sentinel). No exit SET is
+        # needed - that was the design guess, and the oracle's own stop already names the exit.
+        base = int(mr.group(3), 16)
+        if 'REFUSED:' in rest:
+            refused.append((p['piece'], pc, rest.split('REFUSED:', 1)[1].strip())); continue
+        if not p['ins']:
+            refused.append((p['piece'], pc, 'empty region')); continue
+        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0)
+        if why:
+            refused.append((p['piece'], pc, why)); continue
+        aset = {int(a, 16) for a, _, _ in p['ins']}
+        body = []
+        try:
+            for addr, kind, ops in p['ins']:
+                body.append('label_%s:;' % addr)
+                emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
+                     (aset, base + 0x4000, base))
+        except Refuse as e:
+            refused.append((p['piece'], pc, str(e))); continue
+        emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
+                        'body': body, 'ins': p['ins'], 'lr_off': lr_off, 'region': True,
+                        'ret_plain': lr_off is None and
+                        any(m in ('blr', 'bclr') for _a, m, _o in p['ins'])})
+        continue
     if mh:
         # 5c.46 AP-DG: THE PIECE THAT RUNS OFF A 16 KiB CHUNK BOUNDARY. The recompiler ends every chunk
         # file with `ctx->pc = <next chunk base>; return;`, so the ORIGINAL's block ended there and the
@@ -542,8 +948,6 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         why = None
         if not p['ins'] or p['ins'][-1][1] != 'blr':
             why = 'returns but does not end in blr'
-        elif not any(k == 'mtlr' for _, k, _ in p['ins']):
-            why = 'returns without mtlr (cpu->lr is the callee continuation)'
         else:
             for _, kind, ops in p['ins'][:-1]:
                 if kind != 'bl':
@@ -556,21 +960,13 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
             refused.append((p['piece'], pc, why)); continue
         # 5c.46 AP-DE: the offset the epilogue restores lr FROM - the manifest's ret:<off> and
         # the slot tls_native_probe_piece_return() replaces with the oracle sentinel, which makes
-        # the original's blr leave every chunk and stop at the piece's own return. It is the LAST
-        # lwz rX, off(r1) that feeds the stream's mtlr rX.
-        lr_off = None
-        mtlr_reg = None
-        for _, kind, ops in p['ins']:
-            if kind == 'mtlr':
-                mtlr_reg = ops.strip()
-        if mtlr_reg is not None:
-            for _, kind, ops in p['ins']:
-                mm = (re.match(r'%s, (-?\d+)\(r1\)$' % re.escape(mtlr_reg), ops)
-                      if kind in ('lwz', 'lwzu') else None)
-                if mm:
-                    lr_off = int(mm.group(1))
-        if lr_off is None:
-            refused.append((p['piece'], pc, 'returns without naming the frame slot of lr')); continue
+        # the original's blr leave every chunk and stop at the piece's own return. 5c.46 AP-DH: the
+        # offset is ENTRY-relative (see region_lr_slot), because the sentinel is written at
+        # ctx->gpr[1] + off and gpr[1] is the r1 the dispatch arrived with - so a piece that runs
+        # its own `stwu` first must subtract the frame it built.
+        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0)
+        if why:
+            refused.append((p['piece'], pc, why)); continue
         body, callees = [], []
         last = len(p['ins']) - 1
         try:
@@ -579,7 +975,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
-                        'body': body, 'ins': p['ins'], 'lr_off': lr_off})
+                        'body': body, 'ins': p['ins'], 'lr_off': lr_off,
+                        'ret_plain': lr_off is None})
         continue
     if not m:
         refused.append((p['piece'], pc, 'not a plain cross-chunk call')); continue
@@ -605,6 +1002,15 @@ if '--write' in sys.argv:
         if e.get('handover') is not None:   # runs off the chunk boundary: plain 4 columns
             lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # -> 0x%s (chunk exit)'
                          % (e['pc'], e['pc'], e['handover']))
+        elif e.get('ret_plain'):
+            # A returning piece that needs NO sentinel: the function's ENTRY piece (its own prologue
+            # already saved the dispatch lr) or a piece whose lr is untouched. `return cpu->lr` is
+            # the caller's continuation the chassis dispatched with, so the row is 4 columns.
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # returns cpu->lr (4 columns)'
+                         % (e['pc'], e['pc']))
+        elif e.get('region') and e['lr_off'] is None:   # a REGION with call exits and no return
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # region, 4 columns'
+                         % (e['pc'], e['pc']))
         elif e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
             lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  ret:%d' % (e['pc'], e['pc'], e['lr_off']))
         else:
@@ -637,6 +1043,12 @@ if '--write' in sys.argv:
         if e.get('handover') is not None:
             rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (runs off the chunk boundary at '
                         '0x%s - 4 columns)' % (e['pc'], e['pc'], e['piece'], e['handover']))
+        elif e.get('ret_plain'):
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (returns cpu->lr - 4 columns)'
+                        % (e['pc'], e['pc'], e['piece']))
+        elif e.get('region') and e['lr_off'] is None:
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# region %d (call exits only - 4 columns)'
+                        % (e['pc'], e['pc'], e['piece']))
         elif e['callee'] is None:
             rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\tret:%d\t# piece %d (returns the caller\'s lr from r1+%d)'
                         % (e['pc'], e['pc'], e['lr_off'], e['piece'], e['lr_off']))

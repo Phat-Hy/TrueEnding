@@ -18794,3 +18794,128 @@ cmpwi 52   b 25   cmplw 14   bc 9   cmplwi 4   addze 3   mtctr 2   srawi. 2   rl
 That is the **multi-exit manifest form** (the emitter's branch-chain pieces, the **63 blocked** functions, the **79 indirect**), and it is the next session's design job: a piece with an in-chunk branch chain must render the chain as C control flow and hand over at ONE of several exits, which needs (i) a row that can name a SET of exit pcs, (ii) a probe that stops at that set, and (iii) a charge rule for a same-chunk branch exit — the successor runs as its own dispatch natively, which the original did not spend, and AP-CP's tail rule is only the nearest analogue (it was measured on a `b`, never on a `bc`; AP-DF's returning piece went the other way and charges zero). **Measure that rule with one row and one gate run; do not extrapolate.** After it: the **582 one-target indirect sites** (4 201 355 calls, AP-DB §6) and the **63 blocked** functions, which need pieces keyed inside another function's chunk. The charge accounting is closed (AP-CX §2) with four legitimate movers: a whole-function row's guard, an in-block callee's yields, a same-chunk tail's −1, and a returning/chunk-exit piece's zero.
 
 **10. Control band.** The session's control run (`logs_ap/perf/base_next12.log`, 900 frames): **frame 300 CPU 13.88 ms / Gfx 19.10 ms**, against the previous session's `base_next11` **12.57 / 19.27** — the pair is quoted, not a threshold — and the accepted gate run's own `[AuroraPublish]` mean over 3 093 publishes is **dirty 0.68 / feed 2.70 / readback 5.36 ms**, the same picture as AP-DF's 0.77 / 3.08 / 4.72.
+
+#### 5c.46 AP-DH — **THE MULTI-EXIT MANIFEST FORM IS BUILT: a piece that contains a branch is a REGION, and ONE row covers every exit it can take — 129 rows priced (16 before), the four defects the form found in the existing table, the loop law it measured, and the host contention that made the gate stop being an instrument.**
+
+**1. What landed, and what did not.** The form, the emitter, the probe rule, the plan format and the audit
+all landed and are exercised by 113 region pieces on the untouched queue. **No batch is accepted this session,
+and the reason is the HOST, not the code** (§6): the loop-free sub-batch (57 rows) is **check-clean** —
+`[NativeCheck] 0`, `[NativePiece] … 0 wrong pc, 0 wrong lr`, `[NativeMem] … 0 differing byte(s)` over 300
+frames — and its **gate status is UNKNOWN**, because the gate stopped being reproducible on this host: the
+SAME accepted binary and manifest (1 179 rows, unchanged) reported `Game` at frame **1 680** in the morning and
+at **720** later, while a control run moved from CPU 10.39 / Gfx **14.57 ms** to 18.96 / **51.58 ms** and its
+unchained handover from *not reached by 900 frames* to **780**. So `port/native/manifest.tsv` is back at its
+accepted **1 179 rows** (every tool improvement kept), the region batch is reproducible in one command
+(`python build/batch_list.py` then `port_emit_batch.py --write --fns …`), and it needs a quiet host and one
+gate. This section records what was measured, because the numbers are the deliverable and the batch is not.
+
+**2. THE FORM: A PIECE THAT CONTAINS A BRANCH IS A REGION, NOT A RANGE.** The recompiled chunk does not end
+a block at a conditional branch — it `goto label_<target>`s inside the same C call — so the code a row must
+implement from its dispatch pc is the set of instructions every path **reaches**. `port_split_bl.region_of()`
+computes it (BFS over fall-through + branch edges, stopping at exits), and `port_emit_pieces.py` renders it as
+C control flow: one `label_<addr>:;` per instruction, one `goto` per internal edge, and every exit the body's
+own hand-over — `cpu->lr = <addr+4>; return <callee>` at a cross-chunk `bl`, `return cpu->lr` at a `blr`/
+`bclr`, `return <base+0x4000>` where the stream runs off the chunk. The piece table is unchanged: the region
+of a hazard-free piece IS its linear range, so every previous row's emitter path is untouched (the region
+renderer is only entered when the piece holds a branch).
+
+**THE EXIT SET WAS NOT NEEDED, and that is the design finding.** The brief (AP-DG item 1b) expected the row to
+name a SET of exit pcs and the probe to be extended to accept one of N. It does not have to: the body returns
+the pc its own control flow reached, and **the oracle stops at the same exit by itself** — a call leaves the
+chunk (the probe's chunk test ends the run), a return hits the sentinel `ret:<off>` plants in the frame slot,
+a boundary is the chunk's last instruction. `tls_probe_impl` keeps ONE stop pc; the change is one line —
+`pc_end = (lr_slot >= 0 && s.pc == TLS_ORACLE_LR) ? returning_lr : s.pc` — which generalises AP-DF's
+returning-piece rule (their two exits were "sentinel only", so the two rules agree to the byte).
+
+**3. FOUR DEFECTS THE FORM FOUND IN THE EXISTING TABLE — all invisible until a branch could read the result.**
+(a) **The record forms did not write CR0.** `rlwinm.` (94 in the batch), `andi.`/`andis.` (9), `addic.` (3),
+`and./or./nor./xor.` — the table rendered the value and nothing else, which is harmless while no piece can
+contain a `bc` and fatal the moment one can. Measured on **0x80013E14** (`rlwinm. r29, r0, 1, 31, 31` then
+`bc 4, 2`): the body took the wrong path and the oracle reported a garbage pc (**0x3F800000**, the float
+1.0f, `guard = 0`). All record forms now carry the chunk's own `cr_bits` sequence.
+(b) **`ret:<off>` IS ENTRY-RELATIVE.** The probe writes its sentinel at `ctx->gpr[1] + off`, and gpr[1] is the
+r1 the dispatch ARRIVED with. A mid-function piece is dispatched with r1 already at the frame, which is why
+AP-DF's 16 returning pieces were right; an ENTRY piece runs its own `stwu r1, -N(r1)` first, so its
+`lwz r0, 52(r1)` is at entry_sp + **4**, and the sentinel written at +52 was never read — the epilogue
+restored the real lr, the oracle chained into the caller, and the mismatch surface was again a garbage pc.
+The walk now carries r1's own adjustment; **`0x80013DC4 ret:52` was the first row of the first batch.**
+(c) **An ENTRY piece needs NO sentinel at all**: its own `mflr`/`stw`/`lwz`/`mtlr` round trip makes the
+dispatch lr the return address, so the row is 4 columns and the body returns `cpu->lr`. A mid-function piece
+is the opposite (its frame slot holds an lr saved before the piece started) and keeps `ret:<off>`.
+(d) **`mtgqr6` was missing** (1 row, `atn_Curve_evaluate`: the game packs a type/scale into GQR6 and the
+`psq_l`/`psq_st` helpers already take the register INDEX, so `cpu->gqr[n]` is the whole instruction), and the
+**store-hazard rule was over-broad**: it refused any KNOWN base outside RAM, so a stale tracked value
+(a `li`-built 0x12) looked like a FIFO store. Only a `lis`-built base is refused now — the GX FIFO is always
+`lis`-built — which returned `fn_804716B8` and `fn_80081514` (+3 rows).
+
+**4. THE INSTRUMENT, VERIFIED BEFORE THE BATCH.** Besides the `pc_end` rule, the probe now captures
+`s_probe.stop_lr` — the lr the ORIGINAL's block left behind — and `tls_native_verify_piece` reports
+`MISMATCH-LR-ORACLE` when the body's `ctx->lr` disagrees. That is the only way to check a row with several
+call exits (no column can name them all), and it is strictly stronger than the manifest's continuation
+column. Its own false positive came first and is now part of the rule: a **TAIL transfer never writes lr**, so
+`stop_lr` is still the sentinel there — row `0x800846E4`'s tail path did that on **8 853 526 calls** and the
+check must skip `stop_lr == TLS_ORACLE_LR`. **Verified on the accepted 1 179 rows at the full 3 520 frames**
+(`logs_ap/b23_chk3520b.log`): `[NativeCheck] 0`, `[NativePiece] 50 027 038 checked / 0 wrong pc / 0 wrong lr`,
+`[NativeMem] 971 267 588 byte(s) compared, 0 differing`. So the instrument is proven not to disturb the
+accepted state before it is used to accept anything.
+
+**5. THE LOOP QUESTION, MEASURED — and it is a real defect, independent of any host.** A region that contains a
+**back edge** cannot be run inline. The body executes the loop to completion in ONE dispatch, while the
+ORIGINAL suspends at that back edge whenever its decrementer is exhausted and re-dispatches the loop head; the
+oracle measures those re-dispatches as `guard` and the charge restores them — **and the charge also subtracts
+the oracle's cycles from `ctx->downcount`, so every call starts deeper into the exhausted regime and the next
+one suspends more**. Measured on **0x800C0AF0** (a 70-instruction scan): `guard = 1057`, `dc_entry =
+-2 119 387`, `dc_used = 8 748`, **1 080 436 calls → 1 101 384 733 blocks**, i.e. one row spent the whole
+3 520-frame budget (321 000 blocks/frame) and the run never reached the title. That is arithmetic — it needs no
+gate to be believed, and it is why the 130-row batch could not have been accepted whatever the host was doing.
+**73 of the 113 region pieces hold a back edge**, so `region_of()` refuses them with that reason — and the fix
+is named: a **hand-over at the back edge** (`return <loop head>` behind the original's own
+`downcount <= -BUDGET` test), which is exactly the "same-chunk branch exit" whose charge law the brief asked
+to measure. **That law is still unmeasured**, and it is now the only thing between the form and 73 pieces.
+
+**6. THE 57 LOOP-FREE ROWS: CHECK-CLEAN, GATE-UNKNOWN — AND THE GATE ITSELF STOPPED BEING REPRODUCIBLE.**
+Every row is charge-neutral (`blocks = 0` for all 25 that dispatched, 4.1 M calls), every pc and lr matched over
+59 M piece checks, every stored byte matched, and the 300-frame check is `[NativeCheck] 0` in 13.2 s. The gate
+attempts then read `Game` at **1 380** and **720** (content `3DF2DBD5…`, luma 194.89, save correct), i.e. a
+moved timeline — **but so did the reverted, untouched 1 179-row state** (`gate_apdh4.log`: `Game` at **720**,
+content `5431120A…`), and the control band names the cause: `fifa15` was running on the host with ~12 900 s of
+CPU, the control run's Gfx time went **14.57 → 51.58 ms**, and the same run's handover went from *not reached
+by frame 900* to **780**. **So no gate number taken after ~02:30 is evidence about a row set.** The signature
+that does not depend on the host is the ledger diff between the two gate runs (`gate_apdg5.log` vs
+`gate_apdh2.log`): only 27 rows' block totals changed and the largest is the pre-existing whole-function row
+**0x80083614** (60 % of the whole charge) falling from **203 to 185 blocks/call** — its loop's iteration count
+follows the guest's own state, so that is a consequence of the shift, not its cause, and the total charge
+(**40 828 151 vs 43 326 727**) is LOWER with more rows for the same reason. **Two instrument lessons, both
+cheap:** (i) the frame-1020 vtx count is NOT a fingerprint of the row set — the same accepted state reads
+**50 013** under the gate's own arguments, **672** with `--novsync --fps 60`, **40 110** with a stale save on
+disk and **216** with the check armed, so a picture bisect must be a gate run; (ii) **a gate reference is only
+a reference on an idle host** — the handover frame moved 960 frames under load, so a failed gate must be
+preceded by a control run before it is believed.
+
+**7. Tooling, and one more instrument fix.** `tools/native_check.ps1` now **arms `TLS_NATIVE_CHARGE=1` as well
+as the check**, because the gate does and because without it the check measures a different guest: a region
+row's inlined loop never suspends, so the 2-frame boot journaled **13.7 M stores without charge against 424 k
+with it**, and the store comparison is quadratic in the journal → **1 300 ms/frame instead of 36 ms** (a
+3 520-frame check would have taken hours). Quotes from that script are comparable only against runs made the
+same way. `port_emit_batch.py` no longer appends its comment headers when it appends **0 rows** (a no-op
+re-emit used to leave a second copy of the batch block under the first). `port_split_bl.py --check-rows`
+audits a region row against the region's own in-block call set, and `--plan` prints the region and its exits
+(`EXIT <addr> call|tail|boundary|return …`), so the emitter never re-types a target.
+
+**8. State and what is left.** Manifest **1 179 rows**, all accepted; the instrument change is the one thing
+verified end to end on them this session (`logs_ap/b23_chk3520b.log`, 3 520 frames, `[NativePiece] 50 027 038`
+/ 0 wrong pc / 0 wrong lr). The region form is priced and reproducible: **113 region pieces, 129 rows** on the
+untouched queue (16 before the form), 40 of them loop-free. Order for the next session:
+(a) **RE-RUN THE GATE ON A QUIET HOST FIRST** — a control run (`logs_ap/perf/cadence_run.ps1`) must be back
+in the 10-14 ms / 14-19 ms band before any gate number means anything; if it is not, the session's design work
+stands and the gate does not;
+(b) **the loop hand-over + its charge law** — one row, one gate: 73 pieces, and the measurement is now
+sharp (a `bc` back edge that SAME-CHUNK-hands-over the loop head; credit one block exactly when the oracle's
+back edge did NOT suspend, which `s_probe.chained` already computes);
+(c) **the 57-row loop-free batch** — one command to regenerate, then gate it; if the picture moves on a quiet
+host, bisect by function (21 functions, ~5 gate runs, hottest first: `reticle_updateTargetNodes` 787 k + 787 k
+calls, `fn_8009C688` 441 k ×2, `fn_800C0900` 388 k);
+(c2) the **63 `blocked` functions** — the region form is their prerequisite and now exists, but a callee that
+LEAVES the chunk needs the call/return nesting described in §5's note (the inlined callee must hand over at
+ITS exit, and its continuation is a pc inside another function);
+(d) the **582 one-target indirect sites**, unchanged.

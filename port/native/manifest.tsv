@@ -37,6 +37,33 @@
 # functions whose extent crosses a boundary were planned from their entry chunk alone, so a call in
 # the second chunk was invisible and the boundary piece was printed with a TRUNCATED stream.
 #
+# THE MULTI-EXIT ROW: A PIECE THAT CONTAINS A BRANCH IS A REGION, NOT A RANGE (5c.46 AP-DH). The
+# recompiled chunk does not end a block at a conditional branch - it `goto label_<target>`s inside the
+# same C call - so the code a row must implement from its dispatch pc is the set of instructions every
+# path REACHES, which can include another piece's range (a branch that lands on a call's continuation)
+# or nothing of the piece's own linear range at all. `tools/port_split_bl.py` computes that set
+# (`region_of`) and the body is rendered as C control flow: one label per address, one `goto` per
+# branch edge (BO=12 branches when the CR bit is SET, BO=4 when it is CLEAR, BO=16 decrements CTR;
+# the compares write CR0 as the chunk does), and every EXIT is the body's own hand-over -
+#   * a cross-chunk `bl`  -> `cpu->lr = <addr+4>; return <callee>;`
+#   * a `blr` / `bclr`    -> `return cpu->lr;` (the epilogue's mtlr restored it from the frame)
+#   * the chunk boundary  -> `return <base+0x4000>;`
+# So ONE row covers a piece that can end at any one of several calls, or at a call on one path and its
+# own return on another. NO EXIT SET IS NEEDED IN THE ROW, which was the design guess worth recording:
+# the body returns the pc its own control flow reached, and the ORACLE stops at the same exit all by
+# itself (a call leaves the chunk, so tls_probe_impl's chunk test ends the run; a return hits the
+# sentinel that `ret:<off>` puts in the frame slot; a boundary is the chunk's last instruction). The
+# probe therefore keeps ONE stop pc, and `pc_end` is "the saved frame value if the sentinel was
+# reached, else the pc the run left at" - which is where a region's several exits become one datum.
+#
+# The row shape reuses the ones above: `ret:<off>` (5th column) when any path returns, else a plain
+# 4-column `pc` row. The continuation of a call exit is NOT in the row - a region can have several -
+# so a new check compares the body's ctx->lr against the lr the ORIGINAL's block left behind
+# (`MISMATCH-LR-ORACLE`, host_runner.c), which is stronger than a column and catches a body that takes
+# the right exit with the wrong continuation. The charge is the piece protocol's zero (guard), because
+# the region is what the original's ONE block ran: a merge/cross path is inlined, never handed over,
+# so no chassis dispatch is added. Measured on the first batch: 130 rows, +0 blocks.
+#
 # Rules:
 #   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
 #   * a function that calls other guest functions is migrated as a CONTINUATION SPLIT - several

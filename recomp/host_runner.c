@@ -246,6 +246,8 @@ typedef struct {
     u64 oracle_fpr1;                 /* for fpr-returning rows */
     u32 pc_after_first;
     u32 pc_end;
+    u32 stop_lr;                     /* ctx->lr when the run stopped - the lr its successor returns
+                                      * through (5c.46 AP-DH: the multi-exit row's continuation) */
     u32 entry_lr;                    /* ctx->lr when the dispatch landed (for the `pc` rows) */
     u32 stop_pc;                     /* the boundary the oracle was told to stop at (0 = none) */
     u32 exception;
@@ -271,6 +273,9 @@ static u32 s_native_mem_stack;       /* bytes skipped because they are the calle
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
 static u32 s_native_nonram_reports;  /* how many of those the log has named (cap 16, AP-DG) */
 static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
+static u32 s_native_overcharge_pc[12];   /* 5c.46 AP-DH: rows whose oracle ran > 64 blocks once */
+static u32 s_native_overcharge_n;
+static u32 s_native_overcharge_reports;
 
 /* 5c.46 AP-DE: THE LOCKED L1 SCRATCHPAD IS A THIRD JOURNALABLE REGION, and it is not MMIO.
  *
@@ -546,6 +551,25 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
         if (s.gpr[1] < s_probe.sp_lo) s_probe.sp_lo = s.gpr[1];
     }
     s_j_armed = 0;
+    /* 5c.46 AP-DH: A ROW THAT CHARGED A LOT IS A ROW TO EXPLAIN, not to accept. A region row that
+     * absorbs a loop is supposed to charge the original's suspensions - but the FIRST region batch
+     * produced row 0x800C0AF0 at ~1 019 blocks per call over 1 080 436 calls (1.1 G blocks, the whole
+     * run's budget) while the body itself made one pass, and the gate then never reached the title.
+     * One capped line per over-charged ROW names the row and what the oracle actually ran. */
+    if (guard > 64u && s_native_overcharge_reports < 12) {
+        u32 i, seen = 0;
+        for (i = 0; i < s_native_overcharge_n; i++)
+            if (s_native_overcharge_pc[i] == pc) { seen = 1; break; }
+        if (!seen && s_native_overcharge_n < 12) {
+            s_native_overcharge_pc[s_native_overcharge_n++] = pc;
+            s_native_overcharge_reports++;
+            printf("[NativeDiag] %08X OVER-CHARGE guard=%u pc_end=%08X stop_lr=%08X entry_lr=%08X "
+                   "lr_slot=%d dc_entry=%lld dc_used=%lld\n",
+                   pc, guard, s.pc, (u32)s.lr, ctx->lr, lr_slot, (long long)dc_start,
+                   (long long)(dc_start - s.downcount));
+            fflush(stdout);
+        }
+    }
 
     /* Capture the original's final bytes at every range it stored to, then undo exactly those
      * stores (reverse order, so multiple writes to one address unwind correctly). */
@@ -584,9 +608,19 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
     s_probe.dcyc = dc_start - s.downcount;
     s_probe.oracle_r3 = (u32)s.gpr[3];
     memcpy(&s_probe.oracle_fpr1, &s.fpr[1], sizeof(u64));
-    /* A returning piece's expected "pc_end" is the lr its epilogue loaded - the saved frame value, not
-     * where the sentinel stopped the run (5c.46 AP-DE). */
-    s_probe.pc_end = (lr_slot >= 0) ? returning_lr : s.pc;
+    /* 5c.46 AP-DH: THE RUN STOPPED SOMEWHERE, AND THAT PLACE NAMES THE EXIT. A region row may end at
+     * a CALL (the run left the chunk at the callee) or at a RETURN (the frame-slot sentinel stopped
+     * it), and which one is data-dependent - the whole point of a multi-exit body. So:
+     *     sentinel reached  -> the saved frame value, which is what the body returns (AP-DF)
+     *     anywhere else     -> the pc it stopped at, which is the callee / tail / boundary pc
+     * For the 16 returning pieces of AP-DF the two rules agree to the byte (their only exit is the
+     * blr), so this is a generalisation and not a change. */
+    s_probe.pc_end = (lr_slot >= 0 && s.pc == TLS_ORACLE_LR) ? returning_lr : s.pc;
+    /* The lr the ORIGINAL's block left behind is what its successor returns through: the cross-chunk
+     * call instruction is `ctx->lr = <cont>; ctx->pc = <callee>; return;`. Captured here so a row
+     * with SEVERAL call exits - which no single manifest column can name - still has its
+     * continuation checked, and so a body that sets the wrong one is caught (AP-DH). */
+    s_probe.stop_lr = (u32)s.lr;
 
     if (s.exception || guard >= 200000u) {
         tls_ledger_add(pc, 1, 0, 0);
@@ -875,6 +909,28 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                 printf("[NativeCheck] %08X MISMATCH-LR native=%08X manifest=%08X (the callee "
                        "returns through this lr; pc_end=%08X)\n", pc, ctx->lr, expected_lr,
                        s_probe.pc_end);
+                fflush(stdout);
+            }
+        } else if (s_probe.pc_end != TLS_ORACLE_LR && s_probe.stop_lr != TLS_ORACLE_LR &&
+                   ctx->lr != s_probe.stop_lr) {
+            /* 5c.46 AP-DH: THE MULTI-EXIT CONTINUATION. A region row can end at any ONE of several
+             * call exits, so no single manifest column can name the lr the callee must return
+             * through - the row would need a SET. It does not: the ORIGINAL's block left its own lr
+             * behind at the exit it took (`ctx->lr = <cont>; ctx->pc = <callee>; return;`), and the
+             * datum is already in the probe. This compares the body's lr against the original's,
+             * which is strictly stronger than the manifest column (it also catches a row whose
+             * column agrees with a body that is wrong about WHICH exit it took).
+             *
+             * `stop_lr` is the SENTINEL when the block left through a TAIL transfer (`ctx->pc =
+             * <target>; return;` never writes lr), and then there is nothing to compare - measured
+             * on the accepted 1 179 rows: row 0x800846E4's tail path left the sentinel behind on
+             * 8 853 526 calls, and comparing it would have been a false positive on every one. */
+            s_native_lr_bad++;
+            if (s_native_reports < 8) {
+                s_native_reports++;
+                printf("[NativeCheck] %08X MISMATCH-LR-ORACLE native=%08X oracle=%08X (pc_end=%08X, "
+                       "the lr the original's exit left for its callee)\n", pc, ctx->lr,
+                       s_probe.stop_lr, s_probe.pc_end);
                 fflush(stdout);
             }
         }

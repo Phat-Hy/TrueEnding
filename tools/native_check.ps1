@@ -36,6 +36,16 @@ $env:TLS_AURORA_PUBLISH = '1'
 # still override any of these (it is applied below, in order), and the run's own [NativePiece] summary
 # is checked at the end: if the protocol did not arm, this script fails instead of reporting clean.
 $env:TLS_NATIVE_CHECK = '1'
+# 5c.46 AP-DH: AND SO IS THE CHARGE, because the GATE arms it and this script exists to reproduce the
+# gate's conditions. It is also a measured necessity: a REGION row (a piece that contains a branch) runs
+# the whole reachable instruction set in ONE block, loops included, and a loop only SUSPENDS at a back
+# edge while the decrementer is exhausted - so with the charge off the body runs every iteration the
+# ORIGINAL would have suspended on. Measured on the first region batch: the 2-frame boot journaled
+# 13.7 M stores without charge against 424 k with it, and the store comparison is quadratic in the
+# journal, so the frame cost 1 300 ms instead of 36 ms (a 3 520-frame check would have taken hours).
+# Quotes from this script are comparable only against runs made the same way (AP-CX §2: a fixed row
+# set AND a fixed charge switch). Pass -ExtraEnv "TLS_NATIVE_CHARGE=" to clear it deliberately.
+$env:TLS_NATIVE_CHARGE = '1'
 # The gate's own input script (tools/invariant.ps1 $INPUT), so the same content runs.
 $env:TLS_INPUT_SCRIPT   = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 if ($ExtraEnv) {

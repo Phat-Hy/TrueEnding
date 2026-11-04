@@ -69,8 +69,10 @@ for pc, name, src_file in FNS:
         ' * translator\'s fixed table, which for the arithmetic/paired-single families calls THE SAME CORE\n'
         ' * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /\n'
         ' * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.\n'
-        ' * %d pieces are REFUSED rather than approximated - every one of them is a branch chain\n'
-        ' * (cmpwi/bc/b/mtctr), i.e. the multi-exit shape AP-CT 4 says the manifest cannot express yet.\n'
+        ' * %d pieces are REFUSED rather than approximated. A piece that contains a branch is emitted as a\n'
+        ' * REGION (5c.46 AP-DH): the whole instruction set every path reaches, rendered as C control flow,\n'
+        ' * with each exit the body\'s own hand-over - so one row covers a piece that can end at any one of\n'
+        ' * several calls, or at a call on one path and its own return on another.\n'
         ' *\n'
         ' * A piece is dispatched with r1 already at the frame (a continuation) or is the entry (its\n'
         ' * stwu/mflr/stmw frame lies below entry_sp and is reproduced anyway, AP-CX 4 / AP-CY 4), and the\n'
@@ -108,7 +110,12 @@ for pc, name, src_file in FNS:
     print('%-32s emitted %d, refused %d -> %d new row(s) (%d already had one)'
           % (name, n_em, n_rf, len(fresh), n_em - len(fresh)))
 
-if '--write' in sys.argv and man:
+if '--write' in sys.argv and man and total:
     with (ROOT / 'port' / 'native' / 'manifest.tsv').open('a', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(man) + '\n')
     print('appended %d rows to port/native/manifest.tsv' % total)
+elif '--write' in sys.argv:
+    # 5c.46 AP-DH: a re-emit that finds every row already in the manifest must not append its
+    # comment blocks either - the first version did, so one no-op re-run left the manifest with a
+    # second copy of 37 '# ---- <function>' headers and 0 rows under them.
+    print('appended 0 rows to port/native/manifest.tsv (nothing new)')
