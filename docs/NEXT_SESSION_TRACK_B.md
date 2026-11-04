@@ -29,16 +29,16 @@ The runner is the vehicle; every migrated function is verified by the gate.
 ## Read in this order
 
 1. `docs/NATIVE_PORT_PLAN.md` — the plan, the arithmetic, the phases.
-2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-DE** — §2 the locked-scratchpad region (why it was refused,
-   why it is sound, the arithmetic that proves it is compared); §3 the two revived functions and the
-   three-term block total; §4 **the returning piece and the probe gap** (the datum the fix needs);
-   §5 the check's band. Then **AP-DD** (the in-block call inside a piece, the charge rule, the `xoris`
+2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-DF** — the `ret:<off>` form, the frame sentinel, the two
+   shortcuts that failed, and the charge rule it cost a gate run to prove. Then **AP-DE** — §2 the
+   locked-scratchpad region (why it was refused, why it is sound, the arithmetic that proves it is
+   compared); §3 the two revived functions and the three-term block total; §5 the check's band. Then **AP-DD** (the in-block call inside a piece, the charge rule, the `xoris`
    bug), **AP-DC** (the hex-immediate lesson, the two refusal families), **AP-DB** (the gate-table
    defect, the emitter's semantics table and the pair rule, the indirect measurement), **AP-CX** (the
    charge is a substitution; per-row quotes only at a fixed row set).
 3. **AP-CT** — the batch rule, the MERGE/CROSS split, the multi-exit refusal. **AP-CU** — the
-   store-carrying in-block call and the continuation-frame rule. **AP-CS** §5 — the continuation-piece
-   gap (the same gap AP-DE measured, and the held `fn_8071C420`). AP-CR — the in-block call and the
+   store-carrying in-block call and the continuation-frame rule. **AP-CS** §5 — the continuation-piece gap,
+   which AP-DF closed; it is also the story of the still-held `fn_8071C420`. AP-CR — the in-block call and the
    corrected classification. AP-CQ — the continuation split. AP-CP — tail calls. AP-CO / AP-CL — the
    exact charge. AP-CK — the store journal. AP-CI / AP-CG — the vehicle and coverage.
 4. `.agents/skills/recomp-debugging.md`.
@@ -56,10 +56,10 @@ The runner is the vehicle; every migrated function is verified by the gate.
 | manifest | `port/native/manifest.tsv`: the store rule (**MEM1, MEM2 *or the locked L1 scratchpad*** — AP-DE §2), the sentinel-oracle rule, the pc/tail rule (5th column), **the RETURNING PIECE's `ret:<off>` 5th-column token (AP-DF)** — `<off>` is the frame slot the epilogue loads lr from, the last `lwz rX, off(r1)` feeding the `mtlr rX` — THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL, THE CHARGE-SUBSTITUTION RULE |
 | tooling | **`tools/port_emit_pieces.py`** — renders piece bodies straight from `--plan --asm`; its table covers `psq_l/psq_st/psq_lx/psq_stx` (via `ppc_psq_load_inline`/`ppc_psq_store_inline`), the whole float family (via `ppc_fadds`…/`ppc_fma`/`ppc_fcmp`/`ppc_fres`/`ppc_frsqrte`/`ppc_fctiw`/`ppc_frsp`), `lfd/stfd/sth/stwu/stwux/stmw/lmw/mflr/mtlr`, the integer ALU, the indexed loads/stores, the in-block call inside a piece, `rlwinm` SH≠0 as a rotate, and **now the piece that RETURNS** (`blr` → `return cpu->lr`, emitted BY DEFAULT as a `ret:<off>` row since AP-DF — see item 1 and the traps); it refuses the branch chains (`cmpwi`/`bc`/`b`/`mtctr`). **`tools/native_check.ps1` (new)** is the pre-gate check as a script (`-Tag`, `-Frames N`, prints every `[NativeCheck]` by kind and pc). **`tools/port_survey_queue.py [N]`** dry-runs the REAL emitter over the queue (`pieces / clean / emitted / refused / top refusal` per function) and prices any translator entry. **`tools/port_emit_batch.py --write --fns pc:sym:file,…`** writes bodies + manifest block and appends only rows the manifest lacks. **`tools/port_prune_rows.py <gate log>`** drops every row not in `[NativeLedger]`. **`tools/triage_untouched.py`** (skips a function when ANY row lies inside it) is the queue. **`tools/indirect_scan.py`** + **`tools/indirect_report.py`** are the indirect measurement. `tools/port_split_bl.py`: `--plan [--asm] [--rows]`, `--list N`, `--classify`, `--check-rows`. `TLS_NATIVE_LEDGER=1` (per-pc charge ledger, totals must equal `[NativeCharge]`), `TLS_NATIVE_INDIRECT=build/indirect_heads.txt` |
 | held back | `port/decompiled/HOLD.txt` — 4 pcs; `port/native/HELD_fn_8071C420.c.txt` |
-| core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DE did not touch it** — the locked-scratchpad region needed no core change |
+| core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DE and AP-DF did not touch it** — the locked-scratchpad region and the frame sentinel both live in `recomp/` |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | control band | session start frame 300 CPU **12.57 ms** / Gfx **19.27 ms** (`logs_ap/perf/base_next11.log`) — quote the pair and the run's own Gfx time, not a threshold |
-| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 169 split (8 tail-only + 161 real), 8 inline, 13 mixed, 62 blocked, 77 indirect. **132 migrated + 22 partial = 154 with at least one row of 190 expressible** (AP-DE §7); **110 untouched functions / 297 clean pieces** |
+| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 169 split (8 tail-only + 161 real), 8 inline, 13 mixed, 62 blocked, 77 indirect. **132 migrated + 22 partial = 154 with at least one row of 190 expressible** (AP-DE §7); **105 untouched functions / 297 clean pieces** |
 | the queue | `triage_untouched.py`: **105 untouched functions / 297 clean pieces**, and the top 16 of them emit **97 usable rows** now that returning pieces are checked (81 before AP-DF). Prune rates: 51 of 132 (39 %), 10 of 37 (27 %), 0 of 16 returning pieces (all dispatched). `fn_80478204` dispatched **3 of 8** and its returning piece 5 579 times; `fn_800748D8` and `fn_8009E1E4` dispatched **every** row |
 | indirect (measured) | **7 267 970** lr-test firings on the gate's 3 520 frames, of which **3 066 615 (42 %) are callee RETURNS** (`target == continuation` — filter them, `tools/indirect_report.py` does) → **4 201 355 true indirect calls over 707 sites**, 1 413 (site,target) pairs. **582 sites (82 %) took exactly ONE target**; 92 took 2-4, 24 took 5-16, **9 took >16** (the `atn_Task_executeChildren` shape, 70 targets). Only **60 pairs / 1 013 045 calls (24 %)** hit a target that already has a row; 1 350 pairs / 3 186 379 calls have none |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (logs_ap/coverage.tsv) |
@@ -143,7 +143,7 @@ with zero explicit `be*` calls — that is the retrofit list.
   Fixed: sized `next_pow2 ≥ 2 × labels`; allocation failure turns the gate off. If a run hangs before the
   first guest block — no output past the controller banner, 100 % CPU, `--frames 1` also hangs,
   `TLS_NATIVE_TRACE` prints no native call — look at `tls_repl_gate_init` and the label count in
-  `recomp/tls_repl_gate_table.inc`'s header (888 rows = 1 143 labels) before bisecting rows.
+  `recomp/tls_repl_gate_table.inc`'s header (904 rows = 1 259 labels) before bisecting rows.
 * **A SINGLE-PRECISION RESULT WRITES BOTH HALVES OF THE PAIR** (AP-DB §3): `fpr[d] = ps1[d] = value`. The
   `ppc_fadds` family does it; `ppc_fma`, `fres` and the ps_* ops do not — the body must. A later `psq_st`
   (W=0 stores both halves) is what catches the omission.
@@ -169,7 +169,7 @@ with zero explicit `be*` calls — that is the retrofit list.
   the epilogue) and BRANCH … CROSS (not expressible — skip it; the original chunk runs it).
 * **`bc` POLARITY**: BO=12 branches when the CR bit is **SET**, BO=4 when it is **CLEAR**. In AP-DE's
   `0x800B543C`, `cmpwi r7,32 / li r9,32 / bc 4,0` means `hi = min(r7, 0x20)`; backwards inverts the loop bound.
-* **THE PER-PC LISTS ARE 2 048 SLOTS** (`TLS_LEDGER_PCS`, `TLS_PIECE_PCS`) and the manifest is 888; raise them
+* **THE PER-PC LISTS ARE 2 048 SLOTS** (`TLS_LEDGER_PCS`, `TLS_PIECE_PCS`) and the manifest is 904; raise them
   before the next ~1 000 rows, not after — a full list stops recording silently.
 * **A ROW'S `args` MUST MATCH THE ABI**: a contiguous int/float prefix of `r3..`; a piece body takes `none` and
   reads `cpu->gpr[]`/`fpr[]` directly; `r13`/`r2` are the small-data bases.
