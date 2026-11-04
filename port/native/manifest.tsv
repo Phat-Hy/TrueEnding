@@ -327,3 +327,31 @@
 0x8007A41C	tls_native_fn_8007A41C	pc	none	0x80695EAC	0x8007A430	# fn_8007A41C (the twin of fn_8007A36C) piece 0: frame + bl _savegpr_27
 0x8007A430	tls_native_fn_8007A430	pc	u32,u32	0x80695EF8	0x8007A4BC	# piece 1: object fill + 68-byte record walk with fn_80079EFC IN-BLOCK
 0x8007A4BC	tls_native_fn_8007A4BC	pc	none	# piece 2: restore lr from the frame, drop it, return
+0x80075F58	tls_native_fn_80075F58	pc	none	0x80695EAC	0x80075F6C	# fn_80075F58 piece 0: frame 48 + bl _savegpr_27
+0x80075F6C	tls_native_fn_80075F6C	pc	u32,u32,u32,u32,u32	0x80618570	0x80075FF8	# piece 1: four staged s32->f32 + 96..108, then GXSetViewport (f1..f6)
+0x80075FF8	tls_native_fn_80075FF8	pc	none	0x80695D84	0x8007601C	# piece 2: f1 = (f32)(s32)*(r27+108) + lfs 92; runtime_clampDouble
+0x8007601C	tls_native_fn_8007601C	pc	none	0x80695D84	0x80076044	# piece 3: r29 = r3; *(r27+104) + lfs 88; runtime_clampDouble
+0x80076044	tls_native_fn_80076044	pc	none	0x80695D84	0x8007606C	# piece 4: r30 = r3; *(r27+100) + lfs 92; runtime_clampDouble
+0x8007606C	tls_native_fn_8007606C	pc	none	0x80695D84	0x80076094	# piece 5: r31 = r3; *(r27+96) + lfs 88; runtime_clampDouble
+0x80076094	tls_native_fn_80076094	pc	none	0x806185C0	0x800760A4	# piece 6: r4/r5/r6 = r31/r30/r29; GXSetScissor
+0x800760A4	tls_native_fn_800760A4	pc	none	0x80695EF8	0x800760AC	# piece 7: r11 = r1+48; bl _restgpr_27
+0x800760AC	tls_native_fn_800760AC	pc	none	# piece 8: restore lr, drop the frame, return
+0x80075DEC	tls_native_fn_80075DEC	pc	none	0x80695EAC	0x80075E00	# seq_stepPlaybackTimer piece 0: frame 48 + bl _savegpr_27
+0x80075E00	tls_native_fn_80075E00	pc	u32	0x80618570	0x80075E94	# piece 1: staged s32->f32 on self+60/+64 and two zeros, then GXSetViewport
+0x80075E94	tls_native_fn_80075E94	pc	none	0x80695D84	0x80075EB8	# piece 2: (f32)(s32)*(r31+108) + lfs 92; runtime_clampDouble
+0x80075EB8	tls_native_fn_80075EB8	pc	none	0x80695D84	0x80075EE0	# piece 3: r28 = r3; *(r31+104) + lfs 88; runtime_clampDouble
+0x80075EE0	tls_native_fn_80075EE0	pc	none	0x80695D84	0x80075F08	# piece 4: r29 = r3; *(r31+100) + lfs 92; runtime_clampDouble
+0x80075F08	tls_native_fn_80075F08	pc	none	0x80695D84	0x80075F30	# piece 5: r30 = r3; *(r31+96) + lfs 88; runtime_clampDouble
+0x80075F30	tls_native_fn_80075F30	pc	none	0x806185C0	0x80075F40	# piece 6: r4/r5/r6 = r30/r29/r28; GXSetScissor
+0x80075F40	tls_native_fn_80075F40	pc	none	0x80695EF8	0x80075F48	# piece 7: r11 = r1+48; bl _restgpr_27
+0x80075F48	tls_native_fn_80075F48	pc	none	# piece 8: restore lr, drop the frame, return
+0x801F48C8	tls_native_fn_801F48C8	pc	u32,u32,u32	0x800DC6B4	0x801F4900	# save_parseSlotStats piece 0: frame, spill f31/r29..r31, f31 = lfs 0(arg3), bl str_findChar
+0x801F4900	tls_native_fn_801F4900	pc	none	0x801FED70	0x801F4914	# piece 1: f1 = f31, r4 = r3, r3 = r29+88, r5 = 0; bl fn_801FED70
+0x801F4914	tls_native_fn_801F4914	pc	none	0x800DC6B4	0x801F4920	# piece 2: f31 = lfs 4(r31), r3 = r30; bl str_findChar
+0x801F4920	tls_native_fn_801F4920	pc	none	0x801FED70	0x801F4934	# piece 3: r4 = r3, r3 = r29+88, r5 = 1; bl fn_801FED70
+0x801F4934	tls_native_fn_801F4934	pc	none	0x800DC6B4	0x801F4940	# piece 4: f31 = lfs 8(r31), r3 = r30; bl str_findChar
+0x801F4940	tls_native_fn_801F4940	pc	none	0x801FED70	0x801F4954	# piece 5: r4 = r3, r3 = r29+88, r5 = 2; bl fn_801FED70
+0x801F4954	tls_native_fn_801F4954	pc	none	0x800DC6B4	0x801F4960	# piece 6: f31 = lfs 12(r31), r3 = r30; bl str_findChar
+0x801F4960	tls_native_fn_801F4960	pc	none	0x801FED70	0x801F4974	# piece 7: r4 = r3, r3 = r29+88, r5 = 3; bl fn_801FED70
+0x801F4974	tls_native_fn_801F4974	pc	none	# piece 8: restore f31/r29..r31/lr, drop the frame, return
+0x80069288	tls_native_fn_80069288	pc	u32,u32	# cmpr_encodeTexture: 15x4-byte min/max, RGB565, then BOTH encoders IN-BLOCK (0x80069060 / 0x80068DB0)
