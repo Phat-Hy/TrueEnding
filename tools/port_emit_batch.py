@@ -1,7 +1,13 @@
-"""Batch 17 (AP-DB): emit the piece rows for the untouched functions with the most emitted pieces,
-using the extended translator table. Same shape as AP-DA's emit_many.py - the plan is cached, the
-emitter writes the bodies and the row templates, and this script assembles the file head + the
-manifest excerpt. Run from the workspace root: python tools/port_emit_batch.py [--write] [--only pc,...]
+"""Batch emitter (5c.46 AP-DB, reused by AP-DC): emit the piece rows for a list of functions with the
+translator table, write the bodies, and append the manifest block. Same shape as AP-DA's
+emit_many.py - the plan is cached, the emitter writes the bodies and the row templates, and this
+script assembles the file head + the manifest excerpt.
+
+    python tools/port_emit_batch.py [--write] [--only pc,...]
+    python tools/port_emit_batch.py --write --fns "8007642C:fn_8007642C:game_sequence.c,8022C9C8:fn_8022C9C8:game_res_model.c"
+
+The function list is an argument because a batch is a *choice* (tools/port_survey_queue.py prices the
+queue); the default below is the previous batch's, kept as a worked example.
 """
 import subprocess, re, sys, io, contextlib, importlib.util, pathlib
 
@@ -9,8 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import port_split_bl as P
 
-# (pc, symbol, source file) - picked by tools/triage_untouched.py (rows in the untouched queue) and
-# by build/emit_survey.py (how many pieces the EXTENDED emitter can render today).
+# (pc, symbol, source file) - the AP-DB batch, as a worked example. Override with --fns.
 FNS = [('8022DD1C', 'fn_8022DD1C', 'game_res_model.c'),
        ('80073194', 'fn_80073194', 'game_sequence.c'),
        ('8009CC28', 'fn_8009CC28', 'game_reticle.c'),
@@ -20,6 +25,11 @@ only = None
 for i, a in enumerate(sys.argv):
     if a == '--only':
         only = set(x.lower() for x in sys.argv[i + 1].split(','))
+    if a == '--fns':
+        FNS = []
+        for spec in sys.argv[i + 1].split(','):
+            pc, name, src = spec.split(':')
+            FNS.append((pc.strip(), name.strip(), src.strip()))
 FNS = [f for f in FNS if only is None or f[0].lower() in only]
 
 chunks, funcs = P.Chunks(), P.parse_symbols()

@@ -1,12 +1,15 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-DB**, **AP-DA** and **AP-CX** before anything else. AP-DB is this session: **75 rows from four
-> untouched functions accepted (646 total)**, the emitter's semantics table extended to the whole
-> float/paired-single/ALU/prologue families, **the indirect class measured**, and — the finding that
-> matters most — **the vehicle itself could not hold a 700-row manifest**: the replacement gate's
-> fixed **1 024-slot** hash table spun forever at the first dispatch once the switch reached **1 027
-> case labels** (672 rows). That is fixed; there is no row-count ceiling in that path any more.
+> §5c.46 **AP-DC**, **AP-DB**, **AP-DA** and **AP-CX** before anything else. **AP-DC** is the last batch:
+> **90 rows from five functions (736 total)**, and the emitter's refusal list is down to **two real
+> families** — 271 branch pieces (the multi-exit form) and **31 in-block-call pieces** (the next bounded
+> emitter entry) — after a two-line fix for a HEX immediate that had been hiding every `xoris` piece in
+> the queue. **AP-DB** is the batch before it: 75 rows, the emitter's float/paired-single/ALU table, **the
+> indirect class measured**, and the finding that matters most — **the vehicle itself could not hold a
+> 700-row manifest**: the replacement gate's fixed **1 024-slot** hash table spun forever at the first
+> dispatch once the switch reached **1 027 case labels**. Fixed; no row-count ceiling in that path.
+> **AP-CX** closed the charge-counter question (a *substitution*, reproduced to the digit).
 > AP-DA is the batch before it (198 emitted rows, and the "does it run" rule: 46 of 244 never
 > dispatched). AP-CX **closed the charge-counter question** (the 1 038 059 blocks are a
 > **substitution** between `cmpr_encodeTexture`'s row and its in-block callee's, reproduced to the
@@ -42,16 +45,16 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources, `sha256 AFA1F3B5…` (`logs_ap/exe_batch17.sha256`, rebuild bit-identical); **646 manifest rows**, `--check-rows` clean at **646/646** |
-| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 580 680 972 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `36 527 685` calls, `[NativePiece] 23 736 017` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch17c.log.a1`; the 700-row run `gate_batch17b.log.a1` is the same run **before** the 54 never-dispatched rows were pruned and its counters are digit-identical, which is the proof they contributed nothing) |
-| natives | 646 rows, all accepted — 571 inherited + **75 this session** from four untouched functions, every body EMITTED: `fn_8022DD1C` **12 of 43** emitted (6 rows at 234 597 calls — the frame-restore tail), `fn_80073194` **16 of 32**, `fn_8009CC28` **26 of 28**, `fn_80200ED0` **21 of 21** (the coldest row 406 calls). 49 of the 124 emitted rows never dispatched and are out (bodies kept). The **5 inherited never-dispatched rows are gone** (two independent full runs agree) |
+| runner | built from the committed sources, `sha256 94650946…` (`logs_ap/exe_batch18.sha256`); **736 manifest rows**, `--check-rows` clean at **736/736** |
+| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 588 460 850 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `37 287 194` calls, `[NativePiece] 24 495 526` checked / 0 wrong pc / 0 wrong lr, `[NativeLedger] 736` pcs, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch18b.log.a1`; each batch's pre-prune run is kept too — `gate_batch18.log.a1` is the same state before 16 rows were pruned, digit-identical counters, which is the proof they contributed nothing) |
+| natives | 736 rows, all accepted — 571 inherited + **75 (AP-DB)** + **90 (AP-DC)**, every body EMITTED. AP-DC: `fn_8007642C` 16 of 18 (hottest row 291 129 calls), `fn_8022C9C8` 5 of 13, `fn_8011E200` 20 of 25, `fn_8004F5B8` **32 of 32**, `fn_800B8F40` 17 of 18 (16 emitted rows never dispatched and are out). AP-DB: `fn_8022DD1C` **12 of 43** emitted (6 rows at 234 597 calls — the frame-restore tail), `fn_80073194` **16 of 32**, `fn_8009CC28` **26 of 28**, `fn_80200ED0` **21 of 21** (the coldest row 406 calls). 49 of the 124 emitted rows never dispatched and are out (bodies kept). The **5 inherited never-dispatched rows are gone** (two independent full runs agree) |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk bl is not a piece), THE CHARGE-SUBSTITUTION RULE (AP-CX §2), and the HELD note for fn_8071C420 (migrates, gate passes, cannot be CHECKED — AP-CS §5) |
-| tooling | **`tools/port_emit_pieces.py`** — renders piece bodies straight from `--plan --asm`; its table now covers `psq_l/psq_st/psq_lx/psq_stx` (via `ppc_psq_load_inline`/`ppc_psq_store_inline`), the whole float family (via `ppc_fadds`…/`ppc_fma`/`ppc_fcmp`/`ppc_fres`/`ppc_frsqrte`/`ppc_fctiw`/`ppc_frsp`), `lfd/stfd/sth/stwu/stwux/stmw/lmw/mflr/mtlr`, the integer ALU and the indexed loads/stores; **refuses only the branch chains** (`cmpwi`/`bc`/`b`/`mtctr`). **`tools/port_survey_queue.py`** (new) dry-runs the REAL emitter over the queue and prints `pieces / clean / emitted / refused / top refusal` per function — the tool that picks a batch and the tool that prices a translator entry. **`tools/port_emit_batch.py`** writes bodies + manifest block. **`tools/port_prune_rows.py <gate log>`** drops every row not in `[NativeLedger]`. **`tools/triage_untouched.py`** (skips a function when ANY row lies inside it) is still the right queue. **`tools/indirect_scan.py`** + **`tools/indirect_report.py`** are the indirect measurement. `tools/port_split_bl.py`: `--plan [--asm] [--rows]`, `--list N`, `--classify`, `--check-rows`. **`TLS_NATIVE_LEDGER=1`** (per-pc charge ledger, totals must equal `[NativeCharge]`), **`TLS_NATIVE_INDIRECT=build/indirect_heads.txt`** (per-site indirect targets) |
+| tooling | **`tools/port_emit_pieces.py`** — renders piece bodies straight from `--plan --asm`; its table now covers `psq_l/psq_st/psq_lx/psq_stx` (via `ppc_psq_load_inline`/`ppc_psq_store_inline`), the whole float family (via `ppc_fadds`…/`ppc_fma`/`ppc_fcmp`/`ppc_fres`/`ppc_frsqrte`/`ppc_fctiw`/`ppc_frsp`), `lfd/stfd/sth/stwu/stwux/stmw/lmw/mflr/mtlr`, the integer ALU and the indexed loads/stores; **refuses only the branch chains** (`cmpwi`/`bc`/`b`/`mtctr`). **`tools/port_survey_queue.py`** (new) dry-runs the REAL emitter over the queue and prints `pieces / clean / emitted / refused / top refusal` per function — the tool that picks a batch and the tool that prices a translator entry. **`tools/port_emit_batch.py`** writes bodies + manifest block and takes `--fns pc:sym:file,…`. **`tools/port_prune_rows.py <gate log>`** drops every row not in `[NativeLedger]`. **`tools/triage_untouched.py`** (skips a function when ANY row lies inside it) is still the right queue. **`tools/indirect_scan.py`** + **`tools/indirect_report.py`** are the indirect measurement. `tools/port_split_bl.py`: `--plan [--asm] [--rows]`, `--list N`, `--classify`, `--check-rows`. **`TLS_NATIVE_LEDGER=1`** (per-pc charge ledger, totals must equal `[NativeCharge]`), **`TLS_NATIVE_INDIRECT=build/indirect_heads.txt`** (per-site indirect targets) |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (0x80234C84, 0x8009A018, 0x801F0544, 0x800B4390, 0x800B543C, 0x800A05FC); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. Not touched |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | control band | session start frame 300 CPU **15.74 ms** / Gfx **20.28 ms** (`logs_ap/perf/base_next9.log`) — the host was busier than the 10-14 ms band this session, so quote the pair and the run's own Gfx time, not a threshold |
-| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 169 split (8 tail-only + 161 real), 8 inline, 13 mixed, 62 blocked, 77 indirect. **117 migrated + 11 partial = 128 with at least one row of 190 expressible**; 62 still without a row. `triage_untouched.py`: **134 untouched functions / 693 clean pieces** |
+| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 169 split (8 tail-only + 161 real), 8 inline, 13 mixed, 62 blocked, 77 indirect. **121 migrated + 12 partial = 133 with at least one row of 190 expressible**; 57 still without a row. `triage_untouched.py`: **129 untouched functions / 578 clean pieces** |
 | indirect (measured) | **7 267 970** lr-test firings on the gate's 3 520 frames, of which **3 066 615 (42 %) are callee RETURNS** (`target == continuation` — filter them, `tools/indirect_report.py` does) → **4 201 355 true indirect calls over 707 sites**, 1 413 (site,target) pairs. **582 sites (82 %) took exactly ONE target**; 92 took 2-4, 24 took 5-16, **9 took >16** (the `atn_Task_executeChildren` shape, 70 targets). Only **60 pairs / 1 013 045 calls (24 %)** hit a target that already has a row; 1 350 pairs / 3 186 379 calls have none |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (logs_ap/coverage.tsv) |
 | Track A | hands over files (no pushes, no writes into the live worktree) from its own line: G:\Program\TrueEnding-TrackA\build\port_batch{,2}\; treat the hash as provenance only — the bodies absorb because they compile here and the gate accepts them |
@@ -71,34 +74,40 @@ reach handover 1 680, and does not reach the band where most rows run — use th
 
 ## Next work, in order
 
-1. **BATCH THE REMAINING UNTOUCHED QUEUE — it is now cheap.** `python tools/port_survey_queue.py 24` prints the
-   picks and the emitter converts **86 % of a branchy function's clean pieces** (124 of 145 on the four
-   functions taken), so a session's worth of rows is one `emit_batch` pass away. The queue is
-   **134 functions / 693 clean pieces**, top: `fn_8004F5B8` 34/36 (now emittable), `fn_80200ED0`-class
-   functions, `fn_8011E200` 26/35 at 4.1 instructions/row (the cheapest source), `fn_8012A288` 25/41,
-   `item_useConsumable` 24/39, `fn_80497874` 23/36, `fn_800B8F40` 20/22, `fn_8007642C` 19/21,
-   `fn_800B8964` 18/18. The loop is: survey → `tools/port_emit_batch.py`-style write → `--check-rows` →
-   one gate run → **prune by `[NativeLedger]`** → re-gate. Two gate runs per batch (the second is the
-   accepted state); a gate run is 4-5 min and a row change ~1 s (only `tools/DolRecomp/**` costs 7 min).
-2. **THE MULTI-EXIT MANIFEST FORM — this is now the only structural gap.** It blocks all three of: the
+1. **TEACH THE EMITTER THE IN-BLOCK CALL INSIDE A PIECE — 31 priced rows and a bounded job.** The plan
+   prints the piece's in-chunk transfers (`[+N in-block call(s): 0xT…]`) and `--check-rows` already
+   audits them, so the emitter renders `tls_native_guest_call(cpu, 0xT)` at the `bl` site (the body then
+   continues with the piece's remaining instructions and ends at the one cross-chunk exit), and the body
+   must `#include "tls_native_decls.h"` (see `fn_800A09D0.c`). The failure mode is loud, not silent:
+   `tls_native_guest_call` exits 4 with INLINE-LEFT-CHUNK if such a callee leaves the chunk. This is the
+   last translator-family item; after it, **the emitter's only refusals are the 271 branch pieces**.
+2. **BATCH THE REMAINING UNTOUCHED QUEUE — ~10 minutes per 90 rows.** `python tools/port_survey_queue.py 24`
+   prints the picks; the queue is **129 functions / 578 clean pieces**, top: `fn_8012A288` 25/41,
+   `item_useConsumable` 24/39, `gimmick_updateAll` 27/37 (whose 15 refusals are exactly the in-block-call
+   family of item 1), `fn_80497874` 23/36, `fn_800B8964` 18/18, `fn_80093158` 17/29. The loop is: survey →
+   `python tools/port_emit_batch.py --write --fns pc:sym:file,…` → `--check-rows` → one gate run →
+   **prune by `[NativeLedger]`** (`tools/port_prune_rows.py <log>`) → re-gate. Two gate runs per batch (the
+   second is the accepted state); a gate run is 4-5 min, a row change ~1 s, and only editing
+   `tools/DolRecomp/**` costs the 7-minute chunk rebuild.
+3. **THE MULTI-EXIT MANIFEST FORM — this is now the only structural gap.** It blocks all three of: the
    **62 `blocked`** functions (an in-chunk callee that leaves the chunk, so the next piece must be keyed
    INSIDE another function), every function's dirty tail (the emitter's remaining refusals are *only*
    `cmpwi`/`bc`/`b`/`mtctr`), and the **9 indirect dispatch tables**. One row needs to be able to say
    "this piece exits to one of N (pc, lr) pairs, chosen by data", and the probe needs to accept any of
    them from the oracle's `pc_end`. Read AP-CT §4 and AP-CS §5 first; they are the same shape.
-3. **THE 582 ONE-TARGET INDIRECT SITES** (measured, AP-DB §6). A one-target site is expressible TODAY as
+4. **THE 582 ONE-TARGET INDIRECT SITES** (measured, AP-DB §6). A one-target site is expressible TODAY as
    a `pc` row whose body returns the observed target — the pc check compares the returned target against
    the oracle's `pc_end` on **every call**, so a hard-coded target is checked, not assumed. The site list
    with its targets and counts is derivable from `[NativeIndirect]`; start with the top sites by call
    count that are NOT already rows (`atn_Task_executeChildren`'s 70-target site is the one to skip).
-4. **The held `0x800B4390`** (paired-single) is much closer than the brief used to say: `ppc_ps_madds0`,
+5. **The held `0x800B4390`** (paired-single) is much closer than the brief used to say: `ppc_ps_madds0`,
    `ppc_ps_muls0`, `ppc_ps_sum0`, `ppc_fma`, `ppc_fcmp`, `psq_store_value` and `fres` are **already
    exported** from the core and bit-equal by construction, so the only missing emitter entries are the
    `ps_*` opcodes; the function is a LEAF with one self-contained loop, so it is a whole-function body.
-5. **Phase 1's link target (still absent)**: link the 990 compiled units with main + SDK shims and reach a
+6. **Phase 1's link target (still absent)**: link the 990 compiled units with main + SDK shims and reach a
    native boot frame. `python tools/port_build.py --endian-scan`: 288 of 990 units pun guest memory 996
    times with zero explicit be* calls — that is the retrofit list.
-6. **The continuation-piece probe gap (AP-CS §5, optional)**: fn_8071C420 migrates and its gate passes,
+7. **The continuation-piece probe gap (AP-CS §5, optional)**: fn_8071C420 migrates and its gate passes,
    but its last piece cannot be checked because the oracle chains into the caller. A probe that can be
    told the frame-restored return pc (a per-row "this piece returns the caller's lr" flag plus the piece's
    own dispatch pc, or a one-block credit) would revive it and the rest of its class.
@@ -150,7 +159,7 @@ reach handover 1 680, and does not reach the band where most rows run — use th
   table), so the body needs no special case — but a PowerPC single op keeps the double OPERANDS and rounds
   the RESULT.
 * **A piece whose CALLER is in the same chunk needs the piece probe** (`tls_native_probe_piece` stops at the
-  dispatch lr). A CONTINUATION piece cannot use it — that gap is item 6.
+  dispatch lr). A CONTINUATION piece cannot use it — that gap is item 7.
 * **The charge must be EXACT.** Real `ctx->downcount`, `s.lr = TLS_ORACLE_LR`, stop at the sentinel, at the
   row's boundary pc, at a chunk exit, or (pieces) at the dispatch lr. A clean piece charges zero blocks —
   measured six times now, most recently AP-DB's 75 rows at an unchanged `[NativeCharge]` total.
@@ -170,10 +179,10 @@ reach handover 1 680, and does not reach the band where most rows run — use th
   `tools/DolRecomp/src/cpu/*.c|h` costs the full rebuild).
 * **The gate's internal call population is NOT bit-deterministic, its references are.** Compare per-row
   counts (`[NativePiece]`, `[NativeInline]`, `[NativeMem]`, the histogram), never just the total. The per-pc
-  lists are the only per-row evidence: `[NativePiece]` and `[NativeLedger]` list **768** rows each
-  (AP-CX 64 → 256, AP-CY 256 → 512, AP-DA 512 → 768 — each time because the list had filled and hidden a
-  batch's rows). At 646 rows the list has 122 slots of headroom; **raise it before the next 100 rows** or a
-  batch's rows will be invisible in the very log that is supposed to prove them.
+  lists are the only per-row evidence: `[NativePiece]` and `[NativeLedger]` list **1 024** rows each
+  (AP-CX 64 → 256, AP-CY 256 → 512, AP-DA 512 → 768, AP-DC 768 → 1 024 — each earlier time only AFTER a
+  batch's rows had been hidden). At 736 rows there are 288 slots of headroom; **raise it before the next
+  280 rows**, not after.
 * Carried: `--blocks 0` means UNLIMITED; a charged run measures behaviour, not speed; performance with
   charging off runs different content; `[FrameSplit]` figures are per frame; cave totals are not comparable
   across sessions; the gate's handover must be 1 680; a second agent has been seen in this checkout — if
@@ -186,7 +195,8 @@ clean, one gate **PASS** under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1`, zero `[
 `[NativeMem] … 0 differing byte(s)`, the references unchanged (handover 1 680, popup `A81F3E35…`, content
 `54CB46BD…`, save 1 348 992 / 29 344 B), a binary hash in `logs_ap/exe_batch<N>.sha256`, and **every new
 row dispatched at least once** (quote the `[NativePiece]` per-pc lines — and if a row ran once, say why).
-Plus one of: the **multi-exit manifest form** (item 2, which is now the whole structural backlog), a
-**blocked function broken open**, the **one-target indirect sites migrated** (item 3), or the **held
-paired-single function revived** (item 4). Leaves, tail calls, cross-chunk `bl` callers, in-block calls, the
-store-carrying in-block call, the charge accounting and the emitter's instruction families are all **done**.
+Plus one of: the **in-block call inside a piece** (item 1, which empties the emitter's last opcode
+family), a **blocked function broken open**, the **one-target indirect sites migrated** (item 4), or the
+**held paired-single function revived** (item 5). Leaves, tail calls, cross-chunk `bl` callers, whole-function
+in-block calls, the store-carrying in-block call, the charge accounting and every emitter instruction
+family except `ps_*` are all **done**.

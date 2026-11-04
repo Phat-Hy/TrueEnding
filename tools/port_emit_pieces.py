@@ -124,13 +124,40 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list):
             return
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
     elif kind in ('ori', 'oris', 'andi.', 'andis.', 'xori', 'xoris'):
-        m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
-        d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3)) & 0xFFFFFFFF
+        # The plan prints this family's immediate as HEX (`xoris r4, r28, 0x8000`) and the arithmetic
+        # family's as decimal, so both forms are accepted here - the staged-int idiom's xoris is the
+        # one that matters, and refusing it cost every `(f32)(u32)` piece.
+        m = re.match(r'r(\d+), r(\d+), (-?(?:0x[0-9A-Fa-f]+|\d+))$', ops)
+        d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3), 0) & 0xFFFFFFFF
         if kind == 'oris': v = (v << 16) & 0xFFFFFFFF
         if kind == 'andis.': v = (v << 16) & 0xFFFFFFFF
         op = {'ori': '|', 'oris': '|', 'xori': '^', 'xoris': '^', 'andi.': '&', 'andis.': '&'}[kind]
         body.append('    cpu->gpr[%d] = cpu->gpr[%d] %s 0x%08Xu;   /* %s %s */'
                     % (d, a, op, v, kind, ops))
+    elif kind in ('addic', 'addic.'):
+        # CA is set too, but only adde/subfe READ it and both are refused, so the sum is the body.
+        m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+        d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* %s %s */'
+                    % (d, a, v & 0xFFFFFFFF, kind, ops))
+    elif kind in ('and.', 'or.', 'nor.', 'xor.'):
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        d, a, b = (int(x) for x in m.groups())
+        op = {'and.': '&', 'or.': '|', 'nor.': '~(', 'xor.': '^'}[kind]
+        if kind == 'nor.':
+            C = '~(%s | %s)' % ('cpu->gpr[%d]' % a, 'cpu->gpr[%d]' % b)
+        else:
+            C = '%s %s %s' % ('cpu->gpr[%d]' % a, op, 'cpu->gpr[%d]' % b)
+        body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+    elif kind == 'mfcr':
+        m = re.match(r'r(\d+)$', ops)
+        body.append('    cpu->gpr[%d] = cpu->cr;   /* mfcr r%d */' % (int(m.group(1)), int(m.group(1))))
+    elif kind == 'sthux':
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        s, a, b = (int(x) for x in m.groups())
+        body.append('    { u32 ea = cpu->gpr[%d] + cpu->gpr[%d]; mem_write16(cpu, ea,'
+                    ' (u16)cpu->gpr[%d]); cpu->gpr[%d] = ea; }   /* sthux %s */'
+                    % (a, b, s, a, ops))
     elif kind in ('not', 'neg'):
         m = re.match(r'r(\d+), r(\d+)$', ops)
         d, a = int(m.group(1)), int(m.group(2))
