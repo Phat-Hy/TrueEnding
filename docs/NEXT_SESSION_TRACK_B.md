@@ -21,10 +21,11 @@ The runner is the vehicle; every migrated function is verified by the gate.
 ## Read in this order
 
 1. `docs/NATIVE_PORT_PLAN.md` — the plan, the arithmetic, the phases.
-2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-CX** — the charge resolution, the *substitution* rule, the
-   entry-piece carve-out, and the 53-row batch. Then **AP-CW** (a render-path function's rows are the
-   heaviest per row and cost zero blocks; `stfs` stores the single; a callee-saved `f31` spill must be
-   written when a REFUSED piece is the reader) and **AP-CV** (the piece you skip is safe).
+2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-DA** — the 198-row emitted batch, the "does it run" rule and
+   the five never-dispatched rows. Then **AP-CZ** (the plan-driven emitter, and the per-vertex loop body
+   at 238 272 calls), **AP-CX** (the charge resolution and the *substitution* rule), **AP-CW** (a
+   render-path function's rows cost zero blocks; `stfs` stores the single; a callee-saved `f31` spill must
+   be written when a REFUSED piece is the reader) and **AP-CV** (the piece you skip is safe).
 3. **AP-CT** — the batch rule (rows per instruction), the MERGE/CROSS split, the multi-exit refusal.
    **AP-CU** — the store-carrying in-block call and the continuation-frame rule. **AP-CS** — the ROTATE,
    the MERGE, the piece probe. AP-CR — the in-block call and the corrected classification. AP-CQ — the
@@ -40,9 +41,9 @@ The runner is the vehicle; every migrated function is verified by the gate.
 |---|---|
 | runner | built from the committed sources, `sha256 A908F6F4…` (`logs_ap/exe_batch16.sha256`); **576 manifest rows**, `--check-rows` clean at **576/576** |
 | gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 572 507 604 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `34 092 742` calls, `[NativePiece] 21 301 074` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch16b.log.a1`) |
-| natives | 576 rows, all accepted - 173 inherited + **403 this session** in four batches (205 piece rows + 198 emitted): `fn_800AE568` **53 of 65 pieces** (AP-CX; 52 rows at 1 734 calls, piece 6 **once**), `fn_80219F84` **56 of 121** (AP-CY, ~1.8 instructions/row; 55 rows at 1 904, the entry at 1 181), `gx_drawScreenQuad` **96 of 119** (AP-CZ, EMITTED; 94 rows at 14 892, two at 238 272) |
+| natives | 576 rows, all accepted - 173 inherited + **403 this session** in four batches (205 piece rows + 198 emitted): `fn_800AE568` **53 of 65 pieces** (AP-CX; 52 rows at 1 734 calls, piece 6 **once**), `fn_80219F84` **56 of 121** (AP-CY, ~1.8 instructions/row; 55 rows at 1 904, the entry at 1 181), `gx_drawScreenQuad` **96 of 119** (AP-CZ, EMITTED; 94 rows at 14 892, two at 238 272), and **198 emitted rows from six functions** (AP-DA: `fn_800AAE2C` 43, `fn_800AB774` 29, `layout_drawPane` 29, `fn_80073A6C` 21, `fn_800742C8` 28, `atn_ComDrawTextureMask_execute` 28, `atn_ComDrawFont_execute` 20 - 46 further emitted rows never dispatched and were dropped, bodies kept) |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk bl is not a piece), **THE CHARGE-SUBSTITUTION RULE** (AP-CX §2: a row's charge is only its own when its in-block callees have no row), and the HELD note for fn_8071C420 (migrates, gate passes, cannot be CHECKED — AP-CS §5) |
-| tooling | **`tools/port_emit_pieces.py`** - renders piece bodies straight from `--plan --asm` and REFUSES anything it cannot model (AP-CZ: 96 emitted, 23 refused, zero transcription). `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; **`build/piece_sizes.py`** (AP-CX) prints every piece's instruction count so a big function's cheap half can be taken. **`TLS_NATIVE_LEDGER=1`** prints the per-pc charge ledger (probe / early / charged / blocks) and its totals must equal `[NativeCharge]` |
+| tooling | **`tools/port_emit_pieces.py`** - renders piece bodies straight from `--plan --asm` and REFUSES anything it cannot model (AP-CZ: 96 emitted, 23 refused, zero transcription). `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; **`build/piece_sizes.py`** (AP-CX) prints every piece's instruction count so a big function's cheap half can be taken; **`tools/triage_untouched.py`** (AP-DA) is the triage that knows about PARTIAL migrations, which the other two do not. **`TLS_NATIVE_LEDGER=1`** prints the per-pc charge ledger (probe / early / charged / blocks) and its totals must equal `[NativeCharge]` |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (0x80234C84, 0x8009A018, 0x801F0544, 0x800B4390, 0x800B543C, 0x800A05FC); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. Not touched |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
@@ -64,14 +65,23 @@ gate for evidence.
 
 ## Next work, in order
 
-1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (63 without a row), and FIRST re-authenticate the five rows that have never dispatched (AP-DA 3: `build/undispatched_legacy.txt`, check with `build/check_dispatch.py`) - a row that never runs is not evidence. The unit of work is the **piece**, and
-   the sort key is clean pieces ÷ instructions — `build/triage_hazards.py` prints it, `build/piece_sizes.py`
-   breaks a candidate into pieces so the cheap half can be taken. The triage's top of the queue:
-   `fn_800AAE2C` **49 of 49** (12.1, fully expressible — one 292-instruction piece and 48 small ones), `fn_800AB774` 47/50, `layout_drawPane` 46/51,
-   `fn_80073A6C` 46/51, `fn_8022DD1C` 46/82, `atn_ComDrawTextureMask_execute` 43/52, `atn_ComDrawFont_execute`
-   34/41, `fn_80200ED0` 34/37. `--plan <pc> --asm --rows`, then `--check-rows`, then one gate run per ~20-30
-   rows (~4-5 min; a row change is ~33 s). **Prefer one function's whole clean set** (as AP-CX did with 53
-   of 65) to a scattering of two-piece splits: the reading cost is paid once.
+1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS**, and FIRST re-authenticate the five rows that have never
+   dispatched (AP-DA §3: `0x8046F5CC`, `0x8004A600`, `0x800A1934`, `0x800CE8FC`, `0x800CE98C`; the check is
+   manifest pcs vs `[NativeLedger]` pcs, one script) — a row that never runs is not evidence.
+   **The old triage is now misleading**: `build/triage_hazards.py` and `--classify` skip a function only
+   when its ENTRY pc has a row, so the six AP-DA functions and `gx_drawScreenQuad` still appear at the top
+   although they are 60-80 % migrated. Use **`tools/triage_untouched.py`** instead — it skips a function
+   when ANY row lies inside it — which leaves **138 functions / 838 clean pieces** with no row at all, top:
+   `fn_8022DD1C` **46 clean of 82** (10.5 instructions/row, 481 instructions), `fn_80073194` 34/49,
+   `fn_80200ED0` 34/37, `fn_8004F5B8` 34/36, `fn_8009CC28` 31/37, `gimmick_updateAll` 27/37,
+   `fn_8011E200` **26/35 at 4.1 instructions/row** (the cheapest untouched source), `fn_8012A288` 25/41,
+   `item_useConsumable` 24/39, `fn_80497874` 23/36, `fn_800B8F40` 20/22, `fn_8007642C` 19/21,
+   `fn_800B8964` **18/18**. The fast path is now `python tools/port_emit_pieces.py build/plan_<pc>.txt
+   <out>.c <name> --write` over a plan, then `--check-rows`, then one gate run: AP-DA did 244 rows in one
+   pass. **Then prune**: a row that did not appear in `[NativeLedger]` must come out (AP-DA §2), so read
+   the per-pc lines before quoting a batch size. And the emitter's refusals are the current todo list —
+   staged-int pairs (`lis`/`xoris`/`lfd`), `fmr`, `psq_*`, `stwu` prologues — each refused piece is a row
+   waiting for one more translator entry.
 2. **THE 62 BLOCKED FUNCTIONS** — an in-chunk callee that calls OUT of the chunk: the original's block ends
    MID-CALLEE, so the next piece must be keyed INSIDE another function. This is the only structural gap left
    (`tls_native_guest_call` refuses them with INLINE-LEFT-CHUNK), and the triage's dirty column prices it per
@@ -151,8 +161,9 @@ gate for evidence.
   `tools/DolRecomp/src/cpu/*.c|h` costs the full rebuild).
 * **The gate's internal call population is NOT bit-deterministic, its references are.** Compare per-row
   counts (`[NativePiece]`, `[NativeInline]`, `[NativeMem]`, the histogram), never just the total. The per-pc
-  lists are the only per-row evidence: `[NativePiece]` now lists **256** rows (AP-CX raised it from 64, which
-  had filled at 173 rows and hid a whole batch's evidence).
+  lists are the only per-row evidence: `[NativePiece]` now lists **768** rows and `[NativeLedger]` 768 pcs
+  (AP-CX raised 64 → 256, AP-CY 256 → 512, AP-DA 512 → 768 — each time because the list had filled and
+  hidden a batch's rows).
 * **A row can run without taking the path you care about**: read the per-pc lines before claiming a
   mechanism. A same-chunk CALLER never dispatches the callee's row (the original goto runs it inline), so
   continuation counts exceed the entry piece's by a few percent — not a defect (AP-CS §5).
