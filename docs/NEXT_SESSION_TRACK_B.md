@@ -1,8 +1,8 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-CV** and **AP-CU** before anything else. AP-CV is the newest batch (164 rows, accepted) and
-> it shows the batch TECHNIQUE: **the piece you skip is safe** — `fn_80095300` takes 28 of its 31 pieces
+> §5c.46 **AP-CW**, **AP-CV** and **AP-CU** before anything else. AP-CW is the newest batch (173 rows, accepted) and
+> AP-CV shows the batch TECHNIQUE: **the piece you skip is safe** — `fn_80095300` takes 28 of its 31 pieces
 > and `fn_800CE6E0` 13 of its 20, the refused ones being the multi-exit shape, and the skipped piece's
 > original chunk sets the registers the next migrated piece reads. AP-CU carries the two measurements the
 > thread owed: **the store-carrying in-block call is OBSERVED** (with the negative test) and **a
@@ -33,16 +33,16 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources, `sha256 4A8514C6…` (`logs_ap/exe_batch11.sha256`); **164 manifest rows**, `--check-rows` clean at **164/164**. The rebuild from the committed sources is bit-identical to the accepted binary |
-| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 515 528 652 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `21 626 832` calls, `[NativePiece] 8 835 164` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch11.log.a1`) |
-| natives | 164 rows, all accepted — **123 inherited + 41 this session**: `fn_80095300` **28 of its 31 pieces**, `fn_800CE6E0` **13 of its 20** (the refused pieces are the multi-exit shape; see AP-CV §2). Composition: 2 protocol-era, 31 pilot, 19 Track A, 11 tail calls, 92 piece rows (15 splits), 2 in-block rows (0x800A09D0 whole-function, 0x80095360 a piece with an in-block call), 5 mixed rows (fn_8007A36C ×3, fn_8007A41C ×2), 1 inline row (cmpr_encodeTexture) |
+| runner | built from the committed sources, `sha256 9EF30BBE…` (`logs_ap/exe_batch12.sha256`); **173 manifest rows**, `--check-rows` clean at **173/173**. The rebuild from the committed sources is bit-identical to the accepted binary |
+| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 567 691 068 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `31 071 314` calls, `[NativePiece] 18 279 646` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch12.log.a1`) |
+| natives | 173 rows, all accepted — 123 inherited + **50 this session** in three batches: `fn_80095300` **28 of 31 pieces** and `fn_800CE6E0` **13 of 20** (AP-CV), `atn_Model_loadNodeMatrices` **9 of 13** (AP-CW), plus AP-CU's `fn_80075F58` 9, `seq_stepPlaybackTimer` 9, `save_parseSlotStats` 9, `cmpr_encodeTexture` 1. 101 piece rows from 17 splits, 2 in-block rows, 5 mixed rows, 1 inline row |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk bl is not a piece), and the HELD note for fn_8071C420 (migrates, gate passes, cannot be CHECKED — AP-CS §5) |
 | tooling | `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; it is how this batch's four functions were picked |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (0x80234C84, 0x8009A018, 0x801F0544, 0x800B4390, 0x800B543C, 0x800A05FC); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. Not touched |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | control band | session start frame 300 CPU **11.86 ms** / Gfx 21.28 ms (`logs_ap/perf/base_next7.log`); 10.17-18.86 ms across the thread. Always quote the run's own Gfx time |
-| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: **71 leaf (54 with rows), 169 split = 8 tail-only + 161 real splits, 8 inline, 13 mixed, 62 blocked, 77 indirect**. **114 migrated**; **190 expressible, 76 of them still without a row** |
+| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: **71 leaf (54 with rows), 169 split = 8 tail-only + 161 real splits, 8 inline, 13 mixed, 62 blocked, 77 indirect**. **115 migrated**; **190 expressible, 75 of them still without a row** |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (`logs_ap/coverage.tsv`) |
 | Track A | hands over files (no pushes, no writes into the live worktree) from its own line: `G:\Program\TrueEnding-TrackA\build\port_batch{,2}\`; treat the hash as provenance only — the bodies absorb because they compile here and the gate accepts them |
 
@@ -59,7 +59,7 @@ the gate for evidence.
 
 ## Next work, in order
 
-1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (76 per `--classify`, `migrated 114 / 190`), sorted by *clean pieces ÷ instructions* — and note
+1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (75 per `--classify`, `migrated 115 / 190`), sorted by *clean pieces ÷ instructions* — and note
    that the unit of work is now **the piece, not the function**: a piece whose branch leaves it into a path
    containing a *different* call is the multi-exit class, but leaving that piece to the original chunk is
    always safe (the row before it hands over a pc, and a pc with no row runs the recompiled code). The

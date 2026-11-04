@@ -396,3 +396,12 @@
 0x800954B8	tls_native_fn_800954B8	pc	none	0x8008E2E0	0x800954C4	# piece 28: r3 = r27, r4 = r1+32
 0x800954C4	tls_native_fn_800954C4	pc	none	0x80695EF8	0x800954CC	# piece 29: r11 = r1+416; bl _restgpr_27
 0x800954CC	tls_native_fn_800954CC	pc	none	# piece 30: lwz lr from the frame, drop 416, return
+0x8009B9E8	tls_native_fn_8009B9E8	pc	none	0x80695EA4	0x8009BA04	# atn_Model_loadNodeMatrices piece 0: frame 160, stfd f31, bl _savegpr_25
+0x8009BA28	tls_native_fn_8009BA28	pc	none	0x805F8DA0	0x8009BA34	# piece 2: r3 = r31 (node), r4 = r1+56
+0x8009BA34	tls_native_fn_8009BA34	pc	none	0x806183A0	0x8009BA50	# piece 3: f0 = lfs -31064(r2); stfs to frame 68/84/100; r4 = 0
+0x8009BA50	tls_native_fn_8009BA50	pc	none	0x80618350	0x8009BA5C	# piece 4: r3 = r1+56, r4 = 3
+0x8009BA5C	tls_native_fn_8009BA5C	pc	none	0x80618400	0x8009BA64	# piece 5: r3 = 0
+0x8009BB30	tls_native_fn_8009BB30	pc	none	0x805F8DA0	0x8009BB3C	# piece 8: r3 = r30, r4 = r1+8
+0x8009BB3C	tls_native_fn_8009BB3C	pc	none	0x806183A0	0x8009BB54	# piece 9: stfs f31 to frame 20/36/52; r4 = r27, r3 = r1+8
+0x8009BB54	tls_native_fn_8009BB54	pc	none	0x80618420	0x8009BB64	# piece 10: r4 = r26, r3 = r1+8, r5 = 0
+0x8009BB8C	tls_native_fn_8009BB8C	pc	none	# piece 12: lwz lr from the frame, drop 160, return
