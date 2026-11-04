@@ -8,20 +8,24 @@
 # silently fail to run. `tools/recomp_harness.py` regenerates both files on every build and
 # compiles port/native/*.c.
 #
-# Columns: pc  c_function  return  args
+# Columns: pc  c_function  return  args  [boundary pc]  [continuation pc]
 #   pc          the guest entry address (the switch key and the gate key)
 #   c_function  a symbol defined in port/native/*.c with signature
 #               (CPUState* cpu, <args...>) returning <return>
-#   return      s32 | u32 | void | f32   (s32/u32 -> r3, f32 -> fpr1)
-#   args        comma-separated u32|s32|f32, or `none`. The PowerPC ABI files the two classes
+#   return      s32 | u32 | void | f32 | f64 | pc   (s32/u32 -> r3, f32/f64 -> fpr1, void = memory
+#               only, `pc` = the body returns the guest pc to continue at - see AP-CP/AP-CQ below)
+#   args        comma-separated u32|s32|f32|f64, or `none`. The PowerPC ABI files the two classes
 #               INDEPENDENTLY: the k-th integer argument comes from gpr[3+k], the m-th float
 #               argument from fpr[1+m], so `u32,f32,u32` takes r3, f1, r4. Mixed signatures are
 #               expressible and were needed by the queue (3 of the first 13 pilot functions).
+#               A 5th column exists only on a `pc` row - a TAIL call names its target there (AP-CP);
+#               a CALL PIECE names its boundary in the 5th and its continuation in the 6th (AP-CQ).
+#               The LAST piece of a split has 4 columns.
 #
 # Rules:
 #   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
-#   * a function that calls other guest functions cannot be migrated this way yet - the call has
-#     to go back through the dispatcher. Leaves first;
+#   * a function that calls other guest functions is migrated as a CONTINUATION SPLIT - several
+#     rows keyed by the pc the chassis dispatches. See "THE CONTINUATION SPLIT" below;
 #   * a row is only accepted when BOTH hold: the gate's references are unchanged with
 #     TLS_NATIVE_CHARGE=1 (see below), and TLS_NATIVE_CHECK=1 reports zero mismatches;
 #   * measurement is done with charging off, and the picture is expected to move until the block
