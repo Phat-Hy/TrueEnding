@@ -164,7 +164,7 @@ of a many-piece function), gate-accepted with `--check-rows` clean, one gate PAS
 differing byte(s)`, the references unchanged (handover 1 680, popup `A81F3E35…`, content `54CB46BD…`,
 save 1 348 992 / 29 344 B), a binary hash in `logs_ap/exe_batch<N>.sha256`, and **every new row dispatched
 at least once** (quote the `[NativePiece]` per-pc lines). Plus one of: the charge-counter question
-(item 2) resolved, the first `blocked` function broken open (item 3), or the indirect class measured
+(item 1) resolved, the first `blocked` function broken open (item 3), or the indirect class measured
 (item 4). Leaves, tail calls, cross-chunk `bl` callers, in-block calls and the store-carrying in-block call
 are all **done**; the expressible queue and the multi-exit manifest form AP-CT §4 names are what stand
 between the vehicle and the queue.
