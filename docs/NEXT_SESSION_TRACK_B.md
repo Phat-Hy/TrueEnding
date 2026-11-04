@@ -34,7 +34,7 @@ The runner is the vehicle; every migrated function is verified by the gate.
 1. `docs/NATIVE_PORT_PLAN.md` — the plan, the arithmetic, the phases.
 2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-DG** — §2 the chunk-boundary rule and the four places it had to
    be taught (the `fallthrough` transfer kind, `chunk_bases`, the boundary cut with its `cross` flag, and the
-   chunk-exit row); §1 the two accepted states and the row arithmetic; §4 the two new emitter refusals (the
+   chunk-exit row); §1 the four accepted states and the row arithmetic; §4 the two new emitter refusals (the
    in-block callee that leaves the chunk; the store outside the journalable regions); §5 the unarmed check;
    §6 the hand-written body that was overwritten and `port_reconcile_rows.py`; §7 the charge. Then **AP-DF**
    (`ret:<off>`, the frame sentinel, the two shortcuts that failed, the piece protocol's zero), **AP-DE**
@@ -63,7 +63,7 @@ The runner is the vehicle; every migrated function is verified by the gate.
 | held back | `port/decompiled/HOLD.txt` — 4 pcs (the `fn_8071C420` hold is closed and its `HELD_…c.txt` is gone) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DG did not touch it** — the chunk-boundary rule and both new refusals live in `tools/` and `recomp/host_runner.c` |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
-| control band | session start frame 300 CPU **13.88 ms** / Gfx **19.10 ms** (`logs_ap/perf/base_next12.log`), against AP-DF's 12.57 / 19.27 — quote the pair and the run's own `[AuroraPublish]` mean (this gate run: dirty 0.83 / feed 3.29 / readback 4.70 ms), not a threshold |
+| control band | session start frame 300 CPU **13.88 ms** / Gfx **19.10 ms** (`logs_ap/perf/base_next12.log`), against AP-DF's 12.57 / 19.27 — quote the pair and the run's own `[AuroraPublish]` mean (the accepted gate run: dirty 0.68 / feed 2.70 / readback 5.36 ms over 3 093 publishes), not a threshold |
 | call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 166 split, 8 inline, 13 mixed, **63 blocked**, **79 indirect**. **178 migrated + 49 partial = 227 with at least one row of 187 expressible** (AP-DG §9) — the partial count is the new shape: a function can be 14 of 28 pieces and still count |
 | the queue | `triage_untouched.py`: **37 untouched functions / 36 clean pieces**, and `port_survey_queue.py` says those emit **16 rows** — **the current table is spent**. Prune rates: 51 of 132 (39 %), 10 of 37 (27 %), 0 of 16 returning pieces, **71 of 290 (24 %)** for the untouched batch, **184 of 240 (77 %)** for the partials batch (a partial's leftover pieces are its deep ones — cold by construction). **An emitted row is not coverage; the ledger is** |
 | indirect (measured) | **7 267 970** lr-test firings on the gate's 3 520 frames, of which **3 066 615 (42 %) are callee RETURNS** (`target == continuation` — filter them, `tools/indirect_report.py` does) → **4 201 355 true indirect calls over 707 sites**, 1 413 (site,target) pairs. **582 sites (82 %) took exactly ONE target**; 92 took 2-4, 24 took 5-16, **9 took >16** (the `atn_Task_executeChildren` shape, 70 targets). Only **60 pairs / 1 013 045 calls (24 %)** hit a target that already has a row; 1 350 pairs / 3 186 379 calls have none |
