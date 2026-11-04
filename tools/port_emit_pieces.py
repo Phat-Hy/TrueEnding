@@ -20,8 +20,10 @@ def parse(path):
         if m:
             cur = m.group(2)
             rest = m.group(4)
+            ib = re.search(r'\[\+\d+ in-block call\(s\): ([0-9A-F ]+)\]', rest)
             pieces[cur] = {'piece': int(m.group(1)), 'spc': m.group(2), 'end': m.group(3),
-                           'rest': rest, 'ins': [], 'inblock': 'in-block' in rest}
+                           'rest': rest, 'ins': [], 'inblock': 'in-block' in rest,
+                           'ibset': set(ib.group(1).split()) if ib else set()}
             continue
         m2 = re.match(r'\s{6}([0-9A-F]{8})  (\S+)\s*(.*)$', l)
         if m2 and cur is not None:
@@ -42,15 +44,15 @@ def ea_of(base, off):
         return '(u32)(s32)%d' % off
     return 'cpu->gpr[%d] + (u32)(s32)%d' % (b, off)
 
-def emit(pc, kind, ops, body, callee, cont, ins_list):
+def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False):
     """Render one instruction, converting any operand-parse surprise into an honest refusal."""
     try:
-        _emit(pc, kind, ops, body, callee, cont, ins_list)
+        _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last)
     except AttributeError:
         raise Refuse(kind + ' ' + ops)
 
 
-def _emit(pc, kind, ops, body, callee, cont, ins_list):
+def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False):
     """Append C lines for one instruction. kind is the mnemonic."""
     if kind == 'mr':
         m = re.match(r'r(\d+), r(\d+)$', ops)
@@ -129,8 +131,11 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list):
         # one that matters, and refusing it cost every `(f32)(u32)` piece.
         m = re.match(r'r(\d+), r(\d+), (-?(?:0x[0-9A-Fa-f]+|\d+))$', ops)
         d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3), 0) & 0xFFFFFFFF
-        if kind == 'oris': v = (v << 16) & 0xFFFFFFFF
-        if kind == 'andis.': v = (v << 16) & 0xFFFFFFFF
+        # The `-is` forms take the immediate in the HIGH half (bits 16..31) and the plain forms in the
+        # LOW half. Getting this wrong is invisible in a survey and shows up as one 0x8000 difference in
+        # guest memory: `xoris r3,r3,0x8000` on a staged int stored 0x0082CD.. where the oracle stored
+        # 0x8002CD.. (MISMATCH-MEM at 0x80898FD6, AP-DD), which is what the gate is for.
+        if kind in ('oris', 'xoris', 'andis.'): v = (v << 16) & 0xFFFFFFFF
         op = {'ori': '|', 'oris': '|', 'xori': '^', 'xoris': '^', 'andi.': '&', 'andis.': '&'}[kind]
         body.append('    cpu->gpr[%d] = cpu->gpr[%d] %s 0x%08Xu;   /* %s %s */'
                     % (d, a, op, v, kind, ops))
@@ -380,7 +385,17 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list):
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
     elif kind == 'bl':
         m = re.match(r'0x([0-9A-F]{8})$', ops)
-        callee.append(m.group(1))
+        tgt = m.group(1)
+        if tgt in ibset and not last:
+            # 5c.46 AP-DD: an in-chunk `bl` INSIDE a piece. The original chunk did
+            # `ctx->lr = <cont>; goto label_<tgt>;`, so the callee ran inside this block and the
+            # chassis never dispatched it; the piece runs it now, in its own block, and continues
+            # with the next instruction (AP-CR's rule, one level below a whole-function body).
+            # `--check-rows` audits exactly this: it fails a row whose body is missing one.
+            body.append('    tls_native_guest_call(cpu, 0x%su);   /* in-block call %s */'
+                        % (tgt, ops))
+            return
+        callee.append(tgt)
         body.append('    cpu->lr = 0x%su;' % cont)
         body.append('    return 0x%su;' % callee[-1])
     elif kind in ('nop',):
@@ -393,15 +408,16 @@ emitted, refused = [], []
 for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     rest = p['rest']
     m = re.match(r'call 0x([0-9A-F]{8}), continuation 0x([0-9A-F]{8})', rest)
-    if not m or p['inblock']:
+    if not m:
         refused.append((p['piece'], pc, 'not a plain cross-chunk call')); continue
     callee_pc, cont = m.group(1), m.group(2)
     if not p['ins'] or p['ins'][-1][1] != 'bl':
         refused.append((p['piece'], pc, 'does not end in bl')); continue
     body, callees = [], []
+    last = len(p['ins']) - 1
     try:
-        for addr, kind, ops in p['ins']:
-            emit(addr, kind, ops, body, callees, cont, p['ins'])
+        for i, (addr, kind, ops) in enumerate(p['ins']):
+            emit(addr, kind, ops, body, callees, cont, p['ins'], p['ibset'], i == last)
     except Refuse as e:
         refused.append((p['piece'], pc, str(e))); continue
     emitted.append({'pc': pc, 'piece': p['piece'], 'callee': callee_pc, 'cont': cont,
@@ -417,6 +433,8 @@ if '--write' in sys.argv:
     lines.append('#include <string.h>')
     lines.append('#include <math.h>')
     lines.append('#include "cpu/cpu.h"')
+    lines.append('/* tls_native_guest_call (recomp/tls_native_decls.h, generated from the manifest). */')
+    lines.append('#include "tls_native_decls.h"')
     lines.append('')
     lines.append('static f32 tls_f32_of(u32 bits) { f32 v; memcpy(&v, &bits, sizeof(v)); return v; }')
     lines.append('static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }')

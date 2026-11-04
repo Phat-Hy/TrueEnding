@@ -81,11 +81,22 @@ for pc, name, src_file in FNS:
     (ROOT / 'port' / 'native' / ('fn_%s.c' % pc)).write_text(head + body, encoding='utf-8',
                                                              newline='\n')
     rows = (ROOT / 'build' / ('emit_%s.c.rows' % pc)).read_text(encoding='utf-8').splitlines()
-    man.append('# ---- %s (0x%s, %s): %d of its pieces, EMITTED from the plan (%d refused).'
-               % (name, pc, src_file, n_em, n_rf))
-    man.extend(rows)
-    total += n_em
-    print('%-32s emitted %d, refused %d -> %d rows' % (name, n_em, n_rf, n_em))
+    # 5c.46 AP-DD: a re-emit of an ALREADY-migrated function (e.g. one whose refused piece the table
+    # can now render) must add only the rows the manifest does not have yet, or the same pc would be
+    # dispatched twice. The body file is rewritten wholesale, which is safe: the emitter is
+    # deterministic, so every row that already had one gets a byte-identical body back.
+    known = set()
+    for line in (ROOT / 'port' / 'native' / 'manifest.tsv').read_text(encoding='utf-8').splitlines():
+        m2 = re.match(r'^(0x[0-9A-Fa-f]{8})\s', line)
+        if m2:
+            known.add(int(m2.group(1), 16))
+    fresh = [r for r in rows if int(r.split()[0], 16) not in known]
+    man.append('# ---- %s (0x%s, %s): %d of its pieces, EMITTED from the plan (%d refused), %d new row(s).'
+               % (name, pc, src_file, n_em, n_rf, len(fresh)))
+    man.extend(fresh)
+    total += len(fresh)
+    print('%-32s emitted %d, refused %d -> %d new row(s) (%d already had one)'
+          % (name, n_em, n_rf, len(fresh), n_em - len(fresh)))
 
 if '--write' in sys.argv and man:
     with (ROOT / 'port' / 'native' / 'manifest.tsv').open('a', encoding='utf-8', newline='\n') as fh:

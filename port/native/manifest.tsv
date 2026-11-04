@@ -1011,3 +1011,57 @@
 0x800B94A4	tls_native_fn_800B94A4	pc	none	0x805F89F0	0x800B94E8	# piece 18
 0x800B94E8	tls_native_fn_800B94E8	pc	none	0x805F89F0	0x800B94F8	# piece 19
 0x800B94F8	tls_native_fn_800B94F8	pc	none	0x80695EF8	0x800B954C	# piece 20
+# ---- fn_8012A288 (0x8012A288, game_enemy_path.c): 23 of its pieces, EMITTED from the plan (18 refused), 23 new row(s).
+0x8012A288	tls_native_fn_8012A288	pc	none	0x80695EA8	0x8012A29C	# piece 0
+# ---- item_useConsumable (0x8004B378, game_item.c): 22 of its pieces, EMITTED from the plan (17 refused), 22 new row(s).
+0x8004B460	tls_native_fn_8004B460	pc	none	0x805F98D0	0x8004B4E4	# piece 2
+0x8004B560	tls_native_fn_8004B560	pc	none	0x805F8E70	0x8004B57C	# piece 4
+0x8004B57C	tls_native_fn_8004B57C	pc	none	0x805F9750	0x8004B644	# piece 5
+0x8004B68C	tls_native_fn_8004B68C	pc	none	0x805F9940	0x8004B6E8	# piece 7
+0x8004BDF4	tls_native_fn_8004BDF4	pc	none	0x805F8CA0	0x8004BE78	# piece 35
+# ---- fn_80497874 (0x80497874, game_coliseum_ranking.c): 19 of its pieces, EMITTED from the plan (17 refused), 19 new row(s).
+0x80497874	tls_native_fn_80497874	pc	none	0x80695E78	0x804978B8	# piece 0
+0x804979D0	tls_native_fn_804979D0	pc	none	0x805F89F0	0x804979E0	# piece 3
+0x80497A28	tls_native_fn_80497A28	pc	none	0x805F89F0	0x80497A38	# piece 5
+0x80497A80	tls_native_fn_80497A80	pc	none	0x805F89F0	0x80497A90	# piece 7
+0x80497A90	tls_native_fn_80497A90	pc	none	0x805F89F0	0x80497AD0	# piece 8
+0x80497AD0	tls_native_fn_80497AD0	pc	none	0x8069533C	0x80497B1C	# piece 9
+0x80497B90	tls_native_fn_80497B90	pc	none	0x80680CF8	0x80497BA4	# piece 11
+0x80497BA4	tls_native_fn_80497BA4	pc	none	0x8023A680	0x80497C24	# piece 12
+0x8049819C	tls_native_fn_8049819C	pc	none	0x805F89F0	0x804981AC	# piece 34
+# ---- fn_800B8964 (0x800B8964, game_material.c): 16 of its pieces, EMITTED from the plan (2 refused), 16 new row(s).
+0x800B8964	tls_native_fn_800B8964	pc	none	0x800A96AC	0x800B89E8	# piece 0
+0x800B89E8	tls_native_fn_800B89E8	pc	none	0x80615FF0	0x800B8A10	# piece 1
+0x800B8A10	tls_native_fn_800B8A10	pc	none	0x80616250	0x800B8A38	# piece 2
+0x800B8A38	tls_native_fn_800B8A38	pc	none	0x80615FF0	0x800B8A60	# piece 3
+0x800B8A60	tls_native_fn_800B8A60	pc	none	0x80616250	0x800B8A88	# piece 4
+0x800B8CDC	tls_native_fn_800B8CDC	pc	none	0x80076760	0x800B8CEC	# piece 6
+0x800B8CEC	tls_native_fn_800B8CEC	pc	none	0x80071D74	0x800B8CF8	# piece 7
+0x800B8CF8	tls_native_fn_800B8CF8	pc	none	0x80076760	0x800B8D08	# piece 8
+0x800B8D08	tls_native_fn_800B8D08	pc	none	0x80076760	0x800B8D18	# piece 9
+0x800B8D18	tls_native_fn_800B8D18	pc	none	0x80076760	0x800B8D28	# piece 10
+0x800B8D28	tls_native_fn_800B8D28	pc	none	0x80618570	0x800B8D70	# piece 11
+0x800B8D70	tls_native_fn_800B8D70	pc	none	0x80615190	0x800B8EA8	# piece 12
+0x800B8EA8	tls_native_fn_800B8EA8	pc	none	0x80614CC0	0x800B8EBC	# piece 13
+0x800B8EBC	tls_native_fn_800B8EBC	pc	none	0x80614D30	0x800B8ED0	# piece 14
+0x800B8ED0	tls_native_fn_800B8ED0	pc	none	0x80615560	0x800B8EDC	# piece 15
+0x800B8EDC	tls_native_fn_800B8EDC	pc	none	0x80615190	0x800B8EF0	# piece 16
+# ---- gimmick_updateAll (0x8006D7B0, game_gimmick.c): 22 of its pieces, EMITTED from the plan (15 refused), 22 new row(s).
+0x8006D7B0	tls_native_fn_8006D7B0	pc	none	0x80695E78	0x8006D854	# piece 0
+0x8006D854	tls_native_fn_8006D854	pc	none	0x80686A48	0x8006D89C	# piece 1
+0x8006DAF8	tls_native_fn_8006DAF8	pc	none	0x80614790	0x8006DB08	# piece 5
+0x8006E7D8	tls_native_fn_8006E7D8	pc	none	0x805F93C0	0x8006E820	# piece 24
+0x8006E820	tls_native_fn_8006E820	pc	none	0x805F93C0	0x8006E868	# piece 25
+0x8006E868	tls_native_fn_8006E868	pc	none	0x805F93C0	0x8006E8B0	# piece 26
+0x8006EA04	tls_native_fn_8006EA04	pc	none	0x805F93C0	0x8006EA50	# piece 28
+0x8006EA50	tls_native_fn_8006EA50	pc	none	0x805F93C0	0x8006EA9C	# piece 29
+0x8006EA9C	tls_native_fn_8006EA9C	pc	none	0x805F93C0	0x8006EAE8	# piece 30
+0x8006EDC8	tls_native_fn_8006EDC8	pc	none	0x80614790	0x8006EDD8	# piece 34
+# ---- fn_8004F5B8 (0x8004F5B8, game_item.c): 33 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
+0x8004FACC	tls_native_fn_8004FACC	pc	none	0x805F99B0	0x8004FB48	# piece 16
+# ---- fn_8012A288 (0x8012A288, game_enemy_path.c): 23 of its pieces, EMITTED from the plan (18 refused), 0 new row(s).
+# ---- item_useConsumable (0x8004B378, game_item.c): 22 of its pieces, EMITTED from the plan (17 refused), 0 new row(s).
+# ---- fn_80497874 (0x80497874, game_coliseum_ranking.c): 19 of its pieces, EMITTED from the plan (17 refused), 0 new row(s).
+# ---- fn_800B8964 (0x800B8964, game_material.c): 16 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- gimmick_updateAll (0x8006D7B0, game_gimmick.c): 22 of its pieces, EMITTED from the plan (15 refused), 0 new row(s).
+# ---- fn_8004F5B8 (0x8004F5B8, game_item.c): 33 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).

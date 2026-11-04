@@ -5193,4 +5193,298 @@
             ctx->pc = next_pc;
             return 1;
         }
+        case 0x8012A288: {   /* tls_native_fn_8012A288 -> native C */
+            tls_native_probe_piece(ctx, 0x8012A288u, 0x80695EA8u);
+            const u32 next_pc = (u32)tls_native_fn_8012A288(ctx);
+            tls_native_verify_piece(ctx, 0x8012A288u, next_pc, 0x8012A29Cu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004B460: {   /* tls_native_fn_8004B460 -> native C */
+            tls_native_probe_piece(ctx, 0x8004B460u, 0x805F98D0u);
+            const u32 next_pc = (u32)tls_native_fn_8004B460(ctx);
+            tls_native_verify_piece(ctx, 0x8004B460u, next_pc, 0x8004B4E4u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004B560: {   /* tls_native_fn_8004B560 -> native C */
+            tls_native_probe_piece(ctx, 0x8004B560u, 0x805F8E70u);
+            const u32 next_pc = (u32)tls_native_fn_8004B560(ctx);
+            tls_native_verify_piece(ctx, 0x8004B560u, next_pc, 0x8004B57Cu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004B57C: {   /* tls_native_fn_8004B57C -> native C */
+            tls_native_probe_piece(ctx, 0x8004B57Cu, 0x805F9750u);
+            const u32 next_pc = (u32)tls_native_fn_8004B57C(ctx);
+            tls_native_verify_piece(ctx, 0x8004B57Cu, next_pc, 0x8004B644u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004B68C: {   /* tls_native_fn_8004B68C -> native C */
+            tls_native_probe_piece(ctx, 0x8004B68Cu, 0x805F9940u);
+            const u32 next_pc = (u32)tls_native_fn_8004B68C(ctx);
+            tls_native_verify_piece(ctx, 0x8004B68Cu, next_pc, 0x8004B6E8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004BDF4: {   /* tls_native_fn_8004BDF4 -> native C */
+            tls_native_probe_piece(ctx, 0x8004BDF4u, 0x805F8CA0u);
+            const u32 next_pc = (u32)tls_native_fn_8004BDF4(ctx);
+            tls_native_verify_piece(ctx, 0x8004BDF4u, next_pc, 0x8004BE78u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497874: {   /* tls_native_fn_80497874 -> native C */
+            tls_native_probe_piece(ctx, 0x80497874u, 0x80695E78u);
+            const u32 next_pc = (u32)tls_native_fn_80497874(ctx);
+            tls_native_verify_piece(ctx, 0x80497874u, next_pc, 0x804978B8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x804979D0: {   /* tls_native_fn_804979D0 -> native C */
+            tls_native_probe_piece(ctx, 0x804979D0u, 0x805F89F0u);
+            const u32 next_pc = (u32)tls_native_fn_804979D0(ctx);
+            tls_native_verify_piece(ctx, 0x804979D0u, next_pc, 0x804979E0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497A28: {   /* tls_native_fn_80497A28 -> native C */
+            tls_native_probe_piece(ctx, 0x80497A28u, 0x805F89F0u);
+            const u32 next_pc = (u32)tls_native_fn_80497A28(ctx);
+            tls_native_verify_piece(ctx, 0x80497A28u, next_pc, 0x80497A38u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497A80: {   /* tls_native_fn_80497A80 -> native C */
+            tls_native_probe_piece(ctx, 0x80497A80u, 0x805F89F0u);
+            const u32 next_pc = (u32)tls_native_fn_80497A80(ctx);
+            tls_native_verify_piece(ctx, 0x80497A80u, next_pc, 0x80497A90u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497A90: {   /* tls_native_fn_80497A90 -> native C */
+            tls_native_probe_piece(ctx, 0x80497A90u, 0x805F89F0u);
+            const u32 next_pc = (u32)tls_native_fn_80497A90(ctx);
+            tls_native_verify_piece(ctx, 0x80497A90u, next_pc, 0x80497AD0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497AD0: {   /* tls_native_fn_80497AD0 -> native C */
+            tls_native_probe_piece(ctx, 0x80497AD0u, 0x8069533Cu);
+            const u32 next_pc = (u32)tls_native_fn_80497AD0(ctx);
+            tls_native_verify_piece(ctx, 0x80497AD0u, next_pc, 0x80497B1Cu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497B90: {   /* tls_native_fn_80497B90 -> native C */
+            tls_native_probe_piece(ctx, 0x80497B90u, 0x80680CF8u);
+            const u32 next_pc = (u32)tls_native_fn_80497B90(ctx);
+            tls_native_verify_piece(ctx, 0x80497B90u, next_pc, 0x80497BA4u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x80497BA4: {   /* tls_native_fn_80497BA4 -> native C */
+            tls_native_probe_piece(ctx, 0x80497BA4u, 0x8023A680u);
+            const u32 next_pc = (u32)tls_native_fn_80497BA4(ctx);
+            tls_native_verify_piece(ctx, 0x80497BA4u, next_pc, 0x80497C24u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8049819C: {   /* tls_native_fn_8049819C -> native C */
+            tls_native_probe_piece(ctx, 0x8049819Cu, 0x805F89F0u);
+            const u32 next_pc = (u32)tls_native_fn_8049819C(ctx);
+            tls_native_verify_piece(ctx, 0x8049819Cu, next_pc, 0x804981ACu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8964: {   /* tls_native_fn_800B8964 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8964u, 0x800A96ACu);
+            const u32 next_pc = (u32)tls_native_fn_800B8964(ctx);
+            tls_native_verify_piece(ctx, 0x800B8964u, next_pc, 0x800B89E8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B89E8: {   /* tls_native_fn_800B89E8 -> native C */
+            tls_native_probe_piece(ctx, 0x800B89E8u, 0x80615FF0u);
+            const u32 next_pc = (u32)tls_native_fn_800B89E8(ctx);
+            tls_native_verify_piece(ctx, 0x800B89E8u, next_pc, 0x800B8A10u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8A10: {   /* tls_native_fn_800B8A10 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8A10u, 0x80616250u);
+            const u32 next_pc = (u32)tls_native_fn_800B8A10(ctx);
+            tls_native_verify_piece(ctx, 0x800B8A10u, next_pc, 0x800B8A38u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8A38: {   /* tls_native_fn_800B8A38 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8A38u, 0x80615FF0u);
+            const u32 next_pc = (u32)tls_native_fn_800B8A38(ctx);
+            tls_native_verify_piece(ctx, 0x800B8A38u, next_pc, 0x800B8A60u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8A60: {   /* tls_native_fn_800B8A60 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8A60u, 0x80616250u);
+            const u32 next_pc = (u32)tls_native_fn_800B8A60(ctx);
+            tls_native_verify_piece(ctx, 0x800B8A60u, next_pc, 0x800B8A88u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8CDC: {   /* tls_native_fn_800B8CDC -> native C */
+            tls_native_probe_piece(ctx, 0x800B8CDCu, 0x80076760u);
+            const u32 next_pc = (u32)tls_native_fn_800B8CDC(ctx);
+            tls_native_verify_piece(ctx, 0x800B8CDCu, next_pc, 0x800B8CECu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8CEC: {   /* tls_native_fn_800B8CEC -> native C */
+            tls_native_probe_piece(ctx, 0x800B8CECu, 0x80071D74u);
+            const u32 next_pc = (u32)tls_native_fn_800B8CEC(ctx);
+            tls_native_verify_piece(ctx, 0x800B8CECu, next_pc, 0x800B8CF8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8CF8: {   /* tls_native_fn_800B8CF8 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8CF8u, 0x80076760u);
+            const u32 next_pc = (u32)tls_native_fn_800B8CF8(ctx);
+            tls_native_verify_piece(ctx, 0x800B8CF8u, next_pc, 0x800B8D08u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8D08: {   /* tls_native_fn_800B8D08 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8D08u, 0x80076760u);
+            const u32 next_pc = (u32)tls_native_fn_800B8D08(ctx);
+            tls_native_verify_piece(ctx, 0x800B8D08u, next_pc, 0x800B8D18u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8D18: {   /* tls_native_fn_800B8D18 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8D18u, 0x80076760u);
+            const u32 next_pc = (u32)tls_native_fn_800B8D18(ctx);
+            tls_native_verify_piece(ctx, 0x800B8D18u, next_pc, 0x800B8D28u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8D28: {   /* tls_native_fn_800B8D28 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8D28u, 0x80618570u);
+            const u32 next_pc = (u32)tls_native_fn_800B8D28(ctx);
+            tls_native_verify_piece(ctx, 0x800B8D28u, next_pc, 0x800B8D70u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8D70: {   /* tls_native_fn_800B8D70 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8D70u, 0x80615190u);
+            const u32 next_pc = (u32)tls_native_fn_800B8D70(ctx);
+            tls_native_verify_piece(ctx, 0x800B8D70u, next_pc, 0x800B8EA8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8EA8: {   /* tls_native_fn_800B8EA8 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8EA8u, 0x80614CC0u);
+            const u32 next_pc = (u32)tls_native_fn_800B8EA8(ctx);
+            tls_native_verify_piece(ctx, 0x800B8EA8u, next_pc, 0x800B8EBCu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8EBC: {   /* tls_native_fn_800B8EBC -> native C */
+            tls_native_probe_piece(ctx, 0x800B8EBCu, 0x80614D30u);
+            const u32 next_pc = (u32)tls_native_fn_800B8EBC(ctx);
+            tls_native_verify_piece(ctx, 0x800B8EBCu, next_pc, 0x800B8ED0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8ED0: {   /* tls_native_fn_800B8ED0 -> native C */
+            tls_native_probe_piece(ctx, 0x800B8ED0u, 0x80615560u);
+            const u32 next_pc = (u32)tls_native_fn_800B8ED0(ctx);
+            tls_native_verify_piece(ctx, 0x800B8ED0u, next_pc, 0x800B8EDCu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x800B8EDC: {   /* tls_native_fn_800B8EDC -> native C */
+            tls_native_probe_piece(ctx, 0x800B8EDCu, 0x80615190u);
+            const u32 next_pc = (u32)tls_native_fn_800B8EDC(ctx);
+            tls_native_verify_piece(ctx, 0x800B8EDCu, next_pc, 0x800B8EF0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006D7B0: {   /* tls_native_fn_8006D7B0 -> native C */
+            tls_native_probe_piece(ctx, 0x8006D7B0u, 0x80695E78u);
+            const u32 next_pc = (u32)tls_native_fn_8006D7B0(ctx);
+            tls_native_verify_piece(ctx, 0x8006D7B0u, next_pc, 0x8006D854u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006D854: {   /* tls_native_fn_8006D854 -> native C */
+            tls_native_probe_piece(ctx, 0x8006D854u, 0x80686A48u);
+            const u32 next_pc = (u32)tls_native_fn_8006D854(ctx);
+            tls_native_verify_piece(ctx, 0x8006D854u, next_pc, 0x8006D89Cu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006DAF8: {   /* tls_native_fn_8006DAF8 -> native C */
+            tls_native_probe_piece(ctx, 0x8006DAF8u, 0x80614790u);
+            const u32 next_pc = (u32)tls_native_fn_8006DAF8(ctx);
+            tls_native_verify_piece(ctx, 0x8006DAF8u, next_pc, 0x8006DB08u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006E7D8: {   /* tls_native_fn_8006E7D8 -> native C */
+            tls_native_probe_piece(ctx, 0x8006E7D8u, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006E7D8(ctx);
+            tls_native_verify_piece(ctx, 0x8006E7D8u, next_pc, 0x8006E820u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006E820: {   /* tls_native_fn_8006E820 -> native C */
+            tls_native_probe_piece(ctx, 0x8006E820u, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006E820(ctx);
+            tls_native_verify_piece(ctx, 0x8006E820u, next_pc, 0x8006E868u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006E868: {   /* tls_native_fn_8006E868 -> native C */
+            tls_native_probe_piece(ctx, 0x8006E868u, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006E868(ctx);
+            tls_native_verify_piece(ctx, 0x8006E868u, next_pc, 0x8006E8B0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006EA04: {   /* tls_native_fn_8006EA04 -> native C */
+            tls_native_probe_piece(ctx, 0x8006EA04u, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006EA04(ctx);
+            tls_native_verify_piece(ctx, 0x8006EA04u, next_pc, 0x8006EA50u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006EA50: {   /* tls_native_fn_8006EA50 -> native C */
+            tls_native_probe_piece(ctx, 0x8006EA50u, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006EA50(ctx);
+            tls_native_verify_piece(ctx, 0x8006EA50u, next_pc, 0x8006EA9Cu);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006EA9C: {   /* tls_native_fn_8006EA9C -> native C */
+            tls_native_probe_piece(ctx, 0x8006EA9Cu, 0x805F93C0u);
+            const u32 next_pc = (u32)tls_native_fn_8006EA9C(ctx);
+            tls_native_verify_piece(ctx, 0x8006EA9Cu, next_pc, 0x8006EAE8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8006EDC8: {   /* tls_native_fn_8006EDC8 -> native C */
+            tls_native_probe_piece(ctx, 0x8006EDC8u, 0x80614790u);
+            const u32 next_pc = (u32)tls_native_fn_8006EDC8(ctx);
+            tls_native_verify_piece(ctx, 0x8006EDC8u, next_pc, 0x8006EDD8u);
+            ctx->pc = next_pc;
+            return 1;
+        }
+        case 0x8004FACC: {   /* tls_native_fn_8004FACC -> native C */
+            tls_native_probe_piece(ctx, 0x8004FACCu, 0x805F99B0u);
+            const u32 next_pc = (u32)tls_native_fn_8004FACC(ctx);
+            tls_native_verify_piece(ctx, 0x8004FACCu, next_pc, 0x8004FB48u);
+            ctx->pc = next_pc;
+            return 1;
+        }
 
