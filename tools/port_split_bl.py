@@ -608,11 +608,18 @@ def classify_all():
     counts = {}
     rows = []
     migrated = 0
+    partial = 0
     for r, f, chunks, done in _queue_rows():
         cls, calls = classify(funcs, chunks, f)
         counts[cls] = counts.get(cls, 0) + 1
         if f['addr'] in done:
             migrated += 1
+        # 5c.46 AP-CZ: a function is "migrated" above only when its ENTRY pc has a row, which
+        # undercounts a partial migration whose prologue was refused (gx_drawScreenQuad is 96 of its 119
+        # pieces and does not appear in that number). Count the partials separately: any manifest pc
+        # inside [entry, end).
+        if f['addr'] not in done and any(f['addr'] <= pc < f['end'] for pc in done):
+            partial += 1
         if cls in ('split', 'inline', 'mixed'):
             pieces, _ = plan(funcs, chunks, f)
             rows.append((r['rank'], f['addr'], r['name'], r['file'], r['bytes'], cls,
@@ -626,6 +633,7 @@ def classify_all():
         if counts.get(k):
             print('%-12s %4d' % (k, counts[k]))
     print('%-12s %4d  (any of the above that already has a row)' % ('migrated', migrated))
+    print('%-12s %4d  (rows inside the function, entry pc NOT among them - partial)' % ('partial', partial))
     expr = sum(counts.get(k, 0) for k in ('split', 'inline', 'mixed'))
     print('# EXPRESSIBLE TODAY: %d function(s); of those %d need pieces (split/mixed) and %d are '
           'one in-block body (inline)' % (expr, counts.get('split', 0) + counts.get('mixed', 0),

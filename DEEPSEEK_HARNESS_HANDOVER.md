@@ -18506,3 +18506,31 @@ The 56 new rows are **pieces 0-55 of fn_80219F84** (0x80219F84, 1352 B, `game_sy
 **4. The entry piece is the same carve-out AP-CX made, with `stmw` instead of ten `stfd`s.** Its `stwu -736` / `stw r0,740` / `stmw r27,716` frame is below `entry_sp` and therefore excluded from the store comparison (the compared-byte total moves only by the *record* stores: +346 528, with +48 781 storing calls), but piece 120 (skipped, chunked) restores r27-r31 with `lmw r27,716(r1)`, so all five words are reproduced for the epilogue's sake.
 
 **5. What is left, priced.** **282 rows; `--classify` reports 117 migrated, 190 expressible, so 73 still have no row.** `fn_80219F84` is now 56 of 121 pieces and the rest of it is the expensive half (string/vector helpers `0x800ECxxx` over frame objects at `r1+8/332/452/608`, and the four loop/branch chains at 0x8021A1D0-0x8021A258, every one a MERGE/CROSS piece). The triage's top of the queue is otherwise unchanged: `gx_drawScreenQuad` **112 of 119** (5.8 instructions/row, rank 26 - the hottest function still unmigrated and the best remaining dispatch-per-row), `fn_800AAE2C` **49 of 49**, `fn_800AB774` 47/50, `layout_drawPane` 46/51, `fn_80073A6C` 46/51, `fn_8022DD1C` 46/82, `atn_ComDrawTextureMask_execute` 43/52. Open items unchanged: the 62 `blocked`, the 77 `indirect`, the multi-exit manifest form; the charge accounting is closed (AP-CX §2).
+
+#### 5c.46 AP-CZ — **NINETY-SIX ROWS FROM THE HOTTEST FUNCTION LEFT, EMITTED FROM THE PLAN RATHER THAN TYPED — AND THE TWO ROWS THAT ARE THE PER-VERTEX LOOP BODY RUN 238 272 TIMES.**
+
+**1. What landed.** **378 manifest rows, all accepted**, gate **PASS attempt 1** at the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**), **zero `[NativeCheck]`**, `--check-rows` clean at **378/378**, binary `sha256 C20F794B…` (`logs_ap/exe_batch15.sha256`):
+
+```
+[NativeCharge] 41693504 block(s) over 33143776 native call(s)   <- the BLOCK total is AP-CV's, unchanged
+[NativeMem]    12546451 call(s) stored, ..., 572340364 byte(s) compared, 0 differing byte(s), ...
+[NativePiece]  20352108 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr
+[NativeLedger] 373 pc(s) probed, 33143776 probe(s), 41693504 block(s) in the ledger
+```
+
+The 96 new rows are **pieces of `gx_drawScreenQuad`** (0x80071E04, 2832 B, `game_sequence.c`, coverage rank **26** - the hottest function still unmigrated). `[NativePiece]` rose by exactly **1 876 392**, and it decomposes exactly: **94 rows × 14 892 + 2 rows × 238 272**.
+
+**2. THE TWO HOT ROWS ARE THE PER-VERTEX LOOP BODY.** `0x8007273C` (`or r3,r26 ; li r4,0 ; bl 0x806176A0`) and `0x80072748` (`or r3,r26 ; li r4,0 ; li r5,0 ; bl 0x806176F0`) sit between piece 94 (`li r26,0`) and the loop's back edge - piece 97's `bc` at 0x80072760 jumps to 0x80072730, printed as a CROSS. So those two rows run **once per vertex**: 238 272 = **16 vertices × 14 892 quads**. That is the payoff AP-CW predicted for render-path rows and the clearest case yet of a row whose dispatch count is set by a loop the migration does not touch (the loop itself stays in the chunk because its back edge is the multi-exit shape). The other 94 rows are the per-quad state setup and stream.
+
+**3. THE BATCH WAS EMITTED, NOT TYPED — `tools/port_emit_pieces.py`.** Thirty batches in, the cost of a batch is no longer the *reading*, it is the **transcription**: 96 bodies at 3-4 instructions each is 350 instructions re-typed by hand, and a transposed offset is a gate run. The new tool reads `port_split_bl.py --plan --asm` and renders each instruction through a fixed table (`li` / `or`+`mr` / `addi` / `lwz` / `lbz` / `lhz` / `lha` / `lfs` / `stw` / `stb` / `stfs` / `rlwinm`-with-SH-0 / `bl`), and **REFUSES any piece whose stream contains anything else** rather than approximating it. For this function that emitted **96 of 119** and refused **23**, every refusal being an honest "not yet":
+
+* the entry prologue (`stwu`, piece 0) - and with it the `stmw`/`lfd` restores, so the epilogue is refused too (118, `addi r1`/`blr`);
+* the staged-int / pool-constant pairs (`lis`, `xoris`, `lfd` at `5832(r31)`: pieces 1-6, 51-55);
+* the branch chains (`cmpwi`, `b`: 69-74, 97, 102) - which are the same pieces `piece_hazards` calls dirty, so the emitter's refusals and the hazard list agree;
+* the literal-address builds (`lis r3,-32644`: 72, 74), a float move (`fmr`: 107), an `oris` (116).
+
+**The review is still the reading, not the typing**: the generator cannot know what a piece MEANS, so the emitted bodies were read, and the gate then checks every row (pc, lr, and the stores byte for byte). What the tool removes is the failure mode where a correct plan produces a wrong body.
+
+**4. A metric caveat, and the counter that fixes it.** `--classify`'s `migrated` counts a function only when its **ENTRY pc** has a row, so this batch does not move it: `gx_drawScreenQuad` is 96 of 119 pieces native and still reads as unmigrated. `--classify` now prints a second line, **`partial 3`** (rows inside the function, entry pc not among them), so the truth is **117 migrated + 3 partial = 120 functions with at least one row**, and the 74 "expressible with no row" from AP-CY is now 70 by that measure. The residual 3 are functions whose first piece is one the emitter refuses.
+
+**5. What is left, priced.** **378 rows; 190 expressible; 70 without a row (117 + 3 partial).** `gx_drawScreenQuad` is 96 of 119 and its remaining 23 are precisely the expensive class (prologue/epilogue, staged-int pairs, the four branch chains) - the next step there is the staged-int helper AP-CU wrote (`tls_stage_s32`, and `lfd` of the pool constant) plus a MERGE/CROSS form, not more of the same. The triage's top is now `fn_800AAE2C` **49 of 49** (12.1 instructions/row - fully expressible, no refusals), `fn_800AB774` 47/50, `layout_drawPane` 46/51, `fn_80073A6C` 46/51, `fn_8022DD1C` 46/82, `atn_ComDrawTextureMask_execute` 43/52. Open items unchanged: the 62 `blocked`, the 77 `indirect`, the multi-exit manifest form; charge accounting closed (AP-CX §2).
