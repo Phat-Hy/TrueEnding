@@ -36,6 +36,19 @@ GCC = ROOT / 'tools' / 'w64devkit' / 'bin' / 'gcc.exe'
 
 QUEUE_ROW = re.compile(r'^\|\s*(\d+)\s*\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|')
 SYM = re.compile(r'^(\S+)\s*=\s*\.text:(0x[0-9A-Fa-f]{8});')
+# `// PORT-ROW: 0x<pc>  <fn>  <ret>  <args>` and - since 5c.46 AP-CP/AP-CQ - the optional 5th column
+# (the boundary pc) and 6th column (the continuon pc) of a `pc` row. The whole tail of the line is
+# carried through verbatim, because a 4-column regex silently truncated a piece row to its first
+# four columns and would have wired the tail target / continuation away.
+PORT_ROW = re.compile(r'//\s*PORT-ROW:\s*(0x[0-9A-Fa-f]{8})[ \t]+([^\r\n]+)')
+
+
+def port_row(text):
+    """(pc, [fn, ret, args, (boundary), (continuation)]) from a body's PORT-ROW line, or None."""
+    m = PORT_ROW.search(text)
+    if not m:
+        return None
+    return m.group(1), m.group(2).split()
 
 
 def parse_queue():
@@ -209,9 +222,13 @@ def absorb():
     rows, bad = [], []
     for unit in units:
         text = unit.read_text(encoding='utf-8', errors='replace')
-        m = re.search(r'//\s*PORT-ROW:\s*(0x[0-9A-Fa-f]{8})\s+(\S+)\s+(\S+)\s+(\S+)', text)
-        if not m:
+        row = port_row(text)
+        if not row:
             bad.append((unit.name, 'no // PORT-ROW: header'))
+            continue
+        pc, fields = row
+        if len(fields) not in (3, 4, 5):
+            bad.append((unit.name, 'PORT-ROW needs fn, return, args (+ optional boundary/continuation)'))
             continue
         obj = ROOT / 'build' / 'port_pilot' / (unit.stem + '.o')
         # The runner's own flags for port/native/*.c (tools/recomp_harness.py): no
@@ -226,7 +243,7 @@ def absorb():
             first = next((l for l in (p.stderr or '').splitlines() if 'error' in l.lower()), 'unknown')
             bad.append((unit.name, first.strip()))
             continue
-        rows.append('%s\t%s\t%s\t%s' % (m.group(1), m.group(2), m.group(3), m.group(4)))
+        rows.append('\t'.join([pc] + fields))
     print('# manifest rows from %d unit(s); %d did not compile' % (len(rows), len(bad)))
     for r in rows:
         print(r)
@@ -265,10 +282,10 @@ def integrate(exclude):
     rows = []
     for unit in sorted(OUT.glob('*.c')):
         src = unit.read_text(encoding='utf-8', errors='replace')
-        m = re.search(r'//\s*PORT-ROW:\s*(0x[0-9A-Fa-f]{8})\s+(\S+)\s+(\S+)\s+(\S+)', src)
-        if not m:
+        row = port_row(src)
+        if not row:
             continue
-        pc = int(m.group(1), 16)
+        pc = int(row[0], 16)
         if pc in have or pc in exclude:
             continue
         if pc in held:
@@ -279,8 +296,7 @@ def integrate(exclude):
             continue
         name = re.search(r'Port of (\S+) \(', src)
         label = name.group(1) if name else unit.stem
-        rows.append('%s\t%s\t%s\t%s\t# %s, absorbed from %s' % (
-            m.group(1), m.group(2), m.group(3), m.group(4), label, unit.name))
+        rows.append('%s\t# %s, absorbed from %s' % ('\t'.join([row[0]] + row[1]), label, unit.name))
         have.add(pc)
     if rows:
         text = text.rstrip('\n') + '\n' + '\n'.join(rows) + '\n'

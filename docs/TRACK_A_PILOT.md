@@ -147,3 +147,53 @@ A function with paths that *return* (`blr`) instead of calling returns `cpu->lr`
 `port/decompiled/fn_800763C0.c` (a setter with a tail call on one path only). Add a comment
 `// TAIL: 0x<target>` next to the PORT-ROW line so a reviewer can see the target without reading the
 body.
+
+## `bl` callers: the continuation split (5c.46 AP-CQ)
+
+A function that CALLS another guest function is migratable now, but **not as one body**. The callee
+has to be run by the chassis, and the only way to hand it back is to return its pc - so the caller is
+CUT at every `bl` into **pieces keyed by the pc the chassis dispatches**: the entry, then each
+continuation address. One file per piece, exactly the shape above, plus the continuation column.
+
+**Ask Track B for the piece table, do not derive it by hand:**
+
+```powershell
+python tools/port_split_bl.py --plan <name> --asm --rows
+```
+
+It reads the *generated chunk* (`build/recomp/generated/chunks/*.c`) rather than the `src/` asm, so
+the piece pcs, the call targets and the continuation addresses are the ones the recompiler actually
+uses, and it refuses the two classes that are not expressible yet (a call whose target is in the
+SAME chunk - the callee ran inside the same block; and `bctrl`/`bctr`/`blrl` - a data-dependent
+exit). `--asm` prints each piece's instruction listing, `--rows` the manifest row template.
+
+The rows, for `fn_800C08B0` (the first one migrated this way):
+
+```
+// PORT-ROW: 0x800C08B0  tls_native_fn_800C08B0  pc  u32  0x80617A10  0x800C08F0
+// PORT-ROW: 0x800C08F0  tls_native_fn_800C08F0  pc  none
+```
+
+* column 5 = **the pc this piece hands the chassis** (the callee). It is the oracle's stop.
+* column 6 = **the continuation**: the body sets `cpu->lr` to it before returning the callee pc, so
+  the callee returns there. `tls_native_verify_piece` compares BOTH the returned pc and that lr
+  against the original's block, so a wrong target/continuation names the row.
+* the **last piece has 4 columns** and returns the pc to continue at: the caller's lr, which the
+  assembly restores from the frame (`lwz r0, 0x14(r1); mtlr r0; blr`). `cpu->lr` at that moment is
+  the CALLEE's return address, not the function's, so the frame read is not optional.
+
+**The frame is guest memory in a piece, unlike in a whole-function body.** The callee runs between
+the pieces, so the entry piece must reproduce the prologue literally - `stwu r1, -N(r1)`,
+`mflr`/`stw r0, N+4(r1)`, any `stw r31, ...` - and the continuation piece must restore what it
+reads. Those stores are dead memory (below `entry_sp`, plus the caller's 8-byte linkage area at
+`entry_sp+4`), which the probe excludes from the store comparison and still rolls back. Keep the
+original's order; do not "keep locals in C variables" across a call.
+
+**What a piece may not do:** dispatch a callee whose target is in its own chunk (the original ran it
+inside the same block), call anything indirectly, or leave the guest register state at the boundary
+different from the original's - the next piece and the callee both read it.
+
+Verification is per piece and mechanical: charge = the piece's own loop suspensions only (a
+non-looping piece charges **zero** blocks), stores compared byte for byte, and the next pc + lr
+compared against the original's block. Two pieces of `fn_800C08B0` were accepted with the run's
+`[NativeCharge]` total unchanged, which is the point: the callee's dispatches are the chassis's.

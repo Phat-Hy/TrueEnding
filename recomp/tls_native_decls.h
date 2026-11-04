@@ -57,6 +57,13 @@ extern u32 tls_native_fn_8071C4B0(CPUState* cpu, u32, s32);
 extern u32 tls_native_fn_8008CD50(CPUState* cpu, u32, u32, u32);
 extern u32 tls_native_fn_800763C0(CPUState* cpu, u32, u32, u32);
 extern u32 tls_native_fn_80490EA0(CPUState* cpu, u32);
+extern u32 tls_native_fn_800C08B0(CPUState* cpu, u32);
+extern u32 tls_native_fn_800C08F0(CPUState* cpu);
+extern u32 tls_native_fn_801370C8(CPUState* cpu, u32);
+extern u32 tls_native_fn_801370E0(CPUState* cpu);
+extern u32 tls_native_fn_800BFAC8(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_800BFB2C(CPUState* cpu);
+extern u32 tls_native_fn_800BFB54(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -71,6 +78,13 @@ extern int tls_oracle_call_original(CPUState* ctx, u32 address);
 extern int  tls_native_probe(CPUState* ctx, u32 pc);
 extern int  tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
+/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to
+ * continue at against the pc the ORIGINAL's block actually ended at (the
+ * sentinel means "it returned", so the body's cpu->lr is the expected value), then
+ * - when the piece ended at a call - the lr the callee returns through. Before this
+ * a `pc` row was checked on memory only: a wrong tail target, a wrong continuation
+ * or a wrong lr was invisible to the run. */
+extern void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr);
 extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */
 extern u32 g_native_charged_chained_calls;
 /* The downcount an oracle run starts from, and the threshold the recompiled chunks use

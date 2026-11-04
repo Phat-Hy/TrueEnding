@@ -109,9 +109,46 @@
 # dispatched it, while the native case does. Measured: without the correction, atn_Anim_evalNode
 # (0x800A05FC -> 0x800A0610, same chunk) left frames 2800/3500 different and printed eight
 # MISMATCH-MEM lines from the oracle running into the callee.
-# NOT YET: a `bl` caller (a call WITH a continuation) needs the continuation split - the caller is
-# cut into pieces keyed by the pc the chassis dispatches, each returning the next pc. The row format
-# above is the building block; the split is the next session's work.
+# THE CONTINUATION SPLIT: A `bl` CALLER IS SEVERAL ROWS (5c.46 AP-CQ, 2026-11-04). A call WITH a
+# continuation cannot be one body: the callee is a guest function, so it has to be run by the
+# CHASSIS, and the only way to hand it back is to return its pc. So the caller is CUT at every `bl`
+# into pieces keyed by the pc the chassis dispatches - the entry, then each continuation address -
+# and every piece is its own row whose 6th column names the pc its callee must return to:
+#
+#   0x800C08B0  tls_native_fn_800C08B0  pc  u32  0x80617A10  0x800C08F0
+#   ^ the piece's dispatch pc      ^ boundary: the pc it hands the chassis (the oracle's stop)
+#                                              ^ continuation: the body sets ctx->lr to this, so the
+#                                                callee returns here and the chassis dispatches it
+#   0x800C08F0  tls_native_fn_800C08F0  pc  none
+#   ^ the continuation piece: 4 columns, because it ends at a RETURN (it returns the caller's lr,
+#     which the assembly restores from the frame - not cpu->lr, which by then is the callee's)
+#
+# What the generated case does for a 6-column row: probe (the oracle stops where the original's block
+# ended - at the callee, which is in another chunk), run the body, THEN CHECK the pc it hands back
+# and the lr the callee returns through (`tls_native_verify_piece`), then `ctx->pc = next_pc; return
+# 1;`. The chassis dispatches the callee exactly as the original chunk's cross-chunk `bl` did, so the
+# callee's own dispatches stay the chassis's - NOT a charge. Measured on the first split (2 pieces,
+# 0 blocks charged each): the run's total [NativeCharge] is IDENTICAL with and without the rows.
+#
+# THE RULES A PIECE MUST SATISFY, and the two that are refused (5c.46 AP-CQ):
+#   * the piece must leave the guest state exactly as the original did AT THE BOUNDARY - registers,
+#     r1, and the frame bytes the next piece reads. A whole-function body may keep its locals on the
+#     host stack; a PIECE may not, because a callee and another piece run in between. The split
+#     therefore reproduces the prologue's `stwu`/`mflr`/`stw` literally (all of it lands in dead
+#     memory: below sp_entry, and in the caller's linkage area at sp_entry+4).
+#   * the piece must set ctx->lr to the 6th column before returning the boundary pc.
+#   * the CHARGE IS THE PIECE'S OWN GUARD, and nothing is given back: the chassis counts one dispatch
+#     for the piece where the original chunk had exactly one block, and the oracle measures that
+#     block's cycle use. Only a same-chunk boundary needs a correction, and both such cases are
+#     REFUSED by tools/port_native.py (it fails the build): a call whose target is in the SAME chunk
+#     compiled to an in-chunk goto (`ctx->lr = <cont>; goto label_<target>;`), so the original ran
+#     the callee inside the same block and the chassis never dispatched it - nor can the oracle stop
+#     mid-block to prove the piece. Same class as 0x800A05FC, the held same-chunk tail.
+#   * `bctrl`/`bctr`/`blrl` (an indirect call) is not splittable yet: the exit is not a pc either
+#     side can name. tools/port_split_bl.py reports it.
+# tools/port_split_bl.py --plan <name> prints the piece table off the GENERATED CHUNK (so it cannot
+# disagree with the recompiler: it knows which `bl`s are cross-chunk) and --list finds the queue
+# functions that are expressible today.
 ## pc          c_function        return  args
 0x800A05AC      tls_native_fn_800A05AC  s32  u32,u32,u32      # ACCEPTED 2026-11-03 (5c.46 AP-CJ):
 #   gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1, handover 1680, popup A81F3E35…,
@@ -183,3 +220,19 @@
 0x8008CD50	tls_native_fn_8008CD50	pc	u32,u32,u32	0x805F89F0	# atn_Matrix_concat: tail call to PSMTXConcat
 0x800763C0	tls_native_fn_800763C0	pc	u32,u32,u32	0x806165B0	# fn_800763C0: slot setter, tail call on one path
 0x80490EA0	tls_native_fn_80490EA0	pc	u32	0x8009E6EC	# fn_80490EA0: tail call to hud_updateTargetReticle
+# CONTINUATION SPLITS (5c.46 AP-CQ) - THE FIRST FUNCTIONS THAT CALL OTHER GUEST FUNCTIONS, ACCEPTED
+# 2026-11-04. Three splits, 7 rows, gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;
+# TLS_NATIVE_SELFTEST=1 at the unchanged references (handover 1680, popup A81F3E35..., content
+# 54CB46BD..., luma 89.89/38.20, save 1348992/29344), zero [NativeCheck] of any kind, [NativeMem]
+# 469746024 byte(s) compared 0 differing, [NativePiece] 3263160 piece calls checked, 0 wrong pc,
+# 0 wrong lr - and [NativeCharge] 38214744 blocks, digit for digit the 55-row total, which is what
+# "the callee's dispatches are the chassis's, not a charge" means. Evidence:
+# logs_ap/gate_split2.log.a1 (this build) and logs_ap/gate_split1.log.a1 (one split earlier).
+# The tool that produces the piece tables is tools/port_split_bl.py (--plan/--list/--classify).
+0x800C08B0	tls_native_fn_800C08B0	pc	u32	0x80617A10	0x800C08F0	# fn_800C08B0 entry: branchy - the beq epilogue returns cpu->lr, the call path hands over the callee
+0x800C08F0	tls_native_fn_800C08F0	pc	none	# fn_800C08B0 continuation (the callee's return target); 12822 dispatches in the gate, 0 in the first 900 frames
+0x801370C8	tls_native_fn_801370C8	pc	u32	0x80695B00	0x801370E0	# fn_801370C8 entry: unconditional bl __ptmf_scall, r12 = the PMF ABI's `this`
+0x801370E0	tls_native_fn_801370E0	pc	none	# fn_801370C8 continuation; 37688 dispatches, exactly paired with its entry
+0x800BFAC8	tls_native_fn_800BFAC8	pc	u32,u32,u32	0x806185A0	0x800BFB2C	# motion_updateFogAdj entry: builds the 28-byte fog block on its frame for the next piece
+0x800BFB2C	tls_native_fn_800BFB2C	pc	none	0x806180B0	0x800BFB54	# motion_updateFogAdj middle piece: A CONTINUATION THAT CALLS AGAIN (3 floats + 6 int args)
+0x800BFB54	tls_native_fn_800BFB54	pc	none	# motion_updateFogAdj last piece: restores r29..r31 + lr from the frame, returns; 83486 each

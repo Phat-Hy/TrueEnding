@@ -54,6 +54,18 @@ CASES = ROOT / 'recomp' / 'tls_native_cases.inc'
 INT_TYPES = ('s32', 'u32', 's64', 'u64')
 FLOAT_TYPES = ('f32', 'f64')
 
+# The recompiled chunk that contains a pc - the same map host_runner.c's tls_chunk_base() and
+# tools/port_split_bl.py use. It is what decides whether a call's target was a dispatch (another
+# chunk: the chassis ran the callee) or an in-chunk goto (the callee ran inside the same block).
+TEXT_CHUNK_BASE = 0x800081C0
+CHUNK_SIZE = 0x4000
+
+
+def chunk_base(pc):
+    if pc < TEXT_CHUNK_BASE:
+        return 0x80004000
+    return TEXT_CHUNK_BASE + ((pc - TEXT_CHUNK_BASE) // CHUNK_SIZE) * CHUNK_SIZE
+
 
 def load():
     rows = []
@@ -62,15 +74,34 @@ def load():
         if not line:
             continue
         f = line.split()
-        # 4 columns, or 5 for a `pc` row that names its tail-call target (5c.46 AP-CP). The target
-        # lets the probe stop exactly where the original's block ended, and lets the generator check
-        # that the body returns it.
-        if len(f) not in (4, 5):
-            raise SystemExit('manifest row needs 4 or 5 columns: %r' % line)
+        # 4 columns; 5 for a `pc` row that names the pc its control transfer leaves to (a tail call,
+        # 5c.46 AP-CP); 6 for a CALL PIECE, which adds the pc its callee must return to (the
+        # continuation, 5c.46 AP-CQ). A piece row is one half of a `bl` caller cut at its call
+        # sites - see port/native/manifest.tsv's header and tools/port_split_bl.py.
+        if len(f) not in (4, 5, 6):
+            raise SystemExit('manifest row needs 4, 5 or 6 columns: %r' % line)
         pc, fn, ret, args = f[:4]
-        tail = int(f[4], 16) if len(f) == 5 else None
-        if tail is not None and ret != 'pc':
-            raise SystemExit('only a `pc` row may name a tail target: %r' % line)
+        stop = int(f[4], 16) if len(f) >= 5 else None
+        cont = int(f[5], 16) if len(f) == 6 else None
+        if stop is not None and ret != 'pc':
+            raise SystemExit('only a `pc` row may name a boundary pc: %r' % line)
+        if cont is not None:
+            if ret != 'pc':
+                raise SystemExit('only a `pc` row may name a continuation: %r' % line)
+            if stop is None:
+                raise SystemExit('a piece row needs its boundary pc (5th column): %r' % line)
+            if cont == int(pc, 16):
+                raise SystemExit('a piece cannot continue into itself: %r' % line)
+            # THE REFUSAL THAT MATTERS: a call whose target is in the SAME chunk as the piece was
+            # compiled as an in-chunk goto (`ctx->lr = <cont>; goto label_<target>;`), so the
+            # original ran the callee INSIDE the same block and the chassis never dispatched it.
+            # Splitting would add two dispatches (callee + continuation) that the original never
+            # spent, and the oracle cannot stop mid-block to prove the piece. Same class as the
+            # same-chunk tail call of 5c.46 AP-CP; refused here rather than measured as a failure.
+            if chunk_base(int(pc, 16)) == chunk_base(stop):
+                raise SystemExit('0x%s: the call target 0x%08X is in the SAME chunk - the callee '
+                                 'ran inside the same block, so this call cannot be split'
+                                 % (pc[2:], stop))
         if not re.match(r'^0x[0-9A-Fa-f]{8}$', pc):
             raise SystemExit('bad pc %r' % pc)
         if ret not in INT_TYPES + FLOAT_TYPES + ('void', 'pc'):
@@ -79,7 +110,8 @@ def load():
         for a in arglist:
             if a not in INT_TYPES + FLOAT_TYPES:
                 raise SystemExit('bad arg type %r' % a)
-        rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': tail})
+        rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': stop,
+                     'cont': cont})
     if len({r['pc'] for r in rows}) != len(rows):
         raise SystemExit('duplicate pc in manifest')
     return rows
@@ -108,6 +140,13 @@ def render(rows):
     decls.append('extern int  tls_native_probe(CPUState* ctx, u32 pc);')
     decls.append('extern int  tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
+    decls.append('/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to')
+    decls.append(' * continue at against the pc the ORIGINAL\'s block actually ended at (the')
+    decls.append(' * sentinel means "it returned", so the body\'s cpu->lr is the expected value), then')
+    decls.append(' * - when the piece ended at a call - the lr the callee returns through. Before this')
+    decls.append(' * a `pc` row was checked on memory only: a wrong tail target, a wrong continuation')
+    decls.append(' * or a wrong lr was invisible to the run. */')
+    decls.append('extern void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr);')
     decls.append('extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */')
     decls.append('extern u32 g_native_charged_chained_calls;')
     decls.append('/* The downcount an oracle run starts from, and the threshold the recompiled chunks use')
@@ -145,17 +184,30 @@ def render(rows):
                 call.append('ctx->gpr[%d]' % (3 + n_int))
                 n_int += 1
         cases.append('        case 0x%08X: {   /* %s -> native C */' % (r['pc'], r['fn']))
-        if r.get('tail') is not None:
-            cases.append('            tls_native_probe_tail(ctx, 0x%08Xu, 0x%08Xu);' % (r['pc'], r['tail']))
-        else:
+        if r['ret'] != 'pc':
             cases.append('            tls_native_probe(ctx, 0x%08Xu);' % r['pc'])
-        if r['ret'] == 'pc':
-            # A tail call: the body computes the callee pc, we hand it to the chassis, which
-            # dispatches it exactly as the original chunk's cross-chunk `b` did. lr is untouched, so
-            # the callee returns to OUR caller. The check is memory-only: the body's result is a pc,
-            # not a guest value.
+        else:
+            # A `pc` row decides WHERE the guest goes next, so the check is that pc (and, for a call
+            # piece, the lr the callee returns through) - not r3, which a `pc` row does not compute.
+            #
+            # 5c.46 AP-CP: a TAIL call (`b <symbol>`) leaves lr alone, so the probe is told the tail
+            # target: it stops the oracle exactly where the original's block ended, and gives one
+            # block back when that target is in the SAME chunk (there the original's `b` was an
+            # in-chunk goto and the callee ran inside the same block, while the native case makes the
+            # chassis dispatch it).
+            #
+            # 5c.46 AP-CQ: a CALL piece (`bl`, 6 columns) sets lr = the continuation first, so the
+            # plain probe is used - the oracle stops at the chunk boundary, which IS the callee pc -
+            # and the row's 6th column is checked against ctx->lr. Its target is guaranteed to be in
+            # another chunk by load(), which is what makes "leaves the chunk" the right stop.
+            if r['tail'] is not None and r['cont'] is None:
+                cases.append('            tls_native_probe_tail(ctx, 0x%08Xu, 0x%08Xu);'
+                             % (r['pc'], r['tail']))
+            else:
+                cases.append('            tls_native_probe(ctx, 0x%08Xu);' % r['pc'])
             cases.append('            const u32 next_pc = (u32)%s(%s);' % (r['fn'], ', '.join(call)))
-            cases.append('            tls_native_verify(ctx, 0x%08Xu, 0u, 2);' % r['pc'])
+            cases.append('            tls_native_verify_piece(ctx, 0x%08Xu, next_pc, %s);'
+                         % (r['pc'], ('0x%08Xu' % r['cont']) if r['cont'] is not None else '0u'))
             cases.append('            ctx->pc = next_pc;')
             cases.append('            return 1;')
             cases.append('        }')

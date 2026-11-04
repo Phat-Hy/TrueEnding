@@ -198,6 +198,8 @@ typedef struct {
     u64 oracle_fpr1;                 /* for fpr-returning rows */
     u32 pc_after_first;
     u32 pc_end;
+    u32 entry_lr;                    /* ctx->lr when the dispatch landed (for the `pc` rows) */
+    u32 stop_pc;                     /* the boundary the oracle was told to stop at (0 = none) */
     u32 exception;
     s64 dc_entry;
     int chained;
@@ -281,16 +283,30 @@ static int tls_native_compare_byte(u32 pc, u8 region, u32 off, u32 ea) {
      * framed function as a mismatch, so they are excluded - and counted, so the summary says how
      * much of the comparison was skipped. Everything outside that range, including globals BELOW
      * the stack, is still compared. */
-    if (s_probe.sp_entry != 0u && ea < s_probe.sp_entry) {
-        /* Lower bound: min(sp_entry - WINDOW, sp_lo). The r1 sampling between blocks sees the frame
-         * base of a function that spans several blocks, but a leaf that runs in ONE block restores r1
-         * before the sample is taken - so the window is the fallback, and it is what catches
-         * math_evaluateCurve1D storing a pointer into its own frame. Checked against
-         * config/symbols.txt: there is no data symbol in [0x80894000, 0x80899000), i.e. nothing the
-         * game keeps 8 KiB below a stack pointer. */
+    if (s_probe.sp_entry != 0u) {
+        /* LOWER WINDOW: the callee's own frame. */
         u32 lo = (s_probe.sp_entry > 8192u) ? s_probe.sp_entry - 8192u : 0u;
         if (s_probe.sp_lo < lo) lo = s_probe.sp_lo;
-        if (ea >= lo) {
+        if (ea < s_probe.sp_entry && ea >= lo) {
+            s_native_mem_stack++;
+            return 0;
+        }
+        /* UPPER WINDOW: THE CALLER'S LINKAGE AREA, [sp_entry, sp_entry + 8).
+         *
+         * 5c.46 AP-CQ, found while splitting the first `bl` caller. The standard MWCC prologue is
+         * `stwu r1, -N(r1); mflr r0; stw r0, N+4(r1)`, and that store lands at entry_sp + 4 - i.e.
+         * INSIDE THE CALLER'S frame, above sp_entry, in the 8-byte linkage area the ABI reserves for
+         * the callee's saved LR/CR. The oracle writes its SENTINEL there (s.lr = TLS_ORACLE_LR is
+         * what makes a returning function stop), while the native piece writes the REAL caller lr,
+         * so the two runs differ in exactly those 4 bytes on every call - a MISMATCH-MEM that says
+         * nothing about the migration. No leaf could hit it (a leaf has no lr to save, which is why
+         * the 55 accepted rows never wrote above sp_entry); every `bl` CALLER does.
+         *
+         * It is dead memory both ways: the caller provided those bytes for its callee, the callee is
+         * what writes them, and nothing reads them after the return (the caller restored its own lr
+         * from its own frame). The rollback still restores them, so the native value - the correct
+         * one - is what the guest keeps. */
+        if (ea >= s_probe.sp_entry && ea < s_probe.sp_entry + 8u) {
             s_native_mem_stack++;
             return 0;
         }
@@ -352,6 +368,8 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc) {
     s_probe.g4 = ctx->gpr[4];
     s_probe.g5 = ctx->gpr[5];
     s_probe.g6 = ctx->gpr[6];
+    s_probe.entry_lr = ctx->lr;
+    s_probe.stop_pc = stop_pc;
 
     CPUState s = *ctx;
     u32 guard = 0;
@@ -602,6 +620,95 @@ void tls_native_mem_summary(void) {
            "%u call(s) whose original wrote non-RAM memory\n",
            s_native_mem_calls, s_native_mem_stores, s_native_mem_bytes, s_native_mem_bad,
            s_native_mem_stack, s_native_nonram);
+    fflush(stdout);
+}
+
+/* ============================================================================================
+ * 5c.46 AP-CQ - THE CONTINUATION SPLIT'S CHECK: A PIECE'S RESULT IS THE PC IT CONTINUES AT.
+ *
+ * A `pc` row (manifest return kind `pc`) does not compute a value in r3 - it decides WHERE the
+ * guest goes next, so the thing to compare is that pc, and until now it was not compared at all
+ * (the generated case called tls_native_verify(..., ret_kind 2), i.e. "memory only"). The oracle
+ * already ends at exactly the boundary the piece claims: the loop in tls_probe_impl stops when the
+ * run reaches the sentinel (a RETURN whose lr we replaced) or leaves the function's chunk (a CALL
+ * or TAIL CALL to another chunk), and that pc is s_probe.pc_end. So:
+ *
+ *   expected = (pc_end == TLS_ORACLE_LR) ? entry_lr : pc_end
+ *
+ * the sentinel mapping exists because a body that RETURNS reports cpu->lr, while the oracle's own
+ * `blr` went to the sentinel instead. For a piece that ends at a call (`stop` = the callee pc), the
+ * oracle's pc_end IS the callee pc, so the body's returned target is checked directly.
+ *
+ * THE CONTINUATION ITSELF IS CHECKED TOO. A piece that ends at a `bl` must leave `ctx->lr` = the pc
+ * the callee returns to (the manifest's 6th column), because the chassis dispatches the callee and
+ * the callee's `blr` uses that lr verbatim. `expected_lr != 0` only when the piece's boundary was a
+ * call (`pc_end != sentinel`), so a piece that took its RETURN path is not asked about lr.
+ *
+ * What this closes: before it, a split piece could hand the chassis the wrong next pc (a wrong tail
+ * target, a wrong continuation, or a wrong lr) and the run would still say "0 differing bytes",
+ * because neither was part of the comparison. The gate would have caught a resulting picture change
+ * eventually; this names the row immediately.
+ * ============================================================================================ */
+static u32 s_native_pc_bad;
+static u32 s_native_pc_checked;
+static u32 s_native_lr_bad;
+
+/* WHICH PIECE ROWS ACTUALLY RAN, and how often. The acceptance question for a split is not only
+ * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
+ * nothing, and the first candidate (fn_800C08B0) turned out to call on a path its own content does
+ * not take. 16 slots is enough for a batch's worth of pieces and costs nothing until a row runs. */
+#define TLS_PIECE_PCS 16
+static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
+static u32 s_piece_pc_n;
+
+void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr) {
+    {
+        u32 i;
+        for (i = 0; i < s_piece_pc_n; i++) {
+            if (s_piece_pc[i].pc == pc) { s_piece_pc[i].n++; break; }
+        }
+        if (i == s_piece_pc_n && s_piece_pc_n < TLS_PIECE_PCS) {
+            s_piece_pc[s_piece_pc_n].pc = pc;
+            s_piece_pc[s_piece_pc_n].n = 1;
+            s_piece_pc_n++;
+        }
+    }
+    if (s_probe.active) {
+        const u32 expected = (s_probe.pc_end == TLS_ORACLE_LR) ? s_probe.entry_lr : s_probe.pc_end;
+        s_native_pc_checked++;
+        if (next_pc != expected) {
+            s_native_pc_bad++;
+            if (s_native_reports < 8) {
+                s_native_reports++;
+                printf("[NativeCheck] %08X MISMATCH-PC native=%08X oracle=%08X (pc_end=%08X "
+                       "entry_lr=%08X guard=%u)\n", pc, next_pc, expected, s_probe.pc_end,
+                       s_probe.entry_lr, s_probe.blocks);
+                fflush(stdout);
+            }
+        } else if (expected_lr != 0u && s_probe.pc_end != TLS_ORACLE_LR && ctx->lr != expected_lr) {
+            s_native_lr_bad++;
+            if (s_native_reports < 8) {
+                s_native_reports++;
+                printf("[NativeCheck] %08X MISMATCH-LR native=%08X manifest=%08X (the callee "
+                       "returns through this lr; pc_end=%08X)\n", pc, ctx->lr, expected_lr,
+                       s_probe.pc_end);
+                fflush(stdout);
+            }
+        }
+    }
+    /* The stores and the result register are the ordinary half of the check; a `pc` row has no
+     * result register, which is why the kind is 2 (memory only). */
+    tls_native_verify(ctx, pc, 0u, 2);
+}
+
+/* Evidence for the run summary: how many piece rows were checked and how many got the pc or the lr
+ * wrong. Printed only when a piece row ran (a leaf-only manifest adds nothing to the log). */
+void tls_native_piece_summary(void) {
+    if (!s_native_pc_checked) return;
+    printf("[NativePiece] %u piece row call(s) checked on the pc they continue at; %u wrong pc, "
+           "%u wrong lr\n", s_native_pc_checked, s_native_pc_bad, s_native_lr_bad);
+    for (u32 i = 0; i < s_piece_pc_n; i++)
+        printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);
     fflush(stdout);
 }
 
@@ -2710,6 +2817,9 @@ int main(int argc, char** argv) {
     }
     /* 5c.46 AP-CK: the store half of the acceptance evidence. */
     tls_native_mem_summary();
+    /* 5c.46 AP-CQ: the continuation split's half - the pc each piece row continues at, and the lr
+     * the callee returns through. Silent unless a `pc` row was dispatched. */
+    tls_native_piece_summary();
 
     if (enable_audio) {
         audio_player_shutdown();

@@ -156,7 +156,6 @@ So the acceptance protocol for a migration is not "the gate still passes" — it
 `-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1"` at the unchanged references (handover 1 680,
 popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B) with **zero** `[NativeCheck]`
 mismatches over 177 448 native calls. Two findings came with it and both are now in the vehicle:
-
 * **The oracle was measuring the wrong code.** The recompiled chunks do not return to the chassis at
   every `blr`: while the decrementer is not exhausted they continue at the return target *inside the
   chunk*, so an oracle block started at a function entry could chain into the caller and report
@@ -173,6 +172,7 @@ mismatches over 177 448 native calls. Two findings came with it and both are now
 
 A decompiled function is swapped into the **existing runner** as a native replacement
 (`recomp/replacements.c` already implements exactly this mechanism, keyed on guest PC), so:
+
 - the game stays **playable throughout** — the "native build with a shrinking PowerPC fallback",
 - every swap is verified by the existing gate against the same references,
 - the moment the fallback is empty for a path, that path *is* a native build.
@@ -183,6 +183,27 @@ single function of these 449 removes ~2 000 dispatches/frame in the band where i
 (~0.6 % of the 321 000-block budget, ≈0.2 ms), which is below the run-to-run variance of the frame
 and below the *content shift* that charging-off measurement causes by construction — so the
 frame-time payoff arrives in aggregate, when the budget stops binding.
+
+**Functions that CALL other guest functions are migrated too (2026-11-04, `5c.46 AP-CQ`), as a
+continuation split.** A `bl` caller cannot be one body: the callee is guest code, so it has to be
+run by the chassis. The caller is cut at each cross-chunk `bl` into pieces keyed by the pc the
+chassis dispatches — the entry, then each continuation — and every piece is a manifest row whose
+6th column names the pc its callee returns to. The entry piece sets `ctx->lr` and returns the callee
+pc; the chassis dispatches the callee exactly as the original chunk did, and the callee's return
+lands on the next row. **Nothing is charged**: the accepted split's `[NativeCharge]` total is
+unchanged to the digit from the 55-function run (38 214 744 blocks), which is what "the callee's
+dispatches are the chassis's" means numerically. A piece's result is a pc, not r3, and it is checked
+against the pc the original's block actually ended at, plus the lr the callee returns through.
+
+The same change priced the rest of the call wall, and it is smaller than the 335 rows suggest
+(`python tools/port_split_bl.py --classify`): of the **400** game functions in the 99 % slice, 40 are
+leaves, 4 tail-only, **31 are splittable today (62 rows)**, **248 have a call whose target is in the
+SAME 16 KB chunk** — where the original ran the callee inside the same block, so neither the oracle
+(which cannot stop mid-block) nor a static charge is exact — and **77 call indirectly** (`bctrl`).
+The 248 are the next mechanism, not the next batch: either a deferred aggregate comparison (probe
+the whole original function once, compare at the last piece) or a finer chunk granularity, which is
+a `tools/DolRecomp` core change; the number to decide with is 248 against 31.
+
 
 ## 3. Verification strategy
 
@@ -233,7 +254,8 @@ frame-time payoff arrives in aggregate, when the budget stops binding.
 | executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
 | dispatches covered by C functions | same | to be established |
 | gate references identical | `tools/invariant.ps1` | PASS (with `TLS_NATIVE_CHARGE=1` too) |
-| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **33** (5c.46 AP-CL: a 3-agent pilot added 31 leaf functions in ~50 minutes, median 1.5 min/function; batch gate PASS with `[NativeMem] 415 450 568 bytes compared, 0 differing` and `[NativeCharge] 37 545 405 blocks over 3 929 677 calls`) |
+| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **62 rows** (5c.46 AP-CQ: 55 functions + three `bl` CALLERS as continuation splits, 7 piece rows, one of them a 3-piece chain whose middle piece calls again; `[NativeCharge] 38 214 744 blocks` — unchanged to the digit from the 55-row run, which is the charge being exact; `[NativePiece] 3 263 160 piece calls, 0 wrong pc, 0 wrong lr`). Before that: 33 (AP-CL's pilot), 52 (AP-CO), 55 (AP-CP's tail calls) |
+| **the call wall, priced** | `python tools/port_split_bl.py --classify` | of the 400 game functions in the 99 % slice: 40 leaf, 4 tail-only, **31 splittable today (62 rows)**, **248 whose call target is in the SAME 16 KB chunk** (the callee ran inside the same block - needs deferred aggregate verification or a finer chunk granularity), **77 indirect** (`bctrl`) |
 | native build reaches frame N | `port/` target | not started |
 | PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
 
