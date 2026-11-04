@@ -76,7 +76,7 @@ static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(bl
  * totals must equal `[NativeCharge]`'s line to the digit - and they did, at 221 pcs / 31 161 483
  * calls / 41 693 504 blocks, which is what closed the question. Off (one cached byte per probe) unless
  * the variable is set; ~250 slots covers the manifest. */
-#define TLS_LEDGER_PCS 512
+#define TLS_LEDGER_PCS 768
 typedef struct { u32 pc; u32 probe; u32 zero; u32 charged; s64 blocks; } TlsLedgerEntry;
 static TlsLedgerEntry s_ledger[TLS_LEDGER_PCS];
 static u32 s_ledger_n;
@@ -748,7 +748,7 @@ static u32 s_native_pc_checked;
  * 5c.46 AP-CX: 64 was already full at 173 rows, so a 52-row batch's rows could not be quoted from
  * the list at all (the evidence the definition of done asks for). The manifest is 225 rows now;
  * 256 covers it with headroom and costs one pointer-sized pair per row dispatched. */
-#define TLS_PIECE_PCS 512
+#define TLS_PIECE_PCS 768
 static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
 static u32 s_piece_pc_n;
 

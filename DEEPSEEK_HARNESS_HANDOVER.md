@@ -18534,3 +18534,32 @@ The 96 new rows are **pieces of `gx_drawScreenQuad`** (0x80071E04, 2832 B, `game
 **4. A metric caveat, and the counter that fixes it.** `--classify`'s `migrated` counts a function only when its **ENTRY pc** has a row, so this batch does not move it: `gx_drawScreenQuad` is 96 of 119 pieces native and still reads as unmigrated. `--classify` now prints a second line, **`partial 3`** (rows inside the function, entry pc not among them), so the truth is **117 migrated + 3 partial = 120 functions with at least one row**, and the 74 "expressible with no row" from AP-CY is now 70 by that measure. The residual 3 are functions whose first piece is one the emitter refuses.
 
 **5. What is left, priced.** **378 rows; 190 expressible; 70 without a row (117 + 3 partial).** `gx_drawScreenQuad` is 96 of 119 and its remaining 23 are precisely the expensive class (prologue/epilogue, staged-int pairs, the four branch chains) - the next step there is the staged-int helper AP-CU wrote (`tls_stage_s32`, and `lfd` of the pool constant) plus a MERGE/CROSS form, not more of the same. The triage's top is now `fn_800AAE2C` **49 of 49** (12.1 instructions/row - fully expressible, no refusals), `fn_800AB774` 47/50, `layout_drawPane` 46/51, `fn_80073A6C` 46/51, `fn_8022DD1C` 46/82, `atn_ComDrawTextureMask_execute` 43/52. Open items unchanged: the 62 `blocked`, the 77 `indirect`, the multi-exit manifest form; charge accounting closed (AP-CX §2).
+
+#### 5c.46 AP-DA — **198 ROWS FROM SIX FUNCTIONS IN ONE PASS, ALL EMITTED: THE BATCH COST FALLS FAR ENOUGH THAT "DID IT DISPATCH?" BECOMES THE BINDING CONSTRAINT.**
+
+**1. What landed.** **576 manifest rows, all accepted**, gate **PASS attempt 1** at the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**), **zero `[NativeCheck]`**, `--check-rows` clean at **576/576**, binary `sha256 A908F6F4…` (`logs_ap/exe_batch16.sha256`):
+
+```
+[NativeCharge] 41693504 block(s) over 34092742 native call(s)   <- the BLOCK total is AP-CV's, unchanged
+[NativeMem]    12559450 call(s) stored, ..., 572507604 byte(s) compared, 0 differing byte(s), ...
+[NativePiece]  21301074 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr
+[NativeLedger] 571 pc(s) probed, 34092742 probe(s), 41693504 block(s) in the ledger
+```
+
+The **198 new rows** come from six functions, every body **emitted** by `tools/port_emit_pieces.py` from the plan's own instruction stream (AP-CZ §3), none typed:
+
+| function | emitted | accepted | dropped (never dispatched) |
+|---|---|---|---|
+| `fn_800AAE2C` (game_layout.c) | 43 | **43** | 0 |
+| `fn_800AB774` (game_pane.c) | 29 | **29** | 0 |
+| `layout_drawPane` (game_layout.c) | 34 | **29** | 5 |
+| `fn_80073A6C` (game_sequence.c) | 42 | **21** | 21 |
+| `fn_800742C8` (game_sequence.c) | 28 | **28** | 0 |
+| `atn_ComDrawTextureMask_execute` (game_enemy.c) | 38 | **28** | 10 |
+| `atn_ComDrawFont_execute` (game_enemy.c) | 30 | **20** | 10 |
+
+**2. THE BINDING CONSTRAINT MOVED FROM "CAN IT BE WRITTEN" TO "DOES IT RUN".** The first pass of this batch emitted **244** rows and the gate **PASSed all of them** - and then the ledger showed that **46** of them were never dispatched at all (`[NativeLedger]` lists every row the probe saw; the per-pc `[NativePiece]` list is the same evidence for `pc` rows). They are not scattered: they are **contiguous tails** of three functions (`fn_80073A6C` pieces 25-46, `atn_ComDrawTextureMask_execute` 22-47, `atn_ComDrawFont_execute` 16-39) - the per-material GX groups that run only on a path this content never takes. A row that emitted cleanly and compiled is still **unproven**, so the 46 were removed and the batch re-gated at 576: the counters are **digit-identical** between the two runs (34 092 742 calls, 41 693 504 blocks, 572 507 604 bytes compared), which is itself the proof that a never-dispatched row contributes nothing. The bodies stay in `port/native/fn_*.c`; re-adding a row is one line when content that takes the path exists.
+
+**3. And a finding about the rows inherited from earlier sessions: five have never dispatched in this row set.** `0x8046F5CC`, `0x8004A600`, `0x800A1934` (leaves) and `0x800CE8FC` / `0x800CE98C` (`fn_800CE6E0`'s pieces 16 and 18, AP-CV) appear in **no** ledger line over 3 520 frames. They were accepted before the per-pc ledger existed, so "every new row dispatched at least once" was never checked for them. They should be re-authenticated or dropped next session - the list is in `build/undispatched_legacy.txt`, and the check is now one command (`build/check_dispatch.py`: manifest pcs vs `[NativeLedger]` pcs).
+
+**4. What is left, priced.** **576 rows; `--classify` says 117 migrated + 10 partial = 127 functions with at least one row of 190 expressible** (63 without a row). The emitter refuses 10-50 % of a branchy function's pieces, and every refusal is a named reason (prologue/epilogue `stwu`/`addi r1`/`blr`, staged-int `lis`/`xoris`/`lfd`, branch chains `cmpwi`/`b`, literal-address `lis`/`oris`, `fmr`, `psq_*`), so the next moves are, in order: (a) teach the emitter the **staged-int pair + pool constant** (AP-CU's `tls_stage_s32` is the semantics; ~6 pieces of `gx_drawScreenQuad` and 4 of `fn_80219F84`'s string half), (b) the **`lfd`/`fmr`/`psq_st`** families, (c) the multi-exit manifest form for `MERGE`/`CROSS` pieces (the 62 `blocked` and every function's dirty tail), (d) the 77 `indirect`. The metric caveat is unchanged: `migrated` counts an ENTRY row, so the `partial` line is the honest one for these six.
