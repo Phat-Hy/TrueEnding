@@ -68,6 +68,47 @@ static u32 s_native_charge_credit = 0;/* calls charged -1 because the dispatch s
 static u32 s_native_tail_credit = 0;  /* same-chunk tail calls, charged -1 (AP-CP) */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
+/* 5c.46 AP-CX: THE PER-PC CHARGE LEDGER (TLS_NATIVE_LEDGER=1). [NativeCharge] prints one aggregate,
+ * and AP-CU §6 spent a session unable to say which row a block belonged to. This keeps the answer
+ * per pc: how often the probe ran, how often it returned early (an aborted/absent oracle run, never
+ * charged), how often it charged, and with how many blocks. It is not a second accounting: the call
+ * and block counters it sums ARE s_native_charge_calls / s_native_charge_total, so `[NativeLedger]`'s
+ * totals must equal `[NativeCharge]`'s line to the digit - and they did, at 221 pcs / 31 161 483
+ * calls / 41 693 504 blocks, which is what closed the question. Off (one cached byte per probe) unless
+ * the variable is set; ~250 slots covers the manifest. */
+#define TLS_LEDGER_PCS 256
+typedef struct { u32 pc; u32 probe; u32 zero; u32 charged; s64 blocks; } TlsLedgerEntry;
+static TlsLedgerEntry s_ledger[TLS_LEDGER_PCS];
+static u32 s_ledger_n;
+static int s_ledger_on = -1;
+static void tls_ledger_add(u32 pc, int zero, int charged, s64 blocks) {
+    if (s_ledger_on < 0) s_ledger_on = getenv("TLS_NATIVE_LEDGER") ? 1 : 0;
+    if (!s_ledger_on) return;
+    u32 i;
+    for (i = 0; i < s_ledger_n; i++) if (s_ledger[i].pc == pc) break;
+    if (i == s_ledger_n) {
+        if (s_ledger_n >= TLS_LEDGER_PCS) return;
+        s_ledger_n++;
+        s_ledger[i].pc = pc;
+    }
+    s_ledger[i].probe++;
+    if (zero) s_ledger[i].zero++;
+    if (charged) { s_ledger[i].charged++; s_ledger[i].blocks += blocks; }
+}
+void tls_native_ledger_summary(void) {
+    if (s_ledger_on <= 0) return;
+    u32 probed = 0;
+    s64 blocks = 0;
+    for (u32 i = 0; i < s_ledger_n; i++) { probed += s_ledger[i].probe; blocks += s_ledger[i].blocks; }
+    printf("[NativeLedger] %u pc(s) probed, %u probe(s), %lld block(s) in the ledger\n",
+           s_ledger_n, probed, (long long)blocks);
+    for (u32 i = 0; i < s_ledger_n; i++)
+        printf("[NativeLedger]   0x%08X probe=%u early=%u charged=%u blocks=%lld\n",
+               s_ledger[i].pc, s_ledger[i].probe, s_ledger[i].zero, s_ledger[i].charged,
+               (long long)s_ledger[i].blocks);
+    fflush(stdout);
+}
+
 void tls_native_charge(int blocks) {
     s_native_charge_calls++;
     if (blocks == 0) return;
@@ -362,7 +403,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
             ppc_set_mem_write_journal(tls_journal_write, NULL);
     }
     s_probe.active = 0;
-    if (!s_native_mode && s_native_trace_left <= 0) return 0;
+    if (!s_native_mode && s_native_trace_left <= 0) { tls_ledger_add(pc, 1, 0, 0); return 0; }
 
     s_probe.pc = pc;
     s_probe.g3 = ctx->gpr[3];
@@ -410,6 +451,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
 
     if (!tls_oracle_call_original(&s, pc)) {
         s_j_armed = 0;
+        tls_ledger_add(pc, 1, 0, 0);
         if (s_native_aborts < 4) {
             s_native_aborts++;
             printf("[NativeCheck] %08X ORACLE-MISSING (no original function at this address) - "
@@ -479,6 +521,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
     s_probe.pc_end = s.pc;
 
     if (s.exception || guard >= 200000u) {
+        tls_ledger_add(pc, 1, 0, 0);
         if (s_native_aborts < 4) {
             s_native_aborts++;
             printf("[NativeCheck] %08X ORACLE-ABORT exception=%08X pc=%08X guard=%u - not "
@@ -510,8 +553,10 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
          * is the opposite case: the chunk returned to the chassis in both paths, no adjustment. */
         {
             const int same_chunk_tail = (stop_pc != 0u) && (tls_chunk_base(stop_pc) == entry_chunk);
+            const int charged_blocks = (int)guard - (same_chunk_tail ? 1 : 0);
             if (same_chunk_tail) s_native_tail_credit++;
-            tls_native_charge((int)guard - (same_chunk_tail ? 1 : 0));
+            tls_native_charge(charged_blocks);
+            tls_ledger_add(pc, 0, 1, (s64)charged_blocks);
         }
         ctx->downcount -= (dc_start - s.downcount);
         if (s_probe.chained) g_native_charged_chained_calls++;
@@ -523,6 +568,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
     s_j_phase = 1;
     s_j_armed = 1;
     s_probe.active = 1;
+    if (!(s_native_mode & 2)) tls_ledger_add(pc, 0, 0, 0);
     return 1;
 }
 
@@ -698,8 +744,11 @@ static u32 s_native_pc_checked;
  * not take. 16 slots is enough for a batch's worth of pieces and costs nothing until a row runs. */
 /* 5c.46 AP-CT: the cap was 16, which was enough for two splits and useless at 95 rows - the list
  * silently hid every piece row past the sixteenth. 64 covers a batch; the TOTAL on the first line
- * is always right regardless, so the list is evidence, not accounting. */
-#define TLS_PIECE_PCS 64
+ * is always right regardless, so the list is evidence, not accounting.
+ * 5c.46 AP-CX: 64 was already full at 173 rows, so a 52-row batch's rows could not be quoted from
+ * the list at all (the evidence the definition of done asks for). The manifest is 225 rows now;
+ * 256 covers it with headroom and costs one pointer-sized pair per row dispatched. */
+#define TLS_PIECE_PCS 256
 static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
 static u32 s_piece_pc_n;
 
@@ -2995,6 +3044,7 @@ int main(int argc, char** argv) {
                g_native_charged_chained_calls, s_native_charge_credit, s_native_tail_credit);
         fflush(stdout);
     }
+    tls_native_ledger_summary();
     /* 5c.46 AP-CK: the store half of the acceptance evidence. */
     tls_native_mem_summary();
     /* 5c.46 AP-CQ: the continuation split's half - the pc each piece row continues at, and the lr

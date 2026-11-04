@@ -113,6 +113,19 @@
 # dispatched it, while the native case does. Measured: without the correction, atn_Anim_evalNode
 # (0x800A05FC -> 0x800A0610, same chunk) left frames 2800/3500 different and printed eight
 # MISMATCH-MEM lines from the oracle running into the callee.
+#
+# A ROW'S CHARGE IS ONLY ITS OWN WHEN ITS IN-BLOCK CALLEES HAVE NO ROW (5c.46 AP-CX). The charge is
+# the oracle's run of the ORIGINAL, so a body's in-block call does not decide it - the original's
+# block always ran that callee. But if the callee is ITSELF a manifest row (a leaf migrated earlier),
+# installing the caller's row TAKES the callee's charge away: the callee stops being dispatched as
+# its own case (it runs inside the caller's body, and its chunk's suspensions are charged inside the
+# caller's guard instead). Measured on cmpr_encodeTexture (0x80069288) against its in-block callee
+# cmpr_encodeBlock (0x80069060, a leaf row): with the caller's row 0x80069288 charges 64 859 calls /
+# 2 010 629 blocks and 0x80069060 57 / 855; without it, 0x80069060 charges 64 897 / 973 425 and
+# 0x80069288 nothing. The A/B difference is 1 038 059 blocks and 19 calls - a SUBSTITUTION, not an
+# addition, which is what AP-CU §6 could not reconcile. Quote charges per row only with the row set
+# fixed; TLS_NATIVE_LEDGER=1 prints the per-pc ledger ([NativeLedger] probe/early/charged/blocks) and
+# its totals sum to [NativeCharge] exactly, which is how the question was settled (AP-CX §2).
 # THE CONTINUATION SPLIT: A `bl` CALLER IS SEVERAL ROWS (5c.46 AP-CQ, 2026-11-04). A call WITH a
 # continuation cannot be one body: the callee is a guest function, so it has to be run by the
 # CHASSIS, and the only way to hand it back is to return its pc. So the caller is CUT at every `bl`
@@ -405,3 +418,62 @@
 0x8009BB3C	tls_native_fn_8009BB3C	pc	none	0x806183A0	0x8009BB54	# piece 9: stfs f31 to frame 20/36/52; r4 = r27, r3 = r1+8
 0x8009BB54	tls_native_fn_8009BB54	pc	none	0x80618420	0x8009BB64	# piece 10: r4 = r26, r3 = r1+8, r5 = 0
 0x8009BB8C	tls_native_fn_8009BB8C	pc	none	# piece 12: lwz lr from the frame, drop 160, return
+# ---- fn_800AE568 (0x800AE568, 1900 B, game_textbox.c): 52 of its 65 pieces, the densest
+# source in the queue (~4 instructions per row: pieces 31-52 are four repeated five-instruction
+# GX-pipeline groups). The 13 left to the chunk are listed in port/native/fn_800AE568.c: the entry
+# prologue (0), the init branch (2-5), the staging pair (7), the min/max search (19/20), the float
+# fill (24/25) and the epilogue (63/64). Only piece 30 stores, and it stores to frame+8 - a
+# continuation piece is dispatched with r1 AT the frame, so that word is compared (AP-CU §3).
+0x800AE568	tls_native_fn_800AE568	pc	none	0x80695EA4	0x800AE5CC	# piece 0: stwu -368, mflr/stw, ten stfd spills, bl _savegpr_25
+0x800AE690	tls_native_fn_800AE690	pc	none	0x806167B0	0x800AE694	# piece 6: bl 0x806167B0
+0x800AE6D0	tls_native_fn_800AE6D0	pc	none	0x80615D20	0x800AE6D8	# piece 8: r3 = 1
+0x800AE6D8	tls_native_fn_800AE6D8	pc	none	0x80617200	0x800AE6E0	# piece 9: r3 = 3
+0x800AE6E0	tls_native_fn_800AE6E0	pc	none	0x80617130	0x800AE6F0	# piece 10: r3..r5 = 0,1,1
+0x800AE6F0	tls_native_fn_800AE6F0	pc	none	0x80617030	0x800AE700	# piece 11: r3..r5 = 0,0,0
+0x800AE700	tls_native_fn_800AE700	pc	none	0x80617270	0x800AE718	# piece 12: r3..r7 = 1,0,1,0,1
+0x800AE718	tls_native_fn_800AE718	pc	none	0x80617130	0x800AE728	# piece 13: r3..r5 = 1,1,1
+0x800AE728	tls_native_fn_800AE728	pc	none	0x80617030	0x800AE738	# piece 14: r3..r5 = 1,0,0
+0x800AE738	tls_native_fn_800AE738	pc	none	0x80617270	0x800AE750	# piece 15: r3..r7 = 2,1,1,0,2
+0x800AE750	tls_native_fn_800AE750	pc	none	0x80617130	0x800AE760	# piece 16: r3..r5 = 2,1,1
+0x800AE760	tls_native_fn_800AE760	pc	none	0x80617030	0x800AE770	# piece 17: r3..r5 = 2,0,0
+0x800AE770	tls_native_fn_800AE770	pc	none	0x80617270	0x800AE788	# piece 18: r3..r7 = 3,2,1,0,3
+0x800AE92C	tls_native_fn_800AE92C	pc	none	0x80613BB0	0x800AE934	# piece 21: r3 = 2
+0x800AE934	tls_native_fn_800AE934	pc	none	0x80613960	0x800AE950	# piece 22: r3..r8 = 0,1,4,30,0,125
+0x800AE950	tls_native_fn_800AE950	pc	none	0x80613960	0x800AE96C	# piece 23: r3..r8 = 1,1,4,33,0,125
+0x800AE9EC	tls_native_fn_800AE9EC	pc	none	0x80618420	0x800AE9FC	# piece 26: r3 = r1+56, r4 = 33
+0x800AE9FC	tls_native_fn_800AE9FC	pc	none	0x800763FC	0x800AEA0C	# piece 27: r3 = *(-26592+r13), r4 = r27
+0x800AEA0C	tls_native_fn_800AEA0C	pc	none	0x800763FC	0x800AEA20	# piece 28: r4 = 0x807C7470, r5 = 1
+0x800AEA20	tls_native_fn_800AEA20	pc	none	0x80617730	0x800AEA38	# piece 29: r3..r7 = 0,0,1,2,3
+0x800AEA38	tls_native_fn_800AEA38	pc	none	0x806175F0	0x800AEA4C	# piece 30: stw r0,8(r1) - the one frame store
+0x800AEA4C	tls_native_fn_800AEA4C	pc	none	0x80617650	0x800AEA58	# piece 31: r3 = 0, r4 = 12
+0x800AEA58	tls_native_fn_800AEA58	pc	none	0x806176F0	0x800AEA68	# piece 32: r3..r5 = 0,0,0
+0x800AEA68	tls_native_fn_800AEA68	pc	none	0x806173E0	0x800AEA80	# piece 33: r3..r7 = 0,15,8,14,15
+0x800AEA80	tls_native_fn_800AEA80	pc	none	0x80617460	0x800AEA9C	# piece 34: r3..r8 = 0
+0x800AEA9C	tls_native_fn_800AEA9C	pc	none	0x80617880	0x800AEAB0	# piece 35: r3..r6 = 0,0,0,255
+0x800AEAB0	tls_native_fn_800AEAB0	pc	none	0x80617220	0x800AEAB8	# piece 36: r3 = 0
+0x800AEAB8	tls_native_fn_800AEAB8	pc	none	0x80617650	0x800AEAC4	# piece 37: r3 = 1, r4 = 12
+0x800AEAC4	tls_native_fn_800AEAC4	pc	none	0x806176F0	0x800AEAD4	# piece 38: r3..r5 = 1,0,0
+0x800AEAD4	tls_native_fn_800AEAD4	pc	none	0x806173E0	0x800AEAEC	# piece 39: r3..r7 = 1,15,8,14,0
+0x800AEAEC	tls_native_fn_800AEAEC	pc	none	0x80617460	0x800AEB08	# piece 40: r3..r8 = 1,0,0,0,0,0
+0x800AEB08	tls_native_fn_800AEB08	pc	none	0x80617880	0x800AEB1C	# piece 41: r3..r6 = 1,0,0,255
+0x800AEB1C	tls_native_fn_800AEB1C	pc	none	0x80617650	0x800AEB28	# piece 42: r3 = 2, r4 = 12
+0x800AEB28	tls_native_fn_800AEB28	pc	none	0x806176F0	0x800AEB38	# piece 43: r3..r5 = 2,0,0
+0x800AEB38	tls_native_fn_800AEB38	pc	none	0x806173E0	0x800AEB50	# piece 44: r3..r7 = 2,15,8,14,0
+0x800AEB50	tls_native_fn_800AEB50	pc	none	0x80617460	0x800AEB6C	# piece 45: r3..r8 = 2,0,0,0,0,0
+0x800AEB6C	tls_native_fn_800AEB6C	pc	none	0x80617880	0x800AEB80	# piece 46: r3..r6 = 2,0,0,255
+0x800AEB80	tls_native_fn_800AEB80	pc	none	0x80617650	0x800AEB8C	# piece 47: r3 = 3, r4 = 12
+0x800AEB8C	tls_native_fn_800AEB8C	pc	none	0x806176F0	0x800AEB9C	# piece 48: r3..r5 = 3,0,0
+0x800AEB9C	tls_native_fn_800AEB9C	pc	none	0x806173E0	0x800AEBB4	# piece 49: r3..r7 = 3,15,8,14,0
+0x800AEBB4	tls_native_fn_800AEBB4	pc	none	0x80617460	0x800AEBD0	# piece 50: r3..r8 = 3,0,0,0,0,0
+0x800AEBD0	tls_native_fn_800AEBD0	pc	none	0x80617880	0x800AEBE4	# piece 51: r3..r6 = 3,0,0,255
+0x800AEBE4	tls_native_fn_800AEBE4	pc	none	0x80617D50	0x800AEBF8	# piece 52: r3..r6 = 0,4,1,3
+0x800AEBF8	tls_native_fn_800AEBF8	pc	none	0x80075F58	0x800AEC10	# piece 53: r3 = *(-26592+r13), r6 = r29, r7 = r30
+0x800AEC10	tls_native_fn_800AEC10	pc	none	0x800BFB70	0x800AEC18	# piece 54: r3 = *(-26380+r13)
+0x800AEC18	tls_native_fn_800AEC18	pc	none	0x80614CC0	0x800AEC2C	# piece 55: r5 = r29 & 0xFFFF, r6 = r30 & 0xFFFF
+0x800AEC2C	tls_native_fn_800AEC2C	pc	none	0x80614D30	0x800AEC40	# piece 56: r3 = r29 & 0xFFFF, r4 = r30 & 0xFFFF, r5 = r31
+0x800AEC40	tls_native_fn_800AEC40	pc	none	0x80615560	0x800AEC4C	# piece 57: r3 = r28, r4 = 0
+0x800AEC4C	tls_native_fn_800AEC4C	pc	none	0x80614190	0x800AEC50	# piece 58: bl 0x80614190
+0x800AEC50	tls_native_fn_800AEC50	pc	none	0x806167B0	0x800AEC54	# piece 59: bl 0x806167B0 (GX end)
+0x800AEC54	tls_native_fn_800AEC54	pc	none	0x80617220	0x800AEC5C	# piece 60: r3 = 1
+0x800AEC5C	tls_native_fn_800AEC5C	pc	none	0x80617220	0x800AEC64	# piece 61: r3 = 2
+0x800AEC64	tls_native_fn_800AEC64	pc	none	0x80617220	0x800AEC6C	# piece 62: r3 = 3
