@@ -477,3 +477,63 @@
 0x800AEC54	tls_native_fn_800AEC54	pc	none	0x80617220	0x800AEC5C	# piece 60: r3 = 1
 0x800AEC5C	tls_native_fn_800AEC5C	pc	none	0x80617220	0x800AEC64	# piece 61: r3 = 2
 0x800AEC64	tls_native_fn_800AEC64	pc	none	0x80617220	0x800AEC6C	# piece 62: r3 = 3
+# ---- fn_80219F84 (0x80219F84, 1352 B, game_sys_task_queue.c): 56 of 121 pieces - the FIELD PARSER
+# (0-55), none of the string/vector half. One repeated shape at ~1.8 instructions per row: a token
+# fetch returns in r3 (or f1) and the next row stores it at r27+N and fetches again. Stores land in
+# MEM1/MEM2 and are compared byte for byte, so the store-then-arg order is load-bearing.
+0x80219F84	tls_native_fn_80219F84	pc	none	0x8005B3CC	0x80219FA4	# stwu r1,-736(r1)
+0x80219FA4	tls_native_fn_80219FA4	pc	none	0x80684600	0x80219FA8	# bl 0x80684600
+0x80219FA8	tls_native_fn_80219FA8	pc	none	0x8005B3CC	0x80219FB4	# stw r3,4(r27)
+0x80219FB4	tls_native_fn_80219FB4	pc	none	0x8005B3CC	0x80219FBC	# or r3,r28,r28
+0x80219FBC	tls_native_fn_80219FBC	pc	none	0x8005B3CC	0x80219FC4	# or r3,r28,r28
+0x80219FC4	tls_native_fn_80219FC4	pc	none	0x8005B3CC	0x80219FCC	# or r3,r28,r28
+0x80219FCC	tls_native_fn_80219FCC	pc	none	0x80684600	0x80219FD0	# bl 0x80684600
+0x80219FD0	tls_native_fn_80219FD0	pc	none	0x8005B3CC	0x80219FDC	# stb r3,1(r27)
+0x80219FDC	tls_native_fn_80219FDC	pc	none	0x80684600	0x80219FE0	# bl 0x80684600
+0x80219FE0	tls_native_fn_80219FE0	pc	none	0x8005B3CC	0x80219FEC	# stw r3,16(r27)
+0x80219FEC	tls_native_fn_80219FEC	pc	none	0x80684600	0x80219FF0	# bl 0x80684600
+0x80219FF0	tls_native_fn_80219FF0	pc	none	0x8005B3CC	0x80219FFC	# stb r3,3(r27)
+0x80219FFC	tls_native_fn_80219FFC	pc	none	0x80684600	0x8021A000	# bl 0x80684600
+0x8021A000	tls_native_fn_8021A000	pc	none	0x8005B3CC	0x8021A00C	# stb r3,2(r27)
+0x8021A00C	tls_native_fn_8021A00C	pc	none	0x80684600	0x8021A010	# bl 0x80684600
+0x8021A010	tls_native_fn_8021A010	pc	none	0x8005B3CC	0x8021A01C	# stw r3,20(r27)
+0x8021A01C	tls_native_fn_8021A01C	pc	none	0x80684600	0x8021A020	# bl 0x80684600
+0x8021A020	tls_native_fn_8021A020	pc	none	0x8005B3CC	0x8021A02C	# stw r3,24(r27)
+0x8021A02C	tls_native_fn_8021A02C	pc	none	0x80684600	0x8021A030	# bl 0x80684600
+0x8021A030	tls_native_fn_8021A030	pc	none	0x8005B3CC	0x8021A03C	# stw r3,28(r27)
+0x8021A03C	tls_native_fn_8021A03C	pc	none	0x80684600	0x8021A040	# bl 0x80684600
+0x8021A040	tls_native_fn_8021A040	pc	none	0x8005B3CC	0x8021A04C	# stw r3,32(r27)
+0x8021A04C	tls_native_fn_8021A04C	pc	none	0x800DC288	0x8021A050	# bl 0x800DC288
+0x8021A050	tls_native_fn_8021A050	pc	none	0x8005B3CC	0x8021A05C	# stfs f1,40(r27)
+0x8021A05C	tls_native_fn_8021A05C	pc	none	0x800DC288	0x8021A060	# bl 0x800DC288
+0x8021A060	tls_native_fn_8021A060	pc	none	0x8005B3CC	0x8021A06C	# stfs f1,44(r27)
+0x8021A06C	tls_native_fn_8021A06C	pc	none	0x800DC288	0x8021A070	# bl 0x800DC288
+0x8021A070	tls_native_fn_8021A070	pc	none	0x8005B3CC	0x8021A07C	# stfs f1,48(r27)
+0x8021A07C	tls_native_fn_8021A07C	pc	none	0x800DC288	0x8021A080	# bl 0x800DC288
+0x8021A080	tls_native_fn_8021A080	pc	none	0x8005B3CC	0x8021A08C	# stfs f1,52(r27)
+0x8021A08C	tls_native_fn_8021A08C	pc	none	0x800DC288	0x8021A090	# bl 0x800DC288
+0x8021A090	tls_native_fn_8021A090	pc	none	0x8005B3CC	0x8021A09C	# stfs f1,56(r27)
+0x8021A09C	tls_native_fn_8021A09C	pc	none	0x80684600	0x8021A0A0	# bl 0x80684600
+0x8021A0A0	tls_native_fn_8021A0A0	pc	none	0x8005B3CC	0x8021A0AC	# stw r3,60(r27)
+0x8021A0AC	tls_native_fn_8021A0AC	pc	none	0x800DC288	0x8021A0B0	# bl 0x800DC288
+0x8021A0B0	tls_native_fn_8021A0B0	pc	none	0x8005B3CC	0x8021A0BC	# stfs f1,64(r27)
+0x8021A0BC	tls_native_fn_8021A0BC	pc	none	0x800DC288	0x8021A0C0	# bl 0x800DC288
+0x8021A0C0	tls_native_fn_8021A0C0	pc	none	0x8005B3CC	0x8021A0CC	# stfs f1,68(r27)
+0x8021A0CC	tls_native_fn_8021A0CC	pc	none	0x80684600	0x8021A0D0	# bl 0x80684600
+0x8021A0D0	tls_native_fn_8021A0D0	pc	none	0x8005B3CC	0x8021A0DC	# stw r3,72(r27)
+0x8021A0DC	tls_native_fn_8021A0DC	pc	none	0x800DC288	0x8021A0E0	# bl 0x800DC288
+0x8021A0E0	tls_native_fn_8021A0E0	pc	none	0x8005B3CC	0x8021A0EC	# stfs f1,76(r27)
+0x8021A0EC	tls_native_fn_8021A0EC	pc	none	0x800DC288	0x8021A0F0	# bl 0x800DC288
+0x8021A0F0	tls_native_fn_8021A0F0	pc	none	0x801125F8	0x8021A0F4	# bl 0x801125F8
+0x8021A0F4	tls_native_fn_8021A0F4	pc	none	0x8005B3CC	0x8021A100	# stfs f1,80(r27)
+0x8021A100	tls_native_fn_8021A100	pc	none	0x800DC288	0x8021A104	# bl 0x800DC288
+0x8021A104	tls_native_fn_8021A104	pc	none	0x8005B3CC	0x8021A110	# stfs f1,84(r27)
+0x8021A110	tls_native_fn_8021A110	pc	none	0x800DC288	0x8021A114	# bl 0x800DC288
+0x8021A114	tls_native_fn_8021A114	pc	none	0x8005B3CC	0x8021A120	# stfs f1,88(r27)
+0x8021A120	tls_native_fn_8021A120	pc	none	0x80684600	0x8021A124	# bl 0x80684600
+0x8021A124	tls_native_fn_8021A124	pc	none	0x8005B3CC	0x8021A130	# stw r3,92(r27)
+0x8021A130	tls_native_fn_8021A130	pc	none	0x80684600	0x8021A134	# bl 0x80684600
+0x8021A134	tls_native_fn_8021A134	pc	none	0x8005B3CC	0x8021A140	# stw r3,100(r27)
+0x8021A140	tls_native_fn_8021A140	pc	none	0x80684600	0x8021A144	# bl 0x80684600
+0x8021A144	tls_native_fn_8021A144	pc	none	0x8005B3CC	0x8021A150	# stw r3,104(r27)
+0x8021A150	tls_native_fn_8021A150	pc	none	0x80684600	0x8021A154	# bl 0x80684600

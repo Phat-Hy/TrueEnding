@@ -1,8 +1,8 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-CX**, **AP-CW** and **AP-CV** before anything else. AP-CX is the newest batch (226 rows,
-> accepted) and it **closes the charge-counter question**: the 1 038 059 blocks AP-CU §6 could not reconcile
+> §5c.46 **AP-CY**, **AP-CX** and **AP-CW** before anything else. AP-CY is the newest batch (282 rows,
+> accepted): 56 pieces of `fn_80219F84` at ~1.8 instructions per row, and the entry/continuation gap measured at 38 %. AP-CX, the batch before it, **closes the charge-counter question**: the 1 038 059 blocks AP-CU §6 could not reconcile
 > are a **substitution** between `cmpr_encodeTexture`'s row and its in-block callee's own leaf row, reproduced
 > to the digit by a per-pc ledger (`TLS_NATIVE_LEDGER=1`) — so per-row charge quotes are valid again, as long
 > as the row set is fixed. AP-CX also carries the densest batch technique yet (`fn_800AE568`: 53 rows at ~4.7
@@ -37,16 +37,16 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources, `sha256 A765FC59…` (`logs_ap/exe_batch13.sha256`); **226 manifest rows**, `--check-rows` clean at **226/226** |
-| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 567 704 940 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `31 161 483` calls, `[NativePiece] 18 369 815` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch13c.log.a1`) |
-| natives | 226 rows, all accepted — 173 inherited + **53 this session**: `fn_800AE568` **53 of its 65 pieces** (AP-CX), the densest source in the queue at ~4.7 instructions/row. 52 of the 53 rows ran **1 734** times each; piece 6 ran **once** (a MERGE piece's branch skips it — AP-CX §4) |
+| runner | built from the committed sources, `sha256 2C18A731…` (`logs_ap/exe_batch14.sha256`); **282 manifest rows**, `--check-rows` clean at **282/282** |
+| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 568 051 468 byte(s) compared, 0 differing byte(s)`, `[NativeCharge] 41 693 504` blocks over `31 267 384` calls, `[NativePiece] 18 475 716` checked / 0 wrong pc / 0 wrong lr, `[NativeInline] 290 328` in-block calls absorbing `4 609 725` dispatches (`logs_ap/gate_batch14.log.a1`) |
+| natives | 282 rows, all accepted - 173 inherited + **109 this session** in two batches: `fn_800AE568` **53 of its 65 pieces** (AP-CX, ~4.7 instructions/row; 52 rows at 1 734 calls, piece 6 **once**) and `fn_80219F84` **56 of its 121 pieces** (AP-CY, ~1.8 instructions/row, the field parser; 55 rows at 1 904 calls, the entry at **1 181**) |
 | manifest | `port/native/manifest.tsv`: the store rule, the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk bl is not a piece), **THE CHARGE-SUBSTITUTION RULE** (AP-CX §2: a row's charge is only its own when its in-block callees have no row), and the HELD note for fn_8071C420 (migrates, gate passes, cannot be CHECKED — AP-CS §5) |
 | tooling | `tools/port_split_bl.py`: `--plan <name> [--asm] [--rows]` (piece table off the EMITTED code + the in-block calls + BRANCH … MERGE/CROSS/OUT hazards), `--list N`, `--classify`, `--check-rows`. **`build/triage_hazards.py`** (scratch, `build/` is ignored — re-create it from AP-CU §7) prints `pieces / clean / dirty / instructions / per-row` for the whole expressible queue; **`build/piece_sizes.py`** (AP-CX) prints every piece's instruction count so a big function's cheap half can be taken. **`TLS_NATIVE_LEDGER=1`** prints the per-pc charge ledger (probe / early / charged / blocks) and its totals must equal `[NativeCharge]` |
 | held back | `port/decompiled/HOLD.txt` — 6 pcs (0x80234C84, 0x8009A018, 0x801F0544, 0x800B4390, 0x800B543C, 0x800A05FC); plus `port/native/HELD_fn_8071C420.c.txt` (the continuation-piece refusal, AP-CS §5) |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. Not touched |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | control band | session start frame 300 CPU 10.05 ms / Gfx 16.45 ms (logs_ap/perf/base_next8.log); 10.17-18.86 ms Gfx across the thread. Always quote the run's own Gfx time |
-| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf (54 with rows), 169 split = 8 tail-only + 161 real splits, 8 inline, 13 mixed, 62 blocked, 77 indirect. **116 migrated of 190 expressible**; 74 of the expressible still without a row |
+| call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf (54 with rows), 169 split = 8 tail-only + 161 real splits, 8 inline, 13 mixed, 62 blocked, 77 indirect. **117 migrated of 190 expressible**; 73 of the expressible still without a row |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (logs_ap/coverage.tsv) |
 | Track A | hands over files (no pushes, no writes into the live worktree) from its own line: G:\Program\TrueEnding-TrackA\build\port_batch{,2}\; treat the hash as provenance only — the bodies absorb because they compile here and the gate accepts them |
 
@@ -63,10 +63,9 @@ gate for evidence.
 
 ## Next work, in order
 
-1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (74 without a row). The unit of work is the **piece**, and
+1. **BATCH THE REMAINING EXPRESSIBLE FUNCTIONS** (73 without a row). The unit of work is the **piece**, and
    the sort key is clean pieces ÷ instructions — `build/triage_hazards.py` prints it, `build/piece_sizes.py`
    breaks a candidate into pieces so the cheap half can be taken. The triage's top of the queue:
-   `fn_80219F84` **114 clean of 121** (2.7 instructions/row, 338 instructions — the cheapest rows left),
    `gx_drawScreenQuad` **112 of 119** (5.8, rank 26, the hottest function still unmigrated: AP-CW measured
    ~1 M dispatches per row per 3 520 frames on the render path), `fn_800AAE2C` **49 of 49** (12.1, fully
    expressible — one 292-instruction piece and 48 small ones), `fn_800AB774` 47/50, `layout_drawPane` 46/51,
@@ -171,7 +170,7 @@ many-piece function), gate-accepted with `--check-rows` clean, one gate **PASS**
 byte(s)`, the references unchanged (handover 1 680, popup `A81F3E35…`, content `54CB46BD…`, save
 1 348 992 / 29 344 B), a binary hash in `logs_ap/exe_batch<N>.sha256`, and **every new row dispatched at
 least once** (quote the `[NativePiece]` per-pc lines — and if a row ran once, say why). Plus one of: the
-first `blocked` function broken open (item 2), the indirect class measured (item 3), or the paired-single
-layer exported (item 4). Leaves, tail calls, cross-chunk `bl` callers, in-block calls, the store-carrying
+first `blocked` function broken open (item 2), the indirect class measured (item 3), or the
+paired-single layer exported (item 4). Leaves, tail calls, cross-chunk `bl` callers, in-block calls, the store-carrying
 in-block call and the charge accounting are all **done**; the expressible queue and the multi-exit manifest
 form AP-CT §4 names are what stand between the vehicle and the queue.
