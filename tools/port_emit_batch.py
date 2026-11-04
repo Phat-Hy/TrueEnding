@@ -1,0 +1,83 @@
+"""Batch 17 (AP-DB): emit the piece rows for the untouched functions with the most emitted pieces,
+using the extended translator table. Same shape as AP-DA's emit_many.py - the plan is cached, the
+emitter writes the bodies and the row templates, and this script assembles the file head + the
+manifest excerpt. Run from the workspace root: python tools/port_emit_batch.py [--write] [--only pc,...]
+"""
+import subprocess, re, sys, io, contextlib, importlib.util, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import port_split_bl as P
+
+# (pc, symbol, source file) - picked by tools/triage_untouched.py (rows in the untouched queue) and
+# by build/emit_survey.py (how many pieces the EXTENDED emitter can render today).
+FNS = [('8022DD1C', 'fn_8022DD1C', 'game_res_model.c'),
+       ('80073194', 'fn_80073194', 'game_sequence.c'),
+       ('8009CC28', 'fn_8009CC28', 'game_reticle.c'),
+       ('80200ED0', 'fn_80200ED0', 'game_system_profile.c')]
+
+only = None
+for i, a in enumerate(sys.argv):
+    if a == '--only':
+        only = set(x.lower() for x in sys.argv[i + 1].split(','))
+FNS = [f for f in FNS if only is None or f[0].lower() in only]
+
+chunks, funcs = P.Chunks(), P.parse_symbols()
+
+# 1. Cache each function's --plan --asm (the emitter's only input).
+for pc, name, _ in FNS:
+    plan = ROOT / 'build' / ('plan_%s.txt' % pc)
+    f = P.find_function(funcs, '0x' + pc)
+    pieces, calls = P.plan(funcs, chunks, f)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        P.describe(funcs, f, pieces, calls, chunks, True, False)
+    plan.write_text(buf.getvalue(), encoding='utf-8', newline='\n')
+    print('plan %s: %d pieces, %d instructions' % (pc, len(pieces), len(buf.getvalue().splitlines())))
+
+# 2. Emit bodies + rows.
+man, total = [], 0
+for pc, name, src_file in FNS:
+    plan = ROOT / 'build' / ('plan_%s.txt' % pc)
+    out = ROOT / 'build' / ('emit_%s.c' % pc)
+    r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'port_emit_pieces.py'), str(plan),
+                        str(out), name, '--write'], capture_output=True, text=True,
+                       encoding='utf-8', errors='replace')
+    doc = r.stdout or r.stderr
+    m = re.search(r'emitted (\d+) piece\(s\), refused (\d+)', doc)
+    if not m:
+        print('%-32s EMITTER FAILED: %s' % (name, doc.splitlines()[-1] if doc else '?'))
+        continue
+    n_em, n_rf = int(m.group(1)), int(m.group(2))
+    if n_em == 0 or '--write' not in sys.argv:
+        print('%-32s emitted %d, refused %d -> %s' % (name, n_em, n_rf,
+                                                       'skipped' if n_em == 0 else 'dry run'))
+        continue
+    head = (
+        '/* Port of %s (0x%s, %s) - %d of its pieces, EMITTED by tools/port_emit_pieces.py from\n'
+        ' * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the\n'
+        ' * translator\'s fixed table, which for the arithmetic/paired-single families calls THE SAME CORE\n'
+        ' * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /\n'
+        ' * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.\n'
+        ' * %d pieces are REFUSED rather than approximated - every one of them is a branch chain\n'
+        ' * (cmpwi/bc/b/mtctr), i.e. the multi-exit shape AP-CT 4 says the manifest cannot express yet.\n'
+        ' *\n'
+        ' * A piece is dispatched with r1 already at the frame (a continuation) or is the entry (its\n'
+        ' * stwu/mflr/stmw frame lies below entry_sp and is reproduced anyway, AP-CX 4 / AP-CY 4), and the\n'
+        ' * rows are verified on the pc they continue at, the lr the callee returns through, and the stores\n'
+        ' * byte for byte (AP-CQ/AP-CS). Piece bodies read their registers directly, so `args` is `none`.\n'
+        ' */\n') % (name, pc, src_file, n_em, n_rf)
+    body = (out.with_suffix('.c')).read_text(encoding='utf-8')
+    (ROOT / 'port' / 'native' / ('fn_%s.c' % pc)).write_text(head + body, encoding='utf-8',
+                                                             newline='\n')
+    rows = (ROOT / 'build' / ('emit_%s.c.rows' % pc)).read_text(encoding='utf-8').splitlines()
+    man.append('# ---- %s (0x%s, %s): %d of its pieces, EMITTED from the plan (%d refused).'
+               % (name, pc, src_file, n_em, n_rf))
+    man.extend(rows)
+    total += n_em
+    print('%-32s emitted %d, refused %d -> %d rows' % (name, n_em, n_rf, n_em))
+
+if '--write' in sys.argv and man:
+    with (ROOT / 'port' / 'native' / 'manifest.tsv').open('a', encoding='utf-8', newline='\n') as fh:
+        fh.write('\n'.join(man) + '\n')
+    print('appended %d rows to port/native/manifest.tsv' % total)

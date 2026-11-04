@@ -1,7 +1,14 @@
 """Emit native piece bodies STRAIGHT FROM --plan --asm, refusing any piece whose instruction stream
 contains something the translator does not model. The point is that no instruction is ever re-typed by
 hand: the body is a mechanical rendering of the line the recompiler emitted, and the manifest row comes
-from the same parse."""
+from the same parse.
+
+5c.46 AP-DB: the table now renders the paired-single load/store, the floating-point arithmetic, the
+integer ALU and the prologue/load-store families by CALLING THE SAME CORE HELPERS THE RECOMPILED CHUNK
+CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ... in tools/DolRecomp/src/cpu/cpu.h), so a body
+cannot disagree with the reference about an instruction's semantics - the helper IS the reference's
+implementation. Anything the table does not model is still REFUSED, never approximated.
+"""
 import re, sys
 
 plan_path, out_c, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -28,44 +35,160 @@ def reg(s): return int(s[1:])
 
 class Refuse(Exception): pass
 
+def ea_of(base, off):
+    """PowerPC effective address: rA == 0 means the literal offset, else gpr[rA] + offset."""
+    b = 0 if base == 'r0' else reg(base)
+    if b == 0:
+        return '(u32)(s32)%d' % off
+    return 'cpu->gpr[%d] + (u32)(s32)%d' % (b, off)
+
 def emit(pc, kind, ops, body, callee, cont, ins_list):
+    """Render one instruction, converting any operand-parse surprise into an honest refusal."""
+    try:
+        _emit(pc, kind, ops, body, callee, cont, ins_list)
+    except AttributeError:
+        raise Refuse(kind + ' ' + ops)
+
+
+def _emit(pc, kind, ops, body, callee, cont, ins_list):
     """Append C lines for one instruction. kind is the mnemonic."""
-    if kind == 'li':
+    if kind == 'mr':
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        if d != a:
+            body.append('    cpu->gpr[%d] = cpu->gpr[%d];   /* mr %s */' % (d, a, ops))
+        return
+    if kind == 'or':
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        d, a, b = (int(x) for x in m.groups())
+        if a == b:
+            if d != a:
+                body.append('    cpu->gpr[%d] = cpu->gpr[%d];   /* or %s */' % (d, a, ops))
+        else:
+            body.append('    cpu->gpr[%d] = cpu->gpr[%d] | cpu->gpr[%d];   /* or %s */'
+                        % (d, a, b, ops))
+    elif kind == 'li':
         m = re.match(r'r(\d+), ' + IMM + '$', ops)
         d, v = int(m.group(1)), int(m.group(2))
         body.append('    cpu->gpr[%d] = %du;   /* li r%d,%d */' % (d, v & 0xFFFFFFFF, d, v))
-    elif kind == 'or' or kind == 'mr':
-        m = re.match(r'r(\d+), r(\d+)(?:, r(\d+))?$', ops)
-        d, a = int(m.group(1)), int(m.group(2))
-        if m.group(3) is not None and int(m.group(3)) != a:
-            raise Refuse(ops)
-        if d != a:
-            body.append('    cpu->gpr[%d] = cpu->gpr[%d];   /* %s %s */' % (d, a, kind, ops))
+    elif kind in ('lis', 'addis'):
+        # lis rD,imm == addis rD,0,imm: the 16-bit immediate shifted into the high half.
+        m = re.match(r'r(\d+), ' + IMM + '$', ops) if kind == 'lis' else \
+            re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+        if kind == 'lis':
+            d, a, v = int(m.group(1)), 0, int(m.group(2))
+        else:
+            d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        w = (v << 16) & 0xFFFFFFFF
+        if a == 0:
+            body.append('    cpu->gpr[%d] = 0x%08Xu;   /* %s r%d,%d */' % (d, w, kind, d, v))
+        else:
+            body.append('    cpu->gpr[%d] = cpu->gpr[%d] + 0x%08Xu;   /* %s r%d,r%d,%d */'
+                        % (d, a, w, kind, d, a, v))
     elif kind == 'addi':
         m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
         d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if a == 0:
             body.append('    cpu->gpr[%d] = %du;   /* addi r%d,0,%d */' % (d, v & 0xFFFFFFFF, d, v))
         else:
-            body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* addi r%d,r%d,%d */' % (d, a, v, d, a, v))
-    elif kind in ('stw', 'stb', 'stfs'):
+            body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* addi r%d,r%d,%d */' % (d, a, v & 0xFFFFFFFF, d, a, v))
+    elif kind in ('add', 'subf', 'and', 'orx', 'xor', 'nor', 'slw', 'srw', 'sraw'):
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        if not m: raise Refuse(ops)
+        d, a, b = (int(x) for x in m.groups())
+        A, B = 'cpu->gpr[%d]' % a, 'cpu->gpr[%d]' % b
+        if kind == 'add':
+            C = '%s + %s' % (A, B)
+        elif kind == 'subf':
+            C = '%s - %s' % (B, A)
+        elif kind == 'and':
+            C = '%s & %s' % (A, B)
+        elif kind == 'orx':
+            C = '%s | %s' % (A, B)
+        elif kind == 'xor':
+            C = '%s ^ %s' % (A, B)
+        elif kind == 'nor':
+            C = '~(%s | %s)' % (A, B)
+        elif kind == 'slw':
+            body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? 0u : (%s << sh); }'
+                        '   /* slw %s */' % (B, d, A, ops))
+            return
+        elif kind == 'srw':
+            body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? 0u : (%s >> sh); }'
+                        '   /* srw %s */' % (B, d, A, ops))
+            return
+        else:
+            body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? '
+                        '((u32)((s32)%s >> 31)) : (u32)((s32)%s >> sh); }   /* sraw %s */'
+                        % (B, d, A, A, ops))
+            return
+        body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+    elif kind in ('ori', 'oris', 'andi.', 'andis.', 'xori', 'xoris'):
+        m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+        d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3)) & 0xFFFFFFFF
+        if kind == 'oris': v = (v << 16) & 0xFFFFFFFF
+        if kind == 'andis.': v = (v << 16) & 0xFFFFFFFF
+        op = {'ori': '|', 'oris': '|', 'xori': '^', 'xoris': '^', 'andi.': '&', 'andis.': '&'}[kind]
+        body.append('    cpu->gpr[%d] = cpu->gpr[%d] %s 0x%08Xu;   /* %s %s */'
+                    % (d, a, op, v, kind, ops))
+    elif kind in ('not', 'neg'):
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        body.append('    cpu->gpr[%d] = %s;   /* %s %s */'
+                    % (d, ('~cpu->gpr[%d]' % a) if kind == 'not' else ('0u - cpu->gpr[%d]' % a), kind, ops))
+    elif kind in ('mulli', 'mullw', 'mulhw', 'mulhwu'):
+        if kind == 'mulli':
+            m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+            d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            body.append('    cpu->gpr[%d] = (u32)((s32)cpu->gpr[%d] * %d);   /* mulli %s */'
+                        % (d, a, v, ops))
+        else:
+            m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            d, a, b = (int(x) for x in m.groups())
+            if kind == 'mullw':
+                C = '(u32)((s32)cpu->gpr[%d] * (s32)cpu->gpr[%d])' % (a, b)
+            elif kind == 'mulhw':
+                C = '(u32)(((s64)(s32)cpu->gpr[%d] * (s64)(s32)cpu->gpr[%d]) >> 32)' % (a, b)
+            else:
+                C = '(u32)(((u64)cpu->gpr[%d] * (u64)cpu->gpr[%d]) >> 32)' % (a, b)
+            body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+    elif kind == 'srawi':
+        m = re.match(r'r(\d+), r(\d+), (\d+)$', ops)
+        d, a, sh = (int(x) for x in m.groups())
+        body.append('    cpu->gpr[%d] = (u32)((s32)cpu->gpr[%d] >> %du);   /* srawi %s */'
+                    % (d, a, sh, ops))
+    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux'):
+        if kind == 'stwu' or kind == 'stwux':
+            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops) if kind == 'stwu' else \
+                re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            if kind == 'stwu':
+                s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+                ea = ea_of(base, off)
+            else:
+                s, b, base = int(m.group(1)), int(m.group(2)), 'r%d' % int(m.group(3))
+                ea = 'cpu->gpr[%d] + cpu->gpr[%d]' % (b, int(m.group(3)))
+            body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
+                        '   /* %s %s */' % (ea, s, reg(base), kind, ops))
+            return
         m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
         if not m: raise Refuse(ops)
         c, s, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
-        b = 0 if base == 'r0' else reg(base)
-        ea = ('(u32)%d' % (off & 0xFFFFFFFF)) if b == 0 else ('cpu->gpr[%d] + %du' % (b, off & 0xFFFFFFFF))
+        ea = ea_of(base, off)
         if kind == 'stw':
             body.append('    mem_write32(cpu, %s, cpu->gpr[%d]);   /* stw r%d,%d(%s) */' % (ea, s, s, off, base))
         elif kind == 'stb':
             body.append('    mem_write8(cpu, %s, (u8)cpu->gpr[%d]);   /* stb r%d,%d(%s) */' % (ea, s, s, off, base))
-        else:
+        elif kind == 'sth':
+            body.append('    mem_write16(cpu, %s, (u16)cpu->gpr[%d]);   /* sth r%d,%d(%s) */' % (ea, s, s, off, base))
+        elif kind == 'stfs':
             body.append('    tls_stf32(cpu, %s, (f32)cpu->fpr[%d]);   /* stfs f%d,%d(%s) */' % (ea, s, s, off, base))
-    elif kind in ('lwz', 'lbz', 'lfs', 'lha', 'lhz'):
+        else:
+            body.append('    tls_stf64(cpu, %s, cpu->fpr[%d]);   /* stfd f%d,%d(%s) */' % (ea, s, s, off, base))
+    elif kind in ('lwz', 'lbz', 'lfs', 'lfd', 'lha', 'lhz'):
         m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
         if not m: raise Refuse(ops)
         c, d, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
-        b = 0 if base == 'r0' else reg(base)
-        ea = ('(u32)%d' % (off & 0xFFFFFFFF)) if b == 0 else ('cpu->gpr[%d] + %du' % (b, off & 0xFFFFFFFF))
+        ea = ea_of(base, off)
         if kind == 'lwz':
             body.append('    cpu->gpr[%d] = mem_read32(cpu, %s);   /* lwz r%d,%d(%s) */' % (d, ea, d, off, base))
         elif kind == 'lbz':
@@ -74,14 +197,160 @@ def emit(pc, kind, ops, body, callee, cont, ins_list):
             body.append('    cpu->gpr[%d] = mem_read16(cpu, %s);   /* lhz r%d,%d(%s) */' % (d, ea, d, off, base))
         elif kind == 'lha':
             body.append('    cpu->gpr[%d] = (u32)(s32)(s16)mem_read16(cpu, %s);   /* lha r%d,%d(%s) */' % (d, ea, d, off, base))
-        else:
+        elif kind == 'lfs':
             body.append('    cpu->fpr[%d] = (f64)tls_ldf32(cpu, %s);   /* lfs f%d,%d(%s) */' % (d, ea, d, off, base))
-    elif kind == 'rlwinm':
+        else:
+            body.append('    cpu->fpr[%d] = tls_ldf64(cpu, %s);   /* lfd f%d,%d(%s) */' % (d, ea, d, off, base))
+    elif kind in ('lwzx', 'lbzx', 'lhzx', 'lhax', 'lfsx', 'lfdx',
+                  'stwx', 'stbx', 'sthx', 'stfsx', 'stfdx'):
+        m = re.match(r'([rf])(\d+), r(\d+), r(\d+)$', ops)
+        if not m: raise Refuse(ops)
+        c, r, a, b = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        if a == 0:
+            ea = 'cpu->gpr[%d]' % b
+        else:
+            ea = 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b)
+        if kind == 'lwzx' and c == 'r':
+            C = 'cpu->gpr[%d] = mem_read32(cpu, %s)' % (r, ea)
+        elif kind == 'lbzx' and c == 'r':
+            C = 'cpu->gpr[%d] = mem_read8(cpu, %s)' % (r, ea)
+        elif kind == 'lhzx' and c == 'r':
+            C = 'cpu->gpr[%d] = mem_read16(cpu, %s)' % (r, ea)
+        elif kind == 'lhax' and c == 'r':
+            C = 'cpu->gpr[%d] = (u32)(s32)(s16)mem_read16(cpu, %s)' % (r, ea)
+        elif kind == 'lfsx' and c == 'f':
+            C = 'cpu->fpr[%d] = (f64)tls_ldf32(cpu, %s)' % (r, ea)
+        elif kind == 'lfdx' and c == 'f':
+            C = 'cpu->fpr[%d] = tls_ldf64(cpu, %s)' % (r, ea)
+        elif kind == 'stwx' and c == 'r':
+            C = 'mem_write32(cpu, %s, cpu->gpr[%d])' % (ea, r)
+        elif kind == 'stbx' and c == 'r':
+            C = 'mem_write8(cpu, %s, (u8)cpu->gpr[%d])' % (ea, r)
+        elif kind == 'sthx' and c == 'r':
+            C = 'mem_write16(cpu, %s, (u16)cpu->gpr[%d])' % (ea, r)
+        elif kind == 'stfsx' and c == 'f':
+            C = 'tls_stf32(cpu, %s, (f32)cpu->fpr[%d])' % (ea, r)
+        elif kind == 'stfdx' and c == 'f':
+            C = 'tls_stf64(cpu, %s, cpu->fpr[%d])' % (ea, r)
+        else:
+            raise Refuse(ops)
+        body.append('    %s;   /* %s %s */' % (C, kind, ops))
+    elif kind == 'rlwinm' or kind == 'rlwinm.':
         m = re.match(r'r(\d+), r(\d+), (\d+), (\d+), (\d+)$', ops)
         d, s, sh, mb, me = (int(x) for x in m.groups())
-        if sh != 0: raise Refuse(ops)
         mask = ((0xFFFFFFFF >> mb) & (0xFFFFFFFF << (31 - me))) & 0xFFFFFFFF
-        body.append('    cpu->gpr[%d] = cpu->gpr[%d] & 0x%08Xu;   /* rlwinm r%d,r%d,0,%d,%d */' % (d, s, mask, d, s, mb, me))
+        if sh == 0:
+            body.append('    cpu->gpr[%d] = cpu->gpr[%d] & 0x%08Xu;   /* %s r%d,r%d,0,%d,%d */'
+                        % (d, s, mask, kind, d, s, mb, me))
+        else:
+            body.append('    cpu->gpr[%d] = tls_rotl32(cpu->gpr[%d], %d) & 0x%08Xu;   /* %s %s */'
+                        % (d, s, sh, mask, kind, ops))
+    elif kind in ('mflr', 'mtlr'):
+        m = re.match(r'r(\d+)$', ops)
+        r = int(m.group(1))
+        if kind == 'mflr':
+            body.append('    cpu->gpr[%d] = cpu->lr;   /* mflr r%d */' % (r, r))
+        else:
+            body.append('    cpu->lr = cpu->gpr[%d];   /* mtlr r%d */' % (r, r))
+    elif kind in ('stmw', 'lmw'):
+        m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+        d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+        ea = ea_of(base, off)
+        if kind == 'stmw':
+            body.append('    { u32 ea = %s; for (u32 k = %du; k < 32u; k++) mem_write32(cpu,'
+                        ' ea + 4u * (k - %du), cpu->gpr[k]); }   /* stmw %s */'
+                        % (ea, d, d, ops))
+        else:
+            body.append('    { u32 ea = %s; for (u32 k = %du; k < 32u; k++) cpu->gpr[k] ='
+                        ' mem_read32(cpu, ea + 4u * (k - %du)); }   /* lmw %s */'
+                        % (ea, d, d, ops))
+    elif kind in ('psq_l', 'psq_st', 'psq_lx', 'psq_stx'):
+        if kind.endswith('x'):
+            m = re.match(r'f(\d+), r(\d+), r(\d+), (\d+), (\d+)$', ops)
+            if not m: raise Refuse(ops)
+            fr, a, b, w, gqr = (int(x) for x in m.groups())
+            ea = 'cpu->gpr[%d]' % b if a == 0 else 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b)
+            indexed = 'true'
+        else:
+            m = re.match(r'f(\d+), ' + IMM + r'\((r\d+)\), (\d+), (\d+)$', ops)
+            if not m: raise Refuse(ops)
+            fr, off, base, w, gqr = int(m.group(1)), int(m.group(2)), m.group(3), int(m.group(4)), int(m.group(5))
+            ea, indexed = ea_of(base, off), 'false'
+        # The core helpers the generated chunk calls, so the body's paired-single access IS the
+        # reference's: type-0 store flushes a denormal to +0 exactly as ppc_psq_store does.
+        fn = 'ppc_psq_load_inline' if kind.startswith('psq_l') else 'ppc_psq_store_inline'
+        body.append('    %s(cpu, %du, %s, %s, %du, %s, 0x%su);   /* %s %s */'
+                    % (fn, fr, ea, 'true' if w else 'false', gqr, indexed, pc, kind, ops))
+    elif kind in ('fadds', 'fsubs', 'fmuls', 'fdivs', 'fadd', 'fsub', 'fmul', 'fdiv'):
+        m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
+        d, a, b = (int(x) for x in m.groups())
+        body.append('    ppc_%s(cpu, %du, %du, %du);   /* %s %s */' % (kind, d, a, b, kind, ops))
+    elif kind in ('fmr', 'fneg', 'fabs'):
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        if kind == 'fmr':
+            C = 'cpu->fpr[%d]' % a
+        elif kind == 'fneg':
+            # The chunk's own form: flip the double's sign BIT, so -0.0 and a NaN sign are exact.
+            C = 'tls_f64_from_bits(tls_f64_bits(cpu->fpr[%d]) ^ 0x8000000000000000ull)' % a
+        else:
+            C = 'tls_f64_from_bits(tls_f64_bits(cpu->fpr[%d]) & 0x7FFFFFFFFFFFFFFFull)' % a
+        body.append('    cpu->fpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+    elif kind in ('fmadds', 'fmsubs', 'fnmadds', 'fnmsub', 'fmadd', 'fmsub', 'fnmadd', 'fnmsub'):
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        d, a, c, b = (int(x) for x in m.groups())
+        single = kind.endswith('s')
+        subtract = kind.startswith(('fmsub', 'fnmsub'))
+        negative = kind.startswith('fn')
+        # ppc_fma takes (a, c, b) with the expression a*c + b; the chunk then writes the result to
+        # BOTH halves of the pair for a single-precision op (write_single_result does the same for
+        # the ppc_fadds family), so ps1[d] is written here exactly as the reference writes it.
+        if single:
+            body.append('    { f64 r; if (ppc_fma(cpu, cpu->fpr[%d], cpu->fpr[%d], cpu->fpr[%d],'
+                        ' true, %s, %s, &r)) cpu->fpr[%d] = cpu->ps1[%d] = r; }   /* %s %s */'
+                        % (a, c, b, 'true' if subtract else 'false',
+                           'true' if negative else 'false', d, d, kind, ops))
+        else:
+            body.append('    { f64 r; if (ppc_fma(cpu, cpu->fpr[%d], cpu->fpr[%d], cpu->fpr[%d],'
+                        ' false, %s, %s, &r)) cpu->fpr[%d] = r; }   /* %s %s */'
+                        % (a, c, b, 'true' if subtract else 'false',
+                           'true' if negative else 'false', d, kind, ops))
+    elif kind == 'frsp':
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        body.append('    ppc_frsp(cpu, %du, %du);   /* frsp %s */' % (d, a, ops))
+    elif kind in ('fcmpu', 'fcmpo'):
+        m = re.match(r'cr(\d+), f(\d+), f(\d+)$', ops)
+        if not m: raise Refuse(ops)
+        cr, a, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        body.append('    ppc_fcmp(cpu, %du, cpu->fpr[%d], cpu->fpr[%d], %s);   /* %s %s */'
+                    % (cr, a, b, 'false' if kind == 'fcmpu' else 'true', kind, ops))
+    elif kind in ('fres', 'frsqrte'):
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        # fres is a SINGLE-precision estimate, so the chunk writes both halves of the pair; frsqrte
+        # is a double op and writes only fpr[d]. Reproduced as the reference emits it.
+        if kind == 'fres':
+            body.append('    { f64 r; if (ppc_fres(cpu, cpu->fpr[%d], &r)) cpu->fpr[%d] ='
+                        ' cpu->ps1[%d] = r; }   /* fres %s */' % (a, d, d, ops))
+        else:
+            body.append('    { f64 r; if (ppc_frsqrte(cpu, cpu->fpr[%d], &r)) cpu->fpr[%d] = r; }'
+                        '   /* frsqrte %s */' % (a, d, ops))
+    elif kind == 'fctiwz':
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        body.append('    { u64 r; if (ppc_fctiw(cpu, cpu->fpr[%d], true, &r)) cpu->fpr[%d] ='
+                    ' tls_f64_from_bits(r); }   /* fctiwz %s */' % (a, d, ops))
+    elif kind == 'cntlzw':
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        body.append('    cpu->gpr[%d] = cpu->gpr[%d] ? (u32)__builtin_clz(cpu->gpr[%d]) : 32u;'
+                    '   /* cntlzw %s */' % (d, a, a, ops))
+    elif kind in ('extsb', 'extsh'):
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        d, a = int(m.group(1)), int(m.group(2))
+        C = '(u32)(s32)(s8)cpu->gpr[%d]' % a if kind == 'extsb' else '(u32)(s32)(s16)cpu->gpr[%d]' % a
+        body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
     elif kind == 'bl':
         m = re.match(r'0x([0-9A-F]{8})$', ops)
         callee.append(m.group(1))
@@ -105,7 +374,7 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     body, callees = [], []
     try:
         for addr, kind, ops in p['ins']:
-            emit(pc, kind, ops, body, callees, cont, p['ins'])
+            emit(addr, kind, ops, body, callees, cont, p['ins'])
     except Refuse as e:
         refused.append((p['piece'], pc, str(e))); continue
     emitted.append({'pc': pc, 'piece': p['piece'], 'callee': callee_pc, 'cont': cont,
@@ -119,12 +388,18 @@ if '--write' in sys.argv:
     for e in emitted:
         lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s' % (e['pc'], e['pc'], e['callee'], e['cont']))
     lines.append('#include <string.h>')
+    lines.append('#include <math.h>')
     lines.append('#include "cpu/cpu.h"')
     lines.append('')
     lines.append('static f32 tls_f32_of(u32 bits) { f32 v; memcpy(&v, &bits, sizeof(v)); return v; }')
     lines.append('static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }')
     lines.append('static f32 tls_ldf32(CPUState* cpu, u32 ea) { return tls_f32_of(mem_read32(cpu, ea)); }')
     lines.append('static void tls_stf32(CPUState* cpu, u32 ea, f32 v) { mem_write32(cpu, ea, tls_f32_bits(v)); }')
+    lines.append('static f64 tls_ldf64(CPUState* cpu, u32 ea) { u64 b = mem_read64(cpu, ea); f64 v; memcpy(&v, &b, sizeof(v)); return v; }')
+    lines.append('static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); mem_write64(cpu, ea, b); }')
+    lines.append('static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }')
+    lines.append('static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }')
+    lines.append('static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }')
     lines.append('')
     for e in emitted:
         lines.append('u32 tls_native_fn_%s(CPUState* cpu) {' % e['pc'])

@@ -806,6 +806,106 @@ void tls_native_piece_summary(void) {
 }
 
 /* ============================================================================================
+ * 5c.46 AP-DB - THE INDIRECT CLASS, MEASURED (the brief's item 3, "measure before building it").
+ *
+ * A `bctrl` compiles to a block that writes a STATIC continuation into ctx->lr and a DATA-DEPENDENT
+ * target into ctx->pc, then returns to the chassis:
+ *
+ *     ctx->lr = 0x8000D36Cu;   <- static, and unique per site
+ *     ctx->pc = target;        <- the part no manifest column can name today
+ *     return;
+ *
+ * So the pair (ctx->lr, ctx->pc) observed as the chunk returns IS (site, target), exactly - wherever
+ * in the block the transfer happened, so a block entered by fall-through is counted like one entered
+ * at its head. tools/indirect_scan.py writes the continuation table (build/indirect_heads.txt); this
+ * loads it under TLS_NATIVE_INDIRECT=<path> and counts every (site, target) pair. Off by default: one
+ * cached flag on the dispatch path, nothing else.
+ *
+ * What the numbers answer: how many DISTINCT targets a site takes on the gate's own content, and (in
+ * tools/indirect_report.py) whether those targets already have a row. A site with one target is a
+ * static call in disguise; a site with hundreds is a dispatch table the manifest cannot key.
+ * ============================================================================================ */
+#define TLS_IND_SLOTS 4096
+typedef struct { u32 lr, target, n; } tls_ind_pair;
+static tls_ind_pair s_ind_pairs[TLS_IND_SLOTS];
+static u32 s_ind_used, s_ind_calls, s_ind_missed, s_ind_changed_unlisted;
+static u32* s_ind_heads;
+static u32 s_ind_nheads;
+static int s_ind_on = -1;
+
+static int tls_ind_cmp(const void* a, const void* b) {
+    u32 x = *(const u32*)a, y = *(const u32*)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+static void tls_ind_load(void) {
+    const char* path = getenv("TLS_NATIVE_INDIRECT");
+    s_ind_on = 0;
+    if (!path || !*path) return;
+    FILE* f = fopen(path, "r");
+    if (!f) {
+        printf("[NativeIndirect] cannot open %s - not measuring\n", path);
+        return;
+    }
+    u32 cap = 1024, n = 0;
+    u32* v = (u32*)malloc(cap * sizeof(u32));
+    char line[128];
+    while (fgets(line, sizeof(line), f)) {
+        char* end = NULL;
+        unsigned long pc = strtoul(line, &end, 16);
+        if (end == line || pc == 0) continue;
+        if (n == cap) { cap *= 2; v = (u32*)realloc(v, cap * sizeof(u32)); }
+        v[n++] = (u32)pc;
+    }
+    fclose(f);
+    qsort(v, n, sizeof(u32), tls_ind_cmp);
+    s_ind_heads = v;
+    s_ind_nheads = n;
+    s_ind_on = 1;
+    printf("[NativeIndirect] table: %u indirect site(s) keyed by their static continuation\n", n);
+}
+
+/* Is this lr one of the bctrl/blrl continuations the static scan found? */
+static int tls_ind_lookup(u32 lr) {
+    u32 lo = 0, hi = s_ind_nheads;
+    while (lo < hi) {
+        u32 mid = (lo + hi) >> 1;
+        if (s_ind_heads[mid] == lr) return 1;
+        if (s_ind_heads[mid] < lr) lo = mid + 1; else hi = mid;
+    }
+    return 0;
+}
+
+static void tls_indirect_note(u32 lr, u32 target) {
+    u32 h = (lr * 2654435761u) ^ (target * 2246822519u);
+    u32 i = h & (TLS_IND_SLOTS - 1u);
+    s_ind_calls++;
+    for (u32 probe = 0; probe < TLS_IND_SLOTS; probe++) {
+        tls_ind_pair* e = &s_ind_pairs[(i + probe) & (TLS_IND_SLOTS - 1u)];
+        if (e->n == 0) {
+            e->lr = lr; e->target = target; e->n = 1;
+            s_ind_used++;
+            return;
+        }
+        if (e->lr == lr && e->target == target) { e->n++; return; }
+    }
+    s_ind_missed++;   /* table full: reported, never silently dropped */
+}
+
+void tls_native_indirect_summary(void) {
+    if (s_ind_on != 1) return;
+    printf("[NativeIndirect] %u indirect call(s) over %u (site,target) pair(s); %u site(s) in the "
+           "table; %u pair(s) lost to a full table; %u lr change(s) were not an indirect site\n",
+           s_ind_calls, s_ind_used, s_ind_nheads, s_ind_missed, s_ind_changed_unlisted);
+    for (u32 i = 0; i < TLS_IND_SLOTS; i++) {
+        if (s_ind_pairs[i].n)
+            printf("[NativeIndirect]   site %08X -> %08X  %u call(s)\n",
+                   s_ind_pairs[i].lr, s_ind_pairs[i].target, s_ind_pairs[i].n);
+    }
+    fflush(stdout);
+}
+
+/* ============================================================================================
  * 5c.46 AP-CR - THE IN-BLOCK GUEST CALL: a migrated body calling a callee the ORIGINAL ran inside
  * the same block.
  *
@@ -1688,7 +1788,18 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
          * the histogram every 30 frames. One cached branch per block when off. */
         if (s_gxlr_on < 0) s_gxlr_on = getenv("TLS_GXCOPY_LR") ? 1 : 0;
         if (s_gxlr_on) host_gxcopy_note(ctx, pc_before);
-        if (!dolrecomp_call(ctx, ctx->pc)) return 0;
+        /* 5c.46 AP-DB: the indirect-class measurement. A `bctrl` returns to the chassis with its
+         * STATIC continuation in lr and its DATA-DEPENDENT target in pc, so a change of lr into the
+         * scanned table names (site, target) exactly. Two statements when the switch is off. */
+        if (s_ind_on < 0) tls_ind_load();
+        if (s_ind_on == 1) {
+            const u32 lr_before = ctx->lr;
+            if (!dolrecomp_call(ctx, ctx->pc)) return 0;
+            if (ctx->lr != lr_before) {
+                if (tls_ind_lookup(ctx->lr)) tls_indirect_note(ctx->lr, ctx->pc);
+                else s_ind_changed_unlisted++;
+            }
+        } else if (!dolrecomp_call(ctx, ctx->pc)) return 0;
         if (ctx->exception) return 0;
         blocks++;
         /* 5c.46 AP-CJ: charge the dispatches a MIGRATED function would have consumed, so the
@@ -3054,6 +3165,8 @@ int main(int argc, char** argv) {
      * many dispatches each absorbed. Silent unless a body made one, because a mechanism that never
      * ran in the measured frames proves nothing. */
     tls_native_inline_summary();
+    /* 5c.46 AP-DB: the indirect class, measured (TLS_NATIVE_INDIRECT=<table>). */
+    tls_native_indirect_summary();
 
     if (enable_audio) {
         audio_player_shutdown();

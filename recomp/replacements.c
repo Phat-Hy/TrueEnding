@@ -3094,31 +3094,53 @@ static void tls_res_load_probe(CPUState* ctx) {
  * ungated dispatch so the cost can be re-measured.
  * ============================================================================================ */
 #ifndef TLS_PERF_NO_REPLGATE
-#define TLS_REPL_GATE_BITS 10
-#define TLS_REPL_GATE_SIZE (1u << TLS_REPL_GATE_BITS)
-static u32 s_repl_gate[TLS_REPL_GATE_SIZE];
+/* 5c.46 AP-DB: THE GATE TABLE MUST GROW WITH THE MANIFEST, AND IT DID NOT.
+ *
+ * The table was a FIXED 1 024 slots with linear probing, sized when the switch had ~530 labels.
+ * `tls_repl_gate_init` inserts every label with `while (s_repl_gate[h]) h = (h+1) & (SIZE-1)`, so the
+ * moment the label count REACHED the slot count the insert loop had no hole left to find and the
+ * runner HUNG on its first dispatch: no output past the controller banner, 100 % CPU, before a
+ * single guest block. Measured on this session's batch - the manifest's 700 rows put the switch at
+ * 1 027 case labels against 1 024 slots (the generated header prints the count) and `--frames 1`
+ * never returned, while 651 rows (1 006 labels) ran normally in 7.4 s. It is therefore not a native
+ * row's defect: every row set below the threshold behaves, and the fix belongs to the vehicle.
+ *
+ * The size is now derived from the label count (load factor <= 0.5, so an insert always terminates),
+ * and a failed allocation turns the gate OFF rather than into a wrong answer: `tls_repl_gate_hit`
+ * returning 1 means "consult the switch", which is the conservative direction. */
+static u32* s_repl_gate;
+static u32 s_repl_gate_mask;
 static int s_repl_gate_ready;
 
 static void tls_repl_gate_init(void) {
     static const u32 tls_repl_addrs[] = {
 #include "tls_repl_gate_table.inc"
     };
-    unsigned n = (unsigned)(sizeof(tls_repl_addrs) / sizeof(tls_repl_addrs[0]));
-    for (unsigned i = 0; i < n; i++) {
-        u32 h = (tls_repl_addrs[i] * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
-        while (s_repl_gate[h]) h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
-        s_repl_gate[h] = tls_repl_addrs[i];
-    }
+    const unsigned n = (unsigned)(sizeof(tls_repl_addrs) / sizeof(tls_repl_addrs[0]));
+    unsigned size = 64;
+    while (size < n * 2u) size <<= 1;          /* <= 50 % load: the insert can always terminate */
+    u32* t = (u32*)calloc(size, sizeof(u32));
     s_repl_gate_ready = 1;
+    if (!t) { s_repl_gate = NULL; return; }    /* gate disabled, never wrong */
+    const u32 mask = (u32)size - 1u;
+    for (unsigned i = 0; i < n; i++) {
+        u32 h = (u32)(((u64)tls_repl_addrs[i] * 2654435761u) >> 32) & mask;
+        while (t[h]) h = (h + 1u) & mask;
+        t[h] = tls_repl_addrs[i];
+    }
+    s_repl_gate = t;
+    s_repl_gate_mask = mask;
 }
 
 static inline int tls_repl_gate_hit(u32 address) {
-    u32 h = (address * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
+    if (!s_repl_gate) return 1;   /* no table: let the switch decide */
+    const u32 mask = s_repl_gate_mask;
+    u32 h = (u32)(((u64)address * 2654435761u) >> 32) & mask;
     for (unsigned probe = 0; probe < 32u; probe++) {
         u32 key = s_repl_gate[h];
         if (key == address) return 1;
         if (!key) return 0;
-        h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
+        h = (h + 1u) & mask;
     }
     return 1; /* pathological probe chain: fall through to the switch rather than mis-handle it */
 }

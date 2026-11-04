@@ -226,8 +226,6 @@
 0x80099F74      tls_native_fn_80099F74  void  u32,u32,u32,u32  # fn_80099F74, 164 B, game_focus.c, rank 81
 0x8009F448      tls_native_fn_8009F448  u32  u32,u32      # hud_copyBoneMatrices, 100 B, game_hud.c, rank 65
 0x800B3F40      tls_native_fn_800B3F40  u32  u32,u32      # fn_800B3F40, 276 B, game_draw_2d.c, rank 181
-0x8046F5CC      tls_native_fn_8046F5CC  void  u32,u32      # fn_8046F5CC, 616 B, game_boss_cocoon_laser_aim.c, rank 206
-0x8004A600	tls_native_fn_8004A600	u32	u32,u32,u32,u32,u32	# fn_8004A600, absorbed from fn_8004A600.c
 0x80056EB0	tls_native_fn_80056EB0	u32	u32,u32	# fn_80056EB0, absorbed from fn_80056EB0.c
 0x8005B8F8	tls_native_fn_8005B8F8	u32	u32	# talk_parseDialogueTokens, absorbed from fn_8005B8F8.c
 0x8006D680	tls_native_fn_8006D680	u32	u32,u32,u32,u32,f32	# fn_8006D680, absorbed from fn_8006D680.c
@@ -235,7 +233,6 @@
 0x80076A28	tls_native_fn_80076A28	void	u32,u32	# fn_80076A28, absorbed from fn_80076A28.c
 0x80080528	tls_native_fn_80080528	u32	u32,u32	# fn_80080528, absorbed from fn_80080528.c
 0x80094E2C	tls_native_fn_80094E2C	void	u32,u32	# fn_80094E2C, absorbed from fn_80094E2C.c
-0x800A1934	tls_native_fn_800A1934	u32	u32,u32,u32,u32,u32	# fn_800A1934, absorbed from fn_800A1934.c
 0x800B3978	tls_native_fn_800B3978	void	u32,u32,u32,u32	# fn_800B3978, absorbed from fn_800B3978.c
 0x800C258C	tls_native_fn_800C258C	u32	u32,u32	# fn_800C258C, absorbed from fn_800C258C.c
 0x800DC1DC	tls_native_fn_800DC1DC	s32	u32	# wcs_parseInt, absorbed from fn_800DC1DC.c
@@ -378,8 +375,6 @@
 0x800CE740	tls_native_fn_800CE740	pc	none	0x800C82FC	0x800CE750	# piece 7: r25 = self+4; r26 = 0
 0x800CE750	tls_native_fn_800CE750	pc	none	0x800C8278	0x800CE758	# piece 8: r3 = r25
 0x800CE82C	tls_native_fn_800CE82C	pc	none	0x800062F8	0x800CE840	# piece 13: r5 = r3+1, r3 = r25, r4 = r27 (trim list)
-0x800CE8FC	tls_native_fn_800CE8FC	pc	none	0x800062F8	0x800CE910	# piece 16: the same shape on the second list (r3 = r26)
-0x800CE98C	tls_native_fn_800CE98C	pc	none	0x80695EF0	0x800CE994	# piece 18: r11 = r1+48; bl _restgpr_25
 0x800CE994	tls_native_fn_800CE994	pc	none	# piece 19: lwz lr from the frame, drop it, return
 0x80095300	tls_native_fn_80095300	pc	none	0x80695EAC	0x80095314	# fn_80095300 piece 0: frame 416 + bl _savegpr_27
 0x80095314	tls_native_fn_80095314	pc	none	0x8008E2DC	0x80095320	# piece 1: r27 = arg1, r28 = arg2
@@ -842,3 +837,82 @@
 0x800676BC	tls_native_fn_800676BC	pc	none	0x80612E80	0x800676C8	# piece 28
 0x800676EC	tls_native_fn_800676EC	pc	none	0x80613520	0x80067704	# piece 30
 0x80067704	tls_native_fn_80067704	pc	none	0x80613520	0x8006771C	# piece 31
+# ---- fn_8022DD1C (0x8022DD1C, game_res_model.c): 43 of its pieces, EMITTED from the plan (39 refused).
+0x8022E3F4	tls_native_fn_8022E3F4	pc	none	0x805F89F0	0x8022E404	# piece 16
+0x8022E454	tls_native_fn_8022E454	pc	none	0x805F89F0	0x8022E464	# piece 18
+0x8022E4B4	tls_native_fn_8022E4B4	pc	none	0x805F89F0	0x8022E4C4	# piece 20
+0x8022EF70	tls_native_fn_8022EF70	pc	none	0x805F89F0	0x8022EF80	# piece 59
+0x8022F010	tls_native_fn_8022F010	pc	none	0x805F89F0	0x8022F020	# piece 61
+0x8022F020	tls_native_fn_8022F020	pc	none	0x80236FFC	0x8022F08C	# piece 62
+0x8022F750	tls_native_fn_8022F750	pc	none	0x805F9920	0x8022F768	# piece 71
+0x8022F974	tls_native_fn_8022F974	pc	none	0x805F93C0	0x8022F984	# piece 76
+0x8022F984	tls_native_fn_8022F984	pc	none	0x805F93C0	0x8022F994	# piece 77
+0x8022F994	tls_native_fn_8022F994	pc	none	0x805F93C0	0x8022F9A4	# piece 78
+0x8022F9A4	tls_native_fn_8022F9A4	pc	none	0x80236B84	0x8022F9D4	# piece 79
+0x8022F9D4	tls_native_fn_8022F9D4	pc	none	0x80695EC4	0x8022FAB4	# piece 80
+# ---- fn_80073194 (0x80073194, game_sequence.c): 32 of its pieces, EMITTED from the plan (17 refused).
+0x80073194	tls_native_fn_80073194	pc	none	0x80695E9C	0x800731C8	# piece 0
+0x80073394	tls_native_fn_80073394	pc	none	0x8068A850	0x8007339C	# piece 5
+0x8007339C	tls_native_fn_8007339C	pc	none	0x8068AD58	0x800733A8	# piece 6
+0x800733A8	tls_native_fn_800733A8	pc	none	0x800D5C84	0x800733C8	# piece 7
+0x800733C8	tls_native_fn_800733C8	pc	none	0x805F9920	0x800733D0	# piece 8
+0x80073444	tls_native_fn_80073444	pc	none	0x80006648	0x80073470	# piece 10
+0x80073470	tls_native_fn_80073470	pc	none	0x805F89F0	0x800734A4	# piece 11
+0x800734A4	tls_native_fn_800734A4	pc	none	0x805F89F0	0x800734B4	# piece 12
+0x800734B4	tls_native_fn_800734B4	pc	none	0x805F89F0	0x800734C4	# piece 13
+0x800734C4	tls_native_fn_800734C4	pc	none	0x805F89F0	0x800734D4	# piece 14
+0x800737CC	tls_native_fn_800737CC	pc	none	0x806176F0	0x800737DC	# piece 26
+0x800737DC	tls_native_fn_800737DC	pc	none	0x80617880	0x800737F0	# piece 27
+0x80073880	tls_native_fn_80073880	pc	none	0x80617460	0x8007389C	# piece 31
+0x80073A00	tls_native_fn_80073A00	pc	none	0x80617420	0x80073A18	# piece 45
+0x80073A18	tls_native_fn_80073A18	pc	none	0x806174C0	0x80073A34	# piece 46
+0x80073A34	tls_native_fn_80073A34	pc	none	0x80695EE8	0x80073A5C	# piece 47
+# ---- fn_8009CC28 (0x8009CC28, game_reticle.c): 28 of its pieces, EMITTED from the plan (9 refused).
+0x8009CC28	tls_native_fn_8009CC28	pc	none	0x800C08B0	0x8009CC8C	# piece 0
+0x8009CE08	tls_native_fn_8009CE08	pc	none	0x80615D20	0x8009CE10	# piece 2
+0x8009CE10	tls_native_fn_8009CE10	pc	none	0x80615D50	0x8009CE30	# piece 3
+0x8009CE4C	tls_native_fn_8009CE4C	pc	none	0x80076760	0x8009CE5C	# piece 5
+0x8009CE5C	tls_native_fn_8009CE5C	pc	none	0x80076760	0x8009CE6C	# piece 6
+0x8009CE6C	tls_native_fn_8009CE6C	pc	none	0x80076760	0x8009CE7C	# piece 7
+0x8009CE7C	tls_native_fn_8009CE7C	pc	none	0x800761A8	0x8009CE84	# piece 8
+0x8009CE84	tls_native_fn_8009CE84	pc	none	0x80080528	0x8009CE90	# piece 9
+0x8009CEA8	tls_native_fn_8009CEA8	pc	none	0x800763C0	0x8009CEBC	# piece 11
+0x8009CFC4	tls_native_fn_8009CFC4	pc	none	0x80613BB0	0x8009CFCC	# piece 16
+0x8009CFCC	tls_native_fn_8009CFCC	pc	none	0x80617730	0x8009CFF8	# piece 17
+0x8009CFF8	tls_native_fn_8009CFF8	pc	none	0x806176F0	0x8009D008	# piece 18
+0x8009D008	tls_native_fn_8009D008	pc	none	0x80617880	0x8009D01C	# piece 19
+0x8009D01C	tls_native_fn_8009D01C	pc	none	0x806173E0	0x8009D034	# piece 20
+0x8009D034	tls_native_fn_8009D034	pc	none	0x80617460	0x8009D050	# piece 21
+0x8009D050	tls_native_fn_8009D050	pc	none	0x80617420	0x8009D068	# piece 22
+0x8009D068	tls_native_fn_8009D068	pc	none	0x806174C0	0x8009D084	# piece 23
+0x8009D09C	tls_native_fn_8009D09C	pc	none	0x80613960	0x8009D0B8	# piece 25
+0x8009D0CC	tls_native_fn_8009D0CC	pc	none	0x80613960	0x8009D0E8	# piece 27
+0x8009D0FC	tls_native_fn_8009D0FC	pc	none	0x80076760	0x8009D10C	# piece 29
+0x8009D10C	tls_native_fn_8009D10C	pc	none	0x800761A8	0x8009D114	# piece 30
+0x8009D114	tls_native_fn_8009D114	pc	none	0x806179E0	0x8009D11C	# piece 31
+0x8009D11C	tls_native_fn_8009D11C	pc	none	0x80613BB0	0x8009D124	# piece 32
+0x8009D124	tls_native_fn_8009D124	pc	none	0x806176F0	0x8009D134	# piece 33
+0x8009D134	tls_native_fn_8009D134	pc	none	0x80617340	0x8009D140	# piece 34
+0x8009D140	tls_native_fn_8009D140	pc	none	0x80617880	0x8009D154	# piece 35
+# ---- fn_80200ED0 (0x80200ED0, game_system_profile.c): 21 of its pieces, EMITTED from the plan (16 refused).
+0x80200ED0	tls_native_fn_80200ED0	pc	none	0x800062F8	0x80200F14	# piece 0
+0x80200F14	tls_native_fn_80200F14	pc	none	0x800062F8	0x80200F34	# piece 1
+0x80200F34	tls_native_fn_80200F34	pc	none	0x800062F8	0x80200F60	# piece 2
+0x80200F60	tls_native_fn_80200F60	pc	none	0x800062F8	0x80200F80	# piece 3
+0x80200F80	tls_native_fn_80200F80	pc	none	0x800062F8	0x80200FA0	# piece 4
+0x80200FA0	tls_native_fn_80200FA0	pc	none	0x800062F8	0x80200FCC	# piece 5
+0x80200FCC	tls_native_fn_80200FCC	pc	none	0x800062F8	0x80201008	# piece 6
+0x80201008	tls_native_fn_80201008	pc	none	0x800062F8	0x80201028	# piece 7
+0x8020109C	tls_native_fn_8020109C	pc	none	0x800062F8	0x802010D8	# piece 9
+0x802010D8	tls_native_fn_802010D8	pc	none	0x800062F8	0x802010F8	# piece 10
+0x8020116C	tls_native_fn_8020116C	pc	none	0x800062F8	0x802011A4	# piece 12
+0x802011A4	tls_native_fn_802011A4	pc	none	0x800062F8	0x802011C4	# piece 13
+0x80201228	tls_native_fn_80201228	pc	none	0x800062F8	0x80201260	# piece 15
+0x80201260	tls_native_fn_80201260	pc	none	0x800062F8	0x80201280	# piece 16
+0x802012D4	tls_native_fn_802012D4	pc	none	0x800062F8	0x802012F4	# piece 18
+0x802012F4	tls_native_fn_802012F4	pc	none	0x800062F8	0x80201314	# piece 19
+0x80201314	tls_native_fn_80201314	pc	none	0x800062F8	0x80201344	# piece 20
+0x80201344	tls_native_fn_80201344	pc	none	0x800062F8	0x80201380	# piece 21
+0x80201380	tls_native_fn_80201380	pc	none	0x800062F8	0x802013A0	# piece 22
+0x80201414	tls_native_fn_80201414	pc	none	0x800062F8	0x8020144C	# piece 24
+0x8020144C	tls_native_fn_8020144C	pc	none	0x800062F8	0x8020146C	# piece 25
