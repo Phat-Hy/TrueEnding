@@ -32,10 +32,11 @@ The runner is the vehicle; every migrated function is verified by the gate.
 2. `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-DF** — the `ret:<off>` form, the frame sentinel, the two
    shortcuts that failed, and the charge rule it cost a gate run to prove. Then **AP-DE** — §2 the
    locked-scratchpad region (why it was refused, why it is sound, the arithmetic that proves it is
-   compared); §3 the two revived functions and the three-term block total; §5 the check's band. Then **AP-DD** (the in-block call inside a piece, the charge rule, the `xoris`
-   bug), **AP-DC** (the hex-immediate lesson, the two refusal families), **AP-DB** (the gate-table
-   defect, the emitter's semantics table and the pair rule, the indirect measurement), **AP-CX** (the
-   charge is a substitution; per-row quotes only at a fixed row set).
+   compared); §3 the two revived functions and the three-term block total; §5 the check's band. Then
+   **AP-DD** (the in-block call inside a piece, the charge rule, the `xoris` bug), **AP-DC** (the
+   hex-immediate lesson, the two refusal families), **AP-DB** (the gate-table defect, the emitter's
+   semantics table and the pair rule, the indirect measurement), **AP-CX** (the charge is a
+   substitution; per-row quotes only at a fixed row set).
 3. **AP-CT** — the batch rule, the MERGE/CROSS split, the multi-exit refusal. **AP-CU** — the
    store-carrying in-block call and the continuation-frame rule. **AP-CS** §5 — the continuation-piece gap,
    which AP-DF closed; it is also the story of the still-held `fn_8071C420`. AP-CR — the in-block call and the
