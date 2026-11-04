@@ -355,3 +355,44 @@
 0x801F4960	tls_native_fn_801F4960	pc	none	0x801FED70	0x801F4974	# piece 7: r4 = r3, r3 = r29+88, r5 = 3; bl fn_801FED70
 0x801F4974	tls_native_fn_801F4974	pc	none	# piece 8: restore f31/r29..r31/lr, drop the frame, return
 0x80069288	tls_native_fn_80069288	pc	u32,u32	# cmpr_encodeTexture: 15x4-byte min/max, RGB565, then BOTH encoders IN-BLOCK (0x80069060 / 0x80068DB0)
+0x800CE6E0	tls_native_fn_800CE6E0	pc	none	0x80695EA4	0x800CE6F4	# fn_800CE6E0 piece 0: frame 48 + bl _savegpr_25
+0x800CE6F4	tls_native_fn_800CE6F4	pc	none	0x800499F4	0x800CE704	# piece 1: r29 = self; r3 = *(r13-26672); r4 = *(u32*)(self+10768)
+0x800CE704	tls_native_fn_800CE704	pc	none	0x80049AAC	0x800CE710	# piece 2: f1 = lfs 10772(self)
+0x800CE710	tls_native_fn_800CE710	pc	none	0x8004A388	0x800CE71C	# piece 3: r4 = *(u32*)(self+13500)
+0x800CE71C	tls_native_fn_800CE71C	pc	none	0x80715D70	0x800CE728	# piece 4: f1 = lfs 13476(self); r3 = self+10632
+0x800CE728	tls_native_fn_800CE728	pc	none	0x80715D80	0x800CE734	# piece 5: f1 = lfs 13480(self)
+0x800CE734	tls_native_fn_800CE734	pc	none	0x80715D60	0x800CE740	# piece 6: f1 = lfs 13484(self)
+0x800CE740	tls_native_fn_800CE740	pc	none	0x800C82FC	0x800CE750	# piece 7: r25 = self+4; r26 = 0
+0x800CE750	tls_native_fn_800CE750	pc	none	0x800C8278	0x800CE758	# piece 8: r3 = r25
+0x800CE82C	tls_native_fn_800CE82C	pc	none	0x800062F8	0x800CE840	# piece 13: r5 = r3+1, r3 = r25, r4 = r27 (trim list)
+0x800CE8FC	tls_native_fn_800CE8FC	pc	none	0x800062F8	0x800CE910	# piece 16: the same shape on the second list (r3 = r26)
+0x800CE98C	tls_native_fn_800CE98C	pc	none	0x80695EF0	0x800CE994	# piece 18: r11 = r1+48; bl _restgpr_25
+0x800CE994	tls_native_fn_800CE994	pc	none	# piece 19: lwz lr from the frame, drop it, return
+0x80095300	tls_native_fn_80095300	pc	none	0x80695EAC	0x80095314	# fn_80095300 piece 0: frame 416 + bl _savegpr_27
+0x80095314	tls_native_fn_80095314	pc	none	0x8008E2DC	0x80095320	# piece 1: r27 = arg1, r28 = arg2
+0x80095320	tls_native_fn_80095320	pc	none	0x8000DD04	0x80095328	# piece 2: r3 = r28
+0x80095328	tls_native_fn_80095328	pc	none	0x8008CCD4	0x80095334	# piece 3: r4 = r3; r3 = r1+20
+0x80095334	tls_native_fn_80095334	pc	none	0x8000D124	0x80095340	# piece 4: r3 = r27; r4 = r1+20
+0x80095340	tls_native_fn_80095340	pc	none	0x8000DD04	0x80095348	# piece 5: r3 = r28
+0x80095348	tls_native_fn_80095348	pc	none	0x8008CCC0	0x80095354	# piece 6: r4 = r3; r3 = r1+8
+0x80095354	tls_native_fn_80095354	pc	none	0x8000D124	0x80095360	# piece 7: r3 = r27+12; r4 = r1+8
+0x80095360	tls_native_fn_80095360	pc	none	0x8008CCE8	0x80095378	# piece 8: in-block call 0x800952F8, r29 = its r3, then hand over 0x8008CCE8
+0x800953AC	tls_native_fn_800953AC	pc	none	0x8008CD50	0x800953C0	# piece 11: r4 = r31 + r30*48; r5 = callee r3; r3 = r1+296
+0x800953C0	tls_native_fn_800953C0	pc	none	0x80070B60	0x800953D0	# piece 12: f1 = lfs 172(r28); r4 = r27; r3 = r1+176
+0x800953D0	tls_native_fn_800953D0	pc	none	0x8008F5F8	0x800953E0	# piece 13: r3 = r1+128, r4 = r1+176, r5 = r1+296
+0x800953E0	tls_native_fn_800953E0	pc	none	0x8008E2E0	0x800953EC	# piece 14: r3 = r1+176, r4 = r1+128
+0x800953EC	tls_native_fn_800953EC	pc	none	0x80091C00	0x800953FC	# piece 15: r30 = *(r28+180); r3 = r29+48
+0x800953FC	tls_native_fn_800953FC	pc	none	0x8008CD50	0x80095410	# piece 16: r4 = r31 + r30*48; r5 = callee r3; r3 = r1+248
+0x80095410	tls_native_fn_80095410	pc	none	0x80070B60	0x80095420	# piece 17: f1 = lfs 172(r28); r3 = r1+152
+0x80095420	tls_native_fn_80095420	pc	none	0x8008F5F8	0x80095430	# piece 18: r3 = r1+104, r4 = r1+152, r5 = r1+248
+0x80095430	tls_native_fn_80095430	pc	none	0x8008E2E0	0x8009543C	# piece 19: r3 = r1+152, r4 = r1+104
+0x8009543C	tls_native_fn_8009543C	pc	none	0x80070C98	0x8009544C	# piece 20: r3 = r1+80, r4 = r1+176, r5 = r1+152
+0x8009544C	tls_native_fn_8009544C	pc	none	0x8008E2E0	0x80095458	# piece 21: r3 = r27, r4 = r1+80
+0x8009546C	tls_native_fn_8009546C	pc	none	0x8008CD50	0x80095480	# piece 23: r4 = r31 + r30*48; r5 = callee r3; r3 = r1+200
+0x80095480	tls_native_fn_80095480	pc	none	0x8008CD1C	0x8009548C	# piece 24: r3 = r1+344, r4 = r1+200
+0x8009548C	tls_native_fn_8009548C	pc	none	0x80070B60	0x8009549C	# piece 25: f1 = lfs 172(r28); r3 = r1+56
+0x8009549C	tls_native_fn_8009549C	pc	none	0x8008E2E0	0x800954A8	# piece 26: r3 = r27, r4 = r1+56
+0x800954A8	tls_native_fn_800954A8	pc	none	0x8008F5F8	0x800954B8	# piece 27: r4 = r27, r3 = r1+32, r5 = r1+344
+0x800954B8	tls_native_fn_800954B8	pc	none	0x8008E2E0	0x800954C4	# piece 28: r3 = r27, r4 = r1+32
+0x800954C4	tls_native_fn_800954C4	pc	none	0x80695EF8	0x800954CC	# piece 29: r11 = r1+416; bl _restgpr_27
+0x800954CC	tls_native_fn_800954CC	pc	none	# piece 30: lwz lr from the frame, drop 416, return
