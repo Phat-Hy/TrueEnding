@@ -153,6 +153,39 @@
 # tools/port_split_bl.py --plan <name> prints the piece table off the GENERATED CHUNK (so it cannot
 # disagree with the recompiler: it knows which `bl`s are cross-chunk) and --list finds the queue
 # functions that are expressible today.
+# THE IN-BLOCK CALL: A `bl` WHOSE TARGET IS IN THE SAME CHUNK IS NOT A PIECE (5c.46 AP-CR, 2026-11-04).
+# Read the code the recompiler EMITTED, not the assembly operands - the emitter prints local branches
+# and calls the same way, and reading the operands inflated this class threefold:
+#
+#   ctx->lr = <cont>; ctx->pc = <callee>; return;   CROSS-CHUNK CALL -> a continuation split (AP-CQ)
+#   ctx->lr = <cont>; goto label_<callee>;          IN-CHUNK CALL    -> the callee ran INSIDE THE
+#                                                   SAME BLOCK; the chassis never dispatched it
+#   goto label_<t>;                                 a local branch, NOT a call
+#
+# A same-chunk `bl` must NOT be cut: pieces would add two chassis dispatches the original never spent.
+# The body does what the goto did - it runs the callee NOW, in its own block:
+#
+#     /* 800A0A20: bl 0x800A05AC */  tls_native_guest_call(cpu, 0x800A05ACu);
+#
+# `recomp/host_runner.c`'s tls_native_guest_call() runs the generated chunk at the callee pc with the
+# caller's r1, and the callee's `blr` comes back to the body through the oracle's sentinel
+# (TLS_ORACLE_LR). The helper saves/restores lr and downcount, so the row's charge stays exactly the
+# oracle's guard - which ALREADY counts everything the original's one block did, the yields inside the
+# callee included, because the oracle re-dispatches them the same way. The store journal is armed
+# across the whole body, so the callee's stores are compared byte for byte like the body's own.
+#
+# The body must therefore build its frame in GUEST MEMORY (stwu / mflr+stw / stmw) and restore it in
+# the epilogue, exactly as a piece does: a callee is dispatched with r1 on that frame. It must also
+# reproduce the ORIGINAL's own control flow (the `-1` sentinel store, the last-found register, the
+# signed compares) - and it must NOT call the callee's native row: the reference chunk ran the
+# ORIGINAL code in-block, and so does this.
+#
+# REFUSED, because the original's block ENDED there so no body can resume: a same-chunk call whose
+# callee itself leaves the chunk (a cross-chunk call/tail or an indirect jump inside it), and an
+# indirect transfer. `tools/port_split_bl.py --plan` follows every in-chunk callee transitively and
+# prints the refusal; `--check-rows` fails a row whose body is missing an in-block call. A run that
+# reaches one anyway prints INLINE-LEFT-CHUNK and exits 4 rather than resuming a block the guest did
+# not resume.
 ## pc          c_function        return  args
 0x800A05AC      tls_native_fn_800A05AC  s32  u32,u32,u32      # ACCEPTED 2026-11-03 (5c.46 AP-CJ):
 #   gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1, handover 1680, popup A81F3E35…,
@@ -240,3 +273,14 @@
 0x800BFAC8	tls_native_fn_800BFAC8	pc	u32,u32,u32	0x806185A0	0x800BFB2C	# motion_updateFogAdj entry: builds the 28-byte fog block on its frame for the next piece
 0x800BFB2C	tls_native_fn_800BFB2C	pc	none	0x806180B0	0x800BFB54	# motion_updateFogAdj middle piece: A CONTINUATION THAT CALLS AGAIN (3 floats + 6 int args)
 0x800BFB54	tls_native_fn_800BFB54	pc	none	# motion_updateFogAdj last piece: restores r29..r31 + lr from the frame, returns; 83486 each
+# IN-BLOCK CALLS (5c.46 AP-CR, 2026-11-04) - A CALLER WHOSE CALLEE RAN INSIDE ITS OWN BLOCK. One row
+# per FUNCTION (not per piece): the body makes the call with tls_native_guest_call(). See the header's
+# "THE IN-BLOCK CALL" rule, and tools/port_split_bl.py --plan <pc> --rows for the site list.
+0x800A09D0	tls_native_fn_800A09D0	s32	u32,u32,u32	# fn_800A09D0: walks {index;key} rows, calls fn_800A05AC (0x800A05AC, SAME chunk) in-block
+# MIXED (5c.46 AP-CR): a caller that has BOTH shapes - pieces at its cross-chunk calls AND an in-block
+# call inside a piece. fn_8007A36C was priced as "mixed" by tools/port_split_bl.py --classify; its
+# piece 1 makes the in-block call to fn_80079EFC, WHICH STORES, so the store comparison covers a
+# callee's writes as well as the piece's own.
+0x8007A36C	tls_native_fn_8007A36C	pc	none	0x80695EAC	0x8007A380	# fn_8007A36C piece 0: frame + bl _savegpr_27
+0x8007A380	tls_native_fn_8007A380	pc	u32,u32	0x80695EF8	0x8007A40C	# piece 1: zeros + 4.0f-fills the object, walks 68-byte records calling fn_80079EFC IN-BLOCK
+0x8007A40C	tls_native_fn_8007A40C	pc	none	# piece 2: restore lr from the frame, drop it, return the caller's lr

@@ -197,3 +197,56 @@ Verification is per piece and mechanical: charge = the piece's own loop suspensi
 non-looping piece charges **zero** blocks), stores compared byte for byte, and the next pc + lr
 compared against the original's block. Two pieces of `fn_800C08B0` were accepted with the run's
 `[NativeCharge]` total unchanged, which is the point: the callee's dispatches are the chassis's.
+
+## In-chunk calls: `tls_native_guest_call` (5c.46 AP-CR)
+
+A `bl` whose target is in the **same 16 KB chunk** is NOT a piece and must not be cut. The recompiler
+emitted `ctx->lr = <cont>; goto label_<callee>;` for it — the callee ran INSIDE the caller's block, so
+cutting there would add two chassis dispatches the original never spent. The body makes the call
+itself, in its own block:
+
+```c
+#include "cpu/cpu.h"
+#include "tls_native_decls.h"        /* tls_native_guest_call */
+
+u32 tls_native_fn_XXXXXXXX(CPUState* cpu, ...) {
+    /* ... the prologue reproduced in guest memory, see below ... */
+    /* 800A0A20: bl 0x800A05AC   <-- the site list comes from --plan --rows */
+    cpu->gpr[3] = node;              /* the arguments the callee reads */
+    cpu->gpr[4] = mem_read32(cpu, row + 4u);
+    cpu->gpr[5] = last;
+    tls_native_guest_call(cpu, 0x800A05ACu);
+    const u32 found = cpu->gpr[3];   /* the callee's r3, exactly as the `bl` left it */
+    /* ... continue in C ... */
+}
+```
+
+**Ask Track B for the site list, do not derive it by hand:** `--plan <name> --rows` prints every
+in-block call the body must make, in site order, and `--check-rows` fails a manifest row whose body is
+missing one.
+
+What this costs you, and why:
+
+* **The frame is guest memory here too.** The callee is dispatched with r1 pointing at your frame and
+  builds its own below it, so reproduce `stwu` / `mflr`+`stw r0, N+4(r1)` / `stmw` literally and
+  restore r24..r31 + lr from the frame in the epilogue. Keeping locals in C variables across the call
+  is CORRECT (they are callee-saved in the guest too) — but the frame bytes must be there.
+* **Do not call the callee's native row.** The reference chunk ran the ORIGINAL code in-block, so the
+  in-block call runs the original too. A migrated callee is invisible here (and its native charge is
+  not paid, which is why the run's `[NativeCharge]` total moves in a way that CLOSES arithmetically).
+* **Charge nothing.** The oracle's probe runs the whole original function and its `guard` already
+  counts the yields inside the callee (it re-dispatches them the same way). Measured: one row,
+  175 030 in-block calls absorbing 3 521 542 dispatches, gate PASS with the references unchanged.
+* **Leave the guest registers as the original did**, including the ones the callee reads (r3..r5) and
+  the ones the epilogue restores.
+* If the callee's OWN execution leaves the chunk (a cross-chunk call inside it), the original's block
+  ended there and no body can resume — `tls_native_guest_call` refuses it (`INLINE-LEFT-CHUNK`) and
+  `--plan` refuses the row before you write it. Those are the "blocked" class.
+
+A caller can have BOTH shapes. `fn_8007A36C` is 3 pieces (two cross-chunk `bl`s) with an in-block call
+inside piece 1; the three pieces were accepted, dispatched 372 702 times each, charging 0 blocks.
+
+**One honest limit, for the reviewer:** a piece or body whose in-block call sits behind a branch the
+gate's data never takes is NOT proven by the gate. `fn_8007A36C`'s in-block call fired zero times in
+3 520 frames (`[NativeInline]` unchanged). Read `[NativeInline]`'s per-pc lines, and prefer call sites
+that are unconditional.

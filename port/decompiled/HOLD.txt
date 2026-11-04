@@ -6,4 +6,4 @@
 0x801F0544  # 1-ulp f32 result: interpolation arithmetic order, not contraction
 0x800B4390  # PARTIAL: duplicates ~150 lines of cpu.c's PSQ model (needs the exported layer)
 0x800B543C  # NON-RAM-STORE: writes 0xE00001A0 through a data-dependent pointer
-0x800A05FC  # same-chunk TAIL (target 0x800A0610 is in the same chunk): the oracle cannot stop at the boundary - its first block runs the callee and stores the callee frame, so the store comparison cannot check this body. Needs the piece split.
+0x800A05FC  # same-chunk TAIL to 0x800A0610 (atn_Anim_evalNodeTransform): the ORIGINAL's goto ran it in this block, so the body must absorb it with tls_native_guest_call - but the target LEAVES the chunk at 0x800A0638 (cross-chunk call to 0x80695EAC), which ends the original's block MID-CALLEE, and no piece can be keyed inside another function yet. 5c.46 AP-CR §1; `python tools/port_split_bl.py --plan 0x800A05FC` prints the refusal.

@@ -1,33 +1,52 @@
-"""port_split_bl - plan (and emit) the CONTINUATION SPLIT of a `bl` caller.
+"""port_split_bl - plan the CONTINUATION SPLIT (and the in-block call) of a `bl` caller.
 
 WHY. The native-replacement vehicle (`port/native/manifest.tsv`, tools/port_native.py) accepts a
-function that runs as one native body. A `bl` caller cannot: its callee is another guest function
-that must run, and the only way to run it is to hand the guest pc back to the chassis, exactly as
-the original chunk's cross-chunk `bl` does (`ctx->lr = <cont>; ctx->pc = <target>; return;`). So the
-caller is CUT at every `bl` into PIECES keyed by the pc the chassis dispatches - the function entry,
-then each continuation address - and every piece is its own row:
+function that runs as one native body. A `bl` caller cannot be one body while its callee is still
+guest code: the callee has to be RUN, and there are exactly two ways the original did it.
 
-    entry piece      0x800A0A1C -> call 0x800D1234, return to 0x800A0A24
-    continuation     0x800A0A24 -> (no call) returns cpu->lr / the next call target
+This script derives the decomposition from GROUND TRUTH, not from a body text: it reads the code the
+RECOMPILER EMITTED (`build/recomp/generated/chunks/*.c`), so the piece table cannot disagree with what
+the runner does. `--plan` prints it for one function; `--list` finds the queue functions that are
+expressible today; `--classify` prices the whole queue; `--check-rows` audits the manifest.
 
-This script derives that decomposition from GROUND TRUTH, not from a body text: the generated chunk
-(`build/recomp/generated/chunks/*.c`) carries every instruction address and the exact compiled form
-of each branch, so the piece table cannot disagree with what the recompiler does. `--plan` prints it
-for one function; `--list` finds the functions in the queue whose calls are ALREADY expressible.
+READ THE EMITTED CODE, NOT THE ASSEMBLY OPERANDS (corrected 2026-11-04, 5c.46 AP-CR). Until this
+session the classification came from the instruction COMMENT stream (`// 8008361C: b 0x80083624`),
+which cannot tell a local branch from a call - the emitter prints BOTH numerically - so every
+unconditional `b` inside a function looked like a tail call to a same-chunk target. That inflated the
+"in-chunk caller" class more than threefold (5c.46 AP-CQ priced 248 of 400; the emitted code says 76:
+12 whose calls are all in-chunk, 64 mixed). The emitted transfer shapes are unambiguous:
 
-WHAT THE PIECE TABLE SAYS, and the three refusals that matter:
+    ctx->lr = <cont>; goto label_<t>;            IN-CHUNK CALL   (the callee ran in this block)
+    ctx->lr = <cont>; ctx->pc = <t>; return;     CROSS-CHUNK CALL (the chassis ran the callee)
+    ctx->pc = <t>; return;                       TAIL transfer    (no lr: our caller's return)
+    goto label_<t>;                              a local branch   (not a call at all)
+    ctx->pc = <target>; return;                  INDIRECT call/jump (bctrl/bctr: target is data)
+    ctx->pc = target; goto return_dispatch_<b>;  a RETURN (blr)
 
-  * a `bl` whose target is in ANOTHER chunk compiles to `ctx->lr = <cont>; ctx->pc = <t>; return;`
-    -> the chassis dispatches the callee and, on its return, dispatches <cont>. Both dispatches
-    happened in the original too, so the split is block-exact and the pieces charge only their own
-    loop suspensions. SPLITTABLE.
-  * a `bl` whose target is in the SAME chunk compiles to `ctx->lr = <cont>; goto label_<t>;` - the
-    callee ran INSIDE the same block (like the same-chunk tail call of 5c.46 AP-CP), so the split
-    would add two dispatches and the oracle cannot stop mid-block. NOT SPLITTABLE here.
-  * `bctrl`/`bctr`/`blrl`/`bcctr` (an indirect call) has a data-dependent target: the piece's exit is
-    not a pc the tool can name, and the oracle's stop would be a guess. NOT SPLITTABLE (yet).
-  * `b <symbol>` (a tail call) is NOT a cut point: the piece ends at it and the callee returns to
-    OUR caller. The `pc` row already carries that (5th column, 5c.46 AP-CP).
+THE TWO WAYS A CALLEE RAN, AND WHAT EACH COSTS THE MIGRATION:
+
+  * CROSS-CHUNK `bl` -> the original chunk RETURNED to the chassis (`ctx->lr = <cont>; ctx->pc =
+    <target>; return;`), which dispatched the callee and then <cont>. THE CONTINUATION SPLIT: the
+    caller is CUT here, the piece is a `pc` row whose 5th column is the callee and 6th the
+    continuation, the body sets ctx->lr and returns the callee pc, and the chassis does the
+    dispatches it always did - so the pieces charge their own loop suspensions and nothing else.
+
+  * SAME-CHUNK `bl` -> the original chunk did `ctx->lr = <cont>; goto label_<target>;`, i.e. the
+    callee ran INSIDE THE SAME BLOCK. The piece is NOT cut here: its body makes the call IN-BLOCK
+    with `tls_native_guest_call(cpu, <target>)` (5c.46 AP-CR), which runs the generated chunk at the
+    callee pc like the goto did. Exact in the charge (the oracle's guard already counts everything
+    the original's one block did), exact in the stores (the journal sees the callee's writes), and
+    exact in the pc (nothing is handed to the chassis). It holds only while the callee's own
+    execution never leaves the chunk: a callee that calls out of the chunk ended the ORIGINAL's
+    block too, and no body can resume there - REFUSED (that needs pieces keyed inside the callee).
+    `--plan` follows every in-chunk callee and says which kind it is.
+
+  * A SAME-CHUNK TAIL (`ctx->pc = <t>; return;` with <t> in this chunk) is the same physics: the
+    original's `b` was a goto, the callee returns to OUR caller. The body makes it in-block and
+    returns cpu->lr. (This is what turned the held 0x800A05FC into an expressible row.)
+
+  * `bctrl`/`bctr`/`blrl`/`bcctr` (an indirect call) has a data-dependent target: the exit is not a
+    pc either side can name. REFUSED (yet).
 
 THE MANIFEST SHAPE a split produces (6 columns, written up in port/native/manifest.tsv's header):
 
@@ -35,14 +54,18 @@ THE MANIFEST SHAPE a split produces (6 columns, written up in port/native/manife
     ^ the piece's dispatch pc      ^ the call target (the oracle's stop)  ^ the continuation
     (the pc the chassis dispatches after the callee returns; the generator checks ctx->lr against it)
 
-The LAST piece has no call, so it carries 4 columns and returns `cpu->lr` - or the value the
-original restores from its own frame, which the piece reads exactly as the assembly does.
+The LAST piece has no cross-chunk call, so it carries 4 columns and returns `cpu->lr` - or the value
+the original restores from its own frame, which the piece reads exactly as the assembly does.
+An INLINE row (all calls in-chunk) is an ordinary whole-function row with 4 columns and a normal
+return kind; its body carries one `tls_native_guest_call` per in-chunk call site.
 
 Usage:
   python tools/port_split_bl.py --plan atn_Anim_evalNode
-  python tools/port_split_bl.py --plan 0x800A05FC
+  python tools/port_split_bl.py --plan 0x800A09D0 --asm --rows
   python tools/port_split_bl.py --list 20            # candidates from the queue, best ranked first
   python tools/port_split_bl.py --list 20 --max-bytes 400 --min-rank 1
+  python tools/port_split_bl.py --classify           # the whole 99 % slice, by expressibility
+  python tools/port_split_bl.py --check-rows         # every manifest row against the emitted code
 """
 import argparse
 import pathlib
@@ -54,6 +77,7 @@ CHUNKS = ROOT / 'build' / 'recomp' / 'generated' / 'chunks'
 SYMBOLS = ROOT / 'config' / 'symbols.txt'
 MANIFEST = ROOT / 'port' / 'native' / 'manifest.tsv'
 QUEUE = ROOT / 'docs' / 'PORT_DECOMPILE_QUEUE.md'
+NATIVE = ROOT / 'port' / 'native'
 
 TEXT_CHUNK_BASE = 0x800081C0
 CHUNK_SIZE = 0x4000
@@ -61,8 +85,28 @@ CHUNK_SIZE = 0x4000
 SYM = re.compile(r'^(\S+)\s*=\s*(\.[a-z0-9_]+):(0x[0-9A-Fa-f]{8});'
                  r'(?:\s*//\s*type:(\S+))?(?:\s*size:(0x[0-9A-Fa-f]+))?')
 INSTR = re.compile(r'^\s*//\s*([0-9A-Fa-f]{8}):\s*(\S+)\s*(.*)$')
+LABEL = re.compile(r'^label_([0-9A-Fa-f]{8}):')
 CHUNK_FILE = re.compile(r'chunk_(\d+)_text(\d+)_([0-9A-Fa-f]{8})\.c$')
 QUEUE_ROW = re.compile(r'^\|\s*(\d+)\s*\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|')
+
+# The emitted transfer shapes. Every one of these is a whole instruction body, so the match is
+# anchored on the two/three statements the emitter writes, not on a heuristic over the assembly.
+RE_LR_GOTO = re.compile(r'ctx->lr = (0x[0-9A-Fa-f]+)u;\s*\n\s*goto label_([0-9A-Fa-f]+);')
+RE_LR_PC = re.compile(r'ctx->lr = (0x[0-9A-Fa-f]+)u;\s*\n\s*ctx->pc = (0x[0-9A-Fa-f]+)u;\s*\n'
+                      r'\s*return;')
+# A BACKWARD branch suspends at the decrementer instead of jumping: `if (downcount <= -BUDGET)
+# { ctx->pc = <loop head>; return; } goto label_<head>;`. That is a loop yield, NOT a tail call, and
+# it is the one shape that would otherwise look exactly like one - strip it before matching.
+RE_SUSPEND = re.compile(r'if \(ctx->downcount <= -\(s64\)DOLRECOMP_C_LOOP_CYCLE_BUDGET\) \{\s*\n'
+                        r'\s*ctx->pc = 0x[0-9A-Fa-f]+u;\s*\n\s*return;\s*\n\s*\}')
+RE_PC_RET = re.compile(r'ctx->pc = (0x[0-9A-Fa-f]+)u;\s*\n\s*return;')
+RE_INDIRECT = re.compile(r'ctx->pc = target;\s*\n\s*return;')
+RE_RDISP = re.compile(r'goto return_dispatch_([0-9A-Fa-f]+);')
+RE_GOTO = re.compile(r'goto label_([0-9A-Fa-f]+);')
+RE_LOOP = re.compile(r'loop_([0-9A-Fa-f]{8})\(ctx\);')
+
+# branch mnemonics that can carry a transfer; the emitted text decides which kind
+CALL_MNEMS = ('bl', 'b', 'bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl', 'blr')
 
 
 def chunk_base(pc):
@@ -72,8 +116,24 @@ def chunk_base(pc):
     return TEXT_CHUNK_BASE + ((pc - TEXT_CHUNK_BASE) // CHUNK_SIZE) * CHUNK_SIZE
 
 
+class Transfer:
+    """One control transfer as the RECOMPILER emitted it. `kind` is the only truth that matters."""
+    __slots__ = ('site', 'mnem', 'kind', 'target', 'cont')
+
+    def __init__(self, site, mnem, kind, target=0, cont=0):
+        self.site = site
+        self.mnem = mnem
+        self.kind = kind
+        self.target = target
+        self.cont = cont
+
+    def __repr__(self):
+        return 'Transfer(%08X %s %s -> %08X cont %08X)' % (self.site, self.mnem, self.kind,
+                                                           self.target, self.cont)
+
+
 class Chunks:
-    """Address -> (chunk base, file) and the instruction stream of any chunk, parsed once."""
+    """Address -> chunk file, the instruction stream, and the emitted control transfers."""
 
     def __init__(self):
         self.by_base = {}
@@ -86,44 +146,103 @@ class Chunks:
     def file_of(self, pc):
         return self.by_base.get(chunk_base(pc))
 
+    def _parse(self, base):
+        path = self.by_base.get(base)
+        instrs, transfers = [], []
+        if path is None:
+            self._cache[base] = (instrs, transfers)
+            return instrs, transfers
+        block = []          # lines of the current label block (or the prologue)
+        pending = None      # [addr, mnem, lines] of the instruction whose body we are reading
+        for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = LABEL.match(line)
+            if m:
+                if pending is not None:
+                    transfers.append(_classify(pending, instrs))
+                    pending = None
+                continue
+            mi = INSTR.match(line)
+            if mi:
+                addr, mnem, ops = int(mi.group(1), 16), mi.group(2), mi.group(3).strip()
+                instrs.append((addr, mnem, ops))
+                if pending is not None:
+                    transfers.append(_classify(pending, instrs))
+                pending = [addr, mnem, []]
+                continue
+            if pending is not None:
+                pending[2].append(line)
+        if pending is not None:
+            transfers.append(_classify(pending, instrs))
+        # One chunk = one file, so an instruction address is unique in it. The counted-loop helper
+        # re-emits the loop's own instructions, so both streams repeat: keep the first occurrence,
+        # in address order.
+        seen = set()
+        uniq = []
+        for t in transfers:
+            if t is None or t.site in seen:
+                continue
+            seen.add(t.site)
+            uniq.append(t)
+        uniq.sort(key=lambda t: t.site)
+        seen = set()
+        deduped = []
+        for i in instrs:
+            if i[0] in seen:
+                continue
+            seen.add(i[0])
+            deduped.append(i)
+        deduped.sort()
+        self._cache[base] = (deduped, uniq)
+        return deduped, uniq
+
     def instrs(self, base):
         """[(addr, mnemonic, operands)] for every instruction emitted for chunk `base`."""
-        if base in self._cache:
-            return self._cache[base]
-        path = self.by_base.get(base)
-        out = []
-        if path is not None:
-            for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
-                m = INSTR.match(line)
-                if m:
-                    out.append((int(m.group(1), 16), m.group(2), m.group(3).strip()))
-        self._cache[base] = out
-        return out
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][0]
+
+    def transfers(self, base):
+        """[Transfer] - the emitted control transfers of chunk `base`, in address order."""
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][1]
 
     def calls_between(self, lo, hi):
-        """Every branch that leaves a code range the chassis would have to dispatch.
-
-        Returns a list of dicts: kind (bl|b|bctrl|none), site, target (0 when indirect),
-        cont (the pc the original returns to, or 0), same_chunk (the callee ran in this block).
-        """
+        """Every transfer in [lo, hi) that leaves the function's own straight line - calls plus
+        the exits a piece cannot resume from (indirect, and a tail to another function)."""
         out = []
-        for addr, mnem, ops in self.instrs(chunk_base(lo)):
-            if addr < lo or addr >= hi:
-                continue
-            if mnem not in ('bl', 'b', 'bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl'):
-                continue
-            if mnem in ('bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl'):
-                out.append({'kind': 'bctrl', 'site': addr, 'target': 0, 'cont': 0,
-                            'same_chunk': True})
-                continue
-            tgt = ops.split()[0] if ops else ''
-            if not tgt.startswith('0x'):
-                continue                       # a local label: an ordinary branch, not a call
-            target = int(tgt, 16)
-            kind = 'bl' if mnem == 'bl' else 'b'
-            out.append({'kind': kind, 'site': addr, 'target': target, 'cont': 0,
-                        'same_chunk': chunk_base(target) == chunk_base(addr)})
+        for t in self.transfers(chunk_base(lo)):
+            if lo <= t.site < hi and t.kind not in ('branch', 'return', 'loop', 'none'):
+                out.append(t)
         return out
+
+
+def _classify(pending, instrs):
+    addr, mnem, lines = pending
+    text = RE_SUSPEND.sub('', '\n'.join(lines))
+    m = RE_LR_GOTO.search(text)
+    if m:
+        return Transfer(addr, mnem, 'call-in', int(m.group(2), 16), int(m.group(1), 16))
+    m = RE_LR_PC.search(text)
+    if m:
+        return Transfer(addr, mnem, 'call-out', int(m.group(2), 16), int(m.group(1), 16))
+    if RE_INDIRECT.search(text):
+        return Transfer(addr, mnem, 'indirect', 0, 0)
+    m = RE_PC_RET.search(text)
+    if m:
+        return Transfer(addr, mnem, 'tail', int(m.group(1), 16), 0)
+    m = RE_LOOP.search(text)
+    if m:
+        return Transfer(addr, mnem, 'loop', int(m.group(1), 16), 0)
+    m = RE_RDISP.search(text)
+    if m:
+        return Transfer(addr, mnem, 'return', 0, 0)
+    m = RE_GOTO.search(text)
+    if m:
+        return Transfer(addr, mnem, 'branch', int(m.group(1), 16), 0)
+    if mnem == 'blr' or mnem.startswith('bc'):
+        return Transfer(addr, mnem, 'none', 0, 0)
+    return None
 
 
 def parse_symbols():
@@ -144,6 +263,15 @@ def parse_symbols():
     return funcs
 
 
+def function_of(funcs, pc):
+    """The symbol function containing pc (the highest start <= pc that still contains it)."""
+    best = None
+    for f in funcs.values():
+        if f['addr'] <= pc < f['end'] and (best is None or f['addr'] > best['addr']):
+            best = f
+    return best
+
+
 def find_function(funcs, what):
     if what.lower().startswith('0x'):
         addr = int(what, 16)
@@ -153,7 +281,6 @@ def find_function(funcs, what):
     for f in funcs.values():
         if f['name'] == what:
             return f
-    # fn_XXXXXXXX
     m = re.match(r'^fn_([0-9A-Fa-f]{8})$', what)
     if m:
         addr = int(m.group(1), 16)
@@ -162,25 +289,132 @@ def find_function(funcs, what):
     raise SystemExit('no function named %r in config/symbols.txt' % what)
 
 
+def function_transfers(funcs, chunks, f):
+    """The function's own emitted transfers, normalised to what a migration must handle.
+
+    A `goto label_<t>` whose target is OUTSIDE [f.addr, f.end) is not a local branch at all: the
+    recompiler does not know function boundaries, so an in-chunk `b <other function>` compiles to
+    the same goto. The symbol extent is the only thing that tells the two apart (0x800A05FC's
+    `b 0x800A0610` is atn_Anim_evalNodeTransform, the next function, in the same chunk), so promote
+    those and drop the true local branches.
+    """
+    out = []
+    for t in chunks.transfers(chunk_base(f['addr'])):
+        if not (f['addr'] <= t.site < f['end']):
+            continue
+        if t.kind == 'branch':
+            if f['addr'] <= t.target < f['end']:
+                continue                     # an ordinary local branch
+            t = Transfer(t.site, t.mnem, 'tail', t.target, 0)
+        elif t.kind == 'tail' and f['addr'] <= t.target < f['end']:
+            continue                         # a jump inside the extent: not a call
+        out.append(t)
+    return out
+
+
+def calls_of(funcs, chunks, f):
+    return [t for t in function_transfers(funcs, chunks, f)
+            if t.kind in ('call-in', 'call-out', 'tail', 'indirect')]
+
+
+def exits_of(funcs, chunks, f, seen=None, depth=0):
+    """Does running `f` - or any function it calls IN-CHUNK, transitively - leave the chunk?
+
+    An in-chunk call is absorbed by the body running the callee in-block, so the body can only be
+    sound if the callee RETURNS INTO THE SAME CHUNK. A callee that calls out of the chunk (or jumps
+    through a register) ends the original's block too, and the body cannot resume there.
+    Returns [(site, what, target)] - empty means exit-free.
+    """
+    if seen is None:
+        seen = set()
+    if f['addr'] in seen or depth > 12:
+        return []
+    seen.add(f['addr'])
+    base = chunk_base(f['addr'])
+    bad = []
+    for t in function_transfers(funcs, chunks, f):
+        if t.kind == 'indirect':
+            bad.append((t.site, 'indirect %s' % t.mnem, 0))
+        elif t.kind == 'call-out':
+            bad.append((t.site, 'cross-chunk call -> %08X' % t.target, t.target))
+        elif t.kind == 'tail':
+            if chunk_base(t.target) != base:
+                bad.append((t.site, 'cross-chunk tail -> %08X' % t.target, t.target))
+            else:
+                g = function_of(funcs, t.target)
+                if g is not None:
+                    bad += exits_of(funcs, chunks, g, seen, depth + 1)
+        elif t.kind == 'call-in':
+            g = function_of(funcs, t.target)
+            if g is not None:
+                bad += exits_of(funcs, chunks, g, seen, depth + 1)
+    return bad
+
+
+def own_exits(funcs, chunks, f):
+    """The function's OWN exits: cross-chunk calls/tails and indirect transfers (not in-chunk)."""
+    base = chunk_base(f['addr'])
+    bad = []
+    for t in function_transfers(funcs, chunks, f):
+        if t.kind == 'indirect':
+            bad.append((t.site, 'indirect %s' % t.mnem, 0))
+        elif t.kind == 'call-out':
+            bad.append((t.site, 'cross-chunk call -> %08X' % t.target, t.target))
+        elif t.kind == 'tail' and chunk_base(t.target) != base:
+            bad.append((t.site, 'cross-chunk tail -> %08X' % t.target, t.target))
+    return bad
+
+
+def inline_blocked(funcs, chunks, f):
+    """The in-chunk calls this function makes whose CALLEE leaves the chunk (so no body can absorb
+    it): [(site, callee, [(exit_site, what, target)])]. Empty means every in-block call is sound."""
+    out = []
+    base = chunk_base(f['addr'])
+    for t in calls_of(funcs, chunks, f):
+        if not (t.kind == 'call-in' or (t.kind == 'tail' and chunk_base(t.target) == base)):
+            continue
+        g = function_of(funcs, t.target)
+        if g is None:
+            continue
+        bad = exits_of(funcs, chunks, g)
+        if bad:
+            out.append((t.site, t.target, bad))
+    return out
+
+
+def classify(funcs, chunks, f):
+    """The single word a migration planner needs."""
+    base = chunk_base(f['addr'])
+    calls = calls_of(funcs, chunks, f)
+    if any(t.kind == 'indirect' for t in calls):
+        return 'indirect', calls
+    outs = [t for t in calls if t.kind == 'call-out'
+            or (t.kind == 'tail' and chunk_base(t.target) != base)]
+    ins = [t for t in calls if t.kind == 'call-in'
+           or (t.kind == 'tail' and chunk_base(t.target) == base)]
+    if not calls:
+        return 'leaf', calls
+    if not outs and not ins:
+        return 'none', calls
+    if ins and inline_blocked(funcs, chunks, f):
+        return 'blocked', calls       # an in-chunk callee that leaves the chunk
+    if outs and not ins:
+        return 'split', calls
+    if ins and not outs:
+        return 'inline', calls
+    return 'mixed', calls             # both: pieces, and in-block calls inside a piece
+
+
 def plan(funcs, chunks, f):
-    """The piece table for one function. `pieces` are the pc the chassis would dispatch."""
+    """The piece table for one function: pieces are the pcs the chassis would dispatch."""
     lo, hi = f['addr'], f['end']
-    calls = chunks.calls_between(lo, hi)
-    # A call's continuation is the next instruction address after the site. The generated chunk
-    # states it explicitly (`ctx->lr = 0x...u`), and that value is what the split must reproduce.
-    base = chunk_base(lo)
-    instr = chunks.instrs(base)
-    index = {addr: i for i, (addr, _, _) in enumerate(instr)}
-    for c in calls:
-        if c['kind'] in ('bl', 'b'):
-            i = index.get(c['site'])
-            nxt = instr[i + 1][0] if i is not None and i + 1 < len(instr) else 0
-            c['cont'] = nxt if c['kind'] == 'bl' else 0   # a tail call has no continuation
+    calls = calls_of(funcs, chunks, f)
+    cuts = sorted({t.cont for t in calls if t.kind == 'call-out' and lo < t.cont < hi})
+    starts = [lo] + cuts
     pieces = []
-    cuts = [lo] + sorted({c['cont'] for c in calls if c['kind'] == 'bl' and c['cont']})
-    for k, start in enumerate(cuts):
-        end = cuts[k + 1] if k + 1 < len(cuts) else hi
-        inside = [c for c in calls if start <= c['site'] < end]
+    for k, start in enumerate(starts):
+        end = starts[k + 1] if k + 1 < len(starts) else hi
+        inside = [t for t in calls if start <= t.site < end]
         pieces.append({'pc': start, 'end': end, 'calls': inside})
     return pieces, calls
 
@@ -188,46 +422,60 @@ def plan(funcs, chunks, f):
 def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     print('function %s (0x%08X, %u B, %s)' % (f['name'], f['addr'], f['end'] - f['addr'],
                                               f['section']))
-    print('chunk 0x%08X   pieces: %d   calls: %d' % (chunk_base(f['addr']), len(pieces),
-                                                     len(calls)))
-    ok = True
-    for c in calls:
-        if c['kind'] == 'bctrl':
+    cls, _ = classify(funcs, chunks, f)
+    print('chunk 0x%08X   pieces: %d   calls: %d   class: %s'
+          % (chunk_base(f['addr']), len(pieces), len(calls), cls.upper()))
+    ok = cls in ('split', 'inline', 'mixed', 'leaf')
+    for t in calls:
+        if t.kind == 'indirect':
             ok = False
-            print('  REFUSE  %08X  indirect call (bctrl/bctr/blrl): target is data-dependent'
-                  % c['site'])
-            continue
-        tag = 'tail  ' if c['kind'] == 'b' else 'call  '
-        if c['kind'] == 'b':
-            verdict = 'tail row (pc, 5th column 0x%08X)' % c['target']
-            if c['same_chunk']:
+            print('  REFUSE  %08X  indirect %s: target is data-dependent' % (t.site, t.mnem))
+        elif t.kind == 'call-out':
+            print('  call    %08X  -> 0x%08X  (cont 0x%08X)  split: piece ends here, the chassis '
+                  'dispatches the callee' % (t.site, t.target, t.cont))
+        elif t.kind in ('call-in', 'tail'):
+            g = function_of(funcs, t.target)
+            bad = exits_of(funcs, chunks, g) if g else []
+            if t.kind == 'tail' and chunk_base(t.target) != chunk_base(t.site):
+                # A cross-chunk tail: the chassis dispatches the callee (a `pc` row, 5th column) -
+                # nothing to absorb, so the callee's own code does not matter here.
+                print('  tail    %08X  -> 0x%08X  cross-chunk tail: a `pc` row, 5th column'
+                      % (t.site, t.target))
+                continue
+            if bad:
                 ok = False
-                verdict = 'REFUSE same-chunk tail (oracle cannot stop mid-block)'
-        elif c['same_chunk']:
-            ok = False
-            verdict = 'REFUSE same-chunk call (callee ran inside the same block)'
-        else:
-            verdict = 'split: %08X -> %08X, lr = %08X' % (c['site'], c['target'], c['cont'])
-        print('  %s %08X  -> 0x%08X  (cont 0x%08X)  %s'
-              % (tag, c['site'], c['target'], c['cont'], verdict))
+                verdict = ('REFUSE: the callee LEAVES the chunk at 0x%08X (%s)'
+                           % (bad[0][0], bad[0][1]))
+            else:
+                verdict = 'INLINE: the body runs it in-block (tls_native_guest_call)'
+            what = 'inline ' if t.kind == 'call-in' else 'tail   '
+            print('  %s %08X  -> 0x%08X  (cont 0x%08X)  %s'
+                  % (what, t.site, t.target, t.cont, verdict))
     print('pieces:')
     rows = []
     for k, p in enumerate(pieces):
-        calls_here = [c for c in p['calls']]
-        first = calls_here[0] if calls_here else None
-        if first is None:
+        # The piece's EXIT is what decides its row shape - a piece may also contain in-block calls,
+        # which are NOT exits (the body absorbs them).
+        exit_tr = None
+        for t in p['calls']:
+            if t.kind in ('call-out', 'tail'):
+                exit_tr = t
+        inline = [t for t in p['calls'] if t.kind == 'call-in']
+        if exit_tr is None:
             shape = 'returns (no call): 4 columns, body returns cpu->lr or the restored lr'
             rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
-        elif first['kind'] == 'b':
-            shape = 'tail to 0x%08X (5 columns)' % first['target']
+        elif exit_tr.kind == 'tail':
+            shape = 'tail to 0x%08X (5 columns)' % exit_tr.target
             rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X'
-                        % (p['pc'], p['pc'], first['target']))
+                        % (p['pc'], p['pc'], exit_tr.target))
         else:
-            shape = 'call 0x%08X, continuation 0x%08X (6 columns)' % (first['target'],
-                                                                      first['cont'])
+            shape = 'call 0x%08X, continuation 0x%08X (6 columns)' % (exit_tr.target,
+                                                                     exit_tr.cont)
             rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X  0x%08X'
-                        % (p['pc'], p['pc'], first['target'], first['cont']))
-        print('  piece %d: pc 0x%08X .. 0x%08X  %s' % (k, p['pc'], p['end'], shape))
+                        % (p['pc'], p['pc'], exit_tr.target, exit_tr.cont))
+        extra = ('  [+%d in-block call(s): %s]'
+                 % (len(inline), ' '.join('%08X' % t.target for t in inline))) if inline else ''
+        print('  piece %d: pc 0x%08X .. 0x%08X  %s%s' % (k, p['pc'], p['end'], shape, extra))
         if show_asm:
             for addr, mnem, ops in chunks.instrs(chunk_base(p['pc'])):
                 if p['pc'] <= addr < p['end']:
@@ -237,7 +485,15 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
               'integers first, the k-th through gpr[3+k] and the m-th float through fpr[1+m]):')
         for r in rows:
             print('  ' + r)
-    print('verdict: %s' % ('SPLITTABLE' if ok else 'NOT SPLITTABLE (see REFUSE above)'))
+        inl = [t for t in calls if t.kind == 'call-in'
+               or (t.kind == 'tail' and chunk_base(t.target) == chunk_base(t.site))]
+        if inl:
+            print('in-block calls the body must make (one per site, in site order):')
+            for t in inl:
+                print('  /* %08X: %s */ tls_native_guest_call(cpu, 0x%08Xu);' % (t.site, t.mnem,
+                                                                                t.target))
+    print('verdict: %s' % ('EXPRESSIBLE (%s)' % cls.upper() if ok
+                           else 'NOT EXPRESSIBLE (see REFUSE above)'))
     return ok
 
 
@@ -262,69 +518,12 @@ def replacements():
     return out
 
 
-def list_candidates(n, max_bytes, min_rank):
-    """Functions from the 99 % slice that the split can express TODAY, best-ranked first."""
+def _queue_rows():
     import port_pilot
     chunks = Chunks()
     funcs = parse_symbols()
     syms = port_pilot.parse_symbols()
     done = manifest_pcs() | replacements()
-    rows = []
-    for r in port_pilot.parse_queue():
-        if r['rank'] < min_rank:
-            continue
-        if not r['file'].startswith('game_') or r['bytes'] > max_bytes:
-            continue
-        pc = syms.get(r['name'])
-        if pc is None and re.match(r'^fn_[0-9A-Fa-f]{8}$', r['name']):
-            pc = int(r['name'][3:], 16)
-        if pc is None or pc in done:
-            continue
-        f = funcs.get(pc)
-        if f is None:
-            continue
-        pieces, calls = plan(funcs, chunks, f)
-        kinds = [c['kind'] for c in calls]
-        if not kinds or 'bctrl' in kinds:
-            continue
-        if any(c['same_chunk'] for c in calls if c['kind'] in ('bl', 'b')):
-            continue
-        if not any(c['kind'] == 'bl' for c in calls):
-            continue                      # a tail-only function is not a continuation split
-        rows.append((r, f, pieces, calls))
-    rows.sort(key=lambda t: t[0]['rank'])
-    rows = rows[:n]
-    print('# %d candidate(s): every branch is a cross-chunk bl or b (no bctrl, no same-chunk call)'
-          % len(rows))
-    print('rank\tpc\tname\tfile\tbytes\tpieces\tcalls\ttails')
-    for r, f, pieces, calls in rows:
-        print('%d\t%08X\t%s\t%s\t%d\t%d\t%d\t%d'
-              % (r['rank'], f['addr'], r['name'], r['file'], r['bytes'], len(pieces),
-                 sum(1 for c in calls if c['kind'] == 'bl'),
-                 sum(1 for c in calls if c['kind'] == 'b')))
-    return 0
-
-
-def classify_all():
-    """The whole queue, by what the split can express TODAY. The planning number for the call wall.
-
-    Four classes, and they need different work:
-      leaf        no bl/b/tctrl at all - the old leaf batch (drained)
-      tail        a tail call only - the `pc` + 5th column row (AP-CP)
-      split       every call is a cross-chunk `bl`: N pieces, N rows (AP-CQ)
-      same-chunk  a call or tail whose target is in the same chunk: the callee ran inside the same
-                  block, so the oracle cannot stop mid-block and the charge would need two credits
-      indirect    a bctrl/bctr/blrl somewhere: the exit is data-dependent
-    """
-    import port_pilot
-    chunks = Chunks()
-    funcs = parse_symbols()
-    syms = port_pilot.parse_symbols()
-    done = manifest_pcs() | replacements()
-    counts = {'leaf': 0, 'tail': 0, 'split': 0, 'same-chunk': 0, 'indirect': 0, 'migrated': 0,
-              'no-chunk': 0}
-    pieces_total = 0
-    rows = []
     for r in port_pilot.parse_queue():
         if not r['file'].startswith('game_'):
             continue
@@ -335,46 +534,142 @@ def classify_all():
             continue
         f = funcs.get(pc)
         if f is None or chunks.file_of(pc) is None:
-            counts['no-chunk'] += 1
             continue
-        calls = chunks.calls_between(f['addr'], f['end'])
-        # The continuation of each `bl` is the next instruction address; plan() derives it, so use it
-        # rather than reading 'cont' here (it is 0 until plan() fills it, which made this count 2
-        # pieces for every function).
-        pieces, calls = plan(funcs, chunks, f)
-        kind_calls = [c for c in calls if c['kind'] in ('bl', 'b')]
-        has_indirect = any(c['kind'] == 'bctrl' for c in calls)
-        same = any(c['same_chunk'] for c in kind_calls)
-        if has_indirect:
-            cls = 'indirect'
-        elif same:
-            cls = 'same-chunk'
-        elif any(c['kind'] == 'bl' for c in kind_calls):
-            cls = 'split'
-            pieces_total += len(pieces)
-            rows.append((r['rank'], pc, r['name'], r['file'], r['bytes'], len(pieces),
-                         len([c for c in kind_calls if c['kind'] == 'bl'])))
-        elif kind_calls:
-            cls = 'tail'
-        else:
-            cls = 'leaf'
-        counts[cls] += 1
-        if pc in done:
-            counts['migrated'] += 1
-    total = sum(counts[k] for k in ('leaf', 'tail', 'split', 'same-chunk', 'indirect'))
-    print('# the 99 %% slice, classified by what a migration can express (%d game functions)'
-          % total)
-    for k in ('leaf', 'tail', 'split', 'same-chunk', 'indirect'):
-        print('%-12s %4d' % (k, counts[k]))
-    print('%-12s %4d  (any of the above that already has a row)' % ('migrated', counts['migrated']))
-    print('%-12s %4d  (queue rows with no generated chunk - check the symbol mapping)'
-          % ('no-chunk', counts['no-chunk']))
-    print('# SPLITTABLE TODAY: %d function(s), %d pieces = %d manifest rows'
-          % (counts['split'], pieces_total, pieces_total))
-    print('rank\tpc\tname\tfile\tbytes\tpieces\tcalls')
-    for row in sorted(rows)[:40]:
-        print('%d\t%08X\t%s\t%s\t%d\t%d\t%d' % row)
+        yield r, f, chunks, done
+
+
+def list_candidates(n, max_bytes, min_rank):
+    """Queue functions the migration can express TODAY, best-ranked first."""
+    rows = []
+    for r, f, chunks, done in _queue_rows():
+        if r['rank'] < min_rank or r['bytes'] > max_bytes or f['addr'] in done:
+            continue
+        cls, calls = classify(parse_symbols(), chunks, f)
+        if cls not in ('split', 'inline', 'mixed'):
+            continue
+        pieces, _ = plan(parse_symbols(), chunks, f)
+        rows.append((r['rank'], f['addr'], r['name'], r['file'], r['bytes'], cls, len(pieces),
+                     sum(1 for t in calls if t.kind in ('call-out',)),
+                     sum(1 for t in calls if t.kind == 'call-in')))
+    rows.sort()
+    rows = rows[:n]
+    print('# %d candidate(s): classes split / inline / mixed (no indirect, and every in-block '
+          'callee returns into its chunk)' % len(rows))
+    print('rank\tpc\tname\tfile\tbytes\tclass\tpieces\tcalls\tinline')
+    for row in rows:
+        print('%d\t%08X\t%s\t%s\t%d\t%s\t%d\t%d\t%d' % row)
     return 0
+
+
+def classify_all():
+    """The whole queue, by what a migration can express - the planning number for the call wall."""
+    chunks = Chunks()
+    funcs = parse_symbols()
+    counts = {}
+    rows = []
+    migrated = 0
+    for r, f, chunks, done in _queue_rows():
+        cls, calls = classify(funcs, chunks, f)
+        counts[cls] = counts.get(cls, 0) + 1
+        if f['addr'] in done:
+            migrated += 1
+        if cls in ('split', 'inline', 'mixed'):
+            pieces, _ = plan(funcs, chunks, f)
+            rows.append((r['rank'], f['addr'], r['name'], r['file'], r['bytes'], cls,
+                         len(pieces), sum(1 for t in calls if t.kind == 'call-out'),
+                         sum(1 for t in calls if t.kind == 'call-in')))
+    order = ('leaf', 'tail', 'split', 'inline', 'mixed', 'blocked', 'indirect', 'none')
+    total = sum(counts.values())
+    print('# the 99 %% slice, classified by the code the RECOMPILER EMITTED (%d game functions)'
+          % total)
+    for k in order:
+        if counts.get(k):
+            print('%-12s %4d' % (k, counts[k]))
+    print('%-12s %4d  (any of the above that already has a row)' % ('migrated', migrated))
+    expr = sum(counts.get(k, 0) for k in ('split', 'inline', 'mixed'))
+    print('# EXPRESSIBLE TODAY: %d function(s); of those %d need pieces (split/mixed) and %d are '
+          'one in-block body (inline)' % (expr, counts.get('split', 0) + counts.get('mixed', 0),
+                                          counts.get('inline', 0)))
+    print('# the in-block call is what unlocks: %d function(s) with an in-chunk call (%d inline + '
+          '%d mixed), %d refused because such a callee leaves the chunk'
+          % (counts.get('inline', 0) + counts.get('mixed', 0) + counts.get('blocked', 0),
+             counts.get('inline', 0), counts.get('mixed', 0), counts.get('blocked', 0)))
+    print('rank\tpc\tname\tfile\tbytes\tclass\tpieces\tcalls\tinline')
+    for row in sorted(rows)[:40]:
+        print('%d\t%08X\t%s\t%s\t%d\t%s\t%d\t%d\t%d' % row)
+    return 0
+
+
+def check_rows():
+    """Audit every manifest row against the emitted code.
+
+    A row is sound only if its body performs the IN-BLOCK CALLS its chunk requires: an in-chunk call
+    the body does not make is a call the migration silently dropped. The body is searched for
+    `tls_native_guest_call(cpu, 0x<target>)` at the site, and the piece rows are checked for the
+    split's own contract (the boundary is in another chunk).
+    """
+    chunks = Chunks()
+    funcs = parse_symbols()
+    bad = 0
+    rows = []
+    for line in MANIFEST.read_text(encoding='utf-8', errors='replace').splitlines():
+        line = line.split('#', 1)[0].strip()
+        if not line:
+            continue
+        f = line.split()
+        rows.append((int(f[0], 16), f[1], f[2], f[3], f[4] if len(f) > 4 else None,
+                     f[5] if len(f) > 5 else None))
+    for pc, fn, ret, args, stop, cont in rows:
+        body = None
+        for cand in NATIVE.glob('*.c'):
+            text = cand.read_text(encoding='utf-8', errors='replace')
+            if re.search(r'\b%s\s*\(CPUState' % re.escape(fn), text):
+                body = text
+                break
+        f = funcs.get(pc)
+        if f is None:
+            # A CONTINUATION piece is a mid-function address, so it has no symbol of its own: audit
+            # it inside the function that contains it, bounded by its continuation (or the end).
+            host = function_of(funcs, pc)
+            if host is None:
+                print('[row] %08X %s: no symbol and no containing function - cannot audit'
+                      % (pc, fn))
+                bad += 1
+                continue
+            f = {'name': host['name'], 'addr': pc, 'end': host['end'], 'section': host['section'],
+                 'size': host['end'] - pc}
+        base = chunk_base(pc)
+        # In-block calls the body MUST make: every in-chunk call in the row's own extent (and, for a
+        # continuation piece, in the piece's range). A `pc` row that names a cross-chunk tail is not
+        # an in-block call - that path still hands the target to the chassis.
+        need = [t for t in function_transfers(funcs, chunks, f)
+                if pc <= t.site < (int(cont, 16) if cont is not None else f['end'])
+                and t.kind in ('call-in', 'tail')
+                and chunk_base(t.target) == base]
+        have = set()
+        if body:
+            for m in re.finditer(r'tls_native_guest_call\s*\(\s*cpu\s*,\s*(0x[0-9A-Fa-f]{8})u?',
+                                 body):
+                have.add(int(m.group(1), 16))
+        missing = [t for t in need if t.target not in have]
+        note = []
+        if missing:
+            note.append('MISSING in-block call(s): ' + ', '.join('%08X' % t.target
+                                                                 for t in missing))
+        if cont is not None and chunk_base(pc) == chunk_base(int(stop, 16)):
+            note.append('piece boundary in the SAME chunk')
+        if ret == 'pc' and cont is None and stop is not None:
+            tgt = int(stop, 16)
+            if chunk_base(tgt) == base:
+                note.append('same-chunk tail: must now be an in-block call, not a `pc` leak')
+        if note:
+            bad += 1
+            print('[row] %08X %-26s %s' % (pc, fn, '; '.join(note)))
+        elif need:
+            print('[row] %08X %-26s ok: %d in-block call(s) all present in the body'
+                  % (pc, fn, len(need)))
+    print('\n# %d of %d row(s) need attention' % (bad, len(rows)))
+    return 1 if bad else 0
 
 
 def main():
@@ -382,6 +677,7 @@ def main():
     ap.add_argument('--plan', metavar='NAME_OR_PC')
     ap.add_argument('--list', type=int, metavar='N')
     ap.add_argument('--classify', action='store_true', help='classify the whole queue (no runner)')
+    ap.add_argument('--check-rows', action='store_true', help='audit the manifest against the chunks')
     ap.add_argument('--asm', action='store_true', help='with --plan: list each piece\'s instructions')
     ap.add_argument('--rows', action='store_true', help='with --plan: print manifest row templates')
     ap.add_argument('--max-bytes', type=int, default=1000)
@@ -389,6 +685,8 @@ def main():
     a = ap.parse_args()
     if a.classify:
         return classify_all()
+    if a.check_rows:
+        return check_rows()
     if a.list:
         return list_candidates(a.list, a.max_bytes, a.min_rank)
     if a.plan:

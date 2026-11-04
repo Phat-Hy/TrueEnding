@@ -221,6 +221,7 @@ static u32 s_native_mem_bytes;       /* bytes compared */
 static u32 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
 static u32 s_native_mem_stack;       /* bytes skipped because they are the callee's own frame */
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
+static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
 
 static u8* tls_journal_base(CPUState* cpu, u8 region) {
     return (region == TLS_JOURNAL_MEM1) ? cpu->ram : cpu->mem2;
@@ -526,6 +527,11 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
     return tls_probe_impl(ctx, pc, 0u);
 }
 
+/* 5c.46 AP-CQ: a piece's own checks live in tls_native_verify_piece, which then calls
+ * tls_native_verify for the stores. This flag keeps the whole-function lr invariant below from
+ * firing on a `pc` row, where the lr is the callee's return address by construction. */
+static int s_verify_is_piece;
+
 /* Compare the native body's result and stores against the original's, and print the evidence.
  * `ret_kind`: 0 = integer result in r3, 1 = f32 result in fpr1, 2 = void (memory is the only
  * observable, which is exactly what the store comparison is for). */
@@ -598,6 +604,23 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
             }
             fflush(stdout);
         }
+        /* 5c.46 AP-CR: THE WHOLE-FUNCTION lr INVARIANT. A non-`pc` row's case ends with
+         * `ctx->pc = ctx->lr`, so ctx->lr must still be the address the ORIGINAL's `blr` returned
+         * to. Until now nothing compared it: a body that clobbered lr (an in-block call left the
+         * helper's sentinel there, a callee's clobber leaked) would send the guest somewhere else
+         * and only the picture could notice. The oracle's run ends at the sentinel exactly when the
+         * original returned, so that is when the invariant is meaningful. */
+        if (!s_verify_is_piece && s_probe.pc_end == TLS_ORACLE_LR &&
+            ctx->lr != s_probe.entry_lr) {
+            s_native_lr_bad++;
+            if (s_native_reports < 8) {
+                s_native_reports++;
+                printf("[NativeCheck] %08X MISMATCH-LR native=%08X entry=%08X (the original returned "
+                       "to its caller's lr and the case continues at ctx->lr)\n", pc, ctx->lr,
+                       s_probe.entry_lr);
+                fflush(stdout);
+            }
+        }
     }
 
     if (s_native_trace_left > 0) {
@@ -651,7 +674,6 @@ void tls_native_mem_summary(void) {
  * ============================================================================================ */
 static u32 s_native_pc_bad;
 static u32 s_native_pc_checked;
-static u32 s_native_lr_bad;
 
 /* WHICH PIECE ROWS ACTUALLY RAN, and how often. The acceptance question for a split is not only
  * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
@@ -698,7 +720,9 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
     }
     /* The stores and the result register are the ordinary half of the check; a `pc` row has no
      * result register, which is why the kind is 2 (memory only). */
+    s_verify_is_piece = 1;
     tls_native_verify(ctx, pc, 0u, 2);
+    s_verify_is_piece = 0;
 }
 
 /* Evidence for the run summary: how many piece rows were checked and how many got the pc or the lr
@@ -711,6 +735,142 @@ void tls_native_piece_summary(void) {
         printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);
     fflush(stdout);
 }
+
+/* ============================================================================================
+ * 5c.46 AP-CR - THE IN-BLOCK GUEST CALL: a migrated body calling a callee the ORIGINAL ran inside
+ * the same block.
+ *
+ * THE FACT THE VEHICLE WAS MISSING. A `bl` has exactly two compiled shapes, and only one of them
+ * is a dispatch:
+ *
+ *   cross-chunk  ctx->lr = <cont>; ctx->pc = <callee>; return;   the chassis dispatches the callee
+ *                                                                (the continuation split, AP-CQ)
+ *   same-chunk   ctx->lr = <cont>; goto label_<callee>;          the callee ran INSIDE THE SAME
+ *                                                                BLOCK - the chassis never saw it
+ *
+ * A native body runs IN PLACE OF that one block, so for the second shape it must do what the goto
+ * did: run the callee now, in this block, and carry on in C afterwards. That is this helper. It
+ * runs the GENERATED CHUNK at the callee pc - the same code and the same labels the goto jumped
+ * to - and the callee's `blr` comes back to us because ctx->lr is the sentinel the oracle already
+ * uses to end a run (TLS_ORACLE_LR, an address no chunk can continue at).
+ *
+ * WHY IT IS EXACT, in three lines.
+ *   BLOCKS. The row's probe runs the WHOLE original function (it cannot stop mid-block) and stops
+ *   where the original's dispatch ended, so its `guard` is exactly what that one block cost - the
+ *   yields inside the callee included, because the oracle re-dispatches them exactly as this helper
+ *   does. The inline dispatches are not chassis blocks, so nothing is charged twice and nothing is
+ *   missing; the row's [NativeCharge] contribution is the same with and without the call.
+ *   STORES. The journal is armed across the whole native body (probe .. verify), so the callee's
+ *   stores are captured, compared byte for byte against the original's and skipped where they land
+ *   in the callee's own dead frame - the same rule the body's own stores follow.
+ *   PC. Nothing is handed to the chassis, so there is no pc to agree on: the body continues in C.
+ *
+ * WHAT IT REFUSES, all of it one physical fact - the original's block ENDED there, so no body can
+ * resume: the callee leaves the chunk (a cross-chunk call/tail inside it), an exception, or a
+ * runaway (200 000 dispatches). tools/port_split_bl.py --plan follows every in-chunk callee and
+ * refuses such a row before it is written; a run that reaches one prints INLINE-LEFT-CHUNK and
+ * stops with exit 4, because resuming would continue a block the guest did not continue.
+ *
+ * CYCLE NEUTRAL. The helper restores ctx->downcount, so the piece's charge (the oracle's dcyc) is
+ * the only decrementer accounting - the same model a leaf body follows, where native C consumes
+ * nothing. The inline dispatches therefore YIELD MORE OFTEN than the original would once the charge
+ * has already consumed the slice; that changes how many times this loop iterates and nothing about
+ * the guest's state or the block charge.
+ * ============================================================================================ */
+#define TLS_INLINE_PCS 16
+static struct { u32 pc; u32 n; u32 disp; } s_inline_pc[TLS_INLINE_PCS];
+static u32 s_inline_pc_n;
+static u32 s_inline_calls;
+static s64 s_inline_dispatches;
+
+void tls_native_guest_call(CPUState* ctx, u32 callee_pc) {
+    const u32 saved_lr = ctx->lr;
+    const s64 saved_dc = ctx->downcount;
+    const u32 entry_chunk = tls_chunk_base(callee_pc);
+    const u32 entry_pc = callee_pc;
+    u32 pc = callee_pc;
+    u32 disp = 0;
+
+    ctx->lr = TLS_ORACLE_LR;
+    for (;;) {
+        if (!tls_oracle_call_original(ctx, pc)) {
+            ctx->lr = saved_lr;
+            ctx->downcount = saved_dc;
+            printf("[NativeCheck] INLINE-NO-CHUNK: the in-block callee 0x%08X (site 0x%08X) has no "
+                   "recompiled code - the original would have hit the same wall\n", pc, entry_pc);
+            fflush(stdout);
+            exit(4);
+        }
+        disp++;
+        if (ctx->pc == TLS_ORACLE_LR) break;              /* the callee returned to the sentinel */
+        if (ctx->exception) {
+            ctx->lr = saved_lr;
+            ctx->downcount = saved_dc;
+            printf("[NativeCheck] INLINE-EXCEPTION at 0x%08X (callee 0x%08X): the original's block "
+                   "ended here\n", ctx->pc, entry_pc);
+            fflush(stdout);
+            exit(4);
+        }
+        if (tls_chunk_base(ctx->pc) != entry_chunk) {
+            /* The callee called or tail-jumped out of its chunk: the ORIGINAL's block ended here
+             * too, so the caller cannot resume in C. tools/port_split_bl.py refuses these rows. */
+            const u32 left = ctx->pc;
+            ctx->lr = saved_lr;
+            ctx->downcount = saved_dc;
+            printf("[NativeCheck] INLINE-LEFT-CHUNK: the in-block callee 0x%08X (site 0x%08X) left "
+                   "its chunk at 0x%08X for 0x%08X - the original's block ended there, so this row "
+                   "needs pieces, not an in-block call\n", entry_pc, pc, pc, left);
+            fflush(stdout);
+            exit(4);
+        }
+        if (disp >= 200000u) {
+            ctx->lr = saved_lr;
+            ctx->downcount = saved_dc;
+            printf("[NativeCheck] INLINE-RUNAWAY: the in-block callee 0x%08X (site 0x%08X) ran %u "
+                   "dispatches without returning\n", entry_pc, pc, disp);
+            fflush(stdout);
+            exit(4);
+        }
+        pc = ctx->pc;
+    }
+    ctx->lr = saved_lr;
+    ctx->downcount = saved_dc;
+
+    s_inline_calls++;
+    s_inline_dispatches += disp;
+    {
+        u32 i;
+        for (i = 0; i < s_inline_pc_n; i++) {
+            if (s_inline_pc[i].pc == entry_pc) {
+                s_inline_pc[i].n++;
+                s_inline_pc[i].disp += disp;
+                break;
+            }
+        }
+        if (i == s_inline_pc_n && s_inline_pc_n < TLS_INLINE_PCS) {
+            s_inline_pc[s_inline_pc_n].pc = entry_pc;
+            s_inline_pc[s_inline_pc_n].n = 1;
+            s_inline_pc[s_inline_pc_n].disp = disp;
+            s_inline_pc_n++;
+        }
+    }
+}
+
+/* The evidence line for the in-block calls: WHICH callee pcs actually ran inside a body, and how
+ * many chunk dispatches each absorbed. A row whose in-block call never executes in the measured
+ * frames proves nothing (the [NativePiece] lesson: 0x800C08F0 ran 12 822 times in the gate and 0
+ * times in the first 900 frames). Printed only when one ran. */
+void tls_native_inline_summary(void) {
+    if (!s_inline_calls) return;
+    printf("[NativeInline] %u in-block guest call(s), %lld chunk dispatch(es) absorbed into the "
+           "caller's own block (not charged: the oracle's guard already counted them)\n",
+           s_inline_calls, (long long)s_inline_dispatches);
+    for (u32 i = 0; i < s_inline_pc_n; i++)
+        printf("[NativeInline]   0x%08X  %u call(s), %u dispatch(es)\n", s_inline_pc[i].pc,
+               s_inline_pc[i].n, s_inline_pc[i].disp);
+    fflush(stdout);
+}
+
 
 /* 5c.46 AP-CK: A TEST OF THE JOURNAL ITSELF, because an IDEMPOTENT function cannot prove that the
  * undo works - a 48-byte copy ends up with the same bytes whether the oracle's stores were rolled
@@ -2820,6 +2980,10 @@ int main(int argc, char** argv) {
     /* 5c.46 AP-CQ: the continuation split's half - the pc each piece row continues at, and the lr
      * the callee returns through. Silent unless a `pc` row was dispatched. */
     tls_native_piece_summary();
+    /* 5c.46 AP-CR: the in-block half - which callees ran INSIDE a migrated body's own block and how
+     * many dispatches each absorbed. Silent unless a body made one, because a mechanism that never
+     * ran in the measured frames proves nothing. */
+    tls_native_inline_summary();
 
     if (enable_audio) {
         audio_player_shutdown();

@@ -64,6 +64,10 @@ extern u32 tls_native_fn_801370E0(CPUState* cpu);
 extern u32 tls_native_fn_800BFAC8(CPUState* cpu, u32, u32, u32);
 extern u32 tls_native_fn_800BFB2C(CPUState* cpu);
 extern u32 tls_native_fn_800BFB54(CPUState* cpu);
+extern s32 tls_native_fn_800A09D0(CPUState* cpu, u32, u32, u32);
+extern u32 tls_native_fn_8007A36C(CPUState* cpu);
+extern u32 tls_native_fn_8007A380(CPUState* cpu, u32, u32);
+extern u32 tls_native_fn_8007A40C(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -85,6 +89,20 @@ extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
  * a `pc` row was checked on memory only: a wrong tail target, a wrong continuation
  * or a wrong lr was invisible to the run. */
 extern void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr);
+/* 5c.46 AP-CR: THE IN-BLOCK GUEST CALL. A `bl` whose target is in the SAME chunk was
+ * compiled as `ctx->lr = <cont>; goto label_<callee>;` - the callee ran INSIDE the
+ * caller's block and the chassis never dispatched it. A migrated body does the same
+ * thing by calling this: it runs the generated chunk at the callee pc in the CALLER's
+ * own block, the callee's `blr` comes back through the oracle sentinel, and the
+ * helper restores lr and downcount (so the row's charge stays the only accounting).
+ * Use it at EVERY in-chunk call site; port_split_bl.py --rows prints them in order,
+ * and --check-rows fails a row whose body is missing one. Refuses (exit 4) if the
+ * callee leaves its chunk: then the original block ended there and the row needs
+ * pieces, not an in-block call. */
+extern void tls_native_guest_call(CPUState* ctx, u32 callee_pc);
+/* The run summary's in-block half: which callee pcs ran inside a body, how often, and
+ * how many chunk dispatches each absorbed. Silent when no body made one. */
+extern void tls_native_inline_summary(void);
 extern void tls_native_charge(int blocks);   /* SIGNED: a fresh-slice dispatch gives one back */
 extern u32 g_native_charged_chained_calls;
 /* The downcount an oracle run starts from, and the threshold the recompiled chunks use

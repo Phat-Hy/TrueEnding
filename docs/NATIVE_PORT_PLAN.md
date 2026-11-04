@@ -195,14 +195,24 @@ unchanged to the digit from the 55-function run (38 214 744 blocks), which is wh
 dispatches are the chassis's" means numerically. A piece's result is a pc, not r3, and it is checked
 against the pc the original's block actually ended at, plus the lr the callee returns through.
 
-The same change priced the rest of the call wall, and it is smaller than the 335 rows suggest
-(`python tools/port_split_bl.py --classify`): of the **400** game functions in the 99 % slice, 40 are
-leaves, 4 tail-only, **31 are splittable today (62 rows)**, **248 have a call whose target is in the
-SAME 16 KB chunk** — where the original ran the callee inside the same block, so neither the oracle
-(which cannot stop mid-block) nor a static charge is exact — and **77 call indirectly** (`bctrl`).
-The 248 are the next mechanism, not the next batch: either a deferred aggregate comparison (probe
-the whole original function once, compare at the last piece) or a finer chunk granularity, which is
-a `tools/DolRecomp` core change; the number to decide with is 248 against 31.
+**A `bl` whose target is in the SAME chunk is not a piece at all (2026-11-04, `5c.46 AP-CR`).** It
+compiled to `ctx->lr = <cont>; goto label_<callee>;` — the callee ran INSIDE the caller's block and the
+chassis never dispatched it — so the caller's body makes the call IN ITS OWN BLOCK with
+`tls_native_guest_call(cpu, <callee>)`, which runs the generated chunk at the callee pc exactly as the
+goto did. The oracle already runs the whole original function in one probe, so its `guard` counts the
+yields inside the callee too, and the charge stays exact with no pieces, no deferred journal and no
+credit arithmetic; the journal is armed across the body, so the callee's stores are compared like the
+body's own. The helper refuses the one case it cannot absorb — a callee whose own execution leaves the
+chunk, because then the ORIGINAL's block ended there and no body can resume — and the planning tool
+follows every in-chunk callee transitively to refuse those rows before they are written.
+
+Those two mechanisms also **corrected the call wall's arithmetic.** `tools/port_split_bl.py` was
+classifying transfers from the instruction COMMENT stream, which prints a local branch and a call the
+same way, so every unconditional `b` inside a function read as a tail call to a same-chunk target. Read
+from the code the recompiler actually emits, the **400** game functions in the 99 % slice are **71 leaf /
+169 split (8 tail-only + 161 real multi-piece splits = 2 157 pieces) / 8 inline / 13 mixed / 62 blocked /
+77 indirect**: **190 expressible today**, not 31 + a hard 248. The 62 blocked are the residue that does
+need the deferred design — pieces keyed INSIDE another function.
 
 
 ## 3. Verification strategy
@@ -254,8 +264,8 @@ a `tools/DolRecomp` core change; the number to decide with is 248 against 31.
 | executed functions with readable C | `coverage.tsv` + Track A's C set | **~15 % of samples** (84.7 % named, not the same thing as C) |
 | dispatches covered by C functions | same | to be established |
 | gate references identical | `tools/invariant.ps1` | PASS (with `TLS_NATIVE_CHARGE=1` too) |
-| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **62 rows** (5c.46 AP-CQ: 55 functions + three `bl` CALLERS as continuation splits, 7 piece rows, one of them a 3-piece chain whose middle piece calls again; `[NativeCharge] 38 214 744 blocks` — unchanged to the digit from the 55-row run, which is the charge being exact; `[NativePiece] 3 263 160 piece calls, 0 wrong pc, 0 wrong lr`). Before that: 33 (AP-CL's pilot), 52 (AP-CO), 55 (AP-CP's tail calls) |
-| **the call wall, priced** | `python tools/port_split_bl.py --classify` | of the 400 game functions in the 99 % slice: 40 leaf, 4 tail-only, **31 splittable today (62 rows)**, **248 whose call target is in the SAME 16 KB chunk** (the callee ran inside the same block - needs deferred aggregate verification or a finer chunk granularity), **77 indirect** (`bctrl`) |
+| **functions migrated to native C and ACCEPTED** | `port/native/manifest.tsv` | **66 rows** (5c.46 AP-CR: 62 + `fn_800A09D0` as the first IN-BLOCK CALL row — `[NativeInline] 175 030 in-block guest call(s), 3 521 542 dispatch(es) absorbed`, the callee's loop yields that the oracle's guard charges — + `fn_8007A36C`, a MIXED row set: 2 cross-chunk calls split into 3 pieces AND one in-block call inside piece 1, the three pieces dispatched 372 702 times each and charging 0 blocks, `[NativeCharge] 38 749 498` digit-identical to the run without them). Before that: 62 (AP-CQ's splits), 55 (AP-CP's tail calls), 52 (AP-CO), 33 (AP-CL's pilot) |
+| **the call wall, priced** | `python tools/port_split_bl.py --classify` | of the 400 game functions in the 99 % slice, classified from the EMITTED code: **71 leaf**, **169 split** (8 tail-only + 161 real splits = 2 157 pieces), **8 inline** (one in-block body), **13 mixed** (pieces + an in-block call), **62 blocked** (an in-chunk callee that leaves the chunk — the one class that still needs pieces keyed inside another function), **77 indirect** (`bctrl`). **190 expressible today** |
 | native build reaches frame N | `port/` target | not started |
 | PPC fallback functions executed per frame | runner instrumentation | 3 664 on the measured path |
 
