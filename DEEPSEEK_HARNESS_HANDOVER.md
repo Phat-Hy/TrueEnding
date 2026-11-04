@@ -18376,7 +18376,30 @@ So the journal armed across the whole native body **does** capture the callee's 
 
 **6. What the in-block row does to the charge, and one counter that does not add up.** Adding the `cmpr_encodeTexture` row back moves the totals by **+1 038 059 blocks** (≈ **16 per call**, which is exactly the absorbed-dispatch count `1 037 744` from its in-block callee: the original's block yielded once per encoder iteration and the oracle's `guard` charges each yield — this is AP-CR §3 working as designed), and `[NativePiece]` by **+64 859** (the row's dispatch count). But `[NativeCharge]`'s **"native call(s)"** counter moved by only **+19**, and its histogram's `b8+` bucket by **+21**, while the 1 038 059 blocks over 19 calls averages 54 618 blocks/call. Two of the three counters therefore disagree about how many times the row was charged, and **this session did not resolve it**; the acceptance does not depend on it (two gate runs, one with the row and one without, both PASS at the unchanged references with 0 differing bytes, and the negative test reproduces **all three** totals digit for digit). It is worth one hour with `TLS_NATIVE_TRACE` before anyone quotes `[NativeCharge]`'s call count or histogram **per row**; the block TOTAL is corroborated by the absorbed-dispatch count and by the delta between the two runs, so the charge itself is not in doubt.
 
-**7. Tooling: a triage that prices the QUEUE by hazard, not by rank.** `--plan` prints hazards one function at a time; the batch needed the whole queue sorted by "pieces with no branch leaving them" ÷ instructions. `build/triage_hazards.py` (scratch, not committed — `build/` is ignored) re-uses `port_split_bl`'s own parser to print, for all 190 expressible functions, `pieces / clean / dirty / instructions / clean-instructions-per-row`, and it produced this batch's four picks plus the next session's: **`fn_80219F84` 114 clean of 121 pieces, `gx_drawScreenQuad` 112 of 119, `fn_800AE568` 60 of 65, `fn_800AAE2C` 49 of 49 (594 instructions), `fn_800AB774` 47 of 50, `layout_drawPane` 46 of 51, `fn_80073A6C` 46 of 51, `fn_80095300` 28 of 31 at 3.6 instructions/row**. **A piece need not be migrated just because its function is**: a piece with a `CROSS`/`MERGE` into a path that contains a *different* call is the multi-exit class (not expressible), but leaving that one piece to the original chunk is always safe — the row before it hands over a pc, and a pc with no row simply runs the recompiled code. That is how 28 of `fn_80095300`'s 31 pieces, or 46 of `gx_drawScreenQuad`'s 119, can be taken without touching the multi-exit form.
+**7. Tooling: a triage that prices the QUEUE by hazard, not by rank.** `--plan` prints hazards one function at a time; the batch needed the whole queue sorted by "pieces with no branch leaving them" ÷ instructions. `build/triage_hazards.py` (the listing is below, because `build/` is git-ignored) re-uses `port_split_bl`'s own parser to print, for all 190 expressible functions, `pieces / clean / dirty / instructions / clean-instructions-per-row`, and it produced this batch's four picks plus the next session's: **`fn_80219F84` 114 clean of 121 pieces, `gx_drawScreenQuad` 112 of 119, `fn_800AE568` 60 of 65, `fn_800AAE2C` 49 of 49 (594 instructions), `fn_800AB774` 47 of 50, `layout_drawPane` 46 of 51, `fn_80073A6C` 46 of 51, `fn_80095300` 28 of 31 at 3.6 instructions/row**. ```python
+# build/triage_hazards.py - run from the workspace root. build/ is git-ignored, so this is the copy.
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'tools'))
+import port_split_bl as P
+chunks, funcs, done = P.Chunks(), P.parse_symbols(), P.manifest_pcs() | P.replacements()
+rows = []
+for r, f, ch, d in P._queue_rows():
+    if f['addr'] in done: continue
+    cls, calls = P.classify(funcs, chunks, f)
+    if cls not in ('split', 'inline', 'mixed'): continue
+    pieces, _ = P.plan(funcs, chunks, f)
+    cuts = [p['pc'] for p in pieces]
+    clean = [p for p in pieces if not P.piece_hazards(funcs, chunks, f, p, cuts)]
+    ninstr = lambda q: sum(1 for a, m, o in chunks.instrs(P.chunk_base(f['addr'])) if q['pc'] <= a < q['end'])
+    ci = sum(ninstr(p) for p in clean)
+    rows.append((-(len(clean), ), ci / max(1, len(clean)), r['rank'], f['addr'], r['name'], r['file'],
+                 cls, len(pieces), len(clean), sum(ninstr(p) for p in pieces), ci))
+rows.sort()
+print('rank  pc        name  cls pieces clean instr cleanI per-row  file')
+for x in rows:
+    print('%-4d %08X %-26.26s %-7s %-4d %-4d %-4d %-5d %-6.1f %s' % (x[2], x[3], x[4], x[6], x[7], x[8], x[9], x[10], x[1], x[5]))
+```
+**A piece need not be migrated just because its function is**: a piece with a `CROSS`/`MERGE` into a path that contains a *different* call is the multi-exit class (not expressible), but leaving that one piece to the original chunk is always safe — the row before it hands over a pc, and a pc with no row simply runs the recompiled code. That is how 28 of `fn_80095300`'s 31 pieces, or 46 of `gx_drawScreenQuad`'s 119, can be taken without touching the multi-exit form.
 
 **8. Sandbox note, because it cost time.** Three generated files under `recomp/` (`tls_native_decls.h`, `tls_native_cases.inc`, `tls_repl_gate_table.inc`) failed every write with **"Access is denied"** while new files in the same directory succeeded: they carried **no integrity label**, so the confined (Low-IL) token's no-write-up rule bit, not the DACL. `Move-Item` to `build/` worked where `Remove-Item` did not; the generator then recreated all three with the directory's inherited label and the build ran. If a build cannot regenerate one of them, move it aside — do not believe the compile error that follows.
 
