@@ -81,8 +81,23 @@ def load():
         if len(f) not in (4, 5, 6):
             raise SystemExit('manifest row needs 4, 5 or 6 columns: %r' % line)
         pc, fn, ret, args = f[:4]
-        stop = int(f[4], 16) if len(f) >= 5 else None
+        stop = None
+        ret_piece = False
         cont = int(f[5], 16) if len(f) == 6 else None
+        lr_slot = None
+        if len(f) >= 5:
+            # 5c.46 AP-DE: `ret:<off>` in the 5th column marks a RETURNING piece - a split's last
+            # piece, which ends in `blr` and returns the CALLER's lr from `[r1 + off]`. A bare hex 5th
+            # column is a TAIL target (AP-CP), so the two cannot be confused, and the token is what
+            # routes the row to tls_native_probe_piece_return(), which replaces that slot with the
+            # oracle sentinel for the duration of the original's run (see host_runner.c).
+            if f[4].lower().startswith('ret:'):
+                ret_piece = True
+                lr_slot = int(f[4].split(':', 1)[1], 0)
+            else:
+                stop = int(f[4], 16)
+        if ret_piece and (ret != 'pc' or cont is not None or lr_slot is None):
+            raise SystemExit('`ret:<off>` is only for a 4-column `pc` row: %r' % line)
         if stop is not None and ret != 'pc':
             raise SystemExit('only a `pc` row may name a boundary pc: %r' % line)
         if cont is not None:
@@ -111,7 +126,7 @@ def load():
             if a not in INT_TYPES + FLOAT_TYPES:
                 raise SystemExit('bad arg type %r' % a)
         rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': stop,
-                     'cont': cont})
+                     'cont': cont, 'ret_piece': ret_piece, 'lr_slot': lr_slot})
     if len({r['pc'] for r in rows}) != len(rows):
         raise SystemExit('duplicate pc in manifest')
     return rows
@@ -144,6 +159,13 @@ def render(rows):
                  ' * without the stop the oracle chained into the caller and over-charged (fn_80490E38:\n'
                  ' * 3 blocks per call that the original never spent). */')
     decls.append('extern int  tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc);')
+    decls.append('/* 5c.46 AP-DE: the probe a RETURNING piece uses (the manifest\'s 5th-column `ret`).\n'
+                 ' * The piece ends in `blr` and returns the caller\'s lr from the frame, so its target is\n'
+                 ' * data-dependent; the piece IS one block, so the oracle runs that block and stops, and\n'
+                 ' * gives one block back when the target stayed in the piece\'s own chunk. Without it the\n'
+                 ' * oracle chained into a same-chunk caller and journaled ITS stores as the piece\'s\n'
+                 ' * (measured: 303 523 wrong pc over 16 rows). */')
+    decls.append('extern int  tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
     decls.append('/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to')
     decls.append(' * continue at against the pc the ORIGINAL\'s block actually ended at (the')
@@ -223,8 +245,13 @@ def render(rows):
             # when the run comes back to the DISPATCH's lr, which is the only thing that makes a
             # piece whose caller lives in the same chunk verifiable (and exactly charged). A row with
             # a 5th column keeps its explicit boundary pc; one without passes 0.
-            cases.append('            tls_native_probe_piece(ctx, 0x%08Xu, %s);'
-                         % (r['pc'], ('0x%08Xu' % r['tail']) if r['tail'] is not None else '0u'))
+            # 5c.46 AP-DE: a RETURNING piece (`ret`) has no boundary pc to name - its target is the
+            # caller's lr read from the frame - so it uses the one-block probe instead.
+            cases.append('            %s(ctx, 0x%08Xu%s);'
+                         % ('tls_native_probe_piece_return' if r['ret_piece']
+                            else 'tls_native_probe_piece', r['pc'],
+                            ', %uu' % r['lr_slot'] if r['ret_piece']
+                            else (', 0x%08Xu' % r['tail']) if r['tail'] is not None else ', 0u'))
             cases.append('            const u32 next_pc = (u32)%s(%s);' % (r['fn'], ', '.join(call)))
             cases.append('            tls_native_verify_piece(ctx, 0x%08Xu, next_pc, %s);'
                          % (r['pc'], ('0x%08Xu' % r['cont']) if r['cont'] is not None else '0u'))

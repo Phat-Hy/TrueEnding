@@ -890,6 +890,22 @@ extern u32 tls_native_fn_800ACF48(CPUState* cpu);
 extern u32 tls_native_fn_800ACF54(CPUState* cpu);
 extern u32 tls_native_fn_800ACF88(CPUState* cpu);
 extern u32 tls_native_fn_800ACFB0(CPUState* cpu);
+extern u32 tls_native_fn_8009BF2C(CPUState* cpu);
+extern u32 tls_native_fn_8009E438(CPUState* cpu);
+extern u32 tls_native_fn_80236B74(CPUState* cpu);
+extern u32 tls_native_fn_800A08C4(CPUState* cpu);
+extern u32 tls_native_fn_80121E04(CPUState* cpu);
+extern u32 tls_native_fn_80093728(CPUState* cpu);
+extern u32 tls_native_fn_80053244(CPUState* cpu);
+extern u32 tls_native_fn_8046D7C4(CPUState* cpu);
+extern u32 tls_native_fn_80074B14(CPUState* cpu);
+extern u32 tls_native_fn_80717E84(CPUState* cpu);
+extern u32 tls_native_fn_803CD904(CPUState* cpu);
+extern u32 tls_native_fn_800A7840(CPUState* cpu);
+extern u32 tls_native_fn_804783B8(CPUState* cpu);
+extern u32 tls_native_fn_8047610C(CPUState* cpu);
+extern u32 tls_native_fn_8047483C(CPUState* cpu);
+extern u32 tls_native_fn_800ACFB8(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -908,6 +924,13 @@ extern int  tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc);
  * without the stop the oracle chained into the caller and over-charged (fn_80490E38:
  * 3 blocks per call that the original never spent). */
 extern int  tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc);
+/* 5c.46 AP-DE: the probe a RETURNING piece uses (the manifest's 5th-column `ret`).
+ * The piece ends in `blr` and returns the caller's lr from the frame, so its target is
+ * data-dependent; the piece IS one block, so the oracle runs that block and stops, and
+ * gives one block back when the target stayed in the piece's own chunk. Without it the
+ * oracle chained into a same-chunk caller and journaled ITS stores as the piece's
+ * (measured: 303 523 wrong pc over 16 rows). */
+extern int  tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
 /* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to
  * continue at against the pc the ORIGINAL's block actually ended at (the

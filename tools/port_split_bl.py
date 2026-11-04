@@ -706,7 +706,21 @@ def check_rows():
                                                                  for t in missing))
         if cont is not None and chunk_base(pc) == chunk_base(int(stop, 16)):
             note.append('piece boundary in the SAME chunk')
-        if ret == 'pc' and cont is None and stop is not None:
+        if ret == 'pc' and str(stop).lower().startswith('ret:'):
+            # 5c.46 AP-DE: a RETURNING piece. The chained shape it must produce is exact, so audit all
+            # three parts: the chunk's own code ends the piece in `blr`, it restores lr from the frame
+            # with an `mtlr` (otherwise the body would return the callee's continuation - its own pc -
+            # and dispatch itself forever), and the body returns cpu->lr rather than a constant.
+            code = [(a, m, o) for a, m, o in chunks.instrs(base) if pc <= a < f['end']]
+            while code and code[-1][1] == 'nop':
+                code.pop()
+            if not code or code[-1][1] != 'blr':
+                note.append('`ret` but the piece does not end in blr')
+            if not any(m == 'mtlr' for _, m, _ in code):
+                note.append('`ret` without an mtlr in the piece (cpu->lr is the callee continuation)')
+            if not (body and re.search(r'return\s+cpu->lr\s*;', body)):
+                note.append('`ret` but the body does not `return cpu->lr`')
+        elif ret == 'pc' and cont is None and stop is not None:
             tgt = int(stop, 16)
             if chunk_base(tgt) == base:
                 note.append('same-chunk tail: must now be an in-block call, not a `pc` leak')

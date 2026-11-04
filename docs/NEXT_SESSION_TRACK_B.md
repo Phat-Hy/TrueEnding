@@ -1,21 +1,22 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-DE** first, then **AP-DD**, **AP-DC**, **AP-DB** and **AP-CX**. **AP-DE** is the last batch:
-> **the locked L1 scratchpad (0xE0000000) is a JOURNALABLE region, not MMIO**, which revived **both**
-> functions the HOLD list had kept out since AP-CL (`0x800B4390`, the paired-single walk, and
-> `0x800B543C`) — their output is now compared **byte for byte** (885 224 points, +10 622 688 compared
-> bytes, 0 differing). It also **measured the continuation-piece probe gap** by emitting the piece that
-> RETURNS (every split function's epilogue, a 4-column row the table had never rendered): 16 rows,
-> `[NativeCheck] 804783B8 MISMATCH-PC native=804781E8 oracle=80473FF0 … guard=1`, **303 523 wrong pc**,
-> and the rows were removed — that gap is now the cheapest large win in the queue. And it found that the
-> **300-frame check's band is part of its contract**: at 300 frames it was clean and worthless because
-> 0 of the batch's 133 rows had dispatched (handover is 1 680).
-> **AP-DD** is the batch before it: the in-block call inside a PIECE (4 728 calls absorbing 24 768
-> dispatches), its +26 720 block delta, and the `xoris` high-half-immediate bug. **AP-DC**: 90 rows,
-> the emitter's refusals down to branch pieces + returning pieces. **AP-DB**: the replacement gate's
-> fixed 1 024-slot hash table (the vehicle could not hold a 700-row manifest at all) and the indirect
-> class measured. **AP-CX** closed the charge-counter question (a *substitution*, to the digit).
+> §5c.46 **AP-DF** first, then **AP-DE**, **AP-DD**, **AP-DC**, **AP-DB** and **AP-CX**. **AP-DF** closes
+> the continuation-piece probe gap: **the piece that RETURNS is checked, not assumed.** A `ret:<off>` row
+> (the 4-column `pc` row plus the frame slot its epilogue loads lr from) makes the probe put the ORACLE
+> SENTINEL in that slot, so the original's own `blr` leaves every chunk and the run stops at the piece's
+> return — with `pc_end` set to the saved frame value, which is exactly what the body returns. 16 rows,
+> 1 752 108 calls, `0 wrong pc`, and the family is no longer opt-in: every `--plan` now yields each split
+> function's epilogue. **The charge lesson cost one gate run**: a same-chunk TAIL is credited one block
+> (AP-CP), a same-chunk RETURN PIECE is **not** — it charges the piece protocol's zero, and the batch's
+> block delta is **+56**, the 56 calls in 1.75 M whose oracle ran a block at all.
+> **AP-DE** is the batch before it: **the locked L1 scratchpad (0xE0000000) is a JOURNALABLE region, not
+> MMIO**, which revived **both** functions the HOLD list had kept out since AP-CL (`0x800B4390`, the
+> paired-single walk, and `0x800B543C`) — their output is compared **byte for byte**. **AP-DD**: the
+> in-block call inside a PIECE (4 728 calls absorbing 24 768 dispatches) and the `xoris` high-half bug.
+> **AP-DC**: 90 rows and the hex-immediate lesson. **AP-DB**: the replacement gate's fixed 1 024-slot hash
+> table (the vehicle could not hold a 700-row manifest at all) and the indirect class measured.
+> **AP-CX** closed the charge-counter question (a *substitution*, to the digit).
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. Track A (decompilation) reports from a
@@ -48,18 +49,18 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources, sha256 `5CF60FD6…` (`logs_ap/exe_batch20.sha256`, rebuild from the committed tree bit-identical); **888 manifest rows**, `--check-rows` clean at **888/888** |
-| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 798 759 412 byte(s) compared, 0 differing byte(s)`, `[NativeCharge]` **43 303 288 blocks over 44 186 761 calls**, `[NativePiece]` **31 184 979 checked / 0 wrong pc / 0 wrong lr**, `[NativeLedger]` **888 pcs**, `[NativeInline]` 295 056 in-block calls absorbing 4 634 493 dispatches (`logs_ap/gate_batch20d.log.a1`; the 861-row accepted state is `gate_batch20b` + `exe_batch20_861rows.sha256` = `626B4280…`, the pre-prune 911-row state is `gate_batch20` + `exe_batch20_preprune.sha256` = `AEC1EF59…`, same counters to the digit, which is the proof the pruned rows contributed nothing) |
-| charge | **43 303 288** = AP-DD's 41 720 224 **+ 750 198** (`0x800B4390`, 159 164 calls) **+ 832 866** (`0x800B543C`, 50 950 calls) — the two whole-function rows' OWN guards. The 108 emitted piece rows charge **ZERO**: the block line is digit-identical between the 861-row and 888-row states. **A row with an in-block callee charges the callee's yields (AP-DD §2); a clean piece row charges nothing; a whole-function row charges its loop's yields (AP-DE §3).** |
-| natives | **888 rows, all accepted** — 778 inherited, **110 added this session** (108 emitted from 19 functions across two passes, 61 of 169 pruned for never running; 2 hand-written revived). Held back: **4 pcs** (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`) plus `port/native/HELD_fn_8071C420.c.txt` (AP-CS §5 — the same gap AP-DE measured) |
-| manifest | `port/native/manifest.tsv`: the store rule (**MEM1, MEM2 *or the locked L1 scratchpad*** — AP-DE §2), the sentinel-oracle rule, the pc/tail rule (5th column), THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL (a same-chunk `bl` is not a piece), THE CHARGE-SUBSTITUTION RULE (AP-CX §2), and a **returning-piece** note: the emitter's `--returning-pieces` output is NOT manifest-able until the probe can stop at the frame-restored lr |
-| tooling | **`tools/port_emit_pieces.py`** — renders piece bodies straight from `--plan --asm`; its table covers `psq_l/psq_st/psq_lx/psq_stx` (via `ppc_psq_load_inline`/`ppc_psq_store_inline`), the whole float family (via `ppc_fadds`…/`ppc_fma`/`ppc_fcmp`/`ppc_fres`/`ppc_frsqrte`/`ppc_fctiw`/`ppc_frsp`), `lfd/stfd/sth/stwu/stwux/stmw/lmw/mflr/mtlr`, the integer ALU, the indexed loads/stores, the in-block call inside a piece, `rlwinm` SH≠0 as a rotate, and **now the piece that RETURNS** (`blr` → `return cpu->lr`, gated behind `--returning-pieces` — see item 1 and the traps); it refuses the branch chains (`cmpwi`/`bc`/`b`/`mtctr`). **`tools/native_check.ps1` (new)** is the pre-gate check as a script (`-Tag`, `-Frames N`, prints every `[NativeCheck]` by kind and pc). **`tools/port_survey_queue.py [N]`** dry-runs the REAL emitter over the queue (`pieces / clean / emitted / refused / top refusal` per function) and prices any translator entry. **`tools/port_emit_batch.py --write --fns pc:sym:file,…`** writes bodies + manifest block and appends only rows the manifest lacks. **`tools/port_prune_rows.py <gate log>`** drops every row not in `[NativeLedger]`. **`tools/triage_untouched.py`** (skips a function when ANY row lies inside it) is the queue. **`tools/indirect_scan.py`** + **`tools/indirect_report.py`** are the indirect measurement. `tools/port_split_bl.py`: `--plan [--asm] [--rows]`, `--list N`, `--classify`, `--check-rows`. `TLS_NATIVE_LEDGER=1` (per-pc charge ledger, totals must equal `[NativeCharge]`), `TLS_NATIVE_INDIRECT=build/indirect_heads.txt` |
+| runner | built from the committed sources, sha256 `51E8EF8A…` (`logs_ap/exe_batch21.sha256`, rebuild from the committed tree bit-identical); **904 manifest rows**, `--check-rows` clean at **904/904** |
+| gate | **PASS attempt 1** with `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1`: handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, **zero `[NativeCheck]`**, `[NativeMem] … 799 001 140 byte(s) compared, 0 differing byte(s)`, `[NativeCharge]` **43 303 344 blocks over 45 920 605 calls**, `[NativePiece]` **32 918 823 checked / 0 wrong pc / 0 wrong lr**, `[NativeLedger]` **904 pcs**, `[NativeInline]` 295 056 in-block calls absorbing 4 634 493 dispatches (`logs_ap/gate_batch20f.log.a1`; the 888-row state is `gate_batch20d` + `exe_batch20.sha256` = `5CF60FD6…`, the 861-row state `gate_batch20b` + `exe_batch20_861rows.sha256` = `626B4280…`, the pre-prune 911-row state `gate_batch20` + `exe_batch20_preprune.sha256` = `AEC1EF59…`) |
+| charge | **43 303 344** = AP-DE's 43 303 288 **+ 56**, the 56 calls (of 1 752 108) where a returning piece's oracle ran a block at all. The rule, now measured three ways: **a row with an in-block callee charges the callee's yields (AP-DD §2); a clean PIECE row charges nothing — including a RETURNING piece whose target stays in its own chunk (AP-DF §4); a whole-function row charges its loop's yields (AP-DE §3).** A same-chunk **tail** is credited one block (AP-CP); a same-chunk **return piece** is NOT — trying `guard − 1` moved frame 2800 to `65517FCF…` and **failed the gate** (43 005 902 blocks). |
+| natives | **904 rows, all accepted** — 888 inherited this session, **+16 returning pieces** (AP-DF) after the **110** of AP-DE (108 emitted from 19 functions across two passes, 61 of 169 pruned for never running; 2 hand-written revived). Held back: **4 pcs** (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`) plus `port/native/HELD_fn_8071C420.c.txt` — the last one is now expressible by AP-DF's shape and only needs its body re-emitted as a `ret:<off>` row |
+| manifest | `port/native/manifest.tsv`: the store rule (**MEM1, MEM2 *or the locked L1 scratchpad*** — AP-DE §2), the sentinel-oracle rule, the pc/tail rule (5th column), **the RETURNING PIECE's `ret:<off>` 5th-column token (AP-DF)** — `<off>` is the frame slot the epilogue loads lr from, the last `lwz rX, off(r1)` feeding the `mtlr rX` — THE CONTINUATION SPLIT (6th column), THE IN-BLOCK CALL, THE CHARGE-SUBSTITUTION RULE |
+| tooling | **`tools/port_emit_pieces.py`** — renders piece bodies straight from `--plan --asm`; its table covers `psq_l/psq_st/psq_lx/psq_stx` (via `ppc_psq_load_inline`/`ppc_psq_store_inline`), the whole float family (via `ppc_fadds`…/`ppc_fma`/`ppc_fcmp`/`ppc_fres`/`ppc_frsqrte`/`ppc_fctiw`/`ppc_frsp`), `lfd/stfd/sth/stwu/stwux/stmw/lmw/mflr/mtlr`, the integer ALU, the indexed loads/stores, the in-block call inside a piece, `rlwinm` SH≠0 as a rotate, and **now the piece that RETURNS** (`blr` → `return cpu->lr`, emitted BY DEFAULT as a `ret:<off>` row since AP-DF — see item 1 and the traps); it refuses the branch chains (`cmpwi`/`bc`/`b`/`mtctr`). **`tools/native_check.ps1` (new)** is the pre-gate check as a script (`-Tag`, `-Frames N`, prints every `[NativeCheck]` by kind and pc). **`tools/port_survey_queue.py [N]`** dry-runs the REAL emitter over the queue (`pieces / clean / emitted / refused / top refusal` per function) and prices any translator entry. **`tools/port_emit_batch.py --write --fns pc:sym:file,…`** writes bodies + manifest block and appends only rows the manifest lacks. **`tools/port_prune_rows.py <gate log>`** drops every row not in `[NativeLedger]`. **`tools/triage_untouched.py`** (skips a function when ANY row lies inside it) is the queue. **`tools/indirect_scan.py`** + **`tools/indirect_report.py`** are the indirect measurement. `tools/port_split_bl.py`: `--plan [--asm] [--rows]`, `--list N`, `--classify`, `--check-rows`. `TLS_NATIVE_LEDGER=1` (per-pc charge ledger, totals must equal `[NativeCharge]`), `TLS_NATIVE_INDIRECT=build/indirect_heads.txt` |
 | held back | `port/decompiled/HOLD.txt` — 4 pcs; `port/native/HELD_fn_8071C420.c.txt` |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DE did not touch it** — the locked-scratchpad region needed no core change |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | control band | session start frame 300 CPU **12.57 ms** / Gfx **19.27 ms** (`logs_ap/perf/base_next11.log`) — quote the pair and the run's own Gfx time, not a threshold |
 | call wall | 400 game functions with a generated chunk in the 99 % slice, classified from the EMITTED code: 71 leaf, 169 split (8 tail-only + 161 real), 8 inline, 13 mixed, 62 blocked, 77 indirect. **132 migrated + 22 partial = 154 with at least one row of 190 expressible** (AP-DE §7); **110 untouched functions / 297 clean pieces** |
-| the queue | `triage_untouched.py`: **110 untouched functions / 297 clean pieces** — and the usable rate has fallen: the top 16 functions emit **97 rows of which 81 are usable**, because 16 are returning pieces. Prune rates: 51 of 132 (39 %) in the first pass, 10 of 37 (27 %) in the second. `fn_80478204` dispatched **3 of 8** and lost its entry; `fn_800748D8` and `fn_8009E1E4` dispatched **every** row |
+| the queue | `triage_untouched.py`: **105 untouched functions / 297 clean pieces**, and the top 16 of them emit **97 usable rows** now that returning pieces are checked (81 before AP-DF). Prune rates: 51 of 132 (39 %), 10 of 37 (27 %), 0 of 16 returning pieces (all dispatched). `fn_80478204` dispatched **3 of 8** and its returning piece 5 579 times; `fn_800748D8` and `fn_8009E1E4` dispatched **every** row |
 | indirect (measured) | **7 267 970** lr-test firings on the gate's 3 520 frames, of which **3 066 615 (42 %) are callee RETURNS** (`target == continuation` — filter them, `tools/indirect_report.py` does) → **4 201 355 true indirect calls over 707 sites**, 1 413 (site,target) pairs. **582 sites (82 %) took exactly ONE target**; 92 took 2-4, 24 took 5-16, **9 took >16** (the `atn_Task_executeChildren` shape, 70 targets). Only **60 pairs / 1 013 045 calls (24 %)** hit a target that already has a row; 1 350 pairs / 3 186 379 calls have none |
 | executed code | 3 664 functions / 1.98 MB; the top 47 are 80 % of dispatches (logs_ap/coverage.tsv) |
 | Track A | hands over files (no pushes, no writes into the live worktree) from its own line: G:\Program\TrueEnding-TrackA\build\port_batch{,2}\; treat the hash as provenance only — the bodies absorb because they compile here and the gate accepts them |
@@ -79,49 +80,33 @@ hangs before the first guest block read the trap about the replacement gate.
 
 ## Next work, in order
 
-**1. THE CONTINUATION-PIECE PROBE GAP — the cheapest large win, and it is now measured, not guessed.**
-A split function's LAST piece ends in `blr`, so it is a 4-column `pc` row whose body returns the CALLER's
-lr read from the frame. The probe cannot stop the oracle there: the piece is dispatched with
-`cpu->lr = <its own pc>`, so the "stop at the dispatch lr" test never fires, and when the caller is in the
-same 16 KiB chunk the oracle chains into it inside one block — `pc_end` becomes the caller's continuation,
-`guard` charges a dispatch the original never spent, and the chained block's STORES are journaled as if
-the piece had made them (measured: `0x804783B8`, 303 523 wrong pc over 16 rows, 8 + 8 printed lines). The
-fix is bounded and the datum is already in the plan:
-
-* `--plan` prints the epilogue as `lwz rX, off(r1)` immediately followed by `mtlr rX` — that slot holds the
-  return pc. Carry `off` (a 7th manifest column, or a per-row "returns the caller's lr" flag plus the
-  offset) into the generated case.
-* `tls_native_probe_piece()` gains a mode: save `[r1+off]`, write `TLS_ORACLE_LR` there (**journaled**, so
-  the rollback puts it back), run the original — its `blr` now leaves every chunk and the run stops after
-  the piece's own block with `guard = 0`. `tls_native_verify_piece()` then compares the body's returned pc
-  against the SAVED original frame value, not against `pc_end`.
-* `--check-rows` must audit the pair (a 4-column row carrying the flag must have the `lwz`/`mtlr` shape).
-* Payoff: `python tools/port_emit_pieces.py <plan> <out> <name> --returning-pieces` already emits **16 rows
-  across 19 functions**, ~1 hot row per split function over the remaining 110, and it revives `fn_8071C420`
-  (held since AP-CS §5).
-* Until it lands: **do not add a returning-piece row.** They cannot be checked, and 16 of them failed the
-  first full-length check the day they were emitted.
-
-**2. KEEP BATCHING** — ~2-8 usable rows per untouched function now. The loop, in order: `python
+**1. KEEP BATCHING — the returning piece is free now, so it is the cheapest increment per function.**
+Every `--plan` yields each split function's epilogue (`ret:<off>`) and the probe checks it: over the top 16
+untouched functions the emitter's total is **97 rows** (81 before AP-DF). The loop, in order: `python
 tools/port_survey_queue.py 24` → `python tools/port_emit_batch.py --write --fns pc:sym:file,…` → `python
 tools/port_split_bl.py --check-rows` → **a FULL-LENGTH check** (`pwsh -NoProfile -File
 tools/native_check.ps1 -Tag <tag> -Frames 3520 -ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_LEDGER=1"`,
 ≈5 min) → one gate run → `python tools/port_prune_rows.py <gate log>` → re-gate for the accepted state.
 Two gate-class runs per batch; expect 25-40 % of emitted rows pruned. **The check's length must cover the
-batch's band** (see traps). `fn_800A73A4` 11 emitted, `fn_80478204` 8, `fn_80475F20` 8, `fn_80474678` 8,
-`fn_800ACCB8` 7 are the picks whose rows were pruned unseen this session — they will dispatch again only on
-content that runs them.
+batch's band** (see traps), and **a pruned row comes back on a re-emit** (keep `build/pruned_batch20.txt`
+and subtract it). `fn_8008E818` (8 clean pieces, 47.9 instructions/row), `fn_8039AB10` (7 of 11),
+`fn_8005E838` (7 of 13), `fn_800A8CB8` (7 of 8), `fn_80231508` (6 of 9), `mission_updateObjectiveTarget`
+(6 of 7) are the top of `triage_untouched.py`'s queue (105 functions left, 297 clean pieces).
 
-**3. THE MULTI-EXIT MANIFEST FORM** — the only big design job left, and still three backlog items in one:
+**2. THE MULTI-EXIT MANIFEST FORM** — the only big design job left, and still three backlog items in one:
 the emitter's remaining branch pieces (271), the 62 `blocked` functions (a piece keyed INSIDE an in-chunk
 callee that leaves the chunk) and the 9 indirect dispatch tables. One row must say "this piece exits to one
 of N (pc, lr) pairs, chosen by data"; the probe must accept any of them from the oracle's `pc_end`; and
-`--check-rows` must audit it. Read AP-CT §4 and AP-CS §5 first — the same shape.
+`--check-rows` must audit it. Read AP-CT §4 and AP-CS §5 first — the same shape. Note that AP-DF's trick
+generalises: the probe already accepts a DATA-DEPENDENT stop when it can be told where to put the sentinel.
 
-**4. THE 582 ONE-TARGET INDIRECT SITES** (measured, AP-DB §6): a one-target site is a `pc` row whose body
+**3. THE 582 ONE-TARGET INDIRECT SITES** (measured, AP-DB §6): a one-target site is a `pc` row whose body
 returns the observed target, checked against the oracle's `pc_end` on every call. The site list comes out of
 `[NativeIndirect]`; skip `atn_Task_executeChildren`'s 70-target site. Underneath it is the same "N (pc, lr)
-pairs" problem as item 3.
+pairs" problem as item 2.
+
+**4. `fn_8071C420`, now expressible** (held since AP-CS §5): its last piece needs exactly AP-DF's shape —
+re-emit its body with a 4-column `ret:<off>` row and gate it. One function, one run.
 
 **5. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
 native boot frame. `python tools/port_build.py --endian-scan`: 288 of 990 units pun guest memory 996 times
@@ -134,9 +119,15 @@ with zero explicit `be*` calls — that is the retrofit list.
   display lists into it is now acceptable. Anything else outside MEM1/MEM2 still reports `NON-RAM-STORE` and
   is still refused. Before claiming a row was refused for write-scope, read WHICH address:
   `[NativeCheck] … NON-RAM-STORE at <ea>`.
-* **A RETURNING PIECE'S ROW IS UNPROVEN TODAY** (AP-DE §4): 16 emitted, 303 523 wrong pc, all removed. The
-  emitter refuses them by default; `--returning-pieces` is the opt-in that produces rows the probe cannot
-  check. Do not add one until item 1 lands.
+* **A RETURNING PIECE'S ROW IS `ret:<off>` AND THAT TOKEN IS THE WHOLE CHECK** (AP-DF). `<off>` is the
+  frame slot the epilogue loads lr from (the last `lwz rX, off(r1)` feeding the `mtlr rX`), and the probe
+  puts the ORACLE SENTINEL there so the original's `blr` leaves every chunk and the run stops at the piece's
+  own return; `pc_end` is then the SAVED frame value, which is what the body returns. A 4-column form of the
+  same row is a returning piece **the probe cannot verify** — `--check-rows` fails it. Two rules that came
+  out of getting this wrong: **"run one chassis block then stop" does NOT work** (the chunk continues at an
+  in-chunk return target INSIDE one `tls_oracle_call_original` call, so the caller's continuation ran in the
+  same call and its stores were journaled as the piece's); and **a same-chunk return piece charges ZERO,
+  not −1** (the −1 tail credit moved frame 2800 and failed the gate).
 * **THE 300-FRAME CHECK'S LENGTH MUST COVER THE BATCH'S BAND** (AP-DE §5). Handover is guest frame 1 680; at
   300 frames this batch's rows had not dispatched at all, and the check was clean and worthless. Use
   `-Frames 3520` unless you know the rows run early (the boot/strap band is frames 0-1 000).
@@ -199,9 +190,9 @@ One batch of **≥ 25 rows** from the remaining expressible functions, gate-acce
 one gate PASS under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1`, zero `[NativeCheck]` of every kind,
 `[NativeMem]` … **0 differing byte(s)**, the references unchanged (handover 1 680, popup `A81F3E35…`, content
 `54CB46BD…`, save 1 348 992 / 29 344 B), a binary hash in `logs_ap/exe_batch<N>.sha256`, and **every new row
-dispatched at least once** (quote the `[NativePiece]`/`[NativeLedger]` per-pc lines). Plus **one** of: **the
-continuation-piece probe gap closed** (item 1 — it also revives `fn_8071C420`), a blocked function broken open
-(the multi-exit form, item 3), the one-target indirect sites migrated (item 4), or another held body revived.
-Leaves, tail calls, cross-chunk `bl` callers, whole-function in-block calls, the in-block call inside a
-piece, the store-carrying in-block call, the **locked-scratchpad store** and the charge accounting are all
-done; **the returning piece is emitted but not yet checkable**.
+dispatched at least once** (quote the `[NativePiece]`/`[NativeLedger]` per-pc lines). Plus **one** of: the
+**multi-exit manifest form** (item 2 — the 271 branch pieces, the 62 `blocked`, the 9 dispatch tables), the
+one-target indirect sites migrated (item 3), a held body revived (`fn_8071C420`, item 4), or another new
+instruction/exit family carried end to end. Leaves, tail calls, cross-chunk `bl` callers, whole-function
+in-block calls, the in-block call inside a piece, the store-carrying in-block call, the **locked-scratchpad
+store**, **the returning piece** and the charge accounting are all done.

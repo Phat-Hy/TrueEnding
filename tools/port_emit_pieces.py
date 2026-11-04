@@ -414,19 +414,6 @@ emitted, refused = [], []
 for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     rest = p['rest']
     m = re.match(r'call 0x([0-9A-F]{8}), continuation 0x([0-9A-F]{8})', rest)
-    if not m and rest.startswith('returns (no call)') and '--returning-pieces' not in sys.argv:
-        # REFUSED BY DEFAULT (5c.46 AP-DE, measured): the emission below is correct, and the ROWS it
-        # produces cannot be CHECKED yet. A returning piece is dispatched with cpu->lr = the callee's
-        # continuation (its own pc), so when the CALLER lives in the same 16 KiB chunk the oracle's
-        # `blr` chains into the caller inside one block: the probe then reports pc_end = the caller's
-        # continuation, charges guard = 1 (a dispatch the original never spent), and journals the
-        # chained block's STORES as if the piece had made them. Measured on 0x804783B8: eight
-        # MISMATCH-PC (native 804781E8 / oracle 80473FF0) and eight MISMATCH-MEM lines, 303 523 wrong
-        # pc over 16 emitted rows. That is AP-CS §5's continuation-piece gap, item 6 of the brief - it
-        # needs a probe that is told the FRAME-RESTORED return pc (the `lwz rX,off(r1)` feeding the
-        # `mtlr rX` is in the plan, so the datum exists), and until it exists the rows are unproven.
-        refused.append((p['piece'], pc, 'returns (needs --returning-pieces; probe cannot stop at the '
-                                        'frame-restored lr yet)')); continue
     if not m and rest.startswith('returns (no call)'):
         # 5c.46 AP-DE: THE RETURNING PIECE. Every split's LAST piece ends in `blr` rather than handing
         # a callee over, so it is a 4-column `pc` row: no boundary, no continuation, and the body
@@ -454,6 +441,23 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
                     break
         if why:
             refused.append((p['piece'], pc, why)); continue
+        # 5c.46 AP-DE: the offset the epilogue restores lr FROM - the manifest's ret:<off> and
+        # the slot tls_native_probe_piece_return() replaces with the oracle sentinel, which makes
+        # the original's blr leave every chunk and stop at the piece's own return. It is the LAST
+        # lwz rX, off(r1) that feeds the stream's mtlr rX.
+        lr_off = None
+        mtlr_reg = None
+        for _, kind, ops in p['ins']:
+            if kind == 'mtlr':
+                mtlr_reg = ops.strip()
+        if mtlr_reg is not None:
+            for _, kind, ops in p['ins']:
+                mm = (re.match(r'%s, (-?\d+)\(r1\)$' % re.escape(mtlr_reg), ops)
+                      if kind in ('lwz', 'lwzu') else None)
+                if mm:
+                    lr_off = int(mm.group(1))
+        if lr_off is None:
+            refused.append((p['piece'], pc, 'returns without naming the frame slot of lr')); continue
         body, callees = [], []
         last = len(p['ins']) - 1
         try:
@@ -462,7 +466,7 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
-                        'body': body, 'ins': p['ins']})
+                        'body': body, 'ins': p['ins'], 'lr_off': lr_off})
         continue
     if not m:
         refused.append((p['piece'], pc, 'not a plain cross-chunk call')); continue
@@ -486,7 +490,7 @@ if '--write' in sys.argv:
     lines = []
     for e in emitted:
         if e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none' % (e['pc'], e['pc']))
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  ret:%d' % (e['pc'], e['pc'], e['lr_off']))
         else:
             lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s'
                          % (e['pc'], e['pc'], e['callee'], e['cont']))
@@ -515,8 +519,8 @@ if '--write' in sys.argv:
     rows = []
     for e in emitted:
         if e['callee'] is None:
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (returns the caller\'s lr)'
-                        % (e['pc'], e['pc'], e['piece']))
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\tret:%d\t# piece %d (returns the caller\'s lr from r1+%d)'
+                        % (e['pc'], e['pc'], e['lr_off'], e['piece'], e['lr_off']))
         else:
             rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t0x%s\t0x%s\t# piece %d'
                         % (e['pc'], e['pc'], e['callee'], e['cont'], e['piece']))

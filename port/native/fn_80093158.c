@@ -21,7 +21,7 @@
 // PORT-ROW: 0x80093384  tls_native_fn_80093384  pc  none  0x80013F78  0x800933A8
 // PORT-ROW: 0x800933A8  tls_native_fn_800933A8  pc  none  0x8006B174  0x800933B4
 // PORT-ROW: 0x800936D8  tls_native_fn_800936D8  pc  none  0x800697D8  0x800936E4
-// PORT-ROW: 0x80093728  tls_native_fn_80093728  pc  none
+// PORT-ROW: 0x80093728  tls_native_fn_80093728  pc  none  ret
 #include <string.h>
 #include <math.h>
 #include "cpu/cpu.h"
