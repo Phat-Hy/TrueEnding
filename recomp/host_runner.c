@@ -75,8 +75,11 @@ static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(bl
  * and block counters it sums ARE s_native_charge_calls / s_native_charge_total, so `[NativeLedger]`'s
  * totals must equal `[NativeCharge]`'s line to the digit - and they did, at 221 pcs / 31 161 483
  * calls / 41 693 504 blocks, which is what closed the question. Off (one cached byte per probe) unless
- * the variable is set; ~250 slots covers the manifest. */
-#define TLS_LEDGER_PCS 1024
+ * the variable is set; ~250 slots covers the manifest.
+ * 5c.46 AP-DE: raised 1 024 -> 2 048 BEFORE the batch rather than after, because the manifest is 910
+ * rows after this session's append: a full list stops recording silently, which is the failure mode
+ * AP-CT §6 / AP-DC §3 named twice. */
+#define TLS_LEDGER_PCS 2048
 typedef struct { u32 pc; u32 probe; u32 zero; u32 charged; s64 blocks; } TlsLedgerEntry;
 static TlsLedgerEntry s_ledger[TLS_LEDGER_PCS];
 static u32 s_ledger_n;
@@ -177,8 +180,11 @@ s64 tls_oracle_downcount(void) { return -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET - (1
  * comparison possible and the rollback exact, not to impose an order.
  *
  * WHAT IT CANNOT SEE, and therefore what the manifest's rule says. (a) A store outside MEM1/MEM2
- * (the GX FIFO, a hardware register) is reported as NON-RAM-STORE and the run is not acceptable,
- * because it cannot be undone. (b) A host write that bypasses mem_write*() entirely - a few
+ * and outside the locked L1 scratchpad (the GX FIFO, a hardware register) is reported as
+ * NON-RAM-STORE and the run is not acceptable, because it cannot be undone. The locked scratchpad at
+ * 0xE0000000 is NOT in that group since AP-DE: it is a host buffer the runner owns, so it is
+ * journaled, rolled back and compared like RAM (see TLS_JOURNAL_LOCKED below). (b) A host write that
+ * bypasses mem_write*() entirely - a few
  * replacements write into cpu->ram directly - is invisible to the journal; leaves only, and the
  * rule is written down. (c) A call that stores more than TLS_JOURNAL_CAP times cannot be rolled
  * back, so the run stops rather than measuring corrupt memory.
@@ -264,7 +270,26 @@ static u32 s_native_mem_stack;       /* bytes skipped because they are the calle
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
 static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
 
+/* 5c.46 AP-DE: THE LOCKED L1 SCRATCHPAD IS A THIRD JOURNALABLE REGION, and it is not MMIO.
+ *
+ * Gekko's locked L1 data cache (0xE0000000..0xE000FFFF) is where this game's display-list builders
+ * stage their vertices, exactly as the hardware's DMA expects, so a whole class of game functions
+ * writes there. `resolve_addr()` does not map it, so the store lands on the external hook and the
+ * journal used to see TLS_JOURNAL_OTHER: `NON-RAM-STORE`, the row refused (that is what held
+ * 0x800B543C since AP-CL and what refused the revived 0x800B4390 on its first full-length check).
+ * But the runner MODELS the scratchpad as a plain 64 KiB host buffer (`g_locked_cache`, cpu.h), and
+ * the external hook's whole effect on that range is a byte store into it - so the same
+ * journal/rollback/compare the RAM regions get is exactly sound here.
+ *
+ * The fix is entirely on this side: cpu.c already journals every external-hook store with its guest
+ * EA, so a store whose EA lands in the window is reclassified here, its offset recomputed from EA,
+ * and its base is the buffer. Nothing in tools/DolRecomp changes. */
+#define TLS_JOURNAL_LOCKED 3u          /* journal region: offset inside g_locked_cache */
+#define TLS_LOCKED_BASE    0xE0000000u
+#define TLS_LOCKED_SIZE    0x00010000u
+
 static u8* tls_journal_base(CPUState* cpu, u8 region) {
+    if (region == TLS_JOURNAL_LOCKED) return g_locked_cache;
     return (region == TLS_JOURNAL_MEM1) ? cpu->ram : cpu->mem2;
 }
 
@@ -275,13 +300,19 @@ static void tls_journal_write(u32 off, u32 size, u32 ea, u32 region, void* user)
     (void)user;
     if (!s_j_armed) return;
     if (region == TLS_JOURNAL_OTHER) {
-        /* MMIO / external hook. Nothing can undo it, and a re-run of a function that does it
-         * duplicates the side effect - count it and let the run report itself unacceptable. */
-        if (s_j_phase == 0) {
-            if (s_j_other == 0) s_j_other_ea = ea;
-            s_j_other++;
+        if (ea >= TLS_LOCKED_BASE && ea + size <= TLS_LOCKED_BASE + TLS_LOCKED_SIZE) {
+            /* The locked scratchpad: journalable, unlike the GX FIFO next to it in the map. */
+            region = TLS_JOURNAL_LOCKED;
+            off = ea - TLS_LOCKED_BASE;
+        } else {
+            /* MMIO / external hook. Nothing can undo it, and a re-run of a function that does it
+             * duplicates the side effect - count it and let the run report itself unacceptable. */
+            if (s_j_phase == 0) {
+                if (s_j_other == 0) s_j_other_ea = ea;
+                s_j_other++;
+            }
+            return;
         }
-        return;
     }
     if (s_j_n >= TLS_JOURNAL_CAP) { s_j_overflow = 1; return; }
     TlsJournalEntry* e = &s_j_active[s_j_n++];
@@ -747,8 +778,10 @@ static u32 s_native_pc_checked;
  * is always right regardless, so the list is evidence, not accounting.
  * 5c.46 AP-CX: 64 was already full at 173 rows, so a 52-row batch's rows could not be quoted from
  * the list at all (the evidence the definition of done asks for). The manifest is 225 rows now;
- * 256 covers it with headroom and costs one pointer-sized pair per row dispatched. */
-#define TLS_PIECE_PCS 1024
+ * 256 covers it with headroom and costs one pointer-sized pair per row dispatched.
+ * 5c.46 AP-DE: 1 024 -> 2 048, with the ledger, BEFORE the batch: the manifest is 910 rows here and
+ * the next sessions are meant to keep appending. */
+#define TLS_PIECE_PCS 2048
 static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
 static u32 s_piece_pc_n;
 

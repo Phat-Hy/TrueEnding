@@ -284,6 +284,12 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             body.append('    cpu->gpr[%d] = cpu->lr;   /* mflr r%d */' % (r, r))
         else:
             body.append('    cpu->lr = cpu->gpr[%d];   /* mtlr r%d */' % (r, r))
+    elif kind == 'blr':
+        # 5c.46 AP-DE: a RETURNING piece (the last piece of a split, 4 columns). The epilogue restored
+        # the CALLER's lr from the frame with `mtlr rX`, which the table above already rendered into
+        # cpu->lr - so the body returns that, NOT the callee's continuation that cpu->lr held when the
+        # chassis dispatched this piece (AP-CQ's rule, spelled out in the manifest header).
+        body.append('    return cpu->lr;   /* blr */')
     elif kind in ('stmw', 'lmw'):
         m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
         d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
@@ -408,6 +414,56 @@ emitted, refused = [], []
 for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     rest = p['rest']
     m = re.match(r'call 0x([0-9A-F]{8}), continuation 0x([0-9A-F]{8})', rest)
+    if not m and rest.startswith('returns (no call)') and '--returning-pieces' not in sys.argv:
+        # REFUSED BY DEFAULT (5c.46 AP-DE, measured): the emission below is correct, and the ROWS it
+        # produces cannot be CHECKED yet. A returning piece is dispatched with cpu->lr = the callee's
+        # continuation (its own pc), so when the CALLER lives in the same 16 KiB chunk the oracle's
+        # `blr` chains into the caller inside one block: the probe then reports pc_end = the caller's
+        # continuation, charges guard = 1 (a dispatch the original never spent), and journals the
+        # chained block's STORES as if the piece had made them. Measured on 0x804783B8: eight
+        # MISMATCH-PC (native 804781E8 / oracle 80473FF0) and eight MISMATCH-MEM lines, 303 523 wrong
+        # pc over 16 emitted rows. That is AP-CS §5's continuation-piece gap, item 6 of the brief - it
+        # needs a probe that is told the FRAME-RESTORED return pc (the `lwz rX,off(r1)` feeding the
+        # `mtlr rX` is in the plan, so the datum exists), and until it exists the rows are unproven.
+        refused.append((p['piece'], pc, 'returns (needs --returning-pieces; probe cannot stop at the '
+                                        'frame-restored lr yet)')); continue
+    if not m and rest.startswith('returns (no call)'):
+        # 5c.46 AP-DE: THE RETURNING PIECE. Every split's LAST piece ends in `blr` rather than handing
+        # a callee over, so it is a 4-column `pc` row: no boundary, no continuation, and the body
+        # returns the pc the chassis must continue at - the CALLER's lr, which the epilogue restored
+        # from the frame (AP-CQ). Until this entry existed the table refused every one of them
+        # ("not a plain cross-chunk call"), i.e. every function's epilogue stayed in the chunk.
+        #
+        # It is emitted only when the stream restores lr ITSELF (`mtlr rX`): the chassis dispatched
+        # this piece with cpu->lr = the callee's continuation (the piece's own pc), so a piece that
+        # returned cpu->lr without an mtlr would return its own pc and dispatch itself forever. The
+        # other two preconditions are structural: the stream ends in blr, and any `bl` inside it is an
+        # in-chunk call (an in-block call), never a cross-chunk hand-over.
+        why = None
+        if not p['ins'] or p['ins'][-1][1] != 'blr':
+            why = 'returns but does not end in blr'
+        elif not any(k == 'mtlr' for _, k, _ in p['ins']):
+            why = 'returns without mtlr (cpu->lr is the callee continuation)'
+        else:
+            for _, kind, ops in p['ins'][:-1]:
+                if kind != 'bl':
+                    continue
+                mm = re.match(r'0x([0-9A-F]{8})$', ops)
+                if not mm or mm.group(1) not in p['ibset']:
+                    why = 'returns with a cross-chunk call inside'
+                    break
+        if why:
+            refused.append((p['piece'], pc, why)); continue
+        body, callees = [], []
+        last = len(p['ins']) - 1
+        try:
+            for i, (addr, kind, ops) in enumerate(p['ins']):
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+        except Refuse as e:
+            refused.append((p['piece'], pc, str(e))); continue
+        emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
+                        'body': body, 'ins': p['ins']})
+        continue
     if not m:
         refused.append((p['piece'], pc, 'not a plain cross-chunk call')); continue
     callee_pc, cont = m.group(1), m.group(2)
@@ -429,7 +485,11 @@ for r in refused[:40]:
 if '--write' in sys.argv:
     lines = []
     for e in emitted:
-        lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s' % (e['pc'], e['pc'], e['callee'], e['cont']))
+        if e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none' % (e['pc'], e['pc']))
+        else:
+            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s'
+                         % (e['pc'], e['pc'], e['callee'], e['cont']))
     lines.append('#include <string.h>')
     lines.append('#include <math.h>')
     lines.append('#include "cpu/cpu.h"')
@@ -454,6 +514,11 @@ if '--write' in sys.argv:
     open(out_c, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
     rows = []
     for e in emitted:
-        rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t0x%s\t0x%s\t# piece %d' % (e['pc'], e['pc'], e['callee'], e['cont'], e['piece']))
+        if e['callee'] is None:
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (returns the caller\'s lr)'
+                        % (e['pc'], e['pc'], e['piece']))
+        else:
+            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t0x%s\t0x%s\t# piece %d'
+                        % (e['pc'], e['pc'], e['callee'], e['cont'], e['piece']))
     open(out_c + '.rows', 'w', encoding='utf-8', newline='\n').write('\n'.join(rows) + '\n')
     print('wrote', out_c, 'and .rows')
