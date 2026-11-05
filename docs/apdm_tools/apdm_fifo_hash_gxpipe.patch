@@ -1,0 +1,67 @@
+diff --git a/recomp/gx_pipeline.c b/recomp/gx_pipeline.c
+index 2f674a05..f0bbbb04 100644
+--- a/recomp/gx_pipeline.c
++++ b/recomp/gx_pipeline.c
+@@ -2821,8 +2821,54 @@ static void gx_pipeline_process_xf(uint16_t target_addr, uint16_t word_count, co
+     }
+ }
+ 
++/* 5c.46 AP-DM: THE GX FIFO IS THE GUEST'S OUTPUT, AND NOTHING ELSE IN THIS VEHICLE COMPARES IT.
++ *
++ * A native row can hand back a bit-exact CPU state, store the same bytes and still leave the guest
++ * emitting a different command stream - measured: 1 580/1 350/836 draws against 1 592/1 334/822 per
++ * 500 frames between the accepted state and three extra rows, and 24 % of one frame's pixels. This
++ * hashes every FIFO byte the pipeline consumes, per FRAME, and prints one line per frame inside a
++ * window armed by `TLS_FIFO_HASH=<from>,<to>`:
++ *
++ *     [FifoHash] frame N  <bytes> byte(s)  fnv=<hash>
++ *
++ * Two runs of two states then differ at the FIRST frame whose output differs - the datum no other
++ * instrument here produces. It must live HERE and not in the MMIO handler: the guest's geometry
++ * reaches the pipeline through display-list calls and the bulk path, not only through WGPIPE stores
++ * (a handler-level hash measured ZERO bytes for frames 2400-2900, which is why this moved). Inert
++ * (two cached ints) unless armed. */
++static int s_fh_from = -2, s_fh_to = -2;
++static unsigned long long s_fh_hash, s_fh_bytes;
++static unsigned s_fh_frame = 0xFFFFFFFFu;
++
++static void tls_fifo_hash_note(const uint8_t* d, uint32_t n) {
++    extern int g_runner_current_frame;
++    if (s_fh_from == -2) {
++        const char* e = getenv("TLS_FIFO_HASH");
++        s_fh_from = s_fh_to = -1;
++        if (e) sscanf(e, "%d,%d", &s_fh_from, &s_fh_to);
++    }
++    if (s_fh_from < 0) return;
++    unsigned f = (unsigned)g_runner_current_frame;
++    if (f != s_fh_frame) {
++        if (s_fh_frame != 0xFFFFFFFFu && (int)s_fh_frame >= s_fh_from && (int)s_fh_frame <= s_fh_to) {
++            printf("[FifoHash] frame %u  %llu byte(s)  fnv=%016llX\n", s_fh_frame, s_fh_bytes,
++                   s_fh_hash);
++            fflush(stdout);
++        }
++        s_fh_frame = f;
++        s_fh_hash = 1469598103934665603ull;
++        s_fh_bytes = 0;
++    }
++    for (uint32_t i = 0; i < n; i++) {
++        s_fh_hash ^= d[i];
++        s_fh_hash *= 1099511628211ull;
++    }
++    s_fh_bytes += (unsigned long long)n;
++}
++
+ // Byte-by-byte FIFO stream processor
+ void gx_pipeline_feed_byte(uint8_t byte) {
++    tls_fifo_hash_note(&byte, 1);
+     /* TLS_GX_CAPTURE: record the byte before it is consumed, so the recorder sees the same
+      * parser state the decoder does (that is how the 9-byte 0x40 display-list call is
+      * recognised and dropped). One global load when the recorder is off. */
+@@ -3009,6 +3055,7 @@ void gx_pipeline_feed_byte(uint8_t byte) {
+ 
+ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
+     if (!data || size == 0) return;
++    tls_fifo_hash_note(data, size);
+ 
+     /* TLS_GX_CAPTURE needs every byte to pass through gx_pipeline_feed_byte(), where the
+      * recorder can see the parser state that decides whether a byte is a display-list call
