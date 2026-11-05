@@ -19517,3 +19517,12 @@ content frame differs on 24.2 % of its pixels (the far cave wall drawn in one, b
 instrument that would settle it is a **per-DISPATCH trace of the GX FIFO commands** for the two states over one
 frame (the FIFO stream is the guest's output and nothing above compares it), beginning at the first frame whose
 draw count differs. That is a session of its own, and it is the only way to certify the 578-row batch.
+
+**14. THE GX OUTPUT LOCALISES IT: identical through frame 1 500, different by frame 2 000 — i.e. the divergence begins in the first ~300 frames of GAMEPLAY.** The instrument is a per-frame FNV-1a hash of every byte the pipeline consumes (`TLS_FIFO_HASH=<from>,<to>`, in `gx_pipeline_feed_byte`/`feed_bytes` — NOT the MMIO handler, which sees nothing because the guest's geometry arrives through display-list calls; saved as `build/apdm_fifo_hash_gxpipe.patch`). Two gate runs, both armed:
+
+* aurora's draw counts per 500-frame window are **identical through frame 1 500** (232 / 333 / 24 draws, 16 / 23 / 11 copies) and **differ at 2 000** (1 580 vs 1 592) and 2 500 (1 350 vs 1 334);
+* the per-frame FIFO hashes in the 2 700..2 900 window differ in EVERY frame (byte counts too: frame 2 700 is 1 747 050 bytes in the accepted state, 1 756 752 with the rows).
+
+So the guest's command stream is untouched until gameplay starts and differs after — while every row call is bit-exact. **The next measurement is the FIRST differing frame**: bisect the window (the draw-count bands say 1 500..2 000, and the sequence reaches Game at 1 680, so start at 1 680..1 700), and at that frame dump the FIFO bytes on both sides and decode the first differing command. That is the datum that names the mechanism.
+
+**Session state:** manifest **1 250 rows**, binary **`2E6F9AE6…`** (the gated one, restored by hash after the instrument was removed from the tree), gate PASS attempt 1 (`logs_ap/gate_apdm_final2.log`). The instrument lives in `build/apdm_fifo_hash_gxpipe.patch`; the three rows and the 578-row batch are in `build/apdm_held/` + `build/fns_apdm.txt`. Logs with the hashes: `logs_ap/fifo_gateA.log`, `logs_ap/fifo_gateB.log`, extracted to `logs_ap/perf/fifoA.txt` and `fifoB.txt`.
