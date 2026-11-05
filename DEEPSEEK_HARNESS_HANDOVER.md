@@ -19495,3 +19495,25 @@ does not compare; (c) whether the row changes the guest's *block census* in a wa
 **`2E6F9AE6…`** (`logs_ap/exe_batch26c.sha256`) gated **PASS attempt 1** (`logs_ap/gate_apdm_final2.log`,
 handover 1 680, `A81F3E35` / `54CB46BD`, save 1 348 992 / 29 344). Batch bodies in `build/apdm_held/`. The
 register check now covers **gqr/msr/hid2/sr/reserve** as well, still behind `TLS_NATIVE_REGS`.
+
+**13. ROUND 5: THREE MORE CANDIDATES ELIMINATED, each with the code or the log as evidence.**
+
+* **NOT the `emit_cross_chunk_call` inline path.** I predicted the original's cross-chunk call at `0x8009D92C`
+  ran the callee INSIDE its one block (which would have made the piece's extra dispatch an uncharged block
+  and explained everything). The chunk says otherwise: `label_8009D92C` is the plain
+  `{ ctx->lr = 0x8009D930u; ctx->pc = 0x80476170u; return; }` — the chassis dispatches the callee in the
+  original too, so the block accounting really is 1:1 and the charge 0 is right.
+* **NOT the aurora mirror / dirty-page resync.** `[AuroraDirty] shadow: 0 page(s) differ -> clean` in BOTH
+  states — the host-side completeness check that AP-BW built — so every page the guest changed reached the
+  mirror in both runs. (The synced page counts differ slightly: 2 906 452 vs 2 905 713 over 3 094 frames.)
+* **NOT the time base.** `cpu->timebase` advances **per frame** (`cpu.timebase += 62500` in the frame loop),
+  not per block, and the handover frame is 1 680 in both states — so the guest reads the same TB at guest
+  frame 2 800.
+
+**What is still true, and is now the whole open question:** the three rows are bit-exact in every comparable
+piece of CPU state and memory, both states pass the same handover (1 680), the mirror is complete in both —
+and yet aurora's draw counts differ (1 580 / 1 350 / 836 against 1 592 / 1 334 / 822 per 500 frames) and the
+content frame differs on 24.2 % of its pixels (the far cave wall drawn in one, black in the other). The next
+instrument that would settle it is a **per-DISPATCH trace of the GX FIFO commands** for the two states over one
+frame (the FIFO stream is the guest's output and nothing above compares it), beginning at the first frame whose
+draw count differs. That is a session of its own, and it is the only way to certify the 578-row batch.
