@@ -268,6 +268,27 @@ over-broad). **57 of them were emitted, 32 pruned and 25 dispatched, and the bat
 binary `2374E931...`. That batch was refused for two hours by the HOST, not by the rows: with a game running,
 the same accepted state read handover 720 instead of 1 680 — so a control run comes before any gate.
 
+**An in-chunk call suspends on BOTH sides, and each side's test is conditional in a different way (2026-11-05,
+`5c.46 AP-DL`).** AP-DJ found that a same-chunk `bl` is a suspension point; what it could not see is that
+DolRecomp writes the **pre-call** test `if (downcount <= -BUDGET) { pc = <callee>; return; }` **only when the
+callee is BEHIND the site** (`emit_direct_branch`: `if (local_backward)`), so a *forward* in-chunk call is a
+plain `goto` and the original's dispatch cannot end at the callee there — a body that emits the test at a
+forward site stops where the original still had work (measured: 2 049 of 10 205 calls, 14 231 differing bytes).
+The other side is unconditional: a callee's ordinary `blr` sets `pc = lr & ~3` and jumps to
+`return_dispatch_<chunk>`, which tests the decrementer **before** it resumes at `label_<continuation>`, so the
+**continuation is a hand-over pc at every in-chunk call**. The body now reproduces both tests
+(`tls_native_call_continuation(cpu, <cont>)` → `return <cont>`), the planner reads `susp` off the chunk text and
+prints a `CONT` line per call site, and a yielding row's probe now runs exactly **one** dispatch (`one_dispatch`)
+so the comparison is "the body stopped where the ORIGINAL's dispatch stopped" rather than "somewhere the row
+named". **The continuation hand-over charges ZERO**, by the same argument as a loop head — the chassis
+dispatches that pc itself — and the measurement is exact: `[NativeCharge] 43 301 486` **before and after** while
+`[NativeLedger]`'s probes rose by exactly the new row's 10 205 calls. Accepted: manifest **1 250 rows**, gate
+PASS attempt 1, `[NativeCont] 2 049 hand-over(s) at 0x8046E9E0` (the exact number of calls the old body got
+wrong), `[NativePiece] 54 089 613 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeMem] 972 848 242 /
+0 differing / 0 non-RAM`, binary `F3059AFF...`. What this leaves in `blocked` is a different mechanism: a
+same-chunk callee that **leaves** the chunk, whose continuation is a pc inside *another function*
+(`--plan 0x800A05FC` prints that refusal).
+
 
 ## 3. Verification strategy
 

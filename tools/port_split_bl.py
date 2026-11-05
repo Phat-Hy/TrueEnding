@@ -137,19 +137,42 @@ def chunk_bases(lo, hi):
 
 
 class Transfer:
-    """One control transfer as the RECOMPILER emitted it. `kind` is the only truth that matters."""
-    __slots__ = ('site', 'mnem', 'kind', 'target', 'cont')
+    """One control transfer as the RECOMPILER emitted it. `kind` is the only truth that matters.
 
-    def __init__(self, site, mnem, kind, target=0, cont=0):
+    5c.46 AP-DL: `susp` is the FOURTH fact an in-chunk `bl` carries and the one AP-DJ could not see.
+    `emit_direct_branch` writes the suspend test at a same-chunk `bl` **only when the callee is
+    BEHIND the call** (`inst->branch_target <= inst->address`):
+
+        if (inst->lk) {
+            ctx->lr = <site+4>;
+            if (local_target) {
+                if (local_backward) {                   <- the test exists ONLY here
+                    if (downcount <= -BUDGET) { ctx->pc = <callee>; return; }
+                }
+                goto label_<callee>;
+            }
+        }
+
+    So a FORWARD in-chunk call is a plain `goto`: the original's dispatch cannot end at the callee,
+    and AP-DJ's pre-call test is a shape the hardware never had at that site. The return half is
+    uniform - every `blr` whose target is local goes through `return_dispatch_<chunk>`, which tests
+    the decrementer BEFORE it resumes at the continuation - so the continuation is a hand-over pc at
+    EVERY in-chunk call, forward or backward.
+    """
+    __slots__ = ('site', 'mnem', 'kind', 'target', 'cont', 'susp')
+
+    def __init__(self, site, mnem, kind, target=0, cont=0, susp=False):
         self.site = site
         self.mnem = mnem
         self.kind = kind
         self.target = target
         self.cont = cont
+        self.susp = susp
 
     def __repr__(self):
-        return 'Transfer(%08X %s %s -> %08X cont %08X)' % (self.site, self.mnem, self.kind,
-                                                           self.target, self.cont)
+        return 'Transfer(%08X %s %s -> %08X cont %08X%s)' % (self.site, self.mnem, self.kind,
+                                                             self.target, self.cont,
+                                                             ' susp' if self.susp else '')
 
 
 class Chunks:
@@ -162,6 +185,7 @@ class Chunks:
             if m:
                 self.by_base[int(m.group(3), 16)] = path
         self._cache = {}
+        self._rd = {}
 
     def file_of(self, pc):
         return self.by_base.get(chunk_base(pc))
@@ -269,6 +293,22 @@ class Chunks:
             self._parse(base)
         return self._cache[base][2]
 
+    def return_dispatch(self, base):
+        """Does this chunk emit the `return_dispatch_<func>` block? 5c.46 AP-DL: that block is where
+        a local `blr` tests the decrementer before it resumes at its continuation -
+
+            return_dispatch_<func>:
+                if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) return;
+                switch (ctx->pc) { case <cont>: goto label_<cont>; ... default: return; }
+
+        - so it is the shape a body must reproduce after an in-chunk call returns. Emitted by
+        `emit_function` only when the chunk has any `lk` instruction (`has_local_returns`)."""
+        if base not in self._rd:
+            path = self.by_base.get(base)
+            self._rd[base] = bool(path and 'return_dispatch_'
+                                  in path.read_text(encoding='utf-8', errors='replace'))
+        return self._rd[base]
+
     def calls_between(self, lo, hi):
         """Every transfer in [lo, hi) that leaves the function's own straight line - calls plus
         the exits a piece cannot resume from (indirect, and a tail to another function)."""
@@ -281,10 +321,15 @@ class Chunks:
 
 def _classify(pending, instrs):
     addr, mnem, lines = pending[:3]
-    text = RE_SUSPEND.sub('', '\n'.join(lines))
+    raw = '\n'.join(lines)
+    # 5c.46 AP-DL: WAS THE SUSPEND TEST EMITTED AT THIS TRANSFER? `RE_SUSPEND` is the chunk's own
+    # text for it, so this is read off the emitted code and not inferred from addresses - the address
+    # rule (`branch_target <= address`) is DolRecomp's, and the chunk is what runs.
+    susp = bool(RE_SUSPEND.search(raw))
+    text = RE_SUSPEND.sub('', raw)
     m = RE_LR_GOTO.search(text)
     if m:
-        return Transfer(addr, mnem, 'call-in', int(m.group(2), 16), int(m.group(1), 16))
+        return Transfer(addr, mnem, 'call-in', int(m.group(2), 16), int(m.group(1), 16), susp)
     m = RE_LR_PC.search(text)
     if m:
         return Transfer(addr, mnem, 'call-out', int(m.group(2), 16), int(m.group(1), 16))
@@ -667,19 +712,21 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     # The rule that replaces it: THE BODY YIELDS AT THE BACK EDGE, exactly as the chunk does, using
     # the chunk's own per-block decrementer costs so that the test fires at the same iteration.
     # 5c.46 AP-DJ: AN IN-CHUNK `bl` IS A SUSPENSION POINT TOO, so in a YIELDING region the row must
-    # name the CALLEE as well as the heads. The chunk emits
-    #     ctx->lr = <cont>;
-    #     if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = <callee>; return; }
-    #     goto label_<callee>;
-    # and when the callee SUSPENDS at one of its own back edges its `return` unwinds the caller's
-    # frame with it, so the ORIGINAL's enclosing dispatch ends at the callee in both cases. A body
-    # that runs the callee to completion instead keeps executing past a point where the original had
-    # already handed a pc to the chassis - the loop law one level down. Only a region that already
-    # yields takes the new shape; a non-yielding piece's charge is the oracle's own `dcyc`, which
-    # covers the callee, so its rows are untouched by this.
+    # name the CALLEE as well as the heads. 5c.46 AP-DL: BUT ONLY WHEN THE CHUNK ACTUALLY TESTS AT THE
+    # CALL - `emit_direct_branch` writes the pre-call test only for a BACKWARD callee, so a forward
+    # in-chunk call is a plain `goto` and the original's dispatch cannot end at the callee there.
+    # Read off the chunk text (`Transfer.susp`), never off the address rule that produced it.
     if yields:
+        if not chunks.return_dispatch(base):
+            return [], [], [], [], ('region: the chunk has no `return_dispatch_` block, so an '
+                                    'in-chunk call has no continuation test to reproduce')
         for site, tgt in calls:
-            yields.append((site, 'bl', tgt, False))
+            t = tr.get(site)
+            if t is None or t.kind != 'call-in':
+                return [], [], [], [], ('region: in-chunk call at 0x%08X is not a `call-in` '
+                                        'transfer' % site)
+            if t.susp:
+                yields.append((site, 'bl', tgt, True))
     return [(a, members[a][0], members[a][1]) for a in order], exits, calls, yields, None
 
 
@@ -838,14 +885,27 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                     print('      EXIT %08X %s' % (a, kind))
             for site, mnem, head, cond in ryields:
                 if mnem == 'bl':
-                    note = ('the IN-CHUNK CALL: `if (downcount <= -BUDGET) { pc = callee; return; }` '
-                            'then the callee runs in-block and its OWN suspension ends this dispatch')
+                    # 5c.46 AP-DL: the 4th field drives the emitter, so it must be the word the
+                    # emitter keys on. `cond` here means "this hand-over sits behind the chunk's own
+                    # decrementer test", which for an in-chunk call is true only when the callee is
+                    # BEHIND the site (DolRecomp emits the pre-call test only for `local_backward`).
+                    note = ('cond: the chunk\'s PRE-CALL suspend test (the callee is BEHIND the '
+                            'site): `if (downcount <= -BUDGET) { pc = callee; return; }`')
                 elif cond:
                     note = "cond: `if (cpu->downcount <= -BUDGET) return head;` then goto"
                 else:
                     note = ('always: the chunk hands the head over on EVERY pass (no decrementer '
                             'test)')
                 print('      YIELD %08X %-6s -> 0x%08X  %s' % (site, mnem, head, note))
+            # 5c.46 AP-DL: THE OTHER HALF OF EVERY IN-CHUNK CALL, and the half AP-DJ left out. A
+            # callee's ordinary `blr` does not end the original's dispatch unless the decrementer is
+            # exhausted: it goes through `return_dispatch_<chunk>`, which tests FIRST and only then
+            # resumes at `label_<continuation>`. So the continuation is a hand-over pc - the same
+            # law as a loop head, one level down - and the body pays the test itself.
+            for site, tgt in rcalls:
+                print('      CONT %08X -> 0x%08X  the chunk\'s return_dispatch test: the dispatch '
+                      'ENDS at the continuation when the decrementer is exhausted at the callee\'s '
+                      '`blr`' % (site, site + 4))
             if show_asm:
                 dc = chunks.downcounts(chunk_base(p['pc']))
                 for addr, mnem, ops in members:
@@ -1117,6 +1177,16 @@ def check_rows():
                              % t.target, body):
                     note.append('yielding row calls 0x%08X cycle-neutrally (wants '
                                 'tls_native_guest_call_yield)' % t.target)
+            # 5c.46 AP-DL: AND IT MUST HAND THE CONTINUATION OVER. A callee's ordinary `blr` goes
+            # through `return_dispatch_<chunk>`, which tests the decrementer and - when it is
+            # exhausted - ends the ORIGINAL's dispatch at the continuation (site + 4,
+            # `emit_direct_branch` writes `ctx->lr = inst->address + 4`). A body that always resumes
+            # in C absorbs a dispatch the original spent, which is invisible to the pc check only
+            # until that dispatch actually happens (measured: row 0x8046E890, 1 call in 10 205).
+            for site, _tgt in rcalls:
+                if not re.search(r'return\s+0x%08Xu\s*;' % (site + 4), body):
+                    note.append('in-chunk call at %08X does not hand its continuation 0x%08X over'
+                                % (site, site + 4))
         if cont is not None and tail_stop is not None and chunk_base(pc) == chunk_base(tail_stop):
             note.append('piece boundary in the SAME chunk')
         if ret == 'pc' and ret_off is not None:

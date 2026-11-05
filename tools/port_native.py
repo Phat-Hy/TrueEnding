@@ -235,6 +235,13 @@ def render(rows):
                  ' * This variant runs ONE dispatch of the callee, reports its cycles (the caller pays\n'
                  ' * them) and returns the pc the body must hand over, or 0 when the callee returned. */')
     decls.append('extern u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles);')
+    decls.append('/* 5c.46 AP-DL: THE CALL\'S OTHER HALF - ITS RETURN. A callee\'s ordinary `blr` routes\n'
+                 ' * through `return_dispatch_<chunk>`, which tests the decrementer BEFORE it resumes at\n'
+                 ' * `label_<continuation>`, so a yielding body must reproduce that test: when it fires the\n'
+                 ' * ORIGINAL\'s dispatch ended at the CONTINUATION and the body hands that pc over. Pass the\n'
+                 ' * call site\'s continuation (site + 4). Returns 1 when the body must hand it over.\n'
+                 ' * Counted in [NativeCont], because a test that never fired is not evidence. */')
+    decls.append('extern int  tls_native_call_continuation(CPUState* ctx, u32 cont);')
     decls.append('/* The run summary\'s in-block half: which callee pcs ran inside a body, how often, and')
     decls.append(' * how many chunk dispatches each absorbed. Silent when no body made one. */')
     decls.append('extern void tls_native_inline_summary(void);')

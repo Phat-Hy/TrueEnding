@@ -550,11 +550,13 @@ label_80472328:;
 label_8047232C:;
     cpu->lr = 0x80472330u;   /* the chunk's bl sets lr before it can suspend */
     if (cpu->downcount <= tls_oracle_chain_threshold())
-        return 0x80471FD0u;   /* the chunk suspends AT the in-chunk call */
+        return 0x80471FD0u;   /* the chunk suspends AT the in-chunk call (the callee is BEHIND the site) */
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x80471FD0u, &tls_cyc);   /* in-block call 0x80471FD0 */
       cpu->downcount -= tls_cyc;
       if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+    if (tls_native_call_continuation(cpu, 0x80472330u))
+        return 0x80472330u;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80472330:;
     cpu->downcount -= 5u;   /* the chunk pays this on entry */
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)20);   /* lwz r0,20(r1) */

@@ -251,6 +251,25 @@ gate's data never takes is NOT proven by the gate. `fn_8007A36C`'s in-block call
 3 520 frames (`[NativeInline]` unchanged). Read `[NativeInline]`'s per-pc lines, and prefer call sites
 that are unconditional.
 
+## In-chunk calls, second half: the RETURN (5c.46 AP-DL)
+
+An in-chunk call has two hand-over points, and the second one is not optional:
+
+* **The call itself suspends only when the callee is BEHIND the site.** DolRecomp writes
+  `ctx->lr = <cont>; if (downcount <= -BUDGET) { pc = <callee>; return; } goto label_<callee>;` for a
+  *backward* callee (typically a self-recursive call) and a plain `goto` for a *forward* one. A body
+  that emits the pre-call test at a forward site stops the dispatch where the original still had work
+  to do. `port_split_bl.py --plan` prints which kind each site is (`YIELD … bl` with the
+  `PRE-CALL suspend test` note, or only a `CONT` line).
+* **The RETURN is a hand-over at every site.** The callee's `blr` does not simply continue: it sets
+  `pc = lr & ~3` and jumps to `return_dispatch_<chunk>`, which tests the decrementer *before* it
+  resumes at `label_<continuation>`. So when the body's in-block call returns, it must do the same:
+  `if (tls_native_call_continuation(cpu, <cont>)) return <cont>;`. `--check-rows` fails a yielding
+  row whose body does not hand its continuation over.
+* **Charge nothing for it either.** The hand-over pc is one the chassis dispatches itself, so it is
+  the same zero as a loop head — not a dispatch the row has to pay for.
+
+
 ### Three rules a body must not get wrong (5c.46 AP-CS, all measured by the gate)
 
 * **`rlwinm rD,rS,SH,0,31` is a ROTATE.** Write `tls_rotl32(x, SH)`, never `x << SH`: when the mask

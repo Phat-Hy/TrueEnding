@@ -579,7 +579,25 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
      * epilogue restores the sentinel, not entry_lr), which is why it is only armed for `pc` rows. */
     const u32 entry_lr = ctx->lr;
     const u32 entry_chunk = tls_chunk_base(pc);
-    while (s.pc != TLS_ORACLE_LR && !tls_is_stop_pc(s.pc, stops, nstops) &&
+    /* 5c.46 AP-DL: A YIELDING REGION IS EXACTLY ONE DISPATCH, so it needs no re-dispatch at all.
+     *
+     * The loop below exists for a row whose oracle run has to be pushed past a boundary the row did
+     * not name: it re-enters the chunk at whatever pc the previous call stopped at, which is how the
+     * probe discovered an over-charge (AP-DH's 1 057-block row) and how it reached the loop head past
+     * an unnamed continuation (AP-DK: guard=1). But for a row whose BODY is the yielding form, the
+     * contract is not "eventually stop somewhere the row named" - it is "stop WHERE THE ORIGINAL'S
+     * DISPATCH STOPPED", because the body reproduces every hand-over test the chunk has (a back edge,
+     * a backward call's pre-call test, a call's `return_dispatch` continuation). One chunk call from
+     * the row's pc IS one dispatch: the chunk chains through `return_dispatch_` and the counted-loop
+     * helper inside that call by itself. So the first pc it returns IS the truth to compare against,
+     * and re-dispatching could only ever hide a body that stopped in the wrong place.
+     *
+     * `guard` is therefore 0 for these rows by construction, which is what the accepted 45 yield rows
+     * already measured (804 232 calls over three in-block-call rows, every one charged 0 blocks) - so
+     * this changes no accepted row's behaviour and makes the continuation a checkable boundary. */
+    const int one_dispatch = self_dc;
+    while (!one_dispatch &&
+           s.pc != TLS_ORACLE_LR && !tls_is_stop_pc(s.pc, stops, nstops) &&
            !(stop_at_entry_lr && s.pc == entry_lr) &&
            tls_chunk_base(s.pc) == entry_chunk &&
            ++guard < 200000u && !s.exception) {
@@ -1357,7 +1375,17 @@ u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
     end_pc = ctx->pc;
     *cycles = saved_dc - ctx->downcount;      /* what the callee's own chunk burned */
     ctx->downcount = saved_dc;                /* the caller pays it, once */
-    ctx->lr = saved_lr;
+    /* 5c.46 AP-DL: THE lr THE DISPATCH LEFT BEHIND, NOT THE ONE WE ARRIVED WITH.
+     *
+     * When the callee RETURNS, its `blr` read ctx->lr (our sentinel) and wrote only ctx->pc, so the
+     * lr the ORIGINAL's dispatch leaves is the continuation the site's `bl` wrote - `saved_lr`, which
+     * is what the body wants. But when the callee SUSPENDS at one of its own back edges, the value in
+     * ctx->lr is whatever the CALLEE last wrote there (its own nested `bl`'s continuation), and the
+     * original's dispatch leaves exactly that. Restoring `saved_lr` in that case handed the chassis a
+     * state the original never had - invisible while the row's own atoms happened to suppress the lr
+     * check at a loop head (`at_yield`), and wrong for a nested or self-recursive callee, whose
+     * suspension really does carry a different lr. So: restore only on the return path. */
+    if (end_pc == TLS_ORACLE_LR) ctx->lr = saved_lr;
 
     if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == s_probe.pc)) {
         printf("[NativeTrace] %08X in-block call 0x%08X: 1 dispatch(es), %lld cycle(s) paid, "
@@ -1394,6 +1422,49 @@ void tls_native_inline_summary(void) {
     for (u32 i = 0; i < s_inline_pc_n; i++)
         printf("[NativeInline]   0x%08X  %u call(s), %u dispatch(es)\n", s_inline_pc[i].pc,
                s_inline_pc[i].n, s_inline_pc[i].disp);
+    fflush(stdout);
+}
+
+/* 5c.46 AP-DL: EVIDENCE THAT THE CONTINUATION HAND-OVER IS NOT DEAD CODE.
+ *
+ * The form's whole claim is that a yielding region's body must END its dispatch where a callee's
+ * ordinary `blr` meets an exhausted decrementer, because the chunk's `return_dispatch_<chunk>` block
+ * tests first and only then resumes at `label_<continuation>`. A gate that never reaches that test
+ * would prove nothing (the AP-CR lesson: a hand-over behind a branch the gate's data does not take is
+ * not measured), and the test cannot be observed from the probe side - the pc a dispatch stops at is
+ * a loop head, a callee and a continuation alike.
+ *
+ * So the emitted body asks this helper instead of comparing the decrementer inline, and the summary
+ * counts the two halves: how many times a continuation hand-over actually fired, and at which pcs.
+ * `cont` is the row's own continuation (evidence only; the decision is the chunk's own test).
+ */
+#define TLS_CONT_PCS 32
+static struct { u32 pc; u32 n; } s_cont_pc[TLS_CONT_PCS];
+static u32 s_cont_pc_n;
+static u32 s_cont_fired;
+
+int tls_native_call_continuation(CPUState* ctx, u32 cont) {
+    if (ctx->downcount > tls_oracle_chain_threshold()) return 0;
+    s_cont_fired++;
+    {
+        u32 i;
+        for (i = 0; i < s_cont_pc_n; i++)
+            if (s_cont_pc[i].pc == cont) { s_cont_pc[i].n++; break; }
+        if (i == s_cont_pc_n && s_cont_pc_n < TLS_CONT_PCS) {
+            s_cont_pc[s_cont_pc_n].pc = cont;
+            s_cont_pc[s_cont_pc_n].n = 1;
+            s_cont_pc_n++;
+        }
+    }
+    return 1;
+}
+
+void tls_native_cont_summary(void) {
+    if (!s_cont_fired) return;
+    printf("[NativeCont] %u hand-over(s) at an in-chunk call's CONTINUATION (the chunk's "
+           "return_dispatch test found the decrementer exhausted)\n", s_cont_fired);
+    for (u32 i = 0; i < s_cont_pc_n; i++)
+        printf("[NativeCont]   0x%08X  %u hand-over(s)\n", s_cont_pc[i].pc, s_cont_pc[i].n);
     fflush(stdout);
 }
 
@@ -3525,6 +3596,10 @@ int main(int argc, char** argv) {
      * many dispatches each absorbed. Silent unless a body made one, because a mechanism that never
      * ran in the measured frames proves nothing. */
     tls_native_inline_summary();
+    /* 5c.46 AP-DL: and the half of it AP-DJ could not see - an in-chunk call's RETURN, which ends a
+     * dispatch at the CONTINUATION whenever the decrementer is exhausted at the callee's `blr`.
+     * Silent unless one actually fired: an inert test is not evidence. */
+    tls_native_cont_summary();
     /* 5c.46 AP-DB: the indirect class, measured (TLS_NATIVE_INDIRECT=<table>). */
     tls_native_indirect_summary();
 

@@ -1251,6 +1251,7 @@ extern u32 tls_native_fn_80147AD0(CPUState* cpu);
 extern u32 tls_native_fn_8047202C(CPUState* cpu);
 extern u32 tls_native_fn_8006945C(CPUState* cpu);
 extern u32 tls_native_fn_802371BC(CPUState* cpu);
+extern u32 tls_native_fn_8046E890(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -1316,6 +1317,13 @@ extern s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc);
  * This variant runs ONE dispatch of the callee, reports its cycles (the caller pays
  * them) and returns the pc the body must hand over, or 0 when the callee returned. */
 extern u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles);
+/* 5c.46 AP-DL: THE CALL'S OTHER HALF - ITS RETURN. A callee's ordinary `blr` routes
+ * through `return_dispatch_<chunk>`, which tests the decrementer BEFORE it resumes at
+ * `label_<continuation>`, so a yielding body must reproduce that test: when it fires the
+ * ORIGINAL's dispatch ended at the CONTINUATION and the body hands that pc over. Pass the
+ * call site's continuation (site + 4). Returns 1 when the body must hand it over.
+ * Counted in [NativeCont], because a test that never fired is not evidence. */
+extern int  tls_native_call_continuation(CPUState* ctx, u32 cont);
 /* The run summary's in-block half: which callee pcs ran inside a body, how often, and
  * how many chunk dispatches each absorbed. Silent when no body made one. */
 extern void tls_native_inline_summary(void);

@@ -35,6 +35,13 @@ def parse(path):
             pieces[cur]['yield'][int(my.group(1), 16)] = (int(my.group(3), 16),
                                                           my.group(4).startswith('cond'))
             continue
+        # 5c.46 AP-DL: the continuation an in-chunk call hands over at when the chunk's
+        # `return_dispatch` test finds the decrementer exhausted. Printed per call site by the
+        # planner; the emitter never types the value twice.
+        mc = re.match(r'\s+CONT ([0-9A-F]{8})\s+->\s+0x([0-9A-F]{8})', l)
+        if mc and cur is not None:
+            pieces[cur]['cont'][int(mc.group(1), 16)] = int(mc.group(2), 16)
+            continue
         md = re.match(r'\s+DC ([0-9A-F]{8}) (\d+)\s*$', l)
         if md and cur is not None:
             pieces[cur]['dc'][int(md.group(1), 16)] = int(md.group(2))
@@ -47,7 +54,7 @@ def parse(path):
             pieces[cur] = {'piece': int(m.group(1)), 'spc': m.group(2), 'end': m.group(3),
                            'rest': rest, 'ins': [], 'inblock': 'in-block' in rest,
                            'ibset': set(ib.group(1).split()) if ib else set(),
-                           'yield': {}, 'dc': {}}
+                           'yield': {}, 'dc': {}, 'cont': {}}
             continue
         m2 = re.match(r'\s{6}([0-9A-F]{8})  (\S+)\s*(.*)$', l)
         if m2 and cur is not None:
@@ -585,7 +592,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # was `ctx->lr = <pc+4>; goto label_<callee>` in the original, so the body runs it
             # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
             # continuation being this instruction's own address + 4 - never a value typed twice.
-            r_aset, r_boundary, r_base, r_yield = region
+            r_aset, r_boundary, r_base, r_yield, r_conts = region
             if tgt in ibset:
                 if r_yield:
                     # 5c.46 AP-DI: a YIELDING region pays the chunk's decrementer costs itself, so the
@@ -603,16 +610,36 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     # hand-over. Measured: row 0x802371BC, ONE dispatch in 24 441, where running the
                     # callee to completion cost one 59-cycle block the original never spent while the
                     # pc, the lr and every compared byte agreed.
+                    #
+                    # 5c.46 AP-DL: BUT THE PRE-CALL TEST EXISTS ONLY FOR A BACKWARD CALLEE
+                    # (`emit_direct_branch`: `if (local_backward)`), and THE RETURN IS A HAND-OVER AT
+                    # EVERY SITE, forward or backward, because the callee's `blr` routes through
+                    # `return_dispatch_<chunk>`:
+                    #     ctx->pc = ctx->lr & ~3;                       <- the continuation
+                    #     if (downcount <= -BUDGET) return;             <- THE DISPATCH ENDS HERE
+                    #     switch (pc) { case <cont>: goto label_<cont>; ... }
+                    # A body that always resumed in C would keep executing where the original handed
+                    # the chassis a pc - measured on 0x8046E890, whose forward call cost MISMATCH-PC
+                    # (native=callee, oracle=continuation), MISMATCH-DC (+39) and two stores the
+                    # original made and the body did not. So the two halves are emitted separately,
+                    # each behind the test the chunk has at that point and no other.
+                    cont = r_conts.get(int(pc, 16), int(pc, 16) + 4)
+                    if cont != int(pc, 16) + 4:
+                        raise Refuse('plan says the continuation of 0x%s is 0x%08X' % (pc, cont))
                     body.append('    cpu->lr = 0x%08Xu;   /* the chunk\'s bl sets lr before it can '
-                                'suspend */' % (int(pc, 16) + 4))
-                    body.append('    if (cpu->downcount <= tls_oracle_chain_threshold())')
-                    body.append('        return 0x%su;   /* the chunk suspends AT the in-chunk call */'
-                                % tgt)
+                                'suspend */' % cont)
+                    if r_yield.get(int(pc, 16)) is not None:
+                        body.append('    if (cpu->downcount <= tls_oracle_chain_threshold())')
+                        body.append('        return 0x%su;   /* the chunk suspends AT the in-chunk call '
+                                    '(the callee is BEHIND the site) */' % tgt)
                     body.append('    { s64 tls_cyc = 0;')
                     body.append('      u32 tls_y = tls_native_guest_call_yield(cpu, 0x%su, &tls_cyc);'
                                 '   /* in-block call %s */' % (tgt, ops))
                     body.append('      cpu->downcount -= tls_cyc;')
                     body.append('      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }')
+                    body.append('    if (tls_native_call_continuation(cpu, 0x%08Xu))' % cont)
+                    body.append('        return 0x%08Xu;   /* the callee RETURNED and the chunk\'s '
+                                'return_dispatch test ends the dispatch at the continuation */' % cont)
                     return
                 body.append('    tls_native_guest_call(cpu, 0x%su);   /* in-block call %s */'
                             % (tgt, ops))
@@ -812,7 +839,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # not), so reaching here without a region is a planner disagreement, not a translator gap.
         if region is None:
             raise Refuse('%s in a piece that is not a region' % kind)
-        aset, boundary, base, yields = region
+        aset, boundary, base, yields, conts = region
         # 5c.46 AP-DI: THE LOOP HAND-OVER. A back edge is not a goto: the chunk never runs a loop
         # inline. `emit_direct_branch` gives a back edge one of two shapes and BOTH end the
         # ORIGINAL's block at the loop head, so the body must do the same and the row names that head:
@@ -1012,7 +1039,7 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
                     body.append('    cpu->downcount -= %du;   /* the chunk pays this on entry */'
                                 % p['dc'][int(addr, 16)])
                 emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
-                     (aset, base + 0x4000, base, p['yield']))
+                     (aset, base + 0x4000, base, p['yield'], p['cont']))
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,

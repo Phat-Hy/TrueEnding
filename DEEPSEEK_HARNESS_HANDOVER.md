@@ -19274,3 +19274,126 @@ concrete measurement; (b) the **582 one-target indirect sites** (AP-DB §6) — 
 derivable, but the per-pc tables are 2 048 slots against 1 249 rows, so raise `TLS_LEDGER_PCS`/`TLS_PIECE_PCS` FIRST if the batch is large;
 (c) **Phase 1's link target** (`python tools/port_build.py --endian-scan`: 288 of 990 units still pun guest memory 996 times);
 (d) the untouched queue is now **empty** — every function the table can render today has a row or a named refusal.
+
+#### 5c.46 AP-DL — **THE CALL'S OTHER HALF: an in-chunk `bl`'s RETURN ends the original's dispatch AT THE CONTINUATION, and the test that decides it is the chunk's own `return_dispatch` decrementer test. Row 0x8046E890 is ACCEPTED (1 250 rows, gate PASS attempt 1, `[NativeCharge]` unchanged TO THE DIGIT) — and the "charge must be allowed non-zero" the last brief predicted is **WRONG**: the hand-over charges ZERO, by the same argument as a loop head, because the chassis was going to dispatch that pc anyway.**
+
+**1. What landed.** Manifest **1 250 rows** (1 249 + 0x8046E890, plus the three yielding rows that already had in-block calls re-emitted),
+gate **PASS attempt 1** at the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20,
+save **1 348 992 / 29 344 B**), binary `sha256 F3059AFF…` (`logs_ap/exe_batch26.sha256`, `logs_ap/gate_apdl1.log`):
+
+```
+[NativeCheck] 0 line(s) - clean                                  <- every kind
+[NativeSelftest] PASS: 3 store(s) journaled ...
+[NativeCharge] 43301486 block(s) over 67091191 native call(s) (0.645 blocks/call); ...
+               38902116 loop yield(s), charged 0 (AP-DI)
+[NativeMem]    28033193 call(s) stored, 422072643 store(s) journaled, 972848242 byte(s) compared,
+               0 differing byte(s), 0 call(s) whose original wrote non-RAM memory
+[NativePiece]  54089613 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr,
+               0 wrong decrementer drain
+[NativeInline] 338105 in-block guest call(s), 4675218 chunk dispatch(es) absorbed
+[NativeInline]   0x8046EBC4  2049 call(s), 2049 dispatch(es)          <- the FORWARD callee, first time it runs natively
+[NativeCont]   2049 hand-over(s) at an in-chunk call's CONTINUATION (the chunk's return_dispatch test
+               found the decrementer exhausted)
+[NativeCont]     0x8046E9E0  2049 hand-over(s)
+[NativeLedger] 1250 pc(s) probed, 67091191 probe(s), 43301486 block(s) in the ledger   <- = [NativeCharge]
+[NativeLedger]   0x8046E890 probe=10205 early=0 charged=10205 blocks=0
+```
+
+`tools/port_row_evidence.py logs_ap/gate_apdl1.log`: *rows with NO dispatch in this run: none*; 46 rows carry `yield:` atoms,
+2 572 280 calls between them. `port_prune_rows.py`: 1 250 dispatched, **0 removed**. `port_reconcile_rows.py`: every row has a body.
+
+**2. THE MEASUREMENT THE FORM WAS DERIVED FROM, and it is AP-DK's own row left in place.** The AP-DK check (`logs_ap/apdk1.log`) held
+0x8046E890 with `[NativeMem] 14 231 differing byte(s)` and `[NativePiece] 2 049 wrong pc, 2 049 wrong decrementer drain` over
+**10 205 calls of that row** — one in five, not the one-in-ten-thousand the single printed line suggested (the print is capped at 8).
+This session's gate, with the new form, reports **0 / 0** on the same content and **2 049** continuation hand-overs at 0x8046E9E0:
+the same 2 049 dispatches, now ending where the original ended. That is the whole acceptance argument in one number.
+
+**3. THE DEFECT WAS TWO SHAPES, NOT ONE — and the first one was AP-DJ's own law misapplied at a FORWARD call.**
+`tools/DolRecomp/src/backend/emitter.c:383-397` writes the in-chunk call as
+
+```c
+if (inst->lk) {
+    ctx->lr = <site+4>;
+    if (local_target) {
+        if (local_backward) {                                   /* <-- the test exists ONLY here */
+            if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = <callee>; return; }
+        }
+        goto label_<callee>;
+    }
+}
+```
+
+so a **backward** in-chunk call (a self-recursive call, which is the only kind the three AP-DJ rows had) suspends at the callee, and a
+**forward** one is a plain `goto` with no test at all. 0x8046E890's region contains **both**: `bl 0x8046EBC4` at 0x8046E9DC is forward
+(and to a *different* function — a leaf with four `blr`s), and the two self-recursive calls at 0x8046EB8C / 0x8046EBA4 are backward.
+The body emitted AP-DJ's pre-call test at all three sites, so at the forward site it handed the chassis the callee pc where the original
+still had work to do — the two un-stored bytes, `MISMATCH-PC native=8046EBC4 oracle=8046E9F4`, `delta=+39`. **The planner now reads
+`Transfer.susp` off the chunk text** (`RE_SUSPEND` on the site's own lines — never off the address rule that produced it), and the
+emitter writes the pre-call test only where the chunk has one.
+
+**4. THE OTHER HALF IS UNIFORM, AND IT IS WHERE THE DISPATCH ACTUALLY ENDS.** A callee's ordinary `blr` is
+
+```c
+ctx->pc = ctx->lr & ~3u;
+goto return_dispatch_<chunk>;         /* emit_dynamic_branch, route_local_returns */
+...
+return_dispatch_<chunk>:
+    if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) return;      /* <-- THE DISPATCH ENDS HERE */
+    switch (ctx->pc) { case <cont>: goto label_<cont>; ... default: return; }
+```
+
+Every `blr` in a chunk function with any `lk` instruction routes through that block (`cfg.return_targets[i+1]` is set for **every**
+`bl`), and the continuation of an in-chunk call is a return target **by construction**. So **the continuation is a hand-over pc at
+EVERY in-chunk call, forward or backward** — the same law as a loop head, one level down, with the same test (`downcount <= -256`,
+asked through `tls_oracle_chain_threshold()` so the body and the chunk cannot drift). The body now performs it:
+`if (tls_native_call_continuation(cpu, <cont>)) return <cont>;`.
+
+**5. THE CHARGE IS ZERO, AND THAT RESOLVES THE LAST BRIEF'S OPEN QUESTION AGAINST IT.** The brief expected "the charge must be allowed to
+be non-zero for it (a yield row currently charges 0 by law; this split is a dispatch the original really spent)". It is a dispatch the
+original really spent, and it is one the **chassis still spends**: the body hands `pc = <continuation>` back, so the block loop
+dispatches it — exactly as it dispatches a loop head the body hands over. The row's charge is the difference between the dispatches the
+original used and the ones the chassis still makes, which is **0**. Measured, and the arithmetic is exact: `[NativeCharge]` is
+**43 301 486 before and after**, while `[NativeLedger]` rose 67 080 986 → **67 091 191** — the increase is **10 205**, the new row's own
+call count, and no other row's census moved by a single call. So the `blocked` class's continuation prerequisite is a form change that
+costs nothing in the charge model: **no probe change, no manifest semantics change, no charge exception**.
+
+**6. THE PROBE HAD TO STOP RE-DISPATCHING FOR A YIELDING ROW (the third piece, and it makes the check stronger, not weaker).**
+`tls_probe_impl`'s loop exists to push the oracle past a boundary the row did not name — which is how AP-DH found its 1 057-block
+over-charge and how AP-DK reached a loop head past an unnamed continuation (`guard=1`). For a row whose body is the yielding form the
+contract is not "stop somewhere the row named", it is **"stop where the ORIGINAL's dispatch stopped"**: the body reproduces every
+hand-over test the chunk has, and one chunk call from the row's pc *is* one dispatch (the chunk chains through `return_dispatch_` and the
+counted-loop helper inside that call by itself). So `self_dc` rows now run exactly **one** chunk call and compare against it.
+**Provably inert for the 45 accepted yield rows**: every one of their 2 562 075 probe calls in `gate_apdj1.log` was charged 0 blocks
+(checked row by row from the ledger, not from the total), i.e. the loop never iterated for them. A side effect worth keeping: an
+unnamed continuation, a callee's own suspension and a nested callee's continuation are now all *comparisons*, not bookkeeping — the
+atom list stopped being load-bearing (it is evidence, and it stayed unchanged on all 45 rows).
+
+**7. `tls_native_guest_call_yield` NOW KEEPS THE CALLEE'S `lr` WHEN THE CALLEE SUSPENDS.** It restored `saved_lr` unconditionally; on the
+return path that is right (`blr` only reads lr), but on a suspension the value in `ctx->lr` is whatever the **callee** last wrote — its
+own nested `bl`'s continuation — and the original's dispatch leaves exactly that. Restoring the caller's continuation handed the chassis
+a state the original never had, invisible wherever `at_yield` suppressed the lr check and wrong for a self-recursive or nested callee.
+The restore is now conditional on the callee having returned.
+
+**8. `0x800A05FC` IS NOT UNBLOCKED BY THIS, and the refusal is a different mechanism.** Its plan (`--plan 0x800A05FC`):
+`tail 800A060C -> 0x800A0610 ... REFUSE: the callee LEAVES the chunk at 0x800A0638 (cross-chunk call -> 80695EAC)`. That is a
+same-chunk tail whose callee calls **out** of the chunk: the original's dispatch ends at 0x80695EAC, the caller's frame stays suspended,
+and the continuation 0x800A063C is a pc inside **another function** — so the blocked class's remaining piece is *"a piece keyed inside
+another function"*, not the continuation hand-over. The continuation form does not touch it, and this session did not pretend otherwise.
+
+**9. The blast radius, stated as a diff.** Three bodies gained exactly **two lines** each (the counted continuation test) and one comment
+changed; 0x8046E890's body is new (723 lines, 205 instructions, 16 YIELD + 3 CONT plan lines); `tools/port_split_bl.py` gained
+`Transfer.susp`, `Chunks.return_dispatch()` and the `CONT` plan line; `tools/port_emit_pieces.py` split one `bl` form into three
+(pre-call test if and only if backward, `_yield`, continuation test) and now cross-checks the plan's continuation against `site + 4`;
+`recomp/host_runner.c` gained `one_dispatch`, the lr fix and `[NativeCont]`; `tools/port_native.py` declares the new helper. The
+manifest's only line change is the new row (`yield:0x8046EBC4` is GONE — the original can never stop at a forward callee; it names 13
+atoms now, all heads).
+
+**10. Tooling and state.** `--check-rows` **0 of 1 250**; `port_native.py` 1 250 cases; 700 objects, 135.20 MB; the gate's `--minimized`
+window and the `HOST.lock` discipline unchanged. Control run first: `logs_ap/perf/base_next18.log`, frame 300 **CPU 11.77 / Gfx 16.32 ms**
+(against base_next17's 13.25 / 20.18) — quiet, so the gate is an instrument. Order for the next session: (a) **the blocked class's real
+remaining mechanism** — a same-chunk callee that LEAVES the chunk, i.e. a row keyed at a pc inside another function (0x800A05FC is the
+case; the plan's refusal is exact); (b) the **582 one-target indirect sites** (AP-DB §6) — raise `TLS_LEDGER_PCS`/`TLS_PIECE_PCS` first;
+(c) **Phase 1's link target** (`port_build.py --endian-scan`: 288 of 990 units); (d) note the ONE latent gap this form leaves alone:
+a **non-region piece** that contains an in-chunk call still absorbs the continuation split and lets the oracle CHARGE it (guard=1)
+rather than handing it over — no row in 3 520 frames splits that way, but the argument is AP-DL's exactly, and the fix would be a piece
+keyed at the continuation, which is item (a)'s machinery.
