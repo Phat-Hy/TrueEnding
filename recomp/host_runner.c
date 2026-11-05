@@ -80,8 +80,10 @@ static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(bl
  * the variable is set; ~250 slots covers the manifest.
  * 5c.46 AP-DE: raised 1 024 -> 2 048 BEFORE the batch rather than after, because the manifest is 910
  * rows after this session's append: a full list stops recording silently, which is the failure mode
- * AP-CT §6 / AP-DC §3 named twice. */
-#define TLS_LEDGER_PCS 2048
+ * AP-CT §6 / AP-DC §3 named twice.
+ * 5c.46 AP-DM: 2 048 -> 4 096 before a 582-row batch (the manifest is 1 250 rows, so the batch lands
+ * at 1 832 - 89 % of the old table, and a full list would have silently dropped the last ~200 rows). */
+#define TLS_LEDGER_PCS 4096
 typedef struct { u32 pc; u32 probe; u32 zero; u32 charged; s64 blocks; } TlsLedgerEntry;
 static TlsLedgerEntry s_ledger[TLS_LEDGER_PCS];
 static u32 s_ledger_n;
@@ -245,6 +247,16 @@ typedef struct {
     s64 dcyc;                        /* decrementer cycles the original consumed */
     u32 oracle_r3;
     u64 oracle_fpr1;                 /* for fpr-returning rows */
+    /* 5c.46 AP-DM: THE REGISTER HALF OF A `pc` ROW. A piece row was checked on its pc, its lr and its
+     * stores - and NOTHING else. A body that computes a different r6 (or CR, or XER) and hands over at
+     * the right pc with the right bytes leaves a state the next block reads, and the first symptom is
+     * the PICTURE (measured: atn_Model_drawMeshNode's three region rows moved frame 2800's hash with
+     * `0 differing byte(s)` and `0 wrong pc`). So the oracle's final register file is captured here
+     * and compared, register by register. */
+    u32 oracle_gpr[32];
+    u64 oracle_fpr[32];
+    u64 oracle_ps1[32];
+    u32 oracle_cr, oracle_xer, oracle_ctr, oracle_fpscr;
     u32 pc_after_first;
     u32 pc_end;
     u32 stop_lr;                     /* ctx->lr when the run stopped - the lr its successor returns
@@ -669,6 +681,14 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_probe.dcyc = dc_start - s.downcount;
     s_probe.oracle_r3 = (u32)s.gpr[3];
     memcpy(&s_probe.oracle_fpr1, &s.fpr[1], sizeof(u64));
+    /* 5c.46 AP-DM: the whole register file as the ORIGINAL's dispatch left it. */
+    for (u32 i = 0; i < 32u; i++) s_probe.oracle_gpr[i] = (u32)s.gpr[i];
+    for (u32 i = 0; i < 32u; i++) memcpy(&s_probe.oracle_fpr[i], &s.fpr[i], sizeof(u64));
+    for (u32 i = 0; i < 32u; i++) memcpy(&s_probe.oracle_ps1[i], &s.ps1[i], sizeof(u64));
+    s_probe.oracle_cr = (u32)s.cr;
+    s_probe.oracle_xer = (u32)s.xer;
+    s_probe.oracle_ctr = (u32)s.ctr;
+    s_probe.oracle_fpscr = (u32)s.fpscr;
     /* 5c.46 AP-DH: THE RUN STOPPED SOMEWHERE, AND THAT PLACE NAMES THE EXIT. A region row may end at
      * a CALL (the run left the chunk at the callee) or at a RETURN (the frame-slot sentinel stopped
      * it), and which one is data-dependent - the whole point of a multi-exit body. So:
@@ -949,6 +969,8 @@ void tls_native_mem_summary(void) {
 static u32 s_native_pc_bad;
 static u32 s_native_pc_checked;
 static u32 s_native_dc_bad;   /* 5c.46 AP-DI: yielding rows whose decrementer drain disagrees */
+static u32 s_native_reg_bad;  /* 5c.46 AP-DM: pc rows whose REGISTER FILE disagrees at the hand-over */
+static int s_native_regs_on = -1;   /* TLS_NATIVE_REGS: the register comparison is a discovery tool */
 
 /* WHICH PIECE ROWS ACTUALLY RAN, and how often. The acceptance question for a split is not only
  * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
@@ -961,20 +983,22 @@ static u32 s_native_dc_bad;   /* 5c.46 AP-DI: yielding rows whose decrementer dr
  * the list at all (the evidence the definition of done asks for). The manifest is 225 rows now;
  * 256 covers it with headroom and costs one pointer-sized pair per row dispatched.
  * 5c.46 AP-DE: 1 024 -> 2 048, with the ledger, BEFORE the batch: the manifest is 910 rows here and
- * the next sessions are meant to keep appending. */
-#define TLS_PIECE_PCS 2048
-static struct { u32 pc; u32 n; } s_piece_pc[TLS_PIECE_PCS];
+ * the next sessions are meant to keep appending.
+ * 5c.46 AP-DM: 2 048 -> 4 096 with the ledger (1 250 + 582 = 1 832 rows in this batch). */
+#define TLS_PIECE_PCS 4096
+static struct { u32 pc; u32 n; u32 regbad; } s_piece_pc[TLS_PIECE_PCS];   /* AP-DM: regbad = calls whose register file disagreed */
 static u32 s_piece_pc_n;
 
 void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr) {
     {
         u32 i;
         for (i = 0; i < s_piece_pc_n; i++) {
-            if (s_piece_pc[i].pc == pc) { s_piece_pc[i].n++; break; }
+            if (s_piece_pc[i].pc == pc) { s_piece_pc[i].n++; break; }   /* regbad added below */
         }
         if (i == s_piece_pc_n && s_piece_pc_n < TLS_PIECE_PCS) {
             s_piece_pc[s_piece_pc_n].pc = pc;
             s_piece_pc[s_piece_pc_n].n = 1;
+            s_piece_pc[s_piece_pc_n].regbad = 0;
             s_piece_pc_n++;
         }
     }
@@ -1013,6 +1037,100 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                        s_probe.entry_lr, s_probe.blocks);
                 fflush(stdout);
             }
+        }
+        /* 5c.46 AP-DM: THE REGISTER HALF OF A `pc` ROW. Everything above compares the pc, the lr and
+         * (via tls_native_verify) the stores. A body that computes a different r6, CR or XER and hands
+         * over at the RIGHT pc with the RIGHT bytes leaves a state the next block reads, and nothing
+         * in this vehicle could see it - the first symptom was the PICTURE: atn_Model_drawMeshNode's
+         * three region rows moved frame 2800's hash with `0 differing byte(s)` and `0 wrong pc`, and
+         * the guest's own call census then moved by 744 766 calls. Both runs execute the same
+         * instruction sequence and stop at the same boundary, so the register file must be equal
+         * register for register; `r1` is included because a hand-over is a frame position too.
+         *
+         * OFF BY DEFAULT, and it has to be: the accepted 1 250-row state ALREADY disagrees with itself
+         * under this comparison - 290 270 of 5 498 130 piece calls in a 900-frame run, on rows that
+         * have passed every gate for sessions (XER/CA on one, fpr2 on another, ps17 on a third; adding
+         * ps1 pushes it to 743 526). So it is a DISCOVERY instrument until those are triaged, not an
+         * acceptance criterion: `TLS_NATIVE_REGS=1` arms it, and the count appears in the [NativePiece]
+         * line only when armed.
+         */
+        if (s_native_regs_on < 0) s_native_regs_on = getenv("TLS_NATIVE_REGS") ? 1 : 0;
+        if (s_native_regs_on) {
+            int reg_bad = -1;
+            /* THE SENTINEL IS THE ONE LEGITIMATE DIFFERENCE, and r0 is where it leaks: the oracle runs
+             * with `s.lr = TLS_ORACLE_LR`, so the standard prologue's `mflr r0` puts 0x8FFFFFFC in the
+             * oracle's r0 where the body puts the caller's real return address. Translating that
+             * value is exact only while no `bl` has overwritten lr first, and on row 0x800846E4 the
+             * body's r0 ends up holding the row's OWN continuation (measured: 1 336 281 false
+             * positives, every one r0). So r0 is excluded - it is the guest's lr scratch register,
+             * and the lr itself is checked separately against the ORIGINAL's own stop_lr, which is
+             * the stronger comparison. r1..r31, CR, XER, CTR and FPSCR are compared. */
+            for (u32 i = 1; i < 32u; i++) {
+                if ((u32)ctx->gpr[i] != s_probe.oracle_gpr[i]) { reg_bad = (int)i; break; }
+            }
+            if (reg_bad < 0) {
+                for (u32 i = 1; i < 32u; i++) {
+                    u64 mine, theirs;
+                    memcpy(&mine, &ctx->fpr[i], sizeof(mine));
+                    if (mine != s_probe.oracle_fpr[i]) { reg_bad = 100 + (int)i; break; }
+                    memcpy(&mine, &ctx->ps1[i], sizeof(mine));
+                    if (mine != s_probe.oracle_ps1[i]) { reg_bad = 200 + (int)i; break; }
+                    (void)theirs;
+                }
+            }
+            if (reg_bad < 0 && (u32)ctx->cr != s_probe.oracle_cr) reg_bad = 32;
+            if (reg_bad < 0 && (u32)ctx->xer != s_probe.oracle_xer) reg_bad = 33;
+            if (reg_bad < 0 && (u32)ctx->ctr != s_probe.oracle_ctr) reg_bad = 34;
+            if (reg_bad < 0 && (u32)ctx->fpscr != s_probe.oracle_fpscr) reg_bad = 35;
+            if (reg_bad >= 0) {
+                s_native_reg_bad++;
+                for (u32 q = 0; q < s_piece_pc_n; q++)
+                    if (s_piece_pc[q].pc == pc) { s_piece_pc[q].regbad++; break; }
+                if (s_native_reports < 8) {
+                    s_native_reports++;
+                    if (reg_bad >= 200) {
+                        const int q = reg_bad - 200;
+                        u64 mine;
+                        memcpy(&mine, &ctx->ps1[q], sizeof(mine));
+                        printf("[NativeCheck] %08X MISMATCH-REG ps1%d native=%016llX oracle=%016llX "
+                               "(pc_end=%08X lr=%08X pc_ok=%d)\n", pc, q,
+                               (unsigned long long)mine,
+                               (unsigned long long)s_probe.oracle_ps1[q], s_probe.pc_end, ctx->lr,
+                               next_pc == expected);
+                    } else if (reg_bad >= 100) {
+                        const int f = reg_bad - 100;
+                        u64 mine;
+                        memcpy(&mine, &ctx->fpr[f], sizeof(mine));
+                        printf("[NativeCheck] %08X MISMATCH-REG fpr%d native=%016llX "
+                               "oracle=%016llX (pc_end=%08X lr=%08X pc_ok=%d)\n", pc, f,
+                               (unsigned long long)mine,
+                               (unsigned long long)s_probe.oracle_fpr[f], s_probe.pc_end, ctx->lr,
+                               next_pc == expected);
+                    } else {
+                        u32 mine, theirs;
+                        switch (reg_bad) {
+                        case 32: mine = (u32)ctx->cr;    theirs = s_probe.oracle_cr;    break;
+                        case 33: mine = (u32)ctx->xer;   theirs = s_probe.oracle_xer;   break;
+                        case 34: mine = (u32)ctx->ctr;   theirs = s_probe.oracle_ctr;   break;
+                        case 35: mine = (u32)ctx->fpscr; theirs = s_probe.oracle_fpscr; break;
+                        default: mine = (u32)ctx->gpr[reg_bad];
+                                 theirs = s_probe.oracle_gpr[reg_bad]; break;
+                        }
+                        printf("[NativeCheck] %08X MISMATCH-REG %s native=%08X oracle=%08X "
+                               "(pc_end=%08X lr=%08X pc_ok=%d)\n",
+                               pc, reg_bad < 32 ? "gpr" : (reg_bad == 32 ? "cr" : reg_bad == 33 ? "xer"
+                                                  : reg_bad == 34 ? "ctr" : "fpscr"),
+                               mine, theirs, s_probe.pc_end, ctx->lr, next_pc == expected);
+                        if (reg_bad < 32)
+                            printf("[NativeCheck] %08X   r%d native=%08X oracle=%08X\n",
+                                   pc, reg_bad, (u32)ctx->gpr[reg_bad], s_probe.oracle_gpr[reg_bad]);
+                    }
+                    fflush(stdout);
+                }
+            }
+        }
+        if (next_pc != expected) {
+            /* already reported above */
         } else if (expected_lr != 0u && s_probe.pc_end != TLS_ORACLE_LR && ctx->lr != expected_lr) {
             s_native_lr_bad++;
             if (s_native_reports < 8) {
@@ -1058,10 +1176,12 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
 void tls_native_piece_summary(void) {
     if (!s_native_pc_checked) return;
     printf("[NativePiece] %u piece row call(s) checked on the pc they continue at; %u wrong pc, "
-           "%u wrong lr, %u wrong decrementer drain\n", s_native_pc_checked, s_native_pc_bad,
-           s_native_lr_bad, s_native_dc_bad);
+           "%u wrong lr, %u wrong decrementer drain, %u wrong register file\n",
+           s_native_pc_checked, s_native_pc_bad, s_native_lr_bad, s_native_dc_bad,
+           s_native_reg_bad);
     for (u32 i = 0; i < s_piece_pc_n; i++)
-        printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);
+        printf("[NativePiece]   0x%08X  %u call(s)%s\n", s_piece_pc[i].pc, s_piece_pc[i].n,
+               s_piece_pc[i].regbad ? "  ** register file disagreed on some calls **" : "");
     fflush(stdout);
 }
 

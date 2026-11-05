@@ -483,12 +483,34 @@ def own_exits(funcs, chunks, f):
 
 
 def inline_blocked(funcs, chunks, f):
-    """The in-chunk calls this function makes whose CALLEE leaves the chunk (so no body can absorb
-    it): [(site, callee, [(exit_site, what, target)])]. Empty means every in-block call is sound."""
+    """The in-chunk calls this function makes whose CALLEE leaves the chunk AND cannot be inlined:
+    [(site, callee, [(exit_site, what, target)])]. Empty means every in-block call is sound.
+
+    5c.46 AP-DM: this predicate is why the `blocked` class existed, and it is now narrower on two
+    counts, both measured:
+
+    * a same-chunk **TAIL** (`b`/`bc` into another function's body) is never blocked, because
+      `region_of()` follows it like any other in-chunk edge - it was only ever refused because the
+      linear form would have had to CALL it. That is HOLD.txt's 0x800A05FC, and it is the only
+      function whose block was a tail (1 of 63).
+    * an in-chunk **`bl`** whose callee never RETURNS inside the chunk is not blocked either: the
+      region inlines the callee's code if every path of it leaves the chunk (`never_returns()`), and
+      the body then ends where the ORIGINAL's dispatch ended. 35 of the 63.
+
+    What is left is the real wall: a callee that can RETURN, so the caller's continuation has to
+    resume at a pc inside another function's body.
+    """
     out = []
     for t in calls_of(funcs, chunks, f):
-        if not (t.kind == 'call-in' or (t.kind == 'tail' and chunk_base(t.target) == chunk_base(t.site))):
+        if t.kind == 'tail' and chunk_base(t.target) == chunk_base(t.site):
+            # 5c.46 AP-DM: a same-chunk TAIL is an edge, never a blocked call - region_of() follows
+            # it like any other in-chunk branch (the linear table was the only form that had to CALL
+            # it). This is HOLD.txt's 0x800A05FC, the only function of the 63 whose block was a tail.
             continue
+        if t.kind != 'call-in':
+            continue
+        if never_returns(chunks, chunk_base(t.target), t.target):
+            continue            # inlined by region_of(): an edge, not a call
         g = function_of(funcs, t.target)
         if g is None:
             continue
@@ -606,6 +628,7 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     exits = []
     calls = []
     yields = []
+    inline_sites = set()   # 5c.46 AP-DM: `bl` sites whose callee was FOLLOWED, not called
     bad = None
     work = [pc]
     while work:
@@ -637,6 +660,30 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
                 if chunk_base(tgt) != base:
                     exits.append((a, 'call', tgt, a + 4))
                     break
+                # 5c.46 AP-DM: AN IN-CHUNK CALL WHOSE CALLEE CANNOT RETURN IS AN EDGE, NOT A CALL.
+                #
+                # The chunk emits `ctx->lr = <site+4>; goto label_<callee>;` for a same-chunk `bl`, so
+                # the callee runs inside the caller's block. The vehicle could make that call itself
+                # (`tls_native_guest_call`) only while the callee RETURNS inside the chunk; when the
+                # callee's own execution LEAVES the chunk at a cross-chunk call/tail, the original's
+                # block ended THERE and no body can resume at the call site - which is what the
+                # `blocked` class is (62 of 63 functions, measured).
+                #
+                # But if no path of the callee returns, the region can simply FOLLOW it, exactly the
+                # way it already follows a same-chunk `b`: the merged region ends at the callee's own
+                # exits, the body runs both functions' code in one block (their frames are guest
+                # memory, AP-CX 4), and the dispatch ends where the ORIGINAL's dispatch ended. The
+                # continuation after the call site is NOT a successor of that path (the callee never
+                # comes back), so it is not added here - a branch elsewhere may still reach it.
+                if never_returns(chunks, base, tgt):
+                    inline_sites.add(a)
+                    t = tr.get(a)
+                    if t is not None and t.susp:
+                        # the chunk's PRE-CALL test still exists at a BACKWARD callee, and it hands
+                        # the CALLEE over (a dispatch the chassis makes), so the row must name it.
+                        yields.append((a, 'bl', tgt, True))
+                    a = tgt
+                    continue
                 calls.append((a, tgt))
                 a += 4
                 continue
@@ -693,7 +740,11 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     # A fall-through that leaves the chunk is the chunk file's own exit.
     for i, a in enumerate(order):
         m, ops = members[a]
-        if a in exit_addrs or m in ('b',) or m in RETURN_MNEMS or m in INDIRECT_MNEMS:
+        # 5c.46 AP-DM: an INLINED call site has no fall-through successor of its own - the path went
+        # into the callee and never came back, and the continuation at a+4 is reached (if at all) by
+        # some other edge, which the walk already recorded.
+        if a in exit_addrs or a in inline_sites or m in ('b',) or m in RETURN_MNEMS \
+                or m in INDIRECT_MNEMS:
             continue
         nxt = order[i + 1] if i + 1 < len(order) else None
         if nxt != a + 4:
@@ -733,6 +784,74 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
 def has_branch(ins):
     """Does the piece hold a branch the linear renderer cannot express? (-> the region form)"""
     return any(m in BRANCH_MNEMS for _a, m, _o in ins)
+
+
+_NEVER_RETURNS = {}
+_PLAN_CACHE = {}    # (func addr, end) -> pieces: check_rows asks the planner once per function
+
+
+def never_returns(chunks, base, entry):
+    """Can this same-chunk callee run WITHOUT ever returning inside the chunk? (5c.46 AP-DM)
+
+    That is the precondition for FOLLOWING it into the caller's region instead of calling it. Every
+    path from `entry` must end by LEAVING the chunk - a cross-chunk `bl`/`b`, or the chunk's own
+    fall-through into the next one. A reachable `blr`/`bclr` is a return; a reachable indirect
+    transfer (`bctrl`/`bctr`/`blrl`) MAY be one, so it refuses; an address the chunk does not emit
+    refuses; a cycle refuses. Conservative on purpose: a wrong `True` produces a body that runs code
+    the original never ran in that dispatch, which the gate would catch only through the stores.
+
+    Memoized per (base, entry): the answer depends on nothing else.
+    """
+    key = (base, entry)
+    if key in _NEVER_RETURNS:
+        return _NEVER_RETURNS[key]
+    ins = {a: (m, o) for a, m, o in chunks.instrs(base)}
+    seen = set()
+    work = [entry]
+    ok = True
+    while work:
+        a = work.pop()
+        while True:
+            if a in seen:
+                break
+            if a not in ins:
+                ok = False                  # the chunk does not emit it: cannot reason, so refuse
+                break
+            seen.add(a)
+            m, ops = ins[a]
+            if m in RETURN_MNEMS or m in INDIRECT_MNEMS:
+                ok = False
+                break
+            if m == 'bl':
+                tgt = _last_target(ops)
+                if tgt is None:
+                    ok = False
+                    break
+                if chunk_base(tgt) != base:
+                    break                   # leaves the chunk: this path is done
+                if tgt in seen:
+                    ok = False              # a cycle back into code already walked: refuse
+                    break
+                a = tgt                     # the site's continuation is NOT a successor: the callee
+                continue                    # never comes back. A branch may still reach it.
+            if m in ('b',) or m in ('bc', 'bcl', 'bdnz', 'bdz'):
+                tgt = _last_target(ops)
+                if tgt is None:
+                    ok = False
+                    break
+                if chunk_base(tgt) != base:
+                    if m == 'b':
+                        break           # leaves the chunk unconditionally: path done
+                    a += 4
+                    continue
+                work.append(tgt)
+                a += 4
+                continue
+            a += 4
+        if not ok:
+            break
+    _NEVER_RETURNS[key] = ok
+    return ok
 
 
 def piece_region(chunks, piece):
@@ -797,7 +916,15 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                 print('  tail    %08X  -> 0x%08X  cross-chunk tail: a `pc` row, 5th column'
                       % (t.site, t.target))
                 continue
-            if bad:
+            if t.kind == 'call-in' and never_returns(chunks, chunk_base(t.target), t.target):
+                # 5c.46 AP-DM: the callee never returns inside the chunk, so `region_of()` FOLLOWS it
+                # and the body contains its code. Not a call at all - an edge.
+                verdict = ('INLINED: the callee cannot return, so the region follows it and the body '
+                           'runs its code in this block (no tls_native_guest_call)')
+            elif t.kind == 'tail':
+                verdict = ('INLINED: a same-chunk tail is an edge - the region contains the target\'s '
+                           'code')
+            elif bad:
                 ok = False
                 verdict = ('REFUSE: the callee LEAVES the chunk at 0x%08X (%s)'
                            % (bad[0][0], bad[0][1]))
@@ -817,8 +944,16 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
         # same one.
         linear = [(a, m, o) for a, m, o in chunks.instrs(chunk_base(p['pc']))
                   if p['pc'] <= a < p['end']]
+        # 5c.46 AP-DM: A PIECE IS A REGION IF IT CONTAINS A BRANCH **OR AN INLINED CALL**. The
+        # straight-line piece renderer can only run a same-chunk `bl` through `tls_native_guest_call`,
+        # and that is exactly what an inlined callee must NOT be (it cannot return, so its code has to
+        # be in the body). So the shape follows the reachable set - which is what a region is.
+        inlined_here = any(m == 'bl' and (t := _last_target(o)) is not None
+                           and chunk_base(t) == chunk_base(p['pc'])
+                           and never_returns(chunks, chunk_base(t), t)
+                           for _a, m, o in linear)
         region = None
-        if has_branch(linear):
+        if has_branch(linear) or inlined_here:
             members, exits, rcalls, ryields, bad = region_of(chunks, p['pc'])
             region = (members, exits, rcalls, ryields, bad)
             nret = sum(1 for e in exits if e[1] == 'return')
@@ -1096,6 +1231,17 @@ def check_rows():
     funcs = parse_symbols()
     bad = 0
     rows = []
+    # 5c.46 AP-DM: ONE PASS OVER THE BODIES. Reading every body file for every row was O(rows*files)
+    # and this batch is 1 832 rows over ~840 files; the map is built once instead.
+    body_of, piece_of = {}, {}
+    for cand in NATIVE.glob('*.c'):
+        text = cand.read_text(encoding='utf-8', errors='replace')
+        for fm in re.finditer(r'\b(tls_native_fn_[0-9A-Fa-f]{8})\s*\(CPUState\* cpu[^)]*\)\s*\{',
+                              text):
+            fn = fm.group(1)
+            end = text.find('\n}\n', fm.end())
+            body_of[fn] = text
+            piece_of[fn] = text[fm.start():end + 3 if end >= 0 else len(text)]
     for line in MANIFEST.read_text(encoding='utf-8', errors='replace').splitlines():
         line = line.split('#', 1)[0].strip()
         if not line:
@@ -1104,12 +1250,14 @@ def check_rows():
         rows.append((int(f[0], 16), f[1], f[2], f[3], f[4] if len(f) > 4 else None,
                      f[5] if len(f) > 5 else None))
     for pc, fn, ret, args, stop, cont in rows:
-        body = None
-        for cand in NATIVE.glob('*.c'):
-            text = cand.read_text(encoding='utf-8', errors='replace')
-            if re.search(r'\b%s\s*\(CPUState' % re.escape(fn), text):
-                body = text
-                break
+        body = body_of.get(fn)
+        # 5c.46 AP-DM: THE AUDIT MUST READ ONE PIECE'S BODY, NOT THE WHOLE FILE. Every piece of a
+        # function lives in the same file, and a 23-piece function (atn_Model_updateMatrices) now
+        # contains a YIELDING piece that calls a callee through `tls_native_guest_call_yield` AND a
+        # non-yielding piece that calls the same callee cycle-neutrally - so a file-wide search
+        # reported the yield form as missing. Slice the file to the row's own function.
+        piece_body = piece_of.get(fn)
+        host = funcs.get(pc) or function_of(funcs, pc)
         f = funcs.get(pc)
         if f is None:
             # A CONTINUATION piece is a mid-function address, so it has no symbol of its own: audit
@@ -1129,8 +1277,34 @@ def check_rows():
         # same function the emitter asked: region_of(). For every non-region row the set is the same
         # one the old rule produced, so nothing that was audited before stops being audited.
         members, exits, rcalls, ryields, rbad = region_of(chunks, pc)
-        is_region = (rbad is None) and has_branch(members)
+        # 5c.46 AP-DM: IS THIS ROW A REGION? Ask the PLANNER's own rule - the piece's LINEAR range
+        # contains a branch - because a region and a straight-line piece can have the same reachable
+        # set (a `b` in the piece's range may be unreachable from its pc, and a region may contain no
+        # branch at all once an inlined callee is followed). `has_branch(members)` was neither.
+        is_region = False
+        if rbad is None and host is not None:
+            key = (host['addr'], host['end'])
+            if key not in _PLAN_CACHE:
+                _PLAN_CACHE[key] = plan(funcs, chunks, host)[0]
+            hpc = next((q for q in _PLAN_CACHE[key] if q['pc'] == pc), None)
+            if hpc is not None:
+                linear = [(a, m, o) for a, m, o in chunks.instrs(base)
+                          if hpc['pc'] <= a < hpc['end']]
+                is_region = has_branch(linear) or any(
+                    m == 'bl' and (t := _last_target(o)) is not None
+                    and chunk_base(t) == base and never_returns(chunks, base, t)
+                    for _a, m, o in linear)
         tail_stop, ret_off, row_yields = parse_stop(stop)
+        # 5c.46 AP-DM: an in-chunk call whose callee NEVER RETURNS is followed by the region, so the
+        # body shows `goto label_<callee>` and no call. Those sites are satisfied differently.
+        ins_map = {a: (m, o) for a, m, o in chunks.instrs(base)}
+        inlined = set()
+        for a, m, o in members:
+            if m != 'bl':
+                continue
+            t = _last_target(o)
+            if t is not None and chunk_base(t) == base and never_returns(chunks, base, t):
+                inlined.add(t)
         if is_region:
             need = [Transfer(s, 'bl', 'call-in', t, s + 4) for s, t in rcalls]
         else:
@@ -1148,7 +1322,8 @@ def check_rows():
             need = [t for t in function_transfers(funcs, chunks, f)
                     if lo_need <= t.site < hi_need
                     and t.kind in ('call-in', 'tail')
-                    and chunk_base(t.target) == base]
+                    and chunk_base(t.target) == base
+                    and t.target not in inlined]
         have = set()
         if body:
             # 5c.46 AP-DI: a YIELDING region pays the callee's cycles too and so calls
@@ -1158,8 +1333,14 @@ def check_rows():
             # with the callee's own suspension propagated (the chunk's in-chunk `bl` is a suspension
             # point). All three are the callee running inside this body.
             for m in re.finditer(r'tls_native_guest_call(?:_cycles|_yield)?\s*\(\s*cpu\s*,\s*'
-                                 r'(0x[0-9A-Fa-f]{8})u?', body):
+                                 r'(0x[0-9A-Fa-f]{8})u?', piece_body or body):
                 have.add(int(m.group(1), 16))
+        # an INLINED callee is satisfied by its entry being a label in the body
+        for tgt in sorted(inlined):
+            if not (piece_body and re.search(r'\bgoto label_%08X;' % tgt, piece_body)):
+                print('[row] %08X %-26s inlined callee 0x%08X is not a label in the body'
+                      % (pc, fn, tgt))
+                bad += 1
         missing = [t for t in need if t.target not in have]
         note = []
         if missing:
@@ -1171,10 +1352,10 @@ def check_rows():
         # callee to completion keeps executing where the original had handed over - which is invisible
         # to every check except the drain (measured: row 0x802371BC, ONE dispatch of 24 441, 59
         # cycles). Audited here so a re-emit cannot quietly put the old shape back.
-        if row_yields and body:
+        if row_yields and piece_body:
             for t in need:
                 if re.search(r'tls_native_guest_call(?:_cycles)?\s*\(\s*cpu\s*,\s*0x%08Xu'
-                             % t.target, body):
+                             % t.target, piece_body):
                     note.append('yielding row calls 0x%08X cycle-neutrally (wants '
                                 'tls_native_guest_call_yield)' % t.target)
             # 5c.46 AP-DL: AND IT MUST HAND THE CONTINUATION OVER. A callee's ordinary `blr` goes
@@ -1184,7 +1365,7 @@ def check_rows():
             # in C absorbs a dispatch the original spent, which is invisible to the pc check only
             # until that dispatch actually happens (measured: row 0x8046E890, 1 call in 10 205).
             for site, _tgt in rcalls:
-                if not re.search(r'return\s+0x%08Xu\s*;' % (site + 4), body):
+                if not re.search(r'return\s+0x%08Xu\s*;' % (site + 4), piece_body):
                     note.append('in-chunk call at %08X does not hand its continuation 0x%08X over'
                                 % (site, site + 4))
         if cont is not None and tail_stop is not None and chunk_base(pc) == chunk_base(tail_stop):
@@ -1211,7 +1392,7 @@ def check_rows():
                 if not any(m == 'mtlr' for _, m, _ in code):
                     note.append('`ret` without an mtlr in the piece (cpu->lr is the callee '
                                 'continuation)')
-            if not (body and re.search(r'return\s+cpu->lr\s*;', body)):
+            if not (piece_body and re.search(r'return\s+cpu->lr\s*;', piece_body)):
                 note.append('`ret` but the body does not `return cpu->lr`')
         elif ret == 'pc' and cont is None and tail_stop is not None:
             if chunk_base(tail_stop) == base:
@@ -1223,17 +1404,17 @@ def check_rows():
             # decrementer costs (without them the hand-over test fires at the wrong iteration and the
             # row over-charges or under-charges; AP-DH measured 1.1 G blocks that way).
             heads = {y[2] for y in ryields}
-            if not is_region:
+            if not is_region and ryields:
                 note.append('`yield` on a row the chunk does not compile as a region')
             if heads != set(row_yields):
-                note.append('`yield` names %s but the region back-edges to %s'
+                note.append('`yield` names %s but the region hand-overs to %s'
                             % (','.join('%08X' % h for h in row_yields),
                                ','.join('%08X' % h for h in sorted(heads)) or 'nothing'))
             for h in row_yields:
-                if not (body and re.search(r'return\s+0x%08Xu\s*;' % h, body)):
+                if not (piece_body and re.search(r'return\s+0x%08Xu\s*;' % h, piece_body)):
                     note.append('`yield` but no `return 0x%08Xu` in the body' % h)
             dc = {a: n for a, n in chunks.downcounts(base).items() if a in {m[0] for m in members}}
-            if dc and not (body and 'cpu->downcount -=' in body):
+            if dc and not (piece_body and 'cpu->downcount -=' in piece_body):
                 note.append('`yield` but the body pays none of the chunk\'s %d decrementer cost(s)'
                             % len(dc))
         if note:

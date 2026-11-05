@@ -102,7 +102,19 @@ for pc, name, src_file in FNS:
         m2 = re.match(r'^(0x[0-9A-Fa-f]{8})\s', line)
         if m2:
             known.add(int(m2.group(1), 16))
+    # 5c.46 AP-DM: A PC THAT ALREADY HAS A HAND-WRITTEN HOOK CANNOT ALSO HAVE A ROW. The manifest's
+    # cases are #include'd inside the SAME `switch (address)` as recomp/replacements.c's legacy hooks
+    # (tools/gen_repl_gate.py asserts the labels are unique), and a hook may carry behaviour a row
+    # would have to reproduce - 0x80091684 SKIPS the original entirely on one condition. So a row for
+    # such a pc is skipped here rather than discovered as a duplicate case label at build time.
+    rep = (ROOT / 'recomp' / 'replacements.c').read_text(encoding='utf-8', errors='replace')
+    hooked = {int(m.group(1), 16) for m in re.finditer(r'^\s*case (0x[0-9A-Fa-f]+):', rep, re.M)}
     fresh = [r for r in rows if int(r.split()[0], 16) not in known]
+    skipped = [r for r in fresh if int(r.split()[0], 16) in hooked]
+    fresh = [r for r in fresh if int(r.split()[0], 16) not in hooked]
+    if skipped:
+        print('%-32s %d row(s) skipped: the pc has a hand-written hook in replacements.c (%s)'
+              % (name, len(skipped), ', '.join(r.split()[0] for r in skipped)))
     man.append('# ---- %s (0x%s, %s): %d of its pieces, EMITTED from the plan (%d refused), %d new row(s).'
                % (name, pc, src_file, n_em, n_rf, len(fresh)))
     man.extend(fresh)

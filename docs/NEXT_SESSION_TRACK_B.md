@@ -25,11 +25,11 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 ## The one-sentence state
 
-**The in-chunk call is now a full suspension point on BOTH sides — the pre-call test where the chunk has
-one (backward callees only) and the `return_dispatch` continuation test everywhere — and row `0x8046E890`,
-the row held for one session on 2 049 wrong pcs, is accepted with the charge total unchanged to the digit;
-what is left in `blocked` is a DIFFERENT mechanism: a same-chunk callee that LEAVES the chunk, which needs
-a row (a piece) keyed at a pc inside another function.**
+**The `blocked` class's mechanism is BUILT and 37 of the 63 are expressible by it (578 rows emitted), but the
+batch is HELD because THREE region rows of `atn_Model_drawMeshNode` move the gate's picture while every
+observable this vehicle compares agrees — stores, pc, lr, drain, charge AND the whole register file — so the
+one remaining question is WHICH unmodelled observable a `pc` row can still change. The accepted state is
+untouched: 1 250 rows, re-gated on the new binary (`23E1022F…`), batch bodies in `build/apdm_held/`.**
 
 ## Read in this order
 
@@ -51,8 +51,8 @@ a row (a piece) keyed at a pc inside another function.**
 
 | item | value |
 |---|---|
-| runner | built from the committed sources; **1 250 manifest rows**, `--check-rows` clean at **1 250/1 250**, `port_reconcile_rows.py` clean, `port_row_evidence.py` says **rows with NO dispatch: none**; binary sha256 **`F3059AFF…`** (`logs_ap/exe_batch26.sha256`), **700 objects**, 135.20 MB |
-| gate | the **accepted** state is `logs_ap/gate_apdl1.log` (PASS attempt 1; handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**; `[NativeMem] 972 848 242 / 0 differing / 0 non-RAM`, `[NativePiece] 54 089 613 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeCharge] 43 301 486` = `[NativeLedger]` over 67 091 191 probes and 1 250 pcs, `[NativeSelftest] PASS`, `[NativeInline] 338 105 / 4 675 218`, **`[NativeCont] 2 049`**, loop yields 38 902 116 charged 0) |
+| runner | built from the committed sources; **1 250 manifest rows**, `--check-rows` clean at **1 250/1 250**, `port_reconcile_rows.py` clean, `port_row_evidence.py` says **rows with NO dispatch: none**; binary sha256 **`23E1022F…`** (`logs_ap/exe_batch26b.sha256`), **700 objects**, 135.20 MB — the AP-DL row set on the AP-DM host_runner ([NativeReg] counters, `TLS_NATIVE_REGS` off) |
+| gate | the accepted state (re-gated on this binary) is `logs_ap/gate_apdm_restore.log` **attempt 2** — attempt 1 read popup `D31FF3EE` luma 89.83 on a host that had just run ~15 gates; `logs_ap/gate_apdl1.log` (PASS attempt 1; handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**; `[NativeMem] 972 848 242 / 0 differing / 0 non-RAM`, `[NativePiece] 54 089 613 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeCharge] 43 301 486` = `[NativeLedger]` over 67 091 191 probes and 1 250 pcs, `[NativeSelftest] PASS`, `[NativeInline] 338 105 / 4 675 218`, **`[NativeCont] 2 049`**, loop yields 38 902 116 charged 0) |
 | instrument | **`[NativeCont]`** (NEW, AP-DL) — how many continuation hand-overs actually fired and at which pcs. **`MISMATCH-DC`**, **`TLS_NATIVE_TRACE_PC`**, the `MISMATCH-MEM` **shape** line, and `[NativeTrace] <row> in-block call 0x<callee>: N dispatch(es), M cycle(s) paid[, ends at <pc> (SUSPENDED - handed over)]`. **`guard`** in the MISMATCH lines is the number of chunk calls the oracle needed *after* the first — for a yielding row it is now **0 by construction** (`one_dispatch`) |
 | control band | session start **CPU 11.77 / Gfx 16.32 ms** at frame 300 (`logs_ap/perf/base_next18.log`), against `base_next17`'s 13.25 / 20.18 — quiet. **Take a control run before believing any gate**: the same accepted state read handover 720 on a loaded host (AP-DH §6) |
 | charge | **43 301 486** — **unchanged from AP-DJ to the digit** over **+10 205** native calls, and the 10 205 are exactly the new row's (`[NativeLedger]` 67 080 986 → 67 091 191, no other row's census moved by one call). The continuation hand-over is a dispatch the CHASSIS still spends, so it is charged 0 like a loop head. The six legitimate movers are unchanged: an in-block callee with a row charges the callee's yields; a clean PIECE row charges nothing; a whole-function row charges its loop's yields; a same-chunk TAIL is credited one block; a same-chunk RETURN piece is NOT; a yield row is credited nothing |
@@ -79,29 +79,44 @@ ld returned 1`) and steals the frame pacing. Frame 300 CPU must be in the **low 
 
 ## Next work, in order
 
-**1. THE `blocked` CLASS — what is left is a same-chunk callee that LEAVES the chunk.** AP-DL closed the
-continuation half; the remaining mechanism is the one `port_split_bl.py --plan 0x800A05FC` names exactly:
+**1. FINISH THE AP-DM BATCH — ONE QUESTION: which unmodelled observable does a `pc` row still change?**
+The mechanism is built (`never_returns()` in `port_split_bl.py`: a same-chunk `bl` whose callee can never
+RETURN inside the chunk is an EDGE, not a call, so the region follows it and the body ends where the
+original's dispatch ended; `port_emit_pieces.py` renders the third `bl` shape). 37 of the 63 `blocked`
+functions are expressible by it; **578 rows over 38 functions are emitted, priced (`--check-rows` 0 of 1 832)
+and HELD**. `build/fns_apdm.txt` is the batch spec; `build/newly_expressible.py --fns` regenerates it;
+`build/toggle_batch.py` / `build/toggle_pcs.py` + `build/bisect_step.py` re-run a bisect step (each is a full
+gate).
 
-```
-tail    800A060C  -> 0x800A0610  REFUSE: the callee LEAVES the chunk at 0x800A0638 (cross-chunk call -> 80695EAC)
-```
+The hold is **three rows**: `atn_Model_drawMeshNode`'s `0x8009D5A8`, `0x8009D62C` (never dispatched) and
+`0x8009D8C0`. With only those three installed the gate fails (`content 506EDF59… luma 42.45` vs `54CB46BD…
+38.20`, `popup 25B1B9D3…`) and the guest's census moves — with `[NativeMem] 0 differing byte(s)`,
+`[NativePiece] 0 wrong pc / 0 wrong lr / 0 wrong drain`, charge 0, and (measured with the new instrument)
+**no GPR/CR/XER/CTR/FPSCR/FPR difference on 0x8009D5A8 over 65 460 calls**. With the oracle OFF
+(`TLS_NATIVE_CHECK=`) it still fails, so the BODY is what the guest sees. What is left to check, in order:
+`ps1[]` (paired singles — arm `TLS_NATIVE_REGS=1`, which compares fpr AND ps1 and reports per row), then
+`gqr[]`, `MSR`, the time base (`mftb`) and the reserve/`lwarx` state — one of those is the observable.
+Then re-run the batch and gate it.
 
-`0x800A05FC` (20 B) tail-branches to `0x800A0610` in its own chunk; that callee does a **cross-chunk** `bl` at
-`0x800A0638`, so the original's dispatch ends at `0x80695EAC` **mid-callee**, the caller's frame stays
-suspended, and the continuation `0x800A063C` is a pc inside **another function**. No piece can be keyed there
-today, which is the whole refusal. The shape the fix needs is a row (a piece) that resumes **inside another
-function's body** — i.e. the same "enter at the row's pc" trick AP-DI built for regions, applied across a
-function boundary, with the manifest's atom list naming the frame slot the resumed piece restores. Read
-`region_of()`'s `call-out` exit, `tls_native_guest_call_impl`'s `INLINE-LEFT-CHUNK` refusal, and
-`region_lr_slot()` first. Test case: `0x800A05FC` (HOLD.txt).
+**2. LAND THE `addic` CA FIX** (`tools/port_emit_pieces.py`, in tree but not in the accepted binary): the table
+rendered `addic`/`addic.` as a plain add and dropped CA, which the new register check caught on
+`fn_800ED42C` — **XER 0x20000000 in the body against 0 in the chunk on 320 183 calls**. The fix matches the
+chunk's own 64-bit-with-CA shape. It changes an accepted row's body, so it needs its own gate and its own
+binary hash.
 
-**2. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
+**3. TRIAGE THE ACCEPTED STATE'S REGISTER DISAGREEMENTS** (`TLS_NATIVE_REGS=1`): 290 270 of 5 498 130 piece
+calls in a 900-frame run, on rows that have passed every gate for sessions — XER/CA on `0x8046FC88`, `fpr2`
+on the `0x80075E00` family, `ps17` on `0x8004F87C`, and arming `ps1` pushes it to 743 526. Each cluster is a
+candidate table bug of the `addic` kind. Until this is zero, the register check cannot become a gate
+criterion.
+
+**4. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
 observed target, checked against the oracle's `pc_end` — a hard-coded target is *checked*, not assumed.
-**Raise `TLS_LEDGER_PCS`/`TLS_PIECE_PCS` (2 048 slots against 1 250 rows) BEFORE a large batch**, and read
+`TLS_LEDGER_PCS`/`TLS_PIECE_PCS` are **4 096** now (raised by AP-DM). Read
 `TLS_NATIVE_INDIRECT=<table>` + `tools/indirect_scan.py`/`indirect_report.py`. Take a hot first tranche, not
 all 582. Skip `atn_Task_executeChildren`'s 70-target site.
 
-**3. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
+**5. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
 native boot frame. `python tools/port_build.py --endian-scan`: 288 of 990 units pun guest memory 996 times —
 that is the retrofit list.
 

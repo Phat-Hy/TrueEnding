@@ -318,11 +318,17 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         if kind in ('andi.', 'andis.'):
             body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('addic', 'addic.'):
-        # CA is set too, but only adde/subfe READ it and both are refused, so the sum is the body.
+        # 5c.46 AP-DM: `addic` SETS CA, AND THE TABLE LEFT IT OUT. The old note said "only adde/subfe
+        # READ it and both are refused" - which stopped being true when `subfe` was rendered, and was
+        # never true of a guest that reads XER itself. The register check found it on a five-session-old
+        # row: XER 0x20000000 in the body against 0 in the chunk, on 320 183 calls (row 0x800ED42C).
+        # The chunk's own shape is a 64-bit sum with CA taken from bit 32, so that is what is emitted.
         m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
         d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* %s %s */'
-                    % (d, a, v & 0xFFFFFFFF, kind, ops))
+        body.append('    { u64 tls_res = (u64)cpu->gpr[%d] + (u64)(u32)(s32)%du;' % (a, v))
+        body.append('      cpu->gpr[%d] = (u32)tls_res;' % d)
+        body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | '
+                    '(((u32)(tls_res >> 32) & 1u) << 29); }   /* %s %s */' % (kind, ops))
         if kind == 'addic.':
             body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('and.', 'or.', 'nor.', 'xor.'):
@@ -593,6 +599,26 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
             # continuation being this instruction's own address + 4 - never a value typed twice.
             r_aset, r_boundary, r_base, r_yield, r_conts = region
+            # 5c.46 AP-DM: THE THIRD SHAPE - THE CALLEE CANNOT RETURN, SO THE REGION FOLLOWED IT.
+            # The chunk's text is `ctx->lr = <site+4>; [if (downcount <= -BUDGET) { pc = <callee>;
+            # return; }] goto label_<callee>;` and the planner has put the callee's code IN this
+            # region (`tgt` is a member), because no path of the callee returns: its own execution
+            # leaves the chunk. So the body does exactly what the chunk does - set lr, keep the
+            # pre-call test where the chunk has one, and jump into the inlined code. No call, no
+            # continuation: the callee never comes back, so `<site+4>` is not a successor of this
+            # path and the row must not name it.
+            if int(tgt, 16) in r_aset and tgt not in ibset:
+                body.append('    cpu->lr = 0x%08Xu;   /* the chunk\'s bl: the callee is BEHIND the '
+                            'site */' % (int(pc, 16) + 4)
+                            if r_yield.get(int(pc, 16)) is not None else
+                            '    cpu->lr = 0x%08Xu;   /* the chunk\'s bl */' % (int(pc, 16) + 4))
+                if r_yield.get(int(pc, 16)) is not None:
+                    body.append('    if (cpu->downcount <= tls_oracle_chain_threshold())')
+                    body.append('        return 0x%su;   /* the chunk suspends AT the call (the '
+                                'callee is BEHIND the site) */' % tgt)
+                body.append('    goto label_%s;   /* INLINED: the callee cannot return, so its code '
+                            'is in this region */' % tgt)
+                return
             if tgt in ibset:
                 if r_yield:
                     # 5c.46 AP-DI: a YIELDING region pays the chunk's decrementer costs itself, so the
@@ -645,7 +671,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                             % (tgt, ops))
                 return
             if r_base <= int(tgt, 16) < r_boundary:
-                raise Refuse('in-chunk call 0x%s is not marked in-block by the plan' % tgt)
+                raise Refuse('in-chunk call 0x%s is neither in-block nor inlined by the plan' % tgt)
             body.append('    cpu->lr = 0x%08Xu;   /* continuation of the call at %s */'
                         % (int(pc, 16) + 4, pc))
             body.append('    return 0x%su;' % tgt)
@@ -750,8 +776,14 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                 body.append('      u32 carry = (cpu->xer >> 29) & 1u;')
                 body.append('      u64 wide = (u64)a + (u64)b + carry;')
             body.append('      cpu->gpr[%d] = (u32)wide;' % d)
+        # 5c.46 AP-DM: THE CA SENTENCE NAMES THE WIDE VARIABLE THE BRANCH ABOVE DECLARED. `subfic`
+        # declares `res`, `subfc`/`subfe` declare `wide` - and this line said `res` for all three, so
+        # every `subfc`/`subfe` body failed to compile. Nothing had emitted one until this batch
+        # (fn_800A0A68), which is why the table's own defect survived: the emitter is only as tested
+        # as the instructions the queue's rows actually contain.
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | '
-                    '(((u32)(res >> 32) & 1u) << 29); }   /* %s %s */' % (kind, ops))
+                    '(((u32)(%s >> 32) & 1u) << 29); }   /* %s %s */'
+                    % ('res' if kind == 'subfic' else 'wide', kind, ops))
     elif kind == 'addze':
         m = re.match(r'r(\d+), r(\d+)$', ops)
         d, a = int(m.group(1)), int(m.group(2))
