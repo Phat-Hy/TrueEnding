@@ -1206,6 +1206,50 @@ extern u32 tls_native_fn_800C8744(CPUState* cpu);
 extern u32 tls_native_fn_800ED3F8(CPUState* cpu);
 extern u32 tls_native_fn_80370174(CPUState* cpu);
 extern u32 tls_native_fn_8047A424(CPUState* cpu);
+extern u32 tls_native_fn_801FEF40(CPUState* cpu);
+extern u32 tls_native_fn_801FEF78(CPUState* cpu);
+extern u32 tls_native_fn_801FEFB8(CPUState* cpu);
+extern u32 tls_native_fn_801FF00C(CPUState* cpu);
+extern u32 tls_native_fn_801FF060(CPUState* cpu);
+extern u32 tls_native_fn_801FF0B8(CPUState* cpu);
+extern u32 tls_native_fn_801FF144(CPUState* cpu);
+extern u32 tls_native_fn_801FF158(CPUState* cpu);
+extern u32 tls_native_fn_801FF18C(CPUState* cpu);
+extern u32 tls_native_fn_800BEDE4(CPUState* cpu);
+extern u32 tls_native_fn_8047202C(CPUState* cpu);
+extern u32 tls_native_fn_8046FC88(CPUState* cpu);
+extern u32 tls_native_fn_803962FC(CPUState* cpu);
+extern u32 tls_native_fn_803964AC(CPUState* cpu);
+extern u32 tls_native_fn_800C0BF8(CPUState* cpu);
+extern u32 tls_native_fn_800C0D2C(CPUState* cpu);
+extern u32 tls_native_fn_800C0AA4(CPUState* cpu);
+extern u32 tls_native_fn_800C0AF0(CPUState* cpu);
+extern u32 tls_native_fn_8049AAFC(CPUState* cpu);
+extern u32 tls_native_fn_8049ABE4(CPUState* cpu);
+extern u32 tls_native_fn_80725170(CPUState* cpu);
+extern u32 tls_native_fn_802359B8(CPUState* cpu);
+extern u32 tls_native_fn_8006945C(CPUState* cpu);
+extern u32 tls_native_fn_804962B0(CPUState* cpu);
+extern u32 tls_native_fn_804962EC(CPUState* cpu);
+extern u32 tls_native_fn_801055A8(CPUState* cpu);
+extern u32 tls_native_fn_801057AC(CPUState* cpu);
+extern u32 tls_native_fn_80105808(CPUState* cpu);
+extern u32 tls_native_fn_80076C44(CPUState* cpu);
+extern u32 tls_native_fn_80076C94(CPUState* cpu);
+extern u32 tls_native_fn_80076CE4(CPUState* cpu);
+extern u32 tls_native_fn_80094F14(CPUState* cpu);
+extern u32 tls_native_fn_80094F60(CPUState* cpu);
+extern u32 tls_native_fn_80081514(CPUState* cpu);
+extern u32 tls_native_fn_800815C0(CPUState* cpu);
+extern u32 tls_native_fn_800C5FF0(CPUState* cpu);
+extern u32 tls_native_fn_800C6030(CPUState* cpu);
+extern u32 tls_native_fn_80095CD0(CPUState* cpu);
+extern u32 tls_native_fn_80095D14(CPUState* cpu);
+extern u32 tls_native_fn_80147A48(CPUState* cpu);
+extern u32 tls_native_fn_80147A60(CPUState* cpu);
+extern u32 tls_native_fn_80147A78(CPUState* cpu);
+extern u32 tls_native_fn_80147A98(CPUState* cpu);
+extern u32 tls_native_fn_80147AD0(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -1231,6 +1275,16 @@ extern int  tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc);
  * oracle chained into a same-chunk caller and journaled ITS stores as the piece's
  * (measured: 303 523 wrong pc over 16 rows). */
 extern int  tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot);
+/* 5c.46 AP-DI: the probe a LOOP REGION uses (`yield:<head>` in the manifest).
+ * The body hands the loop head to the chassis at the back edge, behind the chunk's own
+ * `downcount <= -BUDGET` test, so the probe stops the original at EVERY head the row names
+ * (guard = 0: the suspension it stopped at is one the chassis was going to dispatch
+ * anyway) and charges NO cycles - the body already paid the chunk's own per-block costs,
+ * which is the only way the hand-over test can fire at the same iteration the original
+ * did. `lr_slot` is `ret:<off>` when the same row can also return (>= 0), else -1.
+ * A same-chunk head gets NO tail credit: a tail call was a goto in the original, this
+ * is a dispatch the original really spent. */
+extern int  tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, int nheads, int lr_slot);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
 /* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to
  * continue at against the pc the ORIGINAL's block actually ended at (the
@@ -1250,6 +1304,10 @@ extern void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expe
  * callee leaves its chunk: then the original block ended there and the row needs
  * pieces, not an in-block call. */
 extern void tls_native_guest_call(CPUState* ctx, u32 callee_pc);
+/* 5c.46 AP-DI: the same call, reporting the cycles the callee's own chunks burned.
+ * `tls_native_guest_call` restores ctx->downcount; a YIELDING region pays the
+ * decrementer itself, so it pays the callee's cycles through this one instead. */
+extern s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc);
 /* The run summary's in-block half: which callee pcs ran inside a body, how often, and
  * how many chunk dispatches each absorbed. Silent when no body made one. */
 extern void tls_native_inline_summary(void);

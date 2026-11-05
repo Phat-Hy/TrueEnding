@@ -64,6 +64,55 @@
 # the region is what the original's ONE block ran: a merge/cross path is inlined, never handed over,
 # so no chassis dispatch is added. Measured on the first batch: 130 rows, +0 blocks.
 #
+# THE LOOP ROW: A REGION THAT CONTAINS A BACK EDGE HANDS ITS LOOP HEAD OVER (5c.46 AP-DI). The
+# recompiled chunk NEVER runs a loop inline. `emit_direct_branch` gives a back edge one of exactly two
+# shapes, and BOTH end the ORIGINAL's block at the loop head:
+#     if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = <head>; return; }
+#     goto label_<head>;          <- a DIRECT back edge: the suspension test comes first
+#     ctx->pc = <head>; return;   <- the CFG refused to loop it directly (an mftb / mfspr TBL|TBU in
+#                                    the body, i.e. a loop that must re-read the time base) or a
+#                                    backward `bl`; the chunk hands the head over on EVERY pass
+# so a body that ran the loop to completion would execute in ONE dispatch what the original spread
+# over `guard` of them. AP-DH measured what that costs when it is charged instead: row 0x800C0AF0 ran
+# a 1 057-iteration scan per call, charged 1 057 blocks, and the charge ALSO subtracts the oracle's
+# cycles from ctx->downcount, so every call started deeper into the exhausted regime - 1.08 M calls,
+# 1.1 G blocks, the whole run's budget. THE FIX IS A HAND-OVER, NOT A CHARGE:
+#
+#   * the body reproduces the chunk's own test at every back edge and RETURNS THE HEAD behind it
+#     (`if (cpu->downcount <= tls_oracle_chain_threshold()) return <head>;`), or returns the head
+#     unconditionally where the chunk does;
+#   * the body therefore pays the chunk's OWN per-block decrementer costs inline (the planner reads
+#     each `ctx->downcount -= N;` out of the chunk text, the emitter re-emits it at that label). THAT
+#     IS WHAT MAKES THE TEST EXACT: body and original start from the same decrementer and drain it
+#     identically, so they hand over at the same iteration. Without it the test fires in the wrong
+#     iteration and the row moves the timeline while agreeing on everything else;
+#   * the row names the heads in a 5th-column ATOM LIST: `yield:<head>` per head (up to 8), plus
+#     `ret:<off>` when the region can also return through its frame slot:
+#         0x80147A48  tls_native_fn_80147A48  pc  none  ret:36,yield:0x80147A80,yield:0x80147AB4
+#   * `tls_native_probe_loops` stops the ORACLE at every head the row names, and differs from every
+#     other probe in exactly two ways: NO same-chunk tail credit (a tail was a goto in the original; a
+#     yield head is a dispatch the chassis really spent) and NO cycle charge (the body already paid
+#     them; charging both is the double-count above);
+#   * the CHARGE IS ZERO (guard = 0): the row does exactly one of the original's blocks, and the
+#     chassis dispatches the head itself afterwards. Measured on the first batch at 3 520 frames:
+#     38 694 054 loop yield(s), every one charged 0.
+#
+# Two defects this form's batch found, recorded because the shape will recur:
+#   (a) THE REGION BODY MUST ENTER AT ITS OWN PC. A region is emitted in address order, and a back
+#       edge puts a member BELOW the row's pc, so the first emitted label is not the entry. Every
+#       region body now opens with `goto label_<pc>;`. Without it the body ran the loop from its head
+#       on EVERY dispatch (2 948 414 of 2 987 729 checked rows reported MISMATCH-PC). AP-DH's regions
+#       were loop-free, so every member sat above the pc and the bug could not fire.
+#   (b) `stwux rS, rA, rB` UPDATES rA. The translator wrote the address into the THIRD operand (rB), a
+#       silent register corruption no r3/pc check can see. The store comparison named it: row
+#       0x800BEDE4 (a 64-byte block copy) stored 534 fewer words than the original on the one call in
+#       6 136 that ran the loop to completion, because every other dispatch reached it with an
+#       exhausted decrementer and handed the head over first. The chunk's own text is the reference.
+#
+# AND ONE NEW INSTRUMENT, because the pc is not the only observable: `MISMATCH-DC` compares the body's
+# decrementer against the one the ORIGINAL's block left (`dc_entry - dcyc`). It is the only check that
+# can see a row which hands over at the right head with the wrong number of iterations behind it.
+#
 # Rules:
 #   * the body must use mem_read*/mem_write* (guest RAM is big-endian), never a cast;
 #   * a function that calls other guest functions is migrated as a CONTINUATION SPLIT - several
@@ -1829,3 +1878,70 @@
 # ---- fn_8047A424 (0x8047A424, game_event_cutscene_actor.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x8047A424	tls_native_fn_8047A424	pc	none	# piece 0 (returns cpu->lr - 4 columns)
 # ---- fn_80147A18 (0x80147A18, game_quest_reward.c): 1 of its pieces, EMITTED from the plan (5 refused), 1 new row(s).
+# ---- fn_801FEF40 (0x801FEF40, game_system_clock.c): 9 of its pieces, EMITTED from the plan (0 refused), 9 new row(s).
+0x801FEF40	tls_native_fn_801FEF40	pc	none	yield:0x801FEF64,yield:0x801FEF9C,yield:0x801FEFF0,yield:0x801FF044,yield:0x801FF09C,yield:0x801FF178	# piece 0 (returns cpu->lr)
+0x801FEF78	tls_native_fn_801FEF78	pc	none	ret:68,yield:0x801FEF64,yield:0x801FEF9C,yield:0x801FEFF0,yield:0x801FF044,yield:0x801FF09C,yield:0x801FF178	# piece 1 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FEFB8	tls_native_fn_801FEFB8	pc	none	ret:68,yield:0x801FEF9C,yield:0x801FEFAC,yield:0x801FEFF0,yield:0x801FF044,yield:0x801FF09C,yield:0x801FF178	# piece 2 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF00C	tls_native_fn_801FF00C	pc	none	ret:68,yield:0x801FEFF0,yield:0x801FF000,yield:0x801FF044,yield:0x801FF09C,yield:0x801FF178	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF060	tls_native_fn_801FF060	pc	none	ret:68,yield:0x801FF044,yield:0x801FF054,yield:0x801FF09C,yield:0x801FF178	# piece 4 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF0B8	tls_native_fn_801FF0B8	pc	none	ret:68,yield:0x801FF09C,yield:0x801FF178	# piece 5 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF144	tls_native_fn_801FF144	pc	none	ret:68,yield:0x801FF09C,yield:0x801FF178	# piece 6 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF158	tls_native_fn_801FF158	pc	none	ret:68,yield:0x801FF09C,yield:0x801FF178	# piece 7 (returns the caller's lr from r1+68 - 4 columns?)
+0x801FF18C	tls_native_fn_801FF18C	pc	none	ret:68,yield:0x801FF178	# piece 8 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_800BEDA8 (0x800BEDA8, game_model.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x800BEDE4	tls_native_fn_800BEDE4	pc	none	ret:1060,yield:0x800BEE04,yield:0x800BEED8,yield:0x800BEF08,yield:0x800BEFE8,yield:0x800BF09C	# piece 1 (returns the caller's lr from r1+1060 - 4 columns?)
+# ---- atn_Curve_evaluate (0x8047202C, game_boss_cocoon_rush.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8047202C	tls_native_fn_8047202C	pc	none	yield:0x804720F8,yield:0x804722C0	# piece 0 (returns cpu->lr)
+# ---- atn_Arc_findFile (0x8046FBB0, game_boss_cocoon_laser_aim.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8046FC88	tls_native_fn_8046FC88	pc	none	ret:276,yield:0x8046FCA0	# piece 1 (returns the caller's lr from r1+276 - 4 columns?)
+# ---- fn_80396298 (0x80396298, game_system_net_login.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x803962FC	tls_native_fn_803962FC	pc	none	ret:68,yield:0x8039631C,yield:0x80396330,yield:0x80396424,yield:0x80396440,yield:0x8039651C,yield:0x803965B0	# piece 1 (returns the caller's lr from r1+68 - 4 columns?)
+0x803964AC	tls_native_fn_803964AC	pc	none	ret:68,yield:0x8039631C,yield:0x80396330,yield:0x80396424,yield:0x80396440,yield:0x8039651C,yield:0x803965B0	# piece 2 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_800C0BF8 (0x800C0BF8, game_motion.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x800C0BF8	tls_native_fn_800C0BF8	pc	none	yield:0x800C0C34,yield:0x800C0C44,yield:0x800C0C50,yield:0x800C0C7C,yield:0x800C0CE4	# piece 0 (returns cpu->lr)
+0x800C0D2C	tls_native_fn_800C0D2C	pc	none	ret:52,yield:0x800C0C34,yield:0x800C0C44,yield:0x800C0C50,yield:0x800C0C7C,yield:0x800C0CE4	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- fn_800C0AA4 (0x800C0AA4, game_motion.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x800C0AA4	tls_native_fn_800C0AA4	pc	none	yield:0x800C0AE0	# piece 0 (returns cpu->lr)
+0x800C0AF0	tls_native_fn_800C0AF0	pc	none	ret:52,yield:0x800C0AE0,yield:0x800C0AFC,yield:0x800C0B08,yield:0x800C0B34,yield:0x800C0B9C	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- fn_8049AAFC (0x8049AAFC, game_net_lobby_room.c): 5 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
+0x8049AAFC	tls_native_fn_8049AAFC	pc	none	yield:0x8049ABD4	# piece 0 (returns cpu->lr)
+0x8049ABE4	tls_native_fn_8049ABE4	pc	none	ret:36,yield:0x8049ABD4	# piece 4 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- net_listClearAll (0x80725170, game_net_sdk_064.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80725170	tls_native_fn_80725170	pc	none	yield:0x8072519C	# piece 0 (returns cpu->lr)
+# ---- fn_80235968 (0x80235968, game_res_font.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x802359B8	tls_native_fn_802359B8	pc	none	ret:84,yield:0x802359EC	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- fn_8006945C (0x8006945C, game_boss.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8006945C	tls_native_fn_8006945C	pc	none	yield:0x8006949C,yield:0x800694A8,yield:0x800694B8	# piece 0 (returns cpu->lr)
+# ---- fn_804962B0 (0x804962B0, game_coliseum_ranking.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x804962B0	tls_native_fn_804962B0	pc	none	yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 0 (returns cpu->lr)
+0x804962EC	tls_native_fn_804962EC	pc	none	ret:36,yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_802371BC (0x802371BC, game_res_msg.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# 5c.46 AP-DI: HELD BACK this batch - the row's body pays one extra loop-head decrement (0x80237350, 59 cycles) on 1 call in 24 441, a path divergence that changes no store and no pc (MISMATCH-DC delta=-59). Its function returns to the queue with the measurement attached; see the AP-DI handover.
+#0x802371BC	tls_native_fn_802371BC	pc	none	yield:0x802371EC,yield:0x8023723C,yield:0x802372B0,yield:0x802372DC,yield:0x80237320,yield:0x80237350,yield:0x80237448,yield:0x802374D0
+# ---- fn_801055A8 (0x801055A8, game_collision_query.c): 13 of its pieces, EMITTED from the plan (0 refused), 13 new row(s).
+0x801055A8	tls_native_fn_801055A8	pc	none	yield:0x801055E4,yield:0x80105888	# piece 0 (returns cpu->lr)
+0x801057AC	tls_native_fn_801057AC	pc	none	ret:36,yield:0x801057B8,yield:0x801057F8,yield:0x80105888	# piece 6 (returns the caller's lr from r1+36 - 4 columns?)
+0x80105808	tls_native_fn_80105808	pc	none	ret:36,yield:0x801057F8,yield:0x80105888	# piece 8 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_80076C44 (0x80076C44, game_sequence.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x80076C44	tls_native_fn_80076C44	pc	none	yield:0x80076C68	# piece 0 (returns cpu->lr)
+0x80076C94	tls_native_fn_80076C94	pc	none	ret:36,yield:0x80076C68	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+0x80076CE4	tls_native_fn_80076CE4	pc	none	ret:36,yield:0x80076D00,yield:0x80076E90	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_80094F14 (0x80094F14, game_target.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80094F14	tls_native_fn_80094F14	pc	none	yield:0x80094F4C	# piece 0 (returns cpu->lr)
+0x80094F60	tls_native_fn_80094F60	pc	none	ret:52,yield:0x80094F4C	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- fn_80081514 (0x80081514, game_world.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x80081514	tls_native_fn_80081514	pc	none	yield:0x80081594	# piece 0 (returns cpu->lr)
+0x800815C0	tls_native_fn_800815C0	pc	none	ret:148,yield:0x80081594	# piece 1 (returns the caller's lr from r1+148 - 4 columns?)
+# ---- fn_800C5FF0 (0x800C5FF0, game_joint.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x800C5FF0	tls_native_fn_800C5FF0	pc	none	yield:0x800C6018	# piece 0 (returns cpu->lr)
+0x800C6030	tls_native_fn_800C6030	pc	none	ret:36,yield:0x800C6018	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_80095CD0 (0x80095CD0, game_lockon.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80095CD0	tls_native_fn_80095CD0	pc	none	yield:0x80095CF8	# piece 0 (returns cpu->lr)
+0x80095D14	tls_native_fn_80095D14	pc	none	ret:36,yield:0x80095CF8	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_804716B8 (0x804716B8, game_boss_cocoon_spin.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- fn_80147A18 (0x80147A18, game_quest_reward.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+0x80147A48	tls_native_fn_80147A48	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+0x80147A60	tls_native_fn_80147A60	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+0x80147A78	tls_native_fn_80147A78	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 3 (returns the caller's lr from r1+36 - 4 columns?)
+0x80147A98	tls_native_fn_80147A98	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 4 (returns the caller's lr from r1+36 - 4 columns?)
+0x80147AD0	tls_native_fn_80147AD0	pc	none	ret:36,yield:0x80147AB4	# piece 5 (returns the caller's lr from r1+36 - 4 columns?)

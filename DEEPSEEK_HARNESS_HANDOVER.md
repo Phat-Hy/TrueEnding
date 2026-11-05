@@ -18932,3 +18932,143 @@ is a pc inside another function; a callee with a returning path needs a `tls_nat
 `0x800A05FC` (held) is the test case;
 (c) the **582 one-target indirect sites** (AP-DB §6), unchanged;
 (d) and whenever a gate result matters: **a control run first** — §6 is that measurement.
+
+#### 5c.46 AP-DI — **THE LOOP HAND-OVER LANDS: a region that contains a back edge HANDS ITS HEAD OVER behind the chunk's own decrementer test, the body pays the chunk's own cycle costs so the test fires in the same iteration, and the charge is ZERO — 1 248 rows gated on attempt 1 with 38 670 597 loop yields, every one charged 0. The form found three more defects, one of them a silent register corruption that only the store comparison could see.**
+
+**1. What landed.** Manifest **1 248 rows** (1 204 + 66 emitted − 22 pruned), gate **PASS attempt 1** at the
+unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save
+**1 348 992 / 29 344 B**), binary `sha256 CAEB72F2…` (`logs_ap/exe_batch24.sha256`, `logs_ap/gate_apdi2.log`;
+the same PASS was recorded one prune earlier at 1 270 rows, `gate_apdi1.log`):
+
+```
+[NativeCheck] 0 line(s) - clean                                  <- every kind, including the new MISMATCH-DC
+[NativeSelftest] PASS: 3 store(s) journaled ...
+[NativeCharge] 43726532 block(s) over 67057294 native call(s) (0.652 blocks/call); ...
+               38670597 loop yield(s), charged 0 (AP-DI)
+[NativeMem]    27998899 call(s) stored, 421399491 store(s) journaled, 972715642 byte(s) compared,
+               0 differing byte(s), 0 call(s) whose original wrote non-RAM memory
+[NativePiece]  54055500 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr,
+               0 wrong decrementer drain
+[NativeLedger] 1248 pc(s) probed, 67057294 probe(s), 43726532 block(s) in the ledger   <- = [NativeCharge]
+```
+
+The row arithmetic: **44 of the 1 248 rows carry `yield:` atoms** after the prune (the batch emitted 67 rows across
+21 functions; 22 never dispatched and were pruned — every one of them a new row, so the inherited 1 204 dispatch
+exactly as before, which is why the charge total is identical either side of the prune). **Every yield row ran**
+(minimum 5 calls, maximum 779 820: `atn_Curve_evaluate` `0x8047202C`). **The yield rows charge nothing**:
+38 670 597 loop yields in the run, every one charged **0**. The block total still MOVED (+399 864) — that is the
+`blocked`-class rows' in-block calls, whose `guard` is not zero when the original hands a callee over, and not the
+loop rows. §2 says why zero is the right answer and not a fudge.
+
+**2. THE LAW, MEASURED: A LOOP REGION HANDS THE HEAD OVER, AND THAT IS ALL IT DOES.** AP-DH refused a region
+with a back edge because a body that ran the loop inline executes in ONE dispatch what the original spread over
+`guard` of them, and charging `guard` fed back through `ctx->downcount` (row `0x800C0AF0`: `guard` 1 057, `dc_entry`
+−2 119 387, 1.08 M calls, **1.1 G blocks** — the whole run's budget). The measurement this session asked for:
+
+* **The chunk never runs a loop inline.** `emitter.c`'s `emit_direct_branch` gives a back edge exactly two
+  shapes and BOTH end the ORIGINAL's block at the loop head — `if (downcount <= -BUDGET) { pc = head; return; }
+  goto label_head;` for a direct back edge, and a bare `pc = head; return;` when `can_loop_directly()` is false
+  (an `mftb` / `mfspr TBL|TBU` in the body, i.e. a loop that must re-read the time base, or a backward `bl`).
+  So the row's job is not to charge the loop; it is to **stop where the original stopped**.
+* **The body pays the chunk's own per-block decrementer costs.** The planner now reads every
+  `ctx->downcount -= N;` out of the chunk text (it sits between the label and the instruction comment — the
+  BASIC BLOCK's cost, or the counted-loop helper's ONE decrement at its head) and the emitter re-emits it at that
+  label. THAT is what makes the test exact: body and oracle start from the same decrementer and drain it
+  identically, so they hand over at the same iteration. Skipping it does not fail loudly — it fails as a moved
+  timeline.
+* **The charge is 0, and the ledger proves it.** The oracle's stop is one of the row's heads, so `guard` = 0: the
+  suspension the row reproduces is a dispatch the ORIGINAL also spent, and the chassis dispatches the head
+  itself afterwards. Measured: 38 670 597 yields, **0 blocks each**.
+* **The row must therefore also SUPPRESS the cycle charge** (`tls_native_probe_loops` → `self_dc`): the body paid
+  the cycles inline, and the probe subtracting the oracle's `dcyc` on top is the same double-count that cost
+  AP-DH its first gate, one level down.
+
+**3. THE ROW SHAPE: an ATOM LIST, because one row can need two things at once.** The 5th column is now
+comma-separated atoms — `yield:<head>` (repeatable, up to 8: the first queue piece with a loop had THREE headed
+loops and the biggest has eight) plus `ret:<off>` when the region can also return through its frame slot:
+
+```
+0x8006945C  tls_native_fn_8006945C  pc  none  yield:0x8006949C,yield:0x800694A8,yield:0x800694B8
+0x80147A48  tls_native_fn_80147A48  pc  none  ret:36,yield:0x80147A80,yield:0x80147AB4
+```
+
+`tools/port_split_bl.parse_stop()` is the only reader, and both the planner (`--check-rows`) and the generator
+(`port_native.py`) use it. The probe stops the oracle at EVERY head the row names, so a region with nested loops
+is checked like a straight line.
+
+**4. THE PROBE DIFFERS FROM EVERY OTHER ONE IN EXACTLY TWO WAYS, and both are load-bearing.**
+`tls_native_probe_loops(ctx, pc, heads, nheads, lr_slot)`:
+* **no same-chunk tail credit.** AP-CP's −1 exists because a tail call was a `goto` in the original, so the
+  chassis dispatch it costs the native case is one the original never spent. A yield head is the opposite: the
+  original REALLY suspended there and the chassis REALLY dispatched it. Applying the credit would under-charge
+  one block per yield — 38 million of them.
+* **no cycle charge** (see §2).
+It also stops at the dispatch's `entry_lr` like every `pc` row, and — the AP-DH instrument generalised — the
+`MISMATCH-LR-ORACLE` check is skipped when the run stopped at a head, because a back edge never writes lr (the
+original's lr there is whatever an earlier in-block call left, which the body's cycle-neutral helper restores by
+design).
+
+**5. THREE DEFECTS THE FORM FOUND, all invisible until a back edge existed.**
+
+**(a) THE REGION BODY MUST ENTER AT ITS OWN PC — and that is what the first 300-frame check said.** The region is
+emitted in ADDRESS order, and a back edge puts a member BELOW the row's pc, so the first emitted label is not the
+entry: the body ran the loop FROM ITS HEAD on every dispatch. Measured: `2 948 414` of `2 987 729` checked rows
+reported `MISMATCH-PC` in 20 seconds (row `0x800C0AF0` returned the in-loop callee `0x800062F8` while the oracle
+suspended at the inner head `0x800C0AFC`). Every region body now opens with `goto label_<pc>;`. **AP-DH's regions
+were loop-free, so every member sat above the pc and the bug could not fire** — a form's first new degree of
+freedom is where its old assumptions break.
+
+**(b) `stwux rS, rA, rB` UPDATES rA, and the translator wrote the address into the THIRD operand.** A silent
+register corruption: no r3, pc or lr check can see it, and the corrupted register was a COPY LOOP's index. The
+store comparison named it — row `0x800BEDE4` (a 64-byte block copy) stored `1 858` words where the original stored
+`2 392`, in exactly ONE call of 6 136, because every other dispatch reached the loop with an exhausted decrementer
+and handed the head over before the loop ran. The chunk's own text (`ctx->gpr[3] = ea;`) is the reference; the
+`-59`-cycle shape of the same call is why §6's instrument exists.
+
+**(c) ONE NEW INSTRUMENT: `MISMATCH-DC`, and it is the only check that can see a wrong ITERATION COUNT.** The pc
+is not the only observable of a yielding row: two paths that hand over at the SAME head, store the same bytes and
+drain a different number of cycles are otherwise invisible. The check compares `ctx->downcount` after the body
+against what the ORIGINAL's block left (`dc_entry − dcyc`). It fired exactly once in 54 M checked rows — row
+`0x802371BC`, delta **−59**, which is EXACTLY the decrement at that row's loop head `0x80237350`: the body entered
+a search loop the original did not, on 1 call in 24 441, storing nothing and agreeing on the pc. **That row is
+HELD BACK** (commented out in the manifest with the measurement attached, body at `build/fn_802371BC.c.held`) and
+its function returns to the queue: it is a branch-condition divergence of the same class as (b), and the next
+session gets a named loop head instead of a mystery.
+
+**6. The check got 2.3× more expensive and that is the feature working.** The 3 520-frame armed check went from
+**132 s to 303 s**, and the journal from 103 M to **421 M** stores: the bodies now RUN their loops instead of
+absorbing them, so the store comparison sees the work the original did. Quoting a `[NativeMem]` line from a
+shorter run is no longer comparable — the row set changed what the journal covers.
+
+**7. Tooling, all of it now cycle-aware.** `tools/port_split_bl.py`: `Chunks.downcounts(base)` (the per-label cost,
+first emission wins — the counted-loop helper is emitted before the function body, so a loop's cost is the
+helper's one-per-iteration decrement), `region_of()` returns `(members, exits, calls, yields, bad)`, `parse_stop()`,
+and `--plan --asm` prints `YIELD <site> <mnem> -> <head> cond|always` and `DC <addr> <n>` lines.
+`tools/port_emit_pieces.py`: renders both hand-over shapes, the `DC` lines (only for a yielding region), the
+`tls_native_guest_call_cycles` form of an in-block call inside one (so the callee's cycles are paid too),
+`goto label_<pc>` as the entry, and the `yield:` atoms — plus the `stwux` fix.
+`recomp/host_runner.c`: `tls_probe_impl` takes a stop SET plus `tail_credit` and `self_dc` flags;
+`tls_native_probe_loops`; `s_native_guest_call_impl` returns the callee's cycles
+(`tls_native_guest_call_cycles`); `MISMATCH-DC`; a `TLS_NATIVE_TRACE_PC` filter (a 2 000-line trace of a
+14-million-call run was useless — naming the row is what made the store-count comparison evidence); and the
+`MISMATCH-MEM` "shape" line that prints both runs' store counts, `pc_end`, `guard`, `dcyc` and the row's own
+decrementer, because a store mismatch has two very different causes and they print the same byte line.
+**`tools/port_row_evidence.py`** turns the definition of done's "every new row dispatched at least once" into one
+command: it pairs `[NativePiece]`/`[NativeLedger]` against the manifest and prints the never-dispatched rows, the
+yield rows' call range and the run's loop-yield charge (`--all` lists every row).
+
+**8. State and order.** Manifest **1 248 rows**, all accepted, every one dispatched. The loop form is priced and
+reproducible in three commands (`python build/batch_list.py > build/fns.txt`,
+`python tools/port_emit_batch.py --write --fns (Get-Content build/fns.txt)`, then `--check-rows`, build,
+`native_check.ps1 -Frames 3520`, gate, `port_prune_rows.py`, reconcile, re-gate). Order for the next session:
+(a) **the held row `0x802371BC`** — a named loop head (`0x80237350`, cost 59) that the body enters and the
+original does not, on 1 call in 24 441; the same batch also holds the only two conditions that make it reachable
+(a fresh decrementer and the in-block self-recursion at `0x802374D8`), so it is a cheap, self-contained chase;
+(b) **the 63 `blocked` functions** — still the biggest class, and the loop form is one more prerequisite in place:
+the region's cycle model now covers a loop, so an inlined callee that LEAVES the chunk is the remaining piece
+(its continuation is a pc inside the callee, so it wants its own row);
+(c) the **582 one-target indirect sites** (AP-DB §6);
+(d) **the per-pc tables are 2 048 slots and the manifest is 1 248** — raise `TLS_LEDGER_PCS`/`TLS_PIECE_PCS`
+before the next ~800 rows;
+(e) and a control run before any gate that matters (§AP-DH 6): this session's control read CPU 12.32 / Gfx
+20.25 ms at frame 300 against `base_next15`'s 13.15 / 18.84, i.e. quiet.

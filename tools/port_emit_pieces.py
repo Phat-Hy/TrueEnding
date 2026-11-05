@@ -27,6 +27,18 @@ def parse(path):
         if mb:
             badsites.add(mb.group(1))
             continue
+        # 5c.46 AP-DI: the LOOP HAND-OVER, as the planner derived it from the emitted chunk.
+        # `YIELD <site> <mnem> -> <head>  cond|always` is one BACK EDGE the body must hand over at;
+        # `DC <addr> <n>` is the decrementer cost the chunk pays on ENTERING that label.
+        my = re.match(r'\s+YIELD ([0-9A-F]{8})\s+(\S+)\s+->\s+0x([0-9A-F]{8})\s+(\S+)', l)
+        if my and cur is not None:
+            pieces[cur]['yield'][int(my.group(1), 16)] = (int(my.group(3), 16),
+                                                          my.group(4).startswith('cond'))
+            continue
+        md = re.match(r'\s+DC ([0-9A-F]{8}) (\d+)\s*$', l)
+        if md and cur is not None:
+            pieces[cur]['dc'][int(md.group(1), 16)] = int(md.group(2))
+            continue
         m = re.match(r'\s*piece (\d+): pc 0x([0-9A-F]{8}) \.\. 0x([0-9A-F]{8})  (.*)$', l)
         if m:
             cur = m.group(2)
@@ -34,7 +46,8 @@ def parse(path):
             ib = re.search(r'\[\+\d+ in-block call\(s\): ([0-9A-F ]+)\]', rest)
             pieces[cur] = {'piece': int(m.group(1)), 'spc': m.group(2), 'end': m.group(3),
                            'rest': rest, 'ins': [], 'inblock': 'in-block' in rest,
-                           'ibset': set(ib.group(1).split()) if ib else set()}
+                           'ibset': set(ib.group(1).split()) if ib else set(),
+                           'yield': {}, 'dc': {}}
             continue
         m2 = re.match(r'\s{6}([0-9A-F]{8})  (\S+)\s*(.*)$', l)
         if m2 and cur is not None:
@@ -351,22 +364,30 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         body.append('    cpu->gpr[%d] = (u32)((s32)cpu->gpr[%d] >> %du);   /* srawi %s */'
                     % (d, a, sh, ops))
     elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux'):
-        if kind == 'stwu' or kind == 'stwux':
-            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops) if kind == 'stwu' else \
-                re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
-            if kind == 'stwu':
-                s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
-                ea = ea_of(base, off)
-            else:
-                s, b, base = int(m.group(1)), int(m.group(2)), 'r%d' % int(m.group(3))
-                ea = 'cpu->gpr[%d] + cpu->gpr[%d]' % (b, int(m.group(3)))
+        # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
+        # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),
+        # which is a silent register corruption that no r3/pc check can see. It cost 534 stores of a
+        # 64-byte block copy: the copy loop's index register was clobbered, so the BODY copied less
+        # than the ORIGINAL and the store comparison named it (row 0x800BEDE4, one call in 6 136 - the
+        # only one that ran the loop to completion, because every other dispatch reached it with an
+        # exhausted decrementer and handed the head over first).
+        if kind == 'stwu':
+            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+            s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            ea, upd = ea_of(base, off), reg(base)
+        elif kind == 'stwux':
+            m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            s, a, b = (int(x) for x in m.groups())
+            ea, upd = 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b), a
+        else:
+            m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+            if not m: raise Refuse(ops)
+            c, s, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
+            ea, upd = ea_of(base, off), None
+        if upd is not None:
             body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
-                        '   /* %s %s */' % (ea, s, reg(base), kind, ops))
+                        '   /* %s %s */' % (ea, s, upd, kind, ops))
             return
-        m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
-        if not m: raise Refuse(ops)
-        c, s, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
-        ea = ea_of(base, off)
         if kind == 'stw':
             body.append('    mem_write32(cpu, %s, cpu->gpr[%d]);   /* stw r%d,%d(%s) */' % (ea, s, s, off, base))
         elif kind == 'stb':
@@ -564,8 +585,16 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # was `ctx->lr = <pc+4>; goto label_<callee>` in the original, so the body runs it
             # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
             # continuation being this instruction's own address + 4 - never a value typed twice.
-            r_aset, r_boundary, r_base = region
+            r_aset, r_boundary, r_base, r_yield = region
             if tgt in ibset:
+                if r_yield:
+                    # 5c.46 AP-DI: a YIELDING region pays the chunk's decrementer costs itself, so the
+                    # in-block call's own cycles must be paid too - `tls_native_guest_call` is cycle
+                    # neutral (its restore is what makes every non-yielding row's `dcyc` exact), and
+                    # leaving the callee's cycles out would delay the hand-over past the original's.
+                    body.append('    cpu->downcount -= tls_native_guest_call_cycles(cpu, 0x%su);'
+                                '   /* in-block call %s, its cycles paid */' % (tgt, ops))
+                    return
                 body.append('    tls_native_guest_call(cpu, 0x%su);   /* in-block call %s */'
                             % (tgt, ops))
                 return
@@ -764,7 +793,37 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # not), so reaching here without a region is a planner disagreement, not a translator gap.
         if region is None:
             raise Refuse('%s in a piece that is not a region' % kind)
-        aset, boundary, base = region
+        aset, boundary, base, yields = region
+        # 5c.46 AP-DI: THE LOOP HAND-OVER. A back edge is not a goto: the chunk never runs a loop
+        # inline. `emit_direct_branch` gives a back edge one of two shapes and BOTH end the
+        # ORIGINAL's block at the loop head, so the body must do the same and the row names that head:
+        #   cond    `if (downcount <= -BUDGET) { pc = head; return; } goto label_head;`
+        #   always  `pc = head; return;`   (an mftb/mfspr(TBL/TBU) body - the CFG refuses to loop it
+        #                                   directly - or a `bl` back edge, which is handled above)
+        # The test is the chunk's own and runs against the dispatch's decrementer, which is why a
+        # yielding body also pays the chunk's per-block costs (the `DC` lines): without them the test
+        # fires at a different iteration and the row moves the timeline AND charges wrong.
+        y = yields.get(int(pc, 16)) if yields else None
+        if y is not None:
+            head, cond = y
+            if not cond:
+                body.append('    return 0x%08Xu;   /* %s: the chunk hands the loop head over on '
+                            'every pass */' % (head, ops))
+                return
+            if kind == 'b':
+                raise Refuse('b back edge 0x%s recorded as conditional' % pc)
+            bo, bi, tgt = _bc_operands(ops, True)
+            body.append('    if (%s) {' % _cr_test(bo, bi))
+            # The chunk writes `ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET`, a macro that
+            # only the generated chunk header defines; a native body includes cpu/cpu.h, so it asks
+            # the SAME threshold through the accessor the manifest already declares (it is
+            # `-(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET`, one line in host_runner.c, so the two cannot
+            # drift). This is the chunk's own hand-over test, not a re-derivation of it.
+            body.append('        if (cpu->downcount <= tls_oracle_chain_threshold())')
+            body.append('            return 0x%08Xu;   /* loop yield: hand the head back */' % head)
+            body.append('        goto label_%08X;' % tgt)
+            body.append('    }   /* %s */' % ops)
+            return
         def _edge(tgt):
             # An edge that stays in the region is a label; one that leaves it is an EXIT (the chunk's
             # own `pc = <target>; return;`), which the body performs by returning the pc.
@@ -874,7 +933,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         refused.append((p['piece'], pc, hz))
         continue
     mh = re.match(r'runs out of the chunk at 0x([0-9A-F]{8})', rest)
-    mr = re.match(r'REGION (\d+) insn\(s\), (\d+) exit\(s\), chunk 0x([0-9A-F]{8})\+0x4000', rest)
+    mr = re.match(r'REGION (\d+) insn\(s\), (\d+) exit\(s\), (\d+) yield\(s\), '
+                  r'chunk 0x([0-9A-F]{8})\+0x4000', rest)
     if mr:
         # 5c.46 AP-DH: THE MULTI-EXIT ROW. The piece contains a branch, so the body is the whole
         # instruction set every path reaches (port_split_bl.region_of), rendered as C control flow:
@@ -884,25 +944,48 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         # the row's value IS the pc the body stopped at, and the probe stops the original at the same
         # place (a call leaves the chunk, a return hits the frame-slot sentinel). No exit SET is
         # needed - that was the design guess, and the oracle's own stop already names the exit.
-        base = int(mr.group(3), 16)
+        base = int(mr.group(4), 16)
+        n_yield = int(mr.group(3))
         if 'REFUSED:' in rest:
             refused.append((p['piece'], pc, rest.split('REFUSED:', 1)[1].strip())); continue
         if not p['ins']:
             refused.append((p['piece'], pc, 'empty region')); continue
+        if n_yield != len(p['yield']):
+            # The plan counted the back edges; the parsed YIELD lines are their identity. A
+            # disagreement means the plan was written by an older planner - refuse rather than emit a
+            # body that spins on a back edge the row did not name.
+            refused.append((p['piece'], pc, 'plan says %d yield(s) but lists %d YIELD line(s)'
+                            % (n_yield, len(p['yield'])))); continue
         lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0)
         if why:
             refused.append((p['piece'], pc, why)); continue
         aset = {int(a, 16) for a, _, _ in p['ins']}
         body = []
+        # 5c.46 AP-DI: ENTER AT THE PIECE'S OWN PC. A region is a CONTROL-FLOW GRAPH emitted in address
+        # order, and a backward edge makes a member BELOW the piece's pc (the loop head) - so the first
+        # label in the emitted sequence is not the entry, and the body would run the loop from its head
+        # instead of from the pc the chassis dispatched. Measured on 0x800C0AF0 (a continuation inside a
+        # loop): the body entered at the outer loop's head, took the in-loop `bl` exit and returned the
+        # callee pc, while the oracle - which starts at the row's pc - suspended at the inner loop head;
+        # 2 948 414 of 2 987 729 checked rows reported MISMATCH-PC. AP-DH's regions were loop-free, so
+        # every member sat ABOVE the pc and the bug could not fire.
+        body.append('    goto label_%s;   /* the region is a graph: enter at the row\'s pc */' % pc)
         try:
             for addr, kind, ops in p['ins']:
                 body.append('label_%s:;' % addr)
+                # 5c.46 AP-DI: ONLY a YIELDING region pays the chunk's decrementer costs. A
+                # loop-free region never has to decide anything from the decrementer, so its charge
+                # is the probe's (the oracle's own cycles, AP-CJ) - and paying both would double-count.
+                if p['yield'] and int(addr, 16) in p['dc']:
+                    body.append('    cpu->downcount -= %du;   /* the chunk pays this on entry */'
+                                % p['dc'][int(addr, 16)])
                 emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
-                     (aset, base + 0x4000, base))
+                     (aset, base + 0x4000, base, p['yield']))
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
                         'body': body, 'ins': p['ins'], 'lr_off': lr_off, 'region': True,
+                        'yield': sorted({h for h, _c in p['yield'].values()}),
                         'ret_plain': lr_off is None and
                         any(m in ('blr', 'bclr') for _a, m, _o in p['ins'])})
         continue
@@ -996,26 +1079,28 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
 print('emitted %d piece(s), refused %d' % (len(emitted), len(refused)))
 for r in refused[:40]:
     print('  refused piece %2d %s: %s' % r)
+def row_cols(e):
+    """(5th column, evidence note) for one emitted row. 5c.46 AP-DI: the column is an ATOM LIST, so a
+    region that both returns through its frame slot and hands a loop head over can say both."""
+    atoms = ['yield:0x%08X' % h for h in e.get('yield', [])]
+    if e.get('handover') is not None:
+        return ','.join(atoms), ('piece %d (runs off the chunk boundary at 0x%s)'
+                                 % (e['piece'], e['handover']))
+    if e.get('callee') is not None:
+        return '0x%s\t0x%s' % (e['callee'], e['cont']), 'piece %d' % e['piece']
+    if e.get('lr_off') is not None:
+        atoms.insert(0, 'ret:%d' % e['lr_off'])
+        return (','.join(atoms), 'piece %d (returns the caller\'s lr from r1+%d - 4 columns?)'
+                % (e['piece'], e['lr_off']))
+    return (','.join(atoms), 'piece %d (returns cpu->lr)' % e['piece'])
+
+
 if '--write' in sys.argv:
     lines = []
     for e in emitted:
-        if e.get('handover') is not None:   # runs off the chunk boundary: plain 4 columns
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # -> 0x%s (chunk exit)'
-                         % (e['pc'], e['pc'], e['handover']))
-        elif e.get('ret_plain'):
-            # A returning piece that needs NO sentinel: the function's ENTRY piece (its own prologue
-            # already saved the dispatch lr) or a piece whose lr is untouched. `return cpu->lr` is
-            # the caller's continuation the chassis dispatched with, so the row is 4 columns.
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # returns cpu->lr (4 columns)'
-                         % (e['pc'], e['pc']))
-        elif e.get('region') and e['lr_off'] is None:   # a REGION with call exits and no return
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none   # region, 4 columns'
-                         % (e['pc'], e['pc']))
-        elif e['callee'] is None:      # a RETURNING piece: 4 columns (5c.46 AP-DE)
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  ret:%d' % (e['pc'], e['pc'], e['lr_off']))
-        else:
-            lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none  0x%s  0x%s'
-                         % (e['pc'], e['pc'], e['callee'], e['cont']))
+        col5, note = row_cols(e)
+        lines.append('// PORT-ROW: 0x%s  tls_native_fn_%s  pc  none%s   # %s'
+                     % (e['pc'], e['pc'], ('  ' + col5) if col5 else '', note))
     lines.append('#include <string.h>')
     lines.append('#include <math.h>')
     lines.append('#include "cpu/cpu.h"')
@@ -1040,20 +1125,8 @@ if '--write' in sys.argv:
     open(out_c, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
     rows = []
     for e in emitted:
-        if e.get('handover') is not None:
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (runs off the chunk boundary at '
-                        '0x%s - 4 columns)' % (e['pc'], e['pc'], e['piece'], e['handover']))
-        elif e.get('ret_plain'):
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# piece %d (returns cpu->lr - 4 columns)'
-                        % (e['pc'], e['pc'], e['piece']))
-        elif e.get('region') and e['lr_off'] is None:
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t# region %d (call exits only - 4 columns)'
-                        % (e['pc'], e['pc'], e['piece']))
-        elif e['callee'] is None:
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\tret:%d\t# piece %d (returns the caller\'s lr from r1+%d)'
-                        % (e['pc'], e['pc'], e['lr_off'], e['piece'], e['lr_off']))
-        else:
-            rows.append('0x%s\ttls_native_fn_%s\tpc\tnone\t0x%s\t0x%s\t# piece %d'
-                        % (e['pc'], e['pc'], e['callee'], e['cont'], e['piece']))
+        col5, note = row_cols(e)
+        rows.append('0x%s\ttls_native_fn_%s\tpc\tnone%s\t# %s'
+                    % (e['pc'], e['pc'], ('\t' + col5) if col5 else '', note))
     open(out_c + '.rows', 'w', encoding='utf-8', newline='\n').write('\n'.join(rows) + '\n')
     print('wrote', out_c, 'and .rows')

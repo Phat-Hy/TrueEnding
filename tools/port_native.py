@@ -85,19 +85,41 @@ def load():
         ret_piece = False
         cont = int(f[5], 16) if len(f) == 6 else None
         lr_slot = None
+        yield_heads = []
         if len(f) >= 5:
             # 5c.46 AP-DE: `ret:<off>` in the 5th column marks a RETURNING piece - a split's last
             # piece, which ends in `blr` and returns the CALLER's lr from `[r1 + off]`. A bare hex 5th
             # column is a TAIL target (AP-CP), so the two cannot be confused, and the token is what
             # routes the row to tls_native_probe_piece_return(), which replaces that slot with the
             # oracle sentinel for the duration of the original's run (see host_runner.c).
-            if f[4].lower().startswith('ret:'):
-                ret_piece = True
-                lr_slot = int(f[4].split(':', 1)[1], 0)
-            else:
-                stop = int(f[4], 16)
+            # 5c.46 AP-DI: the column is an ATOM LIST - a region that both returns through its frame
+            # slot AND hands a loop head over says both (`ret:52,yield:0x800694B8`). `yield:<hex>` is
+            # a back edge the body hands the pc over at; the probe stops the original at every one of
+            # them, which is what makes a loop region checkable.
+            for atom in f[4].split(','):
+                a = atom.strip()
+                low = a.lower()
+                if not a:
+                    continue
+                if low.startswith('ret:'):
+                    if ret_piece:
+                        raise SystemExit('two `ret:` atoms in one row: %r' % line)
+                    ret_piece = True
+                    lr_slot = int(a.split(':', 1)[1], 0)
+                elif low.startswith('yield:'):
+                    yield_heads.append(int(a.split(':', 1)[1], 16))
+                else:
+                    stop = int(a, 16)
         if ret_piece and (ret != 'pc' or cont is not None or lr_slot is None):
             raise SystemExit('`ret:<off>` is only for a 4-column `pc` row: %r' % line)
+        if yield_heads and (ret != 'pc' or cont is not None):
+            raise SystemExit('`yield:` is only for a `pc` row with no continuation: %r' % line)
+        if yield_heads and stop is not None:
+            raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % line)
+        if len(yield_heads) > 8:
+            raise SystemExit('more than 8 yield heads in one row: %r' % line)
+        if len(set(yield_heads)) != len(yield_heads):
+            raise SystemExit('duplicate yield head in one row: %r' % line)
         if stop is not None and ret != 'pc':
             raise SystemExit('only a `pc` row may name a boundary pc: %r' % line)
         if cont is not None:
@@ -126,7 +148,8 @@ def load():
             if a not in INT_TYPES + FLOAT_TYPES:
                 raise SystemExit('bad arg type %r' % a)
         rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': stop,
-                     'cont': cont, 'ret_piece': ret_piece, 'lr_slot': lr_slot})
+                     'cont': cont, 'ret_piece': ret_piece, 'lr_slot': lr_slot,
+                     'yield': yield_heads})
     if len({r['pc'] for r in rows}) != len(rows):
         raise SystemExit('duplicate pc in manifest')
     return rows
@@ -166,6 +189,17 @@ def render(rows):
                  ' * oracle chained into a same-chunk caller and journaled ITS stores as the piece\'s\n'
                  ' * (measured: 303 523 wrong pc over 16 rows). */')
     decls.append('extern int  tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot);')
+    decls.append('/* 5c.46 AP-DI: the probe a LOOP REGION uses (`yield:<head>` in the manifest).\n'
+                 ' * The body hands the loop head to the chassis at the back edge, behind the chunk\'s own\n'
+                 ' * `downcount <= -BUDGET` test, so the probe stops the original at EVERY head the row names\n'
+                 ' * (guard = 0: the suspension it stopped at is one the chassis was going to dispatch\n'
+                 ' * anyway) and charges NO cycles - the body already paid the chunk\'s own per-block costs,\n'
+                 ' * which is the only way the hand-over test can fire at the same iteration the original\n'
+                 ' * did. `lr_slot` is `ret:<off>` when the same row can also return (>= 0), else -1.\n'
+                 ' * A same-chunk head gets NO tail credit: a tail call was a goto in the original, this\n'
+                 ' * is a dispatch the original really spent. */')
+    decls.append('extern int  tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, '
+                 'int nheads, int lr_slot);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
     decls.append('/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to')
     decls.append(' * continue at against the pc the ORIGINAL\'s block actually ended at (the')
@@ -185,6 +219,10 @@ def render(rows):
     decls.append(' * callee leaves its chunk: then the original block ended there and the row needs')
     decls.append(' * pieces, not an in-block call. */')
     decls.append('extern void tls_native_guest_call(CPUState* ctx, u32 callee_pc);')
+    decls.append('/* 5c.46 AP-DI: the same call, reporting the cycles the callee\'s own chunks burned.\n'
+                 ' * `tls_native_guest_call` restores ctx->downcount; a YIELDING region pays the\n'
+                 ' * decrementer itself, so it pays the callee\'s cycles through this one instead. */')
+    decls.append('extern s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc);')
     decls.append('/* The run summary\'s in-block half: which callee pcs ran inside a body, how often, and')
     decls.append(' * how many chunk dispatches each absorbed. Silent when no body made one. */')
     decls.append('extern void tls_native_inline_summary(void);')
@@ -247,11 +285,24 @@ def render(rows):
             # a 5th column keeps its explicit boundary pc; one without passes 0.
             # 5c.46 AP-DE: a RETURNING piece (`ret`) has no boundary pc to name - its target is the
             # caller's lr read from the frame - so it uses the one-block probe instead.
-            cases.append('            %s(ctx, 0x%08Xu%s);'
-                         % ('tls_native_probe_piece_return' if r['ret_piece']
-                            else 'tls_native_probe_piece', r['pc'],
-                            ', %uu' % r['lr_slot'] if r['ret_piece']
-                            else (', 0x%08Xu' % r['tail']) if r['tail'] is not None else ', 0u'))
+            # 5c.46 AP-DI: a row that NAMES a loop head hands it over at the back edge, so the probe
+            # stops the original at that head - and pays no block credit for it, unlike a same-chunk
+            # TAIL (there the original's `b` was a goto; here the original DID suspend at the head and
+            # the chassis DID dispatch it). The body also pays the chunk's own decrementer costs, so
+            # the probe must not charge the oracle's cycles a second time; that is
+            # tls_native_probe_loops, the only probe with both behaviours.
+            if r['yield']:
+                cases.append('            tls_native_probe_loops(ctx, 0x%08Xu, (const u32[]){%s}, '
+                             '%du, %d);'
+                             % (r['pc'], ','.join('0x%08Xu' % h for h in r['yield']),
+                                len(r['yield']), r['lr_slot'] if r['ret_piece'] else -1))
+            else:
+                cases.append('            %s(ctx, 0x%08Xu%s);'
+                             % ('tls_native_probe_piece_return' if r['ret_piece']
+                                else 'tls_native_probe_piece', r['pc'],
+                                ', %uu' % r['lr_slot'] if r['ret_piece']
+                                else (', 0x%08Xu' % r['tail']) if r['tail'] is not None
+                                else ', 0u'))
             cases.append('            const u32 next_pc = (u32)%s(%s);' % (r['fn'], ', '.join(call)))
             cases.append('            tls_native_verify_piece(ctx, 0x%08Xu, next_pc, %s);'
                          % (r['pc'], ('0x%08Xu' % r['cont']) if r['cont'] is not None else '0u'))

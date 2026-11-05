@@ -225,30 +225,48 @@ residue that does need the deferred design — pieces keyed INSIDE another funct
 **multi-exit manifest form** (the emitter's branch-chain pieces) is what stands between the port and the
 rest of the slice; the clean-piece queue is drained (37 untouched functions / 36 pieces / 16 rows).
 
-**A piece that contains a branch is a REGION, and one row covers every exit it takes (2026-11-05, `5c.46
-AP-DH`).** The recompiler does not end a block at a conditional branch, so a piece's body is the whole
-instruction set every path reaches, rendered as C control flow with one `label_` per address, one `goto`
-per edge, and every exit the body's own hand-over (a cross-chunk `bl` → `cpu->lr = <addr+4>; return
+**A region that contains a BACK EDGE hands its loop head over, and the CHARGE IS ZERO (2026-11-05, `5c.46
+AP-DI`).** AP-DH refused every loop region because a body that runs the loop inline executes in one dispatch
+what the original spread over `guard` of them, and charging `guard` fed back through `ctx->downcount` (row
+`0x800C0AF0`: `guard` 1 057/call, 1.08 M calls, **1.1 G blocks**). The measured law that replaces it: the chunk
+never runs a loop inline — `emit_direct_branch` gives a back edge either `if (downcount <= -BUDGET) { pc = head;
+return; } goto label_head;` or, when the CFG refuses to loop it directly (an `mftb` / `mfspr TBL|TBU` in the
+body, or a backward `bl`), a bare `pc = head; return;` — so **the row's job is to stop where the original
+stopped**, not to charge the loop. The body therefore reproduces that test and returns the head behind it, and
+**pays the chunk's own per-block decrementer costs inline** (the planner reads each `ctx->downcount -= N;` out of
+the chunk text; the emitter re-emits it at that label), which is what makes the test fire in the SAME iteration.
+The row names its heads in a 5th-column atom list (`yield:<head>,…`, up to 8, plus `ret:<off>` where the region
+can also return), and `tls_native_probe_loops` stops the oracle at every one of them with **no same-chunk tail
+credit** (a tail was a `goto`; a yield head is a dispatch the original really spent) and **no cycle charge** (the
+body already paid). **Measured: 38 670 597 loop yields in a 3 520-frame run, every one charged 0**, and the run
+accepted — so the six legitimate movers of the block total are now: an in-block callee with its own row, a row
+whose in-block callee has no row, a whole-function row's loop yields, a same-chunk tail (−1), the piece
+protocol's zero (returning / chunk-exit / region / **yield**), and a yield row's zero credit. The form found
+three more defects — the region body must **enter at its own pc** (a back edge puts a member below the row's pc;
+2 948 414 wrong pcs), **`stwux` updated rB instead of rA** (a silent register corruption inside a copy loop, seen
+only by the store comparison: 534 stores missing on the one call in 6 136 that ran the loop to completion), and
+**one row (`0x802371BC`) still pays 59 cycles too many once in 24 441 calls**, exactly its loop head
+`0x80237350`'s cost — held back, which is why `MISMATCH-DC` (the body's decrementer against what the original's
+block left) is now part of the check. **44 of them were emitted and every one dispatched; the batch is
+ACCEPTED**: manifest **1 248 rows**, gate PASS attempt 1 at the unchanged references,
+`[NativeCharge] 43 726 532` = `[NativeLedger]` over 67 057 294 calls, `[NativePiece] 54 055 500 / 0 wrong pc /
+0 wrong lr / 0 wrong durain`, `[NativeMem] 972 715 642 / 0 differing / 0 non-RAM`, binary `CAEB72F2...`.
+
+**And the region form itself (2026-11-05, `5c.46 AP-DH`).** A piece that contains a branch is a **REGION**, and
+one row covers every exit it takes: the recompiler does not end a block at a conditional branch, so a piece's
+body is the whole instruction set every path reaches, rendered as C control flow with one `label_` per address,
+one `goto` per edge, and every exit the body's own hand-over (a cross-chunk `bl` → `cpu->lr = <addr+4>; return
 <callee>`; a `blr` → `return cpu->lr`; the chunk boundary → `return <base+0x4000>`). **The row needs no exit
-SET** — the body returns the pc its own control flow reached and the oracle stops at the same exit by
-itself, which is why the probe still takes ONE stop pc. On the untouched queue the form prices **113 region
-pieces / 129 rows where the linear table offered 16**; it also found four defects in the existing table (the
-record forms never wrote CR0; `ret:<off>` must be entry-relative; an entry piece needs no sentinel at all;
-`mtgqr6` missing, and the store-hazard rule over-broad). **Two things it does NOT yet do, both measured:**
-(a) **a region that contains a LOOP cannot be run inline** — the body runs every iteration in one dispatch
-while the original suspends at the back edge and is re-dispatched, and the charge feeds back through
-`ctx->downcount` (row `0x800C0AF0`: `guard = 1057`/call, 1.08 M calls, **1.1 G blocks**, the whole run's
-budget); 73 of the 113 pieces hold a back edge, so they are refused until the back edge is handed over with
-the original's own suspend test (the "same-chunk branch exit" charge law, still unmeasured); (b) the 57
-loop-free rows are **check-clean and gate-unmeasured** — the session's gate stopped being reproducible
-because the host was running a game busily enough to move the control band's Gfx time 14.57 → 51.58 ms and
-the same accepted state's handover 1 680 → 720, so no gate number taken after that point is evidence.
-**57 of them were emitted, 32 pruned and 25 dispatched, and the batch is ACCEPTED**: manifest **1 204
-rows**, gate PASS attempt 1 at the unchanged references, `[NativeCharge] 43 326 668` = `[NativeLedger]` over
-64 519 517 calls (-59 blocks for +3 229 477 calls: the region rows charge nothing), `[NativePiece] 51 517 728 /
-0 wrong pc / 0 wrong lr`, `[NativeMem] 963 987 108 / 0 differing / 0 non-RAM`, binary `2374E931...`. The batch
-was refused for two hours by the HOST, not by the rows: with a game running, the same accepted state read
-handover 720 instead of 1 680 — so a control run comes before any gate.
+SET** — the body returns the pc its own control flow reached and the oracle stops at the same exit by itself.
+On the untouched queue the form prices **113 region pieces / 129 rows where the linear table offered 16**; it
+also found four defects in the existing table (the record forms never wrote CR0; `ret:<off>` must be
+entry-relative; an entry piece needs no sentinel at all; `mtgqr6` missing, and the store-hazard rule
+over-broad). **57 of them were emitted, 32 pruned and 25 dispatched, and the batch is ACCEPTED**: manifest
+**1 204 rows**, gate PASS attempt 1 at the unchanged references, `[NativeCharge] 43 326 668` =
+`[NativeLedger]` over 64 519 517 calls (-59 blocks for +3 229 477 calls: the region rows charge nothing),
+`[NativePiece] 51 517 728 / 0 wrong pc / 0 wrong lr`, `[NativeMem] 963 987 108 / 0 differing / 0 non-RAM`,
+binary `2374E931...`. That batch was refused for two hours by the HOST, not by the rows: with a game running,
+the same accepted state read handover 720 instead of 1 680 — so a control run comes before any gate.
 
 
 ## 3. Verification strategy

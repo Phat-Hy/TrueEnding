@@ -9,6 +9,14 @@ RECOMPILER EMITTED (`build/recomp/generated/chunks/*.c`), so the piece table can
 the runner does. `--plan` prints it for one function; `--list` finds the queue functions that are
 expressible today; `--classify` prices the whole queue; `--check-rows` audits the manifest.
 
+5c.46 AP-DI: A REGION THAT CONTAINS A BACK EDGE IS A LOOP ROW. The chunk never runs a loop inline (it
+suspends at a back edge and the chassis re-dispatches the head), so `region_of()` reports every back
+edge as a YIELD and the body hands the head over behind the chunk's own decrementer test. That test is
+only exact if the body pays the chunk's own per-block costs, which is why `Chunks.downcounts(base)`
+reads every `ctx->downcount -= N;` out of the chunk text, `--plan --asm` prints them as `DC <addr> <n>`
+lines, and the manifest's 5th column became an ATOM LIST (`ret:<off>,yield:<head>,...`) - see
+`parse_stop()` and the manifest's own header.
+
 READ THE EMITTED CODE, NOT THE ASSEMBLY OPERANDS (corrected 2026-11-04, 5c.46 AP-CR). Until this
 session the classification came from the instruction COMMENT stream (`// 8008361C: b 0x80083624`),
 which cannot tell a local branch from a call - the emitter prints BOTH numerically - so every
@@ -104,6 +112,8 @@ RE_INDIRECT = re.compile(r'ctx->pc = target;\s*\n\s*return;')
 RE_RDISP = re.compile(r'goto return_dispatch_([0-9A-Fa-f]+);')
 RE_GOTO = re.compile(r'goto label_([0-9A-Fa-f]+);')
 RE_LOOP = re.compile(r'loop_([0-9A-Fa-f]{8})\(ctx\);')
+# 5c.46 AP-DI: the chunk's per-block decrementer cost, emitted between a label and its instruction.
+RE_DOWNCOUNT = re.compile(r'ctx->downcount -= (\d+);')
 
 # branch mnemonics that can carry a transfer; the emitted text decides which kind
 CALL_MNEMS = ('bl', 'b', 'bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl', 'blr')
@@ -160,16 +170,19 @@ class Chunks:
         path = self.by_base.get(base)
         instrs, transfers = [], []
         if path is None:
-            self._cache[base] = (instrs, transfers)
-            return instrs, transfers
-        block = []          # lines of the current label block (or the prologue)
+            self._cache[base] = (instrs, transfers, {})
+            return instrs, transfers, {}
+        block = []          # lines emitted since the last label, before its instruction
+        pre = []            # lines of the CURRENT label block that precede its instruction
         pending = None      # [addr, mnem, lines] of the instruction whose body we are reading
+        dc = {}             # addr -> the downcount the chunk subtracts ON ENTERING that label
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             m = LABEL.match(line)
             if m:
                 if pending is not None:
                     transfers.append(_classify(pending, instrs))
                     pending = None
+                pre = []
                 continue
             mi = INSTR.match(line)
             if mi:
@@ -177,10 +190,26 @@ class Chunks:
                 instrs.append((addr, mnem, ops))
                 if pending is not None:
                     transfers.append(_classify(pending, instrs))
+                # 5c.46 AP-DI: THE CHUNK'S OWN DECREMENTER COST FOR THIS INSTRUCTION. The recompiler
+                # emits the whole BASIC BLOCK's cycles as one `ctx->downcount -= N;` at the block's
+                # leader, between the label and the instruction comment (`c_cfg.c`'s block_cycles);
+                # the counted-loop helper instead emits ONE decrement at the loop head covering the
+                # whole body. So the decrement belongs to the address that FOLLOWS it, not to the
+                # previous instruction's body - which is why it sits in this label block.
+                here = 0
+                for pl in pre:
+                    md = RE_DOWNCOUNT.search(pl)
+                    if md:
+                        here += int(md.group(1))
+                if here and addr not in dc:
+                    dc[addr] = here        # first emission only: see downcounts()
+                pre = []
                 pending = [addr, mnem, []]
                 continue
             if pending is not None:
                 pending[2].append(line)
+            else:
+                pre.append(line)
         if pending is not None:
             transfers.append(_classify(pending, instrs))
         # One chunk = one file, so an instruction address is unique in it. The counted-loop helper
@@ -215,8 +244,8 @@ class Chunks:
                 if (t.site == last_addr and t.kind == 'tail'
                         and t.target == base + CHUNK_SIZE):
                     t.kind = 'fallthrough'
-        self._cache[base] = (deduped, uniq)
-        return deduped, uniq
+        self._cache[base] = (deduped, uniq, dc)
+        return deduped, uniq, dc
 
     def instrs(self, base):
         """[(addr, mnemonic, operands)] for every instruction emitted for chunk `base`."""
@@ -230,6 +259,16 @@ class Chunks:
             self._parse(base)
         return self._cache[base][1]
 
+    def downcounts(self, base):
+        """{addr: cycles} - the decrementer cost the chunk subtracts when it ENTERS `addr` (5c.46
+        AP-DI). `_parse` keeps the FIRST emission of an address, which is the one that runs: the
+        counted-loop helper is emitted before the function body, so a loop body's cost is the
+        helper's one-per-iteration decrement at its head, and the byte-for-byte copy inside the
+        function (reachable only by a dispatch into the middle of a loop) does not shadow it."""
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][2]
+
     def calls_between(self, lo, hi):
         """Every transfer in [lo, hi) that leaves the function's own straight line - calls plus
         the exits a piece cannot resume from (indirect, and a tail to another function)."""
@@ -241,7 +280,7 @@ class Chunks:
 
 
 def _classify(pending, instrs):
-    addr, mnem, lines = pending
+    addr, mnem, lines = pending[:3]
     text = RE_SUSPEND.sub('', '\n'.join(lines))
     m = RE_LR_GOTO.search(text)
     if m:
@@ -504,21 +543,24 @@ def _is_branch(m):
 
 
 def region_of(chunks, pc, limit=REGION_LIMIT):
-    """(members, exits, calls, bad): the instruction set the ORIGINAL runs from `pc` until it exits.
+    """(members, exits, calls, yields, bad): the instruction set the ORIGINAL runs from `pc`.
 
     members  [(addr, mnem, ops)] sorted by address. NOT contiguous - a `b` skips code, and a branch
              into another piece's range pulls THAT code in, which is the MERGE/CROSS the old planner
              refused and this includes.
-    exits    [(addr, kind, target, cont)] kind in call / return / tail / boundary
+    exits    [(addr, kind, target, cont)] kind in call / return / tail / boundary / yield
     calls    [(site, target)] the in-chunk `bl` sites the body must make in-block
+    yields   [(site, mnem, head, cond)] a BACK EDGE the body must HAND OVER at (5c.46 AP-DI)
     bad      a refusal string, or None
     """
     base = chunk_base(pc)
     ins = {a: (m, o) for a, m, o in chunks.instrs(base)}
+    tr = {t.site: t for t in chunks.transfers(base)}
     boundary = base + CHUNK_SIZE
     members = {}
     exits = []
     calls = []
+    yields = []
     bad = None
     work = [pc]
     while work:
@@ -567,6 +609,29 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
                         break               # unconditional and it leaves the chunk
                     a += 4
                     continue
+                # 5c.46 AP-DI: A BACK EDGE IS A HAND-OVER, NOT A GOTO. The chunk never runs a loop
+                # inline: `emit_direct_branch` gives a backward branch one of two shapes, and BOTH
+                # end the ORIGINAL's block at the loop head -
+                #   `if (downcount <= -BUDGET) { pc = <head>; return; } goto label_<head>;`
+                #       (a direct back edge: the suspension test comes first)
+                #   `pc = <head>; return;`
+                #       (the CFG refused the direct loop - an mftb/mfspr(TBL/TBU) in the body, or
+                #        `lk`: the chunk hands the head over EVERY time)
+                # So the body must reproduce the same hand-over, and the row must name the head. The
+                # oracle is told to stop there (`tls_native_probe_loops`), which is what makes the
+                # region verifiable at all.
+                kind = tr[a].kind if a in tr else None
+                if tgt <= a:                # the target is behind the branch: this is a back edge
+                    if m == 'b' and kind == 'tail':
+                        # UNCONDITIONAL HAND-OVER: the chunk turned the branch into a return.
+                        exits.append((a, 'yield', tgt, 0))
+                        yields.append((a, m, tgt, False))
+                        break
+                    # CONDITIONAL: the chunk's own suspend test, then the goto.
+                    yields.append((a, m, tgt, True))
+                    work.append(tgt)        # the loop body JOINS the region: the body runs it
+                    a += 4
+                    continue
                 if m == 'b':
                     a = tgt
                     continue                # unconditional in-chunk jump: one successor
@@ -577,7 +642,7 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
         if bad:
             break
     if bad:
-        return [], [], [], bad
+        return [], [], [], [], bad
     order = sorted(members)
     exit_addrs = {e[0] for e in exits}
     # A fall-through that leaves the chunk is the chunk file's own exit.
@@ -590,28 +655,18 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
             if a + 4 == boundary:
                 exits.append((a, 'boundary', boundary, 0))
             else:
-                return [], [], [], ('region: 0x%08X falls through to 0x%08X, which the region does '
-                                    'not contain' % (a, a + 4))
+                return [], [], [], [], ('region: 0x%08X falls through to 0x%08X, which the region '
+                                        'does not contain' % (a, a + 4))
     exits.sort()
-    # 5c.46 AP-DH: A REGION MAY NOT CONTAIN A LOOP - yet. A back edge means the body would run the
-    # loop to completion in ONE dispatch, while the ORIGINAL suspends at that back edge whenever its
-    # decrementer is exhausted (which, inside a frame, it always is) and re-dispatches the loop head.
-    # The oracle then measures those re-dispatches as `guard` and the charge restores them - and that
-    # is the feedback that cost this session's first gate: row 0x800C0AF0 ran a 1 057-iteration scan
-    # per call, charged 1 057 blocks, and the charge ALSO subtracts the oracle's cycles from
-    # ctx->downcount (`dc_entry` was -2 119 387 and falling), so every call started deeper into the
-    # exhausted regime and the next one suspended more. Measured: 1 080 436 calls, 1.1 G charged
-    # blocks (the whole 3 520-frame budget), and the guest never reached the title.
-    # The fix is a HAND-OVER at the back edge - `return <loop head>` with the original's own suspend
-    # test - which is the "same-chunk branch exit" the next session must measure. Until then a loop
-    # region is refused rather than gated.
-    for a, m, o in [(a, members[a][0], members[a][1]) for a in order]:
-        if m in ('b', 'bc', 'bcl', 'bdnz', 'bdz'):
-            t = _last_target(o)
-            if t is not None and t <= a and chunk_base(t) == chunk_base(a):
-                return [], [], [], ('region: contains a LOOP (back edge 0x%08X %s -> 0x%08X); a loop '
-                                    'yield must be handed over, not run inline' % (a, m, t))
-    return [(a, members[a][0], members[a][1]) for a in order], exits, calls, None
+    # 5c.46 AP-DI: THE LOOP HAND-OVER IS NOW PART OF THE FORM, and `yields` is what the emitter and
+    # the probe need from it. AP-DH refused every one of these because a body that runs the loop
+    # inline executes every iteration in ONE dispatch while the ORIGINAL suspends at the back edge
+    # whenever its decrementer is exhausted - and the charge that restored those suspensions also
+    # subtracted the oracle's cycles from ctx->downcount, so each call started deeper into the
+    # exhausted regime (row 0x800C0AF0: guard 1 057, dc_entry -2 119 387, 1.08 M calls, 1.1 G blocks).
+    # The rule that replaces it: THE BODY YIELDS AT THE BACK EDGE, exactly as the chunk does, using
+    # the chunk's own per-block decrementer costs so that the test fires at the same iteration.
+    return [(a, members[a][0], members[a][1]) for a in order], exits, calls, yields, None
 
 
 def has_branch(ins):
@@ -621,7 +676,6 @@ def has_branch(ins):
 
 def piece_region(chunks, piece):
     return region_of(chunks, piece['pc'])
-
 
 def piece_hazards(funcs, chunks, f, piece, cuts):
     """Branches whose target leaves the piece's LINEAR range - the thing that makes a piece's body
@@ -704,17 +758,19 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                   if p['pc'] <= a < p['end']]
         region = None
         if has_branch(linear):
-            members, exits, rcalls, bad = region_of(chunks, p['pc'])
-            region = (members, exits, rcalls, bad)
+            members, exits, rcalls, ryields, bad = region_of(chunks, p['pc'])
+            region = (members, exits, rcalls, ryields, bad)
             nret = sum(1 for e in exits if e[1] == 'return')
-            shape = ('REGION %d insn(s), %d exit(s), chunk 0x%08X+0x4000, %s'
-                     % (len(members), len(exits), chunk_base(p['pc']),
+            shape = ('REGION %d insn(s), %d exit(s), %d yield(s), chunk 0x%08X+0x4000, %s'
+                     % (len(members), len(exits), len(ryields), chunk_base(p['pc']),
                         ('%d return(s)' % nret) if nret else 'no return'))
             if bad:
                 shape += '  REFUSED: ' + bad
             note = ', '.join(sorted({e[1] for e in exits})) or 'none'
-            rows.append('# REGION from 0x%08X: exits %s (row: pc none [+ ret:<off> when a return '
-                        'exit exists])' % (p['pc'], note))
+            rows.append('# REGION from 0x%08X: exits %s, yields %s (row: pc none [+ ret:<off> when '
+                        'a return exit exists] [+ yield:<head> per loop])'
+                        % (p['pc'], note,
+                           ','.join('%08X' % y[2] for y in ryields) if ryields else 'none'))
         # The piece's EXIT is what decides its row shape - a piece may also contain in-block calls,
         # which are NOT exits (the body absorbs them).
         else:
@@ -754,7 +810,7 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                   'the pc over would add a dispatch the original never spent)'
                   % (site, mnem, tgt, what.upper()))
         if region is not None:
-            members, exits, rcalls, bad = region
+            members, exits, rcalls, ryields, bad = region
             for a, kind, tgt, cont in exits:
                 if kind == 'call':
                     print('      EXIT %08X call 0x%08X cont 0x%08X' % (a, tgt, cont))
@@ -762,11 +818,25 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                     print('      EXIT %08X tail 0x%08X' % (a, tgt))
                 elif kind == 'boundary':
                     print('      EXIT %08X boundary 0x%08X' % (a, tgt))
+                elif kind == 'yield':
+                    print('      EXIT %08X yield 0x%08X (unconditional hand-over)' % (a, tgt))
                 else:
                     print('      EXIT %08X %s' % (a, kind))
+            for site, mnem, head, cond in ryields:
+                print('      YIELD %08X %-6s -> 0x%08X  %s'
+                      % (site, mnem, head,
+                         "cond: `if (cpu->downcount <= -BUDGET) return head;` then goto"
+                         if cond else
+                         'always: the chunk hands the head over on EVERY pass (no decrementer test)'))
             if show_asm:
+                dc = chunks.downcounts(chunk_base(p['pc']))
                 for addr, mnem, ops in members:
                     print('      %08X  %-8s %s' % (addr, mnem, ops))
+                    # 5c.46 AP-DI: the decrementer cost the CHUNK pays on entering this label. A
+                    # region that yields must reproduce it, because the keep-or-hand-over test is a
+                    # comparison against ctx->downcount and the body starts from the dispatch's value.
+                    if addr in dc:
+                        print('      DC %08X %d' % (addr, dc[addr]))
         elif show_asm:
             for addr, mnem, ops in chunks.instrs(chunk_base(p['pc'])):
                 if p['pc'] <= addr < p['end']:
@@ -786,6 +856,43 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     print('verdict: %s' % ('EXPRESSIBLE (%s)' % cls.upper() if ok
                            else 'NOT EXPRESSIBLE (see REFUSE above)'))
     return ok
+
+
+def parse_stop(stop):
+    """(tail_pc|None, ret_off|None, [yield heads]) for a manifest row's 5th column.
+
+    5c.46 AP-DI: the column is now an ATOM LIST, because one row can need two different pieces of
+    probe data at once - a region that both returns through its frame slot AND hands a loop head
+    over. The atoms are:
+        <hex>              a TAIL target the oracle must stop at (AP-CP)
+        ret:<off>          the frame slot the piece's return restores lr from (AP-DF/AP-DH)
+        yield:<hex>        a BACK EDGE head the body hands the pc over at (AP-DI); repeatable
+    A bare hex and `yield:` never coexist (a region's same-chunk branch is either a goto or a
+    hand-over), and the generator refuses a row whose atoms contradict each other.
+    """
+    if stop is None:
+        return None, None, []
+    tail_pc, ret_off, heads = None, None, []
+    for atom in str(stop).split(','):
+        a = atom.strip()
+        if not a:
+            continue
+        low = a.lower()
+        if low.startswith('ret:'):
+            if ret_off is not None:
+                raise SystemExit('two `ret:` atoms in one row: %r' % stop)
+            ret_off = int(a.split(':', 1)[1], 0)
+        elif low.startswith('yield:'):
+            heads.append(int(a.split(':', 1)[1], 16))
+        elif low.startswith('0x'):
+            if tail_pc is not None:
+                raise SystemExit('two tail pcs in one row: %r' % stop)
+            tail_pc = int(a, 16)
+        else:
+            raise SystemExit('unknown atom %r in the 5th column: %r' % (a, stop))
+    if tail_pc is not None and heads:
+        raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % stop)
+    return tail_pc, ret_off, heads
 
 
 def manifest_pcs():
@@ -943,8 +1050,9 @@ def check_rows():
         # another function in the same chunk is INLINED rather than called). So the audit asks the
         # same function the emitter asked: region_of(). For every non-region row the set is the same
         # one the old rule produced, so nothing that was audited before stops being audited.
-        members, exits, rcalls, rbad = region_of(chunks, pc)
+        members, exits, rcalls, ryields, rbad = region_of(chunks, pc)
         is_region = (rbad is None) and has_branch(members)
+        tail_stop, ret_off, row_yields = parse_stop(stop)
         if is_region:
             need = [Transfer(s, 'bl', 'call-in', t, s + 4) for s, t in rcalls]
         else:
@@ -965,17 +1073,20 @@ def check_rows():
                     and chunk_base(t.target) == base]
         have = set()
         if body:
-            for m in re.finditer(r'tls_native_guest_call\s*\(\s*cpu\s*,\s*(0x[0-9A-Fa-f]{8})u?',
-                                 body):
+            # 5c.46 AP-DI: a YIELDING region pays the callee's cycles too and so calls
+            # `tls_native_guest_call_cycles` - the same call, reportable. Both forms satisfy the audit;
+            # the difference is the decrementer accounting, not whether the callee ran in-block.
+            for m in re.finditer(r'tls_native_guest_call(?:_cycles)?\s*\(\s*cpu\s*,\s*'
+                                 r'(0x[0-9A-Fa-f]{8})u?', body):
                 have.add(int(m.group(1), 16))
         missing = [t for t in need if t.target not in have]
         note = []
         if missing:
             note.append('MISSING in-block call(s): ' + ', '.join('%08X' % t.target
                                                                  for t in missing))
-        if cont is not None and chunk_base(pc) == chunk_base(int(stop, 16)):
+        if cont is not None and tail_stop is not None and chunk_base(pc) == chunk_base(tail_stop):
             note.append('piece boundary in the SAME chunk')
-        if ret == 'pc' and str(stop).lower().startswith('ret:'):
+        if ret == 'pc' and ret_off is not None:
             # 5c.46 AP-DE: a RETURNING piece. The chained shape it must produce is exact, so audit all
             # three parts: the chunk's own code ends the piece in `blr`, it restores lr from the frame
             # with an `mtlr` (otherwise the body would return the callee's continuation - its own pc -
@@ -989,8 +1100,7 @@ def check_rows():
                 if not any(e[1] == 'return' for e in exits):
                     note.append('`ret` but the region has no return exit')
                 if not any(m == 'mtlr' for _a, m, _o in members):
-                    off = str(stop).split(':', 1)[1]
-                    if off not in ('0', 'None'):
+                    if ret_off != 0:
                         note.append('`ret` without an mtlr in the region')
             else:
                 if not code or code[-1][1] != 'blr':
@@ -1000,10 +1110,29 @@ def check_rows():
                                 'continuation)')
             if not (body and re.search(r'return\s+cpu->lr\s*;', body)):
                 note.append('`ret` but the body does not `return cpu->lr`')
-        elif ret == 'pc' and cont is None and stop is not None:
-            tgt = int(stop, 16)
-            if chunk_base(tgt) == base:
+        elif ret == 'pc' and cont is None and tail_stop is not None:
+            if chunk_base(tail_stop) == base:
                 note.append('same-chunk tail: must now be an in-block call, not a `pc` leak')
+        if row_yields:
+            # 5c.46 AP-DI: A YIELD ROW. Three things must hold, and all three are checkable from the
+            # plan's own data: the heads the row names ARE the region's back-edge heads, the body
+            # hands the pc over at each (so it cannot spin), and the body pays the chunk's own
+            # decrementer costs (without them the hand-over test fires at the wrong iteration and the
+            # row over-charges or under-charges; AP-DH measured 1.1 G blocks that way).
+            heads = {y[2] for y in ryields}
+            if not is_region:
+                note.append('`yield` on a row the chunk does not compile as a region')
+            if heads != set(row_yields):
+                note.append('`yield` names %s but the region back-edges to %s'
+                            % (','.join('%08X' % h for h in row_yields),
+                               ','.join('%08X' % h for h in sorted(heads)) or 'nothing'))
+            for h in row_yields:
+                if not (body and re.search(r'return\s+0x%08Xu\s*;' % h, body)):
+                    note.append('`yield` but no `return 0x%08Xu` in the body' % h)
+            dc = {a: n for a, n in chunks.downcounts(base).items() if a in {m[0] for m in members}}
+            if dc and not (body and 'cpu->downcount -=' in body):
+                note.append('`yield` but the body pays none of the chunk\'s %d decrementer cost(s)'
+                            % len(dc))
         if note:
             bad += 1
             print('[row] %08X %-26s %s' % (pc, fn, '; '.join(note)))

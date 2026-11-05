@@ -67,6 +67,7 @@ static u32 s_native_charge_calls = 0;
 static u32 s_native_charge_credit = 0;/* calls charged -1 because the dispatch started a slice */
 static u32 s_native_tail_credit = 0;  /* same-chunk tail calls, charged -1 (AP-CP) */
 static u32 s_native_ret_credit = 0;   /* same-chunk RETURNING pieces, charged -1 (5c.46 AP-DE) */
+static u32 s_native_yield_calls = 0;  /* loop regions that STOPPED at a loop head (5c.46 AP-DI) */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
 /* 5c.46 AP-CX: THE PER-PC CHARGE LEDGER (TLS_NATIVE_LEDGER=1). [NativeCharge] prints one aggregate,
@@ -250,6 +251,8 @@ typedef struct {
                                       * through (5c.46 AP-DH: the multi-exit row's continuation) */
     u32 entry_lr;                    /* ctx->lr when the dispatch landed (for the `pc` rows) */
     u32 stop_pc;                     /* the boundary the oracle was told to stop at (0 = none) */
+    int at_yield;                    /* the run stopped at a LOOP HEAD (5c.46 AP-DI) */
+    int self_dc;                     /* the BODY pays the chunk's own decrementer costs (AP-DI) */
     u32 exception;
     s64 dc_entry;
     int chained;
@@ -262,6 +265,7 @@ typedef struct {
 static TlsProbeState s_probe;
 static int s_native_mode = -1;       /* bit0 = TLS_NATIVE_CHECK, bit1 = TLS_NATIVE_CHARGE */
 static int s_native_trace_left;
+static u32 s_native_trace_pc;        /* TLS_NATIVE_TRACE_PC: only trace this row's calls */
 static int s_native_aborts;
 static int s_native_reports;
 static int s_native_mem_reports;
@@ -403,6 +407,16 @@ static int tls_native_compare_byte(u32 pc, u8 region, u32 off, u32 ea) {
                "oracle %02X native %02X (oracle stored this byte: %s, native: %s)\n",
                pc, ea, (unsigned)region, off, entry, of, nf,
                o != NULL ? "yes" : "no", n != NULL ? "yes" : "no");
+        /* 5c.46 AP-DI: THE CALL'S OWN SHAPE, because a store mismatch has two very different causes
+         * and they print the same byte line: the two sides took DIFFERENT PATHS (o/n store counts
+         * differ, and the row's exit pc agrees only because a loop head is the same address every
+         * iteration) or the same path wrote different bytes (o/n counts equal). Guard and the
+         * oracle's own cycle usage separate the two immediately: guard > 0 means the original's run
+         * spanned several dispatches. */
+        printf("[NativeCheck] %08X   shape: oracle %u store(s), native %u store(s); pc_end=%08X "
+               "guard=%u dcyc=%lld at_yield=%d dc_now=%lld\n",
+               pc, s_j_orig_n, s_j_native_n, s_probe.pc_end, s_probe.blocks,
+               (long long)s_probe.dcyc, s_probe.at_yield, (long long)s_j_cpu->downcount);
         fflush(stdout);
     }
     return 1;
@@ -424,17 +438,40 @@ static int tls_native_compare_memory(u32 pc) {
     return bad;
 }
 
+/* 5c.46 AP-DI: DOES THE ORACLE STOP AT `pc`? A LOOP REGION hands the loop head over, and a region can
+ * hold SEVERAL loops (the first queue piece with one has three, nested), so the stop is a SET. The
+ * oracle stops at whichever head its own control flow reaches first, which is the same one the body's
+ * own control flow reaches - that is the whole check. */
+static int tls_is_stop_pc(u32 pc, const u32* stops, int nstops) {
+    for (int i = 0; i < nstops; i++)
+        if (stops[i] == pc) return 1;
+    return 0;
+}
+
 /* Lay the probe down before the native body: run the ORIGINAL at entry state, undo its stores,
  * charge its blocks/cycles, and arm the journal for the native body.
  *
  * Returns 1 when the probe is active (verify must then be called), 0 when the protocol is off or
- * the original could not be run. */
-static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_lr,
-                          int lr_slot) {
+ * the original could not be run.
+ *
+ * 5c.46 AP-DI added three things to the original (pc, stop_pc, stop_at_entry_lr, lr_slot) shape:
+ *   stops/nstops  a SET of boundary pcs instead of one (a loop region's heads);
+ *   tail_credit   0 for every row that does not name a same-chunk TAIL - a yield head is a dispatch
+ *                 the original really spent, so the AP-CP -1 must not fire on it;
+ *   self_dc       1 for a row whose BODY pays the chunk's own decrementer costs (a yielding region),
+ *                 so the oracle's cycles must NOT be subtracted a second time. */
+static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
+                          int stop_at_entry_lr, int lr_slot, int tail_credit, int self_dc) {
     if (s_native_mode < 0) {
         s_native_mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
         const char* tr = getenv("TLS_NATIVE_TRACE");
         s_native_trace_left = tr ? atoi(tr) : 0;
+        {   /* 5c.46 AP-DI: trace ONE row of a 14-million-call run. A batch-wide trace is unreadable
+             * and a 2 000-line one never reaches a row that runs late; naming the pc is what makes
+             * the store-count comparison usable as evidence. */
+            const char* tp = getenv("TLS_NATIVE_TRACE_PC");
+            s_native_trace_pc = tp ? (u32)strtoul(tp, NULL, 16) : 0u;
+        }
         /* Registering the journal is what makes the check sound for stores, so it is armed for
          * the charge too: an oracle run without the rollback would corrupt the very run it
          * measures. It stays NULL (one not-taken branch per store) when the protocol is off. */
@@ -450,7 +487,9 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
     s_probe.g5 = ctx->gpr[5];
     s_probe.g6 = ctx->gpr[6];
     s_probe.entry_lr = ctx->lr;
-    s_probe.stop_pc = stop_pc;
+    s_probe.stop_pc = (nstops > 0) ? stops[0] : 0u;
+    s_probe.at_yield = 0;
+    s_probe.self_dc = self_dc;
 
     CPUState s = *ctx;
     u32 guard = 0;
@@ -540,7 +579,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
      * epilogue restores the sentinel, not entry_lr), which is why it is only armed for `pc` rows. */
     const u32 entry_lr = ctx->lr;
     const u32 entry_chunk = tls_chunk_base(pc);
-    while (s.pc != TLS_ORACLE_LR && s.pc != stop_pc &&
+    while (s.pc != TLS_ORACLE_LR && !tls_is_stop_pc(s.pc, stops, nstops) &&
            !(stop_at_entry_lr && s.pc == entry_lr) &&
            tls_chunk_base(s.pc) == entry_chunk &&
            ++guard < 200000u && !s.exception) {
@@ -551,6 +590,10 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
         if (s.gpr[1] < s_probe.sp_lo) s_probe.sp_lo = s.gpr[1];
     }
     s_j_armed = 0;
+    /* 5c.46 AP-DI: DID IT STOP AT A LOOP HEAD, or at an exit? A yield is the one stop that leaves lr
+     * alone (a back edge never writes it), so the lr check must not fire on it - and the row's own
+     * body pays the cycles, so the oracle's must not be charged twice. */
+    s_probe.at_yield = tls_is_stop_pc(s.pc, stops, nstops);
     /* 5c.46 AP-DH: A ROW THAT CHARGED A LOT IS A ROW TO EXPLAIN, not to accept. A region row that
      * absorbs a loop is supposed to charge the original's suspensions - but the FIRST region batch
      * produced row 0x800C0AF0 at ~1 019 blocks per call over 1 080 436 calls (1.1 G blocks, the whole
@@ -654,7 +697,8 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
          * dispatches it as its own block, so give exactly one block back. A target in ANOTHER chunk
          * is the opposite case: the chunk returned to the chassis in both paths, no adjustment. */
         {
-            const int same_chunk_tail = (stop_pc != 0u) && (tls_chunk_base(stop_pc) == entry_chunk);
+            const int same_chunk_tail = tail_credit && (nstops > 0) &&
+                                        (tls_chunk_base(stops[0]) == entry_chunk);
             /* 5c.46 AP-DE: the same rule for a RETURNING piece, whose target is the frame-restored
              * caller lr and is therefore only known after the run. A target in ANOTHER chunk is the
              * ordinary case: the chunk returned to the chassis in both worlds, so no adjustment. */
@@ -668,10 +712,15 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
              * MOVED the gate's content frame (43 005 902 blocks, frame 2800 65517FCF vs 54CB46BD),
              * which is what "the piece protocol charges zero" looks like when it is violated. */
             if (same_chunk_return) s_native_ret_credit++;
+            if (s_probe.at_yield) s_native_yield_calls++;
             tls_native_charge(charged_blocks);
             tls_ledger_add(pc, 0, 1, (s64)charged_blocks);
         }
-        ctx->downcount -= (dc_start - s.downcount);
+        /* 5c.46 AP-DI: a YIELDING row's body pays the chunk's own per-block decrementer costs as it
+         * runs, so subtracting the oracle's cycles as well would charge the same cycles twice and
+         * drain the guest's decrementer faster than the original ever did (that double-count is
+         * exactly the feedback loop AP-DH measured: dc_entry fell, every call suspended earlier). */
+        if (!self_dc) ctx->downcount -= (dc_start - s.downcount);
         if (s_probe.chained) g_native_charged_chained_calls++;
     }
 
@@ -686,16 +735,34 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, u32 stop_pc, int stop_at_entry_
 }
 
 /* 5c.46 AP-CP: a migration whose oracle run stops at an explicit pc - a tail call now, and a call
- * continuation when the `bl` split lands - instead of at the chunk boundary. */
+ * continuation when the `bl` split lands - instead of at the chunk boundary. ONLY this probe earns
+ * the AP-CP same-chunk credit: its `b <target>` was a goto in the original, so the dispatch the
+ * native case spends at the target is one the original never spent. */
 int tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc) {
-    return tls_probe_impl(ctx, pc, stop_pc, 1, -1);
+    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 1, 0);
 }
 
 /* 5c.46 AP-CS: the probe a `pc` ROW uses. Same as the tail probe (an explicit boundary pc when the
  * row has one) PLUS the "the run came back to the dispatch's lr" stop, which is what makes a piece
- * verifiable and exactly charged when its caller lives in the same chunk - see the loop's comment. */
+ * verifiable and exactly charged when its caller lives in the same chunk - see the loop's comment.
+ * A piece boundary is a CALLEE (guaranteed in another chunk by port_native.load) or nothing, so it
+ * takes no same-chunk credit; AP-DI made that explicit rather than incidental. */
 int tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc) {
-    return tls_probe_impl(ctx, pc, stop_pc, 1, -1);
+    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 0, 0);
+}
+
+/* 5c.46 AP-DI: THE LOOP REGION'S PROBE. A region that contains a back edge hands the LOOP HEAD to the
+ * chassis behind the chunk's own `downcount <= -BUDGET` test, so:
+ *   - the oracle is stopped at EVERY head the row names (a region can hold several loops, and the
+ *     first one its control flow reaches is the one the body must return);
+ *   - `guard` is then 0 by construction: the suspension it stopped at is one the chassis was going to
+ *     dispatch anyway, so the row charges NOTHING (the piece protocol's zero, now with a reason);
+ *   - NO same-chunk credit, unlike a tail: a tail was a goto in the original, this is a real dispatch;
+ *   - NO cycle charge: the body pays the chunk's own per-block decrementer costs, which is the only
+ *     way its keep-or-hand-over test can fire at the same iteration the original did.
+ * The body's stores, r-registers and the pc it returns are checked exactly as for any region row. */
+int tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, int nheads, int lr_slot) {
+    return tls_probe_impl(ctx, pc, heads, nheads, 1, lr_slot, 0, 1);
 }
 
 /* The plain entry: the oracle stops at the sentinel (a return) or at the chunk boundary. */
@@ -707,11 +774,11 @@ int tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc) {
  * it). The `--plan --asm` shape the emitter requires - `lwz rX, off(r1)` feeding `mtlr rX` - is what
  * makes the body's returned pc and pc_end the same datum. */
 int tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot) {
-    return tls_probe_impl(ctx, pc, 0u, 0, (int)lr_slot);
+    return tls_probe_impl(ctx, pc, NULL, 0, 0, (int)lr_slot, 0, 0);
 }
 
 int tls_native_probe(CPUState* ctx, u32 pc) {
-    return tls_probe_impl(ctx, pc, 0u, 0, -1);
+    return tls_probe_impl(ctx, pc, NULL, 0, 0, -1, 0, 0);
 }
 
 /* 5c.46 AP-CQ: a piece's own checks live in tls_native_verify_piece, which then calls
@@ -810,13 +877,14 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
         }
     }
 
-    if (s_native_trace_left > 0) {
+    if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == pc)) {
         s_native_trace_left--;
         printf("[NativeTrace] %08X frame=%d lr=%08X g3=%08X g4=%08X g5=%08X g6=%08X blocks=%u "
-               "dcyc=%lld oracle_r3=%08X native_r3=%08X stores o=%u n=%u\n",
+               "dcyc=%lld oracle_r3=%08X native_r3=%08X stores o=%u n=%u pc_end=%08X dc=%lld\n",
                pc, g_runner_current_frame, ctx->lr, s_probe.g3, s_probe.g4, s_probe.g5,
                s_probe.g6, 1u + s_probe.blocks, (long long)s_probe.dcyc, s_probe.oracle_r3,
-               value, s_j_orig_n, s_j_native_n);
+               value, s_j_orig_n, s_j_native_n, s_probe.pc_end,
+               (long long)ctx->downcount);
         fflush(stdout);
     }
 }
@@ -861,6 +929,7 @@ void tls_native_mem_summary(void) {
  * ============================================================================================ */
 static u32 s_native_pc_bad;
 static u32 s_native_pc_checked;
+static u32 s_native_dc_bad;   /* 5c.46 AP-DI: yielding rows whose decrementer drain disagrees */
 
 /* WHICH PIECE ROWS ACTUALLY RAN, and how often. The acceptance question for a split is not only
  * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
@@ -893,6 +962,27 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
     if (s_probe.active) {
         const u32 expected = (s_probe.pc_end == TLS_ORACLE_LR) ? s_probe.entry_lr : s_probe.pc_end;
         s_native_pc_checked++;
+        /* 5c.46 AP-DI: THE DECREMENTER IS AN OBSERVABLE TOO, and on a yielding row it is the ONLY
+         * one that can disagree while the pc agrees: the body and the original both hand over at the
+         * SAME loop head, so a drain that differs by a few cycles silently changes how many
+         * iterations ran before the hand-over - the exit pc is identical and the stores are not.
+         * (That is exactly the failure this check was added for: row 0x800BEDE4 agreed on the pc over
+         * 6 136 calls and left 8 bytes of a copy loop unwritten.) The expected value is the one the
+         * ORIGINAL's block left: entry - its own cycle usage. */
+        if (s_probe.self_dc) {
+            const s64 want = s_probe.dc_entry - s_probe.dcyc;
+            if (ctx->downcount != want) {
+                s_native_dc_bad++;
+                if (s_native_reports < 8) {
+                    s_native_reports++;
+                    printf("[NativeCheck] %08X MISMATCH-DC native=%lld oracle=%lld delta=%lld "
+                           "(pc_end=%08X guard=%u: the row pays the chunk's own decrementer costs)\n",
+                           pc, (long long)ctx->downcount, (long long)want,
+                           (long long)(ctx->downcount - want), s_probe.pc_end, s_probe.blocks);
+                    fflush(stdout);
+                }
+            }
+        }
         if (next_pc != expected) {
             s_native_pc_bad++;
             if (s_native_reports < 8) {
@@ -912,7 +1002,7 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                 fflush(stdout);
             }
         } else if (s_probe.pc_end != TLS_ORACLE_LR && s_probe.stop_lr != TLS_ORACLE_LR &&
-                   ctx->lr != s_probe.stop_lr) {
+                   !s_probe.at_yield && ctx->lr != s_probe.stop_lr) {
             /* 5c.46 AP-DH: THE MULTI-EXIT CONTINUATION. A region row can end at any ONE of several
              * call exits, so no single manifest column can name the lr the callee must return
              * through - the row would need a SET. It does not: the ORIGINAL's block left its own lr
@@ -947,7 +1037,8 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
 void tls_native_piece_summary(void) {
     if (!s_native_pc_checked) return;
     printf("[NativePiece] %u piece row call(s) checked on the pc they continue at; %u wrong pc, "
-           "%u wrong lr\n", s_native_pc_checked, s_native_pc_bad, s_native_lr_bad);
+           "%u wrong lr, %u wrong decrementer drain\n", s_native_pc_checked, s_native_pc_bad,
+           s_native_lr_bad, s_native_dc_bad);
     for (u32 i = 0; i < s_piece_pc_n; i++)
         printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);
     fflush(stdout);
@@ -1100,7 +1191,26 @@ static u32 s_inline_pc_n;
 static u32 s_inline_calls;
 static s64 s_inline_dispatches;
 
+static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc);
+
 void tls_native_guest_call(CPUState* ctx, u32 callee_pc) {
+    tls_native_guest_call_impl(ctx, callee_pc);
+}
+
+/* 5c.46 AP-DI: THE IN-BLOCK CALL'S CYCLES, FOR A BODY THAT PAYS ITS OWN DECREMENTER COSTS.
+ *
+ * `tls_native_guest_call` is CYCLE NEUTRAL on purpose: it restores ctx->downcount, because every
+ * accepted piece row's charge is the oracle's own `dcyc` and the callee's cycles are inside it. A
+ * YIELDING region is the opposite - it pays the chunk's per-block costs inline and the probe charges
+ * no cycles at all, so a cycle-neutral call would simply LOSE the callee's cycles and the hand-over
+ * test would fire a little later than the original's. This variant reports them, so the body can pay
+ * them too (`cpu->downcount -= tls_native_guest_call_cycles(cpu, <callee>);`) and the drain stays
+ * byte-exact. Same code, same refusals, one extra subtraction. */
+s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc) {
+    return tls_native_guest_call_impl(ctx, callee_pc);
+}
+
+static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc) {
     const u32 saved_lr = ctx->lr;
     const s64 saved_dc = ctx->downcount;
     const u32 entry_chunk = tls_chunk_base(callee_pc);
@@ -1150,6 +1260,7 @@ void tls_native_guest_call(CPUState* ctx, u32 callee_pc) {
         }
         pc = ctx->pc;
     }
+    const s64 cycles = saved_dc - ctx->downcount;    /* what the callee's own chunks burned */
     ctx->lr = saved_lr;
     ctx->downcount = saved_dc;
 
@@ -1171,6 +1282,7 @@ void tls_native_guest_call(CPUState* ctx, u32 callee_pc) {
             s_inline_pc_n++;
         }
     }
+    return cycles;
 }
 
 /* The evidence line for the in-block calls: WHICH callee pcs actually ran inside a body, and how
@@ -3295,14 +3407,15 @@ int main(int argc, char** argv) {
                "histogram b1=%u b2=%u b3=%u b4=%u b5=%u b6=%u b7=%u b8+=%u; "
                "%u call(s) ended with a non-exhausted decrementer (%u charged -1 block); "
                "%u same-chunk tail call(s) charged -1 block (AP-CP); "
-               "%u same-chunk RETURN piece(s), charged 0 like every piece row (AP-DE)\n",
+               "%u same-chunk RETURN piece(s), charged 0 like every piece row (AP-DE); "
+               "%u loop yield(s), charged 0 (AP-DI)\n",
                (long long)s_native_charge_total, s_native_charge_calls,
                s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
                s_native_charge_hist[0], s_native_charge_hist[1], s_native_charge_hist[2],
                s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
                s_native_charge_hist[6], s_native_charge_hist[7],
                g_native_charged_chained_calls, s_native_charge_credit, s_native_tail_credit,
-               s_native_ret_credit);
+               s_native_ret_credit, s_native_yield_calls);
         fflush(stdout);
     }
     tls_native_ledger_summary();
