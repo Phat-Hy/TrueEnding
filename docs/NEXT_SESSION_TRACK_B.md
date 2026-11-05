@@ -80,20 +80,22 @@ batch that suddenly gets *faster* is a batch whose loops stopped running.
 
 ## Next work, in order
 
-**1. THE HELD ROW `0x802371BC` — one regime, one 59-cycle block, and a testable hypothesis (cheap, static).** The row
-made **24 441 calls and 24 440 are exact to the cycle** (`pc_end` = the oracle sentinel, `dcyc` = 1000 exactly,
-drain matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`,
-ending at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
+**1. THE HELD ROW `0x802371BC` — one regime, one 59-cycle block, four suspects already ruled out.** The row made
+**24 441 calls and 24 440 are exact to the cycle** (`pc_end` = the oracle sentinel, `dcyc` = 1000 exactly, drain
+matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`, ending
+at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
 `DC 80237350` = 59** — case 3's PAIR loop head. `pc_end`, `lr`, `r3` and all 972 M compared bytes agree, and the
-gate passes with or without the row, so it is held on the drain alone. The one body-side mechanism that is not a
-literal mirror of the chunk is the **recursive in-block call at `0x802374D8`** (payments of 207 and 102 cycles over
-the run; the anomalous run makes none). The next hypothesis is static, not a chase: in the fresh regime the walk
-loop processes SEVERAL table entries in one dispatch and the buffer is rewritten **in place**, so a later iteration
-reads what an earlier one wrote, and case 3 selects its pair loop from `r29 = lha r29, 2(r28)` through
-`rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Compare the body's read-after-write order against the chunk's for
-`0x80237338..0x8023743C` (`python build/region_dump.py` has the shape; `python build/diff_render.py <pc> <mnems>`
-prints the chunk's C beside the body's line by line). **Tracing moves the anomaly** (frame 1688 → 1388 between runs)
-because the trace's I/O changes the pacing, so do not chase the frame number.
+gate passes with or without the row, so it is held on the drain alone. **Ruled out, each with the tool that does
+it:** the rendering (each family compared against the chunk's C by hand — `build/diff_render.py` — including the `rlwinm.` CR0 that selects case 3's pair loop), the
+duplicate emission (`python tools/port_chunk_audit.py --region 0x802371BC` — 134 duplicated addresses, no
+disagreement; and globally the 425 cost-only duplicates are the counted-loop pattern the first-emission rule
+documents), the store-count asymmetry (`sthbrx`/`stwbrx` are rendered as byte stores, so 2-4× the journal entries
+for the same bytes), and the pc/lr/bytes. **What is LEFT** is the one regime the row only enters with a fresh
+decrementer: the walk loop processes SEVERAL table entries in one dispatch and the buffer is rewritten **in
+place**, so a later iteration reads what an earlier one wrote, and case 3 selects its pair loop from
+`r29 = lha r29, 2(r28)` through `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Read that region's data flow next.
+**Tracing moves the anomaly** (frame 1688 → 1388 between runs) because the trace's I/O changes the pacing, so do
+not chase the frame number.
 
 **2. THE 63 `blocked` FUNCTIONS — the next wall, and the loop form was its last prerequisite but one.** An
 in-chunk callee that LEAVES the chunk needs call/return nesting: the inlined callee's own cross-chunk call is

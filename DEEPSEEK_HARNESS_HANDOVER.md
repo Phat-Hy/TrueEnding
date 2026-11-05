@@ -19045,14 +19045,36 @@ plus the in-block cycle line this session added to `tls_native_guest_call_impl`)
 * the one body-side mechanism that is not a literal mirror of the chunk's text is the **recursive in-block call at
   `0x802374D8`** (its payments over the run are 207 and 102 cycles), and the anomalous run is the one that made **no
   in-block call** (it ended at a yield first);
-* the NEXT hypothesis is specific and testable: in the fresh regime the walk loop processes SEVERAL table entries in
-  one dispatch and the buffer is rewritten **in place**, so a later iteration reads what an earlier one wrote — and
-  case 3 picks its pair loop from `r29 = lha r29, 2(r28)` via `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Any
-  difference in read-after-write ordering between the body and the original shows up as exactly one extra pair-loop
-  entrance and NOTHING else, which is what is measured.
-* METHOD NOTE, measured: tracing MOVES the anomaly (frame 1688 in one run, 1388 in the next) because the trace's I/O
-  changes the frame pacing and therefore the guest's timeline — the anomaly is a per-DISPATCH state, not a fixed
-  call. Chasing it wants the 59 to be explained statically (an emitter/mirror question), not the frame number.
+* **RULED OUT this session, each by its own instrument** — which is the state to inherit, because it is what makes
+  the chase cheap next time:
+  1. **the rendering, as far as a hand check goes.** Each family in this region was compared against the chunk's own
+     C line by line (`build/diff_render.py <pc> <mnems>` prints the chunk's C beside the body's): the `rlwimi` /
+     `rlwinm` masks (the complement is spelled explicitly in the body and as `~mask` in the chunk — equal),
+     `cmpwi`/`cmpw`/`cmplw` CR0 with SO, `bc 12/4/16/18`, `sthbrx`/`stwbrx`, `lmw`, `lha`, `stw`, `lwzu`. No
+     semantic difference was found, and the first suspect — a wrong CR0 from `rlwinm. r0, r29, 31, 1, 31`, which
+     selects case 3's pair loop — is **specifically excluded**. A COMPLETE per-instruction differ is still worth
+     writing (a first attempt is at `build/diff_all.py`; it needs to compare the chunk's label block against the
+     body's in a way that does not trip on where the decrementer line sits — the body emits it after the label it
+     belongs to, the chunk before the instruction);
+  2. **the duplicate emission.** The planner keeps the FIRST emission of an address, so a copy that disagrees would
+     silently mis-model it. The new `tools/port_chunk_audit.py` compares every copy of every duplicated address in
+     every chunk: globally **425 addresses are emitted twice with DIFFERENT costs** — all of them the counted-loop
+     pattern (the helper's copy carries no per-instruction decrement, the function's copy carries the block
+     leader's), i.e. exactly what the first-emission rule documents — and **inside this row's region (134
+     duplicated addresses) there is no disagreement at all**, in text or in cost;
+  3. **the store-count asymmetry** (`oracle 119, native 378`). It is `sthbrx`/`stwbrx`: the table renders a
+     byte-reverse store as TWO or FOUR `mem_write8` calls where the chunk journals one `mem_write16/32`, so the
+     native side simply has 2-4× the journal ENTRIES for the same bytes. Benign — and the reason a raw `stores
+     o=/n=` reading is only evidence next to the byte count;
+  4. **the pc, the lr, `r3` and every compared byte** — 972 M bytes, zero differing.
+* what is LEFT is the one regime the row only enters with a fresh decrementer: **the walk loop processes SEVERAL
+  table entries inside one dispatch and the buffer is rewritten IN PLACE**, so a later iteration reads what an
+  earlier one wrote, and case 3 selects its pair loop from `r29 = lha r29, 2(r28)`. A read-after-write ordering
+  difference is the only remaining way to enter `0x80237350` once more than the original while storing the same
+  bytes — so read that region's DATA FLOW next, not a frame number.
+* METHOD NOTE, measured: tracing MOVES the anomaly (frame 1688 in one run, 1388 in the next) because the trace's
+  I/O changes the frame pacing and therefore the guest's timeline — the anomaly is a per-DISPATCH state, not a
+  fixed call.
 
 **6. The check got 2.3× more expensive and that is the feature working.** The 3 520-frame armed check went from
 **132 s to 303 s**, and the journal from 103 M to **421 M** stores: the bodies now RUN their loops instead of
