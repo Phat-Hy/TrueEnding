@@ -19419,3 +19419,29 @@ keyed at the continuation, which is item (a)'s machinery.
 **6. One row held on a drain, with the measurement.** `0x800BF100` (fn_800BF0EC piece 1, 275-instruction region, the batch's only TWO inlined calls to the SAME callee plus one in-block `_yield` call and 12 loop heads): exit pc, stores, registers and charge all agree, but the decrementer is **9 cycles short on the one path that ends at 0x80695EF4 — 600 of 1 910 calls, `delta=-9` every time**. Per-label costs agree with the chunk (`diff_block.py` over 275 instructions: no differing decrement) and no single block costs 9, so a path paid two blocks (4+5, e.g. the inlined entry and a continuation) the oracle did not. The row is commented out with this text in the manifest and its body stays in `build/apdm_held/`.
 
 **7. State.** Manifest **1 250 rows** (the AP-DL set), `--check-rows` 0, `port_reconcile_rows` clean, binary **`23E1022F…`** (`logs_ap/exe_batch26b.sha256`) and re-gated: **PASS** on `logs_ap/gate_apdm_restore.log` **attempt 2** at the unchanged references (attempt 1 read popup `D31FF3EE` luma 89.83 — one flaky frame on a host that had just run ~15 gates; attempt 2 reproduced `A81F3E35` / `54CB46BD` exactly). The batch's 38 bodies are in **`build/apdm_held/`** (moved out of `port/native/` so the accepted binary is minimal — 700 objects). **Order for the next session:** (a) finish the 3-row picture divergence — the only remaining question, and the register instrument is the tool (start with `ps1`, GQR and MSR, then ask whether the row changes a *time-base* read); (b) re-run the 578-row batch and gate it; (c) land the `addic` CA fix with its own gate; (d) triage the accepted state's 290 270 register disagreements, which is where several latent table bugs like `addic` are hiding.
+
+**8. THE ps1 THREAD, AND A MEASUREMENT THIS SESSION CANNOT TRUST.** Arming the register comparison
+(`TLS_NATIVE_REGS=1`) on the three held rows found the ONLY difference: **`ps1[11]`** — oracle constant
+`3FEC3C3C40000000`, body `0` or per-call garbage, on 65 460 calls of `0x8009D5A8` (pc/lr/stores/GPRs/CR/XER/
+CTR/FPSCR/fpr all agreed). The mechanism candidate was the table's `lfs`: the CHUNK emits
+`f64 value = dolrecomp_f32_from_bits(mem_read32(...)); ctx->fpr[d] = value; ctx->ps1[d] = value;` and the
+emitter wrote only `fpr[d]`. The fix was written and tried (`cpu->ps1[d] = cpu->fpr[d];` after every `lfs`
+and `lfsx`).
+
+**Then the host went loaded and every subsequent gate was worthless.** The tree was restored to the accepted
+1 250 rows, rebuilt, and **the SAME accepted state that read handover 1 680 / luma 38.20 an hour earlier read
+handover 720 / 780 / 660 with luma 194.89 (a white frame) on all three attempts** (`logs_ap/gate_apdm_final.log`)
+— while **`fifa15` was running** (2 840 CPU-seconds, 1.7 GB) alongside opera and audiodg. That is AP-DH §6's
+trap, measured again on this exact state. So the `lfs`→ps1 experiment's verdict (handover 1 080/780, luma
+195.83) is **NOT evidence — neither for nor against the fix** — and the ps1 hypothesis is OPEN.
+
+**9. What the next session should do first, in order.** (a) Wait for an idle host and re-take the control run
+(`cadence_run.ps1 -Tag base_next19 -Frames 900`: CPU low teens, Gfx high teens — **Gfx ~50 ms or handover 720
+means stop**). (b) Re-apply `build/apdm_regs_instrument.patch` (the per-pc `regbad` column + the trace-pc
+filter for the register report) and re-run the three-row set with the `lfs`→ps1 fix to see whether the ps1[11]
+difference and the picture both go away — on a quiet host this is one 900-frame check plus one gate. (c) If
+the fix holds, re-emit the whole batch (it changes every body with an `lfs`) and gate it; if it does not, the
+`lfs`/ps1 semantics need reading in `cpu.c`'s `ppc_ps_*` model before anything else is tried. **The accepted
+state as it stands: manifest 1 250 rows, `--check-rows` 0, binary `23E1022F…` built from `HEAD`, gate PASS on
+record `logs_ap/gate_apdm_restore.log` attempt 2 — and a re-gate is OWED because this session ended on a host
+that cannot gate.** Batch bodies: `build/apdm_held/` (39 files). Batch spec: `build/fns_apdm.txt`.

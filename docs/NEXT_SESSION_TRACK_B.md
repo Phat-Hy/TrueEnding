@@ -77,9 +77,16 @@ ld returned 1`) and steals the frame pacing. Frame 300 CPU must be in the **low 
 **high teens**; Gfx ~50 ms means the host is loaded and the gate is not an instrument. A 900-frame run reports
 `mode=STALL` spuriously — expected.
 
+
+> **THE HOST WENT LOADED AT THE END OF THIS SESSION, AND IT MATTERS FOR WHAT YOU TRUST.** `fifa15` ran
+> (2 840 CPU-s, 1.7 GB) beside opera and audiodg, and the **accepted 1 250-row state that read handover
+> 1 680 / luma 38.20 an hour earlier then read handover 720 / 780 / 660 with a WHITE frame (luma 194.89) on
+> all three attempts** (`logs_ap/gate_apdm_final.log`). Every gate taken in that window is void. **Take the
+> control run first and believe it.**
 ## Next work, in order
 
-**1. FINISH THE AP-DM BATCH — ONE QUESTION: which unmodelled observable does a `pc` row still change?**
+**1. FINISH THE AP-DM BATCH — HALF-ANSWERED: `ps1[11]` disagrees on the held rows, and the `lfs`→ps1 fix is
+UNTESTED because its gate fell in the loaded-host window.**
 The mechanism is built (`never_returns()` in `port_split_bl.py`: a same-chunk `bl` whose callee can never
 RETURN inside the chunk is an EDGE, not a call, so the region follows it and the body ends where the
 original's dispatch ended; `port_emit_pieces.py` renders the third `bl` shape). 37 of the 63 `blocked`
@@ -96,7 +103,7 @@ The hold is **three rows**: `atn_Model_drawMeshNode`'s `0x8009D5A8`, `0x8009D62C
 (`TLS_NATIVE_CHECK=`) it still fails, so the BODY is what the guest sees. What is left to check, in order:
 `ps1[]` (paired singles — arm `TLS_NATIVE_REGS=1`, which compares fpr AND ps1 and reports per row), then
 `gqr[]`, `MSR`, the time base (`mftb`) and the reserve/`lwarx` state — one of those is the observable.
-Then re-run the batch and gate it.
+The candidate fix was the table's `lfs`: the chunk writes BOTH `ctx->fpr[d]` and `ctx->ps1[d]` and the emitter wrote only the fpr, so every `lfs` left `ps1` stale. The fix (`cpu->ps1[d] = cpu->fpr[d];` after `lfs`/`lfsx`) was written and tried, and its gate read handover 1 080/780 with luma 195.83 — **in the loaded-host window, so that verdict is void**. Re-apply `build/apdm_regs_instrument.patch` (per-pc `regbad` + the trace-pc filter), re-test the three rows with the fix on a quiet host, then re-emit the whole batch (the fix touches every body with an `lfs`) and gate it.
 
 **2. LAND THE `addic` CA FIX** (`tools/port_emit_pieces.py`, in tree but not in the accepted binary): the table
 rendered `addic`/`addic.` as a plain add and dropped CA, which the new register check caught on
