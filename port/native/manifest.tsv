@@ -1916,7 +1916,7 @@
 0x804962B0	tls_native_fn_804962B0	pc	none	yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 0 (returns cpu->lr)
 0x804962EC	tls_native_fn_804962EC	pc	none	ret:36,yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
 # ---- fn_802371BC (0x802371BC, game_res_msg.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
-# 5c.46 AP-DI: HELD BACK this batch - the row's body pays one extra loop-head decrement (0x80237350, 59 cycles) on 1 call in 24 441, a path divergence that changes no store and no pc (MISMATCH-DC delta=-59). Its function returns to the queue with the measurement attached; see the AP-DI handover.
+# 5c.46 AP-DI: HELD BACK (measured, AP-DI section 5c). Its body pays ONE extra 59-cycle block (DC 80237350, case 3's pair loop) on the one dispatch in ~24 400 that reaches the walk loop with a FRESH decrementer (dce = 417 > -256); every other call returns through the sentinel with dcyc = 1000 and the drain matching to the cycle. pc_end, lr and 972 M compared bytes all agree, and the gate passes with or without it - so it is held on the DRAIN alone. Body at build/fn_802371BC.c.held.
 #0x802371BC	tls_native_fn_802371BC	pc	none	yield:0x802371EC,yield:0x8023723C,yield:0x802372B0,yield:0x802372DC,yield:0x80237320,yield:0x80237350,yield:0x80237448,yield:0x802374D0
 # ---- fn_801055A8 (0x801055A8, game_collision_query.c): 13 of its pieces, EMITTED from the plan (0 refused), 13 new row(s).
 0x801055A8	tls_native_fn_801055A8	pc	none	yield:0x801055E4,yield:0x80105888	# piece 0 (returns cpu->lr)

@@ -8,7 +8,7 @@
 > (`yield:<head>,…` + `ret:<off>`). **The charge is ZERO and that is the measured law**, not an assumption:
 > 38 670 597 loop yields in a 3 520-frame run, **every one charged 0**, because the suspension a row reproduces
 > is a dispatch the original also spent. Manifest **1 248 rows, all accepted**, gate **PASS attempt 1 twice**
-> (`gate_apdi2.log` after the prune, `gate_apdi1.log` at 1 270 rows before it) at the unchanged references. The
+> (`gate_apdi3.log` is the accepted one, `gate_apdi2.log` the same row set one instrument earlier, `gate_apdi1.log` the same batch at 1 270 rows before the prune) at the unchanged references. The
 > form found **three more defects**: the region body must **enter at its own pc** (it ran loops from their head —
 > 2 948 414 wrong pcs in 20 s); **`stwux` updated rB instead of rA** (a silent register corruption inside a copy
 > loop, named only by the store comparison); and one row (`0x802371BC`) still pays **59 cycles too many once in
@@ -41,9 +41,9 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources; **1 248 manifest rows**, `--check-rows` clean at **1 248/1 248**, `port_reconcile_rows.py` clean; binary sha256 `CAEB72F2…` (`logs_ap/exe_batch24.sha256`) |
+| runner | built from the committed sources; **1 248 manifest rows**, `--check-rows` clean at **1 248/1 248**, `port_reconcile_rows.py` clean; binary sha256 `141583AE…` (`logs_ap/exe_batch24.sha256`) |
 | instrument (NEW, verified) | **`MISMATCH-DC`** — the body's `ctx->downcount` against what the ORIGINAL's block left (`dc_entry − dcyc`), reported for every row whose body pays its own cycle costs (`[NativePiece] … 0 wrong decrementer drain`). Plus `TLS_NATIVE_TRACE_PC=<hex>` (trace ONE row of a 14-million-call run) and the `MISMATCH-MEM` **shape** line (both runs' store counts, `pc_end`, `guard`, `dcyc`, the row's own decrementer). The AP-DH `MISMATCH-LR-ORACLE` is skipped at a loop head, because a back edge never writes lr |
-| gate | the **accepted** state is `logs_ap/gate_apdi2.log` (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeMem] 972 715 642 / 0 differing / 0 non-RAM`, `[NativePiece] 54 055 500 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeCharge] 43 726 532` = `[NativeLedger]`, `[NativeSelftest] PASS`). `gate_apdi1.log` is the same PASS at 1 270 rows |
+| gate | the **accepted** state is `logs_ap/gate_apdi3.log` (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeMem] 972 715 642 / 0 differing / 0 non-RAM`, `[NativePiece] 54 055 500 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeCharge] 43 726 532` = `[NativeLedger]`, `[NativeSelftest] PASS`). `gate_apdi1.log`/`gate_apdi2.log` are the same PASS at 1 270 rows and one instrument earlier |
 | control band | session start **CPU 12.32 / Gfx 20.25 ms** at frame 300 (`logs_ap/perf/base_next16.log`), against `base_next15`'s 13.15 / 18.84 on the last quiet day — i.e. quiet. **Take a control run before believing any gate**: the same accepted state has read handover 720 on a loaded host (AP-DH §6) |
 | the batch | reproducible in three commands: `python build/batch_list.py > build/fns.txt` then `python tools/port_emit_batch.py --write --fns (Get-Content build/fns.txt)` — then `--check-rows`, build, `native_check.ps1 -Frames 3520`, gate, `port_prune_rows.py`, `port_reconcile_rows.py`, re-gate. This session's batch: **21 functions / 67 rows emitted**, 22 pruned (never dispatched), **44 accepted** |
 | charge | **43 726 532** = AP-DH's 43 326 668 **+ 399 864**, over **+2 537 777** calls. **None of the movers is a loop row.** The movers, all measured: **a row with an in-block callee charges the callee's yields**; **a clean PIECE row charges nothing** (returning, chunk-exit, region **and yield** rows — 38 670 597 yields, every one 0); **a whole-function row charges its loop's yields**; **a same-chunk TAIL is credited one block**; **a same-chunk RETURN piece is NOT**; and **a yield row is credited NOTHING** (a tail was a `goto` in the original; a yield head is a dispatch the original really spent) |
@@ -80,14 +80,20 @@ batch that suddenly gets *faster* is a batch whose loops stopped running.
 
 ## Next work, in order
 
-**1. THE HELD ROW `0x802371BC` — a named loop head, and the only row this form could not defend (cheap).** 24 441
-row calls, 119 in-block self-recursions, and **once** the body pays **59 cycles more** than the original. 59 is
-exactly `DC 80237350 59` — the cost of entering the search loop at `0x80237350`, which the body enters and the
-original does not; the stores and the pc agree, so only `MISMATCH-DC` can see it. Every reachable-in-a-fresh-
-regime path needs a FRESH decrementer (the other 6 135 calls hand the head over first), so it is reachable by
-luck in a short run — use `TLS_NATIVE_TRACE_PC=802371BC` with a full-length check, and start from the branch at
-`0x80237338`/`0x80237344` (`cmpwi r29,0` / `rlwinm. r0,r29,31,1,31` / `andi. r29,r29,0x0001`) that decides
-whether the loop is entered at all. It is the same class as the `stwux` defect: a condition, not a charge.
+**1. THE HELD ROW `0x802371BC` — one regime, one 59-cycle block, and a testable hypothesis (cheap, static).** The row
+made **24 441 calls and 24 440 are exact to the cycle** (`pc_end` = the oracle sentinel, `dcyc` = 1000 exactly,
+drain matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`,
+ending at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
+`DC 80237350` = 59** — case 3's PAIR loop head. `pc_end`, `lr`, `r3` and all 972 M compared bytes agree, and the
+gate passes with or without the row, so it is held on the drain alone. The one body-side mechanism that is not a
+literal mirror of the chunk is the **recursive in-block call at `0x802374D8`** (payments of 207 and 102 cycles over
+the run; the anomalous run makes none). The next hypothesis is static, not a chase: in the fresh regime the walk
+loop processes SEVERAL table entries in one dispatch and the buffer is rewritten **in place**, so a later iteration
+reads what an earlier one wrote, and case 3 selects its pair loop from `r29 = lha r29, 2(r28)` through
+`rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Compare the body's read-after-write order against the chunk's for
+`0x80237338..0x8023743C` (`python build/region_dump.py` has the shape; `python build/diff_render.py <pc> <mnems>`
+prints the chunk's C beside the body's line by line). **Tracing moves the anomaly** (frame 1688 → 1388 between runs)
+because the trace's I/O changes the pacing, so do not chase the frame number.
 
 **2. THE 63 `blocked` FUNCTIONS — the next wall, and the loop form was its last prerequisite but one.** An
 in-chunk callee that LEAVES the chunk needs call/return nesting: the inlined callee's own cross-chunk call is

@@ -18937,8 +18937,9 @@ is a pc inside another function; a callee with a returning path needs a `tls_nat
 
 **1. What landed.** Manifest **1 248 rows** (1 204 + 67 emitted − 1 held − 22 pruned), gate **PASS attempt 1** at
 the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save
-**1 348 992 / 29 344 B**), binary `sha256 CAEB72F2…` (`logs_ap/exe_batch24.sha256`, `logs_ap/gate_apdi2.log`;
-the same PASS was recorded one prune earlier at 1 270 rows, `gate_apdi1.log`):
+**1 348 992 / 29 344 B**), binary `sha256 141583AE…` (`logs_ap/exe_batch24.sha256`, `logs_ap/gate_apdi3.log` —
+the same row set and the same numbers were gated twice more while the instruments landed: `gate_apdi2.log`, and
+`gate_apdi1.log` at 1 270 rows before the prune):
 
 ```
 [NativeCheck] 0 line(s) - clean                                  <- every kind, including the new MISMATCH-DC
@@ -18955,7 +18956,7 @@ the same PASS was recorded one prune earlier at 1 270 rows, `gate_apdi1.log`):
 The row arithmetic: **44 of the 1 248 rows carry `yield:` atoms** — the batch emitted 67 rows across 21
 functions, one was held back on §5(c)'s measurement and 22 never dispatched (every pruned row was a NEW one, so
 the inherited 1 204 dispatch exactly as before — which is why the `[NativeCharge]` total is identical either side
-of the prune). **Every yield row ran**: `tools/port_row_evidence.py logs_ap/gate_apdi2.log.a1` says *rows with NO
+of the prune). **Every yield row ran**: `tools/port_row_evidence.py logs_ap/gate_apdi3.log.a1` says *rows with NO
 dispatch in this run: none*, minimum 5 calls (`0x800815C0`), maximum 779 820 (`atn_Curve_evaluate`
 `0x8047202C`). **The yield rows charge nothing**: 38 670 597 loop yields in the run, every one charged **0**. The
 block total still MOVED (+399 864) — that is `blocked`-class rows' in-block calls, whose `guard` is not zero when
@@ -19030,11 +19031,28 @@ and handed the head over before the loop ran. The chunk's own text (`ctx->gpr[3]
 is not the only observable of a yielding row: two paths that hand over at the SAME head, store the same bytes and
 drain a different number of cycles are otherwise invisible. The check compares `ctx->downcount` after the body
 against what the ORIGINAL's block left (`dc_entry − dcyc`). It fired exactly once in 54 M checked rows — row
-`0x802371BC`, delta **−59**, which is EXACTLY the decrement at that row's loop head `0x80237350`: the body entered
-a search loop the original did not, on 1 call in 24 441, storing nothing and agreeing on the pc. **That row is
-HELD BACK** (commented out in the manifest with the measurement attached, body at `build/fn_802371BC.c.held`) and
-its function returns to the queue: it is a branch-condition divergence of the same class as (b), and the next
-session gets a named loop head instead of a mystery.
+`0x802371BC`, delta **−59** — and the row is **HELD BACK** (commented out in the manifest with the measurement
+attached, body at `build/fn_802371BC.c.held`), so its function returns to the queue. **The trace narrowed it to one
+regime**, and that is the state the next session inherits (`TLS_NATIVE_TRACE=200000;TLS_NATIVE_TRACE_PC=802371BC`
+plus the in-block cycle line this session added to `tls_native_guest_call_impl`):
+
+* the row made **24 441** calls and **24 440 of them are exact to the cycle**: `pc_end` is the ORACLE SENTINEL (the
+  function RETURNED), `dcyc` is **1000** exactly, and `ctx->downcount = dc_entry − 1000` every time;
+* the anomalous call is the one that ran with a **FRESH decrementer** (`dc_entry = 417`, i.e. well above the −256
+  suspension threshold, where it ends at the yield head `0x802371EC` with `dcyc = 685` instead of returning);
+* the delta is **exactly one `DC 80237350` 59** — case 3's PAIR loop head — with `pc_end`, `lr`, `r3` and every
+  compared byte agreeing;
+* the one body-side mechanism that is not a literal mirror of the chunk's text is the **recursive in-block call at
+  `0x802374D8`** (its payments over the run are 207 and 102 cycles), and the anomalous run is the one that made **no
+  in-block call** (it ended at a yield first);
+* the NEXT hypothesis is specific and testable: in the fresh regime the walk loop processes SEVERAL table entries in
+  one dispatch and the buffer is rewritten **in place**, so a later iteration reads what an earlier one wrote — and
+  case 3 picks its pair loop from `r29 = lha r29, 2(r28)` via `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Any
+  difference in read-after-write ordering between the body and the original shows up as exactly one extra pair-loop
+  entrance and NOTHING else, which is what is measured.
+* METHOD NOTE, measured: tracing MOVES the anomaly (frame 1688 in one run, 1388 in the next) because the trace's I/O
+  changes the frame pacing and therefore the guest's timeline — the anomaly is a per-DISPATCH state, not a fixed
+  call. Chasing it wants the 59 to be explained statically (an emitter/mirror question), not the frame number.
 
 **6. The check got 2.3× more expensive and that is the feature working.** The 3 520-frame armed check went from
 **132 s to 303 s**, and the journal from 103 M to **421 M** stores: the bodies now RUN their loops instead of

@@ -880,11 +880,12 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
     if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == pc)) {
         s_native_trace_left--;
         printf("[NativeTrace] %08X frame=%d lr=%08X g3=%08X g4=%08X g5=%08X g6=%08X blocks=%u "
-               "dcyc=%lld oracle_r3=%08X native_r3=%08X stores o=%u n=%u pc_end=%08X dc=%lld\n",
+               "dcyc=%lld oracle_r3=%08X native_r3=%08X stores o=%u n=%u pc_end=%08X dc=%lld "
+               "dce=%lld\n",
                pc, g_runner_current_frame, ctx->lr, s_probe.g3, s_probe.g4, s_probe.g5,
                s_probe.g6, 1u + s_probe.blocks, (long long)s_probe.dcyc, s_probe.oracle_r3,
                value, s_j_orig_n, s_j_native_n, s_probe.pc_end,
-               (long long)ctx->downcount);
+               (long long)ctx->downcount, (long long)s_probe.dc_entry);
         fflush(stdout);
     }
 }
@@ -976,9 +977,11 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                 if (s_native_reports < 8) {
                     s_native_reports++;
                     printf("[NativeCheck] %08X MISMATCH-DC native=%lld oracle=%lld delta=%lld "
-                           "(pc_end=%08X guard=%u: the row pays the chunk's own decrementer costs)\n",
+                           "(pc_end=%08X guard=%u frame=%d: the row pays the chunk's own decrementer "
+                           "costs)\n",
                            pc, (long long)ctx->downcount, (long long)want,
-                           (long long)(ctx->downcount - want), s_probe.pc_end, s_probe.blocks);
+                           (long long)(ctx->downcount - want), s_probe.pc_end, s_probe.blocks,
+                           g_runner_current_frame);
                     fflush(stdout);
                 }
             }
@@ -1263,6 +1266,15 @@ static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc) {
     const s64 cycles = saved_dc - ctx->downcount;    /* what the callee's own chunks burned */
     ctx->lr = saved_lr;
     ctx->downcount = saved_dc;
+
+    /* 5c.46 AP-DI: the ONE accounting in a yielding body that is not a mirror of the chunk's own text is
+     * this payment, so it gets its own line when a row is being traced. `s_probe.pc` is the ROW the body
+     * is running for; `entry_pc` is the callee. */
+    if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == s_probe.pc)) {
+        printf("[NativeTrace] %08X in-block call 0x%08X: %u dispatch(es), %lld cycle(s) paid\n",
+               s_probe.pc, entry_pc, disp, (long long)cycles);
+        fflush(stdout);
+    }
 
     s_inline_calls++;
     s_inline_dispatches += disp;
