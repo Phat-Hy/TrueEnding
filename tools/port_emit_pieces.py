@@ -483,7 +483,22 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
     elif kind == 'rlwinm' or kind == 'rlwinm.':
         m = re.match(r'r(\d+), r(\d+), (\d+), (\d+), (\d+)$', ops)
         d, s, sh, mb, me = (int(x) for x in m.groups())
-        mask = ((0xFFFFFFFF >> mb) & (0xFFFFFFFF << (31 - me))) & 0xFFFFFFFF
+        # 5c.46 AP-DN: THE MASK WRAPS WHEN MB > ME, AND THE OLD FORMULA RENDERED IT AS EMPTY.
+        #
+        # `rlwinm rA,rS,SH,MB,ME` masks the field from MB through ME **wrapping through bit 31**,
+        # so MB=31,ME=29 keeps every bit except 30. The old expression
+        # ((0xFFFFFFFF >> mb) & (0xFFFFFFFF << (31 - me))) describes only the NON-wrapping case and
+        # returns ZERO for MB=31,ME=29 - measured on the AP-DM batch's fn_8009D58C.c, whose body
+        # rendered `rlwinm r26,r26,0,31,29` (the chunk: `& 0xFFFFFFFD`) as `& 0x00000000` at two
+        # sites (0x8009D740, 0x8009D884). That zeroes the mesh-node FLAGS word (r26) in
+        # atn_Model_drawMeshNode, which is why the three held rows moved frame 2 022: the command
+        # struct's flags word was 0x00 instead of 0x10 and gx_beginQuadBatch took the other branch.
+        # No accepted body contains an empty mask (checked: 0 of 1 250), so this cannot change the
+        # accepted binary; the held batch must be RE-EMITTED with this fix and re-gated.
+        if mb <= me:
+            mask = (((1 << (me - mb + 1)) - 1) << (31 - me)) & 0xFFFFFFFF
+        else:
+            mask = (((1 << (32 - mb)) - 1) | (((1 << (me + 1)) - 1) << (31 - me))) & 0xFFFFFFFF
         if sh == 0:
             body.append('    cpu->gpr[%d] = cpu->gpr[%d] & 0x%08Xu;   /* %s r%d,r%d,0,%d,%d */'
                         % (d, s, mask, kind, d, s, mb, me))

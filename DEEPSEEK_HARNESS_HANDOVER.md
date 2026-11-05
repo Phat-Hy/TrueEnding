@@ -19540,3 +19540,62 @@ Logged: `logs_ap/fifoA1500.log`, `fifoB1500.log`, `fifoA1680.log`, `fifoB1680.lo
 **That is the whole remaining question in one frame.** Next session, in this order: (a) narrow the window to 2 018..2 025 and dump both FIFO streams there — `TLS_GX_CAPTURE` with `TLS_GX_CAPTURE_FROM=2022 TLS_GX_CAPTURE_TO=2022` was empty for the 2 400..2 900 range because the recorder only hooks `feed_byte`, so the dump must be added to `gx_pipeline_feed_bytes` alongside the hash; (b) decode the first command present in A's frame 2 022 and absent in B's and read the guest pc that emitted it (the pipeline's `gx_pipeline_set_debug_pc` hook already records `cpu->pc`/`cpu->lr` per batch); (c) decide whether the row skips a draw (a guest-visible consequence my per-call comparison misses) or whether the guest's display-list SIZE argument came from state the row reproduced but the pipeline interpreted differently.
 
 Logged: `logs_ap/wideA.log`, `logs_ap/wideB.log`, `logs_ap/perf/wideA.txt`, `logs_ap/perf/wideB.txt`.
+
+#### 5c.46 AP-DN — **THE FRAME-2 022 DIVERGENCE IS ONE REGISTER AND ONE EMITTER BUG: a WRAPPING `rlwinm` mask rendered as ZERO zeroes `atn_Model_drawMeshNode`'s node-flags word, the draw command's flag word is 0x10 in the accepted state and 0x00 with the three rows, and `gx_beginQuadBatch`'s first test at 0x8007557C takes the other branch. The emitter fix is LANDED and proven; the batch is still NOT certified — it must be re-emitted with this fix and re-gated.**
+
+**1. Control run first, and it was quiet.** `cadence_run.ps1 -Tag base_next20 -Frames 900` (`logs_ap/perf/base_next20.log`): frame 300 **CPU 11.92 / Gfx 18.83 ms**, frame 180 21.05 / 0.82, 233 draws per 500 presents, 0 failures, `[AuroraDirty] shadow: 0 page(s) differ -> clean`. So the gate would have been an instrument this session, and no measurement below is a host artefact.
+
+**2. FIVE INSTRUMENTS, all inert when unarmed, saved as `docs/apdm_tools/apdm_frame2022_instruments.patch` (25 951 B) plus three diff tools in the same directory.** The hash from AP-DM says *which* frame diverges; none of these existed to say *what* diverges in it:
+
+* `TLS_FIFO_DUMP=<frame>,<path>` (`recomp/gx_pipeline.c`, beside the hash): `<path>` gets **every FIFO byte the pipeline CONSUMES** in that frame, in consumption order, and `<path>.draws` gets one line per primitive — frame offset, primitive, vertex count, the guest `pc`/`lr` in force, PN matrix, first transformed vertex. It had to be added at every *consumption* point of `gx_pipeline_feed_bytes` (NOP runs, primitives, BP/CP/XF loads, the 9-byte display-list header, indexed loads) and in `gx_pipeline_feed_byte` — the AP-BI lesson: a tap that misses one consumption point feeds a fraction of the stream.
+* `TLS_FIFO_WR=<frame>,<path>` (`recomp/replacements.c`, the WGPIPE branch of `mmio_external_write`): one line per guest store to the FIFO, **`pc lr size value`** — the instruction that produced each byte, which `s_debug_pc` cannot give (it is overwritten by the next byte of the same command).
+* `TLS_BLOCK_TRACE=<frame>,<path>` (`recomp/host_runner.c`, `tls_run_blocks`): one `pc lr` line per **dispatch**. Two states differ at the first line whose guest took a different branch.
+* `TLS_STATE_AT=<frame>,<pc1|pc2|...>,<path>`: the whole register file (r0 **included**), cr/xer/ctr/fpscr/fpr/ps1, the decrementer, the time base, and the 8 words at `r3` — dumped the first 8 times each pc is dispatched.
+* `TLS_MEM_HASH` / `TLS_REG_HASH = <from>,<to>`: a per-frame FNV over MEM1 (64 MiB) and over the register file, at the frame boundary. The complement of the journal, which only compares the bytes a native row wrote.
+
+**3. The divergence reproduces to the byte, twice each way.** Frame 2 022: accepted **1 759 250 B `fnv=AC30F11694E7A11D`**, three-row state **1 754 818 B `fnv=EF0BB7FDFFCD2B11`** — AP-DM §16's two numbers exactly (`logs_ap/fifoAdump.log`, `fifoBdump.log`). Frames 2 018 and 2 021 identical in both. The dumps are 1 378 790 and 1 376 398 consumed bytes (Δ 2 392, not 4 432): the *hash* notes a whole `feed_bytes` buffer at entry, so a nested display list is counted twice, while the dump counts each consumed byte once. Both currencies are deterministic, so A/B comparison is exact in either.
+
+**4. The first differing DRAW is not a missing draw — it is a missing STATE BLOCK.** Both frames draw **21 446** primitives. The first differing draw-trace line is index **4095**, the *same geometry* at a different offset (A `off=235093`, B `off=234766`); the only difference is that A emitted **327 more bytes of GX state** between draws 4094 and 4095 — six BP writes `0x82/0x86/0x8A/0x8E/0x92/0x96` (texture setup spanning three texmaps) that B never wrote. So the held rows are not losing geometry; they are losing a state block, and the "4 432 fewer bytes = one model not drawn" reading of AP-DM §16 is WRONG.
+
+**5. The write trace names the two instructions where the streams part.** First differing write: index **18 408** of 133 658 (A) / 132 796 (B). A writes it from `pc=806164B4 lr=806165EC` — inside the GX library, one GX function calling another (`fn_80616440+0x74` from `fn_806165B0+0x3C`); B writes from `pc=80617498 lr=8009E00C` — **`GXSetTevIndirect+0x38`, called by `atn_Reticle_updateDraw+0x1AC`**, then `GXSetArray` (`lr=8009E030`). The 18 407 writes before it are byte-identical.
+
+**6. The dispatch trace names the branch, 49 004 dispatches in.** 318 390 dispatches (A) / 318 397 (B); first differing line **49 004**: A `0x800742C8 lr=0x80075A74` (`gx_beginQuadBatch+0xBAC`), B `0x80613BB0 GXClearVtxDesc lr=0x80075DCC` (`gx_beginQuadBatch+0xF04`). Both states dispatched the **same block** on the line before it: **0x8007557C** (`gx_beginQuadBatch+0x6B4`), whose first two instructions are
+
+```
+8007557C: rlwinm. r0, r26, 0, 0, 30      ; CR0 from r26 & ~1
+80075580: bc      12, 2, 0x80075D74      ; branch if EQ
+```
+
+**7. The state at that block differs in exactly one register: `r26`.** `TLS_STATE_AT=2022,8007557C` on both states (`logs_ap/stateA_2022.txt`, `stateB_2022.txt`): on the block's 7th dispatch of the frame — the one the traces say is the fork — **every GPR except r26, cr, xer, ctr, fpscr, all 32 fpr and the decrementer (‑712 833 in both) are identical; `r26 = 0x00000010` (A) against `0x00000000` (B)**. r26 is `gx_beginQuadBatch`'s fifth argument: `or r26,r5,r5` at 0x80074EE0.
+
+**8. The chain from that argument back to the guest command is four instructions long, and it is all measured.** `or r5,r30,r30` at **0x8009DFCC** in `atn_Reticle_updateDraw` (which `atn_Model_updateAnimation+0xD34` calls with the draw command) → `r30 = *(r3+4)` loaded at **0x8009DE84** → the command struct's `+4` word is the **node flags**. `TLS_STATE_AT` at the reticle's entry on the frame's **123rd** draw (of 590) shows `r3 = 0x80D2D904` **identical in both states** while its contents are not: A `[00]=02F81890 [04]=00000010`, B `[00]=02F81880 [04]=00000000`; draws 1..122 agree. The writer is chunk code in *both* states — `stw r0,0(r4)` at **0x8009DB00** and `stw r0,4(r4)` at **0x8009DB08** in `atn_Model_drawMeshNode` — copying the stack slots `72(r1)`/`76(r1)`, and `76(r1)` is written by **0x8009D968 `stw r26,76(r1)`**. The flags word is `r26` in `atn_Model_drawMeshNode`, accumulated at **0x8009D694..0x8009D89C** (`ori r26,r26,0x0010` at 0x8009D700 and 0x8009D728).
+
+**9. Both frame-boundary hashes say the divergence is created INSIDE frame 2 022, not accumulated.** `TLS_MEM_HASH=0,2022`: **2 023 MEM1 samples (64 MiB each), 0 differing frames** (`logs_ap/memA.log`, `memB.log`). `TLS_REG_HASH=0,2022`: **2 023 register-file samples, 0 differing frames** (`regA.log`, `regB.log`). So the two states enter and leave every frame through 2 022 in a bit-identical state, memory *and* CPU, and differ only in a value produced and consumed within that frame — which no journal can see, because the stores that carry it are made by *chunk* code after the row hands over.
+
+**10. The register check names both the row and the register — and it is the only instrument that can.** `TLS_NATIVE_REGS=1` over 2 075 frames with `TLS_NATIVE_TRACE_PC=8009D5A8` (`logs_ap/regTraceB.log`):
+
+```
+[NativeCheck] 8009D5A8 MISMATCH-REG gpr native=00000000 oracle=00000010 (pc_end=80476170 lr=8009D930 pc_ok=1)
+[NativeCheck] 8009D5A8   r26 native=00000000 oracle=00000010
+[NativePiece]   0x8009D5A8  167433 call(s)  ** register file disagreed on some calls **
+```
+
+pc, lr, stores and drain all agree (`0 wrong pc, 0 wrong lr, 0 wrong decrementer drain`, `0 differing byte(s)`); only r26 differs. **This is the hole AP-DM §4 opened the register check for, and AP-DM's register run was 900 frames long — it never reached a frame where the wrong path is taken.** The batch is held for a *register* defect, not a pc/store/drain defect.
+
+**11. THE DEFECT ITSELF, found by reading the row body at that pc: the emitter renders a WRAPPING `rlwinm` mask as ZERO.** `tools/port_emit_pieces.py` computed `((0xFFFFFFFF >> mb) & (0xFFFFFFFF << (31 - me)))`, which is only the non-wrapping case. In the batch's `fn_8009D58C.c`:
+
+```
+0x8009D740: rlwinm r26,r26,0,31,29   chunk: & 0xFFFFFFFD    body: & 0x00000000
+0x8009D884: rlwinm r26,r26,0,30,28   chunk: & 0xFFFFFFFB    body: & 0x00000000
+```
+
+MB=31,ME=29 keeps every bit except 30 (the field wraps through bit 31); the body cleared *everything*, i.e. the flags word, at 0x8009D740 — losing the 0x10 that 0x8009D700 had just set. **The fix is landed**: the mask now wraps (`mb > me` → `[mb..31] | [0..me]`). It was verified exhaustively against a bit-by-bit reference over all **1 024** `(MB,ME)` pairs: the new formula matches **all 1 024**; the old one was wrong on **496**, every one of them a wrapping pair, and returned 0 for each. **No accepted body contains an empty mask** (`& 0x00000000u` appears 0 times in the 1 250 row bodies; 4 times in the held `fn_8009D58C.c`), so the fix **cannot** move the accepted binary — and the rebuild proves it: `tls_runner.exe` is **`2E6F9AE6…`**, byte-identical to `logs_ap/exe_batch26c.sha256` (700 objects, 135.20 MB).
+
+**12. What this means for the AP-DM batch, stated plainly.** The three rows were never wrong about pc, lr, stores, drain or charge. Their *body* was wrong about one register, because the table it was emitted from could not express a wrapping mask — and the vehicle's default check has no register column, so nothing the gate runs by default could see it. The batch is **withdrawn as it stands**; the next session's order is:
+
+(a) **re-emit the 578-row batch with the fixed emitter** (`reset_batch_rows.py` first — a re-emit does not rewrite a row the manifest already has), then the three-row check again, then `native_check -Frames 2075 -ExtraEnv "TLS_NATIVE_REGS=1;TLS_NATIVE_TRACE_PC=8009D5A8"` — **the empty-mask signature (`& 0x00000000u`) must be 0 across every emitted body**, and r26 must agree;
+(b) if it agrees, re-run the whole 578-row batch and gate it; frame 2 022's two hashes are the acceptance datum, not the reference frames alone;
+(c) the other table fixes (`addic` CA, `lfs`→`ps1`) each want their own hash, and the `addic` one is still unlanded;
+(d) the 165 accepted rows the register check already flags are the same class of defect and are the real remaining queue for AP-DM.
+
+**13. State.** Manifest **1 250 rows** (the AP-DL/AP-DM set), the three held rows **not** installed, `port/native/` back to its committed bodies, `recomp/` reverted to `HEAD` (the instruments live only in `docs/apdm_tools/apdm_frame2022_instruments.patch`), binary **`2E6F9AE6…`** = the gated bytes. Only two files in the tree differ from `HEAD`: `tools/port_emit_pieces.py` (the mask fix) and the new `docs/apdm_tools/` files. Logs: `fifoAdump/Bdump`, `fifoAwr/Bwr`, `fifoAbt/Bbt`, `stateA/B_2022.txt`, `ret2A/B_2022.txt`, `ret3A/B_2022.txt`, `memA/B.log`, `regA/B.log`, `swA/B.log`, `st2A/B_2022.txt`, `regTraceB.log`.
