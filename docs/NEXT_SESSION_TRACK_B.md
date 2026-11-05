@@ -49,7 +49,7 @@ The runner is the vehicle; every migrated function is verified by the gate.
 | charge | **43 726 532** = AP-DH's 43 326 668 **+ 399 864**, over **+2 537 777** calls. **None of the movers is a loop row.** The movers, all measured: **a row with an in-block callee charges the callee's yields**; **a clean PIECE row charges nothing** (returning, chunk-exit, region **and yield** rows — 38 670 597 yields, every one 0); **a whole-function row charges its loop's yields**; **a same-chunk TAIL is credited one block**; **a same-chunk RETURN piece is NOT**; and **a yield row is credited NOTHING** (a tail was a `goto` in the original; a yield head is a dispatch the original really spent) |
 | natives | **1 248 rows, all accepted** — 1 204 inherited + **44 yield rows** (every one dispatched: minimum 5 calls, `0x800815C0`) |
 | held back | `port/decompiled/HOLD.txt` — 4 pcs (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`). **Plus one NEW, measured hold**: `0x802371BC` is commented out of the manifest with its reason inline (body at `build/fn_802371BC.c.held`) — see Next work item 1 |
-| tooling | **`tools/port_split_bl.py`** — `Chunks.downcounts(base)` (the chunk's own per-label cycle cost), `region_of()` → `(members, exits, calls, yields, bad)`, `parse_stop()`, and `--plan --asm` prints `YIELD <site> <mnem> -> <head> cond\|always` + `DC <addr> <n>`. **`tools/port_emit_pieces.py`** — renders both hand-over shapes, the `DC` lines only for a yielding region, `tls_native_guest_call_cycles` (an in-block call whose callee's cycles are paid) inside one, `goto label_<pc>` as every region's entry, the `yield:` atoms, and the `stwux` fix. **`recomp/host_runner.c`** — the probe takes a stop SET + `tail_credit`/`self_dc`; `tls_native_probe_loops`; `MISMATCH-DC`; `TLS_NATIVE_TRACE_PC`. **`tools/port_row_evidence.py <gate log>`** — the definition of done's "every new row dispatched" in one command (never-dispatched rows, the yield rows' call range, the run's loop-yield charge) |
+| tooling | **`tools/port_split_bl.py`** — `Chunks.downcounts(base)` (the chunk's own per-label cycle cost), `region_of()` → `(members, exits, calls, yields, bad)`, `parse_stop()`, and `--plan --asm` prints `YIELD <site> <mnem> -> <head> cond\|always` + `DC <addr> <n>`. **`tools/port_emit_pieces.py`** — renders both hand-over shapes, the `DC` lines only for a yielding region, `tls_native_guest_call_cycles` (an in-block call whose callee's cycles are paid) inside one, `goto label_<pc>` as every region's entry, the `yield:` atoms, and the `stwux` fix. **`recomp/host_runner.c`** — the probe takes a stop SET + `tail_credit`/`self_dc`; `tls_native_probe_loops`; `MISMATCH-DC`; `TLS_NATIVE_TRACE_PC`. **`tools/port_row_evidence.py <gate log>`** — the definition of done's "every new row dispatched" in one command (never-dispatched rows, the yield rows' call range, the run's loop-yield charge). **`tools/port_progress.py [--coverage]`** — progress in the plan's units (functions/bytes, and the dispatch-weighted view from `coverage.tsv`). **`tools/port_chunk_audit.py`** — every address the chunk emits more than once, and whether the copies agree (the planner keeps the first). **`tools/port_region_dump.py <pc> [lo] [hi]`** — a region's instructions with the chunk's decrements, transfer kinds and `[HEAD]` marks |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DI did not touch it** |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | call wall | 400 game functions in the 99 % slice: **71 leaf / 166 split / 8 inline / 13 mixed / 63 blocked / 79 indirect**. The loop form retired the whole `region: contains a LOOP` refusal class, so `port_survey_queue.py` now reports **0 refusals by `region:`** and the next wall is the 63 `blocked` functions |
@@ -78,22 +78,40 @@ is not an instrument** (AP-DH §6 measured the same accepted state at handover 1
 Consequences: a `[NativeMem]` line from a 300-frame run is **not** comparable with one from this band; and a
 batch that suddenly gets *faster* is a batch whose loops stopped running.
 
+## Where the port stands (measured, `python tools/port_progress.py --coverage`)
+
+| axis | value |
+|---|---|
+| **dispatch share** of functions with EVERY piece native | **6.2 %** of all dispatches, **12.1 %** without the OS idle spin (`SelectThread` is 49.1 % of dispatches and needs no migration) |
+| **block work** served natively | 67.06 M native dispatches + 43.73 M absorbed blocks of ~1 130 M = **~9.8 %** |
+| functions **fully** migrated | **87** = 19.4 % of the 449-function first playable slice, 2.9 % of the 3 024-function measured path |
+| bytes **fully** migrated | **16 232 B** = 3.6 % of the slice's 449 776 B, 0.8 % of the path's 1 921 252 B |
+| functions touched (some piece native) | 222 (87 complete + **135 partial**; `gx_drawScreenQuad` is 96/119, `fn_8022DD1C` is 13/82) |
+| **expressible** by the tools today | **187 of the 400** functions in the 99 % slice = 46.8 % — the walls left are **63 `blocked`** (15.8 %) and **79 indirect** (19.8 %) |
+| Phase 1's link target (the native binary itself) | **0 %** — no `main`, no SDK shims, none of the 990 units linked; 288 of 990 still pun guest memory 996 times (the endian retrofit) |
+
+Read this as: the *vehicle* is about a tenth of the work and about half of the mechanism; the *destination* has not
+started. The plan's own arithmetic for the first playable slice is 450–1 350 agent-hours (3–5 months continuous), so
+the sessions so far are a few percent of the effort — but each one has retired a whole refusal class, which is why
+44 rows cost one gate this time.
+
 ## Next work, in order
 
 **1. THE HELD ROW `0x802371BC` — one regime, one 59-cycle block, four suspects already ruled out.** The row made
 **24 441 calls and 24 440 are exact to the cycle** (`pc_end` = the oracle sentinel, `dcyc` = 1000 exactly, drain
-matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`, ending
-at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
+matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`,
+ending at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
 `DC 80237350` = 59** — case 3's PAIR loop head. `pc_end`, `lr`, `r3` and all 972 M compared bytes agree, and the
 gate passes with or without the row, so it is held on the drain alone. **Ruled out, each with the tool that does
-it:** the rendering (each family compared against the chunk's C by hand — `build/diff_render.py` — including the `rlwinm.` CR0 that selects case 3's pair loop), the
-duplicate emission (`python tools/port_chunk_audit.py --region 0x802371BC` — 134 duplicated addresses, no
-disagreement; and globally the 425 cost-only duplicates are the counted-loop pattern the first-emission rule
-documents), the store-count asymmetry (`sthbrx`/`stwbrx` are rendered as byte stores, so 2-4× the journal entries
-for the same bytes), and the pc/lr/bytes. **What is LEFT** is the one regime the row only enters with a fresh
-decrementer: the walk loop processes SEVERAL table entries in one dispatch and the buffer is rewritten **in
-place**, so a later iteration reads what an earlier one wrote, and case 3 selects its pair loop from
-`r29 = lha r29, 2(r28)` through `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Read that region's data flow next.
+it:** the rendering (each family compared against the chunk's C by hand — `build/diff_render.py` — including the
+`rlwinm.` CR0 that selects case 3's pair loop), the duplicate emission (`python tools/port_chunk_audit.py
+--region 0x802371BC` — 134 duplicated addresses, no disagreement; and globally the 425 cost-only duplicates are
+the counted-loop pattern the first-emission rule documents), the store-count asymmetry (`sthbrx`/`stwbrx` are
+rendered as byte stores, so 2-4× the journal entries for the same bytes), and the pc/lr/bytes. **What is LEFT** is
+the one regime the row only enters with a fresh decrementer: the walk loop processes SEVERAL table entries in one
+dispatch and the buffer is rewritten **in place**, so a later iteration reads what an earlier one wrote, and case 3
+selects its pair loop from `r29 = lha r29, 2(r28)` through `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Read
+that region's data flow next (`python tools/port_region_dump.py 0x802371BC 0x80237338 0x8023743C` is the window).
 **Tracing moves the anomaly** (frame 1688 → 1388 between runs) because the trace's I/O changes the pacing, so do
 not chase the frame number.
 
