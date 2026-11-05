@@ -18795,19 +18795,34 @@ That is the **multi-exit manifest form** (the emitter's branch-chain pieces, the
 
 **10. Control band.** The session's control run (`logs_ap/perf/base_next12.log`, 900 frames): **frame 300 CPU 13.88 ms / Gfx 19.10 ms**, against the previous session's `base_next11` **12.57 / 19.27** — the pair is quoted, not a threshold — and the accepted gate run's own `[AuroraPublish]` mean over 3 093 publishes is **dirty 0.68 / feed 2.70 / readback 5.36 ms**, the same picture as AP-DF's 0.77 / 3.08 / 4.72.
 
-#### 5c.46 AP-DH — **THE MULTI-EXIT MANIFEST FORM IS BUILT: a piece that contains a branch is a REGION, and ONE row covers every exit it can take — 129 rows priced (16 before), the four defects the form found in the existing table, the loop law it measured, and the host contention that made the gate stop being an instrument.**
+#### 5c.46 AP-DH — **THE MULTI-EXIT MANIFEST FORM LANDS: a piece that contains a branch is a REGION, and ONE row covers every exit it can take — 57 rows accepted on the untouched queue (129 priced, 16 before the form), the four defects the form found in the existing table, the loop law it measured and refused, and the host contention that made the gate stop being an instrument for two hours.**
 
-**1. What landed, and what did not.** The form, the emitter, the probe rule, the plan format and the audit
-all landed and are exercised by 113 region pieces on the untouched queue. **No batch is accepted this session,
-and the reason is the HOST, not the code** (§6): the loop-free sub-batch (57 rows) is **check-clean** —
-`[NativeCheck] 0`, `[NativePiece] … 0 wrong pc, 0 wrong lr`, `[NativeMem] … 0 differing byte(s)` over 300
-frames — and its **gate status is UNKNOWN**, because the gate stopped being reproducible on this host: the
-SAME accepted binary and manifest (1 179 rows, unchanged) reported `Game` at frame **1 680** in the morning and
-at **720** later, while a control run moved from CPU 10.39 / Gfx **14.57 ms** to 18.96 / **51.58 ms** and its
-unchained handover from *not reached by 900 frames* to **780**. So `port/native/manifest.tsv` is back at its
-accepted **1 179 rows** (every tool improvement kept), the region batch is reproducible in one command
-(`python build/batch_list.py` then `port_emit_batch.py --write --fns …`), and it needs a quiet host and one
-gate. This section records what was measured, because the numbers are the deliverable and the batch is not.
+**1. What landed.** **1 204 manifest rows, all accepted**, gate **PASS attempt 1** at the unchanged references
+(handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**),
+**zero `[NativeCheck]`**, `--check-rows` clean at **1 204/1 204**, `port_reconcile_rows.py` clean, binary
+`sha256 2374E931…` (`logs_ap/exe_batch23.sha256`, `logs_ap/gate_apdh7.log`):
+
+```
+[NativeCharge] 43326668 block(s) over 64519517 native call(s) (0.672 blocks/call)   <- AP-DG's 43 326 727 - 59
+[NativeMem]    25959031 call(s) stored, 411754507 store(s) journaled, 963987108 byte(s) compared,
+               0 differing byte(s), 762753728 in the callee's own stack frame, 0 non-RAM memory
+[NativePiece]  51517728 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr
+[NativeLedger] 1204 pc(s) probed, 64519517 probe(s), 43326668 block(s) in the ledger   <- equal to [NativeCharge]
+[NativeCharge] ... 2800175 same-chunk RETURN piece(s), charged 0; 0 same-chunk tail(s) charged -1;
+                   1833820 call(s) non-exhausted (0 charged)
+[NativeInline] 295056 in-block guest call(s), 4634493 chunk dispatch(es) absorbed   (unchanged)
+```
+
+The row arithmetic: **1 179 (AP-DG) + 57 emitted region rows − 32 pruned = 1 204**, and **the region rows
+charge NOTHING**: the block total moved by **−59** over **+3 229 477** more native calls — the piece
+protocol's zero, measured at 57 more rows, of which **25 dispatched** (3 229 477 calls, **every one
+`blocks = 0`**: `0x8009DDB4` / `0x8009DDC4` 569 216 each, `0x8009C79C` / `0x8009C7AC` 332 821, `0x800C0900`
+287 879, `0x8009F694` / `0x8009F6E4` 227 253, …). The −59 is AP-DF's tail: the handful of calls whose oracle's
+stop did not fire and a block was genuinely charged. **The earlier refusals were the HOST, not the rows**: with
+`fifa15` running, the same *untouched* accepted state read handover **720** (`gate_apdh4.log`); on a quiet host
+the control run returned to CPU **13.15** / Gfx **18.84 ms** and the batch PASSed attempt 1 **twice** (1 236
+rows, `gate_apdh6.log`; 1 204 after the prune, `gate_apdh7.log`). §6 keeps that story because it is the
+session's second finding.
 
 **2. THE FORM: A PIECE THAT CONTAINS A BRANCH IS A REGION, NOT A RANGE.** The recompiled chunk does not end
 a block at a conditional branch — it `goto label_<target>`s inside the same C call — so the code a row must
@@ -18873,24 +18888,21 @@ is named: a **hand-over at the back edge** (`return <loop head>` behind the orig
 `downcount <= -BUDGET` test), which is exactly the "same-chunk branch exit" whose charge law the brief asked
 to measure. **That law is still unmeasured**, and it is now the only thing between the form and 73 pieces.
 
-**6. THE 57 LOOP-FREE ROWS: CHECK-CLEAN, GATE-UNKNOWN — AND THE GATE ITSELF STOPPED BEING REPRODUCIBLE.**
-Every row is charge-neutral (`blocks = 0` for all 25 that dispatched, 4.1 M calls), every pc and lr matched over
-59 M piece checks, every stored byte matched, and the 300-frame check is `[NativeCheck] 0` in 13.2 s. The gate
-attempts then read `Game` at **1 380** and **720** (content `3DF2DBD5…`, luma 194.89, save correct), i.e. a
-moved timeline — **but so did the reverted, untouched 1 179-row state** (`gate_apdh4.log`: `Game` at **720**,
-content `5431120A…`), and the control band names the cause: `fifa15` was running on the host with ~12 900 s of
-CPU, the control run's Gfx time went **14.57 → 51.58 ms**, and the same run's handover went from *not reached
-by frame 900* to **780**. **So no gate number taken after ~02:30 is evidence about a row set.** The signature
-that does not depend on the host is the ledger diff between the two gate runs (`gate_apdg5.log` vs
-`gate_apdh2.log`): only 27 rows' block totals changed and the largest is the pre-existing whole-function row
-**0x80083614** (60 % of the whole charge) falling from **203 to 185 blocks/call** — its loop's iteration count
-follows the guest's own state, so that is a consequence of the shift, not its cause, and the total charge
-(**40 828 151 vs 43 326 727**) is LOWER with more rows for the same reason. **Two instrument lessons, both
-cheap:** (i) the frame-1020 vtx count is NOT a fingerprint of the row set — the same accepted state reads
+**6. THE TWO-HOUR DETOUR: THE GATE STOPPED BEING AN INSTRUMENT, AND THAT IS A MEASURED TRAP NOW.** The 57 rows
+were check-clean from the start (`[NativeCheck] 0`, 0 wrong pc/lr, 0 differing bytes) and their first gate
+attempts read `Game` at **1 380** and **720** (content `3DF2DBD5…`, luma 194.89, save correct) — a moved
+timeline. But so did the **reverted, untouched 1 179-row state** (`gate_apdh4.log`: `Game` at **720**, content
+`5431120A…`), and the control band named the cause: **`fifa15` was running on the host** with ~12 900 s of CPU,
+the control run's Gfx time went **14.57 → 51.58 ms**, and the same run's handover went from *not reached by
+frame 900* to **780**. With the host quiet again the control run returned to CPU **13.15** / Gfx **18.84 ms**
+and **the same batch PASSed attempt 1 twice**. So: **no gate number taken on a loaded host is evidence about a
+row set**, and a failed gate must be preceded by a control run before it is believed. Two instrument lessons,
+both cheap: (i) the frame-1020 vtx count is NOT a fingerprint of the row set — the same accepted state reads
 **50 013** under the gate's own arguments, **672** with `--novsync --fps 60`, **40 110** with a stale save on
-disk and **216** with the check armed, so a picture bisect must be a gate run; (ii) **a gate reference is only
-a reference on an idle host** — the handover frame moved 960 frames under load, so a failed gate must be
-preceded by a control run before it is believed.
+disk and **216** with the check armed, so a picture bisect must be a gate run; (ii) the load signature is
+visible in the ledger too — the pre-existing whole-function row **0x80083614** (60 % of the whole charge) fell
+from **203 to 185 blocks/call** and the total charge from 43.3 M to **40.8 M** with MORE rows, because its
+loop's iteration count follows the guest's shifted state.
 
 **7. Tooling, and one more instrument fix.** `tools/native_check.ps1` now **arms `TLS_NATIVE_CHARGE=1` as well
 as the check**, because the gate does and because without it the check measures a different guest: a region
@@ -18902,20 +18914,21 @@ re-emit used to leave a second copy of the batch block under the first). `port_s
 audits a region row against the region's own in-block call set, and `--plan` prints the region and its exits
 (`EXIT <addr> call|tail|boundary|return …`), so the emitter never re-types a target.
 
-**8. State and what is left.** Manifest **1 179 rows**, all accepted; the instrument change is the one thing
-verified end to end on them this session (`logs_ap/b23_chk3520b.log`, 3 520 frames, `[NativePiece] 50 027 038`
-/ 0 wrong pc / 0 wrong lr). The region form is priced and reproducible: **113 region pieces, 129 rows** on the
-untouched queue (16 before the form), 40 of them loop-free. Order for the next session:
-(a) **RE-RUN THE GATE ON A QUIET HOST FIRST** — a control run (`logs_ap/perf/cadence_run.ps1`) must be back
-in the 10-14 ms / 14-19 ms band before any gate number means anything; if it is not, the session's design work
-stands and the gate does not;
-(b) **the loop hand-over + its charge law** — one row, one gate: 73 pieces, and the measurement is now
-sharp (a `bc` back edge that SAME-CHUNK-hands-over the loop head; credit one block exactly when the oracle's
-back edge did NOT suspend, which `s_probe.chained` already computes);
-(c) **the 57-row loop-free batch** — one command to regenerate, then gate it; if the picture moves on a quiet
-host, bisect by function (21 functions, ~5 gate runs, hottest first: `reticle_updateTargetNodes` 787 k + 787 k
-calls, `fn_8009C688` 441 k ×2, `fn_800C0900` 388 k);
-(c2) the **63 `blocked` functions** — the region form is their prerequisite and now exists, but a callee that
-LEAVES the chunk needs the call/return nesting described in §5's note (the inlined callee must hand over at
-ITS exit, and its continuation is a pc inside another function);
-(d) the **582 one-target indirect sites**, unchanged.
+**8. State and what is left.** Manifest **1 204 rows**, all accepted (§1), and **every one dispatched** in the
+accepted run (`[NativeLedger] 1204 pc(s) probed`). The region form is priced and reproducible: **113 region
+pieces, 129 rows** on the untouched queue (16 before the form), of which **57 were emitted, 32 pruned and 25
+dispatched**. Order for the next session:
+(a) **THE LOOP HAND-OVER AND ITS CHARGE LAW — now the biggest single unlock left (73 of 113 region pieces, and
+the only region class still refused).** The body must hand the **loop head** over (`return <head>`, exactly like
+a chunk exit) behind the original's own `downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET` test, and the row
+names that head; the probe needs `stop_pc = head` for that exit (measured: without it the oracle chains through
+the loop in-chunk and `guard` reaches 1057 for one call). **The charge is the unmeasured datum**: a same-chunk
+`b` tail is credited one block (AP-CP), a returning piece is not (AP-DF), and this is a `bc` back edge —
+measure it with ONE row and ONE gate; `s_probe.chained` (`s.downcount > tls_oracle_chain_threshold()`) already
+tells you whether the original's block COULD have continued, which is the quantity the credit should depend on;
+(b) **the 63 `blocked` functions** — the region form is their prerequisite and now exists, but a callee that
+LEAVES the chunk needs call/return nesting (the inlined callee must hand over at ITS exit, and its continuation
+is a pc inside another function; a callee with a returning path needs a `tls_native_guest_call`-style sub-call).
+`0x800A05FC` (held) is the test case;
+(c) the **582 one-target indirect sites** (AP-DB §6), unchanged;
+(d) and whenever a gate result matters: **a control run first** — §6 is that measurement.

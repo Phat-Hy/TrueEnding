@@ -14,8 +14,9 @@
 > `ctx->downcount`; row `0x800C0AF0`: `guard = 1057`/call over 1.08 M calls = **1.1 G blocks**, the whole
 > run's budget). And it found that **the gate stopped being an instrument on this host** — a running game
 > moved the control band's Gfx time **14.57 → 51.58 ms** and the SAME accepted state's handover **1 680 →
-> 720**. **No batch was accepted; the manifest is at 1 179 rows; the 57 loop-free region rows are
-> check-clean and gate-unmeasured.**
+> 720**. **The 57 loop-free region rows are ACCEPTED**: manifest **1 204 rows**, gate PASS attempt 1 at the
+> unchanged references, every region row charged **0** (`-59` blocks for +3 229 477 calls). The 73
+> loop-containing pieces are the next job.
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. Track A (decompilation) reports from a
@@ -42,13 +43,13 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources; **1 179 manifest rows**, `--check-rows` clean at **1 179/1 179**, `port_reconcile_rows.py` clean; binary sha256 of the reverted state `C41ED38A…` (rebuild and re-hash — the exact value is not the point, the row set is) |
+| runner | built from the committed sources; **1 204 manifest rows**, `--check-rows` clean at **1 204/1 204**, `port_reconcile_rows.py` clean; binary sha256 `2374E931…` (`logs_ap/exe_batch23.sha256`) |
 | instrument (NEW, verified) | `pc_end = (lr_slot >= 0 && s.pc == TLS_ORACLE_LR) ? returning_lr : s.pc`, plus **`MISMATCH-LR-ORACLE`** comparing `ctx->lr` against the lr the ORIGINAL's block left (`s_probe.stop_lr`) — the only check that works for a row with several call exits. **Verified on the 1 179 rows at the full 3 520 frames** (`logs_ap/b23_chk3520b.log`): `[NativeCheck] 0`, `[NativePiece] 50 027 038 / 0 wrong pc / 0 wrong lr`, `[NativeMem] 971 267 588 / 0 differing` |
-| gate | the last **accepted** state is `logs_ap/gate_apdg5.log` (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeCharge] 43 326 727` = `[NativeLedger]`, `[NativePiece] 48 288 251`, `[NativeMem] 934 217 604 / 0 differing / 0 non-RAM`). **This session's gates are NOT evidence**: `gate_apdh1..5` all ran with a game on the host, and `gate_apdh4` failed at handover **720** on the *unchanged accepted state* |
+| gate | the **accepted** state is `logs_ap/gate_apdh7.log` (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeCharge] 43 326 727` = `[NativeLedger]`, `[NativePiece] 48 288 251`, `[NativeMem] 963 987 108 / 0 differing / 0 non-RAM`, `[NativePiece] 51 517 728 / 0 wrong pc / 0 wrong lr`, `[NativeCharge] 43 326 668` = `[NativeLedger]`). **`gate_apdh1..5` are NOT evidence**: they ran with a game on the host and even the untouched state failed at handover 720; with the host quiet the batch passed attempt 1 twice (`gate_apdh6.log` 1 236 rows, `gate_apdh7.log` 1 204) |
 | control band | session start **CPU 10.39 / Gfx 14.57 ms** at frame 300 (`logs_ap/perf/base_next13.log`, 900 frames); later the same script gave **18.96 / 51.58 ms** and handover **780** (`base_next14.log`) with `fifa15` running. **Take a control run before believing any gate** |
 | the batch | reproducible in two commands: `python build/batch_list.py > build/fns.txt` (36 functions / 130 rows; loop-free subset 21 / 57) then `python tools/port_emit_batch.py --write --fns (Get-Content build/fns.txt)`. The manifest was reverted to `build/mh_1179.tsv` to keep the accepted state; the emitted bodies were removed |
-| charge | **43 326 727** = AP-DF's 43 303 344 + 23 383. Rules, measured five ways: **a row with an in-block callee charges the callee's yields; a clean PIECE row charges nothing (including returning, chunk-exit and REGION rows — all 57 region rows charged `blocks = 0` over 4.1 M calls); a whole-function row charges its loop's yields; a same-chunk TAIL is credited one block; a same-chunk RETURN piece is NOT** |
-| natives | 1 179 rows, all accepted — 904 inherited, +3 `fn_8071C420`, +289 untouched-queue, +240 partials, −2 refused, −255 pruned (the region batch is **not** in the manifest) |
+| charge | **43 326 668** = AP-DG's 43 326 727 − 59 over +3 229 477 calls (the region rows charge nothing). Before that: **43 326 727** = AP-DF's 43 303 344 + 23 383. Rules, measured five ways: **a row with an in-block callee charges the callee's yields; a clean PIECE row charges nothing (including returning, chunk-exit and REGION rows — all 57 region rows charged `blocks = 0` over 4.1 M calls); a whole-function row charges its loop's yields; a same-chunk TAIL is credited one block; a same-chunk RETURN piece is NOT** |
+| natives | **1 204 rows, all accepted** — 1 179 inherited + **57 REGION rows** (25 dispatched, 32 pruned) |
 | tooling | **`tools/port_emit_pieces.py`** — renders from `--plan --asm`; now renders a **REGION** (labels + gotos + per-exit hand-overs), the **branch family** (`bc` BO=12/4/16, `b`, `bclr`), the **compare family** (`cmpwi/cmpw/cmplw/cmplwi`, optional `crN`, CRn mask/shift as the chunk writes it), `cror/crxor`, `mtctr`, `mfgqr`/`mtgqr`, `subfic/subfc/subfe`, `addze`, `rlwimi`, `lwzu`, `sthbrx/stwbrx`, and the record forms **with CR0** (`rlwinm.`, `andi.`, `andis.`, `addic.`, `and./or./nor./xor.`, `srawi./sraw.`, `neg./extsb./extsh.`). **`port_split_bl.py`** — `region_of()`, `--plan` prints the region and its `EXIT` lines, `--check-rows` audits a region row against the region's own in-block calls. **`tools/native_check.ps1`** — arms `TLS_NATIVE_CHECK=1` **and now `TLS_NATIVE_CHARGE=1`** (the gate does; without it a region row's inlined loop never suspends and the journal explodes 13.7 M vs 424 k entries) |
 | held back | `port/decompiled/HOLD.txt` — 4 pcs (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`). **`0x800A05FC` is now expressible on paper** (its tail target leaves the chunk mid-callee → the region form hands over there), but it needs the call/return nesting of item 3 |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DH did not touch it** |
@@ -76,36 +77,27 @@ GPU-heavy work, or gate later — do not diagnose a row set against a loaded hos
 
 ## Next work, in order
 
-**1. THE 57 LOOP-FREE REGION ROWS ARE TWO COMMANDS FROM A GATE.** `python build/batch_list.py > build/fns.txt`
-then `port_emit_batch.py --write --fns …` → `--check-rows` → build → `native_check.ps1 -Frames 3520` → gate →
-`port_prune_rows.py` → `port_reconcile_rows.py` → re-gate. They are check-clean (300 frames, `[NativeCheck]
-0`, 0 wrong pc/lr, 0 differing bytes) and every row charges `blocks = 0`. If the gate passes, that is the
-session's win and the form is proven. If it moves the picture **on a quiet host**, bisect by function (21
-functions, ~5 gate runs, hottest first: `reticle_updateTargetNodes` 787 k + 787 k calls, `fn_8009C688` 441 k
-×2, `fn_800C0900` 388 k). **Do not bisect with a vtx fingerprint** — measured, the same accepted state reads
-50 013 / 672 / 40 110 / 216 under four different harness conditions.
-
-**2. THE LOOP HAND-OVER AND ITS CHARGE LAW — the biggest single unlock left (73 of 113 region pieces).**
+**1. THE LOOP HAND-OVER AND ITS CHARGE LAW — the biggest single unlock left (73 of 113 region pieces).**
 A region that contains a **back edge** must not run the loop inline: the original suspends at the back edge
 whenever its decrementer is exhausted (`ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET`) and the
 chassis re-dispatches the loop head. So the body must **hand the loop head over** (`return <head>`, exactly
 like a chunk exit) behind the same test, and the row names that head. The probe needs `stop_pc = head` for
-that exit (the oracle would otherwise chain through the loop in-chunk — measured: `guard = 1057` for one
-call). **The charge is the unmeasured datum**: a same-chunk `b` tail is credited one block (AP-CP), a
-returning piece is not (AP-DF), and this is a `bc` back edge — **measure it with one row and one gate**;
-`s_probe.chained` (`s.downcount > tls_oracle_chain_threshold()`) already tells you whether the original's
-block COULD have continued, which is the quantity the credit should depend on.
+that exit (measured: without it the oracle chains through the loop in-chunk and `guard` reaches **1057** for
+one call — 1.1 G blocks over the run). **The charge is the unmeasured datum**: a same-chunk `b` tail is
+credited one block (AP-CP), a returning piece is not (AP-DF), and this is a `bc` back edge — **measure it with
+one row and one gate**; `s_probe.chained` (`s.downcount > tls_oracle_chain_threshold()`) already tells you
+whether the original's block COULD have continued, which is the quantity the credit should depend on.
 
-**3. THE 63 `blocked` FUNCTIONS** — an in-chunk callee that LEAVES the chunk. The region form is the
+**2. THE 63 `blocked` FUNCTIONS** — an in-chunk callee that LEAVES the chunk. The region form is the
 prerequisite and now exists, but it needs call/return nesting: the inlined callee's own cross-chunk call is
 the exit, its continuation is a pc INSIDE it (so that pc wants its own row), and a callee that also has a
 returning path needs a `tls_native_guest_call`-style sub-call (a static helper returning the pc it stopped
 at, `cont` for the return path). `0x800A05FC` (held) is the test case.
 
-**4. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
+**3. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
 observed target, checked against the oracle's `pc_end`. Skip `atn_Task_executeChildren`'s 70-target site.
 
-**5. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
+**4. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
 native boot frame. `python tools/port_build.py --endian-scan`: 288 of 990 units pun guest memory 996 times —
 that is the retrofit list.
 
@@ -163,15 +155,13 @@ that is the retrofit list.
 
 ## Definition of done for the session
 
-One of: **the multi-exit manifest form ACCEPTED** (the 57 loop-free rows gated, references unchanged), the
-**loop hand-over with its measured charge law** (73 pieces), the one-target indirect sites migrated, or
-another new instruction/exit family carried end to end — plus, for any batch: gate-accepted with
+**The region rows are DONE** (2026-11-05, AP-DH: 1 204 rows, gate PASS attempt 1). One of: **the loop
+hand-over with its measured charge law** (73 pieces), the 63 `blocked` functions, the one-target indirect
+sites, or another new instruction/exit family carried end to end — plus, for any batch: gate-accepted with
 `--check-rows` clean, one gate PASS under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1`, zero `[NativeCheck]` of
 every kind, `[NativeMem] … 0 differing byte(s)` **and 0 non-RAM calls**, the references unchanged (handover
 1 680, popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B), a binary hash in
 `logs_ap/exe_batch<N>.sha256`, `port_reconcile_rows.py` clean, and **every new row dispatched at least once**
-(quote the `[NativePiece]`/`[NativeLedger]` per-pc lines). Leaves, tail calls, cross-chunk `bl` callers,
-whole-function in-block calls, the in-block call inside a piece, the store-carrying in-block call, the
-locked-scratchpad store, the returning piece, the chunk-exit piece, **the loop-free region row** and the
-charge accounting are all done.
+(quote the `[NativePiece]`/`[NativeLedger]` per-pc lines) — **and a control run first, because a loaded host
+fakes every one of those numbers.**

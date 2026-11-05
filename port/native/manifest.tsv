@@ -1783,3 +1783,49 @@
 # ---- atn_Anim_evalNodeTransform (0x800A0610, game_gauge.c): 12 of its pieces, EMITTED from the plan (3 refused), 1 new row(s).
 # ---- atn_HUD_projectWorldPoints (0x8009F4AC, game_hud.c): 3 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
 # ---- atn_Model_drawSubNodes (0x8009B93C, game_reticle.c): 2 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- reticle_updateTargetNodes (0x8009DCE0, game_reticle.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x8009DDB4	tls_native_fn_8009DDB4	pc	none	# region 1 (call exits only - 4 columns)
+0x8009DDC4	tls_native_fn_8009DDC4	pc	none	# region 2 (call exits only - 4 columns)
+# ---- fn_8009C688 (0x8009C688, game_reticle.c): 4 of its pieces, EMITTED from the plan (2 refused), 4 new row(s).
+0x8009C6E8	tls_native_fn_8009C6E8	pc	none	# region 1 (call exits only - 4 columns)
+0x8009C79C	tls_native_fn_8009C79C	pc	none	# region 3 (call exits only - 4 columns)
+0x8009C7AC	tls_native_fn_8009C7AC	pc	none	# region 4 (call exits only - 4 columns)
+# ---- fn_800BEDA8 (0x800BEDA8, game_model.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_80396298 (0x80396298, game_system_net_login.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+# ---- fn_8049AAFC (0x8049AAFC, game_net_lobby_room.c): 1 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
+# ---- fn_8009F694 (0x8009F694, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8009F694	tls_native_fn_8009F694	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x8009F6E4	tls_native_fn_8009F6E4	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20)
+# ---- script_executeCommand (0x8006F420, game_script.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
+0x8006F420	tls_native_fn_8006F420	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+# ---- fn_800C0900 (0x800C0900, game_motion.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800C0900	tls_native_fn_800C0900	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+# ---- net_listClearAll (0x80725170, game_net_sdk_064.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_80235968 (0x80235968, game_res_font.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_80396F44 (0x80396F44, game_system_net_login.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
+0x80396F44	tls_native_fn_80396F44	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+# ---- fn_8059E9A8 (0x8059E9A8, game_util_md5.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8059E9A8	tls_native_fn_8059E9A8	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x8059E9D4	tls_native_fn_8059E9D4	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20)
+# ---- fn_801055A8 (0x801055A8, game_collision_query.c): 2 of its pieces, EMITTED from the plan (11 refused), 2 new row(s).
+# ---- fn_8008C850 (0x8008C850, game_minimap.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x8008C89C	tls_native_fn_8008C89C	pc	none	# region 1 (call exits only - 4 columns)
+0x8008C8CC	tls_native_fn_8008C8CC	pc	none	# region 2 (call exits only - 4 columns)
+# ---- actor_validateIndex (0x80013DC4, game_actor.c): 11 of its pieces, EMITTED from the plan (0 refused), 11 new row(s).
+0x80013DC4	tls_native_fn_80013DC4	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x80013E84	tls_native_fn_80013E84	pc	none	# region 3 (call exits only - 4 columns)
+0x80013F18	tls_native_fn_80013F18	pc	none	ret:52	# piece 9 (returns the caller's lr from r1+52)
+# ---- cam_setLookAtTarget (0x800ED42C, game_cam_controller.c): 5 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
+0x800ED42C	tls_native_fn_800ED42C	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+# ---- fn_800C82FC (0x800C82FC, game_ik.c): 5 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
+0x800C82FC	tls_native_fn_800C82FC	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x800C86D0	tls_native_fn_800C86D0	pc	none	ret:36	# piece 1 (returns the caller's lr from r1+36)
+0x800C86E4	tls_native_fn_800C86E4	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36)
+0x800C8744	tls_native_fn_800C8744	pc	none	ret:36	# piece 4 (returns the caller's lr from r1+36)
+# ---- fn_800EC7F0 (0x800EC7F0, game_cam_controller.c): 4 of its pieces, EMITTED from the plan (3 refused), 4 new row(s).
+0x800ED3F8	tls_native_fn_800ED3F8	pc	none	ret:68	# piece 6 (returns the caller's lr from r1+68)
+# ---- world_getGlobalFlag (0x80370174, game_system_kpad_read.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x80370174	tls_native_fn_80370174	pc	none	# region 0 (call exits only - 4 columns)
+# ---- fn_8047A424 (0x8047A424, game_event_cutscene_actor.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8047A424	tls_native_fn_8047A424	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+# ---- fn_80147A18 (0x80147A18, game_quest_reward.c): 1 of its pieces, EMITTED from the plan (5 refused), 1 new row(s).
