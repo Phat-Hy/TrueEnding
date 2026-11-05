@@ -18935,8 +18935,8 @@ is a pc inside another function; a callee with a returning path needs a `tls_nat
 
 #### 5c.46 AP-DI — **THE LOOP HAND-OVER LANDS: a region that contains a back edge HANDS ITS HEAD OVER behind the chunk's own decrementer test, the body pays the chunk's own cycle costs so the test fires in the same iteration, and the charge is ZERO — 1 248 rows gated on attempt 1 with 38 670 597 loop yields, every one charged 0. The form found three more defects, one of them a silent register corruption that only the store comparison could see.**
 
-**1. What landed.** Manifest **1 248 rows** (1 204 + 66 emitted − 22 pruned), gate **PASS attempt 1** at the
-unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save
+**1. What landed.** Manifest **1 248 rows** (1 204 + 67 emitted − 1 held − 22 pruned), gate **PASS attempt 1** at
+the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save
 **1 348 992 / 29 344 B**), binary `sha256 CAEB72F2…` (`logs_ap/exe_batch24.sha256`, `logs_ap/gate_apdi2.log`;
 the same PASS was recorded one prune earlier at 1 270 rows, `gate_apdi1.log`):
 
@@ -18952,13 +18952,14 @@ the same PASS was recorded one prune earlier at 1 270 rows, `gate_apdi1.log`):
 [NativeLedger] 1248 pc(s) probed, 67057294 probe(s), 43726532 block(s) in the ledger   <- = [NativeCharge]
 ```
 
-The row arithmetic: **44 of the 1 248 rows carry `yield:` atoms** after the prune (the batch emitted 67 rows across
-21 functions; 22 never dispatched and were pruned — every one of them a new row, so the inherited 1 204 dispatch
-exactly as before, which is why the charge total is identical either side of the prune). **Every yield row ran**
-(minimum 5 calls, maximum 779 820: `atn_Curve_evaluate` `0x8047202C`). **The yield rows charge nothing**:
-38 670 597 loop yields in the run, every one charged **0**. The block total still MOVED (+399 864) — that is the
-`blocked`-class rows' in-block calls, whose `guard` is not zero when the original hands a callee over, and not the
-loop rows. §2 says why zero is the right answer and not a fudge.
+The row arithmetic: **44 of the 1 248 rows carry `yield:` atoms** — the batch emitted 67 rows across 21
+functions, one was held back on §5(c)'s measurement and 22 never dispatched (every pruned row was a NEW one, so
+the inherited 1 204 dispatch exactly as before — which is why the `[NativeCharge]` total is identical either side
+of the prune). **Every yield row ran**: `tools/port_row_evidence.py logs_ap/gate_apdi2.log.a1` says *rows with NO
+dispatch in this run: none*, minimum 5 calls (`0x800815C0`), maximum 779 820 (`atn_Curve_evaluate`
+`0x8047202C`). **The yield rows charge nothing**: 38 670 597 loop yields in the run, every one charged **0**. The
+block total still MOVED (+399 864) — that is `blocked`-class rows' in-block calls, whose `guard` is not zero when
+the original hands a callee over, and not the loop rows. §2 says why zero is the right answer and not a fudge.
 
 **2. THE LAW, MEASURED: A LOOP REGION HANDS THE HEAD OVER, AND THAT IS ALL IT DOES.** AP-DH refused a region
 with a back edge because a body that ran the loop inline executes in ONE dispatch what the original spread over
