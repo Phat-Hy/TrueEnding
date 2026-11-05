@@ -19216,3 +19216,61 @@ sub-call needs, one step further: a callee that suspends, a caller that resumes 
 units still pun guest memory 996 times, and that is the retrofit list; (d) the per-pc tables are 2 048 slots against 1 249 rows — raise
 `TLS_LEDGER_PCS`/`TLS_PIECE_PCS` before the next ~800 rows; (e) a control run before any gate that matters. This session's control was CPU
 **13.25 / Gfx 20.18 ms** at frame 300 (`logs_ap/perf/base_next17.log`), i.e. quiet, against base_next15's 13.15 / 18.84.
+
+#### 5c.46 AP-DK — **THE QUEUE'S LAST TWO REFUSALS RETIRED (`b` back edge tested, 32-head cap), and the `blocked` class's next defect FOUND AND NAMED: an in-chunk call's RETURN splits the original's dispatch at the CONTINUATION, which AP-DJ's form does not reproduce. The three rows are held; the accepted 1 249-row state is proven untouched by BINARY HASH.**
+
+**1. What landed.** Two verified *tool* changes and no new rows. The accepted state is unchanged: manifest **1 249 rows**, binary
+`sha256 F80359B2…` — **the same bytes `gate_apdj1.log` accepted**, re-established by rebuilding after the revert (`699` object files,
+`135.19 MB`, identical hash). That is the useful technique this section contributes: **a reverted batch is proven reverted by the hash**, not
+by a re-gate.
+
+**2. THE `b` BACK EDGE IS TESTED TOO, and that was the queue's last refusal class.** `port_survey_queue.py` priced 3 untouched functions and
+refused 2 with `b back edge 0x… recorded as conditional`. The chunk's own text (chunk_0282_text1_8046C1C0.c, sites 0x8046EA8C / 0x8046EB54 /
+0x8046EB5C) says the refusal was the emitter's assumption, not the hardware:
+
+```c
+label_8046EA8C:
+    // 8046EA8C: b       0x8046EA48
+    {   if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = 0x8046EA48u; return; }
+        goto label_8046EA48; }
+```
+
+So `emit_direct_branch` has **two** shapes for an unconditional back edge, symmetric with the two it has for a conditional one: the *refusal*
+form (the CFG would not loop it — an `mftb`/`mfspr(TBL|TBU)` in the body, or a backward `bl`) which is a bare `pc = head; return;`, and the
+*ordinary* form above, which pays the same suspend test with no CR half to evaluate. `tools/port_emit_pieces.py` now renders the test instead
+of refusing. **Exercised, and correct on the evidence available:** row 0x8046E890 ran 10 205 calls and every one of its 16 mismatch lines
+names the in-block call site — none names a `b` head, and `[NativePiece]` reports `0 wrong lr`. The atom cap went **12 → 32**
+(`tools/port_native.py`): fn_8046E890 has seventeen back edges and three in-block calls, i.e. nineteen pcs the oracle must stop at.
+
+**3. THE DEFECT THIS FOUND: (c) AN IN-CHUNK CALL'S *RETURN* SPLITS THE DISPATCH, AT THE CONTINUATION.** AP-DJ covered two of the three things
+an in-chunk `bl` does — (a) the pre-call budget test, which suspends at the CALLEE, and (b) the callee's own back-edge suspension, which
+unwinds the caller's frame. The third is what happens when the callee simply RETURNS. The chunk's `bl` is a `goto` into the callee; the
+callee's `blr` sets `ctx->pc = ctx->lr`, i.e. **the continuation**, and returns — so the original's dispatch ends at a pc that is neither a
+loop head nor an exit, and the chassis re-dispatches it. Measured on row 0x8046E890 (region contains `bl 0x8046EBC4`, a DIFFERENT function):
+
+```
+[NativeCheck] 8046E890 MISMATCH-DC native=-67108 oracle=-67147 delta=39 (pc_end=8046E9F4 guard=1)
+[NativeCheck] 8046E890 MISMATCH-PC native=8046EBC4 oracle=8046E9F4
+[NativeCheck] 8046E890   shape: oracle 11 store(s), native 9 store(s); ... at_yield=1
+```
+
+`guard=1` is the tell: the oracle's run needed **two** chunk calls, and the first ended at the continuation (0x8046E9E0), which the row does
+not name. The body's new pre-call test then fires where the original still had work to do, so it stops at the callee pc and never stores the
+two bytes the original stored. **Why 0x802371BC passed and this does not:** there the callee was the row's OWN pc, so the continuation and the
+row's own dispatch coincidentally stayed inside the same body and the charge stayed 0. A callee in a *different* function exposes the split.
+The remaining piece for the `blocked` class is therefore precise: **a row must be able to name the CONTINUATION of an in-chunk call as a
+hand-over pc, and the charge must be allowed to be non-zero for it** (`[NativeCharge]` rose by +2 077 blocks over the three rows, which is
+this split and nothing else).
+
+**4. The three rows and why they are not accepted.** `0x8046E890` held on §3's measurement (body at `build/fn_8046E890.c.held`).
+`0x8046E55C` and `0x804716B8` rendered structurally clean and **never dispatched at all** in 3 520 frames (0 `[NativePiece]` calls each), so
+they prove nothing and are pruned rather than accepted — all three are commented out of the manifest with the measurement inline, and their
+bodies are in `build/*.c.held` (an orphan body left in `port/native/` changes the binary: 702 objects instead of 699, which is how the
+departure from the gated hash was found in the first place).
+
+**5. State and order.** Manifest **1 249 rows, all accepted, binary F80359B2… = the gated bytes**. Order for the next session: (a) **the
+continuation hand-over** of §3 — it is the last prerequisite for the `blocked` class and it has a concrete test case (0x8046E890) and a
+concrete measurement; (b) the **582 one-target indirect sites** (AP-DB §6) — a `pc` row whose body returns the observed target, mechanically
+derivable, but the per-pc tables are 2 048 slots against 1 249 rows, so raise `TLS_LEDGER_PCS`/`TLS_PIECE_PCS` FIRST if the batch is large;
+(c) **Phase 1's link target** (`python tools/port_build.py --endian-scan`: 288 of 990 units still pun guest memory 996 times);
+(d) the untouched queue is now **empty** — every function the table can render today has a row or a named refusal.

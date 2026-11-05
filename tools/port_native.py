@@ -117,12 +117,12 @@ def load():
         if yield_heads and stop is not None:
             raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % line)
         # 5c.46 AP-DJ: 8 -> 12, because a yielding region now also names the CALLEE of every in-block
-        # call it contains (the chunk's in-chunk `bl` is a suspension point too). The biggest region in
-        # the manifest - 0x802371BC - has eight loop heads AND a self-recursive in-block call, i.e.
-        # exactly nine. The heads are an inline compound literal in the generated case, so the cap is
-        # a legibility limit, not an array bound.
-        if len(yield_heads) > 12:
-            raise SystemExit('more than 12 yield heads in one row: %r' % line)
+        # call it contains (the chunk's in-chunk `bl` is a suspension point too). AP-DK raises it to 32:
+        # a big region really does have many heads - fn_8046E890 has SEVENTEEN back edges and three
+        # in-block calls, i.e. nineteen pcs the oracle must stop at. The heads are an inline compound
+        # literal in the generated case, so the cap is a legibility limit, not an array bound.
+        if len(yield_heads) > 32:
+            raise SystemExit('more than 32 yield heads in one row: %r' % line)
         if len(set(yield_heads)) != len(yield_heads):
             raise SystemExit('duplicate yield head in one row: %r' % line)
         if stop is not None and ret != 'pc':

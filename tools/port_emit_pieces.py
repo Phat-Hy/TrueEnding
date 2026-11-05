@@ -830,7 +830,20 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                             'every pass */' % (head, ops))
                 return
             if kind == 'b':
-                raise Refuse('b back edge 0x%s recorded as conditional' % pc)
+                # 5c.46 AP-DK: AN UNCONDITIONAL BACK EDGE CAN STILL PAY THE SUSPEND TEST. The `always`
+                # shape above is `emit_direct_branch`'s REFUSAL case (the CFG would not loop it: an
+                # mftb/mfspr(TBL|TBU) in the body, or a backward `bl`) and it emits a bare
+                # `pc = head; return;`. The ordinary case is the test - and the chunk writes it for
+                # `b` exactly as it does for `bc`, only without a CR condition to evaluate:
+                #     if (downcount <= -BUDGET) { pc = 0x8046EA48; return; }
+                #     goto label_8046EA48;
+                # (measured in chunk_0282_text1_8046C1C0.c at 0x8046EA8C, 0x8046EB54, 0x8046EB5C).
+                # Refusing it was wrong: this is the same loop hand-over, so it renders as the same
+                # test, with no `cr` half.
+                body.append('    if (cpu->downcount <= tls_oracle_chain_threshold())')
+                body.append('        return 0x%08Xu;   /* loop yield: hand the head back */' % head)
+                body.append('    goto label_%08X;   /* %s */' % (head, ops))
+                return
             bo, bi, tgt = _bc_operands(ops, True)
             body.append('    if (%s) {' % _cr_test(bo, bi))
             # The chunk writes `ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET`, a macro that
