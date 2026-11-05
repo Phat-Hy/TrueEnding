@@ -85,8 +85,8 @@ ld returned 1`) and steals the frame pacing. Frame 300 CPU must be in the **low 
 > control run first and believe it.**
 ## Next work, in order
 
-**1. FINISH THE AP-DM BATCH — HALF-ANSWERED: `ps1[11]` disagrees on the held rows, and the `lfs`→ps1 fix is
-UNTESTED because its gate fell in the loaded-host window.**
+**1. FINISH THE AP-DM BATCH — THE ROW IS BIT-EXACT IN EVERY COMPARABLE PIECE OF STATE, so the divergence is
+the FRAME CUT POINT (leading hypothesis), not the row.**
 The mechanism is built (`never_returns()` in `port_split_bl.py`: a same-chunk `bl` whose callee can never
 RETURN inside the chunk is an EDGE, not a call, so the region follows it and the body ends where the
 original's dispatch ended; `port_emit_pieces.py` renders the third `bl` shape). 37 of the 63 `blocked`
@@ -103,6 +103,8 @@ The hold is **three rows**: `atn_Model_drawMeshNode`'s `0x8009D5A8`, `0x8009D62C
 (`TLS_NATIVE_CHECK=`) it still fails, so the BODY is what the guest sees. What is left to check, in order:
 `ps1[]` (paired singles — arm `TLS_NATIVE_REGS=1`, which compares fpr AND ps1 and reports per row), then
 `gqr[]`, `MSR`, the time base (`mftb`) and the reserve/`lwarx` state — one of those is the observable.
+**Measured on the quiet host:** with the register check widened to gpr/fpr/ps1/cr/xer/ctr/fpscr/**gqr/msr/hid2/sr/reserve**, row `0x8009D5A8` reports **no disagreement over 65 460 calls** (`logs_ap/apdm_wide.log`) on top of 0 differing bytes / 0 wrong pc / 0 wrong drain / 0 charge. The gate's PPMs are the hashed images, and the content pair differs on **24.2 % of pixels (222 812)** with the same camera: **the accepted frame has a black hole where the far cave wall should be; the three-row frame draws that wall** (`logs_ap/perf/gateA_content.png` vs `gateB_content.png`). Aurora's per-500-frame draw counts differ too (**1580/1350/836** vs **1592/1334/822**), and the three-row run's `[NativeCharge]` moved **−28 677 blocks**. Leading hypothesis: the guest's per-frame block consumption shifted, so the 300 000-block FRAME CUT lands on a different guest point and a later frame renders a different scene state — i.e. the rows are right and the reference frames are fragile to the cut. **Test it:** log the draw count per guest frame in both states and find the FIRST differing frame; if the first difference is at a budget boundary, the batch is acceptable and the gate needs a cut-insensitive reference.
+
 **The lfs→ps1 fix is IN and is NOT the cause.** The table's `lfs` wrote only `fpr[d]` while the chunk (and `cpu.c`'s `write_single_result`) write BOTH `fpr[d]` and `ps1[d]`; the fix is committed. Gated on a QUIET host (control CPU 12.54 / Gfx 15.75), the three rows WITH the fix still read **handover 1 680, popup 25B1B9D3…, content 506EDF59… luma 42.45 — the SAME two hashes as without it** (`logs_ap/gate_apdm_ps1.log`). So ps1[11] was a fellow symptom, not the cause. Next: (a) capture `build/recomp/d3d11_screenshot_2864.ppm` in both states (`cadence_run.ps1 -Shots 2800` gives the pair without a gate) and diff the PIXELS to find which draws move; (b) GQR / MSR / time base, which the checker does not compare; (c) the census contradiction — the 3-row run moved native calls by +744 766 and charged blocks by −28 677 once.
 
 **2. LAND THE `addic` CA FIX** (`tools/port_emit_pieces.py`, in tree but not in the accepted binary): the table

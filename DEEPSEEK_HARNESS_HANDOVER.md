@@ -19465,3 +19465,33 @@ can produce a matching pair without a full gate); (b) GQR (`mtgqr`), MSR and the
 does not compare; (c) whether the row changes the guest's *block census* in a way the charge doesn't see — the
 3-row run moved the census by +744 766 native calls and −28 677 charged blocks once, and a census change with
 1:1 dispatch accounting is a contradiction worth chasing on its own.
+
+**12. ROUND 3-4 (quiet host): the divergence is CHARACTERISED and the row is bit-exact in EVERY comparable piece of state.** With `fifa15` closed, the control run read **CPU 12.54 / Gfx 15.75 ms** (`base_next19`). Then:
+
+* **The three rows are bit-exact.** With the register check widened to `gpr`, `fpr`, `ps1`, `cr`, `xer`, `ctr`,
+  `fpscr`, `gqr[8]`, `msr`, `hid2`, `sr[16]` and the reservation, row `0x8009D5A8` reports **no disagreement
+  over 65 460 calls** (`logs_ap/apdm_wide.log`) — on top of `0 differing byte(s)`, `0 wrong pc/lr/drain` and a
+  ZERO charge. `lfs`'s missing `ps1` write was real and is fixed (the chunk and `cpu.c`'s
+  `write_single_result` both write `fpr[d]` AND `ps1[d]`), but it is **not** the cause: with the fix the gate
+  reads the same two hashes.
+* **The gate's PPM is the hashed image** (byte-identical SHA-256), so the reference frames can be diffed as
+  pixels. The accepted state passes at `54CB46BD` / `A81F3E35` (`gate_apdm_ref.log`, attempt 1) and the
+  three-row state fails at `506EDF59` / `25B1B9D3` — and the content pair differs on **222 812 of 921 600
+  pixels (24.2 %), bounding box x 75..1279, y 0..328, mean |d| 116.9** with the SAME camera and the SAME
+  foreground: **the accepted frame has a black hole where the far cave wall should be; the three-row frame
+  draws that wall.** So the states differ in WHICH GEOMETRY IS DRAWN, not in where the camera is
+  (`logs_ap/perf/gateA_content.png` vs `gateB_content.png`).
+* **And the GX stream itself differs**: aurora's per-500-frame draw counts are **1580 / 1350 / 836** in the
+  accepted state against **1592 / 1334 / 822** with the rows. So the guest's own command stream is different,
+  which cannot come from a row whose execution is bit-exact — unless the difference is the frame's CUT
+  POINT. That is the leading hypothesis now: the three-row run's `[NativeCharge]` total moved by **−28 677
+  blocks** (43 272 809 against 43 301 486), i.e. the guest's per-frame block consumption shifted, so the
+  300 000-block frame budget cuts at a different guest point and a later frame renders a different scene
+  state. The test that would settle it: compare the SAME guest frame's draw count in both states (a
+  `TLS_GXCOPY`/draw log per frame) and check whether the first differing frame is a cut-boundary effect —
+  if it is, the rows are correct and the REFERENCES are what is fragile.
+
+**State after this round:** manifest **1 250 rows**, `--check-rows` 0, `--reconcile` clean, binary
+**`2E6F9AE6…`** (`logs_ap/exe_batch26c.sha256`) gated **PASS attempt 1** (`logs_ap/gate_apdm_final2.log`,
+handover 1 680, `A81F3E35` / `54CB46BD`, save 1 348 992 / 29 344). Batch bodies in `build/apdm_held/`. The
+register check now covers **gqr/msr/hid2/sr/reserve** as well, still behind `TLS_NATIVE_REGS`.

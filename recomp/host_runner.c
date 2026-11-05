@@ -257,6 +257,15 @@ typedef struct {
     u64 oracle_fpr[32];
     u64 oracle_ps1[32];
     u32 oracle_cr, oracle_xer, oracle_ctr, oracle_fpscr;
+    /* 5c.46 AP-DM: the guest-visible state the register check did NOT look at. A draw function that
+     * moves the picture while gpr/fpr/ps1/cr/xer/ctr/fpscr all agree has to be changing something else
+     * the guest can read - and these are what is left: the paired-single QUANTISATION registers (GQR,
+     * which psq_l/psq_st read), the machine state, the segment registers, HID2's paired-single enable,
+     * and the lwarx/stwcx reservation. */
+    u32 oracle_msr, oracle_hid2, oracle_reserve_addr;
+    u32 oracle_gqr[8];
+    u32 oracle_sr[16];
+    u8  oracle_reserve_valid;
     u32 pc_after_first;
     u32 pc_end;
     u32 stop_lr;                     /* ctx->lr when the run stopped - the lr its successor returns
@@ -689,6 +698,12 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_probe.oracle_xer = (u32)s.xer;
     s_probe.oracle_ctr = (u32)s.ctr;
     s_probe.oracle_fpscr = (u32)s.fpscr;
+    s_probe.oracle_msr = (u32)s.msr;
+    s_probe.oracle_hid2 = (u32)s.hid2;
+    s_probe.oracle_reserve_addr = (u32)s.reserve_addr;
+    s_probe.oracle_reserve_valid = s.reserve_valid ? 1u : 0u;
+    for (u32 i = 0; i < 8u; i++) s_probe.oracle_gqr[i] = (u32)s.gqr[i];
+    for (u32 i = 0; i < 16u; i++) s_probe.oracle_sr[i] = (u32)s.sr[i];
     /* 5c.46 AP-DH: THE RUN STOPPED SOMEWHERE, AND THAT PLACE NAMES THE EXIT. A region row may end at
      * a CALL (the run left the chunk at the callee) or at a RETURN (the frame-slot sentinel stopped
      * it), and which one is data-dependent - the whole point of a multi-exit body. So:
@@ -1078,6 +1093,18 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                     (void)theirs;
                 }
             }
+            if (reg_bad < 0) {
+                for (u32 i = 0; i < 8u; i++)
+                    if ((u32)ctx->gqr[i] != s_probe.oracle_gqr[i]) { reg_bad = 300 + (int)i; break; }
+            }
+            if (reg_bad < 0 && (u32)ctx->msr != s_probe.oracle_msr) reg_bad = 400;
+            if (reg_bad < 0 && (u32)ctx->hid2 != s_probe.oracle_hid2) reg_bad = 401;
+            if (reg_bad < 0 && (ctx->reserve_valid ? 1u : 0u) != s_probe.oracle_reserve_valid)
+                reg_bad = 402;
+            if (reg_bad < 0) {
+                for (u32 i = 0; i < 16u; i++)
+                    if ((u32)ctx->sr[i] != s_probe.oracle_sr[i]) { reg_bad = 500 + (int)i; break; }
+            }
             if (reg_bad < 0 && (u32)ctx->cr != s_probe.oracle_cr) reg_bad = 32;
             if (reg_bad < 0 && (u32)ctx->xer != s_probe.oracle_xer) reg_bad = 33;
             if (reg_bad < 0 && (u32)ctx->ctr != s_probe.oracle_ctr) reg_bad = 34;
@@ -1088,7 +1115,27 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                     if (s_piece_pc[q].pc == pc) { s_piece_pc[q].regbad++; break; }
                 if (s_native_reports < 8) {
                     s_native_reports++;
-                    if (reg_bad >= 200) {
+                    if (reg_bad >= 500 || reg_bad >= 300) {
+                        const char* nm = reg_bad >= 500 ? "sr" : "gqr";
+                        const int ix = reg_bad >= 500 ? reg_bad - 500 : reg_bad - 300;
+                        u32 mine, theirs;
+                        if (reg_bad >= 500) { mine = (u32)ctx->sr[ix]; theirs = s_probe.oracle_sr[ix]; }
+                        else { mine = (u32)ctx->gqr[ix]; theirs = s_probe.oracle_gqr[ix]; }
+                        printf("[NativeCheck] %08X MISMATCH-REG %s%d native=%08X oracle=%08X "
+                               "(pc_end=%08X lr=%08X pc_ok=%d)\n", pc, nm, ix, mine, theirs,
+                               s_probe.pc_end, ctx->lr, next_pc == expected);
+                    } else if (reg_bad == 400 || reg_bad == 401 || reg_bad == 402) {
+                        u32 mine = reg_bad == 400 ? (u32)ctx->msr
+                                 : reg_bad == 401 ? (u32)ctx->hid2
+                                 : (ctx->reserve_valid ? 1u : 0u);
+                        u32 theirs = reg_bad == 400 ? s_probe.oracle_msr
+                                  : reg_bad == 401 ? s_probe.oracle_hid2
+                                  : s_probe.oracle_reserve_valid;
+                        printf("[NativeCheck] %08X MISMATCH-REG %s native=%08X oracle=%08X "
+                               "(pc_end=%08X lr=%08X pc_ok=%d)\n", pc,
+                               reg_bad == 400 ? "msr" : reg_bad == 401 ? "hid2" : "reserve",
+                               mine, theirs, s_probe.pc_end, ctx->lr, next_pc == expected);
+                    } else if (reg_bad >= 200) {
                         const int q = reg_bad - 200;
                         u64 mine;
                         memcpy(&mine, &ctx->ps1[q], sizeof(mine));
