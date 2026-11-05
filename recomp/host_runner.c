@@ -1297,6 +1297,91 @@ static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc) {
     return cycles;
 }
 
+/* 5c.46 AP-DJ: THE IN-CHUNK `bl` IS A SUSPENSION POINT TOO - the loop law one level down.
+ *
+ * `tls_native_guest_call_impl` above runs the callee UNCONDITIONALLY and re-dispatches it past every
+ * suspension until it returns. That is right for a non-yielding piece, whose charge is the oracle's
+ * own `dcyc` and therefore already covers whatever the callee did. It is WRONG for a yielding region,
+ * because the chunk's own in-chunk call is emitted as
+ *
+ *     ctx->lr = <cont>;
+ *     if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = <callee>; return; }
+ *     goto label_<callee>;
+ *
+ * i.e. the ORIGINAL's enclosing dispatch ENDS at the callee - either at the call itself (the budget
+ * test) or, when the callee runs, wherever the CALLEE's own back edges suspend it, because the
+ * chunk's `return` unwinds the caller's frame with it. A body that runs the callee to completion
+ * instead keeps executing after a point where the original had already handed the chassis a pc.
+ * MEASURED (row 0x802371BC, held for two sessions on a 59-cycle drain): the anomalous dispatch is
+ * exactly the one whose in-block call took 2 dispatches instead of 1 - the oracle ended at the
+ * callee's suspension head, the body ran on and paid one more 59-cycle block, and the pc, the lr and
+ * all 972 M compared bytes agreed, because the head it stopped at later happened to be the same pc.
+ *
+ * So the yielding form gets this variant: ONE dispatch of the callee, its cycles reported (the caller
+ * pays them, the drain stays exact) and its suspension propagated as the pc the body must return.
+ * Returns 0 when the callee returned (the body continues), else the pc the body hands over. */
+u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
+    const u32 saved_lr = ctx->lr;
+    const s64 saved_dc = ctx->downcount;
+    const u32 entry_chunk = tls_chunk_base(callee_pc);
+    u32 end_pc;
+
+    *cycles = 0;
+    ctx->lr = TLS_ORACLE_LR;
+    if (!tls_oracle_call_original(ctx, callee_pc)) {
+        ctx->lr = saved_lr;
+        ctx->downcount = saved_dc;
+        printf("[NativeCheck] INLINE-NO-CHUNK: the in-block callee 0x%08X (site 0x%08X) has no "
+               "recompiled code - the original would have hit the same wall\n", callee_pc, callee_pc);
+        fflush(stdout);
+        exit(4);
+    }
+    if (ctx->exception) {
+        ctx->lr = saved_lr;
+        ctx->downcount = saved_dc;
+        printf("[NativeCheck] INLINE-EXCEPTION at 0x%08X (callee 0x%08X): the original's block "
+               "ended here\n", ctx->pc, callee_pc);
+        fflush(stdout);
+        exit(4);
+    }
+    if (ctx->pc != TLS_ORACLE_LR && tls_chunk_base(ctx->pc) != entry_chunk) {
+        const u32 left = ctx->pc;
+        ctx->lr = saved_lr;
+        ctx->downcount = saved_dc;
+        printf("[NativeCheck] INLINE-LEFT-CHUNK: the in-block callee 0x%08X (site 0x%08X) left "
+               "its chunk at 0x%08X for 0x%08X - the original's block ended there, so this row "
+               "needs pieces, not an in-block call\n", callee_pc, callee_pc, callee_pc, left);
+        fflush(stdout);
+        exit(4);
+    }
+    end_pc = ctx->pc;
+    *cycles = saved_dc - ctx->downcount;      /* what the callee's own chunk burned */
+    ctx->downcount = saved_dc;                /* the caller pays it, once */
+    ctx->lr = saved_lr;
+
+    if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == s_probe.pc)) {
+        printf("[NativeTrace] %08X in-block call 0x%08X: 1 dispatch(es), %lld cycle(s) paid, "
+               "ends at %08X%s\n", s_probe.pc, callee_pc, (long long)*cycles, end_pc,
+               (end_pc == TLS_ORACLE_LR) ? " (the callee returned)" : " (SUSPENDED - handed over)");
+        fflush(stdout);
+    }
+
+    s_inline_calls++;
+    s_inline_dispatches++;
+    {
+        u32 i;
+        for (i = 0; i < s_inline_pc_n; i++)
+            if (s_inline_pc[i].pc == callee_pc) { s_inline_pc[i].n++; s_inline_pc[i].disp++; break; }
+        if (i == s_inline_pc_n && s_inline_pc_n < TLS_INLINE_PCS) {
+            s_inline_pc[s_inline_pc_n].pc = callee_pc;
+            s_inline_pc[s_inline_pc_n].n = 1;
+            s_inline_pc[s_inline_pc_n].disp = 1;
+            s_inline_pc_n++;
+        }
+    }
+    return (end_pc == TLS_ORACLE_LR) ? 0u : end_pc;
+}
+
 /* The evidence line for the in-block calls: WHICH callee pcs actually ran inside a body, and how
  * many chunk dispatches each absorbed. A row whose in-block call never executes in the measured
  * frames proves nothing (the [NativePiece] lesson: 0x800C08F0 ran 12 822 times in the gate and 0

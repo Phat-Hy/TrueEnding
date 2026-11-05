@@ -19113,3 +19113,106 @@ the region's cycle model now covers a loop, so an inlined callee that LEAVES the
 before the next ~800 rows;
 (e) and a control run before any gate that matters (§AP-DH 6): this session's control read CPU 12.32 / Gfx
 20.25 ms at frame 300 against `base_next15`'s 13.15 / 18.84, i.e. quiet.
+
+#### 5c.46 AP-DJ — **THE IN-CHUNK `bl` IS A SUSPENSION POINT: the held row 0x802371BC is ACCEPTED, and the reason it was held was the loop law one level down — a body that runs an in-block callee to completion keeps executing where the ORIGINAL had already handed the chassis a pc. 1 249 rows, gate PASS attempt 1, zero MISMATCH-DC.**
+
+**1. What landed.** Manifest **1 249 rows** (1 248 + the held 0x802371BC, with the two other yielding-with-an-in-block-call rows re-emitted), gate
+**PASS attempt 1** at the unchanged references (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save
+**1 348 992 / 29 344 B**), binary `sha256 F80359B2…` (`logs_ap/exe_batch25.sha256`, `logs_ap/gate_apdj1.log`):
+
+```
+[NativeCheck] 0 line(s) - clean                                  <- every kind, including MISMATCH-DC
+[NativeSelftest] PASS: 3 store(s) journaled ...
+[NativeCharge] 43301486 block(s) over 67080986 native call(s) (0.646 blocks/call); ...
+               38894124 loop yield(s), charged 0 (AP-DI)
+[NativeMem]    28022988 call(s) stored, 421896305 store(s) journaled, 972796010 byte(s) compared,
+               0 differing byte(s), 0 call(s) whose original wrote non-RAM memory
+[NativePiece]  54079408 piece row call(s) checked on the pc they continue at; 0 wrong pc, 0 wrong lr,
+               0 wrong decrementer drain
+[NativeInline] 336056 in-block guest call(s), 4673169 chunk dispatch(es) absorbed
+[NativeLedger] 1249 pc(s) probed, 67080986 probe(s), 43301486 block(s) in the ledger   <- = [NativeCharge]
+```
+
+`tools/port_row_evidence.py logs_ap/gate_apdj1.log`: *rows with NO dispatch in this run: none*; 45 rows carry `yield:` atoms; the run's loop yields
+are 38 894 124, every one charged 0. Row **0x802371BC: 24 349 call(s), 24 349 probe(s), 0 block(s) charged** — the row that was held for two
+sessions.
+
+**2. THE LAW: THE IN-CHUNK `bl` IS A SUSPENSION POINT, AND ITS CALLEE'S SUSPENSIONS END THE CALLER'S DISPATCH.** AP-DI's loop law says a region
+that contains a back edge hands the head over. This is the same fact one level down, and the chunk's own text states it:
+
+```c
+label_802374D8:
+    // 802374D8: bl      0x802371BC
+    ctx->lr = 0x802374DCu;
+    if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = 0x802371BCu; return; }
+    goto label_802371BC;
+```
+
+So the ORIGINAL's enclosing dispatch ends at the callee in **both** cases — at the call itself (the budget test) and, when the callee runs,
+wherever the CALLEE's own back edges suspend it, because the chunk's `return` unwinds the caller's frame with it. `tls_native_guest_call_impl`
+did neither: it ran the callee **unconditionally** and re-dispatched it **past every suspension until it returned**. That is right for a
+non-yielding piece (whose charge is the oracle's own `dcyc`, which already covers the callee) and wrong for a yielding region, whose whole
+premise is that the body stops where the original stopped.
+
+**3. THE MEASUREMENT THAT NAMED IT, and why two sessions of data-flow reading missed it.** The held row's `MISMATCH-DC` was `native=-327
+oracle=-268 delta=-59`, once in 24 441 calls, with `pc_end`, `lr`, and 972 M compared bytes all agreeing. The trace line that resolves it is
+the one immediately before the failure:
+
+```
+[NativeTrace] 802371BC in-block call 0x802371BC: 1 dispatch(es), 207 cycle(s) paid     <- normal
+[NativeTrace] 802371BC in-block call 0x802371BC: 2 dispatch(es), 207 cycle(s) paid     <- THE ANOMALY
+[NativeCheck] 802371BC MISMATCH-DC native=-327 oracle=-268 delta=-59 (pc_end=802371EC guard=0)
+[NativeTrace] 802371BC frame=1388 lr=8023915C ... dcyc=685 ... pc_end=802371EC doc=dn=-327 dce=417
+```
+
+**The anomalous dispatch is exactly the one whose in-block call took TWO dispatches instead of one** — i.e. the only one where the callee
+suspended at a back edge. The original's dispatch ended there; the body ran on and paid one more block. The pc agreed because the head the body
+stopped at later (`0x802371EC`) happens to be the same pc the callee had suspended at — which is precisely why every check but the drain was
+blind to it, and why AP-DI's data-flow hypothesis (a read-after-write in the in-place table rewrite) could not be confirmed by reading: it was
+never a data-flow difference at all. **A register- or memory-level differ could not have found this; the difference is WHERE THE DISPATCH
+ENDS.**
+
+**4. THE FORM.** Three pieces, all small:
+* `tools/port_split_bl.region_of()`: when a region has a back edge (`yields` non-empty) it ALSO names the callee of every in-block `bl` as a
+  hand-over site, so the plan prints a ninth kind of line — `YIELD 802374D8 bl -> 0x802371BC` — and the row's 5th column gains a
+  `yield:<callee>` atom. That atom is what makes `tls_native_probe_loops` stop the ORACLE at the callee when the original suspends at the call.
+* `tools/port_emit_pieces.py`: the yielding form of `bl` is now the chunk's shape — set `cpu->lr` to the continuation (the old form never set
+  it at all; latent, because the row's exits are all yields and the epilogue restores lr from the frame), the chunk's own budget test returning
+  the callee pc, then `tls_native_guest_call_yield`, whose non-zero return is the pc to hand over.
+* `recomp/host_runner.c`: `tls_native_guest_call_yield(ctx, callee, &cycles)` runs **ONE** dispatch of the callee, reports the cycles it burned
+  (the caller pays them, once), and returns `0` when the callee returned or the pc it suspended at. All three existing refusals
+  (`INLINE-NO-CHUNK`, `INLINE-EXCEPTION`, `INLINE-LEFT-CHUNK`) are kept.
+The atom cap went **8 → 12** (`tools/port_native.py`), because 0x802371BC has eight loop heads AND a self-recursive in-block call: nine. The
+`--check-rows` in-block audit accepts the third spelling, and it now FAILS a yielding row that uses the cycle-neutral or `_cycles` form — so a
+re-emit cannot quietly put the old shape back.
+
+**5. Only three rows in the manifest took the new form** — 0x802371BC (24 349 calls), 0x8047202C `atn_Curve_evaluate` (779 820), 0x8006945C
+(63). That is the whole blast radius: a yielding region is 45 rows and only those three contain an in-block call. Every other row's body is
+byte-identical, which is why the gate could be attempted on attempt 1.
+
+**6. THE CHARGE MOVED AND THAT IS EXPECTED, NOT A REGRESSION.** `[NativeCharge]` 43 726 532 → **43 301 486** (−425 046, −0.97 %) over
++23 692 calls, with loop yields 38 670 597 → 38 894 124 (+223 527) and the compared bytes 972 715 642 → 972 796 010. The three rows now stop
+their dispatch where the original stopped, so the whole dispatch census shifts slightly (0x802371BC itself went 24 441 → 24 349 calls). The
+acceptance criterion is not the total — it is the four references, unchanged — plus `[NativeCharge] = [NativeLedger]` to the digit, which holds.
+
+**7. Tooling this session added, all reusable:**
+* **`tools/diff_block.py <chunk.c> <body.c> --from <pc> [--to <pc>] [--c]`** — the per-INSTRUCTION differ AP-DI asked for ("a complete
+  per-instruction differ is still worth writing"). It aligns the chunk's `// <addr>: <insn>` comment blocks against the body's `label_<addr>:;`
+  labels, tolerating only the mechanical (`ctx->`/`cpu->`, the helper spellings, `ctx->pc` bookkeeping, where the decrement line sits, the
+  counted-loop helper call), and reports a missing address, a different decrement, a different instruction, or (with `--c`) different C. **It
+  ran clean over all 215 instructions of 0x802371BC and that is what ruled the rendering out for good** — the defect was not in the text.
+* **`tools/dc_iter.py <plan> <head> <advance>`** — the per-iteration cost set of a walk loop from the chunk's own decrements. For this region:
+  `{6, 7, 9, 12, 15}` for the five case bodies (+4 per iteration for the advance and test blocks), which reproduces the measured `dcyc` of every
+  call shape exactly — 25 (yield at the first test), 72 (three case-0 entries then the return), 1000 (the full walk). **That is how the cost
+  model was validated before any of it was believed.**
+* **`tools/dc_path_solver.py <plan> <dcyc> --end <pc>`** — enumerates block paths summing to a measured `dcyc` (combinatorial; useful only with
+  `--end` and a small `--maxloop`, and `dc_iter.py` supersedes it for a walk loop).
+
+**8. State and order.** Manifest **1 249 rows, all accepted, every one dispatched**, 0 `[NativeCheck]` lines of any kind. Order for the next
+session: (a) **the 63 `blocked` functions** — and AP-DJ is directly relevant, because the remaining piece was "an inlined callee that LEAVES the
+chunk needs call/return nesting: its continuation is a pc INSIDE it (so that pc wants its own row)". The `_yield` form is the mechanism a
+sub-call needs, one step further: a callee that suspends, a caller that resumes at a pc inside itself. 0x800A05FC (held) is still the test case;
+(b) the **582 one-target indirect sites** (AP-DB §6); (c) **Phase 1's link target** — `python tools/port_build.py --endian-scan` says 288 of 990
+units still pun guest memory 996 times, and that is the retrofit list; (d) the per-pc tables are 2 048 slots against 1 249 rows — raise
+`TLS_LEDGER_PCS`/`TLS_PIECE_PCS` before the next ~800 rows; (e) a control run before any gate that matters. This session's control was CPU
+**13.25 / Gfx 20.18 ms** at frame 300 (`logs_ap/perf/base_next17.log`), i.e. quiet, against base_next15's 13.15 / 18.84.

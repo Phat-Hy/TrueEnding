@@ -1216,7 +1216,6 @@ extern u32 tls_native_fn_801FF144(CPUState* cpu);
 extern u32 tls_native_fn_801FF158(CPUState* cpu);
 extern u32 tls_native_fn_801FF18C(CPUState* cpu);
 extern u32 tls_native_fn_800BEDE4(CPUState* cpu);
-extern u32 tls_native_fn_8047202C(CPUState* cpu);
 extern u32 tls_native_fn_8046FC88(CPUState* cpu);
 extern u32 tls_native_fn_803962FC(CPUState* cpu);
 extern u32 tls_native_fn_803964AC(CPUState* cpu);
@@ -1228,7 +1227,6 @@ extern u32 tls_native_fn_8049AAFC(CPUState* cpu);
 extern u32 tls_native_fn_8049ABE4(CPUState* cpu);
 extern u32 tls_native_fn_80725170(CPUState* cpu);
 extern u32 tls_native_fn_802359B8(CPUState* cpu);
-extern u32 tls_native_fn_8006945C(CPUState* cpu);
 extern u32 tls_native_fn_804962B0(CPUState* cpu);
 extern u32 tls_native_fn_804962EC(CPUState* cpu);
 extern u32 tls_native_fn_801055A8(CPUState* cpu);
@@ -1250,6 +1248,9 @@ extern u32 tls_native_fn_80147A60(CPUState* cpu);
 extern u32 tls_native_fn_80147A78(CPUState* cpu);
 extern u32 tls_native_fn_80147A98(CPUState* cpu);
 extern u32 tls_native_fn_80147AD0(CPUState* cpu);
+extern u32 tls_native_fn_8047202C(CPUState* cpu);
+extern u32 tls_native_fn_8006945C(CPUState* cpu);
+extern u32 tls_native_fn_802371BC(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -1308,6 +1309,13 @@ extern void tls_native_guest_call(CPUState* ctx, u32 callee_pc);
  * `tls_native_guest_call` restores ctx->downcount; a YIELDING region pays the
  * decrementer itself, so it pays the callee's cycles through this one instead. */
 extern s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc);
+/* 5c.46 AP-DJ: the in-chunk `bl` is a SUSPENSION POINT, and a YIELDING region must honour
+ * it. The chunk emits `ctx->lr = <cont>; if (downcount <= -BUDGET) { pc = <callee>;
+ * return; } goto label_<callee>;` - so the original's enclosing dispatch ENDS at the
+ * callee, both at the call itself and wherever the CALLEE's back edges suspend it.
+ * This variant runs ONE dispatch of the callee, reports its cycles (the caller pays
+ * them) and returns the pc the body must hand over, or 0 when the callee returned. */
+extern u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles);
 /* The run summary's in-block half: which callee pcs ran inside a body, how often, and
  * how many chunk dispatches each absorbed. Silent when no body made one. */
 extern void tls_native_inline_summary(void);

@@ -592,8 +592,27 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     # in-block call's own cycles must be paid too - `tls_native_guest_call` is cycle
                     # neutral (its restore is what makes every non-yielding row's `dcyc` exact), and
                     # leaving the callee's cycles out would delay the hand-over past the original's.
-                    body.append('    cpu->downcount -= tls_native_guest_call_cycles(cpu, 0x%su);'
-                                '   /* in-block call %s, its cycles paid */' % (tgt, ops))
+                    #
+                    # 5c.46 AP-DJ: AND THE CALL IS A SUSPENSION POINT. The chunk's own shape is
+                    #     ctx->lr = <cont>;
+                    #     if (ctx->downcount <= -BUDGET) { ctx->pc = <callee>; return; }
+                    #     goto label_<callee>;
+                    # so the original's enclosing dispatch ends at the callee - at the call itself,
+                    # and at the callee's own back-edge suspensions. `tls_native_guest_call_yield`
+                    # runs ONE dispatch and reports where it ended; a non-zero pc is the row's
+                    # hand-over. Measured: row 0x802371BC, ONE dispatch in 24 441, where running the
+                    # callee to completion cost one 59-cycle block the original never spent while the
+                    # pc, the lr and every compared byte agreed.
+                    body.append('    cpu->lr = 0x%08Xu;   /* the chunk\'s bl sets lr before it can '
+                                'suspend */' % (int(pc, 16) + 4))
+                    body.append('    if (cpu->downcount <= tls_oracle_chain_threshold())')
+                    body.append('        return 0x%su;   /* the chunk suspends AT the in-chunk call */'
+                                % tgt)
+                    body.append('    { s64 tls_cyc = 0;')
+                    body.append('      u32 tls_y = tls_native_guest_call_yield(cpu, 0x%su, &tls_cyc);'
+                                '   /* in-block call %s */' % (tgt, ops))
+                    body.append('      cpu->downcount -= tls_cyc;')
+                    body.append('      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }')
                     return
                 body.append('    tls_native_guest_call(cpu, 0x%su);   /* in-block call %s */'
                             % (tgt, ops))

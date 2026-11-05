@@ -41,15 +41,15 @@ The runner is the vehicle; every migrated function is verified by the gate.
 
 | item | value |
 |---|---|
-| runner | built from the committed sources; **1 248 manifest rows**, `--check-rows` clean at **1 248/1 248**, `port_reconcile_rows.py` clean; binary sha256 `141583AE…` (`logs_ap/exe_batch24.sha256`) |
+| runner | built from the committed sources; **1 249 manifest rows**, `--check-rows` clean at **1 249/1 249**, `port_reconcile_rows.py` clean; binary sha256 **`F80359B2…`** (`logs_ap/exe_batch25.sha256`) |
 | instrument (NEW, verified) | **`MISMATCH-DC`** — the body's `ctx->downcount` against what the ORIGINAL's block left (`dc_entry − dcyc`), reported for every row whose body pays its own cycle costs (`[NativePiece] … 0 wrong decrementer drain`). Plus `TLS_NATIVE_TRACE_PC=<hex>` (trace ONE row of a 14-million-call run) and the `MISMATCH-MEM` **shape** line (both runs' store counts, `pc_end`, `guard`, `dcyc`, the row's own decrementer). The AP-DH `MISMATCH-LR-ORACLE` is skipped at a loop head, because a back edge never writes lr |
-| gate | the **accepted** state is `logs_ap/gate_apdi3.log` (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeMem] 972 715 642 / 0 differing / 0 non-RAM`, `[NativePiece] 54 055 500 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, `[NativeCharge] 43 726 532` = `[NativeLedger]`, `[NativeSelftest] PASS`). `gate_apdi1.log`/`gate_apdi2.log` are the same PASS at 1 270 rows and one instrument earlier |
-| control band | session start **CPU 12.32 / Gfx 20.25 ms** at frame 300 (`logs_ap/perf/base_next16.log`), against `base_next15`'s 13.15 / 18.84 on the last quiet day — i.e. quiet. **Take a control run before believing any gate**: the same accepted state has read handover 720 on a loaded host (AP-DH §6) |
-| the batch | reproducible in three commands: `python build/batch_list.py > build/fns.txt` then `python tools/port_emit_batch.py --write --fns (Get-Content build/fns.txt)` — then `--check-rows`, build, `native_check.ps1 -Frames 3520`, gate, `port_prune_rows.py`, `port_reconcile_rows.py`, re-gate. This session's batch: **21 functions / 67 rows emitted**, 22 pruned (never dispatched), **44 accepted** |
-| charge | **43 726 532** = AP-DH's 43 326 668 **+ 399 864**, over **+2 537 777** calls. **None of the movers is a loop row.** The movers, all measured: **a row with an in-block callee charges the callee's yields**; **a clean PIECE row charges nothing** (returning, chunk-exit, region **and yield** rows — 38 670 597 yields, every one 0); **a whole-function row charges its loop's yields**; **a same-chunk TAIL is credited one block**; **a same-chunk RETURN piece is NOT**; and **a yield row is credited NOTHING** (a tail was a `goto` in the original; a yield head is a dispatch the original really spent) |
-| natives | **1 248 rows, all accepted** — 1 204 inherited + **44 yield rows** (every one dispatched: minimum 5 calls, `0x800815C0`) |
-| held back | `port/decompiled/HOLD.txt` — 4 pcs (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`). **Plus one NEW, measured hold**: `0x802371BC` is commented out of the manifest with its reason inline (body at `build/fn_802371BC.c.held`) — see Next work item 1 |
-| tooling | **`tools/port_split_bl.py`** — `Chunks.downcounts(base)` (the chunk's own per-label cycle cost), `region_of()` → `(members, exits, calls, yields, bad)`, `parse_stop()`, and `--plan --asm` prints `YIELD <site> <mnem> -> <head> cond\|always` + `DC <addr> <n>`. **`tools/port_emit_pieces.py`** — renders both hand-over shapes, the `DC` lines only for a yielding region, `tls_native_guest_call_cycles` (an in-block call whose callee's cycles are paid) inside one, `goto label_<pc>` as every region's entry, the `yield:` atoms, and the `stwux` fix. **`recomp/host_runner.c`** — the probe takes a stop SET + `tail_credit`/`self_dc`; `tls_native_probe_loops`; `MISMATCH-DC`; `TLS_NATIVE_TRACE_PC`. **`tools/port_row_evidence.py <gate log>`** — the definition of done's "every new row dispatched" in one command (never-dispatched rows, the yield rows' call range, the run's loop-yield charge). **`tools/port_progress.py [--coverage]`** — progress in the plan's units (functions/bytes, and the dispatch-weighted view from `coverage.tsv`). **`tools/port_chunk_audit.py`** — every address the chunk emits more than once, and whether the copies agree (the planner keeps the first). **`tools/port_region_dump.py <pc> [lo] [hi]`** — a region's instructions with the chunk's decrements, transfer kinds and `[HEAD]` marks |
+| gate | the **accepted** state is `logs_ap/gate_apdj1.log` (1 249 rows, PASS attempt 1, `[NativeCharge] 43 301 486` = `[NativeLedger]`, `[NativeMem] 972 796 010 / 0 differing / 0 non-RAM`, `[NativePiece] 54 079 408 / 0 wrong pc / 0 wrong lr / 0 wrong drain`, bin `F80359B2…`) (handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, luma 89.89 / 38.20, save **1 348 992 / 29 344 B**, `[NativeSelftest] PASS`) — AP-DI's accepted state before AP-DJ re-shaped three rows. `gate_apdi1.log`/`gate_apdi2.log` are the same PASS at 1 270 rows and one instrument earlier |
+| control band | session start **CPU 13.25 / Gfx 20.18 ms** at frame 300 (`logs_ap/perf/base_next17.log`), against `base_next15`'s 13.15 / 18.84 on the last quiet day — i.e. quiet. **Take a control run before believing any gate**: the same accepted state has read handover 720 on a loaded host (AP-DH §6) |
+| the batch | reproducible in three commands: `python build/batch_list.py > build/fns.txt` then `python tools/port_emit_batch.py --write --fns (Get-Content build/fns.txt)` — then `--check-rows`, build, `native_check.ps1 -Frames 3520`, gate, `port_prune_rows.py`, `port_reconcile_rows.py`, re-gate. **AP-DJ's batch: 3 yielding rows re-emitted** (the in-chunk-`bl` suspension form) and the held row **accepted** — 1 249 rows, nothing pruned. AP-DI's batch was 21 functions / 67 rows emitted, 22 pruned, 44 accepted |
+| charge | **43 301 486** = AP-DI's 43 726 532 **− 425 046** over **+23 692** calls — the three re-shaped rows now stop their dispatch where the original stopped, so the dispatch census moves slightly (loop yields 38 670 597 → 38 894 124). **None of the movers is a loop row.** **None of the movers is a loop row.** The movers, all measured: **a row with an in-block callee charges the callee's yields**; **a clean PIECE row charges nothing** (returning, chunk-exit, region **and yield** rows — 38 670 597 yields, every one 0); **a whole-function row charges its loop's yields**; **a same-chunk TAIL is credited one block**; **a same-chunk RETURN piece is NOT**; and **a yield row is credited NOTHING** (a tail was a `goto` in the original; a yield head is a dispatch the original really spent) |
+| natives | **1 249 rows, all accepted, every one dispatched** — 1 204 inherited + **45 yield rows**; `0x802371BC` is native now (24 349 calls, 0 blocks charged) |
+| held back | `port/decompiled/HOLD.txt` — 4 pcs (`0x80234C84`, `0x8009A018`, `0x801F0544`, `0x800A05FC`). **`0x802371BC` is NO LONGER held**: AP-DJ found the cause (the in-chunk `bl` is a suspension point), fixed the form and gated it in. The only holds left are the four in `HOLD.txt` |
+| tooling | **`tools/port_split_bl.py`** — `Chunks.downcounts(base)` (the chunk's own per-label cycle cost), `region_of()` → `(members, exits, calls, yields, bad)`, `parse_stop()`, and `--plan --asm` prints `YIELD <site> <mnem> -> <head> cond\|always` + `DC <addr> <n>`. **`tools/port_emit_pieces.py`** — renders both hand-over shapes, the `DC` lines only for a yielding region, `tls_native_guest_call_cycles` inside one and, since AP-DJ, `tls_native_guest_call_yield` for an in-block call whose callee can SUSPEND (the chunk's in-chunk `bl` is a suspension point), `goto label_<pc>` as every region's entry, the `yield:` atoms, and the `stwux` fix. **`recomp/host_runner.c`** — the probe takes a stop SET + `tail_credit`/`self_dc`; `tls_native_probe_loops`; `MISMATCH-DC`; `TLS_NATIVE_TRACE_PC`; `tls_native_guest_call_yield` (AP-DJ). **`tools/diff_block.py <chunk.c> <body.c> --from <pc>`** — the per-INSTRUCTION chunk-vs-body differ (the thing AP-DI wished for): run it FIRST when a drain disagrees. **`tools/dc_iter.py <plan> <head> <advance>`** — a walk loop's per-iteration cost set from the chunk's own decrements, which validates the cost model against every measured `dcyc`. **`tools/port_row_evidence.py <gate log>`** — the definition of done's "every new row dispatched" in one command (never-dispatched rows, the yield rows' call range, the run's loop-yield charge). **`tools/port_progress.py [--coverage]`** — progress in the plan's units (functions/bytes, and the dispatch-weighted view from `coverage.tsv`). **`tools/port_chunk_audit.py`** — every address the chunk emits more than once, and whether the copies agree (the planner keeps the first). **`tools/port_region_dump.py <pc> [lo] [hi]`** — a region's instructions with the chunk's decrements, transfer kinds and `[HEAD]` marks |
 | core | `tools/DolRecomp/` is git-ignored; patches 0001 + 0002 + 0003 reproduce it byte for byte. **AP-DI did not touch it** |
 | DLL | D3F7E31D… (G:/Program/aurora-spike/build2/libtls_aurora_live.dll), untouched |
 | call wall | 400 game functions in the 99 % slice: **71 leaf / 166 split / 8 inline / 13 mixed / 63 blocked / 79 indirect**. The loop form retired the whole `region: contains a LOOP` refusal class, so `port_survey_queue.py` now reports **0 refusals by `region:`** and the next wall is the 63 `blocked` functions |
@@ -96,36 +96,24 @@ the sessions so far are a few percent of the effort — but each one has retired
 44 rows cost one gate this time.
 
 ## Next work, in order
-
-**1. THE HELD ROW `0x802371BC` — one regime, one 59-cycle block, four suspects already ruled out.** The row made
-**24 441 calls and 24 440 are exact to the cycle** (`pc_end` = the oracle sentinel, `dcyc` = 1000 exactly, drain
-matching). The ONE exception is the dispatch that ran with a **FRESH decrementer** (`dc_entry = 417 > −256`,
-ending at the yield head `0x802371EC` with `dcyc = 685` instead of returning) and it drains exactly **one extra
-`DC 80237350` = 59** — case 3's PAIR loop head. `pc_end`, `lr`, `r3` and all 972 M compared bytes agree, and the
-gate passes with or without the row, so it is held on the drain alone. **Ruled out, each with the tool that does
-it:** the rendering (each family compared against the chunk's C by hand — `build/diff_render.py` — including the
-`rlwinm.` CR0 that selects case 3's pair loop), the duplicate emission (`python tools/port_chunk_audit.py
---region 0x802371BC` — 134 duplicated addresses, no disagreement; and globally the 425 cost-only duplicates are
-the counted-loop pattern the first-emission rule documents), the store-count asymmetry (`sthbrx`/`stwbrx` are
-rendered as byte stores, so 2-4× the journal entries for the same bytes), and the pc/lr/bytes. **What is LEFT** is
-the one regime the row only enters with a fresh decrementer: the walk loop processes SEVERAL table entries in one
-dispatch and the buffer is rewritten **in place**, so a later iteration reads what an earlier one wrote, and case 3
-selects its pair loop from `r29 = lha r29, 2(r28)` through `rlwinm. r0, r29, 31, 1, 31` → CR0 → `bc 12, 2`. Read
-that region's data flow next (`python tools/port_region_dump.py 0x802371BC 0x80237338 0x8023743C` is the window).
-**Tracing moves the anomaly** (frame 1688 → 1388 between runs) because the trace's I/O changes the pacing, so do
-not chase the frame number.
-
-**2. THE 63 `blocked` FUNCTIONS — the next wall, and the loop form was its last prerequisite but one.** An
-in-chunk callee that LEAVES the chunk needs call/return nesting: the inlined callee's own cross-chunk call is
+**1. THE 63 `blocked` FUNCTIONS — the next wall, and AP-DJ removed the last prerequisite it was waiting on.**
+An in-chunk callee that LEAVES the chunk needs call/return nesting: the inlined callee's own cross-chunk call is
 the exit, its continuation is a pc INSIDE it (so that pc wants its own row), and a callee with a returning path
-needs a `tls_native_guest_call`-style sub-call. `0x800A05FC` (held) is the test case, and it is now expressible
-on paper. The cycle model this session built (`DC` per label, `tls_native_guest_call_cycles`) is the piece a
-sub-call needs, so read `tools/port_split_bl.region_of()` and `tls_native_guest_call_impl` before starting.
+needs a sub-call. **AP-DJ is exactly that mechanism, one step short**: `tls_native_guest_call_yield` runs ONE
+dispatch of an in-block callee and hands its suspension back to the caller, and the caller resumes at a pc inside
+itself — which is the nesting this class needs. Read `tls_native_guest_call_yield` and `port_split_bl.region_of()`'s
+in-block-callee atom, then `tools/port_split_bl.region_of()` / `tls_native_guest_call_impl` before starting.
+`0x800A05FC` (held) is still the test case.
 
-**3. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
+**1b. THE HELD ROW `0x802371BC` IS CLOSED (AP-DJ).** Do not re-chase it: the 59-cycle drain was the in-chunk `bl`
+being a suspension point, not a data-flow difference in the in-place table rewrite. The rendering is ruled out for
+good by `tools/diff_block.py` (clean over all 215 instructions), and the cost model by `tools/dc_iter.py` (its
+per-iteration set `{6,7,9,12,15}` + 4 reproduces every measured `dcyc` — 25, 72, 1000 — exactly). The row is
+native: 24 349 calls, 0 blocks charged.
+**2. THE 582 ONE-TARGET INDIRECT SITES** (AP-DB §6): a one-target site is a `pc` row whose body returns the
 observed target, checked against the oracle's `pc_end`. Skip `atn_Task_executeChildren`'s 70-target site.
 
-**4. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
+**3. Phase 1's link target** (still absent): link the 990 compiled units with `main` + SDK shims and reach a
 native boot frame. `python tools/port_build.py --endian-scan`: 288 of 990 units pun guest memory 996 times —
 that is the retrofit list.
 
@@ -140,6 +128,19 @@ that is the retrofit list.
   timeline while agreeing on the pc and the stores. `DC` lines come from the chunk text — never guess a cost.
 * **A YIELD ROW IS CHARGED ZERO AND CREDITED NOTHING.** The `-1` same-chunk tail credit would under-charge one
   block per yield — 38 M of them in one run. `tls_native_probe_loops` passes `tail_credit = 0` for that reason.
+* **AN IN-CHUNK `bl` IS A SUSPENSION POINT — THE SAME LAW ONE LEVEL DOWN** (AP-DJ §2). The chunk emits
+  `ctx->lr = <cont>; if (downcount <= -BUDGET) { pc = <callee>; return; } goto label_<callee>;`, and when the
+  callee suspends at one of its own back edges its `return` unwinds the CALLER's frame: the original's enclosing
+  dispatch ends at the callee either way. A body that runs the callee to completion keeps executing past a point
+  where the original had already handed over — and NOTHING but `MISMATCH-DC` can see it, because the head the body
+  stops at later can be the same pc. A yielding region's in-block call MUST use `tls_native_guest_call_yield`
+  (and `--check-rows` now fails a row that uses the cycle-neutral form), and the row must name the CALLEE as a
+  `yield:` atom so the oracle stops there too.
+* **RULING OUT THE RENDERING IS ONE COMMAND, NOT A SESSION.** `python tools/diff_block.py <chunk.c> <body.c>
+  --from <pc> [--to <pc>]` compares the chunk's C against the body's per INSTRUCTION (address, decrement,
+  mnemonic, and with `--c` the statements) and tolerates only the mechanical. AP-DI hand-compared families for a
+  session and found nothing because there was nothing there; AP-DJ's `tools/dc_iter.py` then showed the cost
+  model was exact and the difference was WHERE THE DISPATCH ENDS. Run the differ FIRST when a drain disagrees.
 * **A YIELD ROW'S BODY PAYS ITS OWN DECREMENTER, SO THE PROBE MUST NOT** (`self_dc`). Charging both is the
   double-count that cost AP-DH its first gate, one level down.
 * **A REGION BODY MUST ENTER AT ITS OWN PC** (`goto label_<pc>` as its first statement): a back edge puts a

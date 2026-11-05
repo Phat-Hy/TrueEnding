@@ -116,8 +116,13 @@ def load():
             raise SystemExit('`yield:` is only for a `pc` row with no continuation: %r' % line)
         if yield_heads and stop is not None:
             raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % line)
-        if len(yield_heads) > 8:
-            raise SystemExit('more than 8 yield heads in one row: %r' % line)
+        # 5c.46 AP-DJ: 8 -> 12, because a yielding region now also names the CALLEE of every in-block
+        # call it contains (the chunk's in-chunk `bl` is a suspension point too). The biggest region in
+        # the manifest - 0x802371BC - has eight loop heads AND a self-recursive in-block call, i.e.
+        # exactly nine. The heads are an inline compound literal in the generated case, so the cap is
+        # a legibility limit, not an array bound.
+        if len(yield_heads) > 12:
+            raise SystemExit('more than 12 yield heads in one row: %r' % line)
         if len(set(yield_heads)) != len(yield_heads):
             raise SystemExit('duplicate yield head in one row: %r' % line)
         if stop is not None and ret != 'pc':
@@ -223,6 +228,13 @@ def render(rows):
                  ' * `tls_native_guest_call` restores ctx->downcount; a YIELDING region pays the\n'
                  ' * decrementer itself, so it pays the callee\'s cycles through this one instead. */')
     decls.append('extern s64 tls_native_guest_call_cycles(CPUState* ctx, u32 callee_pc);')
+    decls.append('/* 5c.46 AP-DJ: the in-chunk `bl` is a SUSPENSION POINT, and a YIELDING region must honour\n'
+                 ' * it. The chunk emits `ctx->lr = <cont>; if (downcount <= -BUDGET) { pc = <callee>;\n'
+                 ' * return; } goto label_<callee>;` - so the original\'s enclosing dispatch ENDS at the\n'
+                 ' * callee, both at the call itself and wherever the CALLEE\'s back edges suspend it.\n'
+                 ' * This variant runs ONE dispatch of the callee, reports its cycles (the caller pays\n'
+                 ' * them) and returns the pc the body must hand over, or 0 when the callee returned. */')
+    decls.append('extern u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles);')
     decls.append('/* The run summary\'s in-block half: which callee pcs ran inside a body, how often, and')
     decls.append(' * how many chunk dispatches each absorbed. Silent when no body made one. */')
     decls.append('extern void tls_native_inline_summary(void);')

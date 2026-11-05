@@ -1891,7 +1891,6 @@
 # ---- fn_800BEDA8 (0x800BEDA8, game_model.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x800BEDE4	tls_native_fn_800BEDE4	pc	none	ret:1060,yield:0x800BEE04,yield:0x800BEED8,yield:0x800BEF08,yield:0x800BEFE8,yield:0x800BF09C	# piece 1 (returns the caller's lr from r1+1060 - 4 columns?)
 # ---- atn_Curve_evaluate (0x8047202C, game_boss_cocoon_rush.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
-0x8047202C	tls_native_fn_8047202C	pc	none	yield:0x804720F8,yield:0x804722C0	# piece 0 (returns cpu->lr)
 # ---- atn_Arc_findFile (0x8046FBB0, game_boss_cocoon_laser_aim.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x8046FC88	tls_native_fn_8046FC88	pc	none	ret:276,yield:0x8046FCA0	# piece 1 (returns the caller's lr from r1+276 - 4 columns?)
 # ---- fn_80396298 (0x80396298, game_system_net_login.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
@@ -1911,13 +1910,11 @@
 # ---- fn_80235968 (0x80235968, game_res_font.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x802359B8	tls_native_fn_802359B8	pc	none	ret:84,yield:0x802359EC	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
 # ---- fn_8006945C (0x8006945C, game_boss.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
-0x8006945C	tls_native_fn_8006945C	pc	none	yield:0x8006949C,yield:0x800694A8,yield:0x800694B8	# piece 0 (returns cpu->lr)
 # ---- fn_804962B0 (0x804962B0, game_coliseum_ranking.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
 0x804962B0	tls_native_fn_804962B0	pc	none	yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 0 (returns cpu->lr)
 0x804962EC	tls_native_fn_804962EC	pc	none	ret:36,yield:0x804962D0,yield:0x804962DC,yield:0x80496320	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
 # ---- fn_802371BC (0x802371BC, game_res_msg.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 # 5c.46 AP-DI: HELD BACK (measured, AP-DI section 5c). Its body pays ONE extra 59-cycle block (DC 80237350, case 3's pair loop) on the one dispatch in ~24 400 that reaches the walk loop with a FRESH decrementer (dce = 417 > -256); every other call returns through the sentinel with dcyc = 1000 and the drain matching to the cycle. pc_end, lr and 972 M compared bytes all agree, and the gate passes with or without it - so it is held on the DRAIN alone. Body at build/fn_802371BC.c.held.
-#0x802371BC	tls_native_fn_802371BC	pc	none	yield:0x802371EC,yield:0x8023723C,yield:0x802372B0,yield:0x802372DC,yield:0x80237320,yield:0x80237350,yield:0x80237448,yield:0x802374D0
 # ---- fn_801055A8 (0x801055A8, game_collision_query.c): 13 of its pieces, EMITTED from the plan (0 refused), 13 new row(s).
 0x801055A8	tls_native_fn_801055A8	pc	none	yield:0x801055E4,yield:0x80105888	# piece 0 (returns cpu->lr)
 0x801057AC	tls_native_fn_801057AC	pc	none	ret:36,yield:0x801057B8,yield:0x801057F8,yield:0x80105888	# piece 6 (returns the caller's lr from r1+36 - 4 columns?)
@@ -1945,3 +1942,9 @@
 0x80147A78	tls_native_fn_80147A78	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 3 (returns the caller's lr from r1+36 - 4 columns?)
 0x80147A98	tls_native_fn_80147A98	pc	none	ret:36,yield:0x80147A80,yield:0x80147AB4	# piece 4 (returns the caller's lr from r1+36 - 4 columns?)
 0x80147AD0	tls_native_fn_80147AD0	pc	none	ret:36,yield:0x80147AB4	# piece 5 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- atn_Curve_evaluate (0x8047202C, game_boss_cocoon_rush.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8047202C	tls_native_fn_8047202C	pc	none	yield:0x80471FD0,yield:0x804720F8,yield:0x804722C0	# piece 0 (returns cpu->lr)
+# ---- fn_8006945C (0x8006945C, game_boss.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8006945C	tls_native_fn_8006945C	pc	none	yield:0x80069288,yield:0x8006949C,yield:0x800694A8,yield:0x800694B8	# piece 0 (returns cpu->lr)
+# ---- fn_802371BC (0x802371BC, game_res_msg.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x802371BC	tls_native_fn_802371BC	pc	none	yield:0x802371BC,yield:0x802371EC,yield:0x8023723C,yield:0x802372B0,yield:0x802372DC,yield:0x80237320,yield:0x80237350,yield:0x80237448,yield:0x802374D0	# piece 0 (returns cpu->lr)

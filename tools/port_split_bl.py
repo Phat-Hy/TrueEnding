@@ -666,6 +666,20 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     # exhausted regime (row 0x800C0AF0: guard 1 057, dc_entry -2 119 387, 1.08 M calls, 1.1 G blocks).
     # The rule that replaces it: THE BODY YIELDS AT THE BACK EDGE, exactly as the chunk does, using
     # the chunk's own per-block decrementer costs so that the test fires at the same iteration.
+    # 5c.46 AP-DJ: AN IN-CHUNK `bl` IS A SUSPENSION POINT TOO, so in a YIELDING region the row must
+    # name the CALLEE as well as the heads. The chunk emits
+    #     ctx->lr = <cont>;
+    #     if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) { ctx->pc = <callee>; return; }
+    #     goto label_<callee>;
+    # and when the callee SUSPENDS at one of its own back edges its `return` unwinds the caller's
+    # frame with it, so the ORIGINAL's enclosing dispatch ends at the callee in both cases. A body
+    # that runs the callee to completion instead keeps executing past a point where the original had
+    # already handed a pc to the chassis - the loop law one level down. Only a region that already
+    # yields takes the new shape; a non-yielding piece's charge is the oracle's own `dcyc`, which
+    # covers the callee, so its rows are untouched by this.
+    if yields:
+        for site, tgt in calls:
+            yields.append((site, 'bl', tgt, False))
     return [(a, members[a][0], members[a][1]) for a in order], exits, calls, yields, None
 
 
@@ -823,11 +837,15 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                 else:
                     print('      EXIT %08X %s' % (a, kind))
             for site, mnem, head, cond in ryields:
-                print('      YIELD %08X %-6s -> 0x%08X  %s'
-                      % (site, mnem, head,
-                         "cond: `if (cpu->downcount <= -BUDGET) return head;` then goto"
-                         if cond else
-                         'always: the chunk hands the head over on EVERY pass (no decrementer test)'))
+                if mnem == 'bl':
+                    note = ('the IN-CHUNK CALL: `if (downcount <= -BUDGET) { pc = callee; return; }` '
+                            'then the callee runs in-block and its OWN suspension ends this dispatch')
+                elif cond:
+                    note = "cond: `if (cpu->downcount <= -BUDGET) return head;` then goto"
+                else:
+                    note = ('always: the chunk hands the head over on EVERY pass (no decrementer '
+                            'test)')
+                print('      YIELD %08X %-6s -> 0x%08X  %s' % (site, mnem, head, note))
             if show_asm:
                 dc = chunks.downcounts(chunk_base(p['pc']))
                 for addr, mnem, ops in members:
@@ -1076,7 +1094,10 @@ def check_rows():
             # 5c.46 AP-DI: a YIELDING region pays the callee's cycles too and so calls
             # `tls_native_guest_call_cycles` - the same call, reportable. Both forms satisfy the audit;
             # the difference is the decrementer accounting, not whether the callee ran in-block.
-            for m in re.finditer(r'tls_native_guest_call(?:_cycles)?\s*\(\s*cpu\s*,\s*'
+            # 5c.46 AP-DJ: and the third form, `tls_native_guest_call_yield`, which is the same call
+            # with the callee's own suspension propagated (the chunk's in-chunk `bl` is a suspension
+            # point). All three are the callee running inside this body.
+            for m in re.finditer(r'tls_native_guest_call(?:_cycles|_yield)?\s*\(\s*cpu\s*,\s*'
                                  r'(0x[0-9A-Fa-f]{8})u?', body):
                 have.add(int(m.group(1), 16))
         missing = [t for t in need if t.target not in have]
@@ -1084,6 +1105,18 @@ def check_rows():
         if missing:
             note.append('MISSING in-block call(s): ' + ', '.join('%08X' % t.target
                                                                  for t in missing))
+        # 5c.46 AP-DJ: AND A YIELDING ROW MUST USE THE SUSPENSION-AWARE FORM. The chunk's in-chunk
+        # `bl` is a suspension point (`if (downcount <= -BUDGET) { pc = callee; return; }` before the
+        # goto, and the callee's own back edges unwind the caller's frame), so a body that pays the
+        # callee to completion keeps executing where the original had handed over - which is invisible
+        # to every check except the drain (measured: row 0x802371BC, ONE dispatch of 24 441, 59
+        # cycles). Audited here so a re-emit cannot quietly put the old shape back.
+        if row_yields and body:
+            for t in need:
+                if re.search(r'tls_native_guest_call(?:_cycles)?\s*\(\s*cpu\s*,\s*0x%08Xu'
+                             % t.target, body):
+                    note.append('yielding row calls 0x%08X cycle-neutrally (wants '
+                                'tls_native_guest_call_yield)' % t.target)
         if cont is not None and tail_stop is not None and chunk_base(pc) == chunk_base(tail_stop):
             note.append('piece boundary in the SAME chunk')
         if ret == 'pc' and ret_off is not None:

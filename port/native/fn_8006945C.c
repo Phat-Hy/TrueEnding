@@ -13,7 +13,7 @@
  * rows are verified on the pc they continue at, the lr the callee returns through, and the stores
  * byte for byte (AP-CQ/AP-CS). Piece bodies read their registers directly, so `args` is `none`.
  */
-// PORT-ROW: 0x8006945C  tls_native_fn_8006945C  pc  none  yield:0x8006949C,yield:0x800694A8,yield:0x800694B8   # piece 0 (returns cpu->lr)
+// PORT-ROW: 0x8006945C  tls_native_fn_8006945C  pc  none  yield:0x80069288,yield:0x8006949C,yield:0x800694A8,yield:0x800694B8   # piece 0 (returns cpu->lr)
 #include <string.h>
 #include <math.h>
 #include "cpu/cpu.h"
@@ -308,7 +308,13 @@ label_80069658:;
 label_8006965C:;
     cpu->gpr[3] = cpu->gpr[1] + 8u;   /* addi r3,r1,8 */
 label_80069660:;
-    cpu->downcount -= tls_native_guest_call_cycles(cpu, 0x80069288u);   /* in-block call 0x80069288, its cycles paid */
+    cpu->lr = 0x80069664u;   /* the chunk's bl sets lr before it can suspend */
+    if (cpu->downcount <= tls_oracle_chain_threshold())
+        return 0x80069288u;   /* the chunk suspends AT the in-chunk call */
+    { s64 tls_cyc = 0;
+      u32 tls_y = tls_native_guest_call_yield(cpu, 0x80069288u, &tls_cyc);   /* in-block call 0x80069288 */
+      cpu->downcount -= tls_cyc;
+      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
 label_80069664:;
     cpu->downcount -= 3u;   /* the chunk pays this on entry */
     cpu->gpr[31] = cpu->gpr[31] + 8u;   /* addi r31,r31,8 */
