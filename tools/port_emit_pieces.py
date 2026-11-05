@@ -425,7 +425,20 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         elif kind == 'lha':
             body.append('    cpu->gpr[%d] = (u32)(s32)(s16)mem_read16(cpu, %s);   /* lha r%d,%d(%s) */' % (d, ea, d, off, base))
         elif kind == 'lfs':
-            body.append('    cpu->fpr[%d] = (f64)tls_ldf32(cpu, %s);   /* lfs f%d,%d(%s) */' % (d, ea, d, off, base))
+            # 5c.46 AP-DM: `lfs` WRITES ps1 TOO, and the core's own model says so: `write_single_result`
+            # (cpu.c) sets `fpr[d]` AND `ps1[d]` for every single-precision result, and the chunk's
+            # `lfs` inlines exactly that —
+            #     f64 value = dolrecomp_f32_from_bits(mem_read32(ctx, ea));
+            #     ctx->fpr[d] = value;  ctx->ps1[d] = value;
+            # `fmr`/`fneg`/`fabs` do NOT copy ps1 (each verified against the chunk), so this was the
+            # only hand-rolled float form missing it. Found by the register comparison on
+            # atn_Model_drawMeshNode: ps1[11] oracle 3FEC3C3C40000000 constant, body 0 or per-call
+            # garbage, on 65 460 calls — invisible to the store comparison wherever the value is only
+            # consumed by more `ps_*` math.
+            body.append('    cpu->fpr[%d] = (f64)tls_ldf32(cpu, %s);   /* lfs f%d,%d(%s) */'
+                        % (d, ea, d, off, base))
+            body.append('    cpu->ps1[%d] = cpu->fpr[%d];   /* lfs writes the paired-single half too */'
+                        % (d, d))
         else:
             body.append('    cpu->fpr[%d] = tls_ldf64(cpu, %s);   /* lfd f%d,%d(%s) */' % (d, ea, d, off, base))
     elif kind in ('lwzx', 'lbzx', 'lhzx', 'lhax', 'lfsx', 'lfdx',
@@ -462,6 +475,11 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             raise Refuse(ops)
         body.append('    %s;   /* %s %s */' % (C, kind, ops))
+        if kind == 'lfsx':
+            # 5c.46 AP-DM: the INDEXED `lfs` writes ps1 as well, exactly like the D-form (the chunk's
+            # `lfsx` inlines the same two assignments).
+            body.append('    cpu->ps1[%d] = cpu->fpr[%d];   /* lfsx writes the paired-single half too */'
+                        % (r, r))
     elif kind == 'rlwinm' or kind == 'rlwinm.':
         m = re.match(r'r(\d+), r(\d+), (\d+), (\d+), (\d+)$', ops)
         d, s, sh, mb, me = (int(x) for x in m.groups())

@@ -19445,3 +19445,23 @@ the fix holds, re-emit the whole batch (it changes every body with an `lfs`) and
 state as it stands: manifest 1 250 rows, `--check-rows` 0, binary `23E1022F…` built from `HEAD`, gate PASS on
 record `logs_ap/gate_apdm_restore.log` attempt 2 — and a re-gate is OWED because this session ended on a host
 that cannot gate.** Batch bodies: `build/apdm_held/` (39 files). Batch spec: `build/fns_apdm.txt`.
+
+**10. THE ps1 FIX WAS TESTED ON A QUIET HOST AND IS NOT THE CAUSE — the three rows fail with the SAME two hashes.** With `fifa15` closed, the control run read **CPU 12.54 / Gfx 15.75 ms** at frame 300 (`logs_ap/perf/base_next19.log`), and the three-row set WITH the `lfs`→ps1 fix gated
+**handover 1 680, popup `25B1B9D3…`, content `506EDF59…` luma 42.45** — byte-identical to the pre-fix failure
+(`logs_ap/gate_apdm_ps1.log`, attempts 1 and 2 both). So:
+
+* the `lfs` omission of `ps1` is REAL and the fix matches the chunk (and the core: `write_single_result` in
+  `cpu.c` sets `fpr[d]` AND `ps1[d]`; `fmr`/`fneg`/`fabs` do not, verified against the chunk) — it stays in the
+  emitter as a correctness improvement;
+* it is **not** what moves the picture, and the ps1[11] difference was a **fellow symptom**, not the cause;
+* the loaded-host runs of round 2 (handover 720/780/1080, white frames) were **host artefacts**, exactly as
+  flagged.
+
+**11. So the three rows move the picture while agreeing on:** every stored byte, the exit pc, the lr, the
+decrementer drain, the charge (0), and — with `TLS_NATIVE_REGS=1` — every GPR, CR, XER, CTR, FPSCR, `fpr` and
+`ps1`. **What is left to look at, in this order:** (a) the *pixel* diff — capture `build/recomp/d3d11_screenshot_2864.ppm`
+in both states and find WHICH pixels move (the file is written by every gate run and `cadence_run.ps1 -Shots 2800`
+can produce a matching pair without a full gate); (b) GQR (`mtgqr`), MSR and the time base, which the checker
+does not compare; (c) whether the row changes the guest's *block census* in a way the charge doesn't see — the
+3-row run moved the census by +744 766 native calls and −28 677 charged blocks once, and a census change with
+1:1 dispatch accounting is a contradiction worth chasing on its own.
