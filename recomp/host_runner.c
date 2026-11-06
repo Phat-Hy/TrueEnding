@@ -116,6 +116,63 @@ void tls_native_ledger_summary(void) {
     fflush(stdout);
 }
 
+/* 5c.46 AP-DR: THE SAME-CHUNK RETURN'S BUDGET TEST - the one datum AP-CP's tail credit and AP-DE's
+ * refused piece credit disagree about. It was the CANDIDATE explanation for the held row 0x800A1340
+ * and it is NOT: the row returns into its own chunk with a non-exhausted decrementer 530 times out of
+ * 31 238 calls, i.e. 530 blocks against a +16 496-block delta. The row's story is the sentinel STORE
+ * (see tls_repair_oracle_lr_store below). The class is real and it is bigger than the row, so it is
+ * counted here for the batch that will charge it.
+ *
+ * A row that ends at the guest's `blr` hands its target pc to the chassis, which dispatches it as its
+ * own block. The CHUNK only does that when the decrementer is exhausted at the `blr`:
+ *
+ *     return_dispatch_<base>:
+ *         if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) return;   <- chassis dispatches it
+ *         switch (ctx->pc) { case <a label of THIS chunk>: goto label_...; }    <- CHAINS: no dispatch
+ *         default: return;                                                      <- another chunk: dispatches
+ *
+ * So a RETURN whose target is inside the row's own chunk costs the native case ONE block the original
+ * did not spend - the exact mirror of AP-CP's same-chunk TAIL credit - but ONLY while the decrementer
+ * is not exhausted. AP-DE tried the credit WITHOUT that test and moved the content frame, which is
+ * consistent: half of these returns happen with an exhausted decrementer, where the original really
+ * did dispatch the target and a credit would give back a block the original spent. MEASURED on the
+ * accepted 1 718-row set at 2 100 frames: 75 rows, 52 516 chained against 1 177 365 exhausted - so
+ * charging it correctly moves the accepted total, and the gate's references were recorded with the
+ * over-charge. That is a batch of its own with its own argued re-record.
+ *
+ * Inert unless armed (TLS_NATIVE_RETCHAIN=1): this counts and names, it changes no charge. */
+#define TLS_RETCH_PCS 256
+static struct { u32 pc; u32 chain; u32 plain; } s_retch[TLS_RETCH_PCS];
+static u32 s_retch_n;
+static int s_retch_on = -1;
+static int s_framechg_on = -1;     /* AP-DR: per-frame block/charge dump */
+static u32 s_leak_reports;        /* AP-DR: cap on the sentinel-dispatch report */
+static u32 s_lr_slot_pc, s_lr_slot_ea, s_lr_slot_val;   /* AP-DR: the last ret:<off> slot the probe replaced */
+static u32 s_lr_slot_pending;     /* AP-DR: 1 while the probe has replaced it and not restored it */
+static void tls_retch_add(u32 pc, int chained) {
+    u32 i;
+    for (i = 0; i < s_retch_n; i++) if (s_retch[i].pc == pc) break;
+    if (i == s_retch_n) {
+        if (s_retch_n >= TLS_RETCH_PCS) return;
+        s_retch_n++;
+        s_retch[i].pc = pc;
+    }
+    if (chained) s_retch[i].chain++; else s_retch[i].plain++;
+}
+void tls_native_retch_summary(void) {
+    if (s_retch_on <= 0) return;
+    u32 total_c = 0, total_p = 0;
+    for (u32 i = 0; i < s_retch_n; i++) { total_c += s_retch[i].chain; total_p += s_retch[i].plain; }
+    printf("[NativeRetCh] %u row(s) returned into their OWN chunk: %u with the decrementer NOT "
+           "exhausted (the original CHAINED - each costs this row one block the original never spent) "
+           "and %u with it exhausted (the original dispatched the target too - no credit)\n",
+           s_retch_n, total_c, total_p);
+    for (u32 i = 0; i < s_retch_n; i++)
+        printf("[NativeRetCh]   0x%08X same-chunk return(s): chained=%u exhausted=%u\n",
+               s_retch[i].pc, s_retch[i].chain, s_retch[i].plain);
+    fflush(stdout);
+}
+
 void tls_native_charge(int blocks) {
     s_native_charge_calls++;
     if (blocks == 0) return;
@@ -563,6 +620,9 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
         const u32 ea = ctx->gpr[1] + (u32)lr_slot;
         returning_lr = mem_read32(ctx, ea);
         mem_write32(ctx, ea, TLS_ORACLE_LR);
+        /* 5c.46 AP-DR: remember the slot, so a sentinel that reaches the chassis can be traced to
+         * the probe that wrote it (or to the frame word it was copied into). */
+        s_lr_slot_pc = pc; s_lr_slot_ea = ea; s_lr_slot_val = returning_lr; s_lr_slot_pending = 1;
     }
 
     s_j_cpu = ctx;
@@ -660,7 +720,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_j_orig_n = s_j_n;
     /* Put the caller's real lr back into the frame slot the sentinel replaced (5c.46 AP-DE), so the
      * native body reads the same bytes the original would have. */
-    if (lr_slot >= 0) mem_write32(ctx, ctx->gpr[1] + (u32)lr_slot, returning_lr);
+    if (lr_slot >= 0) { mem_write32(ctx, ctx->gpr[1] + (u32)lr_slot, returning_lr); s_lr_slot_pending = 0; }
 
     if (s_j_overflow) {
         /* The undo is incomplete: continuing would measure memory the oracle double-wrote. */
@@ -765,6 +825,13 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
              * MOVED the gate's content frame (43 005 902 blocks, frame 2800 65517FCF vs 54CB46BD),
              * which is what "the piece protocol charges zero" looks like when it is violated. */
             if (same_chunk_return) s_native_ret_credit++;
+            /* 5c.46 AP-DR: and WHETHER the original would have chained there. `s.downcount` is the
+             * decrementer as the original's `blr` left it, so `s_probe.chained` is exactly the test
+             * `return_dispatch_<base>` makes before its switch. Counted, never charged - see the note
+             * above tls_retch_add for why it is a batch of its own and not this row's story. */
+            if (s_retch_on < 0) s_retch_on = getenv("TLS_NATIVE_RETCHAIN") ? 1 : 0;
+            if (s_retch_on && lr_slot >= 0 && same_chunk_return)
+                tls_retch_add(pc, s_probe.chained);
             if (s_probe.at_yield) s_native_yield_calls++;
             tls_native_charge(charged_blocks);
             tls_ledger_add(pc, 0, 1, (s64)charged_blocks);
@@ -1438,6 +1505,54 @@ void tls_native_guest_call(CPUState* ctx, u32 callee_pc) {
     tls_native_guest_call_impl(ctx, callee_pc);
 }
 
+/* 5c.46 AP-DR: THE SENTINEL THAT THE CALLEE *STORED*, and why AP-CQ's exclusion window is not dead
+ * memory after all.
+ *
+ * An in-block call runs the callee with `ctx->lr = TLS_ORACLE_LR`, because that sentinel is what makes
+ * the chunk stop where the original's dispatch stopped (a `blr` to an address no chunk can continue
+ * at). The callee's standard MWCC prologue is
+ *
+ *     stwu r1, -N(r1); mflr r0; stw r0, N+4(r1)
+ *
+ * so the sentinel is WRITTEN INTO GUEST MEMORY at [caller_sp + 4] - the 8-byte linkage area the ABI
+ * reserves for exactly this. AP-CQ excluded [sp_entry, sp_entry + 8) from the store comparison for
+ * that reason, on the claim that "nothing reads them after the return".
+ *
+ * THAT CLAIM IS FALSE WHEN THE CALLEE SUSPENDS. A callee that hands a loop head back to the chassis
+ * keeps its frame, and the dispatch that RESUMES it at that head later runs its epilogue
+ * (`lwz r0, N+4(r1); mtlr r0; blr`), which loads the saved lr back out of the frame. In the original
+ * that slot holds the CALL SITE'S CONTINUATION, because the chunk's `bl` wrote it before the call;
+ * here it holds the sentinel. The guest then returns to 0x8FFFFFFC and the chassis dispatches it.
+ *
+ * MEASURED (block trace of frame 1948, row 0x800A1340 installed): the chassis dispatches 8FFFFFFC
+ * five times inside that frame and never in the accepted state, the dispatch that leaves it in lr is
+ * 0x800A0A24 (a suspension head INSIDE fn_800A09D0 whose frame slot still holds the sentinel), and
+ * every dispatch after it walks a different path (0x800A0D64, 0x80097B14, 0x800A0A68 against the
+ * accepted state's 0x800A13D8 -> 0x800DC500) - which is the accounting difference that moves the
+ * gate's popup frame. Two more rows leak it once each in the accepted state (0x802371BC at frame
+ * 1688), i.e. this is a live defect in the accepted set, and the row is only the first to lean on it.
+ *
+ * THE FIX: after the callee runs, no word in the range the callee could have stored lr into may still
+ * hold the sentinel. The window is [current sp, caller_sp + 8): the callee's own live frame and the
+ * caller's linkage area, both of which hold the sentinel only because THIS helper put it in lr. The
+ * value it should hold is the one the original stored - the call site's continuation, which the body
+ * already put in `ctx->lr` before calling (`saved_lr`). Nothing else in the guest can legitimately
+ * equal the sentinel, so the scan cannot corrupt a real value. */
+#define TLS_LR_REPAIR_WINDOW 0x4000u
+static u32 s_inline_lr_store;   /* AP-DR: words repaired from the sentinel to the site's continuation */
+static void tls_repair_oracle_lr_store(CPUState* ctx, u32 caller_sp, u32 saved_lr) {
+    u32 lo = ctx->gpr[1] & ~3u;
+    u32 hi = caller_sp + 8u;
+    if (saved_lr == TLS_ORACLE_LR) return;          /* nothing to repair with */
+    if (lo > caller_sp) lo = caller_sp & ~3u;       /* the callee returned: just the linkage area */
+    if (hi - lo > TLS_LR_REPAIR_WINDOW) hi = lo + TLS_LR_REPAIR_WINDOW;
+    for (u32 a = lo; a < hi; a += 4u) {
+        if (mem_read32(ctx, a) != TLS_ORACLE_LR) continue;
+        mem_write32(ctx, a, saved_lr);
+        s_inline_lr_store++;
+    }
+}
+
 /* 5c.46 AP-DI: THE IN-BLOCK CALL'S CYCLES, FOR A BODY THAT PAYS ITS OWN DECREMENTER COSTS.
  *
  * `tls_native_guest_call` is CYCLE NEUTRAL on purpose: it restores ctx->downcount, because every
@@ -1504,6 +1619,7 @@ static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc) {
     const s64 cycles = saved_dc - ctx->downcount;    /* what the callee's own chunks burned */
     ctx->lr = saved_lr;
     ctx->downcount = saved_dc;
+    tls_repair_oracle_lr_store(ctx, ctx->gpr[1], saved_lr);   /* AP-DR: the sentinel the callee stored */
 
     /* 5c.46 AP-DI: the ONE accounting in a yielding body that is not a mirror of the chunk's own text is
      * this payment, so it gets its own line when a row is being traced. `s_probe.pc` is the ROW the body
@@ -1561,6 +1677,7 @@ static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc) {
 u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
     const u32 saved_lr = ctx->lr;
     const s64 saved_dc = ctx->downcount;
+    const u32 call_sp = ctx->gpr[1];   /* AP-DR: the caller's sp, so the callee's linkage area is known */
     const u32 entry_chunk = tls_chunk_base(callee_pc);
     u32 end_pc;
 
@@ -1595,6 +1712,9 @@ u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
     end_pc = ctx->pc;
     *cycles = saved_dc - ctx->downcount;      /* what the callee's own chunk burned */
     ctx->downcount = saved_dc;                /* the caller pays it, once */
+    /* 5c.46 AP-DR: the MEMORY half of the sentinel rule (see tls_repair_oracle_lr_store). Done before
+     * the lr decision below, because the repair value is the site's continuation either way. */
+    tls_repair_oracle_lr_store(ctx, call_sp, saved_lr);
     /* 5c.46 AP-DL: THE lr THE DISPATCH LEFT BEHIND, NOT THE ONE WE ARRIVED WITH.
      *
      * When the callee RETURNS, its `blr` read ctx->lr (our sentinel) and wrote only ctx->pc, so the
@@ -1656,6 +1776,10 @@ void tls_native_inline_summary(void) {
     if (s_inline_lr_leak)
         printf("[NativeInline] %u of them SUSPENDED without writing lr (the sentinel was replaced "
                "by the site's continuation - 5c.46 AP-DP)\n", s_inline_lr_leak);
+    if (s_inline_lr_store)
+        printf("[NativeInline] %u stack word(s) repaired from the probe's sentinel to the site's "
+               "continuation (5c.46 AP-DR: the callee STORES lr, and a resumed callee reads it back)\n",
+               s_inline_lr_store);
     for (u32 i = 0; i < s_inline_pc_n; i++)
         printf("[NativeInline]   0x%08X  %u call(s), %u dispatch(es)\n", s_inline_pc[i].pc,
                s_inline_pc[i].n, s_inline_pc[i].disp);
@@ -2468,6 +2592,32 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
             break;
         }
         u32 pc_before = ctx->pc;
+        const u32 pc_lr_before = ctx->lr;   /* AP-DR: the lr this dispatch arrives with */
+        /* 5c.46 AP-DR: THE PROBE'S SENTINEL MUST NEVER REACH THE GUEST - and it reached ctx->pc.
+         *
+         * The lr half of this rule is AP-DP's (`tls_native_guest_call_yield` restores `saved_lr`
+         * when the callee suspended without writing lr). This is the OTHER half: a block trace of
+         * frame 1948 shows the chassis DISPATCHING pc=0x8FFFFFFC in the state that has row
+         * 0x800A1340 installed and never in the accepted state, and every dispatch after it walks a
+         * different path (0x800A0D64, 0x80097B14, 0x800A0A68 ... where the accepted state runs
+         * 0x800A13D8 -> 0x800DC500). Naming the row whose probe left it there is the whole point. */
+        if (pc_before == TLS_ORACLE_LR && s_leak_reports < 16) {
+            s_leak_reports++;
+            printf("[NativeLeak] frame=%d the chassis is dispatching the ORACLE SENTINEL 8FFFFFFC: "
+                   "lr=%08X last row probe pc=%08X probe_active=%d inline calls=%u sp=%08X "
+                   "last lr_slot pc=%08X ea=%08X val=%08X pending=%u\n",
+                   g_runner_current_frame, ctx->lr, s_probe.pc, s_probe.active, s_inline_calls,
+                   ctx->gpr[1], s_lr_slot_pc, s_lr_slot_ea, s_lr_slot_val, s_lr_slot_pending);
+            /* Which stack word actually HOLDS the sentinel: the probe restores the slot it wrote,
+             * so a hit here is either that slot (the restore missed) or a DIFFERENT one that the
+             * probe's temporary value reached by being copied into a callee's frame. */
+            for (u32 off = 0; off < 0x600u; off += 4) {
+                const u32 a = ctx->gpr[1] + off;
+                if (mem_read32(ctx, a) == TLS_ORACLE_LR)
+                    printf("[NativeLeak]   [sp+0x%03X] (=%08X) holds the sentinel\n", off, a);
+            }
+            fflush(stdout);
+        }
         /* 5c.46 AP-DM ROUND 9: THE INPUTS AT ONE GUEST PC, IN BOTH STATES.
          *
          * The dispatch trace says the two states dispatch the SAME block (0x8007557C) and then go
@@ -2567,6 +2717,17 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
                 else s_ind_changed_unlisted++;
             }
         } else if (!dolrecomp_call(ctx, ctx->pc)) return 0;
+        /* 5c.46 AP-DR: WHICH DISPATCH LEFT THE SENTINEL IN lr. The chassis dispatching 8FFFFFFC as
+         * a pc means the PREVIOUS dispatch ended with ctx->lr = the sentinel and a `blr` used it. The
+         * row whose oracle invented it is the one that must be fixed, so the transition is named
+         * here (lr before -> lr after) rather than inferred. */
+        if (ctx->lr == TLS_ORACLE_LR && pc_lr_before != TLS_ORACLE_LR && s_leak_reports < 24) {
+            s_leak_reports++;
+            printf("[NativeLeak] frame=%d the dispatch of %08X LEFT the ORACLE SENTINEL in lr "
+                   "(it was %08X); pc now %08X, sp=%08X\n",
+                   g_runner_current_frame, pc_before, pc_lr_before, ctx->pc, ctx->gpr[1]);
+            fflush(stdout);
+        }
         if (ctx->exception) return 0;
         blocks++;
         /* 5c.46 AP-CJ: charge the dispatches a MIGRATED function would have consumed, so the
@@ -3888,6 +4049,18 @@ int main(int argc, char** argv) {
             QueryPerformanceCounter(&t_end);
         }
 
+        /* 5c.46 AP-DR: PER-FRAME BLOCK AND CHARGE TOTAL, `TLS_NATIVE_FRAMECHG=1`.
+         *
+         * The gate's `(N blks)` line prints every 30th frame, which is too coarse to FIND the frame
+         * where a candidate row's accounting first differs from the accepted state's. This prints
+         * every frame: the frame's own block count and the run's cumulative native charge. Two runs
+         * of two states differ at the FIRST frame whose pair is not identical, and that frame's block
+         * trace then names the dispatch that cost the extra block. Inert when off. */
+        if (s_framechg_on < 0) s_framechg_on = getenv("TLS_NATIVE_FRAMECHG") ? 1 : 0;
+        if (s_framechg_on)
+            printf("[NativeFrameChg] %d %d %lld\n", frame, frame_blocks,
+                   (long long)s_native_charge_total);
+
         if (frame % 30 == 0 && qpc_freq.QuadPart > 0) {
             double ms_vb  = (double)(t1.QuadPart - t_start.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
             double ms_cpu = (double)(t2.QuadPart - t1.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
@@ -3995,6 +4168,8 @@ int main(int argc, char** argv) {
     /* 5c.46 AP-CQ: the continuation split's half - the pc each piece row continues at, and the lr
      * the callee returns through. Silent unless a `pc` row was dispatched. */
     tls_native_piece_summary();
+    /* 5c.46 AP-DR: the same-chunk RETURN's budget split (inert unless TLS_NATIVE_RETCHAIN=1). */
+    tls_native_retch_summary();
     /* 5c.46 AP-CR: the in-block half - which callees ran INSIDE a migrated body's own block and how
      * many dispatches each absorbed. Silent unless a body made one, because a mechanism that never
      * ran in the measured frames proves nothing. */

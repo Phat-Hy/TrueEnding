@@ -155,7 +155,25 @@ Set-Location $root
 # grow ~40-60 KB per publish. So the old cause is unproven; if it returns, host_runner.c's
 # SetUnhandledExceptionFilter now prints the fatal exception code, the faulting module and the
 # publish/readback counters at the moment of death, instead of leaving a log that simply stops.
-$EXPECTED_SHA = 'A81F3E35D32232C6CAF2B6AE07DA34203637CD18CFC9F4351128CB91F95372B2'
+# 5c.46 AP-DR: THE POPUP HASH WAS RE-RECORDED, DELIBERATELY, AND HERE IS WHY (A81F3E35 -> 05E45FF1).
+#
+# The accepted 1 718-row state carried ONE probe defect, and the old popup hash was recorded over it.
+# A migrating body runs an in-block callee with `ctx->lr = 0x8FFFFFFC` so the chunk stops where the
+# original's dispatch stopped; the callee's standard MWCC prologue (`mflr r0; stw r0, N+4(r1)`) then
+# STORES that sentinel into the caller's 8-byte linkage area. AP-CQ excluded exactly those bytes from
+# the store comparison on the claim that "nothing reads them after the return" - which is false when
+# the callee SUSPENDS: the dispatch that resumes it at its loop head runs its epilogue, which loads
+# the sentinel back into lr, and the chassis then dispatches 0x8FFFFFFC as a pc. Measured by block
+# trace: the accepted state does it once, at frame 1688, admitted by row 0x802371BC; every frame's
+# block/charge accounting is identical to the fixed state's up to and including 1687 and differs from
+# 1688 on. The repair (`tls_repair_oracle_lr_store`) restores the site's continuation in every stack
+# word that still holds the sentinel, after which the chassis never dispatches 0x8FFFFFFC, the store
+# comparison still reports 0 differing bytes, and the popup frame moves to 05E45FF1 with an UNCHANGED
+# luma (89.89) and UNCHANGED content/handover/save - i.e. the same picture, a fraction of a frame
+# elsewhere in the animation. Landing the fix also installs the held row 0x800A1340, which the fix
+# makes timeline-neutral (popup 05E45FF1 with 1 718 and with 1 719 rows). Recorded on 3/3 identical
+# attempts; `logs_ap/dr_gate_acc_fix*` (fix, 1 718 rows) and `logs_ap/dr_gate_row_fix*` (fix + row).
+$EXPECTED_SHA = '05E45FF1DA3C9C235D7374040567B2422F43247988D167B37CB79E6AB65FC364'
 $SHOT_FRAME   = '3500'
 $INPUT        = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 
