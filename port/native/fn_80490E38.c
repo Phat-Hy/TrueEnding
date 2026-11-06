@@ -40,6 +40,27 @@ static u32 tls_rotl32(u32 v, u32 sh) {
     return sh ? ((v << sh) | (v >> (32u - sh))) : v;
 }
 
+/* 5c.46 AP-DT: THE REGISTERS THE FOLD DROPPED, and the CR0 of the record form. The register
+ * comparison reported **gpr4 on 277 113 calls of this row and 34 641 of 0x80490E78** - the body
+ * computes the intermediate `b` and the new counter word `nw` as locals and never writes the register
+ * the original had them in:
+ *
+ *   `rlwinm r4,r4,1,31,31` leaves **r4 = b** on the CALL path (t == 0), which is the state handed
+ *   over at `bl 0x8009EB20`; and `lwz r4,136(r31)` + `rlwimi r4,r0,16,1,15` leave **r4 = nw** on the
+ *   MERGE path and at PIECE 1's `blr`. `add. r0,r0,r4` is a RECORD FORM: it writes CR0 from t, and
+ *   `bc 4,2` tests it. Both are reproduced the way the chunk inlines them (`emit_compare_s32`:
+ *   LT/GT/EQ bits plus SO from XER bit 0). */
+static void tls_cr0_set(CPUState* cpu, u32 bits) {
+    cpu->cr = (cpu->cr & ~0xF0000000u) | ((bits | (((u32)cpu->xer >> 31) & 1u)) << 28);
+}
+static u32 tls_cmp_bits_s32(s32 a, s32 b) {
+    u32 bits = 0u;
+    if (a < b) bits |= 0x8u;
+    if (a > b) bits |= 0x4u;
+    if (a == b) bits |= 0x2u;
+    return bits;
+}
+
 u32 tls_native_fn_80490E38(CPUState* cpu, u32 self) {
     const u32 entry_sp = cpu->gpr[1];
     const u32 frame = entry_sp - 16u;
@@ -53,7 +74,9 @@ u32 tls_native_fn_80490E38(CPUState* cpu, u32 self) {
     const u32 sum = (w & 0xFFFFu) + ((w >> 16) & 0x7FFFu);
     const u32 a = (sum & 7u) << 29;                     /* rlwinm r0,r4,29,0,2 (mask keeps 3 bits) */
     const u32 b = (sum >> 31) & 1u;                     /* rlwinm r4,r4,1,31,31 */
+    cpu->gpr[4] = b;                                    /* r4 = b on the CALL path (AP-DT) */
     const u32 t = (u32)(tls_rotl32(a - b, 3u) + b);     /* rlwinm r0,r0,3,0,31 (ROTATE) / add. */
+    tls_cr0_set(cpu, tls_cmp_bits_s32((s32)t, 0));      /* add. is a record form: CR0 = t (AP-DT) */
 
     if (t != 0u) {
         /* THE MERGE PATH: run PIECE 1's epilogue here, in this block (see the note above). */
@@ -61,6 +84,7 @@ u32 tls_native_fn_80490E38(CPUState* cpu, u32 self) {
         const u32 nw = (w & 0x8000FFFFu) | (((old + 1u) & 0x7FFFu) << 16);
         mem_write32(cpu, self + 0x88u, nw);             /* stw r4,136(r31) */
         cpu->gpr[3] = old;
+        cpu->gpr[4] = nw;                               /* lwz r4,136(r31); rlwimi (AP-DT) */
         cpu->gpr[31] = mem_read32(cpu, frame + 12u);    /* lwz r31,12(r1) */
         cpu->lr = mem_read32(cpu, frame + 20u);         /* lwz r0,20(r1); mtlr r0 */
         cpu->gpr[1] = frame + 16u;                      /* addi r1,r1,16 */
@@ -82,6 +106,7 @@ u32 tls_native_fn_80490E78(CPUState* cpu) {
     const u32 nw = (w & 0x8000FFFFu) | (((old + 1u) & 0x7FFFu) << 16);   /* rlwimi r4,r0,16,1,15 */
     mem_write32(cpu, self + 0x88u, nw);                 /* stw r4,136(r31) */
     cpu->gpr[3] = old;
+    cpu->gpr[4] = nw;                                   /* rlwimi leaves r4 = the new word (AP-DT) */
     cpu->gpr[31] = mem_read32(cpu, frame + 12u);        /* lwz r31,12(r1) */
     cpu->lr = mem_read32(cpu, frame + 20u);             /* lwz r0,20(r1); mtlr r0 */
     cpu->gpr[1] = frame + 16u;                          /* addi r1,r1,16 */

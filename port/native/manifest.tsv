@@ -369,7 +369,7 @@
 0x80618290	tls_native_fn_80618290	void	u32,u32	# fn_80618290, absorbed from fn_80618290.c
 0x8071C4B0	tls_native_fn_8071C4B0	u32	u32,s32	# fn_8071C4B0, absorbed from fn_8071C4B0.c
 0x8008CD50	tls_native_fn_8008CD50	pc	u32,u32,u32	0x805F89F0	# atn_Matrix_concat: tail call to PSMTXConcat
-0x800763C0	tls_native_fn_800763C0	pc	u32,u32,u32	0x806165B0	# fn_800763C0: slot setter, tail call on one path
+0x800763C0	tls_native_fn_800763C0	pc	u32,u32,u32	0x806165B0	# fn_800763C0: slot setter, tail call on one path   # FIXED (AP-DT): the body folded the value into a local and left gpr6 stale on 1 440 332 calls, and folded the CR0 of both compares. It now writes gpr6 = value and CR0 for cmpwi r5,0 / cmplw r0,r6 / cmpwi r6,0, and the row left the register table on the next armed run.
 0x80490EA0	tls_native_fn_80490EA0	pc	u32	0x8009E6EC	# fn_80490EA0: tail call to hud_updateTargetReticle
 # CONTINUATION SPLITS (5c.46 AP-CQ) - THE FIRST FUNCTIONS THAT CALL OTHER GUEST FUNCTIONS, ACCEPTED
 # 2026-11-04. Three splits, 7 rows, gate PASS attempt 1 with TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;
@@ -406,8 +406,8 @@
 0x801FECE0	tls_native_fn_801FECE0	pc	u32,u32	0x801F04FC	# thread_findAndNotify: list search, tail call on a match
 0x801FED70	tls_native_fn_801FED70	pc	u32,u32,u32	0x801F04FC	# fn_801FED70: same search, index*8 stride
 0x801FEDBC	tls_native_fn_801FEDBC	pc	u32,u32,u32	0x801F04FC	# thread_findTaskById: same search, other offsets
-0x80490E38	tls_native_fn_80490E38	pc	u32	0x8009EB20	0x80490E78	# fn_80490E38 piece 0: counter bump + conditional call; MERGE - the epilogue is inlined
-0x80490E78	tls_native_fn_80490E78	pc	none	# fn_80490E38 piece 1: bump the 15-bit counter, restore r31/lr, return the old counter
+0x80490E38	tls_native_fn_80490E38	pc	u32	0x8009EB20	0x80490E78	# fn_80490E38 piece 0: counter bump + conditional call; MERGE - the epilogue is inlined   # FIXED (AP-DT): r4 (= b on the CALL path, = nw on the MERGE path) and the `add.` record form's CR0 were folded away; 277 113 disagreeing calls cleared.
+0x80490E78	tls_native_fn_80490E78	pc	none	# fn_80490E38 piece 1: bump the 15-bit counter, restore r31/lr, return the old counter   # FIXED (AP-DT): r4 = the word `rlwimi r4,r0,16,1,15` leaves behind; 34 641 disagreeing calls cleared.
 0x8071CBC0	tls_native_fn_8071CBC0	pc	u32,u32	0x8070A5E0	0x8071CBE0	# fn_8071CBC0 piece 0: frame + r29, then a cross-chunk call
 0x8071CBE0	tls_native_fn_8071CBE0	pc	none	# piece 1: 8 slots, fn_8071C4B0 IN-BLOCK, saturating counter at +3644
 0x80051A88	tls_native_fn_80051A88	pc	u32,u32	0x805F9920	0x80051ADC	# fn_80051A88 piece 0: builds the difference vector on the frame, then calls
