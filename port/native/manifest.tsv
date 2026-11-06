@@ -1966,7 +1966,6 @@
 # number of calls the old body got wrong); `[NativePiece]` reports 0 wrong pc / 0 wrong drain.
 # The commented row below is the SUPERSEDED atom list (it named the forward callee 0x8046EBC4, which
 # the original can never stop at); the live row is the one appended by AP-DL at the end of this file.
-#0x8046E890	tls_native_fn_8046E890	pc	none	yield:0x8046E890,yield:0x8046E8B4,yield:0x8046E8E0,yield:0x8046E8F4,yield:0x8046E9F4,yield:0x8046EA08,yield:0x8046EA44,yield:0x8046EA48,yield:0x8046EA60,yield:0x8046EACC,yield:0x8046EB0C,yield:0x8046EB10,yield:0x8046EB28,yield:0x8046EBC4	# piece 0 (returns cpu->lr)
 # ---- fn_8046E55C (0x8046E55C, game_boss_cocoon_weak.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 # 5c.46 AP-DK: NOT DISPATCHED in 3 520 frames (0 calls in apdk1.log), so it proves nothing and is pruned rather than accepted. Same shape as 0x8046E890. Body at port/native/fn_8046E55C.c.
 #0x8046E55C	tls_native_fn_8046E55C	pc	none	yield:0x8046E580,yield:0x8046E5AC,yield:0x8046E5C0,yield:0x8046E6C0,yield:0x8046E6D4,yield:0x8046E710,yield:0x8046E714,yield:0x8046E72C,yield:0x8046E798,yield:0x8046E7D8,yield:0x8046E7DC,yield:0x8046E7F4,yield:0x8046E890,yield:0x8046EBC4	# piece 0 (returns cpu->lr)
@@ -1978,3 +1977,717 @@
 # ---- fn_8006945C (0x8006945C, game_boss.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
 # ---- fn_8046E890 (0x8046E890, game_boss_cocoon_weak.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x8046E890	tls_native_fn_8046E890	pc	none	yield:0x8046E890,yield:0x8046E8B4,yield:0x8046E8E0,yield:0x8046E8F4,yield:0x8046E9F4,yield:0x8046EA08,yield:0x8046EA44,yield:0x8046EA48,yield:0x8046EA60,yield:0x8046EACC,yield:0x8046EB0C,yield:0x8046EB10,yield:0x8046EB28	# piece 0 (returns cpu->lr)
+# ---- gx_beginQuadBatch (0x80074EC8, game_sequence.c): 23 of its pieces, EMITTED from the plan (3 refused), 23 new row(s).
+# ---- atn_Model_updateMatrices (0x80091684, game_compass.c): 22 of its pieces, EMITTED from the plan (1 refused), 22 new row(s).
+# ---- fn_800BF558 (0x800BF558, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- fn_800B64DC (0x800B64DC, game_texture.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- atn_Model_drawMeshNode (0x8009D58C, game_reticle.c): 6 of its pieces, EMITTED from the plan (3 refused), 6 new row(s).
+# ---- fn_800BF0EC (0x800BF0EC, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- atn_Model_drawNodes (0x8009E448, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+# ---- fn_800B5994 (0x800B5994, game_sprite.c): 15 of its pieces, EMITTED from the plan (1 refused), 15 new row(s).
+# ---- fn_8005AADC (0x8005AADC, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+# ---- fn_800A0548 (0x800A0548, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- fn_80091A90 (0x80091A90, game_compass.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+# ---- fn_8022D478 (0x8022D478, game_res_model.c): 9 of its pieces, EMITTED from the plan (0 refused), 9 new row(s).
+# ---- fn_800B47AC (0x800B47AC, game_sprite.c): 41 of its pieces, EMITTED from the plan (1 refused), 41 new row(s).
+# ---- fn_80053254 (0x80053254, game_player.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- fn_800A130C (0x800A130C, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+# ---- fn_8022D078 (0x8022D078, game_res_model.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+# ---- fn_800A5F18 (0x800A5F18, game_msg.c): 11 of its pieces, EMITTED from the plan (0 refused), 11 new row(s).
+# ---- fn_8005AD7C (0x8005AD7C, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+# ---- atn_Anim_evalNode (0x800A05FC, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- fn_8008D6C0 (0x8008D6C0, game_minimap.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- fn_800A9E64 (0x800A9E64, game_layout.c): 77 of its pieces, EMITTED from the plan (1 refused), 77 new row(s).
+# ---- fn_803CB044 (0x803CB044, game_town_npc_manager.c): 15 of its pieces, EMITTED from the plan (0 refused), 15 new row(s).
+# ---- fn_800A0A68 (0x800A0A68, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+# ---- boss_decodePhaseBitfield (0x8006B174, game_boss.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+# ---- fn_8022DA70 (0x8022DA70, game_res_model.c): 6 of its pieces, EMITTED from the plan (1 refused), 6 new row(s).
+# ---- fn_80440360 (0x80440360, game_gmk_item_slot.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+# ---- fn_800ABD94 (0x800ABD94, game_pane.c): 75 of its pieces, EMITTED from the plan (0 refused), 75 new row(s).
+# ---- fn_80717B80 (0x80717B80, game_net_sdk_057.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+# ---- fn_8071CC40 (0x8071CC40, game_net_sdk_060.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+# ---- fn_804914BC (0x804914BC, game_coliseum_enemy.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- fn_804766B0 (0x804766B0, game_event_cutscene_mgr.c): 15 of its pieces, EMITTED from the plan (0 refused), 15 new row(s).
+# ---- fn_800AC6DC (0x800AC6DC, game_pane.c): 57 of its pieces, EMITTED from the plan (0 refused), 57 new row(s).
+# ---- fn_800D5F68 (0x800D5F68, game_depth.c): 24 of its pieces, EMITTED from the plan (2 refused), 24 new row(s).
+# ---- fn_8009FE24 (0x8009FE24, game_hud.c): 10 of its pieces, EMITTED from the plan (0 refused), 10 new row(s).
+# ---- motion_initTransform (0x800BFB70, game_motion.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- wcs_vformat (0x800DD3FC, game_sky.c): 10 of its pieces, EMITTED from the plan (10 refused), 10 new row(s).
+# ---- fn_80442FF4 (0x80442FF4, game_gmk_slot_anime.c): 22 of its pieces, EMITTED from the plan (0 refused), 22 new row(s).
+# ---- fn_800AF544 (0x800AF544, game_graphic.c): 76 of its pieces, EMITTED from the plan (0 refused), 76 new row(s).
+# ---- fn_800A0A68 (0x800A0A68, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- gx_beginQuadBatch (0x80074EC8, game_sequence.c): 23 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- atn_Model_updateMatrices (0x80091684, game_compass.c): 22 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+# ---- fn_800BF558 (0x800BF558, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800B64DC (0x800B64DC, game_texture.c): 3 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- atn_Model_drawMeshNode (0x8009D58C, game_reticle.c): 6 of its pieces, EMITTED from the plan (3 refused), 0 new row(s).
+# ---- fn_800BF0EC (0x800BF0EC, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- atn_Model_drawNodes (0x8009E448, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800B5994 (0x800B5994, game_sprite.c): 15 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_8005AADC (0x8005AADC, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800A0548 (0x800A0548, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_80091A90 (0x80091A90, game_compass.c): 6 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8022D478 (0x8022D478, game_res_model.c): 9 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800B47AC (0x800B47AC, game_sprite.c): 41 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80053254 (0x80053254, game_player.c): 3 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800A130C (0x800A130C, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8022D078 (0x8022D078, game_res_model.c): 6 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800A5F18 (0x800A5F18, game_msg.c): 11 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8005AD7C (0x8005AD7C, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- atn_Anim_evalNode (0x800A05FC, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8008D6C0 (0x8008D6C0, game_minimap.c): 3 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- fn_800A9E64 (0x800A9E64, game_layout.c): 77 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_803CB044 (0x803CB044, game_town_npc_manager.c): 15 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800A0A68 (0x800A0A68, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+# ---- boss_decodePhaseBitfield (0x8006B174, game_boss.c): 3 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8022DA70 (0x8022DA70, game_res_model.c): 6 of its pieces, EMITTED from the plan (1 refused), 0 new row(s).
+# ---- fn_80440360 (0x80440360, game_gmk_item_slot.c): 2 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_800ABD94 (0x800ABD94, game_pane.c): 75 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_80717B80 (0x80717B80, game_net_sdk_057.c): 6 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_8071CC40 (0x8071CC40, game_net_sdk_060.c): 4 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_804914BC (0x804914BC, game_coliseum_enemy.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_804766B0 (0x804766B0, game_event_cutscene_mgr.c): 15 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800AC6DC (0x800AC6DC, game_pane.c): 57 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800D5F68 (0x800D5F68, game_depth.c): 24 of its pieces, EMITTED from the plan (2 refused), 0 new row(s).
+# ---- fn_8009FE24 (0x8009FE24, game_hud.c): 10 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- motion_initTransform (0x800BFB70, game_motion.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- wcs_vformat (0x800DD3FC, game_sky.c): 10 of its pieces, EMITTED from the plan (10 refused), 0 new row(s).
+# ---- fn_80442FF4 (0x80442FF4, game_gmk_slot_anime.c): 22 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- fn_800AF544 (0x800AF544, game_graphic.c): 76 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
+# ---- gx_beginQuadBatch (0x80074EC8, game_sequence.c): 23 of its pieces, EMITTED from the plan (3 refused), 23 new row(s).
+0x80074EC8	tls_native_fn_80074EC8	pc	none	# piece 0 (returns cpu->lr)
+#0x80074FA4	tls_native_fn_80074FA4	pc	none	yield:0x80075020,yield:0x8007515C,yield:0x800751B4,yield:0x800751E0	# piece 1 (returns cpu->lr)   # HELD (AP-DO): 18 stores where the oracle makes 37 and a -3..-15 cycle drain - the body hands over to __GXSetVtxDesc (80613960) on a path that skips 19 stores (gate_b29.log.a1, frames 2022-2038)
+0x800752B4	tls_native_fn_800752B4	pc	none	yield:0x800751E0	# piece 2 (returns cpu->lr)
+0x800752CC	tls_native_fn_800752CC	pc	none	yield:0x800751E0	# piece 3 (returns cpu->lr)
+0x800752F0	tls_native_fn_800752F0	pc	none	yield:0x800751E0	# piece 4 (returns cpu->lr)
+0x80075320	tls_native_fn_80075320	pc	none	0x80617200	0x8007532C	# piece 5
+0x8007532C	tls_native_fn_8007532C	pc	none	yield:0x80075348	# piece 6 (returns cpu->lr)
+0x80075378	tls_native_fn_80075378	pc	none	0x80617030	0x80075388	# piece 7
+0x80075388	tls_native_fn_80075388	pc	none	yield:0x80075348	# piece 8 (returns cpu->lr)
+0x800753BC	tls_native_fn_800753BC	pc	none	yield:0x800753A4,yield:0x800753E0,yield:0x800753EC	# piece 9 (returns cpu->lr)
+0x80075470	tls_native_fn_80075470	pc	none	# piece 10 (returns cpu->lr)
+0x80075484	tls_native_fn_80075484	pc	none	0x806176F0	0x80075494	# piece 11
+0x80075494	tls_native_fn_80075494	pc	none	0x806173E0	0x800754AC	# piece 12
+0x800754AC	tls_native_fn_800754AC	pc	none	0x80617650	0x800754B8	# piece 13
+0x800754B8	tls_native_fn_800754B8	pc	none	0x80617460	0x800754D8	# piece 14
+0x800754D8	tls_native_fn_800754D8	pc	none	0x80617420	0x800754F0	# piece 15
+0x800754F0	tls_native_fn_800754F0	pc	none	0x806176A0	0x800754FC	# piece 16
+0x800754FC	tls_native_fn_800754FC	pc	none	0x806174C0	0x8007551C	# piece 17
+0x8007551C	tls_native_fn_8007551C	pc	none	0x80616E80	0x80075558	# piece 18
+0x80075558	tls_native_fn_80075558	pc	none	yield:0x800753E0,yield:0x800753EC	# piece 19 (returns cpu->lr)
+#0x80075D64	tls_native_fn_80075D64	pc	none	# piece 23 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x80075DCC	tls_native_fn_80075DCC	pc	none	0x806179E0	0x80075DD8	# piece 24
+0x80075DD8	tls_native_fn_80075DD8	pc	none	ret:420	# piece 25 (returns the caller's lr from r1+420 - 4 columns?)
+# ---- atn_Model_updateMatrices (0x80091684, game_compass.c): 22 of its pieces, EMITTED from the plan (1 refused), 21 new row(s).
+0x800916A4	tls_native_fn_800916A4	pc	none	0x8008CD1C	0x800916B4	# piece 1
+0x800916B4	tls_native_fn_800916B4	pc	none	# piece 2 (returns cpu->lr)
+0x800916EC	tls_native_fn_800916EC	pc	none	0x8008E2D4	0x800916F0	# piece 3
+0x800916F0	tls_native_fn_800916F0	pc	none	# piece 4 (returns cpu->lr)
+0x80091738	tls_native_fn_80091738	pc	none	0x80476130	0x80091744	# piece 6
+0x80091744	tls_native_fn_80091744	pc	none	0x805ED220	0x80091760	# piece 7
+0x80091760	tls_native_fn_80091760	pc	none	yield:0x80090834	# piece 8 (returns cpu->lr)
+0x80091790	tls_native_fn_80091790	pc	none	ret:244,yield:0x8009179C	# piece 9 (returns the caller's lr from r1+244 - 4 columns?)
+0x800917C4	tls_native_fn_800917C4	pc	none	0x8008CD1C	0x800917D0	# piece 10
+0x800917D0	tls_native_fn_800917D0	pc	none	ret:244,yield:0x8009179C	# piece 11 (returns the caller's lr from r1+244 - 4 columns?)
+0x800917FC	tls_native_fn_800917FC	pc	none	0x8009A490	0x80091814	# piece 12
+0x80091814	tls_native_fn_80091814	pc	none	ret:244,yield:0x80091820	# piece 13 (returns the caller's lr from r1+244 - 4 columns?)
+0x80091840	tls_native_fn_80091840	pc	none	0x8008CD1C	0x8009184C	# piece 14
+0x8009184C	tls_native_fn_8009184C	pc	none	ret:244,yield:0x80091820	# piece 15 (returns the caller's lr from r1+244 - 4 columns?)
+0x800918A0	tls_native_fn_800918A0	pc	none	0x8009A2C0	0x800918C8	# piece 16
+0x800918C8	tls_native_fn_800918C8	pc	none	ret:244	# piece 17 (returns the caller's lr from r1+244 - 4 columns?)
+#0x80091950	tls_native_fn_80091950	pc	none	0x8008CD1C	0x8009195C	# piece 18   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x8009195C	tls_native_fn_8009195C	pc	none	ret:244,yield:0x800909B0,yield:0x80090C58,yield:0x800910D4,yield:0x80091928	# piece 19 (returns the caller's lr from r1+244 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x80091988	tls_native_fn_80091988	pc	none	yield:0x800908FC	# piece 20 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800919CC	tls_native_fn_800919CC	pc	none	0x8008CD1C	0x800919D8	# piece 21   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800919D8	tls_native_fn_800919D8	pc	none	ret:244,yield:0x800909B0,yield:0x80090C58,yield:0x800910D4,yield:0x800919AC	# piece 22 (returns the caller's lr from r1+244 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+# ---- fn_800BF558 (0x800BF558, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x800BF558	tls_native_fn_800BF558	pc	none	0x80695EA8	0x800BF56C	# piece 0
+0x800BF56C	tls_native_fn_800BF56C	pc	none	yield:0x800BF558,yield:0x800BF580,yield:0x800BF5AC,yield:0x800BF5C0,yield:0x800BF6DC,yield:0x800BF714,yield:0x800BF774,yield:0x800BF778,yield:0x800BF7B0,yield:0x800BF860,yield:0x800BF8C4,yield:0x800BF8C8,yield:0x800BF900	# piece 1 (returns cpu->lr)
+0x800BF9B4	tls_native_fn_800BF9B4	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_800B64DC (0x800B64DC, game_texture.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x800B64DC	tls_native_fn_800B64DC	pc	none	0x80695EA8	0x800B64F0	# piece 0
+0x800B64F0	tls_native_fn_800B64F0	pc	none	yield:0x800B64DC,yield:0x800B6528,yield:0x800B654C	# piece 1 (returns cpu->lr)
+0x800B65A4	tls_native_fn_800B65A4	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- atn_Model_drawMeshNode (0x8009D58C, game_reticle.c): 6 of its pieces, EMITTED from the plan (3 refused), 6 new row(s).
+0x8009D58C	tls_native_fn_8009D58C	pc	none	0x80695EA0	0x8009D5A8	# piece 0
+0x8009D5A8	tls_native_fn_8009D5A8	pc	none	# piece 1 (returns cpu->lr)
+#0x8009D62C	tls_native_fn_8009D62C	pc	none	# piece 2 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8009D8C0	tls_native_fn_8009D8C0	pc	none	# piece 3 (returns cpu->lr)
+0x8009D930	tls_native_fn_8009D930	pc	none	0x800BC438	0x8009D9B0	# piece 4
+0x8009DCD0	tls_native_fn_8009DCD0	pc	none	ret:212	# piece 8 (returns the caller's lr from r1+212 - 4 columns?)
+# ---- fn_800BF0EC (0x800BF0EC, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+#0x800BF0EC	tls_native_fn_800BF0EC	pc	none	0x80695EA8	0x800BF100	# piece 0   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+# 5c.46 AP-DM: HELD BACK (measured, apdm_chk900b): row 0x800BF100 (fn_800BF0EC piece 1) reproduces this region's
+# 275 instructions, its exit pc and its stores EXACTLY - `[NativePiece] 0 wrong pc, 0 wrong lr` and
+# `[NativeMem] 0 differing byte(s)` - but its DECREMENTER drain is 9 cycles short on the one path that ends at
+# 0x80695EF4 (600 of 1910 calls, delta=-9 every time, pc_end=0x80695EF4 guard=0). The region contains the batch's
+# only TWO inlined calls to the SAME callee (sites 0x800BF51C / 0x800BF534 -> 0x800BF558, both FORWARD so neither
+# has a pre-call test) plus one in-block `_yield` call (0x800BF25C -> 0x800BF9C4) and 12 loop heads. Per-label costs
+# agree with the chunk (`diff_block.py` over 275 instructions: no differing decrement), so a path paid 9 cycles the
+# oracle did not - the MISMATCH-DC instrument this project built for exactly this. Body stays in
+# port/native/fn_800BF0EC.c (the file also carries the two ACCEPTED pieces 0x800BF0EC / 0x800BF548) and is inert
+# while this line is commented.
+#0x800BF100	tls_native_fn_800BF100	pc	none	yield:0x800BF114,yield:0x800BF140,yield:0x800BF154,yield:0x800BF270,yield:0x800BF2A8,yield:0x800BF308,yield:0x800BF30C,yield:0x800BF344,yield:0x800BF3F4,yield:0x800BF458,yield:0x800BF45C,yield:0x800BF494	# piece 1 (returns cpu->lr)
+0x800BF548	tls_native_fn_800BF548	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- atn_Model_drawNodes (0x8009E448, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8009E448	tls_native_fn_8009E448	pc	none	yield:0x8009D58C,yield:0x8009E4C4,yield:0x8009E54C	# piece 0 (returns cpu->lr)
+0x8009E4AC	tls_native_fn_8009E4AC	pc	none	ret:-156,yield:0x8009D58C,yield:0x8009E4C4,yield:0x8009E54C	# piece 1 (returns the caller's lr from r1+-156 - 4 columns?)
+# ---- fn_800B5994 (0x800B5994, game_sprite.c): 15 of its pieces, EMITTED from the plan (1 refused), 15 new row(s).
+0x800B5994	tls_native_fn_800B5994	pc	none	0x80695E94	0x800B59C8	# piece 0
+0x800B59C8	tls_native_fn_800B59C8	pc	none	# piece 1 (returns cpu->lr)
+#0x800B5E18	tls_native_fn_800B5E18	pc	none	# piece 3 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800B5E2C	tls_native_fn_800B5E2C	pc	none	# piece 4 (returns cpu->lr)
+#0x800B5F68	tls_native_fn_800B5F68	pc	none	# piece 5 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800B5FB8	tls_native_fn_800B5FB8	pc	none	# piece 6 (returns cpu->lr)
+0x800B6000	tls_native_fn_800B6000	pc	none	# piece 7 (returns cpu->lr)
+0x800B6048	tls_native_fn_800B6048	pc	none	# piece 8 (returns cpu->lr)
+0x800B6090	tls_native_fn_800B6090	pc	none	# piece 9 (returns cpu->lr)
+#0x800B6104	tls_native_fn_800B6104	pc	none	# piece 10 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B6160	tls_native_fn_800B6160	pc	none	# piece 11 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B6180	tls_native_fn_800B6180	pc	none	# piece 12 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B61BC	tls_native_fn_800B61BC	pc	none	# piece 13 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B61DC	tls_native_fn_800B61DC	pc	none	0x80695EE0	0x800B6208	# piece 14   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800B6208	tls_native_fn_800B6208	pc	none	ret:420	# piece 15 (returns the caller's lr from r1+420 - 4 columns?)
+# ---- fn_8005AADC (0x8005AADC, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x8005AADC	tls_native_fn_8005AADC	pc	none	0x80695E94	0x8005AAF8	# piece 0
+0x8005AAF8	tls_native_fn_8005AAF8	pc	none	yield:0x8005AADC,yield:0x8005ABCC,yield:0x8005ACB8	# piece 1 (returns cpu->lr)
+0x8005AC14	tls_native_fn_8005AC14	pc	none	yield:0x8005AADC,yield:0x8005ABCC,yield:0x8005ACB8	# piece 2 (returns cpu->lr)
+0x8005AD64	tls_native_fn_8005AD64	pc	none	ret:84	# piece 3 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- fn_800A0548 (0x800A0548, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800A0548	tls_native_fn_800A0548	pc	none	yield:0x800A056C	# piece 0 (returns cpu->lr)
+# ---- fn_80091A90 (0x80091A90, game_compass.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+0x80091A90	tls_native_fn_80091A90	pc	none	yield:0x80091684	# piece 0 (returns cpu->lr)
+0x80091B24	tls_native_fn_80091B24	pc	none	ret:84	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
+0x80091B70	tls_native_fn_80091B70	pc	none	0x805F89F0	0x80091B80	# piece 2
+0x80091B80	tls_native_fn_80091B80	pc	none	# piece 3 (returns cpu->lr)
+0x80091BD4	tls_native_fn_80091BD4	pc	none	ret:84	# piece 4 (returns the caller's lr from r1+84 - 4 columns?)
+0x80091BE4	tls_native_fn_80091BE4	pc	none	ret:84	# piece 5 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- fn_8022D478 (0x8022D478, game_res_model.c): 9 of its pieces, EMITTED from the plan (0 refused), 9 new row(s).
+0x8022D478	tls_native_fn_8022D478	pc	none	0x80695E88	0x8022D48C	# piece 0
+0x8022D48C	tls_native_fn_8022D48C	pc	none	yield:0x8022D328,yield:0x8022D49C,yield:0x8022D534	# piece 1 (returns cpu->lr)
+#0x8022D5A0	tls_native_fn_8022D5A0	pc	none	# piece 2 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x8022D5DC	tls_native_fn_8022D5DC	pc	none	0x8004FF58	0x8022D5E8	# piece 3   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8022D5E8	tls_native_fn_8022D5E8	pc	none	yield:0x8022D328,yield:0x8022D534,yield:0x8022D6F4	# piece 4 (returns cpu->lr)
+#0x8022D610	tls_native_fn_8022D610	pc	none	0x805F8CA0	0x8022D664	# piece 5   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x8022D664	tls_native_fn_8022D664	pc	none	yield:0x8022D328,yield:0x8022D534,yield:0x8022D6F4	# piece 6 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8022D6CC	tls_native_fn_8022D6CC	pc	none	yield:0x8022D328,yield:0x8022D534,yield:0x8022D6F4	# piece 7 (returns cpu->lr)
+0x8022D744	tls_native_fn_8022D744	pc	none	ret:324	# piece 8 (returns the caller's lr from r1+324 - 4 columns?)
+# ---- fn_800B47AC (0x800B47AC, game_sprite.c): 41 of its pieces, EMITTED from the plan (1 refused), 41 new row(s).
+0x800B47AC	tls_native_fn_800B47AC	pc	none	0x80695E78	0x800B47E0	# piece 0
+#0x800B49DC	tls_native_fn_800B49DC	pc	none	0x805F93C0	0x800B49EC	# piece 2   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B49EC	tls_native_fn_800B49EC	pc	none	0x805F93C0	0x800B49FC	# piece 3   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B49FC	tls_native_fn_800B49FC	pc	none	0x805F99B0	0x800B4A88	# piece 4   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800B4A88	tls_native_fn_800B4A88	pc	none	0x805F9990	0x800B4A94	# piece 5
+0x800B4A94	tls_native_fn_800B4A94	pc	none	yield:0x800B4390,yield:0x800B48BC,yield:0x800B5164,yield:0x800B51E0	# piece 6 (returns cpu->lr)
+#0x800B4AEC	tls_native_fn_800B4AEC	pc	none	# piece 7 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4B24	tls_native_fn_800B4B24	pc	none	# piece 8 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4B5C	tls_native_fn_800B4B5C	pc	none	# piece 9 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4B94	tls_native_fn_800B4B94	pc	none	0x80063764	0x800B4BC0	# piece 10   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4BC0	tls_native_fn_800B4BC0	pc	none	# piece 11 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4BF4	tls_native_fn_800B4BF4	pc	none	# piece 12 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4C2C	tls_native_fn_800B4C2C	pc	none	# piece 13 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4C64	tls_native_fn_800B4C64	pc	none	# piece 14 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4C9C	tls_native_fn_800B4C9C	pc	none	0x80063764	0x800B4CC8	# piece 15   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4CC8	tls_native_fn_800B4CC8	pc	none	# piece 16 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4CFC	tls_native_fn_800B4CFC	pc	none	# piece 17 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4D34	tls_native_fn_800B4D34	pc	none	# piece 18 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4D6C	tls_native_fn_800B4D6C	pc	none	# piece 19 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4DA4	tls_native_fn_800B4DA4	pc	none	0x80063764	0x800B4DD0	# piece 20   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4DD0	tls_native_fn_800B4DD0	pc	none	yield:0x800B48BC	# piece 21 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4E64	tls_native_fn_800B4E64	pc	none	# piece 22 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4E9C	tls_native_fn_800B4E9C	pc	none	# piece 23 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4ED4	tls_native_fn_800B4ED4	pc	none	# piece 24 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4F0C	tls_native_fn_800B4F0C	pc	none	0x80063764	0x800B4F38	# piece 25   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4F38	tls_native_fn_800B4F38	pc	none	# piece 26 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4F6C	tls_native_fn_800B4F6C	pc	none	# piece 27 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4FA4	tls_native_fn_800B4FA4	pc	none	# piece 28 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B4FDC	tls_native_fn_800B4FDC	pc	none	# piece 29 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B5014	tls_native_fn_800B5014	pc	none	0x80063764	0x800B5040	# piece 30   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B5040	tls_native_fn_800B5040	pc	none	# piece 31 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B5074	tls_native_fn_800B5074	pc	none	# piece 32 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B50AC	tls_native_fn_800B50AC	pc	none	# piece 33 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B50E4	tls_native_fn_800B50E4	pc	none	# piece 34 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B511C	tls_native_fn_800B511C	pc	none	0x80063764	0x800B5148	# piece 35   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800B5148	tls_native_fn_800B5148	pc	none	yield:0x800B4390,yield:0x800B48BC,yield:0x800B5164,yield:0x800B51E0	# piece 36 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800B5204	tls_native_fn_800B5204	pc	none	yield:0x800B51E0	# piece 37 (returns cpu->lr)
+0x800B52B4	tls_native_fn_800B52B4	pc	none	# piece 38 (returns cpu->lr)
+0x800B5330	tls_native_fn_800B5330	pc	none	# piece 39 (returns cpu->lr)
+0x800B53AC	tls_native_fn_800B53AC	pc	none	# piece 40 (returns cpu->lr)
+0x800B542C	tls_native_fn_800B542C	pc	none	ret:356	# piece 41 (returns the caller's lr from r1+356 - 4 columns?)
+# ---- fn_80053254 (0x80053254, game_player.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x80053254	tls_native_fn_80053254	pc	none	# piece 0 (returns cpu->lr)
+0x800532DC	tls_native_fn_800532DC	pc	none	ret:84	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
+0x80053304	tls_native_fn_80053304	pc	none	ret:-796,yield:0x80052760	# piece 2 (returns the caller's lr from r1+-796 - 4 columns?)
+# ---- fn_800A130C (0x800A130C, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+#0x800A130C	tls_native_fn_800A130C	pc	none	0x8008B138	0x800A1334	# piece 0   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800A1334	tls_native_fn_800A1334	pc	none	0x804768B4	0x800A1340	# piece 1
+#0x800A1340	tls_native_fn_800A1340	pc	none	ret:708,yield:0x800A09D0,yield:0x800A1354	# piece 2 (returns the caller's lr from r1+708 - 4 columns?)   # HELD (AP-DO): MISMATCH-LR-ORACLE native=8FFFFFFC oracle=800A189C at pc_end=800A195C (gate_b29.log.a1)
+0x800A13E8	tls_native_fn_800A13E8	pc	none	ret:708,yield:0x800A1440,yield:0x800A1504,yield:0x800A1538	# piece 3 (returns the caller's lr from r1+708 - 4 columns?)
+0x800A15C0	tls_native_fn_800A15C0	pc	none	0x800062F8	0x800A15D0	# piece 4
+0x800A15D0	tls_native_fn_800A15D0	pc	none	ret:708	# piece 5 (returns the caller's lr from r1+708 - 4 columns?)
+# ---- fn_8022D078 (0x8022D078, game_res_model.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+0x8022D078	tls_native_fn_8022D078	pc	none	0x80695E94	0x8022D0B4	# piece 0
+0x8022D0B4	tls_native_fn_8022D0B4	pc	none	yield:0x8022C9C8,yield:0x8022D104,yield:0x8022D160	# piece 1 (returns cpu->lr)
+#0x8022D140	tls_native_fn_8022D140	pc	none	yield:0x8022C9C8,yield:0x8022D104,yield:0x8022D160	# piece 2 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8022D224	tls_native_fn_8022D224	pc	none	0x80231754	0x8022D234	# piece 3
+0x8022D234	tls_native_fn_8022D234	pc	none	yield:0x8022C9C8,yield:0x8022D104,yield:0x8022D160	# piece 4 (returns cpu->lr)
+0x8022D318	tls_native_fn_8022D318	pc	none	ret:180	# piece 5 (returns the caller's lr from r1+180 - 4 columns?)
+# ---- fn_800A5F18 (0x800A5F18, game_msg.c): 11 of its pieces, EMITTED from the plan (0 refused), 11 new row(s).
+#0x800A5F18	tls_native_fn_800A5F18	pc	none	yield:0x800A5F54	# piece 0 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800A5F64	tls_native_fn_800A5F64	pc	none	yield:0x800A5B40	# piece 1 (returns cpu->lr)
+0x800A5F84	tls_native_fn_800A5F84	pc	none	ret:116,yield:0x800A5F54	# piece 2 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A5FA8	tls_native_fn_800A5FA8	pc	none	ret:116,yield:0x800A5F54	# piece 3 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A5FC8	tls_native_fn_800A5FC8	pc	none	ret:116,yield:0x800A5F54	# piece 4 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A5FE8	tls_native_fn_800A5FE8	pc	none	ret:116,yield:0x800A5F54	# piece 5 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A6008	tls_native_fn_800A6008	pc	none	ret:116,yield:0x800A5F54	# piece 6 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A60C4	tls_native_fn_800A60C4	pc	none	ret:116,yield:0x800A5F54	# piece 7 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A60E0	tls_native_fn_800A60E0	pc	none	ret:116,yield:0x800A5F54	# piece 8 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A6100	tls_native_fn_800A6100	pc	none	ret:116,yield:0x800A5F54	# piece 9 (returns the caller's lr from r1+116 - 4 columns?)
+0x800A6144	tls_native_fn_800A6144	pc	none	ret:116	# piece 10 (returns the caller's lr from r1+116 - 4 columns?)
+# ---- fn_8005AD7C (0x8005AD7C, game_quest.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x8005AD7C	tls_native_fn_8005AD7C	pc	none	0x80695E94	0x8005AD98	# piece 0
+0x8005AD98	tls_native_fn_8005AD98	pc	none	yield:0x8005AD7C,yield:0x8005AEA4,yield:0x8005AF98	# piece 1 (returns cpu->lr)
+0x8005AEEC	tls_native_fn_8005AEEC	pc	none	yield:0x8005AD7C,yield:0x8005AEA4,yield:0x8005AF98	# piece 2 (returns cpu->lr)
+0x8005B04C	tls_native_fn_8005B04C	pc	none	ret:84	# piece 3 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- atn_Anim_evalNode (0x800A05FC, game_gauge.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800A05FC	tls_native_fn_800A05FC	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8008D6C0 (0x8008D6C0, game_minimap.c): 3 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8008D720	tls_native_fn_8008D720	pc	none	ret:36,yield:0x8008D738	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+0x8008D754	tls_native_fn_8008D754	pc	none	ret:36,yield:0x8008D738	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_800A9E64 (0x800A9E64, game_layout.c): 77 of its pieces, EMITTED from the plan (1 refused), 77 new row(s).
+0x800A9E64	tls_native_fn_800A9E64	pc	none	0x80695E8C	0x800A9E98	# piece 0
+0x800A9F08	tls_native_fn_800A9F08	pc	none	0x80616250	0x800A9F30	# piece 2
+0x800A9F30	tls_native_fn_800A9F30	pc	none	yield:0x800A96AC	# piece 3 (returns cpu->lr)
+0x800A9F6C	tls_native_fn_800A9F6C	pc	none	0x80616250	0x800A9F94	# piece 4
+0x800A9F94	tls_native_fn_800A9F94	pc	none	yield:0x800A96AC	# piece 5 (returns cpu->lr)
+0x800A9FE8	tls_native_fn_800A9FE8	pc	none	0x80616250	0x800AA010	# piece 6
+0x800AA010	tls_native_fn_800AA010	pc	none	yield:0x800A96AC	# piece 7 (returns cpu->lr)
+0x800AA054	tls_native_fn_800AA054	pc	none	0x80614CC0	0x800AA070	# piece 8
+0x800AA070	tls_native_fn_800AA070	pc	none	0x80614D30	0x800AA084	# piece 9
+0x800AA084	tls_native_fn_800AA084	pc	none	0x80615560	0x800AA090	# piece 10
+0x800AA090	tls_native_fn_800AA090	pc	none	0x80614CC0	0x800AA0A4	# piece 11
+0x800AA0A4	tls_native_fn_800AA0A4	pc	none	0x80614D30	0x800AA0B8	# piece 12
+0x800AA0B8	tls_native_fn_800AA0B8	pc	none	0x80615560	0x800AA0C4	# piece 13
+0x800AA0C4	tls_native_fn_800AA0C4	pc	none	0x80614190	0x800AA0C8	# piece 14
+0x800AA0C8	tls_native_fn_800AA0C8	pc	none	0x80613BB0	0x800AA0D0	# piece 15
+0x800AA0D0	tls_native_fn_800AA0D0	pc	none	0x80615D20	0x800AA0D8	# piece 16
+0x800AA0D8	tls_native_fn_800AA0D8	pc	none	0x806179E0	0x800AA0E0	# piece 17
+0x800AA0E0	tls_native_fn_800AA0E0	pc	none	0x80617D50	0x800AA0F4	# piece 18
+0x800AA0F4	tls_native_fn_800AA0F4	pc	none	0x800763FC	0x800AA104	# piece 19
+0x800AA104	tls_native_fn_800AA104	pc	none	0x80613960	0x800AA120	# piece 20
+0x800AA120	tls_native_fn_800AA120	pc	none	0x80617340	0x800AA12C	# piece 21
+0x800AA12C	tls_native_fn_800AA12C	pc	none	0x80617880	0x800AA140	# piece 22
+0x800AA140	tls_native_fn_800AA140	pc	none	0x80075F58	0x800AA158	# piece 23
+0x800AA158	tls_native_fn_800AA158	pc	none	0x800BFB70	0x800AA160	# piece 24
+0x800AA160	tls_native_fn_800AA160	pc	none	0x80614CC0	0x800AA174	# piece 25
+0x800AA174	tls_native_fn_800AA174	pc	none	0x80614D30	0x800AA188	# piece 26
+0x800AA188	tls_native_fn_800AA188	pc	none	0x80615560	0x800AA194	# piece 27
+0x800AA194	tls_native_fn_800AA194	pc	none	0x80614190	0x800AA198	# piece 28
+0x800AA198	tls_native_fn_800AA198	pc	none	0x80613BB0	0x800AA1A0	# piece 29
+0x800AA1A0	tls_native_fn_800AA1A0	pc	none	0x80615D20	0x800AA1A8	# piece 30
+0x800AA1A8	tls_native_fn_800AA1A8	pc	none	0x806179E0	0x800AA1B0	# piece 31
+0x800AA1B0	tls_native_fn_800AA1B0	pc	none	0x80617D50	0x800AA1C4	# piece 32
+0x800AA1C4	tls_native_fn_800AA1C4	pc	none	0x800763FC	0x800AA1D4	# piece 33
+0x800AA1D4	tls_native_fn_800AA1D4	pc	none	0x80613960	0x800AA1F0	# piece 34
+0x800AA1F0	tls_native_fn_800AA1F0	pc	none	0x80617340	0x800AA1FC	# piece 35
+0x800AA1FC	tls_native_fn_800AA1FC	pc	none	0x80617880	0x800AA210	# piece 36
+0x800AA210	tls_native_fn_800AA210	pc	none	0x80075F58	0x800AA228	# piece 37
+0x800AA228	tls_native_fn_800AA228	pc	none	0x800BFB70	0x800AA230	# piece 38
+0x800AA230	tls_native_fn_800AA230	pc	none	0x806173E0	0x800AA25C	# piece 39
+0x800AA25C	tls_native_fn_800AA25C	pc	none	0x80617460	0x800AA278	# piece 40
+0x800AA278	tls_native_fn_800AA278	pc	none	0x806176F0	0x800AA288	# piece 41
+0x800AA288	tls_native_fn_800AA288	pc	none	0x80617880	0x800AA29C	# piece 42
+0x800AA29C	tls_native_fn_800AA29C	pc	none	0x80617650	0x800AA2A8	# piece 43
+0x800AA2A8	tls_native_fn_800AA2A8	pc	none	0x80617220	0x800AA2B0	# piece 44
+0x800AA2B0	tls_native_fn_800AA2B0	pc	none	0x806175F0	0x800AA324	# piece 45
+0x800AA324	tls_native_fn_800AA324	pc	none	0x80617D50	0x800AA338	# piece 46
+0x800AA338	tls_native_fn_800AA338	pc	none	0x800BFB70	0x800AA340	# piece 47
+0x800AA340	tls_native_fn_800AA340	pc	none	yield:0x800AA244	# piece 48 (returns cpu->lr)
+0x800AA368	tls_native_fn_800AA368	pc	none	0x80614CC0	0x800AA37C	# piece 49
+0x800AA37C	tls_native_fn_800AA37C	pc	none	0x80614D30	0x800AA390	# piece 50
+0x800AA390	tls_native_fn_800AA390	pc	none	0x80615560	0x800AA39C	# piece 51
+0x800AA39C	tls_native_fn_800AA39C	pc	none	0x80614190	0x800AA3A0	# piece 52
+0x800AA3A0	tls_native_fn_800AA3A0	pc	none	0x8068AD58	0x800AA3B0	# piece 53
+0x800AA3B0	tls_native_fn_800AA3B0	pc	none	0x8068A850	0x800AA3C4	# piece 54
+0x800AA3C4	tls_native_fn_800AA3C4	pc	none	yield:0x800A981C	# piece 55 (returns cpu->lr)
+0x800AA40C	tls_native_fn_800AA40C	pc	none	0x8068AD58	0x800AA420	# piece 56
+0x800AA420	tls_native_fn_800AA420	pc	none	yield:0x800A981C	# piece 57 (returns cpu->lr)
+0x800AA46C	tls_native_fn_800AA46C	pc	none	0x80613BB0	0x800AA474	# piece 58
+0x800AA474	tls_native_fn_800AA474	pc	none	0x80615D20	0x800AA47C	# piece 59
+0x800AA47C	tls_native_fn_800AA47C	pc	none	0x806179E0	0x800AA484	# piece 60
+0x800AA484	tls_native_fn_800AA484	pc	none	0x800763FC	0x800AA494	# piece 61
+0x800AA494	tls_native_fn_800AA494	pc	none	0x80613960	0x800AA4B0	# piece 62
+0x800AA4B0	tls_native_fn_800AA4B0	pc	none	0x80617340	0x800AA4BC	# piece 63
+0x800AA4BC	tls_native_fn_800AA4BC	pc	none	0x80617880	0x800AA4D0	# piece 64
+0x800AA4D0	tls_native_fn_800AA4D0	pc	none	0x80615D50	0x800AA4F0	# piece 65
+0x800AA4F0	tls_native_fn_800AA4F0	pc	none	0x80617220	0x800AA4F8	# piece 66
+0x800AA4F8	tls_native_fn_800AA4F8	pc	none	0x80075F58	0x800AA510	# piece 67
+0x800AA510	tls_native_fn_800AA510	pc	none	0x800BFB70	0x800AA518	# piece 68
+0x800AA518	tls_native_fn_800AA518	pc	none	0x80075DEC	0x800AA520	# piece 69
+0x800AA520	tls_native_fn_800AA520	pc	none	0x80617D50	0x800AA534	# piece 70
+0x800AA534	tls_native_fn_800AA534	pc	none	0x800763FC	0x800AA560	# piece 71
+0x800AA560	tls_native_fn_800AA560	pc	none	yield:0x800AA578	# piece 72 (returns cpu->lr)
+0x800AA59C	tls_native_fn_800AA59C	pc	none	yield:0x800AA578	# piece 73 (returns cpu->lr)
+0x800AA5C4	tls_native_fn_800AA5C4	pc	none	# piece 74 (returns cpu->lr)
+#0x800AA628	tls_native_fn_800AA628	pc	none	0x8005DF90	0x800AA68C	# piece 75   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AA68C	tls_native_fn_800AA68C	pc	none	0x80695ED8	0x800AA6B4	# piece 76   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AA6B4	tls_native_fn_800AA6B4	pc	none	ret:292	# piece 77 (returns the caller's lr from r1+292 - 4 columns?)
+# ---- fn_803CB044 (0x803CB044, game_town_npc_manager.c): 15 of its pieces, EMITTED from the plan (0 refused), 15 new row(s).
+0x803CB044	tls_native_fn_803CB044	pc	none	0x80695E7C	0x803CB0A8	# piece 0
+0x803CB0A8	tls_native_fn_803CB0A8	pc	none	0x805F8E70	0x803CB0F4	# piece 1
+0x803CB0F4	tls_native_fn_803CB0F4	pc	none	0x805F93C0	0x803CB104	# piece 2
+0x803CB104	tls_native_fn_803CB104	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 3 (returns cpu->lr)
+0x803CB1D4	tls_native_fn_803CB1D4	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 4 (returns cpu->lr)
+0x803CB250	tls_native_fn_803CB250	pc	none	0x805F99B0	0x803CB26C	# piece 5
+0x803CB26C	tls_native_fn_803CB26C	pc	none	0x805F9990	0x803CB278	# piece 6
+0x803CB278	tls_native_fn_803CB278	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 7 (returns cpu->lr)
+0x803CB2D0	tls_native_fn_803CB2D0	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 8 (returns cpu->lr)
+0x803CB318	tls_native_fn_803CB318	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 9 (returns cpu->lr)
+0x803CB33C	tls_native_fn_803CB33C	pc	none	0x805F9990	0x803CB348	# piece 10
+0x803CB348	tls_native_fn_803CB348	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 11 (returns cpu->lr)
+#0x803CB378	tls_native_fn_803CB378	pc	none	0x8004ED34	0x803CB398	# piece 12   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x803CB398	tls_native_fn_803CB398	pc	none	yield:0x803CAED0,yield:0x803CB154	# piece 13 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x803CB464	tls_native_fn_803CB464	pc	none	ret:596	# piece 14 (returns the caller's lr from r1+596 - 4 columns?)
+# ---- fn_800A0A68 (0x800A0A68, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
+# ---- boss_decodePhaseBitfield (0x8006B174, game_boss.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8006B174	tls_native_fn_8006B174	pc	none	yield:0x80069BF4,yield:0x8006B1BC	# piece 0 (returns cpu->lr)
+0x8006B280	tls_native_fn_8006B280	pc	none	0x80013F78	0x8006B2A8	# piece 1
+0x8006B2A8	tls_native_fn_8006B2A8	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8022DA70 (0x8022DA70, game_res_model.c): 6 of its pieces, EMITTED from the plan (1 refused), 6 new row(s).
+0x8022DA70	tls_native_fn_8022DA70	pc	none	0x80695EAC	0x8022DA8C	# piece 0
+0x8022DA8C	tls_native_fn_8022DA8C	pc	none	0x80237B8C	0x8022DAB0	# piece 1
+0x8022DAB0	tls_native_fn_8022DAB0	pc	none	yield:0x8022C9C8	# piece 2 (returns cpu->lr)
+0x8022DB30	tls_native_fn_8022DB30	pc	none	# piece 3 (returns cpu->lr)
+0x8022DB6C	tls_native_fn_8022DB6C	pc	none	0x80231508	0x8022DBD8	# piece 4
+0x8022DD0C	tls_native_fn_8022DD0C	pc	none	ret:84	# piece 6 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- fn_80440360 (0x80440360, game_gmk_item_slot.c): 2 of its pieces, EMITTED from the plan (2 refused), 2 new row(s).
+0x80440360	tls_native_fn_80440360	pc	none	0x80695E9C	0x80440374	# piece 0
+0x8044057C	tls_native_fn_8044057C	pc	none	ret:68	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_800ABD94 (0x800ABD94, game_pane.c): 75 of its pieces, EMITTED from the plan (0 refused), 75 new row(s).
+0x800ABD94	tls_native_fn_800ABD94	pc	none	0x80695E90	0x800ABDA8	# piece 0
+0x800ABDA8	tls_native_fn_800ABDA8	pc	none	yield:0x800A96AC	# piece 1 (returns cpu->lr)
+0x800ABDCC	tls_native_fn_800ABDCC	pc	none	0x80695420	0x800ABDE4	# piece 2
+0x800ABDE4	tls_native_fn_800ABDE4	pc	none	yield:0x800A96AC	# piece 3 (returns cpu->lr)
+0x800ABE0C	tls_native_fn_800ABE0C	pc	none	yield:0x800A96AC	# piece 4 (returns cpu->lr)
+0x800ABE70	tls_native_fn_800ABE70	pc	none	0x80616250	0x800ABE98	# piece 5
+0x800ABE98	tls_native_fn_800ABE98	pc	none	yield:0x800A96AC	# piece 6 (returns cpu->lr)
+0x800ABEEC	tls_native_fn_800ABEEC	pc	none	0x80616250	0x800ABF14	# piece 7
+0x800ABF14	tls_native_fn_800ABF14	pc	none	yield:0x800A96AC	# piece 8 (returns cpu->lr)
+0x800ABF58	tls_native_fn_800ABF58	pc	none	0x80614CC0	0x800ABF74	# piece 9
+0x800ABF74	tls_native_fn_800ABF74	pc	none	0x80614D30	0x800ABF88	# piece 10
+0x800ABF88	tls_native_fn_800ABF88	pc	none	0x80615560	0x800ABF94	# piece 11
+0x800ABF94	tls_native_fn_800ABF94	pc	none	0x80614CC0	0x800ABFA8	# piece 12
+0x800ABFA8	tls_native_fn_800ABFA8	pc	none	0x80614D30	0x800ABFBC	# piece 13
+0x800ABFBC	tls_native_fn_800ABFBC	pc	none	0x80615560	0x800ABFC8	# piece 14
+0x800ABFC8	tls_native_fn_800ABFC8	pc	none	0x80614190	0x800ABFCC	# piece 15
+0x800ABFCC	tls_native_fn_800ABFCC	pc	none	0x80613BB0	0x800ABFD4	# piece 16
+0x800ABFD4	tls_native_fn_800ABFD4	pc	none	0x80615D20	0x800ABFDC	# piece 17
+0x800ABFDC	tls_native_fn_800ABFDC	pc	none	0x806179E0	0x800ABFE4	# piece 18
+0x800ABFE4	tls_native_fn_800ABFE4	pc	none	0x80617D50	0x800ABFF8	# piece 19
+0x800ABFF8	tls_native_fn_800ABFF8	pc	none	0x800763FC	0x800AC008	# piece 20
+0x800AC008	tls_native_fn_800AC008	pc	none	0x80613960	0x800AC024	# piece 21
+0x800AC024	tls_native_fn_800AC024	pc	none	0x80617340	0x800AC030	# piece 22
+0x800AC030	tls_native_fn_800AC030	pc	none	0x80617880	0x800AC044	# piece 23
+0x800AC044	tls_native_fn_800AC044	pc	none	0x80075F58	0x800AC05C	# piece 24
+0x800AC05C	tls_native_fn_800AC05C	pc	none	0x800BFB70	0x800AC064	# piece 25
+0x800AC064	tls_native_fn_800AC064	pc	none	0x80614CC0	0x800AC078	# piece 26
+0x800AC078	tls_native_fn_800AC078	pc	none	0x80614D30	0x800AC08C	# piece 27
+0x800AC08C	tls_native_fn_800AC08C	pc	none	0x80615560	0x800AC098	# piece 28
+0x800AC098	tls_native_fn_800AC098	pc	none	0x80614190	0x800AC09C	# piece 29
+0x800AC09C	tls_native_fn_800AC09C	pc	none	yield:0x800AB774	# piece 30 (returns cpu->lr)
+0x800AC0D8	tls_native_fn_800AC0D8	pc	none	0x80613BB0	0x800AC0E0	# piece 31
+0x800AC0E0	tls_native_fn_800AC0E0	pc	none	0x80615D20	0x800AC0E8	# piece 32
+0x800AC0E8	tls_native_fn_800AC0E8	pc	none	0x806179E0	0x800AC0F0	# piece 33
+0x800AC0F0	tls_native_fn_800AC0F0	pc	none	0x800763FC	0x800AC100	# piece 34
+0x800AC100	tls_native_fn_800AC100	pc	none	0x80613960	0x800AC11C	# piece 35
+0x800AC11C	tls_native_fn_800AC11C	pc	none	0x80617340	0x800AC128	# piece 36
+0x800AC128	tls_native_fn_800AC128	pc	none	0x80617880	0x800AC13C	# piece 37
+0x800AC13C	tls_native_fn_800AC13C	pc	none	0x80615D50	0x800AC15C	# piece 38
+0x800AC15C	tls_native_fn_800AC15C	pc	none	0x80617220	0x800AC164	# piece 39
+0x800AC164	tls_native_fn_800AC164	pc	none	0x80075F58	0x800AC17C	# piece 40
+0x800AC17C	tls_native_fn_800AC17C	pc	none	0x800BFB70	0x800AC184	# piece 41
+0x800AC184	tls_native_fn_800AC184	pc	none	0x80613BB0	0x800AC18C	# piece 42
+0x800AC18C	tls_native_fn_800AC18C	pc	none	0x80615D20	0x800AC194	# piece 43
+0x800AC194	tls_native_fn_800AC194	pc	none	0x806179E0	0x800AC19C	# piece 44
+0x800AC19C	tls_native_fn_800AC19C	pc	none	0x80617200	0x800AC1A4	# piece 45
+0x800AC1A4	tls_native_fn_800AC1A4	pc	none	# piece 46 (runs off the chunk boundary at 0x800AC1C0)
+0x800AC1C0	tls_native_fn_800AC1C0	pc	none	0x80615D50	0x800AC1C4	# piece 47
+0x800AC1C4	tls_native_fn_800AC1C4	pc	none	0x80615D50	0x800AC1E4	# piece 48
+0x800AC1E4	tls_native_fn_800AC1E4	pc	none	0x800763FC	0x800AC1F8	# piece 49
+0x800AC1F8	tls_native_fn_800AC1F8	pc	none	0x800763FC	0x800AC208	# piece 50
+0x800AC208	tls_native_fn_800AC208	pc	none	0x80613960	0x800AC224	# piece 51
+0x800AC224	tls_native_fn_800AC224	pc	none	0x80613960	0x800AC240	# piece 52
+0x800AC240	tls_native_fn_800AC240	pc	none	0x80618420	0x800AC2AC	# piece 53
+0x800AC2AC	tls_native_fn_800AC2AC	pc	none	# piece 54 (returns cpu->lr)
+0x800AC3EC	tls_native_fn_800AC3EC	pc	none	0x80617650	0x800AC3F8	# piece 55
+0x800AC3F8	tls_native_fn_800AC3F8	pc	none	0x806173E0	0x800AC410	# piece 56
+0x800AC410	tls_native_fn_800AC410	pc	none	0x80617460	0x800AC42C	# piece 57
+0x800AC42C	tls_native_fn_800AC42C	pc	none	0x80617880	0x800AC440	# piece 58
+0x800AC440	tls_native_fn_800AC440	pc	none	0x80617220	0x800AC448	# piece 59
+0x800AC448	tls_native_fn_800AC448	pc	none	0x806173E0	0x800AC460	# piece 60
+0x800AC460	tls_native_fn_800AC460	pc	none	0x80617460	0x800AC47C	# piece 61
+0x800AC47C	tls_native_fn_800AC47C	pc	none	0x806176A0	0x800AC488	# piece 62
+0x800AC488	tls_native_fn_800AC488	pc	none	0x80617420	0x800AC4A0	# piece 63
+0x800AC4A0	tls_native_fn_800AC4A0	pc	none	0x806174C0	0x800AC4BC	# piece 64
+0x800AC4BC	tls_native_fn_800AC4BC	pc	none	0x80617880	0x800AC4D0	# piece 65
+0x800AC4D0	tls_native_fn_800AC4D0	pc	none	0x80617220	0x800AC4D8	# piece 66
+0x800AC4D8	tls_native_fn_800AC4D8	pc	none	0x80617D50	0x800AC4EC	# piece 67
+0x800AC4EC	tls_native_fn_800AC4EC	pc	none	0x80075DEC	0x800AC4F4	# piece 68
+0x800AC4F4	tls_native_fn_800AC4F4	pc	none	0x800BFB70	0x800AC4FC	# piece 69
+0x800AC4FC	tls_native_fn_800AC4FC	pc	none	0x80617D50	0x800AC510	# piece 70
+0x800AC510	tls_native_fn_800AC510	pc	none	# piece 71 (returns cpu->lr)
+#0x800AC574	tls_native_fn_800AC574	pc	none	0x8005DFC8	0x800AC5DC	# piece 72   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AC5DC	tls_native_fn_800AC5DC	pc	none	0x80695EDC	0x800AC5E4	# piece 73   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AC5E4	tls_native_fn_800AC5E4	pc	none	ret:244	# piece 74 (returns the caller's lr from r1+244 - 4 columns?)
+# ---- fn_80717B80 (0x80717B80, game_net_sdk_057.c): 6 of its pieces, EMITTED from the plan (0 refused), 6 new row(s).
+0x80717B80	tls_native_fn_80717B80	pc	none	0x807187D0	0x80717BA0	# piece 0
+0x80717BA0	tls_native_fn_80717BA0	pc	none	0x805F3130	0x80717BA8	# piece 1
+0x80717BA8	tls_native_fn_80717BA8	pc	none	yield:0x80717BB4	# piece 2 (returns cpu->lr)
+0x80717BC4	tls_native_fn_80717BC4	pc	none	yield:0x80717BB4	# piece 3 (returns cpu->lr)
+0x80717BD8	tls_native_fn_80717BD8	pc	none	0x805F3210	0x80717BE0	# piece 4
+0x80717BE0	tls_native_fn_80717BE0	pc	none	ret:36	# piece 5 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8071CC40 (0x8071CC40, game_net_sdk_060.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x8071CC40	tls_native_fn_8071CC40	pc	none	0x80695EAC	0x8071CC5C	# piece 0
+0x8071CC5C	tls_native_fn_8071CC5C	pc	none	0x8070A620	0x8071CC64	# piece 1
+0x8071CC64	tls_native_fn_8071CC64	pc	none	yield:0x8071C420,yield:0x8071C4B0,yield:0x8071CC78	# piece 2 (returns cpu->lr)
+0x8071CD10	tls_native_fn_8071CD10	pc	none	ret:68	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_804914BC (0x804914BC, game_coliseum_enemy.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x804914BC	tls_native_fn_804914BC	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_804766B0 (0x804766B0, game_event_cutscene_mgr.c): 15 of its pieces, EMITTED from the plan (0 refused), 15 new row(s).
+# ---- fn_800AC6DC (0x800AC6DC, game_pane.c): 57 of its pieces, EMITTED from the plan (0 refused), 57 new row(s).
+0x800AC6DC	tls_native_fn_800AC6DC	pc	none	0x80695EA4	0x800AC6F0	# piece 0
+0x800AC6F0	tls_native_fn_800AC6F0	pc	none	# piece 1 (returns cpu->lr)
+0x800AC730	tls_native_fn_800AC730	pc	none	0x80615FF0	0x800AC758	# piece 2
+0x800AC758	tls_native_fn_800AC758	pc	none	0x80616250	0x800AC780	# piece 3
+0x800AC780	tls_native_fn_800AC780	pc	none	0x800A96AC	0x800AC794	# piece 4
+0x800AC794	tls_native_fn_800AC794	pc	none	0x80615FF0	0x800AC7BC	# piece 5
+0x800AC7BC	tls_native_fn_800AC7BC	pc	none	0x80616250	0x800AC7E4	# piece 6
+0x800AC7E4	tls_native_fn_800AC7E4	pc	none	0x80614190	0x800AC7E8	# piece 7
+0x800AC7E8	tls_native_fn_800AC7E8	pc	none	0x806167B0	0x800AC7EC	# piece 8
+0x800AC7EC	tls_native_fn_800AC7EC	pc	none	0x800C0508	0x800AC7F8	# piece 9
+0x800AC7F8	tls_native_fn_800AC7F8	pc	none	0x80614CC0	0x800AC80C	# piece 10
+0x800AC80C	tls_native_fn_800AC80C	pc	none	0x80614D30	0x800AC820	# piece 11
+0x800AC820	tls_native_fn_800AC820	pc	none	0x80615560	0x800AC82C	# piece 12
+0x800AC82C	tls_native_fn_800AC82C	pc	none	0x80614190	0x800AC830	# piece 13
+0x800AC830	tls_native_fn_800AC830	pc	none	0x800A981C	0x800AC85C	# piece 14
+0x800AC85C	tls_native_fn_800AC85C	pc	none	0x800A981C	0x800AC888	# piece 15
+0x800AC888	tls_native_fn_800AC888	pc	none	0x806179E0	0x800AC890	# piece 16
+0x800AC890	tls_native_fn_800AC890	pc	none	0x80615D20	0x800AC898	# piece 17
+0x800AC898	tls_native_fn_800AC898	pc	none	0x80613BB0	0x800AC8A0	# piece 18
+0x800AC8A0	tls_native_fn_800AC8A0	pc	none	0x80613960	0x800AC8BC	# piece 19
+0x800AC8BC	tls_native_fn_800AC8BC	pc	none	0x80613960	0x800AC8D8	# piece 20
+0x800AC8D8	tls_native_fn_800AC8D8	pc	none	0x80613960	0x800AC8F4	# piece 21
+0x800AC8F4	tls_native_fn_800AC8F4	pc	none	0x80613960	0x800AC910	# piece 22
+0x800AC910	tls_native_fn_800AC910	pc	none	0x800763FC	0x800AC924	# piece 23
+0x800AC924	tls_native_fn_800AC924	pc	none	0x800763FC	0x800AC938	# piece 24
+0x800AC938	tls_native_fn_800AC938	pc	none	0x800763FC	0x800AC948	# piece 25
+0x800AC948	tls_native_fn_800AC948	pc	none	0x800763FC	0x800AC958	# piece 26
+0x800AC958	tls_native_fn_800AC958	pc	none	0x80617340	0x800AC964	# piece 27
+0x800AC964	tls_native_fn_800AC964	pc	none	0x80617880	0x800AC978	# piece 28
+0x800AC978	tls_native_fn_800AC978	pc	none	0x80617730	0x800AC990	# piece 29
+0x800AC990	tls_native_fn_800AC990	pc	none	0x80617730	0x800AC9A8	# piece 30
+0x800AC9A8	tls_native_fn_800AC9A8	pc	none	0x80617200	0x800AC9B0	# piece 31
+0x800AC9B0	tls_native_fn_800AC9B0	pc	none	0x80617130	0x800AC9C0	# piece 32
+0x800AC9C0	tls_native_fn_800AC9C0	pc	none	0x80617030	0x800AC9D0	# piece 33
+0x800AC9D0	tls_native_fn_800AC9D0	pc	none	0x80617270	0x800AC9E8	# piece 34
+0x800AC9E8	tls_native_fn_800AC9E8	pc	none	0x80616EF0	0x800ACA18	# piece 35
+0x800ACA18	tls_native_fn_800ACA18	pc	none	0x80617340	0x800ACA24	# piece 36
+0x800ACA24	tls_native_fn_800ACA24	pc	none	0x806173E0	0x800ACA3C	# piece 37
+0x800ACA3C	tls_native_fn_800ACA3C	pc	none	0x80617460	0x800ACA58	# piece 38
+0x800ACA58	tls_native_fn_800ACA58	pc	none	0x80617880	0x800ACA6C	# piece 39
+0x800ACA6C	tls_native_fn_800ACA6C	pc	none	0x806176F0	0x800ACA7C	# piece 40
+0x800ACA7C	tls_native_fn_800ACA7C	pc	none	0x806173E0	0x800ACA94	# piece 41
+0x800ACA94	tls_native_fn_800ACA94	pc	none	0x80617460	0x800ACAB0	# piece 42
+0x800ACAB0	tls_native_fn_800ACAB0	pc	none	0x80617880	0x800ACAC4	# piece 43
+0x800ACAC4	tls_native_fn_800ACAC4	pc	none	0x806176F0	0x800ACAD4	# piece 44
+0x800ACAD4	tls_native_fn_800ACAD4	pc	none	0x80617420	0x800ACAEC	# piece 45
+0x800ACAEC	tls_native_fn_800ACAEC	pc	none	0x806174C0	0x800ACB08	# piece 46
+0x800ACB08	tls_native_fn_800ACB08	pc	none	# piece 47 (returns cpu->lr)
+#0x800ACB2C	tls_native_fn_800ACB2C	pc	none	0x80617650	0x800ACB38	# piece 48   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ACB38	tls_native_fn_800ACB38	pc	none	0x806173E0	0x800ACB50	# piece 49   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ACB50	tls_native_fn_800ACB50	pc	none	0x80075DEC	0x800ACB58	# piece 50   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800ACB58	tls_native_fn_800ACB58	pc	none	0x800BFB70	0x800ACB60	# piece 51
+0x800ACB60	tls_native_fn_800ACB60	pc	none	# piece 52 (returns cpu->lr)
+#0x800ACBC8	tls_native_fn_800ACBC8	pc	none	0x8005DF90	0x800ACC2C	# piece 53   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ACC2C	tls_native_fn_800ACC2C	pc	none	0x8005DF90	0x800ACCA0	# piece 54   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ACCA0	tls_native_fn_800ACCA0	pc	none	0x80695EF0	0x800ACCA8	# piece 55   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800ACCA8	tls_native_fn_800ACCA8	pc	none	ret:100	# piece 56 (returns the caller's lr from r1+100 - 4 columns?)
+# ---- fn_800D5F68 (0x800D5F68, game_depth.c): 24 of its pieces, EMITTED from the plan (2 refused), 24 new row(s).
+0x800D5F68	tls_native_fn_800D5F68	pc	none	0x80695EA8	0x800D5F9C	# piece 0
+0x800D612C	tls_native_fn_800D612C	pc	none	# piece 2 (returns cpu->lr)
+0x800D61C4	tls_native_fn_800D61C4	pc	none	0x805F98D0	0x800D61E8	# piece 3
+0x800D61E8	tls_native_fn_800D61E8	pc	none	0x805F99B0	0x800D61F8	# piece 4
+0x800D61F8	tls_native_fn_800D61F8	pc	none	0x805F89F0	0x800D62A4	# piece 5
+0x800D62A4	tls_native_fn_800D62A4	pc	none	0x805F89F0	0x800D62B4	# piece 6
+0x800D62B4	tls_native_fn_800D62B4	pc	none	# piece 7 (returns cpu->lr)
+0x800D62FC	tls_native_fn_800D62FC	pc	none	0x800C2448	0x800D639C	# piece 8
+0x800D639C	tls_native_fn_800D639C	pc	none	# piece 9 (returns cpu->lr)
+0x800D6430	tls_native_fn_800D6430	pc	none	# piece 10 (returns cpu->lr)
+0x800D64A4	tls_native_fn_800D64A4	pc	none	# piece 11 (returns cpu->lr)
+0x800D6534	tls_native_fn_800D6534	pc	none	0x805F98D0	0x800D6540	# piece 12
+0x800D6540	tls_native_fn_800D6540	pc	none	0x805F99B0	0x800D6550	# piece 13
+0x800D6550	tls_native_fn_800D6550	pc	none	0x805F98D0	0x800D655C	# piece 14
+0x800D655C	tls_native_fn_800D655C	pc	none	0x805F89F0	0x800D65D0	# piece 15
+0x800D65D0	tls_native_fn_800D65D0	pc	none	0x805F89F0	0x800D65E0	# piece 16
+0x800D65E0	tls_native_fn_800D65E0	pc	none	# piece 17 (returns cpu->lr)
+#0x800D664C	tls_native_fn_800D664C	pc	none	0x80695420	0x800D6664	# piece 18   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800D6710	tls_native_fn_800D6710	pc	none	yield:0x800D5D00,yield:0x800D5E18	# piece 20 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800D6724	tls_native_fn_800D6724	pc	none	yield:0x800D5D00,yield:0x800D5E18	# piece 21 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800D6738	tls_native_fn_800D6738	pc	none	yield:0x800D5D00,yield:0x800D5E18	# piece 22 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800D681C	tls_native_fn_800D681C	pc	none	0x805F89F0	0x800D682C	# piece 23
+0x800D682C	tls_native_fn_800D682C	pc	none	0x80695EF4	0x800D6888	# piece 24
+0x800D6888	tls_native_fn_800D6888	pc	none	ret:1172	# piece 25 (returns the caller's lr from r1+1172 - 4 columns?)
+# ---- fn_8009FE24 (0x8009FE24, game_hud.c): 10 of its pieces, EMITTED from the plan (0 refused), 10 new row(s).
+0x8009FE24	tls_native_fn_8009FE24	pc	none	yield:0x8009FE94	# piece 0 (returns cpu->lr)
+#0x8009FE6C	tls_native_fn_8009FE6C	pc	none	ret:52,yield:0x8009FE94	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8009FEBC	tls_native_fn_8009FEBC	pc	none	# piece 2 (returns cpu->lr)
+0x8009FED0	tls_native_fn_8009FED0	pc	none	0x80084684	0x8009FED8	# piece 3
+0x8009FED8	tls_native_fn_8009FED8	pc	none	ret:52,yield:0x8009FE94	# piece 4 (returns the caller's lr from r1+52 - 4 columns?)
+#0x8009FF00	tls_native_fn_8009FF00	pc	none	ret:52,yield:0x8009FE94	# piece 5 (returns the caller's lr from r1+52 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x8009FF20	tls_native_fn_8009FF20	pc	none	ret:52,yield:0x8009FE94	# piece 6 (returns the caller's lr from r1+52 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x8009FF38	tls_native_fn_8009FF38	pc	none	ret:52,yield:0x8009FE94	# piece 7 (returns the caller's lr from r1+52 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x8009FF70	tls_native_fn_8009FF70	pc	none	ret:52,yield:0x8009FE94	# piece 8 (returns the caller's lr from r1+52 - 4 columns?)
+#0x8009FF9C	tls_native_fn_8009FF9C	pc	none	ret:52,yield:0x8009FE94	# piece 9 (returns the caller's lr from r1+52 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+# ---- motion_initTransform (0x800BFB70, game_motion.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800BFB70	tls_native_fn_800BFB70	pc	none	# piece 0 (returns cpu->lr)
+# ---- wcs_vformat (0x800DD3FC, game_sky.c): 10 of its pieces, EMITTED from the plan (10 refused), 10 new row(s).
+0x800DD3FC	tls_native_fn_800DD3FC	pc	none	0x80695E80	0x800DD420	# piece 0
+#0x800DD5D8	tls_native_fn_800DD5D8	pc	none	0x8068B2A0	0x800DD5E8	# piece 4   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800DD614	tls_native_fn_800DD614	pc	none	0x8068B2A0	0x800DD624	# piece 6   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800DD650	tls_native_fn_800DD650	pc	none	0x8068B2A0	0x800DD660	# piece 8   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800DD68C	tls_native_fn_800DD68C	pc	none	0x8068B2A0	0x800DD6A0	# piece 10
+#0x800DD720	tls_native_fn_800DD720	pc	none	# piece 14 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800DD77C	tls_native_fn_800DD77C	pc	none	0x80686A48	0x800DD784	# piece 15   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800DD784	tls_native_fn_800DD784	pc	none	0x8006BA30	0x800DD78C	# piece 16   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800DD78C	tls_native_fn_800DD78C	pc	none	# piece 17 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800DD898	tls_native_fn_800DD898	pc	none	ret:500	# piece 19 (returns the caller's lr from r1+500 - 4 columns?)
+# ---- fn_80442FF4 (0x80442FF4, game_gmk_slot_anime.c): 22 of its pieces, EMITTED from the plan (0 refused), 22 new row(s).
+#0x80442FF4	tls_native_fn_80442FF4	pc	none	yield:0x80443070,yield:0x80443118	# piece 0 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x80443154	tls_native_fn_80443154	pc	none	yield:0x80443140	# piece 1 (returns cpu->lr)
+0x80443190	tls_native_fn_80443190	pc	none	0x806958E0	0x804431B4	# piece 2
+0x804431B4	tls_native_fn_804431B4	pc	none	0x80006648	0x804431F4	# piece 3
+0x804431F4	tls_native_fn_804431F4	pc	none	yield:0x804431C4	# piece 4 (returns cpu->lr)
+0x8044323C	tls_native_fn_8044323C	pc	none	yield:0x8044320C	# piece 5 (returns cpu->lr)
+0x80443284	tls_native_fn_80443284	pc	none	yield:0x80443254	# piece 6 (returns cpu->lr)
+0x80443298	tls_native_fn_80443298	pc	none	0x80006648	0x804432F0	# piece 7
+0x804432F0	tls_native_fn_804432F0	pc	none	0x80006648	0x80443320	# piece 8
+0x80443320	tls_native_fn_80443320	pc	none	0x80006648	0x80443330	# piece 9
+0x80443330	tls_native_fn_80443330	pc	none	0x802114E0	0x804433DC	# piece 10
+0x804433DC	tls_native_fn_804433DC	pc	none	yield:0x804433D4	# piece 11 (returns cpu->lr)
+0x80443420	tls_native_fn_80443420	pc	none	yield:0x80443430,yield:0x804435B4,yield:0x804435C4	# piece 12 (returns cpu->lr)
+0x80443694	tls_native_fn_80443694	pc	none	yield:0x8044368C	# piece 13 (returns cpu->lr)
+0x8044370C	tls_native_fn_8044370C	pc	none	ret:68,yield:0x80443704	# piece 14 (returns the caller's lr from r1+68 - 4 columns?)
+0x8044373C	tls_native_fn_8044373C	pc	none	# piece 15 (returns cpu->lr)
+0x8044374C	tls_native_fn_8044374C	pc	none	0x800062F8	0x80443760	# piece 16
+0x80443760	tls_native_fn_80443760	pc	none	# piece 17 (returns cpu->lr)
+0x80443770	tls_native_fn_80443770	pc	none	# piece 18 (returns cpu->lr)
+0x80443784	tls_native_fn_80443784	pc	none	yield:0x804437B8	# piece 19 (returns cpu->lr)
+0x80443800	tls_native_fn_80443800	pc	none	yield:0x80443768	# piece 20 (returns cpu->lr)
+0x80443810	tls_native_fn_80443810	pc	none	ret:68,yield:0x80443704,yield:0x8044372C	# piece 21 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_800AF544 (0x800AF544, game_graphic.c): 76 of its pieces, EMITTED from the plan (0 refused), 76 new row(s).
+0x800AF544	tls_native_fn_800AF544	pc	none	0x80695E98	0x800AF558	# piece 0
+0x800AF558	tls_native_fn_800AF558	pc	none	0x80617E00	0x800AF578	# piece 1
+0x800AF578	tls_native_fn_800AF578	pc	none	# piece 2 (returns cpu->lr)
+0x800AF590	tls_native_fn_800AF590	pc	none	# piece 3 (returns cpu->lr)
+0x800AF5D8	tls_native_fn_800AF5D8	pc	none	0x80615FF0	0x800AF600	# piece 4
+0x800AF600	tls_native_fn_800AF600	pc	none	0x80616250	0x800AF628	# piece 5
+0x800AF628	tls_native_fn_800AF628	pc	none	0x800A96AC	0x800AF63C	# piece 6
+0x800AF63C	tls_native_fn_800AF63C	pc	none	0x80615FF0	0x800AF664	# piece 7
+0x800AF664	tls_native_fn_800AF664	pc	none	0x80616250	0x800AF68C	# piece 8
+0x800AF68C	tls_native_fn_800AF68C	pc	none	0x800C0508	0x800AF698	# piece 9
+0x800AF698	tls_native_fn_800AF698	pc	none	# piece 10 (returns cpu->lr)
+#0x800AF6AC	tls_native_fn_800AF6AC	pc	none	0x80613BB0	0x800AF6B4	# piece 11   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF6B4	tls_native_fn_800AF6B4	pc	none	0x80615D20	0x800AF6BC	# piece 12   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF6BC	tls_native_fn_800AF6BC	pc	none	0x80617200	0x800AF6C4	# piece 13   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF6C4	tls_native_fn_800AF6C4	pc	none	0x800763FC	0x800AF6D8	# piece 14   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF6D8	tls_native_fn_800AF6D8	pc	none	0x80613960	0x800AF6F4	# piece 15   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF6F4	tls_native_fn_800AF6F4	pc	none	# piece 16 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AF700	tls_native_fn_800AF700	pc	none	0x80613BB0	0x800AF708	# piece 17
+0x800AF708	tls_native_fn_800AF708	pc	none	0x80615D20	0x800AF710	# piece 18
+0x800AF710	tls_native_fn_800AF710	pc	none	0x80617200	0x800AF718	# piece 19
+0x800AF718	tls_native_fn_800AF718	pc	none	0x80615D50	0x800AF738	# piece 20
+0x800AF738	tls_native_fn_800AF738	pc	none	0x800763FC	0x800AF748	# piece 21
+0x800AF748	tls_native_fn_800AF748	pc	none	0x800763FC	0x800AF75C	# piece 22
+0x800AF75C	tls_native_fn_800AF75C	pc	none	0x80613960	0x800AF778	# piece 23
+0x800AF778	tls_native_fn_800AF778	pc	none	0x80613960	0x800AF794	# piece 24
+0x800AF794	tls_native_fn_800AF794	pc	none	0x80617130	0x800AF7A4	# piece 25
+0x800AF7A4	tls_native_fn_800AF7A4	pc	none	0x80617030	0x800AF7B4	# piece 26
+0x800AF7B4	tls_native_fn_800AF7B4	pc	none	0x80617270	0x800AF7CC	# piece 27
+0x800AF7CC	tls_native_fn_800AF7CC	pc	none	0x80616EF0	0x800AF800	# piece 28
+0x800AF800	tls_native_fn_800AF800	pc	none	0x806173E0	0x800AF818	# piece 29
+0x800AF818	tls_native_fn_800AF818	pc	none	0x80617460	0x800AF834	# piece 30
+0x800AF834	tls_native_fn_800AF834	pc	none	0x80617880	0x800AF848	# piece 31
+0x800AF848	tls_native_fn_800AF848	pc	none	0x806176F0	0x800AF858	# piece 32
+0x800AF858	tls_native_fn_800AF858	pc	none	# piece 33 (returns cpu->lr)
+#0x800AF87C	tls_native_fn_800AF87C	pc	none	0x80617460	0x800AF898	# piece 34   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF898	tls_native_fn_800AF898	pc	none	0x80617880	0x800AF8AC	# piece 35   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF8AC	tls_native_fn_800AF8AC	pc	none	0x806176F0	0x800AF8BC	# piece 36   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF8BC	tls_native_fn_800AF8BC	pc	none	0x80617D50	0x800AF8D0	# piece 37   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AF8D0	tls_native_fn_800AF8D0	pc	none	# piece 38 (returns cpu->lr)
+0x800AF8F4	tls_native_fn_800AF8F4	pc	none	# piece 39 (returns cpu->lr)
+#0x800AF910	tls_native_fn_800AF910	pc	none	0x800BFB70	0x800AF918	# piece 40   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AF918	tls_native_fn_800AF918	pc	none	# piece 41 (returns cpu->lr)
+0x800AF938	tls_native_fn_800AF938	pc	none	0x80614D30	0x800AF94C	# piece 42
+0x800AF94C	tls_native_fn_800AF94C	pc	none	# piece 43 (returns cpu->lr)
+#0x800AF964	tls_native_fn_800AF964	pc	none	0x80614D30	0x800AF978	# piece 44   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AF978	tls_native_fn_800AF978	pc	none	0x80615560	0x800AF984	# piece 45   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AF984	tls_native_fn_800AF984	pc	none	0x80614190	0x800AF988	# piece 46
+0x800AF988	tls_native_fn_800AF988	pc	none	0x80075DEC	0x800AF990	# piece 47
+0x800AF990	tls_native_fn_800AF990	pc	none	0x800A981C	0x800AF9B8	# piece 48
+0x800AF9B8	tls_native_fn_800AF9B8	pc	none	0x800A981C	0x800AF9E0	# piece 49
+0x800AF9E0	tls_native_fn_800AF9E0	pc	none	yield:0x800AE568,yield:0x800AF9FC,yield:0x800AFA4C	# piece 50 (returns cpu->lr)
+#0x800AFA84	tls_native_fn_800AFA84	pc	none	yield:0x800AFA4C	# piece 51 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AFA9C	tls_native_fn_800AFA9C	pc	none	0x80615D20	0x800AFAA4	# piece 52
+0x800AFAA4	tls_native_fn_800AFAA4	pc	none	0x806179E0	0x800AFAAC	# piece 53
+0x800AFAAC	tls_native_fn_800AFAAC	pc	none	0x80617200	0x800AFAB4	# piece 54
+0x800AFAB4	tls_native_fn_800AFAB4	pc	none	# piece 55 (returns cpu->lr)
+0x800AFC20	tls_native_fn_800AFC20	pc	none	0x80617460	0x800AFC3C	# piece 56
+0x800AFC3C	tls_native_fn_800AFC3C	pc	none	0x806173E0	0x800AFC54	# piece 57
+0x800AFC54	tls_native_fn_800AFC54	pc	none	0x80617880	0x800AFC68	# piece 58
+0x800AFC68	tls_native_fn_800AFC68	pc	none	0x80617220	0x800AFC70	# piece 59
+0x800AFC70	tls_native_fn_800AFC70	pc	none	0x80617650	0x800AFC7C	# piece 60
+0x800AFC7C	tls_native_fn_800AFC7C	pc	none	0x80617460	0x800AFC98	# piece 61
+0x800AFC98	tls_native_fn_800AFC98	pc	none	0x806173E0	0x800AFCB0	# piece 62
+0x800AFCB0	tls_native_fn_800AFCB0	pc	none	0x80617880	0x800AFCC4	# piece 63
+0x800AFCC4	tls_native_fn_800AFCC4	pc	none	0x80617220	0x800AFCCC	# piece 64
+0x800AFCCC	tls_native_fn_800AFCCC	pc	none	0x80613960	0x800AFCE8	# piece 65
+0x800AFCE8	tls_native_fn_800AFCE8	pc	none	0x80613960	0x800AFD04	# piece 66
+0x800AFD04	tls_native_fn_800AFD04	pc	none	0x800763FC	0x800AFD18	# piece 67
+0x800AFD18	tls_native_fn_800AFD18	pc	none	0x800763FC	0x800AFD28	# piece 68
+0x800AFD28	tls_native_fn_800AFD28	pc	none	0x80617D50	0x800AFD3C	# piece 69
+0x800AFD3C	tls_native_fn_800AFD3C	pc	none	0x80075F58	0x800AFD54	# piece 70
+0x800AFD54	tls_native_fn_800AFD54	pc	none	0x800BFB70	0x800AFD5C	# piece 71
+0x800AFD5C	tls_native_fn_800AFD5C	pc	none	# piece 72 (returns cpu->lr)
+#0x800AFDC4	tls_native_fn_800AFDC4	pc	none	0x8005DF90	0x800AFE28	# piece 73   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800AFE28	tls_native_fn_800AFE28	pc	none	0x80695EE4	0x800AFE30	# piece 74   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800AFE30	tls_native_fn_800AFE30	pc	none	ret:180	# piece 75 (returns the caller's lr from r1+180 - 4 columns?)
+# ---- cam_setLookAtTarget (0x800ED42C, game_cam_controller.c): 5 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+#0x800ED46C	tls_native_fn_800ED46C	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ED490	tls_native_fn_800ED490	pc	none	ret:20	# piece 2 (returns the caller's lr from r1+20 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ED4AC	tls_native_fn_800ED4AC	pc	none	ret:20	# piece 3 (returns the caller's lr from r1+20 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800ED4BC	tls_native_fn_800ED4BC	pc	none	ret:20	# piece 4 (returns the caller's lr from r1+20 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+# ---- fn_800A0A68 (0x800A0A68, game_gauge.c): 6 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
+#0x800A0AE0	tls_native_fn_800A0AE0	pc	none	yield:0x800A0B04,yield:0x800A0B88,yield:0x800A0C9C,yield:0x800A0CB8	# piece 1 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800A0C00	tls_native_fn_800A0C00	pc	none	yield:0x800A0C20,yield:0x800A0C3C	# piece 2 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x800A0C70	tls_native_fn_800A0C70	pc	none	yield:0x800A0C9C,yield:0x800A0CB8	# piece 3 (returns cpu->lr)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x800A0CEC	tls_native_fn_800A0CEC	pc	none	# piece 4 (returns cpu->lr)
+0x800A0D44	tls_native_fn_800A0D44	pc	none	# piece 5 (returns cpu->lr)
+# ---- fn_804766B0 (0x804766B0, game_event_cutscene_mgr.c): 15 of its pieces, EMITTED from the plan (0 refused), 15 new row(s).
+#0x804766B0	tls_native_fn_804766B0	pc	none	0x8046D1EC	0x804766DC	# piece 0   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x804766DC	tls_native_fn_804766DC	pc	none	0x8006A950	0x804766E4	# piece 1
+0x804766E4	tls_native_fn_804766E4	pc	none	0x8006B404	0x804766EC	# piece 2
+0x804766EC	tls_native_fn_804766EC	pc	none	0x800DC6B4	0x804766F4	# piece 3
+0x804766F4	tls_native_fn_804766F4	pc	none	yield:0x80476710	# piece 4 (returns cpu->lr)
+0x80476758	tls_native_fn_80476758	pc	none	# piece 5 (returns cpu->lr)
+0x80476784	tls_native_fn_80476784	pc	none	yield:0x80476220	# piece 6 (returns cpu->lr)
+0x804767A8	tls_native_fn_804767A8	pc	none	# piece 7 (returns cpu->lr)
+0x804767BC	tls_native_fn_804767BC	pc	none	ret:292	# piece 8 (returns the caller's lr from r1+292 - 4 columns?)
+#0x804767E4	tls_native_fn_804767E4	pc	none	0x80686EA4	0x804767E8	# piece 9   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x804767E8	tls_native_fn_804767E8	pc	none	ret:292	# piece 10 (returns the caller's lr from r1+292 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x80476838	tls_native_fn_80476838	pc	none	ret:292	# piece 11 (returns the caller's lr from r1+292 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x80476848	tls_native_fn_80476848	pc	none	0x8046F5CC	0x80476854	# piece 12   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+#0x80476854	tls_native_fn_80476854	pc	none	ret:292	# piece 13 (returns the caller's lr from r1+292 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
+0x80476860	tls_native_fn_80476860	pc	none	ret:292	# piece 14 (returns the caller's lr from r1+292 - 4 columns?)
+#0x8008D6C0	tls_native_fn_8008D6C0	pc	none	# piece 0 (returns cpu->lr)
+#0x80091684	tls_native_fn_80091684	pc	none	0x8008D784	0x800916A4	# piece 0
+#0x800A0A68	tls_native_fn_800A0A68	pc	none	yield:0x800A0B04,yield:0x800A0B88,yield:0x800A0C9C,yield:0x800A0CB8	# piece 0 (returns cpu->lr)

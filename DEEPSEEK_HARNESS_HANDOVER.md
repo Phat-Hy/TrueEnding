@@ -19599,3 +19599,40 @@ MB=31,ME=29 keeps every bit except 30 (the field wraps through bit 31); the body
 (d) the 165 accepted rows the register check already flags are the same class of defect and are the real remaining queue for AP-DM.
 
 **13. State.** Manifest **1 250 rows** (the AP-DL/AP-DM set), the three held rows **not** installed, `port/native/` back to its committed bodies, `recomp/` reverted to `HEAD` (the instruments live only in `docs/apdm_tools/apdm_frame2022_instruments.patch`), binary **`2E6F9AE6…`** = the gated bytes. Only two files in the tree differ from `HEAD`: `tools/port_emit_pieces.py` (the mask fix) and the new `docs/apdm_tools/` files. Logs: `fifoAdump/Bdump`, `fifoAwr/Bwr`, `fifoAbt/Bbt`, `stateA/B_2022.txt`, `ret2A/B_2022.txt`, `ret3A/B_2022.txt`, `memA/B.log`, `regA/B.log`, `swA/B.log`, `st2A/B_2022.txt`, `regTraceB.log`.
+
+#### 5c.46 AP-DO — **THE AP-DM BATCH IS ACCEPTED: 1 717 rows, gate PASS attempt 1 at the unchanged references, the mask fix closes frame 2 022 (it is now the accepted state's own hash), and the batch's two remaining defects and 113 unexercised rows are held with their measurements.**
+
+**1. The re-emit, and the proof the fix reached every body.** `tools/port_emit_batch.py --write --fns "$(cat build/fns_apdm.txt)"` over the 38 AP-DM functions: **582 rows**, 38 body files, all newly written (no accepted body was touched — the emitter only rewrites files it stamped, and `git status` shows 38 untracked bodies and no modified one). Audit: **`& 0x00000000u` occurs 0 times in 266 bodies** (it occurred 4 times in the held `fn_8009D58C.c` before), and the two sites that moved frame 2 022 now read exactly the chunk's values:
+
+```
+port/native/fn_8009D58C.c:355  cpu->gpr[26] = cpu->gpr[26] & 0xFFFFFFFDu;   /* rlwinm r26,r26,0,31,29 */
+port/native/fn_8009D58C.c:619  cpu->gpr[26] = cpu->gpr[26] & 0xFFFFFFFBu;   /* rlwinm r26,r26,0,30,28 */
+```
+
+`--check-rows` **0 of 1 832**; `port_reconcile_rows.py` clean.
+
+**2. FRAME 2 022 IS GONE.** With exactly the three rows installed (0x8009D5A8 / 0x8009D62C / 0x8009D8C0, 701 objects) and `TLS_NATIVE_REGS=1;TLS_NATIVE_TRACE_PC=8009D5A8` (`logs_ap/reem3.log`):
+
+```
+[NativePiece]   0x8009D5A8  167433 call(s)              <- NO "register file disagreed" flag any more
+[NativeMem]     0 differing byte(s); 0 non-RAM
+[FifoHash] frame 2021  591664 byte(s)  fnv=2C32C421D21152FA
+[FifoHash] frame 2022 1759250 byte(s)  fnv=AC30F11694E7A11D   <- the ACCEPTED state's own hash
+```
+
+Before the fix the same three rows read `fnv=EF0BB7FDFFCD2B11` at 1 754 818 B and `[NativePiece] 0x8009D5A8 ** register file disagreed **`. **One emitter defect explained the whole frame-2 022 divergence**, and the batch's central claim — the `blocked` class's mechanism — is now measured clean.
+
+**3. The full batch, the gate, and the two defects the gate found that the 300-frame check could not.** 1 832 rows: `native_check -Frames 300` **clean** (`logs_ap/b29_chk300.log`, 0 `[NativeCheck]`, `[NativeMem] 0 differing byte(s)`). The gate then **failed**, deterministically on all three attempts (`logs_ap/gate_b29.log`): frame 2 800 **matched the reference** (54CB46BD…, the AP-DM failure signature of §3 is gone) while frame 3 500 read `BB30B25B` (luma 89.88 against 89.89), and `[NativeMem]` reported **72 differing byte(s)** at the gate where the 300-frame check had 0. The log names exactly two rows:
+
+* **`0x80074FA4`** (a piece of `gx_beginQuadBatch`): `shape: oracle 37 store(s), native 18 store(s); pc_end=80613960 guard=0`, `MISMATCH-DC delta=-3/-6/-15` on seven calls, and **19 missed store bytes at 0x80898F30** — the oracle writes a 19-byte run (ASCII `tmtx…`) and the body does not. Both end at `__GXSetVtxDesc` (0x80613960), so the body's region takes a path that reaches the call without the store block: **a region control-flow defect**, the same class as the mask.
+* **`0x800A1340`** (a piece of `fn_800A130C`): `MISMATCH-LR-ORACLE native=8FFFFFFC oracle=800A189C (pc_end=800A195C)` — the native body leaves the oracle's *sentinel* in `lr`, i.e. it runs the oracle's course where the original left the caller's continuation.
+
+Both are **held** (commented out of the manifest with their measurement inline, bodies kept).
+
+**4. Gate PASS, and the acceptance quote.** With those two rows held (**1 830 rows**), `tools/invariant.ps1` under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1` returned **PASS attempt 1 at the unchanged references** (`logs_ap/gate_b29b.log`): handover **1 680**, popup **A81F3E35…**, content **54CB46BD…**, luma **89.89 / 38.20**, save **1 348 992 / 29 344 B**, sequence `Boot → Stra → Titl → Game`. Counters: `[NativeCheck] 0 line(s)`, `[NativeSelftest] PASS`, `[NativeMem] 0 differing byte(s)`, `[NativePiece] 77 215 957 calls — 0 wrong pc, 0 wrong lr, 0 wrong decrementer drain, 0 wrong register file`, `[NativeLedger] … 43 343 835 blocks` = `[NativeCharge]` to the digit.
+
+**5. `port_row_evidence.py` then priced the batch honestly: 113 rows never dispatched in 3 520 frames.** They are not wrong, they are **unproven** — emitted and compiled, never run, because this window never reaches their content (a boss phase, the save menu, an item slot, the network SDK). They are **commented out with an `UNPROVEN (AP-DO)` marker that names the run**, not deleted (`build/mark_unproven_rows.py` — `port_prune_rows.py` deletes; a later session with a longer run uncomments them and gets their evidence). That leaves **1 717 rows**.
+
+**6. The final gate, on the accepted set.** `logs_ap/gate_b29c.log`: **PASS attempt 1**, same references, `[NativeCheck] 0`, `[NativeMem] 0 differing byte(s)`, `[NativePiece] 77 215 957 calls — 0 wrong pc/lr/drain/register`, `[NativeSelftest] PASS`, `[NativeLedger] 1 717 pc(s) probed … 43 343 835 blocks` = charge, `port_row_evidence.py`: **"rows with NO dispatch in this run: none"**, `port_reconcile_rows.py`: every row has a body. **Binary `0D270538…`** (`logs_ap/exe_batch29.sha256`), 738 objects, 136.20 MB, `--check-rows` 0 of 1 717.
+
+**7. State.** Manifest **1 717 rows** (1 250 accepted + 467 from this batch), 2 rows held (0x80074FA4, 0x800A1340) and 113 marked unproven, all with their measurements inline; the batch's 38 bodies are in `port/native/`; the FIFO instruments are still in the tree (inert when unarmed, reproducible from `docs/apdm_tools/apdm_frame2022_instruments.patch`). Gates: `logs_ap/gate_b29.log` (the failing 1 832-row run, kept as evidence for the two held rows), `gate_b29b.log` (1 830 rows), `gate_b29c.log` (the accepted 1 717). **Order for the next session:** (a) the two held rows' mechanisms — `0x80074FA4` is a region that skips a 19-byte store block on the way to `__GXSetVtxDesc`, the same class of defect as the mask, and `0x800A1340` leaves the sentinel in `lr`; (b) the 113 unproven rows need a longer run (or a save-menu/boss input script) before they can be claimed; (c) the `addic` CA table fix, still unlanded, 320 183 calls; (d) the 165 accepted rows the register check flags (AP-DN §12d) — the same class as the mask; (e) the 582 one-target indirect sites; (f) Phase 1's link target.

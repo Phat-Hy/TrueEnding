@@ -2821,8 +2821,149 @@ static void gx_pipeline_process_xf(uint16_t target_addr, uint16_t word_count, co
     }
 }
 
+/* 5c.46 AP-DM: THE GX FIFO IS THE GUEST'S OUTPUT, AND NOTHING ELSE IN THIS VEHICLE COMPARES IT.
+ *
+ * A native row can hand back a bit-exact CPU state, store the same bytes and still leave the guest
+ * emitting a different command stream - measured: 1 580/1 350/836 draws against 1 592/1 334/822 per
+ * 500 frames between the accepted state and three extra rows, and 24 % of one frame's pixels. This
+ * hashes every FIFO byte the pipeline consumes, per FRAME, and prints one line per frame inside a
+ * window armed by `TLS_FIFO_HASH=<from>,<to>`:
+ *
+ *     [FifoHash] frame N  <bytes> byte(s)  fnv=<hash>
+ *
+ * Two runs of two states then differ at the FIRST frame whose output differs - the datum no other
+ * instrument here produces. It must live HERE and not in the MMIO handler: the guest's geometry
+ * reaches the pipeline through display-list calls and the bulk path, not only through WGPIPE stores
+ * (a handler-level hash measured ZERO bytes for frames 2400-2900, which is why this moved). Inert
+ * (two cached ints) unless armed. */
+static int s_fh_from = -2, s_fh_to = -2;
+static unsigned long long s_fh_hash, s_fh_bytes;
+static unsigned s_fh_frame = 0xFFFFFFFFu;
+
+static void tls_fifo_hash_note(const uint8_t* d, uint32_t n) {
+    extern int g_runner_current_frame;
+    if (s_fh_from == -2) {
+        const char* e = getenv("TLS_FIFO_HASH");
+        s_fh_from = s_fh_to = -1;
+        if (e) sscanf(e, "%d,%d", &s_fh_from, &s_fh_to);
+    }
+    if (s_fh_from < 0) return;
+    unsigned f = (unsigned)g_runner_current_frame;
+    if (f != s_fh_frame) {
+        if (s_fh_frame != 0xFFFFFFFFu && (int)s_fh_frame >= s_fh_from && (int)s_fh_frame <= s_fh_to) {
+            printf("[FifoHash] frame %u  %llu byte(s)  fnv=%016llX\n", s_fh_frame, s_fh_bytes,
+                   s_fh_hash);
+            fflush(stdout);
+        }
+        s_fh_frame = f;
+        s_fh_hash = 1469598103934665603ull;
+        s_fh_bytes = 0;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        s_fh_hash ^= d[i];
+        s_fh_hash *= 1099511628211ull;
+    }
+    s_fh_bytes += (unsigned long long)n;
+}
+
+/* 5c.46 AP-DM ROUND 9: THE BYTE DUMP AND THE DRAW TRACE FOR ONE FRAME.
+ *
+ * The hash above says WHICH frame diverges. This says WHAT diverges in it, in the only two forms
+ * that can answer the question, armed together by `TLS_FIFO_DUMP=<frame>,<path>`:
+ *
+ *   <path>         every FIFO byte the pipeline CONSUMES in that frame, in consumption order
+ *                  (the same bytes the hash counts - so the file size must equal the hash's
+ *                  byte count for the frame, which is the instrument's own self-check);
+ *   <path>.draws   one line per primitive the pipeline draws, with the guest pc/lr that was in
+ *                  force (s_debug_pc, set by the WGPIPE write in mmio_external_write), the
+ *                  frame offset, primitive type, vertex count, PN matrix and the first
+ *                  transformed vertex. A state that draws one model fewer differs here by ONE
+ *                  LINE, naming both the geometry and the guest call site.
+ *
+ * It has to be here for the same reason the hash is here: the guest's geometry reaches the
+ * pipeline through display-list calls (`0x40`) and the bulk path, which the MMIO handler does not
+ * see byte for byte, so a handler-level dump is empty. Inert when unarmed (`s_fd_frame < 0`). */
+static int s_fd_frame = -2;
+static char s_fd_path[512];
+static FILE* s_fd_fp;
+static FILE* s_fd_dr;
+static unsigned s_fd_open_frame = 0xFFFFFFFFu;
+static unsigned long long s_fd_bytes;
+static int s_fd_inited;
+
+static void tls_fd_close(void) {
+    if (s_fd_fp) { fflush(s_fd_fp); fclose(s_fd_fp); s_fd_fp = NULL; }
+    if (s_fd_dr) { fflush(s_fd_dr); fclose(s_fd_dr); s_fd_dr = NULL; }
+}
+
+static void tls_fd_init(void) {
+    s_fd_inited = 1;
+    s_fd_frame = -1;
+    const char* e = getenv("TLS_FIFO_DUMP");
+    if (!e || !*e) return;
+    char p[500];
+    int f = -1;
+    if (sscanf(e, "%d,%499s", &f, p) == 2 && f >= 0) {
+        snprintf(s_fd_path, sizeof(s_fd_path), "%s", p);
+        s_fd_frame = f;
+        atexit(tls_fd_close);
+    }
+}
+
+/* 1 exactly while the armed frame is the one being fed; opens both files on the frame's first
+ * byte and closes them when the frame counter moves on. */
+static int tls_fd_armed(unsigned f) {
+    if (!s_fd_inited) tls_fd_init();
+    if (s_fd_frame < 0 || (int)f != s_fd_frame) {
+        if (s_fd_fp || s_fd_dr) tls_fd_close();
+        return 0;
+    }
+    if (!s_fd_fp) {
+        s_fd_fp = fopen(s_fd_path, "wb");
+        if (!s_fd_fp) {
+            printf("[FifoDump] cannot open %s\n", s_fd_path);
+            fflush(stdout);
+            s_fd_frame = -1;
+            return 0;
+        }
+        char dp[600];
+        snprintf(dp, sizeof(dp), "%s.draws", s_fd_path);
+        s_fd_dr = fopen(dp, "w");
+        s_fd_bytes = 0;
+        s_fd_open_frame = f;
+        printf("[FifoDump] frame %u -> %s (draw trace: %s)\n", f, s_fd_path, dp);
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* Records n consumed bytes; returns the frame offset they began at (0 when unarmed, and the draw
+ * trace is skipped in that case too). */
+static unsigned long long tls_fd_bytes(const uint8_t* d, uint32_t n) {
+    extern int g_runner_current_frame;
+    unsigned f = (unsigned)(g_runner_current_frame < 0 ? 0 : g_runner_current_frame);
+    if (!tls_fd_armed(f)) return 0;
+    unsigned long long off = s_fd_bytes;
+    if (n) fwrite(d, 1, n, s_fd_fp);
+    s_fd_bytes += n;
+    return off;
+}
+
+static void tls_fd_draw(unsigned long long off, uint8_t prim, uint32_t vcnt, const GxVertex* v) {
+    extern int g_runner_current_frame;
+    unsigned f = (unsigned)(g_runner_current_frame < 0 ? 0 : g_runner_current_frame);
+    if (!tls_fd_armed(f) || !s_fd_dr) return;
+    fprintf(s_fd_dr,
+            "off=%llu prim=%02X vcnt=%u dpc=%08X dlr=%08X pnm=%u v0=(%.3f,%.3f,%.3f,%.4f) uv=(%.3f,%.3f)\n",
+            off, prim, vcnt, s_debug_pc, s_debug_lr, s_current_pnm_idx,
+            v ? v->x : 0.f, v ? v->y : 0.f, v ? v->z : 0.f, v ? v->w : 0.f,
+            v ? v->u : 0.f, v ? v->v : 0.f);
+}
+
 // Byte-by-byte FIFO stream processor
 void gx_pipeline_feed_byte(uint8_t byte) {
+    tls_fifo_hash_note(&byte, 1);
+    tls_fd_bytes(&byte, 1);
     /* TLS_GX_CAPTURE: record the byte before it is consumed, so the recorder sees the same
      * parser state the decoder does (that is how the 9-byte 0x40 display-list call is
      * recognised and dropped). One global load when the recorder is off. */
@@ -2970,6 +3111,7 @@ void gx_pipeline_feed_byte(uint8_t byte) {
 
                 if (s_current_vertex_idx >= s_target_vertex_count) {
                     emit_primitive_triangles(s_current_prim_type, s_prim_temp_verts, s_prim_temp_count);
+                    tls_fd_draw(0, s_current_prim_type, s_prim_temp_count, s_prim_temp_verts);
                     s_parser_state = GX_STATE_IDLE;
                 }
             }
@@ -3009,6 +3151,7 @@ void gx_pipeline_feed_byte(uint8_t byte) {
 
 void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
     if (!data || size == 0) return;
+    tls_fifo_hash_note(data, size);
 
     /* TLS_GX_CAPTURE needs every byte to pass through gx_pipeline_feed_byte(), where the
      * recorder can see the parser state that decides whether a byte is a display-list call
@@ -3048,6 +3191,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                 // Fast skip runs of 0x00 NOP/padding bytes
                 uint32_t nop_start = i;
                 while (i < size && data[i] == 0x00) i++;
+                tls_fd_bytes(&data[nop_start], i - nop_start);
                 if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[nop_start], i - nop_start, 1);
                 continue;
             }
@@ -3097,6 +3241,9 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                             fflush(stdout);
                         }
                         const uint8_t* vptr = &data[i + 3];
+                        unsigned long long fd_off = tls_fd_bytes(&data[i], 3 + vcnt * expected_vtx_size);
+                        GxVertex fd_v0;
+                        int fd_have_v0 = 0;
                         uint32_t remaining = vcnt;
                         while (remaining > 0) {
                             uint32_t chunk = (remaining > 2048) ? 2048 : remaining;
@@ -3117,8 +3264,13 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                                 vptr += expected_vtx_size;
                             }
                             emit_primitive_triangles(prim_type, s_prim_temp_verts, (uint16_t)chunk);
+                            if (!fd_have_v0) {
+                                fd_v0 = s_prim_temp_verts[0];
+                                fd_have_v0 = 1;
+                            }
                             remaining -= chunk;
                         }
+                        tls_fd_draw(fd_off, prim_type, vcnt, fd_have_v0 ? &fd_v0 : NULL);
                         i += 3 + vcnt * expected_vtx_size;
                         if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i - (3 + vcnt * expected_vtx_size)],
                                                                      3 + vcnt * expected_vtx_size, 1);
@@ -3136,6 +3288,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if (cmd == 0x61 && i + 5 <= size) { // Fast BP register load
                 uint32_t word = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_bp((uint8_t)(word >> 24), word & 0x00FFFFFF);
+                tls_fd_bytes(&data[i], 5);
                 if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;
@@ -3143,6 +3296,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                 uint8_t reg = data[i + 1];
                 uint32_t val = read_u32_be(&data[i + 2]);
                 gx_pipeline_process_cp(reg, val);
+                tls_fd_bytes(&data[i], 6);
                 if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 6, 1);
                 i += 6;
                 continue;
@@ -3152,6 +3306,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                 uint32_t payload_bytes = (uint32_t)word_count * 4;
                 if ((uint64_t)i + 5 + payload_bytes <= size) {
                     gx_pipeline_process_xf(target_addr, word_count, &data[i + 5]);
+                    tls_fd_bytes(&data[i], 5 + payload_bytes);
                     if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5 + payload_bytes, 1);
                     i += 5 + payload_bytes;
                     continue;
@@ -3163,6 +3318,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                  * them and the recursion then appends the display list's contents - the same
                  * order the byte-wise path produced. */
                 if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 9, 1);
+                tls_fd_bytes(&data[i], 9);
                 if (s_resolve_ptr && dl_size > 0 && dl_size < (16 * 1024 * 1024)) {
                     const void* ptr = s_resolve_ptr(dl_addr);
                     if (ptr) {
@@ -3174,6 +3330,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if ((cmd == 0x20 || cmd == 0x28 || cmd == 0x30 || cmd == 0x38) && i + 5 <= size) { // Fast Indexed XF load
                 uint32_t val = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_indexed_load(cmd, val);
+                tls_fd_bytes(&data[i], 5);
                 if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;

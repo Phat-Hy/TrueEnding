@@ -1113,7 +1113,8 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                 s_native_reg_bad++;
                 for (u32 q = 0; q < s_piece_pc_n; q++)
                     if (s_piece_pc[q].pc == pc) { s_piece_pc[q].regbad++; break; }
-                if (s_native_reports < 8) {
+                if (s_native_reports < 8 &&
+                    (s_native_trace_pc == 0u || pc == s_native_trace_pc)) {
                     s_native_reports++;
                     if (reg_bad >= 500 || reg_bad >= 300) {
                         const char* nm = reg_bad >= 500 ? "sr" : "gqr";
@@ -2371,11 +2372,113 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
     s_slice_sample_count = 0;
     static int s_pch_enabled_cached = -1;
     if (s_pch_enabled_cached < 0) s_pch_enabled_cached = host_pc_hist_enabled();
+    /* 5c.46 AP-DM ROUND 9: THE DISPATCH TRACE FOR ONE FRAME.
+     *
+     * The FIFO hash names the frame whose guest OUTPUT diverges; the WGPIPE write trace named the
+     * two different GX functions whose writes meet at that point (one called from inside the GX
+     * library, the other from atn_Reticle_updateDraw). Neither says WHICH BRANCH sent the two
+     * states down different paths. Every one of those questions is a question about the sequence
+     * of dispatched pcs, so this records them: armed by `TLS_BLOCK_TRACE=<frame>,<path>`, one
+     * `pc lr` line per dispatch of that frame, and two runs differ at the FIRST line whose guest
+     * took a different branch. Inert when unarmed (one cached int). */
+    static int s_bt_frame = -2;
+    static char s_bt_path[512];
+    static FILE* s_bt_fp;
+    if (s_bt_frame == -2) {
+        s_bt_frame = -1;
+        const char* e = getenv("TLS_BLOCK_TRACE");
+        char p[500];
+        int f = -1;
+        if (e && sscanf(e, "%d,%499s", &f, p) == 2 && f >= 0) {
+            snprintf(s_bt_path, sizeof(s_bt_path), "%s", p);
+            s_bt_frame = f;
+        }
+    }
     while (max_blocks == 0u || blocks < max_blocks) {
         if (tls_is_system_idle(ctx)) {
             break;
         }
         u32 pc_before = ctx->pc;
+        /* 5c.46 AP-DM ROUND 9: THE INPUTS AT ONE GUEST PC, IN BOTH STATES.
+         *
+         * The dispatch trace says the two states dispatch the SAME block (0x8007557C) and then go
+         * different ways, so the block's INPUT differs - and no per-row check names it, because the
+         * block is chunk code, not a row. This dumps the whole register file (r0 included, which
+         * the row check excludes) and the decrementer the first time a chosen (frame, pc) is
+         * dispatched: `TLS_STATE_AT=<frame>,<pc-hex>,<path>`. A/B diff of one file each names the
+         * register that decided the branch. */
+        {
+            static int s_st_frame = -2;
+            static u32 s_st_pc[8];
+            static char s_st_path[512];
+            static FILE* s_st_fp;
+            static int s_st_hits[8];
+            static int s_st_npc;
+            if (s_st_frame == -2) {
+                s_st_frame = -1;
+                const char* e = getenv("TLS_STATE_AT");
+                char spec[500], p[400];
+                unsigned f = 0;
+                if (e && sscanf(e, "%u,%399[^,],%399s", &f, spec, p) == 3) {
+                    snprintf(s_st_path, sizeof(s_st_path), "%s", p);
+                    s_st_frame = (int)f;
+                    /* `pc1|pc2|...`: up to eight pcs, dumped independently. */
+                    char* tok = spec;
+                    while (tok && *tok && s_st_npc < 8) {
+                        char* bar = strchr(tok, '|');
+                        if (bar) *bar = '\0';
+                        unsigned v = 0;
+                        if (sscanf(tok, "%x", &v) == 1) s_st_pc[s_st_npc++] = v;
+                        tok = bar ? bar + 1 : NULL;
+                    }
+                }
+            }
+            int st_slot = -1;
+            if (s_st_frame >= 0 && g_runner_current_frame == s_st_frame) {
+                for (int i = 0; i < s_st_npc; i++)
+                    if (pc_before == s_st_pc[i] && s_st_hits[i] < 8) { st_slot = i; break; }
+            }
+            if (st_slot >= 0) {
+                if (!s_st_fp) {
+                    s_st_fp = fopen(s_st_path, "w");
+                    if (s_st_fp) { printf("[StateAt] frame %d -> %s\n", s_st_frame, s_st_path); fflush(stdout); }
+                }
+                if (s_st_fp) {
+                    fprintf(s_st_fp, "hit %d:%d frame %d pc=%08X lr=%08X downcount=%lld tb=%llu\n",
+                            st_slot, s_st_hits[st_slot], g_runner_current_frame, pc_before, ctx->lr,
+                            (long long)ctx->downcount, (unsigned long long)ctx->timebase);
+                    for (int i = 0; i < 32; i++) fprintf(s_st_fp, "r%-2d=%08X%c", i, ctx->gpr[i], (i % 8 == 7) ? '\n' : ' ');
+                    fprintf(s_st_fp, "cr=%08X xer=%08X ctr=%08X fpscr=%08X\n", ctx->cr, ctx->xer, ctx->ctr, ctx->fpscr);
+                    for (int i = 0; i < 32; i++) {
+                        unsigned long long b; memcpy(&b, &ctx->fpr[i], 8);
+                        fprintf(s_st_fp, "f%-2d=%016llX%c", i, b, (i % 4 == 3) ? '\n' : ' ');
+                    }
+                    /* The 8 words at r3: for a function entry that takes a struct pointer this
+                     * is the struct's first two fields, which is how the reticle's flags word
+                     * (r3+4) is compared between the two states without a second instrument. */
+                    if (ctx->gpr[3] >= 0x80000000u && ctx->gpr[3] < 0x94000000u) {
+                        fprintf(s_st_fp, "arg3:");
+                        for (int i = 0; i < 8; i++)
+                            fprintf(s_st_fp, " [%02X]=%08X", i * 4, mem_read32(ctx, ctx->gpr[3] + (u32)(4 * i)));
+                        fprintf(s_st_fp, "\n");
+                    }
+                    fflush(s_st_fp);
+                    s_st_hits[st_slot]++;
+                }
+            }
+        }
+        if (s_bt_frame >= 0) {
+            if (g_runner_current_frame == s_bt_frame) {
+                if (!s_bt_fp) {
+                    s_bt_fp = fopen(s_bt_path, "w");
+                    if (s_bt_fp) { printf("[BlkTrace] frame %d -> %s\n", s_bt_frame, s_bt_path); fflush(stdout); }
+                }
+                if (s_bt_fp) fprintf(s_bt_fp, "%08X lr=%08X\n", pc_before, ctx->lr);
+            } else if (s_bt_fp) {
+                fclose(s_bt_fp);
+                s_bt_fp = NULL;
+            }
+        }
         /* 5c.46 AP-CD §10 (Track A -> Track B handoff): WHICH CALLER ISSUES THE EFB COPIES.
          * The cave issues ~255 GXCopyTex calls per frame and the EFB-copy emulation is 13-14.5 ms
          * of the frame. Track A mapped all 30 guest GXCopyTex sites; the LR at the wrapper entries
@@ -3408,6 +3511,70 @@ int main(int argc, char** argv) {
 
         // 1. Advance VBlank and timebase at start of frame, then service expired alarms
         g_runner_current_frame = frame;
+        /* 5c.46 AP-DM ROUND 9: PER-FRAME GUEST-MEMORY FINGERPRINT, `TLS_MEM_HASH=<from>,<to>`.
+         *
+         * The FIFO hash found the first frame whose guest OUTPUT differs (2 022) but a state
+         * difference can exist for frames before it without changing any command. This hashes
+         * MEM1 once per frame, so two runs of two states differ at the FIRST frame whose guest
+         * memory differs at all - the frame whose block trace then names the branch. It is the
+         * complement of the journal, which only compares the bytes a native row wrote. */
+        {
+            static int mh_from = -2, mh_to = -2;
+            if (mh_from == -2) {
+                mh_from = mh_to = -1;
+                const char* e = getenv("TLS_MEM_HASH");
+                if (e) sscanf(e, "%d,%d", &mh_from, &mh_to);
+            }
+            if (mh_from >= 0 && frame >= mh_from && frame <= mh_to && cpu.ram) {
+                unsigned long long h = 1469598103934665603ull;
+                const u8* p = (const u8*)cpu.ram;
+                size_t n = (size_t)cpu.ram_size, i = 0;
+                for (; i + 8 <= n; i += 8) {
+                    u64 w;
+                    memcpy(&w, p + i, 8);
+                    h ^= w;
+                    h *= 1099511628211ull;
+                    h ^= h >> 29;
+                }
+                for (; i < n; i++) { h ^= p[i]; h *= 1099511628211ull; }
+                printf("[MemHash] frame %d mem1=%016llX\n", frame, h);
+                fflush(stdout);
+            }
+            /* 5c.46 AP-DM ROUND 9, second half: `TLS_REG_HASH=<from>,<to>` hashes the register
+             * file at the same point, because the two states' MEMORY is bit-identical at every
+             * frame boundary through 2 022 while a register that only the flags computation reads
+             * (`r26`) differs inside the frame. A register file that differs at a frame boundary
+             * is the datum that dates the divergence; the same frame's block trace then names the
+             * pc that computed it. r0 is INCLUDED here on purpose (the row check excludes it). */
+            {
+                static int rh_from = -2, rh_to = -2;
+                if (rh_from == -2) {
+                    rh_from = rh_to = -1;
+                    const char* e = getenv("TLS_REG_HASH");
+                    if (e) sscanf(e, "%d,%d", &rh_from, &rh_to);
+                }
+                if (rh_from >= 0 && frame >= rh_from && frame <= rh_to) {
+                    unsigned long long h = 1469598103934665603ull;
+                    for (int i = 0; i < 32; i++) { h ^= cpu.gpr[i]; h *= 1099511628211ull; h ^= h >> 29; }
+                    h ^= cpu.cr;      h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= cpu.xer;     h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= cpu.ctr;     h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= cpu.lr;      h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= cpu.fpscr;   h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= cpu.pc;      h *= 1099511628211ull; h ^= h >> 29;
+                    h ^= (unsigned long long)cpu.downcount; h *= 1099511628211ull; h ^= h >> 29;
+                    for (int i = 0; i < 32; i++) {
+                        unsigned long long b;
+                        memcpy(&b, &cpu.fpr[i], 8);
+                        h ^= b; h *= 1099511628211ull; h ^= h >> 29;
+                        memcpy(&b, &cpu.ps1[i], 8);
+                        h ^= b; h *= 1099511628211ull; h ^= h >> 29;
+                    }
+                    printf("[RegHash] frame %d regs=%016llX\n", frame, h);
+                    fflush(stdout);
+                }
+            }
+        }
         /* TLS_GX_CAPTURE: open the frame's FIFO window NOW, i.e. before any guest step can
          * write to the write-gather pipe. Closed from gx_pipeline_end_frame() (present). */
         tls_gxcap_frame_begin((uint32_t)frame);

@@ -346,6 +346,43 @@ void mmio_external_write(CPUState* cpu, u32 ea, u64 value, u8 size) {
     // Graphics Command FIFO / WGPIPE (0xCC008000 - 0xCC00803F / 0xCD008000 - 0xCD00803F)
     if ((ea & ~0x3Fu) == 0xCC008000u || (ea & ~0x3Fu) == 0xCD008000u) {
         gx_pipeline_set_debug_pc(cpu->pc, cpu->lr);
+        /* 5c.46 AP-DM ROUND 9: THE GUEST'S WGPIPE WRITE STREAM, WITH THE pc THAT WROTE IT.
+         *
+         * The pipeline's byte dump says WHAT the guest emitted and where the two states first
+         * differ; this says WHO emitted it, at instruction granularity, which the pipeline's
+         * `s_debug_pc` can only report for the LAST write before a command is parsed. Armed by
+         * `TLS_FIFO_WR=<frame>,<path>`: one line per WGPIPE store, `pc lr size value`, in order.
+         * The cumulative `size` is the number of FIFO bytes the store contributes, so the lines
+         * map onto the dump by running total. Inert (two cached ints) unless armed. */
+        {
+            static int s_wr_frame = -2;
+            static char s_wr_path[512];
+            static FILE* s_wr_fp;
+            extern int g_runner_current_frame;
+            if (s_wr_frame == -2) {
+                s_wr_frame = -1;
+                const char* e = getenv("TLS_FIFO_WR");
+                char p[500];
+                int f = -1;
+                if (e && sscanf(e, "%d,%499s", &f, p) == 2 && f >= 0) {
+                    snprintf(s_wr_path, sizeof(s_wr_path), "%s", p);
+                    s_wr_frame = f;
+                }
+            }
+            if (s_wr_frame >= 0 && g_runner_current_frame == s_wr_frame) {
+                if (!s_wr_fp) {
+                    s_wr_fp = fopen(s_wr_path, "w");
+                    if (s_wr_fp) printf("[FifoWr] frame %d -> %s\n", s_wr_frame, s_wr_path);
+                }
+                if (s_wr_fp) {
+                    fprintf(s_wr_fp, "%08X lr=%08X sz=%u v=%08X\n", cpu->pc, cpu->lr,
+                            (unsigned)size, (unsigned)value);
+                }
+            } else if (s_wr_fp) {
+                fclose(s_wr_fp);
+                s_wr_fp = NULL;
+            }
+        }
         if (size == 1 && ((value & 0xF8) == 0x80 || (value & 0xF8) == 0x90 || (value & 0xF8) == 0x98 || (value & 0xF8) == 0xA0)) {
             static uint32_t s_gx_begin_count = 0;
             if (++s_gx_begin_count <= 15) {

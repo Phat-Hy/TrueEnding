@@ -5,11 +5,19 @@ MUST STAY OFF:
   0x800BF100  held (AP-DM: 9-cycle drain on one path)
   0x80091684, 0x8008D6C0, 0x800A0A68   hand-written hooks in recomp/replacements.c (duplicate case)
   0x8046E55C, 0x804716B8               pruned by AP-DK (never dispatched)
+  0x80074FA4  held (AP-DO: 18 stores where the oracle makes 37; 19 missed bytes at 0x80898F30 and a
+              -3..-15 cycle drain - a region that reaches __GXSetVtxDesc without the store block)
+  0x800A1340  held (AP-DO: MISMATCH-LR-ORACLE - the body leaves the oracle sentinel in lr)
+
+UNPROVEN ROWS (113 of them, marked `UNPROVEN (AP-DO)` in the manifest) are NOT in OFF on purpose: they
+are not wrong, they were simply never dispatched in a 3 520-frame Chapter-1 gate, and the intended
+workflow is to uncomment them for a longer run and collect the evidence.
 """
 import re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OFF = {0x800BF100, 0x80091684, 0x8008D6C0, 0x800A0A68, 0x8046E55C, 0x804716B8}
+OFF = {0x800BF100, 0x80091684, 0x8008D6C0, 0x800A0A68, 0x8046E55C, 0x804716B8,
+       0x80074FA4, 0x800A1340}
 man = ROOT / 'port' / 'native' / 'manifest.tsv'
 lines = man.read_text(encoding='utf-8', errors='replace').splitlines()
 
