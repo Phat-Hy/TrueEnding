@@ -19852,3 +19852,35 @@ They are **not fixed here on purpose**: for these the fix is not mechanical (the
 * **`0x800C0A50` / `0x800C08B0` / `0x800763FC` (cr, 561 501)** — these are already *only* the CR0 the body skips; they are the cheapest of the residue and should be done first.
 
 **7. Order for the next session.** (a) The three `cr` rows (single CR0 writes each, 561 501 calls). (b) `0x800D68D4` and the two `0x8007A38x` rows, which need the loop state carried into the register file. (c) The 5 hand-written `ps1` halves (AP-DS §8). (d) Promote the register check to an acceptance criterion when it reads 0. (e) Then the queue as AP-DR §13 left it.
+
+#### 5c.46 AP-DU — **SIX MORE REGISTER ROWS CLEARED, THE `cr` CLASS IS EMPTY, AND THE SET IS DOWN TO 28 ROWS / 417 615 CALLS (from 169 / 7 728 379). One run also caught a mistake this session made: an "obvious" register fix that inverted a result branch and zeroed r3 on 533 431 calls.**
+
+**1. Starting point (AP-DT).** 34 rows / 2 021 351 disagreeing calls; classes gpr 13 / 1 193 847, cr 3 / 561 501, xer 7 / 60 143, fpr 5 / 99 988, ps1 5 / 78 728, fpscr 1 / 27 144.
+
+**2. The three `cr` rows were the cheapest, as AP-DT §6 predicted — and one of them had a SECOND layer underneath.** `0x800C08B0` (255 501 calls) and `0x800C0A50` (257 413) each needed exactly one CR0 write, as claimed. `0x800763FC` behaved differently: with the CR0 in, it dropped to **5 633 of 61 155** calls and reported `first=gpr3` — the body had also folded `add r3,r3,r0`, which leaves **r3 = ea** on the two `beqlr` paths (the tail path hides it, because `or r3,r4,r4` overwrites r3 with the value there). **That is the general shape of this class: the register check names only the FIRST differing register, so a row can hide a second defect behind its first, and the only way to see it is to fix the first and re-run.** Both are now in, and the row is clear.
+
+**3. The three loop rows are one mechanism with a lot of state.** The register comparison reported them 533 431 / 388 119 / 120 685 times. Each body had re-derived the original's loop with C locals, so **none** of the architected state that loop keeps reached the guest:
+
+| row | registers the fold dropped |
+|---|---|
+| `0x800D68D4` | r4 (the walk `addi r4,r4,4`, or `self + rem*4` on insert), r5 (count), r6 (index or signed remainder), r7 (pass count), **CTR** (`mtctr r5` minus the passes run: `count - idx`, or 0 when the search ran out), and CR0 |
+| `0x8007A380` | r27 = obj, r28 = arg4, r30 = count, r29 = the pass counter, r31 = the 68-byte stride, r4 = the record pointer |
+| `0x8007A430` | the same six (a sibling of `0x8007A380` with an identical loop shape) |
+
+**The exit CR0 is the LAST compare on the path taken, and the two loop rows differ from each other:** `0x8007A380`/`0x8007A430` hand over the loop test's own `cmpw r29,r30`, while `0x800D68D4` hands over `cmplwi r0,2` on its early-out path and `cmpwi r29,0` on its compute path — its `cmpwi r6,-1` is always overwritten by one of those. `0x800D68D4`'s CTR matters because it is a compared register (id 34) and `bdnz` is what decrements it.
+
+**4. THE INSTRUMENT CAUGHT A REGRESSION THIS SESSION INTRODUCED, in one run.** While moving `0x800D68D4`'s CR0 writes into its two arms, the *result* computation was moved into the `else` (the early-out arm) by mistake — so `result` stayed 0 on the compute path. The armed run reported the row on **all 533 431** calls with
+
+```
+[NativeCheck] 800D68D4 MISMATCH-REG gpr native=00000000 oracle=807C6DC0 (pc_end=806165DC lr=806165DC pc_ok=1)
+```
+
+i.e. the body returned 0 where the original returned a heap pointer — and **nothing else in the vehicle could see it**: the pc, the lr, the decrementer and every store agreed (the returned register is not stored), which is exactly the AP-DN class. Fixed (the compute belongs in the `> 2u` arm, with `cmpwi r29,0` as its last compare), and the row then left the table. **The register check is therefore also a regression detector for this session's own edits, not only a legacy-defect finder.**
+
+**5. The measurement.** 34 rows / 2 021 351 -> **28 rows / 417 615** (**-1 603 736**), the six named rows cleared, `0 new rows`, `0 wrong pc, 0 wrong lr, 0 wrong decrementer drain`, the piece-call total and `handover 1 680` unchanged. **The `cr` class is now empty (3 -> 0).** Cumulative: **169 rows / 7 728 379 -> 28 rows / 417 615**, i.e. **94.6 % of the disagreeing calls and 83 % of the rows** in three batches (AP-DS, AP-DT, AP-DU).
+
+**6. The gate: PASS attempt 1 at the UNCHANGED references.** `logs_ap/gate_b35_apdu.log`: handover **1 680**, popup **`05E45FF1…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (38.20), save **1 348 992 / 29 344 B**, `[NativeCheck]` **0**, `[NativeLeak]` **0**, `[NativeMem] 1 337 785 574 byte(s) compared — 0 differing, 0 non-RAM`, `[NativePiece] 77 327 968 — 0/0/0/0`, `[NativeInline] 368 764 … 218 stack word(s) repaired`, `[NativeCharge] 43 369 338` = `[NativeLedger]` (90 329 765 calls), `--check-rows` **0 of 1 719**, reconcile clean, `port_row_evidence` "rows with NO dispatch: none". Binary **`E08182BA…`** (`logs_ap/exe_batch35.sha256`), 287 objects. Six rows carry their measurement inline in both manifest copies (`build/apdu_set_notes.py`); the notes are comments, so the rebuilt binary is byte-identical and the gate still applies.
+
+**7. The residue, 28 rows, all with a named mechanism.** gpr **10 / 151 612**, fpr **5 / 99 988**, ps1 **5 / 78 728**, xer **7 / 60 143**, fpscr **1 / 27 144**. The gpr remainder is small and per-row: `801FED70` / `801FECE0` / `801FEDBC` (gpr6, 29 472 + 19 726 + 10 360), `80075F6C` (gpr8, 23 676), `8071C448` (gpr4, 24 664 — the loop at `0x8071C448` keeps r4/r5/r31 and its exit CR0 depends on which of its two breaks fired), `801F6CB0` / `800B3424` / `8071CBE0` / `800ABDA8` (gpr3), `80075E00` (gpr4). The `xer` seven are the `addic`/overflow family (the known `fn_800ED42C` CA item is one of them), the `fpr`/`fpscr` six are folded float results and `fcmpo`, and the five `ps1` rows are the hand-written single-precision results from AP-DS §8.
+
+**8. Order for the next session.** (a) The ten gpr rows (151 612 calls, all single-digit-count rows now). (b) The five `fpr` + one `fpscr` row (127 132). (c) The seven `xer` rows — the `addic` CA table fix lands here anyway (AP-DR §13(c)). (d) The five hand-written `ps1` halves. (e) Promote the register check to an acceptance criterion when it reads 0. (f) Then the queue as AP-DR §13 left it.

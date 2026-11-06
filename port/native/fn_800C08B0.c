@@ -56,6 +56,22 @@ static f64 tls_fn800C08B0_f32_of(u32 bits) {
     return (f64)v;
 }
 
+/* 5c.46 AP-DT: THE CR0 OF `cmpwi r0,0`. The register comparison reported this row 255 501 times with
+ * `first=cr`: the body folded the compare into `== 0u` and never wrote the architected CR0, which is a
+ * guest register like any other (a later block can branch on it). Reproduced the way the chunk inlines
+ * every compare - `emitter.c emit_compare_s32`: LT/GT/EQ bits plus SO from XER bit 0. This block has
+ * exactly one compare and both of its exits keep that value, so one write is the whole story. */
+static u32 tls_cmp_bits_s32(s32 a, s32 b) {
+    u32 bits = 0u;
+    if (a < b) bits |= 0x8u;
+    if (a > b) bits |= 0x4u;
+    if (a == b) bits |= 0x2u;
+    return bits;
+}
+static void tls_cr0_set(CPUState* cpu, u32 bits) {
+    cpu->cr = (cpu->cr & ~0xF0000000u) | ((bits | (((u32)cpu->xer >> 31) & 1u)) << 28);
+}
+
 u32 tls_native_fn_800C08B0(CPUState* cpu, u32 self) {
     /* stwu r1, -0x10(r1): the store writes the OLD r1, then r1 moves. */
     const u32 caller_sp = cpu->gpr[1];
@@ -68,7 +84,9 @@ u32 tls_native_fn_800C08B0(CPUState* cpu, u32 self) {
 
     /* lwz r0, 0x890(r3); cmpwi r0, 0; beq 0x800C08F0. The take-branch path runs the epilogue inside
      * this same block, so the piece RETURNS the caller's lr rather than dispatching anything. */
-    if (mem_read32(cpu, self + 2192u) == 0u) {
+    const u32 flag = mem_read32(cpu, self + 2192u);     /* lwz r0,0x890(r3) */
+    tls_cr0_set(cpu, tls_cmp_bits_s32((s32)flag, 0));   /* cmpwi r0,0 (AP-DT) */
+    if (flag == 0u) {
         cpu->gpr[1] = frame + 16u;          /* addi r1, r1, 0x10 */
         return cpu->lr;                     /* blr */
     }

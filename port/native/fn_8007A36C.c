@@ -109,17 +109,60 @@ u32 tls_native_fn_8007A380(CPUState* cpu, u32 obj, u32 arg4) {
     f32 arg_f1;
     memcpy(&arg_f1, &f1_bits, sizeof(arg_f1));
 
-    for (u32 i = 0, off = 0u; (s32)i < (s32)count; i++, off += 68u) {
+    /* 5c.46 AP-DU: THE REGISTERS THE WALK OWNS. The register comparison reported this row 388 119
+     * times, `first=gpr27`: the original's loop keeps its state in r27..r31, and the body kept it in
+     * locals, so nothing but r3/r1/inline-call effects reached the guest.
+     *
+     *     or r27,r3,r3        r27 = obj (never reloaded - _savegpr_27 already saved the CALLER's r27)
+     *     or r28,r4,r4        r28 = arg4
+     *     li  r30,4 / or r30,r0,r0   r30 = the record count
+     *     li  r29,0           r29 = the pass counter (`addi r29,r29,1`)
+     *     li  r31,0           r31 = the 68-byte stride (`addi r31,r31,68`)
+     *     lwz r0,0(r28) / add r4,r0,r31   r4 = the record pointer, RE-READ every pass
+     *     cmpwi r0,0          CR0 for the skip test
+     *     cmpw r29,r30 / blt  the loop test, whose CR0 is what the block hands over
+     *
+     * The loop's TWO increments run on the skip path too (the `addi`s sit after the branch target),
+     * so they go at the bottom of the iteration and are not skipped by `continue` - hence the
+     * counters are hoisted rather than declared in the for. */
+    u32 i = 0u;                                     /* r29 */
+    u32 off = 0u;                                   /* r31 */
+    cpu->gpr[27] = obj;
+    cpu->gpr[28] = arg4;
+    cpu->gpr[30] = count;
+    cpu->gpr[29] = 0u;
+    cpu->gpr[31] = 0u;
+
+    for (u32 skip = 0u; (s32)i < (s32)count; i++, off += 68u) {
         /* The list pointer is re-read EVERY pass (lwz r0, 0(r28) is inside the loop), so a callee
          * that changed it takes effect on the next record. */
         const u32 rec = mem_read32(cpu, arg4) + off;
-        if (mem_read32(cpu, rec + 0x4u) == 0u)
+        cpu->gpr[4] = rec;                          /* add r4,r0,r31 */
+        cpu->gpr[29] = i;
+        cpu->gpr[31] = off;
+        skip = (mem_read32(cpu, rec + 0x4u) == 0u);
+        if (skip) {
+            cpu->gpr[29] = i + 1u;                  /* the increments still run */
+            cpu->gpr[31] = off + 68u;
             continue;
-        /* lfs f1 sets the register file (and its paired-single half) to the widened single. */
+        }        /* lfs f1 sets the register file (and its paired-single half) to the widened single. */
         cpu->fpr[1] = (f64)arg_f1;
         cpu->ps1[1] = cpu->fpr[1];
         cpu->gpr[3] = obj;
         tls_native_guest_call(cpu, 0x80079EFCu);    /* bl fn_80079EFC - IN THIS BLOCK */
+        cpu->gpr[29] = i + 1u;
+        cpu->gpr[31] = off + 68u;
+    }
+
+    cpu->gpr[29] = i;                               /* the final `cmpw r29,r30`'s operands */
+    cpu->gpr[31] = off;
+    {   /* 0x8007A3FC: cmpw r29,r30 - the last compare before the block hands over. */
+        u32 bits = 0u;
+        const s32 a = (s32)i, b = (s32)count;
+        if (a < b) bits |= 0x8u;
+        if (a > b) bits |= 0x4u;
+        if (a == b) bits |= 0x2u;
+        cpu->cr = (cpu->cr & ~0xF0000000u) | ((bits | (((u32)cpu->xer >> 31) & 1u)) << 28);
     }
 
     cpu->gpr[11] = frame + 0x20u;                   /* addi r11, r1, 0x20 */

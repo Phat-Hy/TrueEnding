@@ -30,6 +30,21 @@ static u32 tls_cntlzw(u32 v) {
     return n;
 }
 
+/* 5c.46 AP-DT: THE CR0 OF `cmpwi r3,0`, which the body folded into `== 0u`. The register comparison
+ * reported this row 257 413 times with `first=cr`; CR0 is guest-visible (the very next block can branch
+ * on it). Reproduced as the chunk inlines every compare - `emitter.c emit_compare_s32`: LT/GT/EQ bits
+ * plus SO from XER bit 0. One compare, and both exits keep its value. */
+static u32 tls_cmp_bits_s32(s32 a, s32 b) {
+    u32 bits = 0u;
+    if (a < b) bits |= 0x8u;
+    if (a > b) bits |= 0x4u;
+    if (a == b) bits |= 0x2u;
+    return bits;
+}
+static void tls_cr0_set(CPUState* cpu, u32 bits) {
+    cpu->cr = (cpu->cr & ~0xF0000000u) | ((bits | (((u32)cpu->xer >> 31) & 1u)) << 28);
+}
+
 u32 tls_native_fn_800C0A50(CPUState* cpu, u32 arg) {
     const u32 entry_sp = cpu->gpr[1];
     const u32 frame = entry_sp - 16u;
@@ -38,7 +53,8 @@ u32 tls_native_fn_800C0A50(CPUState* cpu, u32 arg) {
     mem_write32(cpu, frame + 20u, cpu->lr);             /* mflr r0; stw r0,20(r1) */
 
     const u32 v = mem_read32(cpu, arg);                 /* lwz r3,0(r3) */
-    if (v == 0u) {                                      /* cmpwi r3,0; bc 12,2 -> merge */
+    tls_cr0_set(cpu, tls_cmp_bits_s32((s32)v, 0));      /* cmpwi r3,0 (AP-DT) */
+    if (v == 0u) {                                      /* bc 12,2 -> merge */
         cpu->gpr[3] = 1u;                               /* li r3,1 */
         cpu->lr = mem_read32(cpu, frame + 20u);         /* lwz r0,20(r1); mtlr r0 */
         cpu->gpr[1] = frame + 16u;                      /* addi r1,r1,16 */

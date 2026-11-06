@@ -1,9 +1,7 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-DT** first (the first three FOLDED-REGISTER rows are fixed and cleared, and a folded row is
-> NOT one line: the same fold also drops CR0, which is a guest register — 37 rows -> 34, gate PASS at the
-> unchanged references), then **AP-DS** (the 169 register-disagreeing rows are TRIAGED BY REGISTER, and 132
+> §5c.46 **AP-DU** first (six more register rows cleared - the `cr` class is EMPTY, the set is down to 28 rows / 417 615 calls from 169 / 7 728 379, and the armed check also caught a regression this session introduced), then **AP-DT** (a folded row is NOT one line: the fold also drops CR0), then **AP-DS** (the 169 register-disagreeing rows are TRIAGED BY REGISTER, and 132
 > of them were ONE mechanical gap: a body written before AP-DM performs only the `fpr` half of `lfs`,
 > leaving `ps1` stale — 815 insertions in 62 bodies, **169 rows -> 37**),
 > then **AP-DR** (the popup re-record `A81F3E35` -> `05E45FF1` and the sentinel-store repair), **AP-DQ**
@@ -23,18 +21,18 @@ from decompiled C, not a faster static-recompilation runner.
 `05E45FF1…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]`
 43 369 338 = `[NativeLedger]`, 0 differing bytes, 0 `[NativeLeak]`, and the session's real result: the
 register-disagreeing set is re-measured, triaged by register, and cut from **169 rows / 7 728 379
-disagreeing calls to 34 rows / 2 021 351** - and the first three FOLDED-REGISTER rows are fixed and cleared on top (AP-DT: a folded row is not one line, because the fold drops CR0 as well) - with **zero new rows** and no reference moved.**
+disagreeing calls to 28 rows / 417 615** - 94.6 % of the calls and 83 % of the rows, in three batches (AP-DS, AP-DT, AP-DU), with **zero new rows** and no reference moved.**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **1 719 manifest rows**, `port_split_bl.py --check-rows` clean 1 719/1 719, binary **`BB5F2D38…`** (`logs_ap/exe_batch34.sha256`), 287 objects, 136.24 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b34_apdt.log` — handover 1 680, popup `05E45FF1…` (luma 89.89, bright>250 0.0185), content `54CB46BD…`, luma 89.89 / 38.20, save 1 348 992 / 29 344 B |
+| runner | **1 719 manifest rows**, `port_split_bl.py --check-rows` clean 1 719/1 719, binary **`E08182BA…`** (`logs_ap/exe_batch35.sha256`), 287 objects, 136.24 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b35_apdu.log` — handover 1 680, popup `05E45FF1…` (luma 89.89, bright>250 0.0185), content `54CB46BD…`, luma 89.89 / 38.20, save 1 348 992 / 29 344 B |
 | counters | `[NativeCharge]` 43 369 338 = `[NativeLedger]` (90 329 765 native calls), `[NativeMem]` 1 337 785 574 bytes compared / **0 differing** / 0 non-RAM, `[NativePiece]` 77 327 968 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeLeak]` **0** |
 | `[NativeInline]` | 368 764 in-block calls, 4 715 708 chunk dispatches absorbed, 5 suspended-without-writing-lr, **218 stack words repaired** (AP-DR) |
-| **register check (armed)** | **34 rows / 2 021 351 disagreeing calls** out of 80 279 663 piece calls at 3 520 frames. Run it as `TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1` — **`TLS_NATIVE_REGS` alone arms nothing and prints NO `[NativePiece]` lines at all** (AP-DS §2) |
-| remaining register classes | gpr 13 rows / 1 193 847, cr 3 / 561 501, xer 7 / 60 143, fpr 5 / 99 988, fpscr 1 / 27 144, **ps1 5 / 78 728** — all ONE mechanism (AP-DS §8), and the first three rows of it are already fixed (AP-DT) |
+| **register check (armed)** | **28 rows / 417 615 disagreeing calls** out of 80 279 663 piece calls at 3 520 frames. Run it as `TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1` — **`TLS_NATIVE_REGS` alone arms nothing and prints NO `[NativePiece]` lines at all** (AP-DS §2) |
+| remaining register classes | gpr 10 rows / 151 612, fpr 5 / 99 988, **ps1 5 / 78 728**, xer 7 / 60 143, fpscr 1 / 27 144 — **the cr class is EMPTY** and every row carries its mechanism in AP-DU §7 |
 | held rows | none row-wise; `HOLD.txt` still lists its 4 pcs; 0x800BF100 (9-cycle drain), 0x8046E55C / 0x804716B8 pruned |
 | THE FIX (AP-DR) | `recomp/host_runner.c`: `tls_repair_oracle_lr_store(ctx, caller_sp, saved_lr)`, called from `tls_native_guest_call_yield` AND `tls_native_guest_call_impl` |
 | THE FIX (AP-DS) | `tools/port_fix_lfs_ps1.py` — after every emitted `cpu->fpr[N] = (f64)tls_ldf32(cpu, …); /* lfs … */` the body also writes `cpu->ps1[N] = cpu->fpr[N];`. Landed: **815 insertions, 62 files, 0 deletions**; idempotent (`--write` rewrites, default reports and exits 1) |
@@ -58,34 +56,38 @@ host fakes EVERYTHING**: the AP-DR experiment gate needed attempt 2 because atte
 
 ## Next work, in order
 
-1. **The 3 `cr` rows first — they are now the cheapest** (`0x800C08B0`, `0x800C0A50`, `0x800763FC`,
-   561 501 calls): each needs ONE CR0 write and nothing else, because that is all the body skips.
-2. **Then the loop rows of the same mechanism** (AP-DT §3/§6): **`0x800D68D4` (533 431)** — the array walk
-   leaves r4 = the matched element's address (or `self + rem*4` on the insert path), r5 = count, r6 = idx,
-   r7 = the iteration count, and the exit CR0 is `cmpwi r6,-1` or `cmplw r3,r0` depending on the path;
-   **`0x8007A380` + `0x8007A430` (508 804 combined)** — r27 = obj, r28 = arg4, r31 = the 68-byte stride
-   accumulator, r4 = the record pointer re-read every pass. The rule AP-DT measured: **a folded row is not
-   one line** — after the gpr write the row reports `cr`, and the CR0 that survives is the LAST compare on
-   the path the block took, not every compare. Prove each row by the armed register check
-   (`TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1`) showing it LEAVE the table, then the gate.
-3. **The 5 residual ps1 rows** (`0x80075E94`, `0x80075EB8`, `0x80075FF8`, `0x8007601C`, `0x801F4974`,
+1. **The 10 gpr rows** (151 612 calls) — every one is now a small, single-digit-count row:
+   `801FED70` / `801FECE0` / `801FEDBC` (gpr6), `80075F6C` (gpr8), `8071C448` (gpr4 — its loop keeps
+   r4/r5/r31 and its exit CR0 depends on which of its two breaks fired), `801F6CB0`, `800B3424`,
+   `8071CBE0`, `800ABDA8` (gpr3), `80075E00` (gpr4). The rules AP-DT/AP-DU measured: **a folded row is
+   not one line** (the fold drops CR0 too), **a row can hide a second defect behind its first**
+   (`0x800763FC` reported `cr`, then `gpr3`), and **the exit CR0 is the LAST compare on the path taken,
+   not every compare**. Prove each row with the armed check (`TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1`)
+   showing it LEAVE the table, then the gate — and re-read that check after every edit, because it also
+   caught a result-branch inversion this session made (AP-DU §4).
+2. **The 5 `fpr` rows and the 1 `fpscr` row** (127 132 calls): folded single-precision results
+   (`cpu->fpr[d] = (f64)f1;` also needs `cpu->ps1[d] = cpu->fpr[d];`) and a `fcmpo`, which writes FPSCR's
+   FPRF/exception bits — the body cannot get those from a C `<=`.
+3. **The 7 `xer` rows** (60 143 calls) — the `addic`/overflow family, and the `addic` CA table fix lands
+   here anyway (item 6).
+4. **The 5 residual ps1 rows** (`0x80075E94`, `0x80075EB8`, `0x80075FF8`, `0x8007601C`, `0x801F4974`,
    78 728 calls) — hand-written bodies: `cpu->fpr[1] = (f64)f1;` for a single-precision *result* also
    needs `cpu->ps1[1] = cpu->fpr[1];` (the chunk's `write_single_result` does both).
-4. **Promote the register check to an acceptance criterion — only once it reads 0.** It cannot be one
-   today: 34 rows disagree and every gate in the project passes them, which is exactly why AP-DN's
+5. **Promote the register check to an acceptance criterion — only once it reads 0.** It cannot be one
+   today: 28 rows disagree and every gate in the project passes them, which is exactly why AP-DN's
    wrapping-`rlwinm` survived two gates before the picture caught it.
-5. **The 52 516-block same-chunk-return charge correction** (AP-DR §11): `return_dispatch_<base>` CHAINS
+6. **The 52 516-block same-chunk-return charge correction** (AP-DR §11): `return_dispatch_<base>` CHAINS
    at a same-chunk target only while the decrementer is not exhausted, so a native hand-over there spends
    a block the original never spent — the mirror of AP-CP's tail credit WITH the budget test AP-DE's
    attempt lacked. `[NativeRetCh]` prints the split per row. It moves the accepted charge, so it is a
    batch with its own gate and its own argued re-record.
-6. **The `addic` CA table fix** — 320 183 calls of `fn_800ED42C`; needs its own gate. (Now double-visible:
+7. **The `addic` CA table fix** — 320 183 calls of `fn_800ED42C`; needs its own gate. (Now double-visible:
    it is also register row `0x800ED42C first=xer`.)
-7. **A batch from the latent inner-leader rows**: `fn_8046E890` and `net_listClearAll` (which also has an
+8. **A batch from the latent inner-leader rows**: `fn_8046E890` and `net_listClearAll` (which also has an
    expressible second piece `0x807251DC` the accepted set does not carry).
-8. **The 113 unproven rows** need a run that reaches their content (save menu, boss phase, item slot, the
+9. **The 113 unproven rows** need a run that reaches their content (save menu, boss phase, item slot, the
    network SDK): lengthen the run (a 6 000-frame gate is one attempt) or script the input.
-9. **The 582 one-target indirect sites** (AP-DB §6); then **Phase 1's link target**
+10. **The 582 one-target indirect sites** (AP-DB §6); then **Phase 1's link target**
    (`port_build.py --endian-scan`: 288 of 990 units).
 
 ## Re-emitting / reinstalling a batch
@@ -138,8 +140,7 @@ did not edit, stop.
 
 ## Definition of done for the session
 
-One of: the register-disagreeing rows cut further (today 34 rows / 2 021 351 calls — the 3 `cr` rows are the
-cheapest at 561 501, and every remaining one carries a measured mechanism in AP-DT §6), the 52 516-block
+One of: the register-disagreeing rows cut further (today 28 rows / 417 615 calls — the 10 gpr rows are 151 612 of them, and every remaining one carries a measured mechanism in AP-DT §6), the 52 516-block
 same-chunk-return correction landed with its own gate and argued re-record, the `addic` CA fix landed, the
 113 unproven rows exercised, the latent inner-leader batch landed, the 582 one-target indirect sites, or
 Phase 1's link target — plus, for any batch: gate PASS with `--check-rows` clean under
