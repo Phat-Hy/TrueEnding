@@ -46,6 +46,15 @@ def parse(path):
         if md and cur is not None:
             pieces[cur]['dc'][int(md.group(1), 16)] = int(md.group(2))
             continue
+        # 5c.46 AP-DP: THE EDGE COST. A transfer that enters a counted-loop helper's span at an
+        # INNER leader runs the function's inline copy of that leader, so it pays the leader's
+        # block cost; the loop's own path (which the helper head already paid for) does not. The
+        # label therefore carries no cost and this edge does - measured on row 0x80074FA4
+        # (0x800751B0 `b 0x800751C0`, span 0x800751B4..0x800751C8, cost 3).
+        me = re.match(r'\s+EDGE ([0-9A-F]{8}) ([0-9A-F]{8}) (\d+)\s*(?:#.*)?$', l)
+        if me and cur is not None:
+            pieces[cur]['edge'][int(me.group(1), 16)] = (int(me.group(2), 16), int(me.group(3)))
+            continue
         m = re.match(r'\s*piece (\d+): pc 0x([0-9A-F]{8}) \.\. 0x([0-9A-F]{8})  (.*)$', l)
         if m:
             cur = m.group(2)
@@ -54,7 +63,7 @@ def parse(path):
             pieces[cur] = {'piece': int(m.group(1)), 'spc': m.group(2), 'end': m.group(3),
                            'rest': rest, 'ins': [], 'inblock': 'in-block' in rest,
                            'ibset': set(ib.group(1).split()) if ib else set(),
-                           'yield': {}, 'dc': {}, 'cont': {}}
+                           'yield': {}, 'dc': {}, 'cont': {}, 'edge': {}}
             continue
         m2 = re.match(r'\s{6}([0-9A-F]{8})  (\S+)\s*(.*)$', l)
         if m2 and cur is not None:
@@ -631,7 +640,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # was `ctx->lr = <pc+4>; goto label_<callee>` in the original, so the body runs it
             # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
             # continuation being this instruction's own address + 4 - never a value typed twice.
-            r_aset, r_boundary, r_base, r_yield, r_conts = region
+            r_aset, r_boundary, r_base, r_yield, r_conts, r_edge = region
             # 5c.46 AP-DM: THE THIRD SHAPE - THE CALLEE CANNOT RETURN, SO THE REGION FOLLOWED IT.
             # The chunk's text is `ctx->lr = <site+4>; [if (downcount <= -BUDGET) { pc = <callee>;
             # return; }] goto label_<callee>;` and the planner has put the callee's code IN this
@@ -904,7 +913,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # not), so reaching here without a region is a planner disagreement, not a translator gap.
         if region is None:
             raise Refuse('%s in a piece that is not a region' % kind)
-        aset, boundary, base, yields, conts = region
+        aset, boundary, base, yields, conts, edges = region
         # 5c.46 AP-DI: THE LOOP HAND-OVER. A back edge is not a goto: the chunk never runs a loop
         # inline. `emit_direct_branch` gives a back edge one of two shapes and BOTH end the
         # ORIGINAL's block at the loop head, so the body must do the same and the row names that head:
@@ -952,16 +961,29 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # An edge that stays in the region is a label; one that leaves it is an EXIT (the chunk's
             # own `pc = <target>; return;`), which the body performs by returning the pc.
             return ('goto label_%08X;' % tgt) if tgt in aset else ('return 0x%08Xu;' % tgt)
+        def _edge_charge(tgt):
+            # 5c.46 AP-DP: the leader this transfer enters charges its block cost HERE, because the
+            # path it enters from is the function's inline copy and not the counted-loop helper -
+            # the helper's own head already paid for the loop's path, so the label carries nothing.
+            e = edges.get(int(pc, 16)) if edges else None
+            if e and e[0] == tgt:
+                return 'cpu->downcount -= %du; ' % e[1]
+            return ''
         if kind == 'b':
             tgt = _last_target(ops)
-            body.append('    %s   /* b %s */' % (_edge(tgt), ops))
+            body.append('    %s%s   /* b %s */' % (_edge_charge(tgt), _edge(tgt), ops))
             return
         if kind == 'bclr':
             bo, bi, _ = _bc_operands(ops, False)
             body.append('    if (%s) return cpu->lr;   /* %s */' % (_cr_test(bo, bi), ops))
             return
         bo, bi, tgt = _bc_operands(ops, True)
-        body.append('    if (%s) %s   /* %s */' % (_cr_test(bo, bi), _edge(tgt), ops))
+        charge = _edge_charge(tgt)
+        if charge and tgt in aset:
+            body.append('    if (%s) { %s%s }   /* %s */'
+                        % (_cr_test(bo, bi), charge, _edge(tgt), ops))
+        else:
+            body.append('    if (%s) %s   /* %s */' % (_cr_test(bo, bi), _edge(tgt), ops))
     elif kind in ('nop',):
         body.append('    /* nop */')
     else:
@@ -1104,7 +1126,7 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
                     body.append('    cpu->downcount -= %du;   /* the chunk pays this on entry */'
                                 % p['dc'][int(addr, 16)])
                 emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
-                     (aset, base + 0x4000, base, p['yield'], p['cont']))
+                     (aset, base + 0x4000, base, p['yield'], p['cont'], p['edge']))
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,

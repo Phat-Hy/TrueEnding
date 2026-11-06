@@ -632,7 +632,7 @@ label_800751A8:;
 label_800751AC:;
     cpu->gpr[3] = cpu->gpr[3] + cpu->gpr[0];   /* add r3, r3, r0 */
 label_800751B0:;
-    goto label_800751C0;   /* b 0x800751C0 */
+    cpu->downcount -= 3u; goto label_800751C0;   /* b 0x800751C0 */
 label_800751B4:;
     cpu->downcount -= 3u;   /* the chunk pays this on entry */
     mem_write32(cpu, cpu->gpr[3] + (u32)(s32)0, cpu->gpr[8]);   /* stw r8,0(r3) */
@@ -641,7 +641,6 @@ label_800751B8:;
 label_800751BC:;
     cpu->gpr[8] = cpu->gpr[8] + 1u;   /* addi r8,r8,1 */
 label_800751C0:;
-    cpu->downcount -= 3u;   /* the chunk pays this on entry */
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[25] + (u32)(s32)236);   /* lwz r0,236(r25) */
 label_800751C4:;
     { s32 val_a = (s32)(cpu->gpr[8]); s32 val_b = (s32)(cpu->gpr[0]); u32 cr_bits = 0;

@@ -194,13 +194,45 @@ class Chunks:
         path = self.by_base.get(base)
         instrs, transfers = [], []
         if path is None:
-            self._cache[base] = (instrs, transfers, {})
-            return instrs, transfers, {}
+            self._cache[base] = (instrs, transfers, {}, {'spans': {}, 'inline': {}, 'edge': {}})
+            return instrs, transfers, {}, {}
         block = []          # lines emitted since the last label, before its instruction
         pre = []            # lines of the CURRENT label block that precede its instruction
         pending = None      # [addr, mnem, lines] of the instruction whose body we are reading
         dc = {}             # addr -> the downcount the chunk subtracts ON ENTERING that label
+        # 5c.46 AP-DP: WHICH EMISSION OF AN ADDRESS THE CHUNK ACTUALLY RUNS.
+        #
+        # A counted-loop helper (`static void loop_XXXX(CPUState* ctx) { ... }`) is emitted BEFORE
+        # the function and re-emits the loop's instructions, but its block structure is NOT the
+        # function's: the helper charges ONE decrement at the head label and then runs the whole
+        # body, while the function's inline copy pays a decrement at every leader, because a
+        # DISPATCH can enter the loop in the middle. Keeping the first emission of an address (the
+        # helper's) was right for the head, but an INNER leader has no decrement in the helper at
+        # all, so the first NON-ZERO one was the inline copy's - and a flat body, having one copy of
+        # every address, then paid it on every iteration. Measured on row 0x80074FA4: the body
+        # reached 0x80075308 at -258 where the original reached it at -252 (two iterations x 3), so
+        # it handed the loop head over and the original continued - and the store journal could not
+        # see it because BOTH paths store the same 18 addresses. So the parse now keeps the cost
+        # PER SECTION, and downcounts() answers with the one the loop path runs. The inline cost of
+        # an inner leader is not lost: it becomes an EDGE cost on the transfers that enter the span
+        # from outside, which is where the chunk charges it (see downcount_edges()).
+        sec_kind, sec_head = None, None      # 'helper' | 'func', and the helper's head address
+        dc_by_sec = {}      # addr -> {'helper'|'func': cycles}
+        addr_by_sec = {}    # ('helper'|'func', head) -> [addr]
+        RE_HELPER_SECTION = re.compile(r'^static void loop_([0-9A-F]{8})\(CPUState\* ctx\) \{')
+        RE_FUNC_SECTION = re.compile(r'^(?:static )?void func_[0-9A-F]{8}\(CPUState\* ctx\) \{')
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+            ms = RE_HELPER_SECTION.match(line)
+            if ms:
+                sec_kind, sec_head = 'helper', int(ms.group(1), 16)
+                addr_by_sec.setdefault(('helper', sec_head), [])
+                pre = []
+                continue
+            if RE_FUNC_SECTION.match(line):
+                sec_kind, sec_head = 'func', None
+                addr_by_sec.setdefault(('func', None), [])
+                pre = []
+                continue
             m = LABEL.match(line)
             if m:
                 if pending is not None:
@@ -212,6 +244,8 @@ class Chunks:
             if mi:
                 addr, mnem, ops = int(mi.group(1), 16), mi.group(2), mi.group(3).strip()
                 instrs.append((addr, mnem, ops))
+                if sec_kind is not None:
+                    addr_by_sec.setdefault((sec_kind, sec_head), []).append(addr)
                 if pending is not None:
                     transfers.append(_classify(pending, instrs))
                 # 5c.46 AP-DI: THE CHUNK'S OWN DECREMENTER COST FOR THIS INSTRUCTION. The recompiler
@@ -225,8 +259,11 @@ class Chunks:
                     md = RE_DOWNCOUNT.search(pl)
                     if md:
                         here += int(md.group(1))
-                if here and addr not in dc:
-                    dc[addr] = here        # first emission only: see downcounts()
+                if here:
+                    if sec_kind:
+                        dc_by_sec.setdefault(addr, {}).setdefault(sec_kind, here)
+                    if addr not in dc:
+                        dc[addr] = here    # first emission only: see downcounts()
                 pre = []
                 pending = [addr, mnem, []]
                 continue
@@ -255,6 +292,39 @@ class Chunks:
             seen.add(i[0])
             deduped.append(i)
         deduped.sort()
+        # 5c.46 AP-DP: THE HELPER SPANS, and the decrementer table the BODY must charge.
+        spans = {}
+        for (kind, head), addrs in addr_by_sec.items():
+            if kind == 'helper' and addrs:
+                spans[head] = (min(addrs), max(addrs))
+        inline = {a: v['func'] for a, v in dc_by_sec.items() if 'func' in v}
+
+        def _span_of(addr):
+            for head, (lo, hi) in spans.items():
+                if lo <= addr <= hi:
+                    return head
+            return None
+
+        body_dc = {}
+        for addr, per in dc_by_sec.items():
+            head = _span_of(addr)
+            if head is not None:
+                cost = per.get('helper', 0)          # what the loop path pays
+            else:
+                cost = per.get('helper') or per.get('func') or 0
+            if cost:
+                body_dc[addr] = cost
+        # The inline cost of an inner leader, paid on the edges that enter its span from outside.
+        edge = {}
+        for head, (lo, hi) in spans.items():
+            for t in uniq:
+                if not (lo <= t.target <= hi) or t.target == head:
+                    continue
+                if lo <= t.site <= hi:
+                    continue                          # an edge INSIDE the span: the helper's path
+                cost = inline.get(t.target)
+                if cost:
+                    edge[t.site] = (t.target, cost)
         # 5c.46 AP-DG: THE CHUNK'S LAST INSTRUCTION FALLS THROUGH INTO THE NEXT CHUNK. The recompiler
         # ends every chunk file with `ctx->pc = <next chunk base>; return;`, and the parser attaches
         # those lines to the last instruction's body, so that instruction looks like a TAIL transfer to
@@ -268,8 +338,9 @@ class Chunks:
                 if (t.site == last_addr and t.kind == 'tail'
                         and t.target == base + CHUNK_SIZE):
                     t.kind = 'fallthrough'
-        self._cache[base] = (deduped, uniq, dc)
-        return deduped, uniq, dc
+        self._cache[base] = (deduped, uniq, body_dc,
+                             {'spans': spans, 'inline': inline, 'edge': edge})
+        return deduped, uniq, body_dc
 
     def instrs(self, base):
         """[(addr, mnemonic, operands)] for every instruction emitted for chunk `base`."""
@@ -285,13 +356,39 @@ class Chunks:
 
     def downcounts(self, base):
         """{addr: cycles} - the decrementer cost the chunk subtracts when it ENTERS `addr` (5c.46
-        AP-DI). `_parse` keeps the FIRST emission of an address, which is the one that runs: the
-        counted-loop helper is emitted before the function body, so a loop body's cost is the
-        helper's one-per-iteration decrement at its head, and the byte-for-byte copy inside the
-        function (reachable only by a dispatch into the middle of a loop) does not shadow it."""
+        AP-DI). 5c.46 AP-DP: this is the cost the address pays ON THE PATH THE ORIGINAL RUNS, which
+        is the counted-loop helper's own emission for an address inside a helper span - for an inner
+        leader of a helper that is ZERO, because the helper charges the whole loop body once at its
+        head and the inline copy's per-leader charge belongs to a dispatch into the middle of the
+        loop. That inline cost is handed to the emitter separately, as an EDGE cost on the edges
+        that enter the span from outside (see downcount_edges); a flat body has ONE copy of every
+        address, so charging it at the label applied it to the loop path too."""
         if base not in self._cache:
             self._parse(base)
         return self._cache[base][2]
+
+    def loop_spans(self, base):
+        """{head: (lo, hi)} - the counted-loop helpers' instruction spans, in address order."""
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][3]['spans']
+
+    def inline_downcounts(self, base):
+        """{addr: cycles} - the decrements the FUNCTION's own inline copy emits (5c.46 AP-DP)."""
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][3]['inline']
+
+    def downcount_edges(self, base):
+        """{site: (target, cycles)} - blocks whose cost the chunk pays on the EDGE, not the label.
+
+        5c.46 AP-DP. A transfer from OUTSIDE a counted-loop helper's span into an INNER leader of
+        that span runs the function's inline copy of the leader, which pays the leader's cost; the
+        loop's own path through the helper does not. Measured on row 0x80074FA4 (gx_beginQuadBatch
+        0x80074FB0 `b 0x800751C0`, helper span 0x800751B4..0x800751C8, inline leader cost 3)."""
+        if base not in self._cache:
+            self._parse(base)
+        return self._cache[base][3]['edge']
 
     def return_dispatch(self, base):
         """Does this chunk emit the `return_dispatch_<func>` block? 5c.46 AP-DL: that block is where
@@ -1043,6 +1140,7 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                       '`blr`' % (site, site + 4))
             if show_asm:
                 dc = chunks.downcounts(chunk_base(p['pc']))
+                edges = chunks.downcount_edges(chunk_base(p['pc']))
                 for addr, mnem, ops in members:
                     print('      %08X  %-8s %s' % (addr, mnem, ops))
                     # 5c.46 AP-DI: the decrementer cost the CHUNK pays on entering this label. A
@@ -1050,6 +1148,13 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                     # comparison against ctx->downcount and the body starts from the dispatch's value.
                     if addr in dc:
                         print('      DC %08X %d' % (addr, dc[addr]))
+                    # 5c.46 AP-DP: and the cost a transfer pays because it ENTERS a counted-loop
+                    # helper's span at an inner leader - the loop's own path pays nothing there.
+                    if addr in edges:
+                        tgt, cost = edges[addr]
+                        print('      EDGE %08X %08X %d   # entering the loop span at its inner '
+                              'leader pays the inline block cost here, and the label pays none'
+                              % (addr, tgt, cost))
         elif show_asm:
             for addr, mnem, ops in chunks.instrs(chunk_base(p['pc'])):
                 if p['pc'] <= addr < p['end']:

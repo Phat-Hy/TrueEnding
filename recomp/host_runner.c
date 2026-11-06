@@ -986,6 +986,8 @@ static u32 s_native_pc_checked;
 static u32 s_native_dc_bad;   /* 5c.46 AP-DI: yielding rows whose decrementer drain disagrees */
 static u32 s_native_reg_bad;  /* 5c.46 AP-DM: pc rows whose REGISTER FILE disagrees at the hand-over */
 static int s_native_regs_on = -1;   /* TLS_NATIVE_REGS: the register comparison is a discovery tool */
+static int s_dump_on = -1;    /* 5c.46 AP-DP: TLS_NATIVE_STORES_DUMP - print both store journals */
+static u32 s_dump_shown;
 
 /* WHICH PIECE ROWS ACTUALLY RAN, and how often. The acceptance question for a split is not only
  * "did the check pass" but "was the continuation ever dispatched" - a piece that never runs proves
@@ -1217,6 +1219,55 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
     s_verify_is_piece = 1;
     tls_native_verify(ctx, pc, 0u, 2);
     s_verify_is_piece = 0;
+
+    /* 5c.46 AP-DP: THE STORE-LIST DUMP (TLS_NATIVE_STORES_DUMP=1).
+     *
+     * The store comparison reports a COUNT ("oracle 37 store(s), native 18 store(s)") and eight
+     * capped byte lines - enough to see that the two sides wrote different addresses, not enough to
+     * name the instruction that each side took. The journals are still intact here (verify has just
+     * compared them), so this prints every entry of both, with its guest EA and size, plus the exit
+     * datum the row handed over. That is what separates "the body took the other branch" from "the
+     * body ran the same instructions and one store went elsewhere", the two causes that print the
+     * same byte line. Capped per run (TLS_NATIVE_STORES_DUMP=<N>, default 8 rows) and filtered by
+     * TLS_NATIVE_TRACE_PC when that is set. */
+    if (s_dump_on < 0) {
+        const char* e = getenv("TLS_NATIVE_STORES_DUMP");
+        s_dump_on = e ? atoi(e) : 0;
+    }
+    if (s_dump_on > 0 && s_dump_shown < (u32)s_dump_on &&
+        (s_native_trace_pc == 0u || pc == s_native_trace_pc)) {
+        /* DEFAULT (TLS_NATIVE_STORES_DUMP=1): dump only the calls whose two journals DISAGREE -
+         * a row that runs 40 000 times must not spend the log on the 39 997 that agree.
+         * TLS_NATIVE_STORES_DUMP=<N>, N >= 2: dump every call, capped at N. */
+        const u32 exp = (s_probe.pc_end == TLS_ORACLE_LR) ? s_probe.entry_lr : s_probe.pc_end;
+        int differ = (s_j_orig_n != s_j_native_n) || (next_pc != exp);
+        /* The LR half of the same question (5c.46 AP-DH): a region row that took the RIGHT exit but
+         * left the WRONG lr has identical stores and an identical pc, so the journals cannot see it
+         * - that is the second held row (0x800A1340). Dump those calls too. */
+        if (!differ && s_probe.pc_end != TLS_ORACLE_LR && s_probe.stop_lr != TLS_ORACLE_LR &&
+            !s_probe.at_yield && ctx->lr != s_probe.stop_lr)
+            differ = 1;
+        for (u32 i = 0; !differ && i < s_j_orig_n && i < s_j_native_n; i++)
+            if (s_j_orig[i].ea != s_j_native[i].ea || s_j_orig[i].size != s_j_native[i].size)
+                differ = 1;
+        if (s_dump_on < 2 && !differ) { /* agreeing call - nothing to explain */ }
+        else {
+        s_dump_shown++;
+        printf("[NativeDump] %08X frame=%d r1=%08X sp_entry=%08X next_pc=%08X expected=%08X "
+               "lr=%08X stop_lr=%08X entry_lr=%08X pc_end=%08X at_yield=%d dcyc=%lld dc=%lld "
+               "dce=%lld blocks=%u stores o=%u n=%u\n",
+               pc, g_runner_current_frame, ctx->gpr[1], s_probe.sp_entry, next_pc,
+               s_probe.pc_end == TLS_ORACLE_LR ? s_probe.entry_lr : s_probe.pc_end, ctx->lr,
+               s_probe.stop_lr, s_probe.entry_lr, s_probe.pc_end, s_probe.at_yield,
+               (long long)s_probe.dcyc, (long long)ctx->downcount, (long long)s_probe.dc_entry,
+               s_probe.blocks, s_j_orig_n, s_j_native_n);
+        for (u32 i = 0; i < s_j_orig_n; i++)
+            printf("[NativeDump]   o %08X %u\n", s_j_orig[i].ea, (unsigned)s_j_orig[i].size);
+        for (u32 i = 0; i < s_j_native_n; i++)
+            printf("[NativeDump]   n %08X %u\n", s_j_native[i].ea, (unsigned)s_j_native[i].size);
+        fflush(stdout);
+        }
+    }
 }
 
 /* Evidence for the run summary: how many piece rows were checked and how many got the pc or the lr
@@ -1378,6 +1429,7 @@ void tls_native_indirect_summary(void) {
 static struct { u32 pc; u32 n; u32 disp; } s_inline_pc[TLS_INLINE_PCS];
 static u32 s_inline_pc_n;
 static u32 s_inline_calls;
+static u32 s_inline_lr_leak;   /* 5c.46 AP-DP: in-block callees that suspended with lr still sentinel */
 static s64 s_inline_dispatches;
 
 static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc);
@@ -1552,8 +1604,22 @@ u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
      * original's dispatch leaves exactly that. Restoring `saved_lr` in that case handed the chassis a
      * state the original never had - invisible while the row's own atoms happened to suppress the lr
      * check at a loop head (`at_yield`), and wrong for a nested or self-recursive callee, whose
-     * suspension really does carry a different lr. So: restore only on the return path. */
-    if (end_pc == TLS_ORACLE_LR) ctx->lr = saved_lr;
+     * suspension really does carry a different lr. So: restore only on the return path.
+     *
+     * 5c.46 AP-DP: AND ON A SUSPENSION THAT NEVER WROTE lr. The sentinel this helper puts in
+     * ctx->lr is a probe fabrication - it exists so the callee's `blr` lands outside every chunk -
+     * and it must never reach the guest. A callee that suspends at a transfer which does NOT write
+     * lr (a tail `b`, or a loop head) leaves the INHERITED value, and in the original that value is
+     * the continuation its caller's `bl` wrote (`saved_lr`), not a sentinel the original never had.
+     * Measured on the second held row: 0x800A1340 (fn_800A130C's region) calls 0x800A1934 in-block,
+     * the callee stops at 0x800A195C without writing lr, and the body handed the guest
+     * 0x8FFFFFFC where the original's exit left 0x800A189C - MISMATCH-LR-ORACLE, with the pc, every
+     * store and the drain all correct. `ctx->lr == TLS_ORACLE_LR` after the dispatch is exactly
+     * "the callee never wrote lr", so that is the condition. */
+    if (end_pc == TLS_ORACLE_LR || ctx->lr == TLS_ORACLE_LR) {
+        if (end_pc != TLS_ORACLE_LR) s_inline_lr_leak++;
+        ctx->lr = saved_lr;
+    }
 
     if (s_native_trace_left > 0 && (s_native_trace_pc == 0u || s_native_trace_pc == s_probe.pc)) {
         printf("[NativeTrace] %08X in-block call 0x%08X: 1 dispatch(es), %lld cycle(s) paid, "
@@ -1587,6 +1653,9 @@ void tls_native_inline_summary(void) {
     printf("[NativeInline] %u in-block guest call(s), %lld chunk dispatch(es) absorbed into the "
            "caller's own block (not charged: the oracle's guard already counted them)\n",
            s_inline_calls, (long long)s_inline_dispatches);
+    if (s_inline_lr_leak)
+        printf("[NativeInline] %u of them SUSPENDED without writing lr (the sentinel was replaced "
+               "by the site's continuation - 5c.46 AP-DP)\n", s_inline_lr_leak);
     for (u32 i = 0; i < s_inline_pc_n; i++)
         printf("[NativeInline]   0x%08X  %u call(s), %u dispatch(es)\n", s_inline_pc[i].pc,
                s_inline_pc[i].n, s_inline_pc[i].disp);
