@@ -62,6 +62,7 @@ label_802359B8:;
     ppc_fsubs(cpu, 5u, 30u, 31u);   /* fsubs f5, f30, f31 */
 label_802359BC:;
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-21636);   /* lfs f0,-21636(r2) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_802359C0:;
     ppc_fcmp(cpu, 0u, cpu->fpr[0], cpu->fpr[5], false);   /* fcmpu cr0, f0, f5 */
 label_802359C4:;
@@ -69,13 +70,16 @@ label_802359C4:;
 label_802359C8:;
     cpu->downcount -= 1u;   /* the chunk pays this on entry */
     cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-21632);   /* lfs f5,-21632(r2) */
+    cpu->ps1[5] = cpu->fpr[5];   /* lfs writes the paired-single half too */
 label_802359CC:;
     cpu->downcount -= 9u;   /* the chunk pays this on entry */
     cpu->gpr[3] = 0x80740000u;   /* lis r3,-32652 */
 label_802359D0:;
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-21636);   /* lfs f3,-21636(r2) */
+    cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
 label_802359D4:;
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-21632);   /* lfs f2,-21632(r2) */
+    cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
 label_802359D8:;
     cpu->gpr[4] = 0x43300000u;   /* lis r4,17200 */
 label_802359DC:;
@@ -128,6 +132,7 @@ label_80235A0C:;
 label_80235A10:;
     cpu->downcount -= 21u;   /* the chunk pays this on entry */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[29] + (u32)(s32)0);   /* lfs f0,0(r29) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_80235A14:;
     ppc_fsubs(cpu, 0u, 0u, 31u);   /* fsubs f0, f0, f31 */
 label_80235A18:;

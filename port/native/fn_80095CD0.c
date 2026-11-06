@@ -73,6 +73,7 @@ label_80095D08:;
 label_80095D0C:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31124);   /* lfs f1,-31124(r2) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_80095D10:;
     cpu->lr = 0x80095D14u;   /* continuation of the call at 80095D10 */
     return 0x80080048u;
@@ -135,6 +136,7 @@ label_80095D08:;
 label_80095D0C:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31124);   /* lfs f1,-31124(r2) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_80095D10:;
     cpu->lr = 0x80095D14u;   /* continuation of the call at 80095D10 */
     return 0x80080048u;

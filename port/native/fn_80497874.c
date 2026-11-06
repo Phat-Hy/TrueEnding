@@ -143,6 +143,7 @@ u32 tls_native_fn_80497B90(CPUState* cpu) {
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[15] + (u32)(s32)100);   /* lwz r0,100(r15) */
     cpu->gpr[29] = cpu->gpr[0] + cpu->gpr[16];   /* add r29, r0, r16 */
     cpu->fpr[26] = (f64)tls_ldf32(cpu, cpu->gpr[29] + (u32)(s32)148);   /* lfs f26,148(r29) */
+    cpu->ps1[26] = cpu->fpr[26];   /* lfs writes the paired-single half too */
     cpu->fpr[27] = tls_f64_from_bits(tls_f64_bits(cpu->fpr[26]) ^ 0x8000000000000000ull);   /* fneg f27, f26 */
     cpu->lr = 0x80497BA4u;
     return 0x80680CF8u;
@@ -167,6 +168,7 @@ u32 tls_native_fn_80497BA4(CPUState* cpu) {
     cpu->gpr[7] = cpu->gpr[4] + 72u;   /* addi r7,r4,72 */
     cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 1001);   /* mulli r0, r0, 1001 */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[4] + (u32)(s32)68);   /* lfs f0,68(r4) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->gpr[5] = 4294967295u;   /* li r5,-1 */
     cpu->gpr[6] = 5u;   /* li r6,5 */
     cpu->gpr[0] = cpu->gpr[3] - cpu->gpr[0];   /* subf r0, r0, r3 */
@@ -277,6 +279,7 @@ u32 tls_native_fn_80497FC4(CPUState* cpu) {
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[15] + (u32)(s32)100);   /* lwz r0,100(r15) */
     cpu->gpr[18] = cpu->gpr[0] + cpu->gpr[31];   /* add r18, r0, r31 */
     cpu->fpr[27] = (f64)tls_ldf32(cpu, cpu->gpr[18] + (u32)(s32)148);   /* lfs f27,148(r18) */
+    cpu->ps1[27] = cpu->fpr[27];   /* lfs writes the paired-single half too */
     cpu->fpr[26] = tls_f64_from_bits(tls_f64_bits(cpu->fpr[27]) ^ 0x8000000000000000ull);   /* fneg f26, f27 */
     cpu->lr = 0x80497FD8u;
     return 0x80680CF8u;
@@ -306,6 +309,7 @@ u32 tls_native_fn_80497FD8(CPUState* cpu) {
     cpu->gpr[0] = (u32)((s32)cpu->gpr[5] * 1001);   /* mulli r0, r5, 1001 */
     cpu->gpr[5] = 4294967295u;   /* li r5,-1 */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[4] + (u32)(s32)68);   /* lfs f0,68(r4) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->gpr[8] = 0u;   /* li r8,0 */
     cpu->gpr[9] = 0u;   /* li r9,0 */
     cpu->gpr[0] = cpu->gpr[3] - cpu->gpr[0];   /* subf r0, r0, r3 */

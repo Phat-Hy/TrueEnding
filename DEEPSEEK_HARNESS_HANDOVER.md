@@ -19768,3 +19768,59 @@ so the sentinel is **written into guest memory**, at exactly the 8 bytes the ABI
 **12. What changed in the tree.** `recomp/host_runner.c` (`tls_repair_oracle_lr_store` + its two call sites, the `[NativeInline] … stack word(s) repaired` line, the `[NativeLeak]` invariant, `TLS_NATIVE_FRAMECHG`, `TLS_NATIVE_RETCHAIN`/`[NativeRetCh]`), `tools/invariant.ps1` (the re-recorded popup reference **with the reason written above it**), `port/native/manifest.tsv` + `build/manifest_full.tsv` (row `0x800A1340` installed with its measurement inline), `build/apdr_set_note.py`. `src/` untouched.
 
 **13. Order for the next session.** (a) The 169 register-disagreeing rows (`TLS_NATIVE_REGS=1`), triaged by register — ps17/ps1/fpr are the known float write path, gpr/cr/xer are new table defects; `0x8004F87C` ps17 = `3FB26145E0000000` vs 0 is the newest datum. (b) The 113 `UNPROVEN (AP-DO)` rows need a longer run or a scripted input. (c) The `addic` CA table fix (320 183 calls of `fn_800ED42C`). (d) The 52 516-block same-chunk-return charge correction, with its own re-record (§11). (e) The latent inner-leader rows `fn_8046E890` / `net_listClearAll`. (f) The 582 one-target indirect sites, then Phase 1's link target.
+
+#### 5c.46 AP-DS — **THE 169 REGISTER-DISAGREEING ROWS ARE TRIAGED BY REGISTER, AND 132 OF THEM ARE ONE MECHANICAL EMITTER GAP: a body written before AP-DM performs only the `fpr` half of `lfs`, so its `ps1` half stays stale. Fixed in 62 bodies (815 insertions, no deletions), **169 rows -> 37, 7 728 379 disagreeing calls -> 3 773 437, zero new rows**, and the gate PASSes attempt 1 at the UNCHANGED references with every counter the accepted state's to the digit.**
+
+**1. Control run first, and it was quiet.** `cadence_run.ps1 -Tag base_next25 -Frames 900`: frame 180 **CPU 15.88 / Gfx 0.52 ms**, frame 300 **CPU 12.06 / Gfx 16.92 ms** (AP-DR read 12.82 / 18.21), 321 000 blocks, `[AuroraDirty] shadow: 0 page(s) differ -> clean`. Runs after it: 3 520-frame register checks at 21.9 ms CPU / 16.8 ms Gfx by frame 300 - the probe makes the later frames 4-5x slower (229 ms at frame 2 100), which is the instrument's own cost and not a host effect.
+
+**2. THE FIRST TRAP: `TLS_NATIVE_REGS=1` ALONE PRINTS NOTHING.** The register comparison lives inside `tls_native_verify_piece`, which only runs when the probe is armed, and the probe is armed by `TLS_NATIVE_CHECK` (or a trace), not by `TLS_NATIVE_REGS` - so the first 3 520-frame run of this session exited 0, reported `handover 1680` and **zero `[NativePiece]` lines**, i.e. it measured nothing at all. The arming pair is `TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1`. (Recorded because "the run was clean" and "the run never ran the check" print the same thing.)
+
+**3. The new instrument: WHICH register, per row, in one run.** The only register evidence before this was an eight-line report cap shared by the whole run (`s_native_reports < 8`), so triaging 169 rows meant 169 runs with `TLS_NATIVE_TRACE_PC`. The comparison is ordered (gpr 1..31, then fpr/ps1 by index, then gqr, msr/hid2/reserve, sr, cr, xer, ctr, fpscr), so the **first** disagreement on a row names its class, and that is enough for the triage. `s_piece_pc[]` gained `regfirst` (id+1, set once per row) and the per-row summary line now prints it:
+
+```
+[NativePiece]   0x8004F87C  942 call(s)  ** register file disagreed on 942 call(s), first=ps1_17 **
+```
+
+One 3 520-frame run then produces the whole table. **The count did not move with AP-DR**: 169 rows again, so the AP-DR repair's 218 moved stack words did not change the disagreeing set - the set was never about lr.
+
+**4. The triage, before (accepted bodies + this instrument; 80 279 663 piece calls, 7 728 379 disagreeing):**
+
+| class | rows | disagreeing calls | class size |
+|---|---|---|---|
+| **ps1** | **137** | **4 033 670** | the stale paired-single half of `lfs` (below) |
+| gpr | 16 | 2 945 933 | folded address / induction registers (section 8) |
+| xer | 7 | 60 143 | `addic`'s CA (the known item) and friends |
+| fpr | 5 | 99 988 | folded `lfs`/`fmr` result registers |
+| cr | 3 | 561 501 | a folded `cmpwi`/record form |
+| fpscr | 1 | 27 144 | `fcmpo`'s FPRF/exception bits |
+
+**5. THE DEFECT, and why it is a table gap rather than a body bug.** A single-precision load writes BOTH halves of an fpr on Gekko. The core models that (`cpu.c write_single_result`: `fpr[d] = value; ps1[d] = value;`) and the **recompiled chunk inlines both assignments** for every `lfs`/`lfsu`/`lfsx`/`lfsux` (`emitter.c emit_fload`). The native-piece emitter learned the same rule in **AP-DM**, after the register comparison found `atn_Model_drawMeshNode` leaving `ps1[11]` at 0 where the oracle held `3FEC3C3C40000000` - but **fixing an emitter does not rewrite a body already on disk**, and 62 of the 266 body files were written before that fix. So the chunk and the body disagree about a register the *instruction* writes, on rows that have passed every gate for sessions: invisible to the store comparison wherever the value is only consumed by more `ps_*` math, which is why it survived.
+
+**6. The fix, and why a text pass rather than a re-emit.** `tools/port_fix_lfs_ps1.py` inserts, after every line of the emitter's own D/update form `cpu->fpr[N] = (f64)tls_ldf32(cpu, <ea>);   /* lfs fN,off(base) */`, the line the emitter emits today: `cpu->ps1[N] = cpu->fpr[N];   /* lfs writes the paired-single half too */`. It is **insertion-only** (815 added, 0 removed, 62 files), **idempotent** (re-running reports 0), and it deliberately does **not** touch a hand-written body that folded the load into a local (`const f32 az = tls_ldf32(...)`) - there the fold, not the ps1 half, is the divergence, and copying a stale fpr into ps1 would be a new bug. `--write` rewrites; the default mode reports and exits 1.
+
+**7. The measurement, before and after, same harness (3 520 frames, `TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1`):**
+
+| | rows | disagreeing calls | piece calls | handover |
+|---|---|---|---|---|
+| accepted bodies | 169 | 7 728 379 | 80 279 663 | 1 680 |
+| **+ the ps1 fix** | **37** | **3 773 437** | 80 279 663 | **1 680** |
+
+**132 ps1 rows cleared, 3 954 942 disagreeing calls gone, and `0 new rows`** (the after-set is a strict subset, checked row by row). `0 wrong pc, 0 wrong lr, 0 wrong decrementer drain` in both runs, and the piece-call total is identical, i.e. the guest took exactly the same path.
+
+**8. The 32 rows that remain are ONE mechanism: a body that FOLDS an instruction into a local expression drops that instruction's register or side-effect write.** The value the oracle compares is what the *instruction* wrote; the body never performs it. Named instances, each read off the body:
+
+* `0x800D68D4` (533 431 calls, **gpr4**) - `fw_800D6898`'s last piece computes `self + 396 + 4*rem` and stores through it, but the original's instruction is `stw r3,396(r4)`: **r4 is the base register and the body never writes it**.
+* `0x8007A380` (388 119, **gpr27**) - the original's record walk is `add r4,r0,r31` with **r31 as the induction offset**; the body uses a local `off`.
+* `0x800763C0` (1 440 332, **gpr6**) / `0x80075F6C` (**gpr8**) - slot setters whose `add r3,r3,r0` result register is folded into the EA.
+* `0x800C0A50` / `0x800C08B0` / `0x800763FC` (**cr**, 561 501 calls) - a `cmpwi`/record form whose CR0 the body skips.
+* `0x800ED42C` (**xer**, 34 532) - **the known unlanded `addic` CA item** (320 183 calls of `fn_800ED42C`), which this instrument now reproduces from the other side.
+* `0x80051A88` (**fpr1**) / `0x80051ADC` (**fpscr**) - the folded `lfs f1` and the `fcmpo` that sets FPSCR.
+* The 5 residual **ps1** rows (`0x80075E94`, `0x80075EB8`, `0x80075FF8`, `0x8007601C`, `0x801F4974`, 78 728 calls) are the same gap in **hand-written** bodies: `cpu->fpr[1] = (f64)f1;` for a single-precision *result* without its ps1 half (`fn_80075DEC.c`, `fn_80075F58.c`, `fn_801F48C8.c`).
+
+They are **not fixed here on purpose**: for these the fix is not mechanical (the folded value must be materialised into the register the original used, and whether that matters depends on whether the next block reads it), and the register check is still a discovery instrument rather than an acceptance criterion.
+
+**9. The gate: PASS attempt 1 at the UNCHANGED references.** `logs_ap/gate_b33_apds.log`, `-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1"`: handover **1 680**, popup **`05E45FF1…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20), save **1 348 992 / 29 344 B**, sequence `mgr -> Boot -> Stra -> Titl -> Game`, **no reference moved**. Counters, every one the accepted state's to the digit: `[NativeCheck]` **0**, `[NativeLeak]` **0**, `[NativeMem] 1 337 785 574 byte(s) compared — 0 differing byte(s), 0 call(s) whose original wrote non-RAM memory`, `[NativePiece] 77 327 968 call(s) — 0 wrong pc, 0 wrong lr, 0 wrong decrementer drain, 0 wrong register file` (**the register column reads 0 only because the gate does not arm `TLS_NATIVE_REGS`; the armed measurement is section 7's, 169 -> 37**), `[NativeInline] 368 764 in-block call(s) … 218 stack word(s) repaired … 5 SUSPENDED without writing lr`, `[NativeCharge] 43 369 338` = `[NativeLedger]` (**90 329 765** native calls), `port_row_evidence`: **"rows with NO dispatch in this run: none"**, `port_reconcile_rows`: every row has a body, `port_split_bl.py --check-rows`: **0 of 1 719**. Binary **`3613E35C…`** (`logs_ap/exe_batch33.sha256`), 287 objects, 136.24 MB. `src/` untouched.
+
+**10. What this says about the register check as a criterion.** A picture-identical, charge-identical, 0-store-difference batch moved 3.95 million register-file comparisons - because `ps1` is *guest-visible only through `ps_*` arithmetic and `psq_st`*, and this timeline never reads the stale halves after the loads that should have written them. So the register comparison is a **latent-defect finder with a much lower threshold than the picture**, and the honest reading of "37 rows disagree" is "37 rows carry a state difference no gate in this project can see" - which is exactly the class AP-DN's wrapping-`rlwinm` was, and that one eventually moved frame 2 022 through a flag word.
+
+**11. Order for the next session.** (a) The 32 folded-register rows: materialise the folded value into the original's register (start with the three `gpr4` rows and the two `cr` rows, which are single lines each), then re-run the register check and expect the count to fall towards the 5 residual ps1 rows. (b) Those 5 hand-written ps1 halves, same one-line rule. (c) `TLS_NATIVE_REGS=1;TLS_NATIVE_CHECK=1` should then be promoted from a discovery instrument to an acceptance criterion - **and only then**, because until it reads 0 it cannot be one. (d) Then the queue as AP-DR §13 left it: the 113 `UNPROVEN (AP-DO)` rows, the `addic` CA fix, the 52 516-block same-chunk-return charge correction, the latent inner-leader rows, the 582 one-target indirect sites, Phase 1's link target.

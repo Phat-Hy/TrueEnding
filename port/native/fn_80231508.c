@@ -34,6 +34,7 @@ static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32
 
 u32 tls_native_fn_8023158C(CPUState* cpu) {
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[31] + (u32)(s32)208);   /* lfs f1,208(r31) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[1] + 176u;   /* addi r3,r1,176 */
     cpu->gpr[4] = 120u;   /* li r4,120 */
     cpu->lr = 0x8023159Cu;
@@ -66,15 +67,21 @@ u32 tls_native_fn_80231694(CPUState* cpu) {
 
 u32 tls_native_fn_80231710(CPUState* cpu) {
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[31] + (u32)(s32)128);   /* lfs f7,128(r31) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)20);   /* lfs f0,20(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->fpr[8] = (f64)tls_ldf32(cpu, cpu->gpr[31] + (u32)(s32)132);   /* lfs f8,132(r31) */
+    cpu->ps1[8] = cpu->fpr[8];   /* lfs writes the paired-single half too */
     ppc_fadds(cpu, 0u, 7u, 0u);   /* fadds f0, f7, f0 */
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[31] + (u32)(s32)136);   /* lfs f7,136(r31) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     tls_stf32(cpu, cpu->gpr[31] + (u32)(s32)128, (f32)cpu->fpr[0]);   /* stfs f0,128(r31) */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)24);   /* lfs f0,24(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     ppc_fadds(cpu, 0u, 8u, 0u);   /* fadds f0, f8, f0 */
     tls_stf32(cpu, cpu->gpr[31] + (u32)(s32)132, (f32)cpu->fpr[0]);   /* stfs f0,132(r31) */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)28);   /* lfs f0,28(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     ppc_fadds(cpu, 0u, 7u, 0u);   /* fadds f0, f7, f0 */
     tls_stf32(cpu, cpu->gpr[31] + (u32)(s32)136, (f32)cpu->fpr[0]);   /* stfs f0,136(r31) */
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)340);   /* lwz r0,340(r1) */

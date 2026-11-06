@@ -90,9 +90,12 @@ u32 tls_native_fn_8022CC10(CPUState* cpu) {
     ppc_psq_store_inline(cpu, 5u, cpu->gpr[26] + (u32)(s32)32, false, 0u, false, 0x8022CC3Cu);   /* psq_st f5, 32(r26), 0, 0 */
     ppc_psq_store_inline(cpu, 6u, cpu->gpr[26] + (u32)(s32)40, false, 0u, false, 0x8022CC40u);   /* psq_st f6, 40(r26), 0, 0 */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[27] + (u32)(s32)0);   /* lfs f1,0(r27) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[1] + 296u;   /* addi r3,r1,296 */
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[27] + (u32)(s32)4);   /* lfs f2,4(r27) */
+    cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[27] + (u32)(s32)8);   /* lfs f3,8(r27) */
+    cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
     cpu->lr = 0x8022CC58u;
     return 0x805F90D0u;
 }
@@ -136,10 +139,13 @@ u32 tls_native_fn_8022CD14(CPUState* cpu) {
 
 u32 tls_native_fn_8022CE04(CPUState* cpu) {
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)36);   /* lfs f0,36(r26) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->fpr[30] = cpu->fpr[1];   /* fmr f30, f1 */
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)20);   /* lfs f7,20(r26) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[1] + 32u;   /* addi r3,r1,32 */
     cpu->fpr[8] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)4);   /* lfs f8,4(r26) */
+    cpu->ps1[8] = cpu->fpr[8];   /* lfs writes the paired-single half too */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)32, (f32)cpu->fpr[8]);   /* stfs f8,32(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)36, (f32)cpu->fpr[7]);   /* stfs f7,36(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r1) */
@@ -149,10 +155,13 @@ u32 tls_native_fn_8022CE04(CPUState* cpu) {
 
 u32 tls_native_fn_8022CE28(CPUState* cpu) {
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)32);   /* lfs f0,32(r26) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->fpr[31] = cpu->fpr[1];   /* fmr f31, f1 */
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)16);   /* lfs f7,16(r26) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[1] + 20u;   /* addi r3,r1,20 */
     cpu->fpr[8] = (f64)tls_ldf32(cpu, cpu->gpr[26] + (u32)(s32)0);   /* lfs f8,0(r26) */
+    cpu->ps1[8] = cpu->fpr[8];   /* lfs writes the paired-single half too */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)20, (f32)cpu->fpr[8]);   /* stfs f8,20(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)24, (f32)cpu->fpr[7]);   /* stfs f7,24(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)28, (f32)cpu->fpr[0]);   /* stfs f0,28(r1) */

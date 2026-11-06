@@ -1070,7 +1070,7 @@ static u32 s_dump_shown;
  * the next sessions are meant to keep appending.
  * 5c.46 AP-DM: 2 048 -> 4 096 with the ledger (1 250 + 582 = 1 832 rows in this batch). */
 #define TLS_PIECE_PCS 4096
-static struct { u32 pc; u32 n; u32 regbad; } s_piece_pc[TLS_PIECE_PCS];   /* AP-DM: regbad = calls whose register file disagreed */
+static struct { u32 pc; u32 n; u32 regbad; u32 regfirst; } s_piece_pc[TLS_PIECE_PCS];   /* AP-DM: regbad = calls whose register file disagreed; AP-DS: regfirst = the FIRST disagreeing register on that row, id+1 */
 static u32 s_piece_pc_n;
 
 void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr) {
@@ -1083,6 +1083,7 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
             s_piece_pc[s_piece_pc_n].pc = pc;
             s_piece_pc[s_piece_pc_n].n = 1;
             s_piece_pc[s_piece_pc_n].regbad = 0;
+            s_piece_pc[s_piece_pc_n].regfirst = 0;
             s_piece_pc_n++;
         }
     }
@@ -1181,7 +1182,11 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
             if (reg_bad >= 0) {
                 s_native_reg_bad++;
                 for (u32 q = 0; q < s_piece_pc_n; q++)
-                    if (s_piece_pc[q].pc == pc) { s_piece_pc[q].regbad++; break; }
+                    if (s_piece_pc[q].pc == pc) {
+                        s_piece_pc[q].regbad++;
+                        if (s_piece_pc[q].regfirst == 0u) s_piece_pc[q].regfirst = (u32)reg_bad + 1u;
+                        break;
+                    }
                 if (s_native_reports < 8 &&
                     (s_native_trace_pc == 0u || pc == s_native_trace_pc)) {
                     s_native_reports++;
@@ -1339,15 +1344,46 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
 
 /* Evidence for the run summary: how many piece rows were checked and how many got the pc or the lr
  * wrong. Printed only when a piece row ran (a leaf-only manifest adds nothing to the log). */
+/* 5c.46 AP-DS: WHICH REGISTER, per row and in one run. The comparison is ordered (gpr 1..31, then
+ * fpr/ps1 by index, then gqr, msr/hid2/reserve, sr, cr, xer, ctr, fpscr), so the row's FIRST
+ * disagreement names its CLASS - and the class is what the triage is after: ps1/fpr is the known
+ * float write path, gpr/cr/xer is a table defect (that is how AP-DN found the wrapping-rlwinm
+ * mask). Before this, the only register evidence was an 8-line report cap shared by the whole
+ * run, so triaging 169 rows meant 169 runs with TLS_NATIVE_TRACE_PC; now one run prints the table.
+ * The counter is untouched by this: `regbad` still counts every disagreeing call. */
+static void tls_reg_class(u32 id, char* out, u32 n) {
+    if (id < 32u) snprintf(out, n, "gpr%u", id);
+    else if (id == 32u) snprintf(out, n, "cr");
+    else if (id == 33u) snprintf(out, n, "xer");
+    else if (id == 34u) snprintf(out, n, "ctr");
+    else if (id == 35u) snprintf(out, n, "fpscr");
+    else if (id < 100u) snprintf(out, n, "reg%u", id);
+    else if (id < 200u) snprintf(out, n, "fpr%u", id - 100u);
+    else if (id < 300u) snprintf(out, n, "ps1_%u", id - 200u);
+    else if (id < 400u) snprintf(out, n, "gqr%u", id - 300u);
+    else if (id == 400u) snprintf(out, n, "msr");
+    else if (id == 401u) snprintf(out, n, "hid2");
+    else if (id == 402u) snprintf(out, n, "reserve");
+    else snprintf(out, n, "sr%u", id >= 500u ? id - 500u : id);
+}
+
 void tls_native_piece_summary(void) {
     if (!s_native_pc_checked) return;
     printf("[NativePiece] %u piece row call(s) checked on the pc they continue at; %u wrong pc, "
            "%u wrong lr, %u wrong decrementer drain, %u wrong register file\n",
            s_native_pc_checked, s_native_pc_bad, s_native_lr_bad, s_native_dc_bad,
            s_native_reg_bad);
-    for (u32 i = 0; i < s_piece_pc_n; i++)
-        printf("[NativePiece]   0x%08X  %u call(s)%s\n", s_piece_pc[i].pc, s_piece_pc[i].n,
-               s_piece_pc[i].regbad ? "  ** register file disagreed on some calls **" : "");
+    for (u32 i = 0; i < s_piece_pc_n; i++) {
+        if (!s_piece_pc[i].regbad) {
+            printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);
+        } else {
+            char cls[24];
+            tls_reg_class(s_piece_pc[i].regfirst ? s_piece_pc[i].regfirst - 1u : 0u, cls,
+                          (u32)sizeof(cls));
+            printf("[NativePiece]   0x%08X  %u call(s)  ** register file disagreed on %u call(s), "
+                   "first=%s **\n", s_piece_pc[i].pc, s_piece_pc[i].n, s_piece_pc[i].regbad, cls);
+        }
+    }
     fflush(stdout);
 }
 

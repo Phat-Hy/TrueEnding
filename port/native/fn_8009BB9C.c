@@ -91,12 +91,16 @@ u32 tls_native_fn_8009BE70(CPUState* cpu) {
 
 u32 tls_native_fn_8009BE8C(CPUState* cpu) {
     cpu->fpr[8] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)160);   /* lfs f8,160(r1) */
+    cpu->ps1[8] = cpu->fpr[8];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[1] + 152u;   /* addi r3,r1,152 */
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)164);   /* lfs f7,164(r1) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     cpu->gpr[4] = cpu->gpr[1] + 56u;   /* addi r4,r1,56 */
     cpu->fpr[9] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)176);   /* lfs f9,176(r1) */
+    cpu->ps1[9] = cpu->fpr[9];   /* lfs writes the paired-single half too */
     cpu->gpr[5] = cpu->gpr[1] + 8u;   /* addi r5,r1,8 */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)180);   /* lfs f0,180(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)160, (f32)cpu->fpr[7]);   /* stfs f7,160(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)164, (f32)cpu->fpr[8]);   /* stfs f8,164(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)176, (f32)cpu->fpr[0]);   /* stfs f0,176(r1) */

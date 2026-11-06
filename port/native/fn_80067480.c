@@ -315,9 +315,11 @@ u32 tls_native_fn_80067828(CPUState* cpu) {
     cpu->gpr[5] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26616);   /* lwz r5,-26616(r13) */
     cpu->gpr[3] = 0u;   /* li r3,0 */
     cpu->fpr[7] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31744);   /* lfs f7,-31744(r2) */
+    cpu->ps1[7] = cpu->fpr[7];   /* lfs writes the paired-single half too */
     cpu->gpr[4] = 0u;   /* li r4,0 */
     cpu->gpr[6] = cpu->gpr[5] + 0x00030000u;   /* addis r6,r5,3 */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31740);   /* lfs f0,-31740(r2) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     tls_stf32(cpu, cpu->gpr[6] + (u32)(s32)12948, (f32)cpu->fpr[7]);   /* stfs f7,12948(r6) */
     cpu->gpr[5] = 0u;   /* li r5,0 */
     tls_stf32(cpu, cpu->gpr[6] + (u32)(s32)12940, (f32)cpu->fpr[7]);   /* stfs f7,12940(r6) */

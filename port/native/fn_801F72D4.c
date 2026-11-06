@@ -45,6 +45,7 @@ u32 tls_native_fn_801F72D4(CPUState* cpu) {
     cpu->gpr[3] = cpu->gpr[30];   /* or r3, r30, r30 */
     mem_write8(cpu, cpu->gpr[1] + (u32)(s32)32, (u8)cpu->gpr[6]);   /* stb r6,32(r1) */
     cpu->fpr[31] = (f64)tls_ldf32(cpu, cpu->gpr[5] + (u32)(s32)0);   /* lfs f31,0(r5) */
+    cpu->ps1[31] = cpu->fpr[31];   /* lfs writes the paired-single half too */
     mem_write8(cpu, cpu->gpr[1] + (u32)(s32)33, (u8)cpu->gpr[0]);   /* stb r0,33(r1) */
     cpu->lr = 0x801F731Cu;
     return 0x800DC6B4u;

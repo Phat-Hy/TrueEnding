@@ -68,6 +68,7 @@ u32 tls_native_fn_8039ADA8(CPUState* cpu) {
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)60, (f32)cpu->fpr[27]);   /* stfs f27,60(r1) */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)64, (f32)cpu->fpr[28]);   /* stfs f28,64(r1) */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[29] + (u32)(s32)1336);   /* lfs f1,1336(r29) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
     cpu->lr = 0x8039ADC4u;
     return 0x805F8E70u;
 }

@@ -55,6 +55,7 @@ label_80472044:;
     cpu->gpr[3] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)8);   /* lwz r3,8(r3) */
 label_80472048:;
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[3] + (u32)(s32)0);   /* lfs f1,0(r3) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_8047204C:;
     goto label_80472330;   /* b 0x80472330 */
 label_80472050:;
@@ -250,6 +251,7 @@ label_80472158:;
     ppc_fsubs(cpu, 1u, 1u, 0u);   /* fsubs f1, f1, f0 */
 label_8047215C:;
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-5824);   /* lfs f0,-5824(r2) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_80472160:;
     ppc_fdivs(cpu, 1u, 1u, 2u);   /* fdivs f1, f1, f2 */
 label_80472164:;
@@ -285,6 +287,7 @@ label_80472190:;
     cpu->gqr[6] = cpu->gpr[0];   /* mtgqr6 */
 label_80472194:;
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-5820);   /* lfs f0,-5820(r2) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_80472198:;
     cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)8);   /* lwz r5,8(r3) */
 label_8047219C:;
@@ -354,6 +357,7 @@ label_80472208:;
     ppc_psq_load_inline(cpu, 2u, cpu->gpr[3] + (u32)(s32)2, true, 6u, false, 0x80472208u);   /* psq_l f2, 2(r3), 1, 6 */
 label_8047220C:;
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-5824);   /* lfs f0,-5824(r2) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_80472210:;
     ppc_fsubs(cpu, 0u, 0u, 3u);   /* fsubs f0, f0, f3 */
 label_80472214:;

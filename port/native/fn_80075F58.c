@@ -102,7 +102,9 @@ u32 tls_native_fn_80075F6C(CPUState* cpu, u32 self, u32 a4, u32 a5, u32 a6, u32 
     cpu->fpr[3] = (f64)f3;
     cpu->fpr[4] = (f64)f4r;
     cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31536u);   /* lfs f5,-31536(r2) */
+    cpu->ps1[5] = cpu->fpr[5];   /* lfs writes the paired-single half too */
     cpu->fpr[6] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31532u);   /* lfs f6,-31532(r2) */
+    cpu->ps1[6] = cpu->fpr[6];   /* lfs writes the paired-single half too */
 
     cpu->lr = 0x80075FF8u;
     return 0x80618570u;                                 /* bl GXSetViewport */

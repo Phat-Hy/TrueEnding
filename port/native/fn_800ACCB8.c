@@ -79,6 +79,7 @@ u32 tls_native_fn_800ACF54(CPUState* cpu) {
 
 u32 tls_native_fn_800ACF88(CPUState* cpu) {
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-30712);   /* lfs f1,-30712(r2) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
     cpu->gpr[3] = cpu->gpr[27] + 72u;   /* addi r3,r27,72 */
     cpu->gpr[4] = 1u;   /* li r4,1 */
     cpu->gpr[5] = 1u;   /* li r5,1 */
