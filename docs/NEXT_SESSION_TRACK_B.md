@@ -63,6 +63,13 @@ loaded host fakes EVERYTHING**: the AP-DR experiment gate needed attempt 2 becau
 
 ## Next work, in order
 
+**Read this first — THE ROW-EMISSION QUEUE IS EMPTY (AP-DZ4).** `tools/triage_untouched.py` reports
+**2 functions with no row anywhere inside and 2 clean pieces in total**, and both are the pcs AP-DK
+pruned for taking 0 calls in 3 520 frames (`0x8046E55C`, `0x804716B8`, both boss code).
+`tools/port_survey_queue.py 18` dry-runs the real emitter over that queue and emits 2 rows, refusing
+none. So **do not plan a session around "emit more rows"** — at 1 727 rows the expressible-and-
+dispatched space is covered. The three items that remain are priced below.
+
 1. **The 113 `UNPROVEN (AP-DO)` rows need *targeted* content — AP-DY proved run length is not the
    lever.** Read AP-DY first: 6 000 frames dispatches **0 of 113** (counters identical to the 1 719-row
    run **to the digit**), and poking `START/DOWN/A/B/2` after frame 3 500 dispatches **0** while moving
@@ -86,8 +93,13 @@ loaded host fakes EVERYTHING**: the AP-DR experiment gate needed attempt 2 becau
    (91 pieces, 77 clean, still refused). A body in that class would have to **return a target it computes at
    run time**, which the manifest's static exits (`pc`, `ret:<off>`, `yield:`, `0x…` tail) cannot express — so
    this is an **emitter + piece-form + probe** change, then the usual 2 100-check → gate. It is a session.
-   Then **Phase 1's link target** (`port_build.py --endian-scan`: 288 of 990 units).
-3. **Aurora**: the outgoing brief listed `AGENTS.md` §1's three exit criteria as open work, but the handover's
+3. **Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem** (AP-DZ4 §3 measured it):
+   `port_build.py --endian-scan` says **990 of 990 units already compile (100 %, 8 excluded)**, and the retrofit
+   list is **288 units / 996 pointer puns / 0 bitfield decls / 0 `be*` calls in the tree** — the decompiled C
+   still reads guest memory through host pointers, which is right on a big-endian host and wrong here. Worst
+   units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53, `game_town_castle_gate.c` 33. **`src/` is
+   read-only**, so this must be a build-time transform or a generated copy — that design question is the task.
+4. **Aurora**: the outgoing brief listed `AGENTS.md` §1's three exit criteria as open work, but the handover's
    own later sections record **P1 and P3 met** and **aurora as the gate's renderer** (AP-BQ's publish path,
    AP-BR's P4, AP-BX's present split). **Re-read those before spending a session on it** — that briefing item
    is stale rather than the work.
