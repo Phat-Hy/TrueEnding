@@ -2698,3 +2698,9 @@
 0x8068067C	tls_native_fn_8068067C	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20 - 4 columns?)
 # ---- fn_80084E44 (0x80084E44, game_field.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x80084E44	tls_native_fn_80084E44	pc	none	# piece 0 (returns cpu->lr)
+# ---- hud_projectWorldPoints (0x8009F444, game_hud.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8009F444	tls_native_fn_8009F444	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8049C454 (0x8049C454, game_net_lobby_match.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8049C454	tls_native_fn_8049C454	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_801F43E8 (0x801F43E8, game_save_slot.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+#0x801F43E8	tls_native_fn_801F43E8	pc	none	# piece 0 (returns cpu->lr)   # 5c.46 AP-DZ2: HELD, measured. The emitted body hands the probe SENTINEL back to the chassis as a return address: MISMATCH-PC native=C0000000 oracle=800D28FC with pc_end=8FFFFFFC, one oracle store missing (oracle 1 store, native 0) and 2 930 differing byte(s) over 24 [NativeCheck] lines (logs_ap/apdz2_chk2100.log). The other two rows of that batch are CLEAN with it held (logs_ap/apdz2b_chk2100.log: 0 [NativeCheck], 0 differing bytes), so the defect is this row and not the batch. A leaf by classification but it leaves the chunk without writing lr.
