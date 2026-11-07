@@ -1,18 +1,20 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-DX** first (the **latent inner-leader rows are landed**: `fn_8046E890`'s 3 and
-> `net_listClearAll`'s 1 inner leader now charge on the **EDGE that enters the loop span**, 4 charge moves in
-> 2 bodies, gate **PASS attempt 1 at the UNCHANGED references**, and **every counter identical to AP-DW to the
-> digit** — because this content never enters those loops, which is why the over-charge could sit in an
-> accepted binary; `net_listClearAll`'s second piece `0x807251DC` is expressible and emitted but is **NOT a
-> row**: 0 call(s) in 2 100 frames against a parent's 144 645, so it would be the only undispatched row),
-> then AP-DW (the same-chunk RETURN's **budget-tested credit**: 119 679 of 4 964 638 charged −1 block,
-> `[NativeCharge]` 43 369 338 → **43 250 228**, popup re-recorded `05E45FF1` → `A81F3E35` on a controlled A/B),
-> AP-DV (the register-disagreeing set 28 rows / 417 615 calls → **0 / 0**, now an acceptance criterion), AP-DU,
-> AP-DT, AP-DS, AP-DR (the sentinel-store repair), AP-DQ, AP-DP, AP-DO, AP-DN, AP-DM, AP-DL, AP-DK, AP-DJ,
-> AP-DI, AP-DH, AP-DG, AP-DF, AP-DE, AP-DD, AP-DC, AP-DB (§6, the indirect class), AP-CX §2, AP-CT §4, AP-CU,
-> AP-CS §5, AP-CP.
+> §5c.46 **AP-DY** first (the **113 `UNPROVEN` rows are not a run-length problem**: 6 000 frames dispatches
+> **0 of them** with the counters identical to the 1 719-row run **to the digit**, and a post-3500
+> `START/DOWN/A/B/2` poke dispatches none either while moving the census by 11 calls — so the pad is read and
+> the screens are never opened; they are **alternate UI draw paths**, `fn_800B47AC` alone holding 33 of the
+> 113; a 6 000-frame gate is priced and moves no reference), then AP-DX (the **latent inner-leader rows are
+> landed**: `fn_8046E890`'s 3 and `net_listClearAll`'s 1 inner leader now charge on the **EDGE that enters the
+> loop span**, 4 charge moves in 2 bodies, gate **PASS attempt 1 at the UNCHANGED references** with every
+> counter identical to AP-DW to the digit; `0x807251DC` is emitted but **NOT a row**: 0 call(s) in 2 100 frames
+> against a parent's 144 645), then AP-DW (the same-chunk RETURN's **budget-tested credit**: 119 679 of
+> 4 964 638 charged −1 block, `[NativeCharge]` 43 369 338 → **43 250 228**, popup re-recorded `05E45FF1` →
+> `A81F3E35` on a controlled A/B), AP-DV (the register-disagreeing set 28 rows / 417 615 calls → **0 / 0**, now
+> an acceptance criterion), AP-DU, AP-DT, AP-DS, AP-DR (the sentinel-store repair), AP-DQ, AP-DP, AP-DO, AP-DN,
+> AP-DM, AP-DL, AP-DK, AP-DJ, AP-DI, AP-DH, AP-DG, AP-DF, AP-DE, AP-DD, AP-DC, AP-DB (§6, the indirect class),
+> AP-CX §2, AP-CT §4, AP-CU, AP-CS §5, AP-CP.
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. The destination is a native x86-64 build
@@ -42,7 +44,7 @@ the chunk's cost on the edge that *enters* the span, not on the label on every i
 | pixel A/B | `tools/ppm_diff.py` (**new in AP-DX**, validated against AP-DW's own recorded pair). Usage: `python tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; it prints differing pixels, the bounding box, mean/max &#124;Δ&#124; and which channels moved |
 | held rows | none row-wise; `HOLD.txt` still lists its 4 pcs; `0x800BF100` (9-cycle drain), `0x8046E55C` / `0x804716B8` pruned |
 | latent | **none known.** `fn_8046E890` and `net_listClearAll` are repaired and gated (AP-DX). `0x807251DC` is emitted in the body but deliberately **not a row** — the gate never dispatches it (0 call(s) / 2 100 frames) |
-| unproven (113) | still commented `UNPROVEN (AP-DO)`; a run that reaches their content is **now the largest measured gap** |
+| unproven (113) | still commented `UNPROVEN (AP-DO)`; a run that reaches their content is **now the largest measured gap**. **AP-DY measured that run length is NOT the lever**: a 6 000-frame run dispatches **0 of 113** with counters identical to the 1 719-row run to the digit, and a post-3500 button poke dispatches none either (census moves 11 calls, so the pad IS read). They need **targeted input or a save-state**, not a wider window |
 | indirect (measured) | 4 201 355 indirect calls over 707 sites; 582 sites (82 %) took exactly ONE target |
 
 ## Do first — one control run, and believe it before anything else
@@ -60,13 +62,22 @@ loaded host fakes EVERYTHING**: the AP-DR experiment gate needed attempt 2 becau
 
 ## Next work, in order
 
-1. **The 113 `UNPROVEN (AP-DO)` rows need content.** Two routes, both one session: (a) lengthen the run — a
-   6 000-frame gate is one attempt and has never been tried; (b) script the input to reach the save menu,
-   the boss phase, an item slot or the network SDK. **This is also the run that will first step on the loops
-   AP-DX repaired** (the fix is latent in the 3 520-frame window), so it doubles as the proof of that repair.
-   Price it first: `python tools/port_survey_queue.py` and the `UNPROVEN (AP-DO)` marker in the manifest.
+1. **The 113 `UNPROVEN (AP-DO)` rows need *targeted* content — AP-DY proved run length is not the
+   lever.** Read AP-DY first: 6 000 frames dispatches **0 of 113** (counters identical to the 1 719-row
+   run **to the digit**), and poking `START/DOWN/A/B/2` after frame 3 500 dispatches **0** while moving
+   the native census by **11 calls** — so the pad is read and the screens these pieces belong to are
+   simply never opened. The rows are **alternate UI draw paths**: `fn_800B47AC` alone holds **33** of
+   them (`game_sprite`, a GQX6/GX sprite emitter with an `r7` mode argument), then `fn_800AF544` 16,
+   `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6. **The work is to find the state,
+   not to run longer**: read the callers/`r7` modes of `fn_800B47AC` in `src/game_sprite.c`, and/or
+   drive the title screen (which re-records the references deliberately) into the save menu.
+   `build/toggle_unproven_rows.py on|off` installs/holds all 113 at once, `build/unproven_report.py
+   <log>` is the census. If a subset dispatches: a **6 000-frame gate is already priced** (add `-Frames`
+   to `tools/invariant.ps1` — it hardcodes `--frames 3520` at line 425 today — and keep the new input
+   **after frame 3 500**, which leaves the 2 800/3 500 references, the handover 1 680 and the save sizes
+   1 348 992 / 29 344 all untouched; measured after 6 000 frames).
 2. **The 582 one-target indirect sites** (AP-DB §6); then **Phase 1's link target**
-   (`port_build.py --endian-scan`: 288 of 990 units).
+   (`port_build.py --endian-scan`: 288 of 990 units). These are the largest **unblocked** items.
 3. **Aurora**: the outgoing brief listed `AGENTS.md` §1's three exit criteria as open work, but the handover's
    own later sections record **P1 and P3 met** and **aurora as the gate's renderer** (AP-BQ's publish path,
    AP-BR's P4, AP-BX's present split). **Re-read those before spending a session on it** — that briefing item
