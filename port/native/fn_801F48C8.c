@@ -127,11 +127,19 @@ u32 tls_native_fn_801F4960(CPUState* cpu) {
 
 u32 tls_native_fn_801F4974(CPUState* cpu) {
     const u32 frame = cpu->gpr[1];
-    cpu->lr = mem_read32(cpu, frame + 52u);             /* lwz r0,52(r1) */
+    cpu->gpr[0] = mem_read32(cpu, frame + 52u);         /* lwz r0,52(r1) */
+    /* 5c.46 AP-DV: THE `psq_l` IS PART OF THIS PIECE AND IT WRITES ps1[31]. The body used to skip
+     * straight to the `lfd`, which is why the register comparison reported this row as
+     * first=ps1_31: `psq_l f31,40(r1),0,0` leaves its loaded single (and ps0's companion) in the
+     * paired-single half, the `lfd f31,32(r1)` that follows overwrites only fpr[31], and the body
+     * performed neither - so ps1[31] kept whatever the previous f31 writer left. It is the
+     * AP-DS section 8 defect in a HAND-WRITTEN body, and the emitter's own form is the fix. */
+    ppc_psq_load_inline(cpu, 31u, frame + 40u, false, 0u, false, 0x801F4978u); /* psq_l f31,40(r1),0,0 */
     cpu->fpr[31] = tls_f64_of(mem_read64(cpu, frame + 32u));   /* lfd f31,32(r1) */
     cpu->gpr[31] = mem_read32(cpu, frame + 28u);        /* lwz r31,28(r1) */
     cpu->gpr[30] = mem_read32(cpu, frame + 24u);        /* lwz r30,24(r1) */
     cpu->gpr[29] = mem_read32(cpu, frame + 20u);        /* lwz r29,20(r1) */
+    cpu->lr = cpu->gpr[0];                              /* mtlr r0 */
     cpu->gpr[1] = frame + 48u;                          /* addi r1,r1,48 */
     return cpu->lr;                                     /* blr */
 }

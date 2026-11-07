@@ -328,6 +328,10 @@ typedef struct {
     u32 stop_lr;                     /* ctx->lr when the run stopped - the lr its successor returns
                                       * through (5c.46 AP-DH: the multi-exit row's continuation) */
     u32 entry_lr;                    /* ctx->lr when the dispatch landed (for the `pc` rows) */
+    u32 oracle_start_xer;            /* 5c.46 AP-DV: s.xer right after the oracle's scratch copy */
+    u32 entry_xer;                   /* 5c.46 AP-DV: ctx->xer at entry - an `addze` consumes CA and
+                                      * writes it back unchanged, so a CA defect is invisible in the
+                                      * boundary comparison (TLS_NATIVE_REGDIF's dump only) */
     u32 stop_pc;                     /* the boundary the oracle was told to stop at (0 = none) */
     int at_yield;                    /* the run stopped at a LOOP HEAD (5c.46 AP-DI) */
     int self_dc;                     /* the BODY pays the chunk's own decrementer costs (AP-DI) */
@@ -565,11 +569,13 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_probe.g5 = ctx->gpr[5];
     s_probe.g6 = ctx->gpr[6];
     s_probe.entry_lr = ctx->lr;
+    s_probe.entry_xer = (u32)ctx->xer;
     s_probe.stop_pc = (nstops > 0) ? stops[0] : 0u;
     s_probe.at_yield = 0;
     s_probe.self_dc = self_dc;
 
     CPUState s = *ctx;
+    s_probe.oracle_start_xer = (u32)s.xer;   /* 5c.46 AP-DV: proves the oracle's CA input */
     u32 guard = 0;
     /* 5c.46 AP-CL: run the original in the REAL cycle regime, and stop at its `blr` with a SENTINEL
      * return address instead of clamping the decrementer.
@@ -659,6 +665,12 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
      * exact. Whole-function rows do not need it (their prologue saved our SENTINEL, so their
      * epilogue restores the sentinel, not entry_lr), which is why it is only armed for `pc` rows. */
     const u32 entry_lr = ctx->lr;
+    /* 5c.46 AP-DV: THE ENTRY XER, because a row can disagree about XER[CA] while agreeing about
+     * XER at its own boundary (an `addze` consumes CA and then writes it back to the same value), so
+     * the boundary comparison cannot tell "CA was wrong" from "CA was right". Recorded for the
+     * TLS_NATIVE_REGDIF dump only. */
+    const u32 entry_xer = (u32)ctx->xer;
+    (void)entry_xer;
     const u32 entry_chunk = tls_chunk_base(pc);
     /* 5c.46 AP-DL: A YIELDING REGION IS EXACTLY ONE DISPATCH, so it needs no re-dispatch at all.
      *
@@ -1247,6 +1259,60 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                             printf("[NativeCheck] %08X   r%d native=%08X oracle=%08X\n",
                                    pc, reg_bad, (u32)ctx->gpr[reg_bad], s_probe.oracle_gpr[reg_bad]);
                     }
+                    /* 5c.46 AP-DV: THE REPORTS ABOVE NAME ONLY THE *FIRST* DISAGREEING REGISTER,
+                     * and AP-DU section 2 showed what that costs: 0x800763FC reported `cr` and hid a
+                     * folded `add r3,r3,r0` behind it, so the row had to be fixed twice. This lists
+                     * EVERY differing register (gpr, fpr/ps1, cr/xer/ctr/fpscr) for the traced row,
+                     * which is what makes a single run decisive for a row that hides a second defect.
+                     * Off unless TLS_NATIVE_REGDIF is set, so no gate and no existing instrument
+                     * changes behaviour. */
+                    if (getenv("TLS_NATIVE_REGDIF")) {
+                        u32 shown = 0;
+                        /* r0 is EXCLUDED from the comparison (it is the guest's lr scratch), so a
+                         * defect parked in r0 is invisible to every report above - and an `addze`
+                         * consumes r0. Print it anyway when this instrument is on. */
+                        printf("[NativeCheck] %08X   DIFF r0 native=%08X oracle=%08X (excluded from "
+                               "the comparison)  entry_xer=%08X r31 native=%08X oracle=%08X "
+                               "r30 native=%08X oracle=%08X guard=%u dc=%lld\n", pc, (u32)ctx->gpr[0],
+                               s_probe.oracle_gpr[0], s_probe.oracle_start_xer, (u32)ctx->gpr[31],
+                               s_probe.oracle_gpr[31], (u32)ctx->gpr[30], s_probe.oracle_gpr[30],
+                               (unsigned)s_probe.blocks, (long long)s_probe.dcyc);
+                        for (u32 i = 1; i < 32u && shown < 8u; i++)
+                            if ((u32)ctx->gpr[i] != s_probe.oracle_gpr[i]) {
+                                printf("[NativeCheck] %08X   DIFF r%u native=%08X oracle=%08X\n",
+                                       pc, i, (u32)ctx->gpr[i], s_probe.oracle_gpr[i]);
+                                shown++;
+                            }
+                        for (u32 i = 1; i < 32u && shown < 16u; i++) {
+                            u64 mine;
+                            memcpy(&mine, &ctx->fpr[i], sizeof(mine));
+                            if (mine != s_probe.oracle_fpr[i]) {
+                                printf("[NativeCheck] %08X   DIFF fpr%u native=%016llX oracle=%016llX\n",
+                                       pc, i, (unsigned long long)mine,
+                                       (unsigned long long)s_probe.oracle_fpr[i]);
+                                shown++;
+                            }
+                            memcpy(&mine, &ctx->ps1[i], sizeof(mine));
+                            if (mine != s_probe.oracle_ps1[i]) {
+                                printf("[NativeCheck] %08X   DIFF ps1%u native=%016llX oracle=%016llX\n",
+                                       pc, i, (unsigned long long)mine,
+                                       (unsigned long long)s_probe.oracle_ps1[i]);
+                                shown++;
+                            }
+                        }
+                        if ((u32)ctx->cr != s_probe.oracle_cr)
+                            printf("[NativeCheck] %08X   DIFF cr native=%08X oracle=%08X\n",
+                                   pc, (u32)ctx->cr, s_probe.oracle_cr);
+                        if ((u32)ctx->xer != s_probe.oracle_xer)
+                            printf("[NativeCheck] %08X   DIFF xer native=%08X oracle=%08X\n",
+                                   pc, (u32)ctx->xer, s_probe.oracle_xer);
+                        if ((u32)ctx->ctr != s_probe.oracle_ctr)
+                            printf("[NativeCheck] %08X   DIFF ctr native=%08X oracle=%08X\n",
+                                   pc, (u32)ctx->ctr, s_probe.oracle_ctr);
+                        if ((u32)ctx->fpscr != s_probe.oracle_fpscr)
+                            printf("[NativeCheck] %08X   DIFF fpscr native=%08X oracle=%08X\n",
+                                   pc, (u32)ctx->fpscr, s_probe.oracle_fpscr);
+                    }
                     fflush(stdout);
                 }
             }
@@ -1373,6 +1439,15 @@ void tls_native_piece_summary(void) {
            "%u wrong lr, %u wrong decrementer drain, %u wrong register file\n",
            s_native_pc_checked, s_native_pc_bad, s_native_lr_bad, s_native_dc_bad,
            s_native_reg_bad);
+    /* 5c.46 AP-DV: AN ARMED-AND-CLEAN RUN MUST SAY IT WAS ARMED. Until the register file read 0 it
+     * could not be a criterion, and while it read 0 nothing in the log distinguished "the comparison
+     * ran and found nothing" from "the comparison never ran" - the exact shape of AP-DS section 2's
+     * trap (TLS_NATIVE_REGS alone prints no [NativePiece] line at all). This line is the positive
+     * evidence: it appears only when the comparison is on, whatever it found. */
+    printf("[NativePiece] register file compared on every call: %s\n",
+           s_native_regs_on ? "YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an "
+                              "unarmed run" : "NO (TLS_NATIVE_REGS is not set - this column is a "
+                              "placeholder, not a measurement)");
     for (u32 i = 0; i < s_piece_pc_n; i++) {
         if (!s_piece_pc[i].regbad) {
             printf("[NativePiece]   0x%08X  %u call(s)\n", s_piece_pc[i].pc, s_piece_pc[i].n);

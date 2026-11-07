@@ -19,6 +19,16 @@
 #include "cpu/cpu.h"
 #include "tls_native_decls.h"    /* tls_native_guest_call */
 
+/* `cmpwi`/`cmpw`'s CR0, exactly as emitter.c inlines it (signed LT/GT/EQ plus SO from XER bit 0). */
+static void tls_cr0_cmpi(CPUState* cpu, s32 a, s32 b) {
+    u32 bits = 0;
+    if (a < b) bits |= 0x8u;
+    if (a > b) bits |= 0x4u;
+    if (a == b) bits |= 0x2u;
+    bits |= (cpu->xer >> 31) & 1u;
+    cpu->cr = (cpu->cr & ~(0xFu << 28)) | (bits << 28);
+}
+
 u32 tls_native_fn_8071CBC0(CPUState* cpu, u32 self, u32 arg4) {
     const u32 entry_sp = cpu->gpr[1];
     const u32 frame = entry_sp - 32u;
@@ -35,24 +45,34 @@ u32 tls_native_fn_8071CBC0(CPUState* cpu, u32 self, u32 arg4) {
     return 0x8070A5E0u;                                 /* bl 0x8070A5E0 */
 }
 
+/* 5c.46 AP-DV: THE LOOP'S ARCHITECTED STATE NOW REACHES THE GUEST. `r31` was a C local and `r30` a
+ * C loop counter, and the two `lwz` results plus every compare's CR0 lived in locals - the register
+ * comparison reported first=gpr3 (the `addi r3,r29,272` / `lwz r3,3644(r31)` pair) on every call.
+ * The exit CR0 is the LAST compare on the path taken, which here is the loop's own `cmpwi r30,8`
+ * (equal at the exit), NOT the `cmpw r3,r0` that decides the increment - AP-DU section 3's rule.
+ * The loop, its in-block call and the epilogue are unchanged. */
 u32 tls_native_fn_8071CBE0(CPUState* cpu) {
     const u32 frame = cpu->gpr[1];                      /* the frame piece 0 built */
-    const u32 self = cpu->gpr[29];                      /* r29, set by piece 0 */
-    u32 r31 = self;                                     /* or r31,r29,r29 */
-
-    for (s32 r30 = 0; r30 < 8; r30++) {                 /* cmpwi r30,8; bc 12,0 */
-        cpu->gpr[4] = (u32)r30;                         /* or r4,r30,r30 */
-        cpu->gpr[3] = self + 272u;                      /* addi r3,r29,272 */
+    cpu->gpr[31] = cpu->gpr[29];                        /* or r31,r29,r29 */
+    cpu->gpr[30] = 0u;                                  /* li r30,0 */
+    for (;;) {
+        cpu->gpr[4] = cpu->gpr[30];                     /* or r4,r30,r30 */
+        cpu->gpr[3] = cpu->gpr[29] + 272u;              /* addi r3,r29,272 */
         tls_native_guest_call(cpu, 0x8071C4B0u);        /* bl 0x8071C4B0 - IN THIS BLOCK */
-        if (cpu->gpr[3] == 0u) {                        /* cmpwi r3,0; beq skip */
-            r31 += 16u;
-            continue;
+        tls_cr0_cmpi(cpu, (s32)cpu->gpr[3], 0);         /* cmpwi r3,0 */
+        if ((s32)cpu->gpr[3] != 0) {                    /* bc 12,2 (beq) -> skip */
+            cpu->gpr[3] = mem_read32(cpu, cpu->gpr[31] + 3644u); /* lwz r3,3644(r31) */
+            cpu->gpr[0] = mem_read32(cpu, cpu->gpr[31] + 3640u); /* lwz r0,3640(r31) */
+            tls_cr0_cmpi(cpu, (s32)cpu->gpr[3], (s32)cpu->gpr[0]);   /* cmpw r3,r0 */
+            if ((s32)cpu->gpr[3] < (s32)cpu->gpr[0]) {  /* bc 4,0 (bge) -> skip */
+                cpu->gpr[0] = cpu->gpr[3] + 1u;         /* addi r0,r3,1 */
+                mem_write32(cpu, cpu->gpr[31] + 3644u, cpu->gpr[0]); /* stw r0,3644(r31) */
+            }
         }
-        const s32 a = (s32)mem_read32(cpu, r31 + 3644u); /* lwz r3,3644(r31) */
-        const s32 b = (s32)mem_read32(cpu, r31 + 3640u); /* lwz r0,3640(r31) */
-        if (a < b)                                       /* cmpw r3,r0; bc 4,0 (bge) -> skip */
-            mem_write32(cpu, r31 + 3644u, (u32)(a + 1)); /* addi r0,r3,1; stw r0,3644(r31) */
-        r31 += 16u;                                      /* addi r31,r31,16 */
+        cpu->gpr[30] += 1u;                             /* addi r30,r30,1 */
+        cpu->gpr[31] += 16u;                            /* addi r31,r31,16 */
+        tls_cr0_cmpi(cpu, (s32)cpu->gpr[30], 8);        /* cmpwi r30,8 */
+        if ((s32)cpu->gpr[30] >= 8) break;              /* blt loop */
     }
 
     /* Epilogue: r31, r30, r29, lr from the frame, then drop it. */

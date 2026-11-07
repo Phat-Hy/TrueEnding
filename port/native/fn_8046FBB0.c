@@ -231,7 +231,10 @@ label_8046FC94:;
 label_8046FC98:;
     cpu->gpr[0] = cpu->gpr[0] + cpu->gpr[6];   /* add r0, r0, r6 */
 label_8046FC9C:;
-    cpu->gpr[8] = (u32)((s32)cpu->gpr[0] >> 1u);   /* srawi r8, r0, 1 */
+    { u32 value = cpu->gpr[0];
+      cpu->gpr[8] = (u32)((s32)value >> 1u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 1)) != 0)) ? 0x20000000u : 0u); }   /* srawi r8, r0, 1 */
 label_8046FCA0:;
     cpu->downcount -= 5u;   /* the chunk pays this on entry */
     cpu->gpr[8] = cpu->gpr[8] + cpu->gpr[7];   /* add r8, r8, r7 */

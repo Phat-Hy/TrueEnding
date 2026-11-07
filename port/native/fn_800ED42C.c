@@ -59,7 +59,15 @@ label_800ED448:;
 label_800ED44C:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_800ED4BC;   /* 12, 2, 0x800ED4BC */
 label_800ED450:;
-    cpu->gpr[0] = cpu->gpr[3] + 48u;   /* addic. r0, r3, 48 */
+    /* 5c.46 AP-DV: `addic` SETS XER[CA] AND THIS BODY WAS EMITTED BEFORE AP-DM TAUGHT THE PIECE
+     * EMITTER THAT (tools/port_emit_pieces.py's addic branch carries the note). The old rendering was
+     * a bare `cpu->gpr[0] = cpu->gpr[3] + 48u;`, so the guest kept whatever CA the last adde/subfe
+     * left - 0x20000000 against the chunk's 0 - on 320 183 calls (the register check's xer row).
+     * A FIXED EMITTER DOES NOT REWRITE A BODY ALREADY ON DISK; these three lines are the stale copy.
+     * The chunk's own shape: a 64-bit sum with CA taken from bit 32. */
+    { u64 tls_res = (u64)cpu->gpr[3] + (u64)(u32)(s32)48u;
+      cpu->gpr[0] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r0, r3, 48 */
     { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
       if (cr_value < 0)  cr_bits |= 0x8u;
       if (cr_value > 0)  cr_bits |= 0x4u;
@@ -95,7 +103,9 @@ label_800ED46C:;
 label_800ED470:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_800ED4AC;   /* 12, 2, 0x800ED4AC */
 label_800ED474:;
-    cpu->gpr[0] = cpu->gpr[30] + 12u;   /* addic. r0, r30, 12 */
+    { u64 tls_res = (u64)cpu->gpr[30] + (u64)(u32)(s32)12u;   /* addic. r0, r30, 12 - AP-DV: sets CA */
+      cpu->gpr[0] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }
     { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
       if (cr_value < 0)  cr_bits |= 0x8u;
       if (cr_value > 0)  cr_bits |= 0x4u;
@@ -188,7 +198,9 @@ label_800ED46C:;
 label_800ED470:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_800ED4AC;   /* 12, 2, 0x800ED4AC */
 label_800ED474:;
-    cpu->gpr[0] = cpu->gpr[30] + 12u;   /* addic. r0, r30, 12 */
+    { u64 tls_res = (u64)cpu->gpr[30] + (u64)(u32)(s32)12u;   /* addic. r0, r30, 12 - AP-DV: sets CA */
+      cpu->gpr[0] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }
     { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
       if (cr_value < 0)  cr_bits |= 0x8u;
       if (cr_value > 0)  cr_bits |= 0x4u;

@@ -47,7 +47,10 @@ label_8009F6A8:;
 label_8009F6AC:;
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[5] + (u32)(s32)540);   /* lwz r0,540(r5) */
 label_8009F6B0:;
-    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] >> 24u);   /* srawi r0, r0, 24 */
+    { u32 value = cpu->gpr[0];
+      cpu->gpr[0] = (u32)((s32)value >> 24u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 24)) != 0)) ? 0x20000000u : 0u); }   /* srawi r0, r0, 24 */
 label_8009F6B4:;
     { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(8u); u32 cr_bits = 0;
       if (val_a < val_b)  cr_bits |= 0x8u;

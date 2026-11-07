@@ -43,7 +43,10 @@ u32 tls_native_fn_80234624(CPUState* cpu) {
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-21644);   /* lfs f1,-21644(r2) */
     cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
     ppc_fsubs(cpu, 0u, 30u, 29u);   /* fsubs f0, f30, f29 */
-    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] >> 8u);   /* srawi r0, r0, 8 */
+    { u32 value = cpu->gpr[0];
+      cpu->gpr[0] = (u32)((s32)value >> 8u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 8)) != 0)) ? 0x20000000u : 0u); }   /* srawi r0, r0, 8 */
     cpu->gpr[4] = tls_rotl32(cpu->gpr[0], 1) & 0x00000001u;   /* rlwinm r4, r0, 1, 31, 31 */
     cpu->gpr[0] = cpu->gpr[0] + cpu->gpr[4];   /* add r0, r0, r4 */
     cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 1001);   /* mulli r0, r0, 1001 */

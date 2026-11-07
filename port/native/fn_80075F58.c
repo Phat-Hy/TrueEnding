@@ -66,97 +66,132 @@ u32 tls_native_fn_80075F58(CPUState* cpu) {
     return 0x80695EACu;                                 /* bl _savegpr_27 */
 }
 
+/* 5c.46 AP-DV: TRANSLATED INSTRUCTION FOR INSTRUCTION, NOT FOLDED - the same repair as the twin
+ * function's pieces (fn_80075DEC.c; read the note there). This body folded `xoris r9,r5` /
+ * `xoris r8,r6` (gpr 9 and 8), `lfs f7,88(r3)` / `lfs f4,92(r3)` (fpr AND ps1 7,4), the four
+ * fadds results (ps1 1..4) and FPSCR into C locals and one expression per value. The register
+ * comparison named gpr8 first; the rest of the fold was behind it, which is AP-DU section 2's rule
+ * (only the FIRST differing register is reported) and AP-DS section 8's list.
+ *
+ * THE STAGING WORDS GO TO GUEST MEMORY, even though only this body reads them, because a
+ * CONTINUATION piece's frame is NOT dead memory: the dispatch sp of piece 1 is already the frame
+ * (piece 0 did the `stwu`), so [frame, frame+48) lies ABOVE sp_entry and the store comparison
+ * checks every byte of it. Measured: skipping these stores cost 938 379 differing bytes and
+ * eight MISMATCH-MEM lines (the print cap) on this body's piece 1 in the first gate run of that
+ * batch. The intermediate values are overwritten, exactly as in the reference. */
 u32 tls_native_fn_80075F6C(CPUState* cpu, u32 self, u32 a4, u32 a5, u32 a6, u32 a7) {
     const u32 frame = cpu->gpr[1];
-    /* THE STAGING WORDS GO TO GUEST MEMORY, even though only this body reads them, because a
-     * CONTINUATION piece's frame is NOT dead memory: the dispatch sp of piece 1 is already the frame
-     * (piece 0 did the `stwu`), so [frame, frame+48) lies ABOVE sp_entry and the store comparison
-     * checks every byte of it. Measured: skipping these stores cost 938 379 differing bytes and
-     * eight MISMATCH-MEM lines (the print cap) on the twin function's piece 1 in the first gate run
-     * of this batch. The intermediate values are overwritten, exactly as in the reference. */
-    mem_write32(cpu, frame + 12u, a4 ^ 0x80000000u);    /* stw r0,12(r1)  (staged r4) */
-    mem_write32(cpu, frame + 8u, 0x43300000u);          /* stw r10,8(r1) */
-    mem_write32(cpu, frame + 16u, 0x43300000u);         /* stw r10,16(r1) */
-    mem_write32(cpu, frame + 20u, a5 ^ 0x80000000u);    /* stw r9,20(r1)  (staged r5) */
-    mem_write32(cpu, frame + 12u, a6 ^ 0x80000000u);    /* stw r8,12(r1)  (staged r6) */
-    mem_write32(cpu, frame + 20u, a7 ^ 0x80000000u);    /* stw r0,20(r1)  (staged r7) */
-    cpu->gpr[28] = 0x80730000u;                         /* lis r28,-32653 */
-    const f64 k = tls_ldf64(cpu, cpu->gpr[28] + 5832u); /* lfd f6,5832(r28) */
-    const f32 f7 = tls_ldf32(cpu, self + 88u);          /* lfs f7,88(r3) */
-    const f32 f4 = tls_ldf32(cpu, self + 92u);          /* lfs f4,92(r3) */
-
-    const f32 f1 = f7 + tls_stage_s32(a4, k);           /* fadds f1,f7,f1 */
-    const f32 f2 = f4 + tls_stage_s32(a5, k);           /* fadds f2,f4,f2 */
-    const f32 f3 = f7 + tls_stage_s32(a6, k);           /* fadds f3,f3,f7 */
-    const f32 f4r = f4 + tls_stage_s32(a7, k);          /* fadds f4,f0,f4 */
-
-    cpu->gpr[27] = self;                                /* or r27,r3,r3 */
-    cpu->gpr[10] = 0x43300000u;                         /* lis r10,17200 */
-    mem_write32(cpu, self + 96u, a4);                   /* stw r4,96(r3) */
-    mem_write32(cpu, self + 100u, a5);                  /* stw r5,100(r3) */
-    mem_write32(cpu, self + 104u, a6);                  /* stw r6,104(r3) */
-    mem_write32(cpu, self + 108u, a7);                  /* stw r7,108(r3) */
-
-    cpu->fpr[1] = (f64)f1;                              /* the four viewport values */
-    cpu->fpr[2] = (f64)f2;
-    cpu->fpr[3] = (f64)f3;
-    cpu->fpr[4] = (f64)f4r;
-    cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31536u);   /* lfs f5,-31536(r2) */
-    cpu->ps1[5] = cpu->fpr[5];   /* lfs writes the paired-single half too */
-    cpu->fpr[6] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31532u);   /* lfs f6,-31532(r2) */
-    cpu->ps1[6] = cpu->fpr[6];   /* lfs writes the paired-single half too */
-
+    cpu->gpr[10] = 0x43300000u;                             /* lis r10,17200 */
+    cpu->gpr[0] = a4 ^ 0x80000000u;                         /* xoris r0,r4,0x8000 */
+    mem_write32(cpu, frame + 12u, cpu->gpr[0]);             /* stw r0,12(r1)   (staged r4) */
+    cpu->gpr[28] = 0x80730000u;                             /* lis r28,-32653 */
+    cpu->gpr[9] = a5 ^ 0x80000000u;                         /* xoris r9,r5,0x8000 */
+    cpu->fpr[6] = tls_ldf64(cpu, cpu->gpr[28] + 5832u);     /* lfd f6,5832(r28) */
+    mem_write32(cpu, frame + 8u, cpu->gpr[10]);             /* stw r10,8(r1) */
+    cpu->gpr[8] = a6 ^ 0x80000000u;                         /* xoris r8,r6,0x8000 */
+    cpu->gpr[0] = a7 ^ 0x80000000u;                         /* xoris r0,r7,0x8000 */
+    cpu->fpr[7] = (f64)tls_ldf32(cpu, self + 88u);          /* lfs f7,88(r3) */
+    cpu->ps1[7] = cpu->fpr[7];
+    cpu->fpr[0] = tls_ldf64(cpu, frame + 8u);               /* lfd f0,8(r1) */
+    cpu->gpr[27] = self;                                    /* or r27,r3,r3 */
+    mem_write32(cpu, frame + 16u, cpu->gpr[10]);            /* stw r10,16(r1) */
+    ppc_fsubs(cpu, 1u, 0u, 6u);                             /* fsubs f1,f0,f6 */
+    cpu->fpr[4] = (f64)tls_ldf32(cpu, self + 92u);          /* lfs f4,92(r3) */
+    cpu->ps1[4] = cpu->fpr[4];
+    mem_write32(cpu, frame + 20u, cpu->gpr[9]);             /* stw r9,20(r1)   (staged r5) */
+    cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31536u);/* lfs f5,-31536(r2) */
+    cpu->ps1[5] = cpu->fpr[5];
+    cpu->fpr[0] = tls_ldf64(cpu, frame + 16u);              /* lfd f0,16(r1) */
+    ppc_fadds(cpu, 1u, 7u, 1u);                             /* fadds f1,f7,f1 */
+    mem_write32(cpu, frame + 12u, cpu->gpr[8]);             /* stw r8,12(r1)   (staged r6) */
+    ppc_fsubs(cpu, 2u, 0u, 6u);                             /* fsubs f2,f0,f6 */
+    mem_write32(cpu, frame + 20u, cpu->gpr[0]);             /* stw r0,20(r1)   (staged r7) */
+    cpu->fpr[3] = tls_ldf64(cpu, frame + 8u);               /* lfd f3,8(r1) */
+    cpu->fpr[0] = tls_ldf64(cpu, frame + 16u);              /* lfd f0,16(r1) */
+    ppc_fadds(cpu, 2u, 4u, 2u);                             /* fadds f2,f4,f2 */
+    ppc_fsubs(cpu, 3u, 3u, 6u);                             /* fsubs f3,f3,f6 */
+    mem_write32(cpu, self + 96u, a4);                       /* stw r4,96(r3) */
+    ppc_fsubs(cpu, 0u, 0u, 6u);                             /* fsubs f0,f0,f6 */
+    cpu->fpr[6] = (f64)tls_ldf32(cpu, cpu->gpr[2] - 31532u);/* lfs f6,-31532(r2) */
+    cpu->ps1[6] = cpu->fpr[6];
+    mem_write32(cpu, self + 100u, a5);                      /* stw r5,100(r3) */
+    ppc_fadds(cpu, 3u, 3u, 7u);                             /* fadds f3,f3,f7 */
+    ppc_fadds(cpu, 4u, 0u, 4u);                             /* fadds f4,f0,f4 */
+    mem_write32(cpu, self + 104u, a6);                      /* stw r6,104(r3) */
+    mem_write32(cpu, self + 108u, a7);                      /* stw r7,108(r3) */
     cpu->lr = 0x80075FF8u;
     return 0x80618570u;                                 /* bl GXSetViewport */
 }
 
+/* 0x80075FF8..0x80076018: lwz r0,108(r27) ; lfd f2,5832(r28) ; xoris ; stw r0,12(r1) ;
+ * lfs f0,92(r27) ; lfd f1,8(r1) ; fsubs f1,f1,f2 ; fadds f1,f1,f0 ; bl */
 u32 tls_native_fn_80075FF8(CPUState* cpu) {
     const u32 self = cpu->gpr[27];
     const u32 frame = cpu->gpr[1];
-    const f64 k = tls_ldf64(cpu, cpu->gpr[28] + 5832u); /* lfd f2,5832(r28) */
-    const f32 v = tls_ldf32(cpu, self + 92u);           /* lfs f0,92(r27) */
-    const u32 raw = mem_read32(cpu, self + 108u);       /* lwz r0,108(r27) */
-    mem_write32(cpu, frame + 12u, raw ^ 0x80000000u);   /* stw r0,12(r1): the frame IS compared */
-    cpu->fpr[1] = (f64)(f32)(tls_stage_s32(raw, k) + v);
+    cpu->gpr[0] = mem_read32(cpu, self + 108u);             /* lwz r0,108(r27) */
+    cpu->fpr[2] = tls_ldf64(cpu, cpu->gpr[28] + 5832u);     /* lfd f2,5832(r28) */
+    cpu->gpr[0] ^= 0x80000000u;                             /* xoris r0,r0,0x8000 */
+    mem_write32(cpu, frame + 12u, cpu->gpr[0]);             /* stw r0,12(r1): the frame IS compared */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, self + 92u);          /* lfs f0,92(r27) */
+    cpu->ps1[0] = cpu->fpr[0];
+    cpu->fpr[1] = tls_ldf64(cpu, frame + 8u);               /* lfd f1,8(r1) */
+    ppc_fsubs(cpu, 1u, 1u, 2u);                             /* fsubs f1,f1,f2 */
+    ppc_fadds(cpu, 1u, 1u, 0u);                             /* fadds f1,f1,f0 */
     cpu->lr = 0x8007601Cu;
     return 0x80695D84u;                                 /* bl runtime_clampDouble */
 }
 
+/* 0x8007601C..0x8007603C: same shape, staged word at 20(r1), lfs 88(r27), lfd f1,16(r1). */
 u32 tls_native_fn_8007601C(CPUState* cpu) {
     const u32 self = cpu->gpr[27];
     const u32 frame = cpu->gpr[1];
-    cpu->gpr[29] = cpu->gpr[3];                         /* or r29,r3,r3 */
-    const f64 k = tls_ldf64(cpu, cpu->gpr[28] + 5832u); /* lfd f2,5832(r28) */
-    const f32 v = tls_ldf32(cpu, self + 88u);           /* lfs f0,88(r27) */
-    const u32 raw = mem_read32(cpu, self + 104u);       /* lwz r0,104(r27) */
-    mem_write32(cpu, frame + 20u, raw ^ 0x80000000u);   /* stw r0,20(r1) */
-    cpu->fpr[1] = (f64)(f32)(tls_stage_s32(raw, k) + v);
+    cpu->gpr[0] = mem_read32(cpu, self + 104u);             /* lwz r0,104(r27) */
+    cpu->gpr[29] = cpu->gpr[3];                             /* or r29,r3,r3 */
+    cpu->fpr[2] = tls_ldf64(cpu, cpu->gpr[28] + 5832u);     /* lfd f2,5832(r28) */
+    cpu->gpr[0] ^= 0x80000000u;                             /* xoris r0,r0,0x8000 */
+    mem_write32(cpu, frame + 20u, cpu->gpr[0]);             /* stw r0,20(r1) */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, self + 88u);          /* lfs f0,88(r27) */
+    cpu->ps1[0] = cpu->fpr[0];
+    cpu->fpr[1] = tls_ldf64(cpu, frame + 16u);              /* lfd f1,16(r1) */
+    ppc_fsubs(cpu, 1u, 1u, 2u);                             /* fsubs f1,f1,f2 */
+    ppc_fadds(cpu, 1u, 1u, 0u);                             /* fadds f1,f1,f0 */
     cpu->lr = 0x80076044u;
     return 0x80695D84u;
 }
 
+/* 0x80076044..0x80076064: lfd f1 is the constant and lfs f2 the coordinate, so the fold hid fpr2
+ * as well (the register comparison's first casualty on this row). */
 u32 tls_native_fn_80076044(CPUState* cpu) {
     const u32 self = cpu->gpr[27];
     const u32 frame = cpu->gpr[1];
-    cpu->gpr[30] = cpu->gpr[3];                         /* or r30,r3,r3 */
-    const f64 k = tls_ldf64(cpu, cpu->gpr[28] + 5832u); /* lfd f1,5832(r28) */
-    const f32 v = tls_ldf32(cpu, self + 92u);           /* lfs f2,92(r27) */
-    const u32 raw = mem_read32(cpu, self + 100u);       /* lwz r0,100(r27) */
-    mem_write32(cpu, frame + 12u, raw ^ 0x80000000u);   /* stw r0,12(r1) */
-    cpu->fpr[1] = (f64)(f32)(tls_stage_s32(raw, k) + v);
+    cpu->gpr[0] = mem_read32(cpu, self + 100u);             /* lwz r0,100(r27) */
+    cpu->gpr[30] = cpu->gpr[3];                             /* or r30,r3,r3 */
+    cpu->fpr[1] = tls_ldf64(cpu, cpu->gpr[28] + 5832u);     /* lfd f1,5832(r28) */
+    cpu->gpr[0] ^= 0x80000000u;                             /* xoris r0,r0,0x8000 */
+    mem_write32(cpu, frame + 12u, cpu->gpr[0]);             /* stw r0,12(r1) */
+    cpu->fpr[2] = (f64)tls_ldf32(cpu, self + 92u);          /* lfs f2,92(r27) */
+    cpu->ps1[2] = cpu->fpr[2];
+    cpu->fpr[0] = tls_ldf64(cpu, frame + 8u);               /* lfd f0,8(r1) */
+    ppc_fsubs(cpu, 0u, 0u, 1u);                             /* fsubs f0,f0,f1 */
+    ppc_fadds(cpu, 1u, 2u, 0u);                             /* fadds f1,f2,f0 */
     cpu->lr = 0x8007606Cu;
     return 0x80695D84u;
 }
 
+/* 0x8007606C..0x8007608C: the twin of the piece above with 20(r1) and lfs 88(r27). */
 u32 tls_native_fn_8007606C(CPUState* cpu) {
     const u32 self = cpu->gpr[27];
     const u32 frame = cpu->gpr[1];
-    cpu->gpr[31] = cpu->gpr[3];                         /* or r31,r3,r3 */
-    const f64 k = tls_ldf64(cpu, cpu->gpr[28] + 5832u); /* lfd f1,5832(r28) */
-    const f32 v = tls_ldf32(cpu, self + 88u);           /* lfs f2,88(r27) */
-    const u32 raw = mem_read32(cpu, self + 96u);        /* lwz r0,96(r27) */
-    mem_write32(cpu, frame + 20u, raw ^ 0x80000000u);   /* stw r0,20(r1) */
-    cpu->fpr[1] = (f64)(f32)(tls_stage_s32(raw, k) + v);
+    cpu->gpr[0] = mem_read32(cpu, self + 96u);              /* lwz r0,96(r27) */
+    cpu->gpr[31] = cpu->gpr[3];                             /* or r31,r3,r3 */
+    cpu->fpr[1] = tls_ldf64(cpu, cpu->gpr[28] + 5832u);     /* lfd f1,5832(r28) */
+    cpu->gpr[0] ^= 0x80000000u;                             /* xoris r0,r0,0x8000 */
+    mem_write32(cpu, frame + 20u, cpu->gpr[0]);             /* stw r0,20(r1) */
+    cpu->fpr[2] = (f64)tls_ldf32(cpu, self + 88u);          /* lfs f2,88(r27) */
+    cpu->ps1[2] = cpu->fpr[2];
+    cpu->fpr[0] = tls_ldf64(cpu, frame + 16u);              /* lfd f0,16(r1) */
+    ppc_fsubs(cpu, 0u, 0u, 1u);                             /* fsubs f0,f0,f1 */
+    ppc_fadds(cpu, 1u, 2u, 0u);                             /* fadds f1,f2,f0 */
     cpu->lr = 0x80076094u;
     return 0x80695D84u;
 }

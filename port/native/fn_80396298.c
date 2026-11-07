@@ -226,7 +226,10 @@ label_80396378:;
 label_8039637C:;
     cpu->gpr[3] = (u32)(((s64)(s32)cpu->gpr[3] * (s64)(s32)cpu->gpr[4]) >> 32);   /* mulhw r3, r3, r4 */
 label_80396380:;
-    cpu->gpr[3] = (u32)((s32)cpu->gpr[3] >> 12u);   /* srawi r3, r3, 12 */
+    { u32 value = cpu->gpr[3];
+      cpu->gpr[3] = (u32)((s32)value >> 12u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_80396384:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396388:;
@@ -659,7 +662,10 @@ label_80396570:;
 label_80396574:;
     cpu->gpr[3] = (u32)(((s64)(s32)cpu->gpr[3] * (s64)(s32)cpu->gpr[4]) >> 32);   /* mulhw r3, r3, r4 */
 label_80396578:;
-    cpu->gpr[3] = (u32)((s32)cpu->gpr[3] >> 12u);   /* srawi r3, r3, 12 */
+    { u32 value = cpu->gpr[3];
+      cpu->gpr[3] = (u32)((s32)value >> 12u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_8039657C:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396580:;
@@ -852,7 +858,10 @@ label_80396378:;
 label_8039637C:;
     cpu->gpr[3] = (u32)(((s64)(s32)cpu->gpr[3] * (s64)(s32)cpu->gpr[4]) >> 32);   /* mulhw r3, r3, r4 */
 label_80396380:;
-    cpu->gpr[3] = (u32)((s32)cpu->gpr[3] >> 12u);   /* srawi r3, r3, 12 */
+    { u32 value = cpu->gpr[3];
+      cpu->gpr[3] = (u32)((s32)value >> 12u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_80396384:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396388:;
@@ -1285,7 +1294,10 @@ label_80396570:;
 label_80396574:;
     cpu->gpr[3] = (u32)(((s64)(s32)cpu->gpr[3] * (s64)(s32)cpu->gpr[4]) >> 32);   /* mulhw r3, r3, r4 */
 label_80396578:;
-    cpu->gpr[3] = (u32)((s32)cpu->gpr[3] >> 12u);   /* srawi r3, r3, 12 */
+    { u32 value = cpu->gpr[3];
+      cpu->gpr[3] = (u32)((s32)value >> 12u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_8039657C:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396580:;

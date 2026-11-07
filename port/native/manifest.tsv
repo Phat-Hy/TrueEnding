@@ -403,15 +403,15 @@
 # `--check-rows`. One of them is the planner's MERGE hazard (fn_80490E38's `beq` lands exactly on the
 # call's continuation, so piece 0 runs the epilogue inline - see port/native/fn_80490E38.c).
 0x800763FC	tls_native_fn_800763FC	pc	u32,u32,u32	0x806165B0	# seq_bindSlotResource: slot setter, tail call on one path   # FIXED (AP-DU): the CR0 of `cmplw r0,r4` and `cmpwi r4,0` (the last one before each exit) AND `add r3,r3,r0`'s r3 = ea - the fold had hidden both, and the r3 only showed after the CR0 was right (48 587 cr calls, then 5 633 gpr3).
-0x801FECE0	tls_native_fn_801FECE0	pc	u32,u32	0x801F04FC	# thread_findAndNotify: list search, tail call on a match
-0x801FED70	tls_native_fn_801FED70	pc	u32,u32,u32	0x801F04FC	# fn_801FED70: same search, index*8 stride
-0x801FEDBC	tls_native_fn_801FEDBC	pc	u32,u32,u32	0x801F04FC	# thread_findTaskById: same search, other offsets
+0x801FECE0	tls_native_fn_801FECE0	pc	u32,u32	0x801F04FC	# thread_findAndNotify: list search, tail call on a match   # FIXED (AP-DV): r6 (the induction pointer), r3 (`end` / `q+4`), r5 (the element then 1), r4 (0 on the tail path) and the exit CR0 (29 472 calls, first=gpr6).
+0x801FED70	tls_native_fn_801FED70	pc	u32,u32,u32	0x801F04FC	# fn_801FED70: same search, index*8 stride   # FIXED (AP-DV): r7 (the induction pointer), r6, r3, r4, r5 and the exit CR0 (19 726 calls, first=gpr6).
+0x801FEDBC	tls_native_fn_801FEDBC	pc	u32,u32,u32	0x801F04FC	# thread_findTaskById: same search, other offsets   # FIXED (AP-DV): the same six as 0x801FED70 with this function's offsets (10 360 calls, first=gpr6).
 0x80490E38	tls_native_fn_80490E38	pc	u32	0x8009EB20	0x80490E78	# fn_80490E38 piece 0: counter bump + conditional call; MERGE - the epilogue is inlined   # FIXED (AP-DT): r4 (= b on the CALL path, = nw on the MERGE path) and the `add.` record form's CR0 were folded away; 277 113 disagreeing calls cleared.
 0x80490E78	tls_native_fn_80490E78	pc	none	# fn_80490E38 piece 1: bump the 15-bit counter, restore r31/lr, return the old counter   # FIXED (AP-DT): r4 = the word `rlwimi r4,r0,16,1,15` leaves behind; 34 641 disagreeing calls cleared.
 0x8071CBC0	tls_native_fn_8071CBC0	pc	u32,u32	0x8070A5E0	0x8071CBE0	# fn_8071CBC0 piece 0: frame + r29, then a cross-chunk call
-0x8071CBE0	tls_native_fn_8071CBE0	pc	none	# piece 1: 8 slots, fn_8071C4B0 IN-BLOCK, saturating counter at +3644
-0x80051A88	tls_native_fn_80051A88	pc	u32,u32	0x805F9920	0x80051ADC	# fn_80051A88 piece 0: builds the difference vector on the frame, then calls
-0x80051ADC	tls_native_fn_80051ADC	pc	none	# piece 1: (a.z+b.z)^2 vs the callee's f1, returns 0/1
+0x8071CBE0	tls_native_fn_8071CBE0	pc	none	# piece 1: 8 slots, fn_8071C4B0 IN-BLOCK, saturating counter at +3644   # FIXED (AP-DV): r31/r30 (the loop's record pointer and its index), the two `lwz` results and the exit CR0 (`cmpwi r30,8`, not the `cmpw` that decides the increment) (3 081 calls, first=gpr3).
+0x80051A88	tls_native_fn_80051A88	pc	u32,u32	0x805F9920	0x80051ADC	# fn_80051A88 piece 0: builds the difference vector on the frame, then calls   # FIXED (AP-DV): the three `lfs` + `fsubs` results (fpr 1..4, their ps1 halves and FPSCR); the body had kept every load in a C local, so no fpr was written at all (27 164 calls, first=fpr1).
+0x80051ADC	tls_native_fn_80051ADC	pc	none	# piece 1: (a.z+b.z)^2 vs the callee's f1, returns 0/1   # FIXED (AP-DV): `fcmpo`'s CR0 AND the FPCC field of FPSCR (ppc_fcmp), plus fpr2/ps1[2] and the two float results (27 144 calls, first=fpscr - the LAST register in the comparison, so every register below it already agreed).
 0x800D6898	tls_native_fn_800D6898	pc	u32,u32,u32	0x80616400	0x800D68BC	# fn_800D6898 piece 0: frame + stmw r27..r31, then the first of three calls
 0x800D68BC	tls_native_fn_800D68BC	pc	none	0x80616430	0x800D68C8	# piece 1: keep the first result in r30, second call
 0x800D68C8	tls_native_fn_800D68C8	pc	none	0x806163B0	0x800D68D4	# piece 2: keep its low byte in r29, third call
@@ -425,7 +425,7 @@
 # held body; 0x8071C420 allocates a 32-byte frame and remembers r31/r30, 0x8071C448 walks up to
 # *(self+2060) slots of 56 bytes storing f31 as a SINGLE (stfs, not stfd) under the bit mask.
 0x8071C420	tls_native_fn_8071C420	pc	u32,u32,f32	0x805F1E80	0x8071C448	# piece 0: frame, save lr/f31/r31/r30, first call
-0x8071C448	tls_native_fn_8071C448	pc	none	0x805F1EC0	0x8071C488	# piece 1: the mask walk, second call
+0x8071C448	tls_native_fn_8071C448	pc	none	0x805F1EC0	0x8071C488	# piece 1: the mask walk, second call   # FIXED (AP-DV): r4 (the slot pointer), r5 (the slot index), r31 (the shifting mask) and every compare's CR0 including the record form `rlwinm. r0,r31,0,31,31` (24 664 calls, first=gpr4).
 0x8071C488	tls_native_fn_8071C488	pc	none	ret:36	# piece 2: RETURNING - restores f31/r31/r30, lr from r1+36, blr
 # BATCH AP-CT (2026-11-04) - the second batch: many-piece functions, where a few instructions of
 # code produce several rows because every call was its own dispatch in the original too.
@@ -436,29 +436,29 @@
 0x800B33FC	tls_native_fn_800B33FC	pc	none	0x80076760	0x800B340C	# piece 4 (id 9, mode 2)
 0x800B340C	tls_native_fn_800B340C	pc	none	0x80076760	0x800B341C	# piece 5 (id 10, mode 1)
 0x800B341C	tls_native_fn_800B341C	pc	none	0x800761A8	0x800B3424	# piece 6: gx_applyRenderState
-0x800B3424	tls_native_fn_800B3424	pc	none	# piece 7: flags&1 into the table, zero self+24, epilogue
+0x800B3424	tls_native_fn_800B3424	pc	none	# piece 7: flags&1 into the table, zero self+24, epilogue   # FIXED (AP-DV): r3 (`lwz r3,-26380(r13)`) and r4 (`rlwinm r4,r4,0,31,31`), both folded into locals (6 870 calls, first=gpr3).
 0x801F6C80	tls_native_fn_801F6C80	pc	u32,u32	0x800DC6B4	0x801F6CB0	# save_computeCrc32 piece 0: stages two bytes + f31 on the frame, then calls
-0x801F6CB0	tls_native_fn_801F6CB0	pc	none	# piece 1: 12-byte entry search (s8 compares) or append, then the epilogue
+0x801F6CB0	tls_native_fn_801F6CB0	pc	none	# piece 1: 12-byte entry search (s8 compares) or append, then the epilogue   # FIXED (AP-DV): r3 (the slot count on the append path), r4/r5 (the `extsb` bytes), r6 (the index), r7 (the advancing entry pointer), r8 (the count), CTR (`mtctr r8` minus the `bdnz` passes) and four CR0 writes (19 719 calls, first=gpr3).
 0x800C0A50	tls_native_fn_800C0A50	pc	u32	0x800B5994	0x800C0A6C	# fn_800C0A50 piece 0: MERGE - the r3==0 path runs `r3=1` + the epilogue inline   # FIXED (AP-DU): the CR0 of `cmpwi r3,0` (257 413 calls, first=cr).
 0x800C0A6C	tls_native_fn_800C0A6C	pc	none	# piece 1: cntlzw(r3)>>5, then the epilogue
 0x8007A41C	tls_native_fn_8007A41C	pc	none	0x80695EAC	0x8007A430	# fn_8007A41C (the twin of fn_8007A36C) piece 0: frame + bl _savegpr_27
 0x8007A430	tls_native_fn_8007A430	pc	u32,u32	0x80695EF8	0x8007A4BC	# piece 1: object fill + 68-byte record walk with fn_80079EFC IN-BLOCK   # FIXED (AP-DU): the same registers as the sibling 0x8007A380 (120 685 calls, first=gpr27).
 0x8007A4BC	tls_native_fn_8007A4BC	pc	none	# piece 2: restore lr from the frame, drop it, return
 0x80075F58	tls_native_fn_80075F58	pc	none	0x80695EAC	0x80075F6C	# fn_80075F58 piece 0: frame 48 + bl _savegpr_27
-0x80075F6C	tls_native_fn_80075F6C	pc	u32,u32,u32,u32,u32	0x80618570	0x80075FF8	# piece 1: four staged s32->f32 + 96..108, then GXSetViewport (f1..f6)
-0x80075FF8	tls_native_fn_80075FF8	pc	none	0x80695D84	0x8007601C	# piece 2: f1 = (f32)(s32)*(r27+108) + lfs 92; runtime_clampDouble
-0x8007601C	tls_native_fn_8007601C	pc	none	0x80695D84	0x80076044	# piece 3: r29 = r3; *(r27+104) + lfs 88; runtime_clampDouble
-0x80076044	tls_native_fn_80076044	pc	none	0x80695D84	0x8007606C	# piece 4: r30 = r3; *(r27+100) + lfs 92; runtime_clampDouble
-0x8007606C	tls_native_fn_8007606C	pc	none	0x80695D84	0x80076094	# piece 5: r31 = r3; *(r27+96) + lfs 88; runtime_clampDouble
+0x80075F6C	tls_native_fn_80075F6C	pc	u32,u32,u32,u32,u32	0x80618570	0x80075FF8	# piece 1: four staged s32->f32 + 96..108, then GXSetViewport (f1..f6)   # FIXED (AP-DV): r8/r9 (`xoris`), fpr+ps1 1..4 and 7, FPSCR (23 676 calls, first=gpr8).
+0x80075FF8	tls_native_fn_80075FF8	pc	none	0x80695D84	0x8007601C	# piece 2: f1 = (f32)(s32)*(r27+108) + lfs 92; runtime_clampDouble   # FIXED (AP-DV): fpr2 (the `lfd` constant) and ps1[1] + FPSCR (23 676 calls, first=ps1_1).
+0x8007601C	tls_native_fn_8007601C	pc	none	0x80695D84	0x80076044	# piece 3: r29 = r3; *(r27+104) + lfs 88; runtime_clampDouble   # FIXED (AP-DV): fpr2 and ps1[1] + FPSCR (23 676 calls, first=ps1_1).
+0x80076044	tls_native_fn_80076044	pc	none	0x80695D84	0x8007606C	# piece 4: r30 = r3; *(r27+100) + lfs 92; runtime_clampDouble   # FIXED (AP-DV): fpr1 (the `lfd` constant), fpr2/ps1[2] (the `lfs` coordinate), ps1[1], FPSCR (23 676 calls, first=fpr2).
+0x8007606C	tls_native_fn_8007606C	pc	none	0x80695D84	0x80076094	# piece 5: r31 = r3; *(r27+96) + lfs 88; runtime_clampDouble   # FIXED (AP-DV): the twin of 0x80076044 (23 676 calls, first=fpr2).
 0x80076094	tls_native_fn_80076094	pc	none	0x806185C0	0x800760A4	# piece 6: r4/r5/r6 = r31/r30/r29; GXSetScissor
 0x800760A4	tls_native_fn_800760A4	pc	none	0x80695EF8	0x800760AC	# piece 7: r11 = r1+48; bl _restgpr_27
 0x800760AC	tls_native_fn_800760AC	pc	none	# piece 8: restore lr, drop the frame, return
 0x80075DEC	tls_native_fn_80075DEC	pc	none	0x80695EAC	0x80075E00	# seq_stepPlaybackTimer piece 0: frame 48 + bl _savegpr_27
-0x80075E00	tls_native_fn_80075E00	pc	u32	0x80618570	0x80075E94	# piece 1: staged s32->f32 on self+60/+64 and two zeros, then GXSetViewport
-0x80075E94	tls_native_fn_80075E94	pc	none	0x80695D84	0x80075EB8	# piece 2: (f32)(s32)*(r31+108) + lfs 92; runtime_clampDouble
-0x80075EB8	tls_native_fn_80075EB8	pc	none	0x80695D84	0x80075EE0	# piece 3: r28 = r3; *(r31+104) + lfs 88; runtime_clampDouble
-0x80075EE0	tls_native_fn_80075EE0	pc	none	0x80695D84	0x80075F08	# piece 4: r29 = r3; *(r31+100) + lfs 92; runtime_clampDouble
-0x80075F08	tls_native_fn_80075F08	pc	none	0x80695D84	0x80075F30	# piece 5: r30 = r3; *(r31+96) + lfs 88; runtime_clampDouble
+0x80075E00	tls_native_fn_80075E00	pc	u32	0x80618570	0x80075E94	# piece 1: staged s32->f32 on self+60/+64 and two zeros, then GXSetViewport   # FIXED (AP-DV): r4/r5/r8/r9 (`xoris`/`lwz`), fpr+ps1 1..4 and 7, and FPSCR - a folded staged-int expression wrote only fpr[1..4] (12 736 calls, first=gpr4).
+0x80075E94	tls_native_fn_80075E94	pc	none	0x80695D84	0x80075EB8	# piece 2: (f32)(s32)*(r31+108) + lfs 92; runtime_clampDouble   # FIXED (AP-DV): fpr2 (the `lfd` at r27+5832) and ps1[1] + FPSCR (12 736 calls, first=ps1_1).
+0x80075EB8	tls_native_fn_80075EB8	pc	none	0x80695D84	0x80075EE0	# piece 3: r28 = r3; *(r31+104) + lfs 88; runtime_clampDouble   # FIXED (AP-DV): fpr2 (the `lfd` constant) and ps1[1] + FPSCR (12 736 calls, first=ps1_1).
+0x80075EE0	tls_native_fn_80075EE0	pc	none	0x80695D84	0x80075F08	# piece 4: r29 = r3; *(r31+100) + lfs 92; runtime_clampDouble   # FIXED (AP-DV): fpr1 (the `lfd` constant) and fpr2/ps1[2] (the `lfs` coordinate) + ps1[1] + FPSCR (12 736 calls, first=fpr2).
+0x80075F08	tls_native_fn_80075F08	pc	none	0x80695D84	0x80075F30	# piece 5: r30 = r3; *(r31+96) + lfs 88; runtime_clampDouble   # FIXED (AP-DV): the twin of 0x80075EE0: fpr1, fpr2/ps1[2], ps1[1], FPSCR (12 736 calls, first=fpr2).
 0x80075F30	tls_native_fn_80075F30	pc	none	0x806185C0	0x80075F40	# piece 6: r4/r5/r6 = r30/r29/r28; GXSetScissor
 0x80075F40	tls_native_fn_80075F40	pc	none	0x80695EF8	0x80075F48	# piece 7: r11 = r1+48; bl _restgpr_27
 0x80075F48	tls_native_fn_80075F48	pc	none	# piece 8: restore lr, drop the frame, return
@@ -470,7 +470,7 @@
 0x801F4940	tls_native_fn_801F4940	pc	none	0x801FED70	0x801F4954	# piece 5: r4 = r3, r3 = r29+88, r5 = 2; bl fn_801FED70
 0x801F4954	tls_native_fn_801F4954	pc	none	0x800DC6B4	0x801F4960	# piece 6: f31 = lfs 12(r31), r3 = r30; bl str_findChar
 0x801F4960	tls_native_fn_801F4960	pc	none	0x801FED70	0x801F4974	# piece 7: r4 = r3, r3 = r29+88, r5 = 3; bl fn_801FED70
-0x801F4974	tls_native_fn_801F4974	pc	none	# piece 8: restore f31/r29..r31/lr, drop the frame, return
+0x801F4974	tls_native_fn_801F4974	pc	none	# piece 8: restore f31/r29..r31/lr, drop the frame, return   # FIXED (AP-DV): ps1[31]: the `psq_l f31,40(r1),0,0` at the top of the piece was skipped entirely, so only the `lfd` after it ran (5 904 calls, first=ps1_31).
 0x80069288	tls_native_fn_80069288	pc	u32,u32	# cmpr_encodeTexture: 15x4-byte min/max, RGB565, then BOTH encoders IN-BLOCK (0x80069060 / 0x80068DB0)
 0x800CE6E0	tls_native_fn_800CE6E0	pc	none	0x80695EA4	0x800CE6F4	# fn_800CE6E0 piece 0: frame 48 + bl _savegpr_25
 0x800CE6F4	tls_native_fn_800CE6F4	pc	none	0x800499F4	0x800CE704	# piece 1: r29 = self; r3 = *(r13-26672); r4 = *(u32*)(self+10768)
@@ -1134,7 +1134,7 @@
 0x80497A90	tls_native_fn_80497A90	pc	none	0x805F89F0	0x80497AD0	# piece 8
 0x80497AD0	tls_native_fn_80497AD0	pc	none	0x8069533C	0x80497B1C	# piece 9
 0x80497B90	tls_native_fn_80497B90	pc	none	0x80680CF8	0x80497BA4	# piece 11
-0x80497BA4	tls_native_fn_80497BA4	pc	none	0x8023A680	0x80497C24	# piece 12
+0x80497BA4	tls_native_fn_80497BA4	pc	none	0x8023A680	0x80497C24	# piece 12   # FIXED (AP-DV): XER[CA] via a plain `srawi` (10 calls, first=xer).
 0x8049819C	tls_native_fn_8049819C	pc	none	0x805F89F0	0x804981AC	# piece 34
 # ---- fn_800B8964 (0x800B8964, game_material.c): 16 of its pieces, EMITTED from the plan (2 refused), 16 new row(s).
 0x800B8964	tls_native_fn_800B8964	pc	none	0x800A96AC	0x800B89E8	# piece 0
@@ -1843,7 +1843,7 @@
 # ---- fn_80396298 (0x80396298, game_system_net_login.c): 1 of its pieces, EMITTED from the plan (2 refused), 1 new row(s).
 # ---- fn_8049AAFC (0x8049AAFC, game_net_lobby_room.c): 1 of its pieces, EMITTED from the plan (4 refused), 1 new row(s).
 # ---- fn_8009F694 (0x8009F694, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
-0x8009F694	tls_native_fn_8009F694	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x8009F694	tls_native_fn_8009F694	pc	none	# piece 0 (returns cpu->lr - 4 columns)   # FIXED (AP-DV): XER[CA], which `srawi` writes and the piece table only wrote for the record form (21 601 calls, first=xer).
 0x8009F6E4	tls_native_fn_8009F6E4	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20)
 # ---- script_executeCommand (0x8006F420, game_script.c): 3 of its pieces, EMITTED from the plan (1 refused), 3 new row(s).
 0x8006F420	tls_native_fn_8006F420	pc	none	# piece 0 (returns cpu->lr - 4 columns)
@@ -1865,7 +1865,7 @@
 0x80013E84	tls_native_fn_80013E84	pc	none	# region 3 (call exits only - 4 columns)
 0x80013F18	tls_native_fn_80013F18	pc	none	ret:52	# piece 9 (returns the caller's lr from r1+52)
 # ---- cam_setLookAtTarget (0x800ED42C, game_cam_controller.c): 5 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
-0x800ED42C	tls_native_fn_800ED42C	pc	none	# piece 0 (returns cpu->lr - 4 columns)
+0x800ED42C	tls_native_fn_800ED42C	pc	none	# piece 0 (returns cpu->lr - 4 columns)   # FIXED (AP-DV): XER[CA], which `addic`/`addic.` writes: three lines of this body were emitted BEFORE AP-DM taught the piece table that (320 183 calls of the function, 34 532 disagreeing here, first=xer at 0x20000000 against 0).
 # ---- fn_800C82FC (0x800C82FC, game_ik.c): 5 of its pieces, EMITTED from the plan (0 refused), 5 new row(s).
 0x800C82FC	tls_native_fn_800C82FC	pc	none	# piece 0 (returns cpu->lr - 4 columns)
 0x800C86D0	tls_native_fn_800C86D0	pc	none	ret:36	# piece 1 (returns the caller's lr from r1+36)
@@ -1892,7 +1892,7 @@
 0x800BEDE4	tls_native_fn_800BEDE4	pc	none	ret:1060,yield:0x800BEE04,yield:0x800BEED8,yield:0x800BEF08,yield:0x800BEFE8,yield:0x800BF09C	# piece 1 (returns the caller's lr from r1+1060 - 4 columns?)
 # ---- atn_Curve_evaluate (0x8047202C, game_boss_cocoon_rush.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 # ---- atn_Arc_findFile (0x8046FBB0, game_boss_cocoon_laser_aim.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
-0x8046FC88	tls_native_fn_8046FC88	pc	none	ret:276,yield:0x8046FCA0	# piece 1 (returns the caller's lr from r1+276 - 4 columns?)
+0x8046FC88	tls_native_fn_8046FC88	pc	none	ret:276,yield:0x8046FCA0	# piece 1 (returns the caller's lr from r1+276 - 4 columns?)   # FIXED (AP-DV): XER[CA] via a plain `srawi` (1 call, first=xer).
 # ---- fn_80396298 (0x80396298, game_system_net_login.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
 0x803962FC	tls_native_fn_803962FC	pc	none	ret:68,yield:0x8039631C,yield:0x80396330,yield:0x80396424,yield:0x80396440,yield:0x8039651C,yield:0x803965B0	# piece 1 (returns the caller's lr from r1+68 - 4 columns?)
 0x803964AC	tls_native_fn_803964AC	pc	none	ret:68,yield:0x8039631C,yield:0x80396330,yield:0x80396424,yield:0x80396440,yield:0x8039651C,yield:0x803965B0	# piece 2 (returns the caller's lr from r1+68 - 4 columns?)
@@ -1976,7 +1976,7 @@
 # ---- atn_Curve_evaluate (0x8047202C, game_boss_cocoon_rush.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
 # ---- fn_8006945C (0x8006945C, game_boss.c): 1 of its pieces, EMITTED from the plan (0 refused), 0 new row(s).
 # ---- fn_8046E890 (0x8046E890, game_boss_cocoon_weak.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
-0x8046E890	tls_native_fn_8046E890	pc	none	yield:0x8046E890,yield:0x8046E8B4,yield:0x8046E8E0,yield:0x8046E8F4,yield:0x8046E9F4,yield:0x8046EA08,yield:0x8046EA44,yield:0x8046EA48,yield:0x8046EA60,yield:0x8046EACC,yield:0x8046EB0C,yield:0x8046EB10,yield:0x8046EB28	# piece 0 (returns cpu->lr)
+0x8046E890	tls_native_fn_8046E890	pc	none	yield:0x8046E890,yield:0x8046E8B4,yield:0x8046E8E0,yield:0x8046E8F4,yield:0x8046E9F4,yield:0x8046EA08,yield:0x8046EA44,yield:0x8046EA48,yield:0x8046EA60,yield:0x8046EACC,yield:0x8046EB0C,yield:0x8046EB10,yield:0x8046EB28	# piece 0 (returns cpu->lr)   # FIXED (AP-DV): XER[CA] via a plain `srawi` (497 calls, first=xer).
 # ---- gx_beginQuadBatch (0x80074EC8, game_sequence.c): 23 of its pieces, EMITTED from the plan (3 refused), 23 new row(s).
 # ---- atn_Model_updateMatrices (0x80091684, game_compass.c): 22 of its pieces, EMITTED from the plan (1 refused), 22 new row(s).
 # ---- fn_800BF558 (0x800BF558, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
@@ -2102,7 +2102,7 @@
 #0x800919D8	tls_native_fn_800919D8	pc	none	ret:244,yield:0x800909B0,yield:0x80090C58,yield:0x800910D4,yield:0x800919AC	# piece 22 (returns the caller's lr from r1+244 - 4 columns?)   # UNPROVEN (AP-DO): never dispatched in gate_b29b.log.a1 - body emitted and compiled, nothing about it was checked; uncomment when a run reaches its content
 # ---- fn_800BF558 (0x800BF558, game_motion.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
 0x800BF558	tls_native_fn_800BF558	pc	none	0x80695EA8	0x800BF56C	# piece 0
-0x800BF56C	tls_native_fn_800BF56C	pc	none	yield:0x800BF558,yield:0x800BF580,yield:0x800BF5AC,yield:0x800BF5C0,yield:0x800BF6DC,yield:0x800BF714,yield:0x800BF774,yield:0x800BF778,yield:0x800BF7B0,yield:0x800BF860,yield:0x800BF8C4,yield:0x800BF8C8,yield:0x800BF900	# piece 1 (returns cpu->lr)
+0x800BF56C	tls_native_fn_800BF56C	pc	none	yield:0x800BF558,yield:0x800BF580,yield:0x800BF5AC,yield:0x800BF5C0,yield:0x800BF6DC,yield:0x800BF714,yield:0x800BF774,yield:0x800BF778,yield:0x800BF7B0,yield:0x800BF860,yield:0x800BF8C4,yield:0x800BF8C8,yield:0x800BF900	# piece 1 (returns cpu->lr)   # FIXED (AP-DV): XER[CA] via a plain `srawi`/`sraw` (3 468 calls, first=xer).
 0x800BF9B4	tls_native_fn_800BF9B4	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
 # ---- fn_800B64DC (0x800B64DC, game_texture.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
 0x800B64DC	tls_native_fn_800B64DC	pc	none	0x80695EA8	0x800B64F0	# piece 0
@@ -2365,7 +2365,7 @@
 0x8044057C	tls_native_fn_8044057C	pc	none	ret:68	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
 # ---- fn_800ABD94 (0x800ABD94, game_pane.c): 75 of its pieces, EMITTED from the plan (0 refused), 75 new row(s).
 0x800ABD94	tls_native_fn_800ABD94	pc	none	0x80695E90	0x800ABDA8	# piece 0
-0x800ABDA8	tls_native_fn_800ABDA8	pc	none	yield:0x800A96AC	# piece 1 (returns cpu->lr)
+0x800ABDA8	tls_native_fn_800ABDA8	pc	none	yield:0x800A96AC	# piece 1 (returns cpu->lr)   # FIXED (AP-DV): a CA DIVERGENCE INHERITED FROM AN EARLIER BLOCK: `addze r23,r0` after `srawi r0,r31,3` produced 0x51 against the chunk's 0x50 with r31 and the boundary XER both EQUAL, because the chunk's `srawi` had already cleared CA from the value's sign and the body's had not. Found with the new TLS_NATIVE_REGDIF dump, not with the comparison (1 308 calls, first=gpr4).
 0x800ABDCC	tls_native_fn_800ABDCC	pc	none	0x80695420	0x800ABDE4	# piece 2
 0x800ABDE4	tls_native_fn_800ABDE4	pc	none	yield:0x800A96AC	# piece 3 (returns cpu->lr)
 0x800ABE0C	tls_native_fn_800ABE0C	pc	none	yield:0x800A96AC	# piece 4 (returns cpu->lr)
@@ -2588,7 +2588,7 @@
 0x800AF544	tls_native_fn_800AF544	pc	none	0x80695E98	0x800AF558	# piece 0
 0x800AF558	tls_native_fn_800AF558	pc	none	0x80617E00	0x800AF578	# piece 1
 0x800AF578	tls_native_fn_800AF578	pc	none	# piece 2 (returns cpu->lr)
-0x800AF590	tls_native_fn_800AF590	pc	none	# piece 3 (returns cpu->lr)
+0x800AF590	tls_native_fn_800AF590	pc	none	# piece 3 (returns cpu->lr)   # FIXED (AP-DV): XER[CA] via a plain `srawi`/`sraw` (34 calls, first=xer).
 0x800AF5D8	tls_native_fn_800AF5D8	pc	none	0x80615FF0	0x800AF600	# piece 4
 0x800AF600	tls_native_fn_800AF600	pc	none	0x80616250	0x800AF628	# piece 5
 0x800AF628	tls_native_fn_800AF628	pc	none	0x800A96AC	0x800AF63C	# piece 6

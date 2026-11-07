@@ -40,7 +40,10 @@ label_80069460:;
 label_80069464:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)132, cpu->gpr[0]);   /* stw r0,132(r1) */
 label_80069468:;
-    cpu->gpr[0] = (u32)((s32)cpu->gpr[4] >> 2u);   /* srawi r0, r4, 2 */
+    { u32 value = cpu->gpr[4];
+      cpu->gpr[0] = (u32)((s32)value >> 2u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 2)) != 0)) ? 0x20000000u : 0u); }   /* srawi r0, r4, 2 */
 label_8006946C:;
     { u32 ea = cpu->gpr[1] + (u32)(s32)84; for (u32 k = 21u; k < 32u; k++) mem_write32(cpu, ea + 4u * (k - 21u), cpu->gpr[k]); }   /* stmw r21, 84(r1) */
 label_80069470:;
@@ -50,7 +53,10 @@ label_80069470:;
       cpu->gpr[25] = res;
       cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(wide >> 32) & 1u) << 29); }   /* addze r25, r0 */
 label_80069474:;
-    cpu->gpr[0] = (u32)((s32)cpu->gpr[5] >> 2u);   /* srawi r0, r5, 2 */
+    { u32 value = cpu->gpr[5];
+      cpu->gpr[0] = (u32)((s32)value >> 2u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 2)) != 0)) ? 0x20000000u : 0u); }   /* srawi r0, r5, 2 */
 label_80069478:;
     cpu->gpr[30] = cpu->gpr[3];   /* or r30, r3, r3 */
 label_8006947C:;

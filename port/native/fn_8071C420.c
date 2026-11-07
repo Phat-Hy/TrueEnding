@@ -37,6 +37,16 @@
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static u32 tls_f32_bits(f32 v) { u32 b; memcpy(&b, &v, sizeof(b)); return b; }
 
+/* `cmpw`/`cmpwi`'s CR0, exactly as emitter.c inlines it (signed LT/GT/EQ plus SO from XER bit 0). */
+static void tls_cr0_cmpi(CPUState* cpu, s32 a, s32 b) {
+    u32 bits = 0;
+    if (a < b) bits |= 0x8u;
+    if (a > b) bits |= 0x4u;
+    if (a == b) bits |= 0x2u;
+    bits |= (cpu->xer >> 31) & 1u;
+    cpu->cr = (cpu->cr & ~(0xFu << 28)) | (bits << 28);
+}
+
 u32 tls_native_fn_8071C420(CPUState* cpu, u32 a, u32 b, f32 f1) {
     const u32 entry_sp = cpu->gpr[1];
     const u32 frame = entry_sp - 32u;
@@ -53,23 +63,31 @@ u32 tls_native_fn_8071C420(CPUState* cpu, u32 a, u32 b, f32 f1) {
     return 0x805F1E80u;                                 /* bl 0x805F1E80 */
 }
 
+/* 5c.46 AP-DV: THE WALK RUNS IN THE GUEST'S OWN REGISTERS. `mask` was a C copy of r31 and `base`/`i`
+ * were locals, so r4 (the slot pointer), r5 (the slot index) and r31 (the shifting mask) never
+ * reached the guest - the register comparison reported first=gpr4 with native=1,2,4,8,... (the
+ * caller's mask, i.e. the value r4 held on entry, never overwritten) against the original's
+ * base pointer. Every compare's CR0 is written too, including the RECORD FORM `rlwinm. r0,r31,0,31,31`
+ * at 0x8071C458 and the two exit tests, so the exit CR0 is the last compare on the path taken
+ * (AP-DU section 3). The loop, the re-read count and the `stfs` narrowing are unchanged. */
 u32 tls_native_fn_8071C448(CPUState* cpu) {
-    const u32 self = cpu->gpr[30];                      /* or r4,r30,r30 */
-    u32 mask = cpu->gpr[31];                            /* r31 */
     const u32 stored = tls_f32_bits((f32)cpu->fpr[31]); /* stfs f31 narrows to a single */
-    u32 base = self;                                    /* r4 */
-    u32 i = 0u;                                         /* li r5,0 */
 
+    cpu->gpr[4] = cpu->gpr[30];                         /* or r4,r30,r30 */
+    cpu->gpr[5] = 0u;                                   /* li r5,0 */
     for (;;) {
-        if ((s32)i >= (s32)mem_read32(cpu, self + 2060u))   /* lwz r0,2060(r30); cmpw r5,r0 */
-            break;
-        if (mask == 0u)                                     /* cmpwi r31,0; bc 4,2 */
-            break;
-        if ((mask & 1u) != 0u)                              /* rlwinm. r0,r31,0,31,31 */
-            mem_write32(cpu, base + 2952u, stored);         /* stfs f31,2952(r4) */
-        mask >>= 1;                                         /* rlwinm r31,r31,31,1,31 */
-        base += 56u;                                        /* addi r4,r4,56 */
-        i++;                                                /* addi r5,r5,1 */
+        cpu->gpr[0] = mem_read32(cpu, cpu->gpr[30] + 2060u);   /* lwz r0,2060(r30) */
+        tls_cr0_cmpi(cpu, (s32)cpu->gpr[5], (s32)cpu->gpr[0]); /* cmpw r5,r0 */
+        if ((s32)cpu->gpr[5] >= (s32)cpu->gpr[0]) break;       /* bc 4,0 -> 0x8071C484 */
+        tls_cr0_cmpi(cpu, (s32)cpu->gpr[31], 0);               /* cmpwi r31,0 */
+        if ((s32)cpu->gpr[31] == 0) break;                     /* bc 4,2 -> 0x8071C484 */
+        cpu->gpr[0] = cpu->gpr[31] & 1u;                       /* rlwinm. r0,r31,0,31,31 */
+        tls_cr0_cmpi(cpu, (s32)cpu->gpr[0], 0);                /* its record form's CR0 */
+        if ((cpu->gpr[31] & 1u) != 0u)                         /* bc 12,2 -> skip the store */
+            mem_write32(cpu, cpu->gpr[4] + 2952u, stored);     /* stfs f31,2952(r4) */
+        cpu->gpr[31] = (cpu->gpr[31] >> 1) & 0x7FFFFFFFu;      /* rlwinm r31,r31,31,1,31 */
+        cpu->gpr[4] += 56u;                                    /* addi r4,r4,56 */
+        cpu->gpr[5] += 1u;                                     /* addi r5,r5,1 */
     }
 
     cpu->lr = 0x8071C488u;

@@ -88,14 +88,20 @@ u32 tls_native_fn_800B341C(CPUState* cpu) {
     return 0x800761A8u;
 }
 
+/* 5c.46 AP-DV: THE THREE REGISTERS THE FOLD DROPPED. `lwz r3,-26380(r13)` and
+ * `rlwinm r4,r4,0,31,31` were C locals (`table`, `flags`), so r3 and r4 never reached the guest -
+ * the register comparison reported first=gpr3 (r3 = the table pointer) with gpr4 behind it. The
+ * rlwinm has no record bit, so CR0 is not written here. */
 u32 tls_native_fn_800B3424(CPUState* cpu) {
     const u32 frame = cpu->gpr[1];
     const u32 self = cpu->gpr[30];                      /* r30, set by piece 0 */
-    const u32 table = mem_read32(cpu, cpu->gpr[13] - 26380u);   /* lwz r3,-26380(r13) */
 
-    const u32 flags = mem_read32(cpu, self + 20u) & 1u;  /* lwz r4,20(r30); rlwinm r4,r4,0,31,31 */
-    mem_write32(cpu, table + 2388u, flags);              /* stw r4,2388(r3) */
-    mem_write32(cpu, self + 24u, 0u);                    /* stw r0,24(r30) */
+    cpu->gpr[4] = mem_read32(cpu, self + 20u);           /* lwz r4,20(r30) */
+    cpu->gpr[0] = 0u;                                    /* li r0,0 */
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] - 26380u);/* lwz r3,-26380(r13) */
+    cpu->gpr[4] &= 1u;                                   /* rlwinm r4,r4,0,31,31 */
+    mem_write32(cpu, cpu->gpr[3] + 2388u, cpu->gpr[4]);  /* stw r4,2388(r3) */
+    mem_write32(cpu, self + 24u, cpu->gpr[0]);           /* stw r0,24(r30) */
 
     cpu->gpr[31] = mem_read32(cpu, frame + 12u);         /* lwz r31,12(r1) */
     cpu->gpr[30] = mem_read32(cpu, frame + 8u);          /* lwz r30,8(r1) */

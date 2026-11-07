@@ -57,23 +57,38 @@ label_800B64EC:;
     return 0x80695EA8u;
 label_800B64F0:;
     cpu->downcount -= 18u;   /* the chunk pays this on entry */
-    { u32 sh = cpu->gpr[8] & 63u; cpu->gpr[12] = (sh > 31u) ? ((u32)((s32)cpu->gpr[4] >> 31)) : (u32)((s32)cpu->gpr[4] >> sh); }   /* sraw r12, r4, r8 */
+    { u32 sh = cpu->gpr[8] & 63u; u32 value = cpu->gpr[4]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[12] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[12] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r12, r4, r8 */
 label_800B64F4:;
     cpu->gpr[10] = tls_rotl32(cpu->gpr[8], 2) & 0xFFFFFFFCu;   /* rlwinm r10, r8, 2, 0, 29 */
 label_800B64F8:;
-    { u32 sh = cpu->gpr[8] & 63u; cpu->gpr[31] = (sh > 31u) ? ((u32)((s32)cpu->gpr[6] >> 31)) : (u32)((s32)cpu->gpr[6] >> sh); }   /* sraw r31, r6, r8 */
+    { u32 sh = cpu->gpr[8] & 63u; u32 value = cpu->gpr[6]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[31] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[31] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r31, r6, r8 */
 label_800B64FC:;
     cpu->gpr[9] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26392);   /* lwz r9,-26392(r13) */
 label_800B6500:;
-    { u32 sh = cpu->gpr[8] & 63u; cpu->gpr[30] = (sh > 31u) ? ((u32)((s32)cpu->gpr[7] >> 31)) : (u32)((s32)cpu->gpr[7] >> sh); }   /* sraw r30, r7, r8 */
+    { u32 sh = cpu->gpr[8] & 63u; u32 value = cpu->gpr[7]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[30] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[30] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r30, r7, r8 */
 label_800B6504:;
     cpu->gpr[0] = 32u;   /* li r0,32 */
 label_800B6508:;
-    { u32 sh = cpu->gpr[8] & 63u; cpu->gpr[28] = (sh > 31u) ? ((u32)((s32)cpu->gpr[0] >> 31)) : (u32)((s32)cpu->gpr[0] >> sh); }   /* sraw r28, r0, r8 */
+    { u32 sh = cpu->gpr[8] & 63u; u32 value = cpu->gpr[0]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[28] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[28] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r28, r0, r8 */
 label_800B650C:;
     cpu->gpr[10] = cpu->gpr[3] + cpu->gpr[10];   /* add r10, r3, r10 */
 label_800B6510:;
-    { u32 sh = cpu->gpr[8] & 63u; cpu->gpr[27] = (sh > 31u) ? ((u32)((s32)cpu->gpr[5] >> 31)) : (u32)((s32)cpu->gpr[5] >> sh); }   /* sraw r27, r5, r8 */
+    { u32 sh = cpu->gpr[8] & 63u; u32 value = cpu->gpr[5]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[27] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[27] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r27, r5, r8 */
 label_800B6514:;
     cpu->gpr[29] = mem_read32(cpu, cpu->gpr[10] + (u32)(s32)20);   /* lwz r29,20(r10) */
 label_800B6518:;

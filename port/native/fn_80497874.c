@@ -160,7 +160,10 @@ u32 tls_native_fn_80497BA4(CPUState* cpu) {
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->gpr[20]);   /* stw r20,8(r1) */
     cpu->gpr[0] = 4294967295u;   /* li r0,-1 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r1) */
-    cpu->gpr[5] = (u32)((s32)cpu->gpr[5] >> 8u);   /* srawi r5, r5, 8 */
+    { u32 value = cpu->gpr[5];
+      cpu->gpr[5] = (u32)((s32)value >> 8u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 8)) != 0)) ? 0x20000000u : 0u); }   /* srawi r5, r5, 8 */
     cpu->gpr[10] = cpu->gpr[29] + 120u;   /* addi r10,r29,120 */
     cpu->gpr[0] = tls_rotl32(cpu->gpr[5], 1) & 0x00000001u;   /* rlwinm r0, r5, 1, 31, 31 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)16, cpu->gpr[22]);   /* stw r22,16(r1) */
@@ -298,7 +301,10 @@ u32 tls_native_fn_80497FD8(CPUState* cpu) {
     cpu->gpr[0] = 0u;   /* li r0,0 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r1) */
     cpu->gpr[0] = 4294967295u;   /* li r0,-1 */
-    cpu->gpr[5] = (u32)((s32)cpu->gpr[5] >> 8u);   /* srawi r5, r5, 8 */
+    { u32 value = cpu->gpr[5];
+      cpu->gpr[5] = (u32)((s32)value >> 8u);
+      cpu->xer = (cpu->xer & ~0x20000000u) |
+             (((value & 0x80000000u) && ((value << (32u - 8)) != 0)) ? 0x20000000u : 0u); }   /* srawi r5, r5, 8 */
     cpu->gpr[7] = cpu->gpr[4] + 72u;   /* addi r7,r4,72 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r1) */
     cpu->gpr[0] = tls_rotl32(cpu->gpr[5], 1) & 0x00000001u;   /* rlwinm r0, r5, 1, 31, 31 */

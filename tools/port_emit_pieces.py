@@ -301,9 +301,15 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                         '   /* srw %s */' % (B, d, A, ops))
             return
         else:
-            body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? '
-                        '((u32)((s32)%s >> 31)) : (u32)((s32)%s >> sh); }   /* sraw %s */'
-                        % (B, d, A, A, ops))
+            # 5c.46 AP-DV: `sraw` SETS CA TOO (see the srawi branch above for the measurement and
+            # the emission's shape). The record form already did this; the plain form did not.
+            body.append('    { u32 sh = %s & 63u; u32 value = %s; bool ca = false;' % (B, A))
+            body.append('      if (sh > 31u) { cpu->gpr[%d] = (value & 0x80000000u) ? 0xFFFFFFFFu'
+                        ' : 0u; ca = (value & 0x80000000u) != 0; }' % d)
+            body.append('      else { cpu->gpr[%d] = (u32)((s32)value >> sh); ca = sh == 0u ? false'
+                        ' : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }' % d)
+            body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }'
+                        '   /* sraw %s */' % ops)
             return
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
     elif kind in ('ori', 'oris', 'andi.', 'andis.', 'xori', 'xoris'):
@@ -383,8 +389,19 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
     elif kind == 'srawi':
         m = re.match(r'r(\d+), r(\d+), (\d+)$', ops)
         d, a, sh = (int(x) for x in m.groups())
-        body.append('    cpu->gpr[%d] = (u32)((s32)cpu->gpr[%d] >> %du);   /* srawi %s */'
-                    % (d, a, sh, ops))
+        # 5c.46 AP-DV: `srawi` SETS CA, AND THE TABLE ONLY DID SO FOR THE RECORD FORM. The chunk's
+        # own model (backend/emitter.c, PPC_OP_SRAWI) computes CA as "a 1 shifted out of a negative
+        # value", i.e. (value & 0x80000000) && (value << (32 - sh)) != 0, and writes XER for the
+        # PLAIN form too. Without it a body leaves the guest's CA at whatever the last adde/subfe/
+        # addic put there and the next `addze` in the SAME block adds the wrong carry - measured on
+        # row 0x800ABDA8 (r4 = 0x51 against the chunk's 0x50 on all 1 308 calls, with r31 and the
+        # boundary XER both EQUAL, so no boundary comparison could see it). Bodies already on disk
+        # were repaired by tools/port_fix_sraw_srawi_ca.py.
+        body.append('    { u32 value = cpu->gpr[%d];' % a)
+        body.append('      cpu->gpr[%d] = (u32)((s32)value >> %du);' % (d, sh))
+        body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && '
+                    '((value << (32u - %du)) != 0)) ? 0x20000000u : 0u); }   /* srawi %s */'
+                    % (sh, ops))
     elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux'):
         # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
         # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),

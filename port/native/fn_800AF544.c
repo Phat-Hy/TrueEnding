@@ -174,9 +174,15 @@ label_800AF5A8:;
 label_800AF5AC:;
     cpu->gpr[30] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)64);   /* lwz r30,64(r4) */
 label_800AF5B0:;
-    { u32 sh = cpu->gpr[3] & 63u; cpu->gpr[27] = (sh > 31u) ? ((u32)((s32)cpu->gpr[31] >> 31)) : (u32)((s32)cpu->gpr[31] >> sh); }   /* sraw r27, r31, r3 */
+    { u32 sh = cpu->gpr[3] & 63u; u32 value = cpu->gpr[31]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[27] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[27] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r27, r31, r3 */
 label_800AF5B4:;
-    { u32 sh = cpu->gpr[3] & 63u; cpu->gpr[26] = (sh > 31u) ? ((u32)((s32)cpu->gpr[30] >> 31)) : (u32)((s32)cpu->gpr[30] >> sh); }   /* sraw r26, r30, r3 */
+    { u32 sh = cpu->gpr[3] & 63u; u32 value = cpu->gpr[30]; bool ca = false;
+      if (sh > 31u) { cpu->gpr[26] = (value & 0x80000000u) ? 0xFFFFFFFFu : 0u; ca = (value & 0x80000000u) != 0; }
+      else { cpu->gpr[26] = (u32)((s32)value >> sh); ca = sh == 0u ? false : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }
+      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }   /* sraw r26, r30, r3 */
 label_800AF5B8:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_800AF5C4;   /* 12, 2, 0x800AF5C4 */
 label_800AF5BC:;
