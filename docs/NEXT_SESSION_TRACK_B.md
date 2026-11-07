@@ -22,30 +22,31 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 1 719 rows — gate PASS attempt 1 at popup `A81F3E35…`, content `54CB46BD…`,
-handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 43 250 228 = `[NativeLedger]`
-(90 329 750 calls), 0 differing bytes, 0 `[NativeLeak]`, the register file compared on every one of the
-77 327 965 piece calls with **0 disagreements**, and the last session's real result: **the last two latent
-charge defects are gone from the tree** — the inner leaders of `fn_8046E890` and `net_listClearAll` now pay
-the chunk's cost on the edge that *enters* the span, not on the label on every iteration — and the batch is
-**provably neutral**, which is the measurement that proves the defect was latent rather than absent.**
+**The accepted state is 1 723 rows — gate PASS attempt 1 at popup `A81F3E35…`, content `54CB46BD…`,
+handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 43 245 805 = `[NativeLedger]`
+(91 410 506 calls), 0 differing bytes, 0 `[NativeLeak]`, the register file compared on every one of the
+78 408 722 piece calls with **0 disagreements**, and the last three results: **the latent inner-leader
+charge defects are gone from the tree and the batch that removed them is provably neutral** (AP-DX), **the
+113 `UNPROVEN` rows are not a run-length problem and that is now measured** (AP-DY), and **the four
+highest-call UNMIGRATED indirect targets are now rows — 846 541 indirect calls, 20.1 % of the measured
+traffic, taking the migrated share of the indirect class from 28.4 % to 48.5 %** (AP-DZ).**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **1 719** manifest rows, `port_split_bl.py --check-rows` clean **1 719/1 719**, binary **`A66A3F9F…`** (`logs_ap/exe_batch38.sha256`), 287 objects, 136.25 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b40_apdx.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`**, luma 89.89 / 38.20, save 1 348 992 / 29 344 B |
-| counters | `[NativeCharge]` **43 250 228** = `[NativeLedger]` (90 329 750 native calls), `[NativeMem]` 1 337 763 872 bytes compared / **0 differing** / 0 non-RAM, `[NativePiece]` 77 327 965 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
+| runner | **1 723** manifest rows, `port_split_bl.py --check-rows` clean **1 723/1 723**, binary **`97495249…`** (`logs_ap/exe_batch39.sha256`), 290 objects, 136.25 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b41_apdz.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`**, luma 89.89 / 38.20, save 1 348 992 / 29 344 B |
+| counters | `[NativeCharge]` **43 245 805** = `[NativeLedger]` (91 410 506 native calls), `[NativeMem]` 1 344 922 796 bytes compared / **0 differing** / 0 non-RAM, `[NativePiece]` 78 408 722 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
 | charge credit | **119 679** of **4 964 638** same-chunk RETURN pieces are charged **−1 block** (the decrementer was NOT exhausted, so the original chained); the other 4 844 741 stay at 0. `TLS_NATIVE_RETCHAIN=1` prints `[NativeRetCh]` with the split per row |
 | `[NativeInline]` | **368 742** in-block calls, **4 715 686** chunk dispatches absorbed, **6** suspended-without-writing-lr, **218** stack words repaired (AP-DR). *(The outgoing brief said 368 764 / 4 715 708 / 5; `gate_b39_apdw.log.a1` itself says 368 742 / 4 715 686 / 6 — the brief had drifted, the counters did not move.)* |
-| register check | **0 rows / 0 disagreeing calls at 3 520 frames** (`logs_ap/perf/apdx_regs3520.log`, charge OFF, 80 279 663 piece calls). Run it with `pwsh -NoProfile -File tools/native_regs.ps1 -Tag <t> -Frames 3520` (`-Charge` for the other switch position) |
+| register check | **0 rows / 0 disagreeing calls at 3 520 frames** (`logs_ap/perf/apdz_regs3520.log`, charge OFF, 81 362 436 piece calls). Run it with `pwsh -NoProfile -File tools/native_regs.ps1 -Tag <t> -Frames 3520` (`-Charge` for the other switch position) |
 | the criterion | the gate command carries **`TLS_NATIVE_REGS=1`** and the `[NativePiece]` summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. A gate without it still passes; a gate with it cannot be fooled by an unarmed run |
 | pixel A/B | `tools/ppm_diff.py` (**new in AP-DX**, validated against AP-DW's own recorded pair). Usage: `python tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; it prints differing pixels, the bounding box, mean/max &#124;Δ&#124; and which channels moved |
 | held rows | none row-wise; `HOLD.txt` still lists its 4 pcs; `0x800BF100` (9-cycle drain), `0x8046E55C` / `0x804716B8` pruned |
 | latent | **none known.** `fn_8046E890` and `net_listClearAll` are repaired and gated (AP-DX). `0x807251DC` is emitted in the body but deliberately **not a row** — the gate never dispatches it (0 call(s) / 2 100 frames) |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; a run that reaches their content is **now the largest measured gap**. **AP-DY measured that run length is NOT the lever**: a 6 000-frame run dispatches **0 of 113** with counters identical to the 1 719-row run to the digit, and a post-3500 button poke dispatches none either (census moves 11 calls, so the pad IS read). They need **targeted input or a save-state**, not a wider window |
-| indirect (measured) | 4 201 355 indirect calls over 707 sites; 582 sites (82 %) took exactly ONE target |
+| indirect (measured) | 4 201 355 indirect calls over 707 sites; 582 sites (82 %) took exactly ONE target. **AP-DZ migrated the four highest-call unmigrated targets** (`fn_8068204C`, `__StringWrite`, `fn_80084E44`) = **846 541 calls (20.1 %)**, taking the migrated share **28.4 % → 48.5 %**. Next by call count, with the reason each is not a row yet: `hud_projectWorldPoints` 596 997 (**`b … out`** at 8009F444), `fn_80076FD4` 516 653 (**REFUSED**: the indirect class in its own body), `fn_8008E304` 330 069 (4 of 8 pieces carry `bc … cross`/`merge`) |
 
 ## Do first — one control run, and believe it before anything else
 
@@ -71,13 +72,19 @@ loaded host fakes EVERYTHING**: the AP-DR experiment gate needed attempt 2 becau
    `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6. **The work is to find the state,
    not to run longer**: read the callers/`r7` modes of `fn_800B47AC` in `src/game_sprite.c`, and/or
    drive the title screen (which re-records the references deliberately) into the save menu.
-   `build/toggle_unproven_rows.py on|off` installs/holds all 113 at once, `build/unproven_report.py
+   `docs/apdz_tools/toggle_unproven_rows.py on|off` installs/holds all 113 at once, `docs/apdz_tools/unproven_report.py
    <log>` is the census. If a subset dispatches: a **6 000-frame gate is already priced** (add `-Frames`
    to `tools/invariant.ps1` — it hardcodes `--frames 3520` at line 425 today — and keep the new input
    **after frame 3 500**, which leaves the 2 800/3 500 references, the handover 1 680 and the save sizes
    1 348 992 / 29 344 all untouched; measured after 6 000 frames).
-2. **The 582 one-target indirect sites** (AP-DB §6); then **Phase 1's link target**
-   (`port_build.py --endian-scan`: 288 of 990 units). These are the largest **unblocked** items.
+2. **The indirect class, continued** (AP-DZ took the four clean highest-call targets; the rest each need a
+   *capability*, not a row): `hud_projectWorldPoints` **596 997** calls — a **one-target site** — blocked by
+   `8009F444 b → 8009F4AC` **out**; `fn_80076FD4` **516 653** — **REFUSED**, the indirect class inside its own
+   body; `fn_8008E304` **330 069** — 4 of its 8 pieces carry `bc … cross`/`merge`. Use
+   `docs/apdz_tools/apdz_targets.py <pc,…>` to price a candidate list and `docs/apdz_tools/apdz_hazards.py <pc>` for the exact
+   blocker, and `python tools/indirect_report.py <any gate log>` to re-rank against the current manifest (the
+   pairs describe the GUEST, so an old gate log is still a live worklist; only the "already migrated" verdict
+   is recomputed). Then **Phase 1's link target** (`port_build.py --endian-scan`: 288 of 990 units).
 3. **Aurora**: the outgoing brief listed `AGENTS.md` §1's three exit criteria as open work, but the handover's
    own later sections record **P1 and P3 met** and **aurora as the gate's renderer** (AP-BQ's publish path,
    AP-BR's P4, AP-BX's present split). **Re-read those before spending a session on it** — that briefing item
@@ -174,8 +181,10 @@ you did not edit, stop.
 
 ## Definition of done for the session
 
-One of: **the 113 unproven rows exercised** (this is the next one and it is the run that proves AP-DX's latent
-repair), the 582 one-target indirect sites, Phase 1's link target, or the Aurora board item — plus, for any
+One of: **the 113 unproven rows exercised** (they need *targeted* content — AP-DY), **the next indirect
+capability** (`hud_projectWorldPoints`'s `b … out`, `fn_80076FD4`'s self-indirect body, `fn_8008E304`'s
+`cross`/`merge` pieces — AP-DZ names each with its counter), Phase 1's link target, or the Aurora board
+item — plus, for any
 batch: gate PASS with `--check-rows` clean under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`, zero
 `[NativeCheck]` of every kind, **zero `[NativeLeak]`**, `[NativeMem] … 0 differing byte(s)` and 0 non-RAM

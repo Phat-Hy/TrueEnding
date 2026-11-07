@@ -2691,3 +2691,10 @@
 #0x8008D6C0	tls_native_fn_8008D6C0	pc	none	# piece 0 (returns cpu->lr)
 #0x80091684	tls_native_fn_80091684	pc	none	0x8008D784	0x800916A4	# piece 0
 #0x800A0A68	tls_native_fn_800A0A68	pc	none	yield:0x800A0B04,yield:0x800A0B88,yield:0x800A0C9C,yield:0x800A0CB8	# piece 0 (returns cpu->lr)
+# ---- fn_8068204C (0x8068204C, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8068204C	tls_native_fn_8068204C	pc	none	# piece 0 (returns cpu->lr)
+# ---- __StringWrite (0x80680638, msl_c.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80680638	tls_native_fn_80680638	pc	none	# piece 0 (returns cpu->lr)
+0x8068067C	tls_native_fn_8068067C	pc	none	ret:20	# piece 1 (returns the caller's lr from r1+20 - 4 columns?)
+# ---- fn_80084E44 (0x80084E44, game_field.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80084E44	tls_native_fn_80084E44	pc	none	# piece 0 (returns cpu->lr)

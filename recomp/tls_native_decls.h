@@ -1721,6 +1721,10 @@ extern u32 tls_native_fn_80476784(CPUState* cpu);
 extern u32 tls_native_fn_804767A8(CPUState* cpu);
 extern u32 tls_native_fn_804767BC(CPUState* cpu);
 extern u32 tls_native_fn_80476860(CPUState* cpu);
+extern u32 tls_native_fn_8068204C(CPUState* cpu);
+extern u32 tls_native_fn_80680638(CPUState* cpu);
+extern u32 tls_native_fn_8068067C(CPUState* cpu);
+extern u32 tls_native_fn_80084E44(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
