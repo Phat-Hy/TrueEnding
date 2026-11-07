@@ -173,7 +173,30 @@ Set-Location $root
 # elsewhere in the animation. Landing the fix also installs the held row 0x800A1340, which the fix
 # makes timeline-neutral (popup 05E45FF1 with 1 718 and with 1 719 rows). Recorded on 3/3 identical
 # attempts; `logs_ap/dr_gate_acc_fix*` (fix, 1 718 rows) and `logs_ap/dr_gate_row_fix*` (fix + row).
-$EXPECTED_SHA = '05E45FF1DA3C9C235D7374040567B2422F43247988D167B37CB79E6AB65FC364'
+# 5c.46 AP-DW: THE POPUP HASH IS RE-RECORDED AGAIN, AND THIS TIME IT MOVES BACK (05E45FF1 -> A81F3E35).
+#
+# The batch is the same-chunk RETURN's budget-tested credit (AP-DR §11, landed in AP-DW): the chunk's
+# `return_dispatch_<base>` CHAINS at a target inside its own chunk while
+# `ctx->downcount > -DOLRECOMP_C_LOOP_CYCLE_BUDGET`, so a piece whose `blr` would have chained was
+# charged ONE BLOCK it never cost - `g_native_charged_blocks` is added to the chassis block counter
+# that cuts each field's budget, so the port advanced very slightly less guest work per field than the
+# original. Charged correctly (only when the oracle's own downcount at the `blr` says the chunk would
+# have chained): 119 679 of 4 964 638 same-chunk returns over 3 520 frames, i.e. [NativeCharge]
+# 43 369 338 -> 43 250 228 blocks. The other 4.8 million keep the zero charge, which is why AP-DE's
+# UNCONDITIONAL credit moved the content frame and was reverted - the test is the difference.
+#
+# What moved, measured as a controlled A/B on the same harness and input (only the credit differs,
+# `logs_ap/perf/shots_apdw_{off,on}_*.ppm`, both runs 3 520 frames at the gate's own env):
+#   * CONTENT frame 2800: **0 differing pixels** - 54CB46BD both sides, so no rendering change;
+#   * POPUP frame 3500: **400 of 921 600 pixels**, in ONE box x 531..544 / y 375..413, mean |delta|
+#     42.2, max 137 - one small animated element (the tutorial band's prompt), not a structural change;
+#   * luma 89.89 / bright>250 0.0185 UNCHANGED to four decimals, handover 1 680, save 1 348 992 /
+#     29 344 B, sequence `mgr -> Boot -> Stra -> Titl -> Game` - all unchanged.
+# So the accounting is the only thing that moved, and it moved towards the original's own block usage.
+# Recorded on 3/3 identical attempts (`logs_ap/gate_b38_apdw.log`), and independently reproduced by a
+# cadence run whose PPM hashes are the two references to the digit (05E45FF1 with the credit off,
+# A81F3E35 with it on, 54CB46BD content in both).
+$EXPECTED_SHA = 'A81F3E35D32232C6CAF2B6AE07DA34203637CD18CFC9F4351128CB91F95372B2'
 $SHOT_FRAME   = '3500'
 $INPUT        = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 

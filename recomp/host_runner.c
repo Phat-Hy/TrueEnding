@@ -66,7 +66,9 @@ static s64 s_native_charge_total = 0; /* evidence for the run summary (signed) *
 static u32 s_native_charge_calls = 0;
 static u32 s_native_charge_credit = 0;/* calls charged -1 because the dispatch started a slice */
 static u32 s_native_tail_credit = 0;  /* same-chunk tail calls, charged -1 (AP-CP) */
-static u32 s_native_ret_credit = 0;   /* same-chunk RETURNING pieces, charged -1 (5c.46 AP-DE) */
+static u32 s_native_ret_pieces = 0;   /* same-chunk RETURNING pieces seen, charged 0 (5c.46 AP-DE) */
+static u32 s_native_ret_credit = 0;   /* ... of which the decrementer was NOT exhausted, so the
+                                       * original CHAINED and the row is charged -1 (5c.46 AP-DW) */
 static u32 s_native_yield_calls = 0;  /* loop regions that STOPPED at a loop head (5c.46 AP-DI) */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
@@ -829,14 +831,35 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
              * ordinary case: the chunk returned to the chassis in both worlds, so no adjustment. */
             const int same_chunk_return = (lr_slot >= 0) &&
                                           (tls_chunk_base(returning_lr) == entry_chunk);
-            const int charged_blocks = (int)guard - (same_chunk_tail ? 1 : 0);
+            /* 5c.46 AP-DW: AND THE BUDGET TEST AP-DE'S ATTEMPT LACKED. `return_dispatch_<base>`
+             * chains at a same-chunk target only while the decrementer is NOT exhausted:
+             *
+             *     if (ctx->downcount <= -(s64)DOLRECOMP_C_LOOP_CYCLE_BUDGET) return;  <- chassis
+             *     switch (ctx->pc) { case <a label of THIS chunk>: goto label_...; }  <- CHAINS
+             *
+             * With a chained return the original spent ONE block where the native world spends two
+             * (the piece's dispatch, then the chassis dispatching the continuation it handed back),
+             * so exactly one block is owed back. With an exhausted decrementer - or a target in
+             * another chunk - the original dispatched the target too, so a credit there gives back a
+             * block the original spent: that is why AP-DE's unconditional credit moved the content
+             * frame and was reverted, and `s_probe.chained` is the same test `return_dispatch_`
+             * makes, evaluated on the ORACLE's own downcount as its `blr` left it.
+             *
+             * MEASURED on the accepted 1 719-row set at 3 520 frames (chg_base3520.log, one gate's
+             * worth of content): 76 rows, 119 897 chained against 4 844 741 exhausted. The credit is
+             * therefore 119 897 blocks, i.e. 43 369 338 -> 43 249 441, and it is NOT a rounding
+             * detail: `g_native_charged_blocks` is added to the chassis block counter that cuts each
+             * field's budget, so the over-charge made the port advance ~0.3 % less guest work per
+             * field than the original did. Charging it correctly moves the picture references, which
+             * is why this is its own batch with its own argued re-record (AP-DW). */
+            const int ret_chained = same_chunk_return && s_probe.chained;
+            const int charged_blocks = (int)guard - (same_chunk_tail ? 1 : 0)
+                                                    - (ret_chained ? 1 : 0);
             if (same_chunk_tail) s_native_tail_credit++;
-            /* 5c.46 AP-DE: a returning piece is charged like EVERY other piece row - zero, because its
-             * block is one the original's dispatch already counted. The same-chunk target is counted
-             * as EVIDENCE only: the -1 credit AP-CP applies to a same-chunk TAIL was tried here and
-             * MOVED the gate's content frame (43 005 902 blocks, frame 2800 65517FCF vs 54CB46BD),
-             * which is what "the piece protocol charges zero" looks like when it is violated. */
-            if (same_chunk_return) s_native_ret_credit++;
+            /* 5c.46 AP-DE: a returning piece is otherwise charged like EVERY other piece row - zero,
+             * because its block is one the original's dispatch already counted. */
+            if (same_chunk_return) s_native_ret_pieces++;
+            if (ret_chained) s_native_ret_credit++;
             /* 5c.46 AP-DR: and WHETHER the original would have chained there. `s.downcount` is the
              * decrementer as the original's `blr` left it, so `s_probe.chained` is exactly the test
              * `return_dispatch_<base>` makes before its switch. Counted, never charged - see the note
@@ -4262,7 +4285,8 @@ int main(int argc, char** argv) {
                "histogram b1=%u b2=%u b3=%u b4=%u b5=%u b6=%u b7=%u b8+=%u; "
                "%u call(s) ended with a non-exhausted decrementer (%u charged -1 block); "
                "%u same-chunk tail call(s) charged -1 block (AP-CP); "
-               "%u same-chunk RETURN piece(s), charged 0 like every piece row (AP-DE); "
+               "%u same-chunk RETURN piece(s), of which %u ended with the decrementer NOT exhausted - "
+               "the original CHAINED there, so each is charged -1 block and the rest 0 (AP-DE/AP-DW); "
                "%u loop yield(s), charged 0 (AP-DI)\n",
                (long long)s_native_charge_total, s_native_charge_calls,
                s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
@@ -4270,7 +4294,7 @@ int main(int argc, char** argv) {
                s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
                s_native_charge_hist[6], s_native_charge_hist[7],
                g_native_charged_chained_calls, s_native_charge_credit, s_native_tail_credit,
-               s_native_ret_credit, s_native_yield_calls);
+               s_native_ret_pieces, s_native_ret_credit, s_native_yield_calls);
         fflush(stdout);
     }
     tls_native_ledger_summary();
