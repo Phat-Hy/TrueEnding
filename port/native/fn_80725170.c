@@ -61,7 +61,7 @@ label_80725190:;
 label_80725194:;
     cpu->gpr[0] = 0u;   /* li r0,0 */
 label_80725198:;
-    goto label_807251C4;   /* b 0x807251C4 */
+    cpu->downcount -= 2u; goto label_807251C4;   /* b 0x807251C4 */
 label_8072519C:;
     cpu->downcount -= 10u;   /* the chunk pays this on entry */
     cpu->gpr[8] = mem_read32(cpu, cpu->gpr[7] + (u32)(s32)0);   /* lwz r8,0(r7) */
@@ -84,7 +84,6 @@ label_807251BC:;
 label_807251C0:;
     cpu->gpr[7] = cpu->gpr[8];   /* or r7, r8, r8 */
 label_807251C4:;
-    cpu->downcount -= 2u;   /* the chunk pays this on entry */
     { u32 val_a = (u32)(cpu->gpr[7]); u32 val_b = (u32)(cpu->gpr[6]); u32 cr_bits = 0;
       if (val_a < val_b)  cr_bits |= 0x8u;
       if (val_a > val_b)  cr_bits |= 0x4u;
