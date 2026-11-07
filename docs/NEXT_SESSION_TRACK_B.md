@@ -140,7 +140,7 @@ did not edit, stop.
 
 ## Definition of done for the session
 
-One of: the register-disagreeing rows cut further (today 28 rows / 417 615 calls — the 10 gpr rows are 151 612 of them, and every remaining one carries a measured mechanism in AP-DT §6), the 52 516-block
+One of: the register-disagreeing rows cut further (today 28 rows / 417 615 calls — the 10 gpr rows are 151 612 of them, and every remaining one carries a measured mechanism in AP-DU §7), the 52 516-block
 same-chunk-return correction landed with its own gate and argued re-record, the `addic` CA fix landed, the
 113 unproven rows exercised, the latent inner-leader batch landed, the 582 one-target indirect sites, or
 Phase 1's link target — plus, for any batch: gate PASS with `--check-rows` clean under
