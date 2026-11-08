@@ -7,7 +7,7 @@
 > **AP-EB** (the form itself: a same-chunk `bl` whose callee can RETURN but whose own execution LEAVES the
 > chunk is a one-dispatch **`SELFDC`** row; the charge moved and closed exactly). **What they learned that
 > must not be re-learned:** (a) **choose the class by measured dispatch count** — `logs_ap/coverage.tsv`
-> joined with `classify()` (`build/apeb_hot.py`) says only **291 of the 1 193 blocked functions have any
+> joined with `classify()` (`docs/apdz_tools/blocked_hot.py`) says only **291 of the 1 193 blocked functions have any
 > samples**, and the hottest are `std_cos` 0.242 % / `std_sin` 0.239 %, not the UI formatters the
 > indirect-call rank put first; (b) `fn_80209960` is **146 pieces for 0.026 %** — price a piece-count
 > against the share before emitting; (c) the hand-over path makes `[NativeInline]`'s stack repair
@@ -47,7 +47,7 @@ left of the class is **~290 functions ranked by measured weight**, not a thousan
 | latent | **none known.** `fn_8046E890`, `net_listClearAll` (AP-DX) repaired and gated; `0x807251DC` is emitted but deliberately not a row |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | the census report is **7 281 900** indirect calls over **1 723** (site,target) pairs; the migrated share (pairs whose target's containing function has a row) is **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
-| the remaining class, ranked | **~290 blocked functions have any samples.** Top of `build/apeb_hot.py`: `atn_Model_setupMeshMaterial` 0.779 % (row), `std_cos` 0.242 % / `std_sin` 0.239 % (**now rows**), `fn_8023193C` 0.169 % (row), `fn_80618030` 0.168 % (row), `fn_806165B0` 0.136 % (row), `atn_Task_executeChildren` 0.118 % (row), `fn_80231754` 0.115 % (row), `__pformatter` 0.057 % (row), `GXBegin` 0.051 % (**refused**: GX FIFO store hazard), `actor_dispatchMessage` 0.044 % (row) |
+| the remaining class, ranked | **~290 blocked functions have any samples.** Top of `docs/apdz_tools/blocked_hot.py`: `atn_Model_setupMeshMaterial` 0.779 % (row), `std_cos` 0.242 % / `std_sin` 0.239 % (**now rows**), `fn_8023193C` 0.169 % (row), `fn_80618030` 0.168 % (row), `fn_806165B0` 0.136 % (row), `atn_Task_executeChildren` 0.118 % (row), `fn_80231754` 0.115 % (row), `__pformatter` 0.057 % (row), `GXBegin` 0.051 % (**refused**: GX FIFO store hazard), `actor_dispatchMessage` 0.044 % (row) |
 
 ## Do first — one control run, and believe it before anything else
 
@@ -64,7 +64,7 @@ frame rows, not that tag. A loaded host fakes EVERYTHING. Gfx ~50 ms or handover
 
 **1. THE REST OF THE `blocked` CLASS, ranked by measured dispatch count.** Only **~290** of the 1 193 have
 any samples, and the list is now lead by functions that already hold rows — so the next batch is the ones
-*without*: rerun `build/apeb_hot.py` (port it into `docs/apdz_tools/` first; `build/` is gitignored) against
+*without*: rerun `docs/apdz_tools/blocked_hot.py` (tracked as of AP-EC) against
 a FRESH `logs_ap/coverage.tsv` (the current one predates AP-EA/AP-EB/AP-EC, so it under-reports the rows
 that now exist), then emit ~50 rows per batch at a time. Expect half of them to never dispatch (hold them
 with `python docs/apdz_tools/hold_undispatched_rows.py <gate log> --write`) and **check the piece-count
@@ -117,7 +117,7 @@ explained line by line** — diff the two gate ledgers by pc (AP-EB: −2 856 + 
 `python tools/port_emit_batch.py --write --fns "<pc>:<name>:<src>,…"` writes the bodies and appends a row
 for every piece the manifest does not have — including pieces the manifest has COMMENTED as `UNPROVEN`.
 **Use `python docs/apdz_tools/apdz_apply.py "<fns>"`** when you want `build/manifest_full.tsv` kept
-byte-identical. A **row whose SHAPE changed** needs it removed first: `python build/reset_one_row.py 0x<pc>`
+byte-identical. A **row whose SHAPE changed** needs it removed first: `python docs/apdz_tools/reset_one_row.py 0x<pc>`
 then re-run the batch (a re-emit rewrites a body but never a row the manifest already has — AP-DD).
 `python build/toggle_row.py <pc> on|off` installs/holds ONE row;
 `docs/apdz_tools/hold_undispatched_rows.py <gate log> --write` holds a MEASURED set;
