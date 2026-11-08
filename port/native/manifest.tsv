@@ -3439,3 +3439,7 @@
 0x805ED338	tls_native_fn_805ED338	pc	none	yield:0x805ED34C	# piece 3 (returns cpu->lr)
 # ---- memcpy (0x800062F8, memcpy.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x800062F8	tls_native_fn_800062F8	pc	none	yield:0x8000634C,yield:0x80006368,yield:0x800063A8,yield:0x800063E8,yield:0x80006404,yield:0x80006444,yield:0x80006460,yield:0x800064A0,yield:0x800064B8,yield:0x800064EC,yield:0x80006524,yield:0x8000653C,yield:0x80006570,yield:0x80006584	# piece 0 (returns cpu->lr)
+# ---- math_normalizeAngle (0x8072D210, math.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8072D210	tls_native_fn_8072D210	pc	none	yield:0x8072D230	# piece 0 (returns cpu->lr)
+# ---- PSVECCrossProduct (0x805F99B0, vec.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F99B0	tls_native_fn_805F99B0	pc	none	# piece 0 (returns cpu->lr)

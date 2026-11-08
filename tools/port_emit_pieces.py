@@ -898,6 +898,30 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         ordered = 'true' if kind.startswith('ps_cmpo') else 'false'
         body.append('    ppc_fcmp(cpu, %du, cpu->fpr[%d], cpu->fpr[%d], %s);   /* %s %s */'
                     % (cr, a, b, ordered, kind, ops))
+    elif kind in ('ps_neg', 'ps_abs', 'ps_nabs'):
+        # 5c.46 AP-EI: THE PAIRED-SINGLE SIGN FORMS. These were the board's reachable top (`ps_neg` in
+        # math_normalizeAngle 0.073 % and PSVECCrossProduct 0.018 %) and they are NOT a `ppc_ps_*` core
+        # helper: the chunk inlines a bit operation on BOTH halves of the pair, on the SINGLE-precision
+        # representation of each (`dolrecomp_ps_to_bits` IS `dolrecomp_f32_to_bits`), behind the FP
+        # guard that AP-EE proved is an MSR[FP] write:
+        #     if (!ppc_fp_available_inline(ctx, <pc>)) return;
+        #     ctx->fpr[D] = dolrecomp_ps_from_bits(dolrecomp_ps_to_bits(ctx->fpr[D]) ^ 0x80000000u);
+        #     ctx->ps1[D] = dolrecomp_ps_from_bits(dolrecomp_ps_to_bits(ctx->ps1[D]) ^ 0x80000000u);
+        # The conversion is copied from the chunk (`tls_ps_to_bits`/`tls_ps_from_bits`, prelude) rather
+        # than spelled `(f32)x`, because the chunk's f32 conversion TRUNCATES toward zero and flushes
+        # denormals - a C cast rounds to nearest, so a value that reached `fpr` through an `lfd` would
+        # round differently and the register file would be the one to say so.
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, b = int(m.group(1)), int(m.group(2))
+        op = {'ps_neg': '^ 0x80000000u', 'ps_abs': '& 0x7FFFFFFFu',
+              'ps_nabs': '| 0x80000000u'}[kind]
+        body.append(_fp_avail(pc))
+        body.append('    cpu->fpr[%d] = tls_ps_from_bits(tls_ps_to_bits(cpu->fpr[%d]) %s);   /* %s %s */'
+                    % (d, b, op, kind, ops))
+        body.append('    cpu->ps1[%d] = tls_ps_from_bits(tls_ps_to_bits(cpu->ps1[%d]) %s);'
+                    '   /* %s writes the paired-single half too */' % (d, b, op, kind))
     elif kind in ('fadds', 'fsubs', 'fmuls', 'fdivs', 'fadd', 'fsub', 'fmul', 'fdiv'):
         m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
         d, a, b = (int(x) for x in m.groups())
@@ -1800,6 +1824,35 @@ if '--write' in sys.argv:
     lines.append('static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }')
     lines.append('static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }')
     lines.append('static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }')
+    # 5c.46 AP-EI: the chunk's SINGLE-precision bit conversion, copied verbatim from the recompiler's own
+    # header (tools/DolRecomp/src/backend/emitter.c, dolrecomp_f32_from_bits / dolrecomp_f32_to_bits).
+    # `ps_neg`/`ps_abs`/`ps_nabs` are defined on this representation, and it is NOT `(f32)x`: the
+    # f64->f32 direction TRUNCATES toward zero (no round-to-nearest) and FLUSHES denormals, so a C cast
+    # would give a different answer for any fpr that reached the pair through an `lfd`.
+    lines.append('static f64 tls_ps_from_bits(u32 bits) {'
+                 ' u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result;'
+                 ' if (exp > 0 && exp < 255) {'
+                 '  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);'
+                 '  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29);'
+                 ' } else if (exp == 0 && frac != 0) {'
+                 '  exp = 1023 - 126;'
+                 '  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);'
+                 '  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29);'
+                 ' } else {'
+                 '  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);'
+                 '  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29);'
+                 ' }'
+                 ' f64 value; memcpy(&value, &result, sizeof(value)); return value; }')
+    lines.append('static u32 tls_ps_to_bits(f64 value) {'
+                 ' u64 bits; memcpy(&bits, &value, sizeof(bits));'
+                 ' u32 exp = (u32)((bits >> 52) & 0x7FFu);'
+                 ' if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)'
+                 '  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu));'
+                 ' if (exp >= 874) {'
+                 '  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));'
+                 '  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result;'
+                 ' }'
+                 ' return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }')
     lines.append('')
     for e in emitted:
         lines.append('u32 tls_native_fn_%s(CPUState* cpu) {' % e['pc'])
