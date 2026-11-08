@@ -1,17 +1,24 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EJ** first (**THE `blr` FAMILY WAS NOT A SYMBOL CLAMP** — it was the "non-entry piece with no `mtlr`"
-> refusal, and the rule was refusing *the exact datum the probe expects*: the oracle always runs with
-> `s.lr = TLS_ORACLE_LR` (`host_runner.c:638`), so `expected = entry_lr` (`:1261`) = what `return cpu->lr` reports; two
-> functions taken, 3 rows shipped and 1 HELD at 0 calls, **and the tail piece dispatched 206 230 times against 75 775 at
-> its entry** — the refused piece was the one with the traffic. Also the tool truth: **`coverage.tsv` is a
-> FUNCTION-ENTRY census and cannot see continuation pcs at all**), then **AP-EI** (**`ps_neg` IS NOT A CORE HELPER, and
-> `(f32)x` IS NOT ITS CONVERSION** — the chunk defines the paired-single sign forms on its OWN single-precision bit
-> model (`dolrecomp_ps_to_bits` IS `dolrecomp_f32_to_bits`, which TRUNCATES toward zero and FLUSHES denormals while a C
-> cast rounds to nearest), so the body prelude now carries those two functions verbatim; two rows for 0.091 %, charge
-> delta 0, frame total bit-identical — and the 900-frame check dispatched one of them **zero** times against 862 812 in
-> the gate), then **AP-EE** (THE `bc` REFUSAL WAS A DECODE — the four-literal branch table (12/4/16/18) was standing in
+> §5c.46 **AP-EK** first (**A 47-ROW PIECE-COUNT SLICE MOVED A REFERENCE FRAME WITH EVERY ROW INSTRUMENT CLEAN** —
+> content frame `54CB46BD…` → `65517FCF…` (luma 38.20 → 37.86) on a **−19-block** frame total while 0 wrong
+> pc/lr/drain/register file, 0 differing bytes and 0 FIFO differences said the rows were perfect; NOT SHIPPED, the 47
+> rows removed, the binary restored **bit-identically** to `239C654B…`, and a control gate PASS attempt 1 to prove the
+> host was quiet. **"Every instrument clean" is not "attribution-neutral" — read the frame block total even when
+> everything else is zero, and bisect with the GATE, never with a replica: a hand-rolled single-attempt replica gave a
+> third picture for the same build**), then **AP-EJ** (**THE `blr` FAMILY WAS NOT A SYMBOL CLAMP** — it was the
+> "non-entry piece with no `mtlr`" refusal, and the rule was refusing *the exact datum the probe expects*: the oracle
+> always runs with `s.lr = TLS_ORACLE_LR` (`host_runner.c:638`), so `expected = entry_lr` (`:1261`) = what
+> `return cpu->lr` reports; two functions taken, 3 rows shipped and 1 HELD at 0 calls, **and the tail piece dispatched
+> 206 230 times against 75 775 at its entry** — the refused piece was the one with the traffic. Also the tool truth:
+> **`coverage.tsv` is a FUNCTION-ENTRY census and cannot see continuation pcs at all**), then **AP-EI** (**`ps_neg` IS
+> NOT A CORE HELPER, and `(f32)x` IS NOT ITS CONVERSION** — the chunk defines the paired-single sign forms on its OWN
+> single-precision bit model (`dolrecomp_ps_to_bits` IS `dolrecomp_f32_to_bits`, which TRUNCATES toward zero and
+> FLUSHES denormals while a C cast rounds to nearest), so the body prelude now carries those two functions verbatim;
+> two rows for 0.091 %, charge delta 0, frame total bit-identical — and the 900-frame check dispatched one of them
+> **zero** times against 862 812 in the gate), then **AP-EE** (THE `bc` REFUSAL WAS A DECODE — the four-literal branch
+> table (12/4/16/18) was standing in
 > for DolRecomp's **four-bit BO decode** (0x04 CTR-ignored, 0x10 CR-ignored, 0x02 invert, 0x08 CR polarity, 0x01 hint
 > dropped), so BO=13 is `bt` and BO=5 is BO=4; `memcpy` 0.322 % taken as **one region** for **charge delta 0** with the
 > frame block total bit-identical — **and the defect the register file caught: the chunk's FP "guard"
@@ -68,7 +75,8 @@ migrated / 39.98 % with some piece migrated (49.77 % / 82.44 % without the guest
 | item | value |
 |---|---|
 | runner | **2 108** enabled manifest rows (230 commented: **113** `UNPROVEN (AP-DO)`, **117** held by measurement — 105 before AP-EF + its 10 + AP-EG's 1 + **AP-EJ's 1**), `port_split_bl.py --check-rows` clean **0 of 2 108**, binary **`239C654BF75F9A3CAF093B77084BEE50FD30F4CF061610EFEFCC871011EFBFAF`** (`logs_ap/exe_batch58.sha256`), 520 body files, 992 objects (linked), 137.45 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b60_apej2.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game. **The pre-hold gate `logs_ap/gate_b59_apej.log` is where AP-EJ's hold was measured; it is NOT the accepted binary** |
+| gate | **PASS attempt 1**, `logs_ap/gate_b60_apej2.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game. `logs_ap/gate_b62_revert.log` is a **second, independent PASS attempt 1 on the same bit-identical binary** (run after AP-EK's revert; it reproduced charge 45 108 355 / 188 542 701 probes / 175 565 751 piece calls to the digit) |
+| gate log NOT to trust | **`logs_ap/gate_b61_piece.log`** is AP-EK's *failed* gate (the 47-row slice, content `65517FCF…`) and **`logs_ap/bisect_all_on.log`** is a hand-rolled replica attempt that did NOT reproduce the gate (content luma 116.35) — neither describes the shipped binary |
 | counters | `[NativeCharge]` **45 108 355** = `[NativeLedger]` (188 542 701 probes), `[NativeMem]` 3 535 416 744 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 175 565 751 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
 | `[NativeFifo]` | **394 444 272** write-gather-pipe store(s) deferred, **27 610 805** stream(s) compared over **1 257 148 906** byte(s), **0 differing**, **0 length skew**; 377 085 402 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
 | charge | **45 108 355**, i.e. **delta 0 across AP-EJ as well as AP-EI and AP-EE**: per-row ledger diff against AP-EI's gate is **0 changed rows**, the three dispatched new rows (`0x800DC12C` 75 775, `0x800DC1C0` 206 230, `0x806180B0` 83 486) charge **0**, and the probe growth is **exactly** their sum (**+365 491**). **The frame block total is 37 884 596 for the FIFTH consecutive gate** — that is the invariant that separates attribution from a timeline move |
@@ -102,13 +110,17 @@ GATE: the same exe hash gave D48DE66F/F6B2DA25 while another tool ran and A81F3E
 
 ## Next work, in order
 
-**1. THE PIECE-COUNT DECISION, which is now the binding rule rather than the share.** The reachable top is
-`tex_bakeCharacterTexture` 0.092 % in **43 pieces**, `fn_8057D8C4` 0.073 % in 10, `fn_8049AA1C` 0.048 % in 4,
-`atoi` 0.040 % in 2. AP-EF's rule — and AP-EI's first real test of it — says **price the piece count against the
-share before emitting**: 43 rows for 0.09 % is a bad trade, 2 rows for 0.040 % is a good one. Take the low-piece
-functions in share order, skip `parked`, and remember **entry reachability** — and **AP-EJ's sharper form: the piece
-carrying the traffic is often the LAST one** (`str_parseInt`'s tail took 206 230 calls against 75 775 at its entry),
-so a function is only "done" when its tail pieces are rows too.
+**1. BISECT AP-EK'S 47-ROW PIECE-COUNT SLICE — it is priced (0.366 %), measured, and it fails on ONE reference frame.**
+The slice was 16 functions / 47 pieces, all emitting today, max 4 pieces per function; every per-row instrument was
+clean (`0 wrong pc/lr/drain/register file`, 0 differing bytes, 0 FIFO differences) and the **content frame 2800 moved
+`54CB46BD…` → `65517FCF…` (luma 38.20 → 37.86)** with the popup frame **byte-identical** and the **frame block total
+37 884 577 (−19)**. Re-emit it with `docs/apdz_tools/apdz_apply.py` (the exact 16 specs are in
+`DEEPSEEK_HARNESS_HANDOVER.md` AP-EK §1), then **bisect by halves WITH THE GATE** — candidate causes, in order:
+(a) **`GXInitLightObj` `0x80615FF0`** (4 pieces): a light parameter wrong in one bit darkens the WHOLE frame ~1 %
+with `bright>250` unchanged, which is the measured shape; (b) the −19-block **schedule** shift, which would be
+attribution spread across many rows. Hot rows to start from: `0x8049AACC` 266 587, `atoi`'s `0x80684600` /
+`0x80684644` 223 437 each, `0x8007A9FC` 155 494, `0x8004CEBC` 133 400. **A half that passes the content frame is
+shippable**; record the culprit with its own measurement either way.
 
 **2. THE SELF-RECURSIVE REGION ROW (`0x800D4280`) — the latent defect AP-EF named, still open.** 174 dispatches, **122
 wrong `r1`**, pc/lr/stores all agree, guard 84 blocks/call, and the row is held. Its shape: a one-piece `inline`
@@ -295,7 +307,14 @@ instrument that sees a continuation's reach is a row on that pc plus `[NativePie
 WRITES lr RETURNS THE DISPATCH lr** (AP-EJ: `return cpu->lr` is exactly the probe's `expected = entry_lr`, which is
 why the old refusal was wrong) — and **the piece carrying the traffic is often the LAST one**, so a function is only
 done when its tail pieces are rows. **A HOLD CHANGES THE MANIFEST, SO RE-GATE AFTER IT**: a gate that predates the
-hold no longer describes the shipped binary (AP-EJ shipped `gate_b60_apej2.log`, the post-hold re-gate). **A DEBUG PRINT'S
+hold no longer describes the shipped binary (AP-EJ shipped `gate_b60_apej2.log`, the post-hold re-gate).
+**"EVERY INSTRUMENT CLEAN" IS NOT "ATTRIBUTION-NEUTRAL"** — AP-EK's 47-row slice had 0 wrong pc / lr / drain /
+register file, 0 differing bytes and 0 FIFO differences, and still moved the CONTENT frame (`54CB46BD…` → `65517FCF…`)
+on a **−19-block** frame total: absorbing work into new rows also changes the SCHEDULE of suspensions, and the block
+total is the only early warning. **NEVER BISECT WITH A HAND-ROLLED REPLICA OF THE GATE** — AP-EK's single-attempt
+replica (same env and args, no `--novsync`/`--fps`) returned a THIRD picture for the same build (content luma 116.35,
+and 112 968 vtx at frame 2820 against the gate's 303 927); its numbers look comparable and are not. Bisect with
+`tools/invariant.ps1` itself, and read a PPM's luma with `docs/apdz_tools/ppm_stats.py`. **A DEBUG PRINT'S
 OWN CONDITION CAN LIE** (`reg_bad >= 500 || reg_bad >= 300` is `>= 300`, so an `msr` mismatch printed as `gqr100`
 read out of bounds and sent this session chasing the wrong register until `[NativePiece]`'s `first=msr` corrected it).
 **`tools/native_check.ps1` DOES NOT ARM `TLS_NATIVE_REGS`** — its default run reported "0 wrong register file" on the
@@ -306,9 +325,9 @@ edit, stop.
 
 ## Definition of done for the session
 
-One of: **the piece-count decision (43-piece `tex_bakeCharacterTexture` vs 2-piece `atoi`)**, **the
-self-recursive-region defect**, **the FP-guard re-emit (AP-EE's latent)**, **the 113 unproven rows exercised**, or
-**Phase 1's link target** — plus, for any batch: gate PASS with `--check-rows` clean under
+One of: **the AP-EK slice bisected and landed**, **the self-recursive-region defect**, **the FP-guard re-emit
+(AP-EE's latent)**, **the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS
+with `--check-rows` clean under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`, **zero
 `[NativeCheck]` of every kind**, no `[NativeLeak]` line, `[NativeMem] … 0 differing byte(s)` and 0 non-RAM calls,
 **`[NativeFifo]` with a NON-ZERO `stream(s) compared` and a non-zero byte count whenever a FIFO row is in the
