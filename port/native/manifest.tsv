@@ -3075,3 +3075,63 @@
 0x805F97D0	tls_native_fn_805F97D0	pc	none	yield:0x805F982C	# piece 0 (returns cpu->lr)
 # ---- PSMTXQuat (0x805F9190, recomp/native/805F9190_PSMTXQuat.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x805F9190	tls_native_fn_805F9190	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80615C40 (0x80615C40, recomp/native/80615C40_fn_80615C40.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80615C40	tls_native_fn_80615C40	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8068864C (0x8068864C, recomp/native/8068864C_fn_8068864C.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8068864C	tls_native_fn_8068864C	pc	none	yield:0x80688968	# piece 0 (returns cpu->lr)
+# ---- math_evaluateCurve1D (0x801F0544, recomp/native/801F0544_math_evaluateCurve1D.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x801F0544	tls_native_fn_801F0544	pc	none	yield:0x801F0598	# piece 0 (returns cpu->lr)
+# ---- fn_80615B60 (0x80615B60, recomp/native/80615B60_fn_80615B60.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80615B60	tls_native_fn_80615B60	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_806889D0 (0x806889D0, recomp/native/806889D0_fn_806889D0.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806889D0	tls_native_fn_806889D0	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8068A198 (0x8068A198, recomp/native/8068A198_fn_8068A198.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8068A198	tls_native_fn_8068A198	pc	none	# piece 0 (returns cpu->lr)
+# ---- strrchr (0x806825B4, recomp/native/806825B4_strrchr.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806825B4	tls_native_fn_806825B4	pc	none	yield:0x806825C4	# piece 0 (returns cpu->lr)
+# ---- GXInitTexObjDefault (0x80617220, recomp/native/80617220_GXInitTexObjDefault.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617220	tls_native_fn_80617220	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevSwapMode (0x806176F0, recomp/native/806176F0_GXSetTevSwapMode.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806176F0	tls_native_fn_806176F0	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80616930 (0x80616930, recomp/native/80616930_fn_80616930.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80616930	tls_native_fn_80616930	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80616E80 (0x80616E80, recomp/native/80616E80_fn_80616E80.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80616E80	tls_native_fn_80616E80	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8068AEB4 (0x8068AEB4, recomp/native/8068AEB4_fn_8068AEB4.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8068AEB4	tls_native_fn_8068AEB4	pc	none	yield:0x8068AF24,yield:0x8068AF44,yield:0x8068AFB8,yield:0x8068AFF4	# piece 0 (returns cpu->lr)
+# ---- fn_8008D784 (0x8008D784, recomp/native/8008D784_fn_8008D784.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8008D784	tls_native_fn_8008D784	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8008EECC (0x8008EECC, recomp/native/8008EECC_fn_8008EECC.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8008EECC	tls_native_fn_8008EECC	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXInitLightSpot (0x80615D50, recomp/native/80615D50_GXInitLightSpot.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80615D50	tls_native_fn_80615D50	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevKColorSel (0x80617650, recomp/native/80617650_GXSetTevKColorSel.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617650	tls_native_fn_80617650	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevKAlphaSel (0x806176A0, recomp/native/806176A0_GXSetTevKAlphaSel.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806176A0	tls_native_fn_806176A0	pc	none	# piece 0 (returns cpu->lr)
+# ---- PSVECSquareMag (0x805F9920, recomp/native/805F9920_PSVECSquareMag.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F9920	tls_native_fn_805F9920	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevColorIn (0x806173E0, recomp/native/806173E0_GXSetTevColorIn.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806173E0	tls_native_fn_806173E0	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevColorOp (0x80617420, recomp/native/80617420_GXSetTevColorOp.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617420	tls_native_fn_80617420	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevIndTile (0x806174C0, recomp/native/806174C0_GXSetTevIndTile.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806174C0	tls_native_fn_806174C0	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevSwapModeTable (0x80617730, recomp/native/80617730_GXSetTevSwapModeTable.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617730	tls_native_fn_80617730	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80617520 (0x80617520, recomp/native/80617520_fn_80617520.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617520	tls_native_fn_80617520	pc	none	# piece 0 (returns cpu->lr)
+# ---- strstr (0x806827C4, recomp/native/806827C4_strstr.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806827C4	tls_native_fn_806827C4	pc	none	yield:0x806827E4,yield:0x806827F4	# piece 0 (returns cpu->lr)
+# ---- runtime_clampDouble (0x80695D84, recomp/native/80695D84_runtime_clampDouble.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80695D84	tls_native_fn_80695D84	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_8068A918 (0x8068A918, recomp/native/8068A918_fn_8068A918.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8068A918	tls_native_fn_8068A918	pc	none	# piece 0 (returns cpu->lr)
+# ---- str_skipWhitespace (0x800DC288, recomp/native/800DC288_str_skipWhitespace.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800DC288	tls_native_fn_800DC288	pc	none	yield:0x800DC29C,yield:0x800DC318,yield:0x800DC324	# piece 0 (returns cpu->lr)
+# ---- fn_80616430 (0x80616430, recomp/native/80616430_fn_80616430.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80616430	tls_native_fn_80616430	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80616400 (0x80616400, recomp/native/80616400_fn_80616400.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80616400	tls_native_fn_80616400	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_806163B0 (0x806163B0, recomp/native/806163B0_fn_806163B0.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806163B0	tls_native_fn_806163B0	pc	none	# piece 0 (returns cpu->lr)

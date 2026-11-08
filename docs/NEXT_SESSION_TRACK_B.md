@@ -1,7 +1,10 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-ED (BATCH 2)** first (the last GX writer plus four table entries — and the refusal turned out
+> §5c.46 **AP-ED (BATCH 3)** first (the FREE-ROW SLICE: 30 single-piece leaves that already emitted and had no
+> row, 0 % hold rate, ~1.84 % for no emitter work — and the rule it proved, that **one piece of many functions
+> beats many pieces of one**; then the ~250 rows still free), then **AP-ED (BATCH 2)** (the last GX writer plus
+> four table entries — and the refusal turned out
 > to be a **`store_hazard` TRACKER defect**, not an emitter gap: a LINEAR walk applied both arms of one `if`
 > and tracked 0xCC000000 instead of 0xCC008000), then **AP-ED (BATCH 1)** (the **GX FIFO store-hazard form**:
 > a DEFERRED FEED at the only two functions that see the whole stream, slot 0 the ORIGINAL's bytes / slot 1
@@ -27,32 +30,32 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 1 930 rows — gate PASS attempt 1 (`logs_ap/gate_b51_aped.log`) at popup
+**The accepted state is 1 960 rows — gate PASS attempt 1 (`logs_ap/gate_b52_aped.log`) at popup
 `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]`
-44 170 439 = `[NativeLedger]` (157 043 146 calls), 3 162 848 362 bytes compared / **0 differing / 0
-non-RAM**, 0 `[NativeLeak]`, the register file compared on every one of the **144 041 361** piece calls with
+44 946 329 = `[NativeLedger]` (174 102 817 calls), 3 341 035 682 bytes compared / **0 differing / 0
+non-RAM**, 0 `[NativeLeak]`, the register file compared on every one of the **161 101 032** piece calls with
 **0 disagreements**, no undispatched row, and `[NativeFifo]` proving the GX stream is a first-class
-observable: **333 952 634 pipe stores deferred, 19 903 092 streams over 1 107 363 924 bytes, 0 differing,
-0 length skew** — **19.84 % of sampled dispatches fully migrated / 35.67 % with some piece migrated
-(40.91 % / 73.56 % without the guest idle loop)**.**
+observable: **367 073 370 pipe stores deferred, 25 640 544 streams over 1 190 165 758 bytes, 0 differing,
+0 length skew** — **21.68 % of sampled dispatches fully migrated / 37.51 % with some piece migrated
+(44.72 % / 77.36 % without the guest idle loop)**.**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **1 930** enabled manifest rows (1 137 commented: **113** `UNPROVEN (AP-DO)`, **105** held by measurement — unchanged for two batches), `port_split_bl.py --check-rows` clean **0 of 1 930**, binary **`EA1DD8540C1132ABB45DD56686718DF63D8DB118736083E19A0C17C364C7D689`** (`logs_ap/exe_batch51.sha256`), 336 body files, 816 objects, 136.84 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b51_aped.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
-| counters | `[NativeCharge]` **44 170 439** = `[NativeLedger]` (157 043 146 probes), `[NativeMem]` 3 162 848 362 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 144 041 361 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
-| `[NativeFifo]` | **333 952 634** write-gather-pipe store(s) deferred, **19 903 092** stream(s) compared over **1 107 363 924** byte(s), **0 differing**, **0 length skew**; 314 086 292 capture(s) taken; **333 952 634 pipe store(s) reached the external hook while a capture was armed**. The last number distinguishes "the row never wrote the pipe" from "the write never reached the capture". **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
-| charge | **44 170 439 = unchanged across AP-ED batch 2** — a delta of **exactly 0** while native calls rose 148 904 142 → 157 043 146 (**+8 138 004**) and a per-row ledger diff shows **every pre-existing row's block charge unchanged, all ten new rows charging 0**. AP-ED batch 1 was **−35 828** from 44 206 267 (−35 760 from six new returning pieces' AP-DW credit + −68 net from nine pre-existing rows, the field-feedback term AP-EB named) |
+| runner | **1 960** enabled manifest rows (1 137 commented: **113** `UNPROVEN (AP-DO)`, **105** held by measurement — unchanged for three batches), `port_split_bl.py --check-rows` clean **0 of 1 960**, binary **`DA606E3C0C2DF0CAC269885DC90DCA7D27DC9B3D69007360EC322F6C098DB082`** (`logs_ap/exe_batch52.sha256`), 366 body files, 846 objects, 136.93 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b52_aped.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
+| counters | `[NativeCharge]` **44 946 329** = `[NativeLedger]` (174 102 817 probes), `[NativeMem]` 3 341 035 682 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 161 101 032 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
+| `[NativeFifo]` | **367 073 370** write-gather-pipe store(s) deferred, **25 640 544** stream(s) compared over **1 190 165 758** byte(s), **0 differing**, **0 length skew**; 348 205 634 capture(s) taken; **367 073 370 pipe store(s) reached the external hook while a capture was armed**. The last number distinguishes "the row never wrote the pipe" from "the write never reached the capture". **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
+| charge | **44 946 329** — **+775 890** across AP-ED batch 3, closing as **+775 891** (the ONE new returning piece `GXInitTexObjDefault`, 392 698 calls, `guard` ≈ 1.98, its in-block call running in one block where the original spent three — AP-CF's `+992 379` shape) **−1** from `0x8009F448`; the other 29 new rows charge **0**. Batch 2 was **exactly 0** (native calls +8 138 004, every row unchanged); batch 1 was **−35 828** (−35 760 from six returning pieces' AP-DW credit + −68 net, the field-feedback term AP-EB named) |
 | `[NativeInline]` | 1 710 992 in-block calls, 6 057 936 dispatches absorbed, 15 917 suspended-without-writing-lr, **10 587 LEFT their chunk**, **78 470** stack words repaired |
 | register check | **0 rows / 0 disagreeing calls**. `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run` |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]` |
-| held rows | **105 by measurement** (AP-DZ2 1, AP-EA's continuations, AP-EB's 32, AP-EC's 18, AP-CF's 3, AP-CG's 2, AP-CH's 40). **AP-ED held NOTHING across both batches: all 25 rows dispatch.** But `0x80625110` takes **2** calls — dispatched, thin, and written down as thin rather than held |
+| held rows | **105 by measurement** (AP-DZ2 1, AP-EA's continuations, AP-EB's 32, AP-EC's 18, AP-CF's 3, AP-CG's 2, AP-CH's 40). **AP-ED held NOTHING across all three batches: all 55 rows dispatch** — batch 3 at a **0 % hold rate**, because a single-piece leaf has no branches to buy. `0x80625110` takes **2** calls — dispatched, thin, written down as thin |
 | latent | **none known.** `bclr_audit.py` reports 0 rows NOT accounted for (4 emitted, 13 hand-written and read). `0x807251DC` is emitted but deliberately not a row |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
-| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 19.84 %** (**40.91 %** without `SelectThread`, the idle loop at 51.5 %); **some piece migrated 35.67 %** (**73.56 %** without idle) |
+| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 21.68 %** (**44.72 %** without `SelectThread`, the idle loop at 51.5 %); **some piece migrated 37.51 %** (**77.36 %** without idle) |
 | what is left, priced | `python docs/apdz_tools/dispatch_left.py [N]` — re-priced after both AP-ED batches: **3 176 rowless functions carry 61.097 %** (from 3 202 / 69.09 %). Still led by **`SelectThread` 51.51 %** (idle, a native build has no such loop) and **`CXUncompressLZ` 2.839 %** (unreachable at its entry). The reachable remainder starts with the **three EXCEPTION forms** — `mtmsr` for `fn_805ED2C0` 0.527 %, `dcbi` for `LCDisable` 0.215 %, `bc BO=13` + the exception form for `memcpy` 0.322 % — then `ps_neg` (`math_normalizeAngle` 0.073 %, needs a core helper), then a tail of one-instruction unlocks worth **tenths** of a percent |
 
 ## Do first — one control run, and believe it before anything else
@@ -71,14 +74,26 @@ loaded host fakes EVERYTHING. Gfx ~50 ms or handover 720 → stop.
 
 ## Next work, in order
 
-**1. THE THREE EXCEPTION FORMS, one row each — now the only mechanism-sized item left that is reachable.**
+**1. ANOTHER FREE-ROW SLICE — the cheapest work on the board, and there is a lot of it left.**
+`python docs/apdz_tools/dispatch_left.py 60` after batch 3 says **276 rows those 60 functions would add
+today**; batch 3 took the top 30 (one piece each, leaves only) and **all 30 dispatched**. Roughly **250 rows
+remain for ~4.5-5 % net of `SelectThread`**, and they need **NO emitter work** — the rows already emit and
+simply have no manifest entry. How to take a slice: run `dispatch_left.py 60`, keep rows with `emit` 1,
+`parked` BLANK and `cls` not `none`, prefer `piece` 1 (a single-piece leaf has no branches to buy, which is
+why batch 3 held 0 of 30 against AP-CH's 40 of 128), skip anything whose `piece` count is large relative to
+its share (`tex_bakeCharacterTexture` 43 pieces for 0.092 % is the worked example), then
+`apdz_apply.py "<pc>:<name>:<src>,…"` → `port_native.py` → build → 900 frames → gate. **A 900-frame
+non-dispatch is not yet a hold** — batch 3's check showed one and the 3 520-frame gate showed zero — so hold
+only what the GATE says is undispatched.
+
+**2. THE THREE EXCEPTION FORMS, one row each — the only mechanism-sized item left that is reachable.**
 Each is NOT a no-op: the chunk reaches `ppc_fallback_instruction`, which raises an ILLEGAL program exception
 and ENDS the block, so it is a row form. `dcbi` for `LCDisable` 0.215 %; `bc BO=13` + `dcbf`/`dcbi` for
 `memcpy` 0.322 % (its corrected region is 167 insns / 12 exits / 14 yields); `mtmsr` + the cache-op rule for
 `fn_805ED2C0` 0.527 %. **`lhzu`, `orc`, `sthu`, `stb`, `mullw.`, the dotted ALU row, `andc`, `divw`/`divwu`
 and the `__save_gpr`/`__restore_gpr` stubs are DONE** — do not re-chase them.
 
-**2. `ps_neg` / `math_normalizeAngle` 0.073 % — priced and deliberately deferred.** The core has NO
+**3. `ps_neg` / `math_normalizeAngle` 0.073 % — priced and deliberately deferred.** The core has NO
 `ppc_ps_neg` helper; the chunk inlines `dolrecomp_ps_to_bits(fpr[D]) ^ 0x80000000u` on BOTH `fpr[D]` and
 `ps1[D]` behind a `ppc_fp_available_inline` guard that `return`s — which in a `u32`-returning body is not a
 bare `return;`. So this is a **helper-plus-guard decision**: either add `ppc_ps_neg_op` to the core (the
@@ -86,24 +101,24 @@ right shape — the body then calls the same helper the chunk calls, AP-CG's rul
 returns when FP is unavailable. Copy the chunk's text verbatim either way, including its use of `fpr[D]` on
 both sides.
 
-**3. THE ONE-INSTRUCTION TAIL.** `dispatch_left.py` now names a long list of functions whose first refusal is
+**4. THE ONE-INSTRUCTION TAIL.** `dispatch_left.py` now names a long list of functions whose first refusal is
 a single mnemonic. **Price, do not guess**: `price_fns.py` names the ONE instruction each refuses on, and
 **remember (c) above — a false EA in `store_hazard` runs BEFORE the table, so a refusal you have just "fixed"
 in the table can reappear unchanged.** Take them in share order, in slices, and skip anything with `cls none`
 or `parked` set (`parked` = already decided as `UNPROVEN`/held and must not be re-proposed).
 
-**4. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % /
+**5. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % /
 ~2 379 rows (`docs/apdz_tools/blocked_price.py`). If it is worked at all, emit in ~50-row slices, skip the
 piece monsters (`fn_803C3894` 680 pieces / 0.007 %, `fn_8007C46C` 198 / 0.017 %), and remember **entry
 reachability** — and AP-ED's sharper version: check that the row's own path reaches the pieces.
 
-**5. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then
+**6. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then
 `fn_800AF544` 16, `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6.
 `docs/apdz_tools/toggle_unproven_rows.py on|off` installs/holds all 113 at once;
 `docs/apdz_tools/unproven_report.py <log>` is the census. A 6 000-frame gate is already priced (add
 `-Frames` to `tools/invariant.ps1` — it hardcodes `--frames 3520` — and keep the input after frame 3 500).
 
-**6. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).**
+**7. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).**
 990 of 990 units compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield
 decls / 0 `be*` calls. Worst units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53,
 `game_town_castle_gate.c` 33. `src/` is read-only, so this must be a build-time transform or a generated
@@ -198,7 +213,7 @@ because nothing stripped the dot. **A ROW THAT DISPATCHES IS NOT A ROW THAT EXER
 NOTHING** — check the BYTE count and the store count, never the arm count. **A STREAM COMPARISON OF TWO EMPTY
 STREAMS PASSES FOR FREE** — it is not evidence. **A SHARE RANKS A FUNCTION; ENTRY REACHABILITY DECIDES
 WHETHER A ROW CAN TAKE IT** (`CXUncompressLZ` 2.839 % / 0 dispatches; `0x80625110` landed at 2 calls for
-0.078 %). **A SIZE-ONLY BATCH BUYS BRANCHES THE CONTENT NEVER TAKES** (AP-CH 40 of 128). A ROW THAT NEVER
+0.078 %). **A SIZE-ONLY BATCH BUYS BRANCHES THE CONTENT NEVER TAKES** (AP-CH 40 of 128 — against AP-ED batch 3's **0 of 30**, because a single-piece leaf has no branches: **PREFER ONE PIECE OF MANY FUNCTIONS OVER MANY PIECES OF ONE**, and check the 3 520-frame gate before believing a 900-frame non-dispatch). A ROW THAT NEVER
 DISPATCHES IS NOT COVERAGE. **A FOUR-BYTE FUNCTION THAT REFUSES ON "returns but does not end in blr" IS A
 CLAMPED SYMBOL EXTENT.** A CHARGE FIX IS A TIMELINE FIX — and **a ZERO charge delta is a measurement**. AN
 UNCONDITIONAL CREDIT IS NOT THE SAME RULE AS A BUDGET-TESTED ONE (AP-DE vs AP-DW). **A `SELFDC`/`blocked` test
@@ -229,8 +244,8 @@ edit, stop.
 
 ## Definition of done for the session
 
-One of: **the three exception forms** (`dcbi`, `bc BO=13`, `mtmsr`), **`ps_neg` + the `ppc_ps_neg_op`
-helper**, **the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS
+One of: **another free-row slice with a LOW hold rate**, **the three exception forms** (`dcbi`, `bc BO=13`,
+`mtmsr`), **`ps_neg` + the `ppc_ps_neg_op` helper**, **the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS
 with `--check-rows` clean under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`, zero
 `[NativeCheck]` of every kind, zero `[NativeLeak]`, `[NativeMem] … 0 differing byte(s)` and 0 non-RAM calls,
