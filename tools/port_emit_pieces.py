@@ -1556,9 +1556,24 @@ def region_lr_slot(ins, is_entry):
         # epilogue restored its own sentinel, so the run never stopped where the row said.
         return None, None
     if not wrote_lr:
-        a, k, _ = seen[0]
-        return None, ('%s at 0x%s returns the dispatch lr in a piece that is not the function '
-                      'entry (it would return its own pc)' % (k, a))
+        # 5c.46 AP-EJ: A NON-ENTRY PIECE THAT NEVER WRITES lr RETURNS THE DISPATCH lr, AND THAT IS
+        # THE SAME DATUM THE PROBE EXPECTS. This used to be refused ("it would return its own pc"),
+        # which is what kept `str_parseInt` 0.039 % and `fn_806180B0` 0.016 % off the board: both are
+        # leaf-shaped functions whose block HANDS OVER in mid-function (`b 0x800DC1C0` above, which
+        # the chunk renders as `ctx->pc = ...; return;` - a real block boundary, so the planner cuts a
+        # piece there) and whose tail piece ends in `blr` with no `mtlr` anywhere.
+        #
+        # Why `return cpu->lr` is right for that piece: the probe ALWAYS runs the oracle with
+        # `s.lr = TLS_ORACLE_LR` (host_runner.c:638), so a return path ends at the sentinel no matter
+        # which piece it is, and the expectation is
+        #     expected = (pc_end == TLS_ORACLE_LR) ? entry_lr : pc_end      (host_runner.c:1261)
+        # i.e. THE lr THE DISPATCH ARRIVED WITH - the exact value `return cpu->lr` reports. The entry
+        # case above rests on the same identity; the only reason it was spelled separately is that an
+        # entry piece also has the lr ROUND-TRIP through its own prologue, which this shape does not.
+        # Measured before and after: str_parseInt's entry row alone ran 65 666 calls with 0 wrong pc,
+        # and with this fragment's tail row in the same batch the two rows ran with 0 wrong pc / 0
+        # wrong lr / 0 wrong register file over 3 520 gate frames (AP-EJ).
+        return None, None
     offs = {s[2] for s in seen}
     if None in offs:
         a, k, _ = [s for s in seen if s[2] is None][0]

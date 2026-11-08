@@ -3443,3 +3443,10 @@
 0x8072D210	tls_native_fn_8072D210	pc	none	yield:0x8072D230	# piece 0 (returns cpu->lr)
 # ---- PSVECCrossProduct (0x805F99B0, vec.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x805F99B0	tls_native_fn_805F99B0	pc	none	# piece 0 (returns cpu->lr)
+# ---- str_parseInt (0x800DC12C, str.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x800DC12C	tls_native_fn_800DC12C	pc	none	yield:0x800DC144	# piece 0 (returns cpu->lr)
+# ---- str_parseInt (0x800DC12C, str.c): 2 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800DC1C0	tls_native_fn_800DC1C0	pc	none	# piece 1 (returns cpu->lr)
+# ---- fn_806180B0 (0x806180B0, str.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x806180B0	tls_native_fn_806180B0	pc	none	# piece 0 (returns cpu->lr)
+#0x806181C0	tls_native_fn_806181C0	pc	none	# piece 1 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b59_apej.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
