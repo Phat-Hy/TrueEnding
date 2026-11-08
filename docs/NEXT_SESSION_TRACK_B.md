@@ -1,11 +1,13 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-CG** first (the **paired-single family as a table** + **a symbol-table defect that was hiding
-> 2 % of dispatches behind two four-byte "functions"** — 16 rows, 13 dispatched, 1 817 rows, gate PASS
-> attempt 1 at the **UNCHANGED** references with a charge delta of **exactly ZERO**, **16.59 %** of sampled
-> dispatches now fully migrated), then **AP-CF** (the hot SDK leaf class; the 900-frame check that found a
-> PLANNER defect — a *conditional* `bclr` terminated a region), then **AP-EC** (the `blocked` class chosen by
+> §5c.46 **AP-CH** first (the **size-only tail**: `font_renderString` + `fn_8009ADA4` + the wide-string
+> pair fitted in full for 128 rows at three table entries and NO new mechanism — **1 905 rows**, gate PASS
+> attempt 1 at the **UNCHANGED** references, charge −36 closing exactly, and **40 of the 128 rows never
+> dispatch**: a size-only batch pays for branches the content never takes), then **AP-CG** (the
+> paired-single family as a table + a symbol-table defect that hid 2 % of dispatches behind two four-byte
+> "functions"), then **AP-CF** (the hot SDK leaf class; the 900-frame check that found a PLANNER defect — a
+> *conditional* `bclr` terminated a region), then **AP-EC** (the `blocked` class chosen by
 > measured dispatch count), **AP-EB** (the `SELFDC` form), **AP-EA** (the `dyn` form). **What they learned
 > that must not be re-learned:** (a) **a SHARE ranks a function; ENTRY REACHABILITY decides whether a row
 > can take it** — `CXUncompressLZ` carries 2.839 % of the run and took **0 dispatch(es)**; (b) **price the
@@ -25,32 +27,32 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 1 817 rows — gate PASS attempt 1 (`logs_ap/gate_b48_apcg2.log`) at popup
+**The accepted state is 1 905 rows — gate PASS attempt 1 (`logs_ap/gate_b49_apch2.log`) at popup
 `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]`
-44 206 303 = `[NativeLedger]` (125 996 779 calls), 2 867 718 768 bytes compared / **0 differing / 0
-non-RAM**, 0 `[NativeLeak]`, the register file compared on every one of the **112 994 994** piece calls
-with **0 disagreements**, no undispatched row, and **16.59 % of all sampled dispatches fully migrated**
-(34.21 % without the guest idle loop) — up from 5.54 % two batches ago, because the last two batches
-priced the WHOLE board instead of working a class list.**
+44 206 267 = `[NativeLedger]` (130 796 823 calls), 3 002 196 172 bytes compared / **0 differing / 0
+non-RAM**, 0 `[NativeLeak]`, the register file compared on every one of the **117 795 038** piece calls
+with **0 disagreements**, no undispatched row, **16.88 % of sampled dispatches fully migrated / 32.71 %
+with some piece migrated** (34.82 % / 67.46 % without the guest idle loop) — up from 5.54 % three
+batches ago, because the last three batches priced the WHOLE board instead of working a class list.**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **1 817** enabled manifest rows (178 commented: 113 `UNPROVEN (AP-DO)`, 65 held by measurement), `port_split_bl.py --check-rows` clean **0 of 1 817**, binary **`0063030E4A6F51DD26A0D3DFE94CDD94A84E0E5D4D8D9FA1423DB5C6A4E1908A`** (`logs_ap/exe_batch46.sha256`), 314 body files, 786 objects, 136.59 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b48_apcg2.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20), save 1 348 992 / 29 344 B, reached Game |
-| counters | `[NativeCharge]` **44 206 303** = `[NativeLedger]` (125 996 779 native calls), `[NativeMem]` 2 867 718 768 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 112 994 994 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
-| charge | 43 218 929 (AP-EC) → 44 206 303 (AP-CF, **+987 374**: +992 379 from `0x805F8EB0`'s returning piece, −5 005 AP-DW credit on `0x80616B14`) → **44 206 303 (AP-CG, +0)**. AP-CG's zero is MEASURED, not unmeasured: native calls rose 105 071 077 → 125 996 779 while the block total did not move, because every row in that batch is a one-dispatch leaf that charges 0 further blocks (the charge is the oracle's guard). **The references never moved in any of the four batches** — the AP-DZ lesson, measured four times |
+| runner | **1 905** enabled manifest rows (218 commented: 113 `UNPROVEN (AP-DO)`, 105 held by measurement), `port_split_bl.py --check-rows` clean **0 of 1 905**, binary **`EF9EE5A245F204F9300E262C1F0B008741213A034429BF30FF3BDC1FAA33CF4A`** (`logs_ap/exe_batch47.sha256`), 318 body files, 790 objects, 136.73 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b49_apch2.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20), save 1 348 992 / 29 344 B, reached Game |
+| counters | `[NativeCharge]` **44 206 267** = `[NativeLedger]` (130 796 823 native calls), `[NativeMem]` 3 002 196 172 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 117 795 038 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
+| charge | 43 218 929 (AP-EC) → 44 206 303 (AP-CF, **+987 374**: +992 379 from `0x805F8EB0`'s returning piece, −5 005 AP-DW credit on `0x80616B14`) → 44 206 303 (AP-CG, **+0**: native calls rose 105 071 077 → 125 996 779 while the block total did not move, because every row in that batch is a one-dispatch leaf that charges 0 further blocks) → **44 206 267 (AP-CH, −36)**: **−32** from `0x8009B928` over 200 911 calls (the AP-DW credit on a returning piece) and **−4** from `0x80235958` over 2 221, with **every one of the 1 817 pre-existing rows moving 0 blocks**. **The references never moved in any of the five batches** — the AP-DZ lesson, measured five times |
 | `[NativeInline]` | **1 710 912** in-block calls, **6 057 856** dispatches absorbed, **15 917** suspended-without-writing-lr (AP-DP's lr restore; the jump 13 → 15 917 is `memmove`'s four in-block callees, which are YIELDING regions — benign, `[NativeLeak]` is 0 and no piece check disagrees), **10 506 LEFT their chunk** (the AP-EB branch, MEASURED), **78 389** stack words repaired (AP-DR) |
 | register check | **0 rows / 0 disagreeing calls** at 3 520 frames *inside the gate itself* (`TLS_NATIVE_REGS=1` is in the gate env). `pwsh -NoProfile -File tools/native_regs.ps1 -Tag <t> -Frames 3520` |
 | the criterion | the gate command carries **`TLS_NATIVE_REGS=1`** and the `[NativePiece]` summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run` |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]` — differing pixels, bounding box, mean/max &#124;Δ&#124;, which channels moved |
-| held rows | **65 by measurement** (AP-DZ2, the AP-EA continuations, AP-EB's 32, AP-EC's 18, AP-CF's 3, AP-CG's 2) — each with its measurement inline in both manifest copies. AP-CG's two are `0x80695DE0` / `0x80695E2C` (`__save_fpr` / `__restore_fpr`, **0 call(s)**, no coverage samples at all) |
+| held rows | **105 by measurement** (AP-DZ2, the AP-EA continuations, AP-EB's 32, AP-EC's 18, AP-CF's 3, AP-CG's 2, **AP-CH's 40**) — each with its measurement inline in both manifest copies. AP-CH's 40 are `font_renderString` / `fn_8009ADA4` pieces on branches the content never takes; the set came from the gate's own `[NativeLedger]` via `hold_undispatched_rows.py` |
 | latent | **none known.** `fn_8046E890`, `net_listClearAll` (AP-DX) repaired and gated; `0x807251DC` is emitted but deliberately not a row. `docs/apdz_tools/bclr_audit.py` proves no accepted row depends on the truncated-region rule (**15 of 1 817** plans are `bclr`-sensitive: 2 emitted under the fixed walk, 13 hand-written bodies read and recorded in its `VERIFIED` table) |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | the census report is **7 281 900** indirect calls over **1 723** (site,target) pairs; the migrated share (pairs whose target's containing function has a row) is **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
-| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 16.59 %** of all dispatches (**34.21 %** without `SelectThread`, the guest idle loop at 51.5 %); **some piece migrated 31.49 %** (64.95 % without idle). AP-CF took it 5.54 % → 11.99 %, AP-CG 11.99 % → 16.59 % |
-| what is left, priced | `docs/apdz_tools/dispatch_left.py [N]` prices the WHOLE board in one run. **3 202 rowless functions carry 69.09 %**, of which **`SelectThread` 51.51 %** (idle, a native build has no such loop) and **`CXUncompressLZ` 2.839 %** (unreachable at its entry). The reachable remainder: **`font_renderString` 90 of 91 pieces for 0.507 %** and **`fn_8009ADA4` 35 of 35 for 0.416 %** (the two size-only batches, 125 rows for 0.92 %); the **GX FIFO writers ~1.7 %** (`GXLoadTexMtxImm` 0.355 %, `GXSetArray` 0.348 %, `GXLoadPosMtxImm` 0.286 %, `GXLoadNrmMtxImm3x3` 0.200 %, `GXSetIndTexMatrix` 0.181 %, `GXSetIndTexCoordScale` 0.164 %, `GXSetTevIndirect` 0.124 %, `GXBegin` 0.052 %); `__GXSetDirtyState` 0.474 % (4 of 8 pieces emit, then `stb`); and single-instruction gaps: `LCDisable` 0.215 % needs `dcbi`, `wcsncpy` 0.166 % + `wcslen` 0.128 % need `lhzu`, `memcpy` 0.322 % needs `bc BO=13` + the exception form, `fn_805ED2C0` 0.527 % needs `mtmsr` + the cache-op form |
+| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 16.88 %** of all dispatches (**34.82 %** without `SelectThread`, the guest idle loop at 51.5 %); **some piece migrated 32.71 %** (67.46 % without idle — the upper bound). AP-CF took the first 5.54 % → 11.99 %, AP-CG 11.99 % → 16.59 %, AP-CH 16.59 % → 16.88 % but 31.49 % → 32.71 % on "some piece" — **a batch made mostly of held rows moves only the second number, and the second is the one that matches the priced share** |
+| what is left, priced | `docs/apdz_tools/dispatch_left.py [N]` prices the WHOLE board in one run. **3 202 rowless functions carry 69.09 %**, of which **`SelectThread` 51.51 %** (idle, a native build has no such loop) and **`CXUncompressLZ` 2.839 %** (unreachable at its entry). The reachable remainder: the **GX FIFO writers ~1.7 %** (`GXLoadTexMtxImm` 0.355 %, `GXSetArray` 0.348 %, `GXLoadPosMtxImm` 0.286 %, `GXLoadNrmMtxImm3x3` 0.200 %, `GXSetIndTexMatrix` 0.181 %, `GXSetIndTexCoordScale` 0.164 %, `GXSetTevIndirect` 0.124 %, `GXBegin` 0.052 %); `__GXSetDirtyState` 0.474 % (4 of 8 pieces emit, then `stb`); and three EXCEPTION forms worth one row each: `dcbi` for `LCDisable` 0.215 %, `bc BO=13` + the exception form for `memcpy` 0.322 %, `mtmsr` + the cache-op rule for `fn_805ED2C0` 0.527 % |
 
 ## Do first — one control run, and believe it before anything else
 
@@ -68,37 +70,31 @@ early; read the frame rows, not that tag. A loaded host fakes EVERYTHING. Gfx ~5
 
 ## Next work, in order
 
-**1. THE TWO SIZE-ONLY BATCHES (125 rows for ~0.92 %): `font_renderString` (90 of 91 pieces emit, 1
-refuses on `orc`) and `fn_8009ADA4` (35 of 35).** No mechanism at all — `apdz_apply.py` a batch, 900-frame
-check, gate. The only reason they are separate is that 125 rows is a big manifest change and the charge
-delta must be explained line by line; the expected charge is 0 if every piece is a one-dispatch leaf, so
-measure it rather than assume it. Price first with `dispatch_left.py` / `price_fns.py`.
-
-**2. THE GX FIFO STORE-HAZARD FORM (~1.7 % on ONE mechanism).** Eight writers refuse on `stb`/`sth` to
+**1. THE GX FIFO STORE-HAZARD FORM (~1.7 % on ONE mechanism).** Eight writers refuse on `stb`/`sth` to
 0xCC008000. `gx_pipeline_feed_byte` parses eagerly and mutates global state per byte, so "journal and roll
 back" is the wrong shape; what fits is a DEFERRED FEED (buffer the bytes, run the oracle into the buffer,
 compare the two streams, publish one) or a replacement-hook exception. AP-CF's measurement is the worked
 example of the refusal: `0x806169D4` wrote 0xCC008000 on 3 of 24 028 calls and the probe named it. Price it
 by writing the form for ONE function (`GXBegin`, 1 piece, 0.052 %) before wiring eight.
 
-**3. THE CHEAP TABLE GAPS, one instruction each** (each is the AP-CF shape — copy the chunk's rendering):
-`lhzu` unlocks `wcsncpy` 0.166 % + `wcslen` 0.128 %; `dcbi` unlocks `LCDisable` 0.215 % (but `dcbi` is an
-EXCEPTION form: `ppc_fallback_instruction` + `return`, so it is a row form, not a no-op); `bc BO=13`
-unlocks `memcpy` 0.322 % together with the same exception form; `mtmsr` + the cache-op rule unlocks
-`fn_805ED2C0` 0.527 %. **The `__save_gpr`/`__restore_gpr` stubs are done** — do not re-chase them.
+**2. THE THREE EXCEPTION FORMS, one row each** (each is NOT a no-op: the chunk reaches
+`ppc_fallback_instruction`, which raises an ILLEGAL program exception and ENDS the block, so it is a row
+form): `dcbi` for `LCDisable` 0.215 %; `bc BO=13` + `dcbf`/`dcbi` for `memcpy` 0.322 % (its corrected
+region is 167 insns / 12 exits / 14 yields); `mtmsr` + the cache-op rule for `fn_805ED2C0` 0.527 %.
+**`lhzu`, `orc`, `sthu` and the `__save_gpr`/`__restore_gpr` stubs are DONE** — do not re-chase them.
 
-**4. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % /
+**3. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % /
 ~2 379 rows (`docs/apdz_tools/blocked_price.py`). If it is worked at all, emit in ~50-row slices, skip the
 piece monsters (`fn_803C3894` 680 pieces / 0.007 %, `fn_8007C46C` 198 / 0.017 %), and remember **entry
 reachability**.
 
-**5. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33 of them, then
+**4. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33 of them, then
 `fn_800AF544` 16, `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6.
 `docs/apdz_tools/toggle_unproven_rows.py on|off` installs/holds all 113 at once;
 `docs/apdz_tools/unproven_report.py <log>` is the census. A 6 000-frame gate is already priced (add
 `-Frames` to `tools/invariant.ps1` — it hardcodes `--frames 3520` — and keep the input after frame 3 500).
 
-**6. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).**
+**5. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).**
 990 of 990 units compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield
 decls / 0 `be*` calls. Worst units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53,
 `game_town_castle_gate.c` 33. `src/` is read-only, so this must be a build-time transform or a generated
@@ -177,7 +173,9 @@ A LATENT DEFECT IS ONE THE CONTENT NEVER STEPS ON — "the landmine is removed a
 NEVER DISPATCHES IS NOT COVERAGE (`port_row_evidence.py`; AP-EB held 32 of 56, AP-EC 18 of 49, AP-CF 2 of
 10, AP-CG 2 of 16). **A SHARE RANKS A FUNCTION; ENTRY REACHABILITY DECIDES WHETHER A ROW CAN TAKE IT** —
 `coverage.tsv` counts blocks a function EXECUTED, not dispatches that ENTERED it (`CXUncompressLZ`: 2.839 %,
-0 dispatch(es)). **A FOUR-BYTE FUNCTION THAT REFUSES ON "returns but does not end in blr" IS A CLAMPED
+0 dispatch(es)). **A SIZE-ONLY BATCH BUYS BRANCHES THE CONTENT NEVER TAKES — ITS HOLD RATE IS THE PRICE**
+(AP-CH: 40 of 128, against 20 % at AP-CF and 12 % at AP-CG; a hot ENTRY says nothing about a function's
+other 90 pcs). **A FOUR-BYTE FUNCTION THAT REFUSES ON "returns but does not end in blr" IS A CLAMPED
 SYMBOL EXTENT** — a per-register label inside a 76-byte runtime stub was being treated as a boundary (AP-CG:
 that one fix exposed `__save_gpr`/`__restore_gpr`, 558 334 dispatches each). A CHARGE FIX IS A TIMELINE
 FIX — and **a ZERO charge delta is a measurement, not an absence of one**. AN UNCONDITIONAL CREDIT IS NOT
@@ -219,9 +217,8 @@ and unusable; the handover must be 1 680; if `git status` shows files you did no
 
 ## Definition of done for the session
 
-One of: **the size-only batches** (`font_renderString` + `fn_8009ADA4`, 125 rows), the **GX FIFO store-hazard
-form**, the **cheap table gaps** (`lhzu`, `dcbi`, `bc BO=13`), **the 113 unproven rows exercised**, or
-**Phase 1's link target** — plus, for any batch: gate PASS with `--check-rows` clean under
+One of: the **GX FIFO store-hazard form**, the **three exception forms** (`dcbi`, `bc BO=13`, `mtmsr`),
+**the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with `--check-rows` clean under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`,
 zero `[NativeCheck]` of every kind, zero `[NativeLeak]`, `[NativeMem] … 0 differing byte(s)` and 0 non-RAM
 calls, charge = ledger (and ANY charge delta explained line by line against the previous gate's ledger — a

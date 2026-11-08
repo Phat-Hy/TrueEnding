@@ -275,7 +275,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             body.append('    cpu->gpr[%d] = %du;   /* addi r%d,0,%d */' % (d, v & 0xFFFFFFFF, d, v))
         else:
             body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* addi r%d,r%d,%d */' % (d, a, v & 0xFFFFFFFF, d, a, v))
-    elif kind in ('add', 'subf', 'and', 'orx', 'xor', 'nor', 'slw', 'srw', 'sraw'):
+    elif kind in ('add', 'subf', 'and', 'orx', 'orc', 'xor', 'nor', 'slw', 'srw', 'sraw'):
         m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
         if not m: raise Refuse(ops)
         d, a, b = (int(x) for x in m.groups())
@@ -288,6 +288,12 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             C = '%s & %s' % (A, B)
         elif kind == 'orx':
             C = '%s | %s' % (A, B)
+        elif kind == 'orc':
+            # 5c.46 AP-CH: `orc rD,rA,rB` is `gpr[D] = gpr[A] | ~gpr[B]` - the chunk's own text at
+            # `// 80091724: orc r4, r4, r5` -> `ctx->gpr[4] = ctx->gpr[4] | ~ctx->gpr[5];`. It was the
+            # single piece of font_renderString (0.507 %) that still refused, and `u32 | ~u32` is exact
+            # in C for a 32-bit operand (no promotion surprise, unlike a sub-word form).
+            C = '%s | ~%s' % (A, B)
         elif kind == 'xor':
             C = '%s ^ %s' % (A, B)
         elif kind == 'nor':
@@ -402,7 +408,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && '
                     '((value << (32u - %du)) != 0)) ? 0x20000000u : 0u); }   /* srawi %s */'
                     % (sh, ops))
-    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu'):
+    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu', 'sthu'):
         # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
         # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),
         # which is a silent register corruption that no r3/pc check can see. It cost 534 stores of a
@@ -423,13 +429,13 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
             ea, upd = ea_of(base, off), reg(base)
-        elif kind == 'stbu':
+        elif kind in ('stbu', 'sthu'):
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             if not m:
                 raise Refuse(ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
             if base == 'r0':
-                raise Refuse('stbu with rA = 0')     # reserved by the ISA: no address, no update
+                raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no address, no update
             ea, upd = ea_of(base, off), reg(base)
         elif kind == 'stwux':
             m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
@@ -444,6 +450,10 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             if kind == 'stbu':
                 body.append('    { u32 ea = %s; mem_write8(cpu, ea, (u8)cpu->gpr[%d]);'
                             ' cpu->gpr[%d] = ea; }   /* stbu r%d,%d(%s) */'
+                            % (ea, s, upd, s, off, base))
+            elif kind == 'sthu':
+                body.append('    { u32 ea = %s; mem_write16(cpu, ea, (u16)cpu->gpr[%d]);'
+                            ' cpu->gpr[%d] = ea; }   /* sthu r%d,%d(%s) */'
                             % (ea, s, upd, s, off, base))
             else:
                 body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
@@ -1012,13 +1022,16 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     '   /* %s %s */' % (d, d, (~mask) & 0xFFFFFFFF, mask, kind, ops))
         if kind.endswith('.'):
             body += _cr0_lines('cpu->gpr[%d]' % d)
-    elif kind in ('lwzu', 'lbzu'):
+    elif kind in ('lwzu', 'lbzu', 'lhzu'):
         # 5c.46 AP-CF: `lbzu` is `lwzu`'s byte form and was the ONE refusal on `memcmp` (0.594 % of
         # sampled dispatches) and `CXUncompressLZ` (2.839 %). The chunk's own rendering, copied:
         #     u32 ea = ctx->gpr[A] + (u32)(s32)(d);
         #     ctx->gpr[D] = mem_read8(ctx, ea);
         #     ctx->gpr[A] = ea;
         # The order matters when D == A (the load writes D, then A = EA, so the final value is EA).
+        # 5c.46 AP-CH: `lhzu` is the halfword form (`// 800DD9B4: lhzu r0, 2(r31)` ->
+        # `gpr[0] = mem_read16(ctx, ea); gpr[31] = ea;`) and was the one refusal on `wcsncpy` 0.166 %
+        # and `wcslen` 0.128 %, i.e. the wide-string pair.
         m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
         if not m:
             raise Refuse(ops)
@@ -1029,6 +1042,9 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         if kind == 'lwzu':
             body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read32(cpu, ea); cpu->gpr[%d] = ea; }'
                         '   /* lwzu %s */' % (ea, d, reg(base), ops))
+        elif kind == 'lhzu':
+            body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read16(cpu, ea); cpu->gpr[%d] = ea; }'
+                        '   /* lhzu %s */' % (ea, d, reg(base), ops))
         else:
             body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read8(cpu, ea); cpu->gpr[%d] = ea; }'
                         '   /* lbzu %s */' % (ea, d, reg(base), ops))

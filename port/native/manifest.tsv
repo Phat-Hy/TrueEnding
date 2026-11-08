@@ -2900,3 +2900,135 @@
 0x80089ACC	tls_native_fn_80089ACC	pc	none	# piece 0 (returns cpu->lr)
 # ---- fn_806130F0 (0x806130F0, GXAttr.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x806130F0	tls_native_fn_806130F0	pc	none	yield:0x80613108	# piece 0 (returns cpu->lr)
+# ---- wcsncpy (0x80686A80, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80686A80	tls_native_fn_80686A80	pc	none	yield:0x80686A90,yield:0x80686AA8	# piece 0 (returns cpu->lr)
+# ---- wcslen (0x80686A48, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80686A48	tls_native_fn_80686A48	pc	none	yield:0x80686A50	# piece 0 (returns cpu->lr)
+# ---- font_renderString (0x80234CD8, game_res_font.c): 91 of its pieces, EMITTED from the plan (0 refused), 91 new row(s).
+0x80234CD8	tls_native_fn_80234CD8	pc	none	0x80695E94	0x80234CFC	# piece 0
+0x80234CFC	tls_native_fn_80234CFC	pc	none	# piece 1 (returns cpu->lr)
+0x80234D40	tls_native_fn_80234D40	pc	none	yield:0x80234D94,yield:0x80234DA0	# piece 2 (returns cpu->lr)
+0x80234DBC	tls_native_fn_80234DBC	pc	none	0x805F9940	0x80234E0C	# piece 3
+0x80234E0C	tls_native_fn_80234E0C	pc	none	0x805F9940	0x80234E30	# piece 4
+0x80234E30	tls_native_fn_80234E30	pc	none	0x805F9940	0x80234E54	# piece 5
+0x80234E54	tls_native_fn_80234E54	pc	none	# piece 6 (returns cpu->lr)
+0x80234EB8	tls_native_fn_80234EB8	pc	none	dyn	# piece 7 (indirect exit: the body returns the target it computes)
+0x80234F8C	tls_native_fn_80234F8C	pc	none	dyn	# piece 8 (indirect exit: the body returns the target it computes)
+0x8023506C	tls_native_fn_8023506C	pc	none	0x80076760	0x8023507C	# piece 9
+0x8023507C	tls_native_fn_8023507C	pc	none	0x80076760	0x80235090	# piece 10
+0x80235090	tls_native_fn_80235090	pc	none	0x80076760	0x802350A0	# piece 11
+0x802350A0	tls_native_fn_802350A0	pc	none	0x80615D20	0x802350A8	# piece 12
+0x802350A8	tls_native_fn_802350A8	pc	none	0x80613BB0	0x802350B0	# piece 13
+0x802350B0	tls_native_fn_802350B0	pc	none	0x806179E0	0x802350B8	# piece 14
+0x802350B8	tls_native_fn_802350B8	pc	none	0x80617880	0x802350CC	# piece 15
+0x802350CC	tls_native_fn_802350CC	pc	none	0x806173E0	0x802350E4	# piece 16
+0x802350E4	tls_native_fn_802350E4	pc	none	0x80617420	0x802350FC	# piece 17
+0x802350FC	tls_native_fn_802350FC	pc	none	0x80617460	0x80235118	# piece 18
+0x80235118	tls_native_fn_80235118	pc	none	0x806174C0	0x80235134	# piece 19
+0x80235134	tls_native_fn_80235134	pc	none	0x80617650	0x80235140	# piece 20
+0x80235140	tls_native_fn_80235140	pc	none	0x806176A0	0x8023514C	# piece 21
+0x8023514C	tls_native_fn_8023514C	pc	none	0x80617220	0x80235154	# piece 22
+0x80235154	tls_native_fn_80235154	pc	none	0x80617880	0x80235168	# piece 23
+0x80235168	tls_native_fn_80235168	pc	none	0x806173E0	0x80235180	# piece 24
+0x80235180	tls_native_fn_80235180	pc	none	0x80617420	0x80235198	# piece 25
+0x80235198	tls_native_fn_80235198	pc	none	0x80617460	0x802351B4	# piece 26
+0x802351B4	tls_native_fn_802351B4	pc	none	0x806174C0	0x802351D0	# piece 27
+0x802351D0	tls_native_fn_802351D0	pc	none	0x80617650	0x802351DC	# piece 28
+0x802351DC	tls_native_fn_802351DC	pc	none	0x806176A0	0x802351E8	# piece 29
+0x802351E8	tls_native_fn_802351E8	pc	none	0x80617220	0x802351F0	# piece 30
+0x802351F0	tls_native_fn_802351F0	pc	none	0x80617730	0x80235208	# piece 31
+0x80235208	tls_native_fn_80235208	pc	none	0x806176F0	0x80235218	# piece 32
+0x80235218	tls_native_fn_80235218	pc	none	0x80615B60	0x80235240	# piece 33
+0x80235240	tls_native_fn_80235240	pc	none	0x80615D50	0x80235260	# piece 34
+0x80235260	tls_native_fn_80235260	pc	none	0x80613960	0x8023527C	# piece 35
+0x8023527C	tls_native_fn_8023527C	pc	none	0x80613960	0x80235298	# piece 36
+0x80235298	tls_native_fn_80235298	pc	none	0x80618350	0x802352DC	# piece 37
+0x802352DC	tls_native_fn_802352DC	pc	none	0x80618400	0x802352E4	# piece 38
+0x802352E4	tls_native_fn_802352E4	pc	none	0x806134E0	0x802352E8	# piece 39
+0x802352E8	tls_native_fn_802352E8	pc	none	0x80612E80	0x802352F4	# piece 40
+0x802352F4	tls_native_fn_802352F4	pc	none	0x80612E80	0x80235300	# piece 41
+0x80235300	tls_native_fn_80235300	pc	none	0x80613520	0x80235318	# piece 42
+0x80235318	tls_native_fn_80235318	pc	none	0x80613520	0x80235330	# piece 43
+0x80235330	tls_native_fn_80235330	pc	none	0x800C2448	0x80235340	# piece 44
+0x80235340	tls_native_fn_80235340	pc	none	0x80079994	0x8023534C	# piece 45
+0x8023534C	tls_native_fn_8023534C	pc	none	0x80615AE0	0x80235358	# piece 46
+0x80235358	tls_native_fn_80235358	pc	none	0x805F8CA0	0x80235398	# piece 47
+0x80235398	tls_native_fn_80235398	pc	none	0x805F8C50	0x802353D8	# piece 48
+0x802353D8	tls_native_fn_802353D8	pc	none	0x806183A0	0x802353E4	# piece 49
+0x802353E4	tls_native_fn_802353E4	pc	none	# piece 50 (returns cpu->lr)
+#0x802354B0	tls_native_fn_802354B0	pc	none	0x806134E0	0x802354B4	# piece 51   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802354B4	tls_native_fn_802354B4	pc	none	0x80612E80	0x802354C0	# piece 52   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802354C0	tls_native_fn_802354C0	pc	none	0x80612E80	0x802354CC	# piece 53   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802354CC	tls_native_fn_802354CC	pc	none	0x80613520	0x802354E4	# piece 54   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802354E4	tls_native_fn_802354E4	pc	none	0x80613520	0x802354FC	# piece 55   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802354FC	tls_native_fn_802354FC	pc	none	# piece 56 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x80235524	tls_native_fn_80235524	pc	none	0x80613BB0	0x8023552C	# piece 57
+0x8023552C	tls_native_fn_8023552C	pc	none	# piece 58 (returns cpu->lr)
+0x80235544	tls_native_fn_80235544	pc	none	0x80613BB0	0x8023554C	# piece 59
+0x8023554C	tls_native_fn_8023554C	pc	none	0x80076760	0x8023556C	# piece 60
+0x8023556C	tls_native_fn_8023556C	pc	none	0x80076760	0x8023557C	# piece 61
+0x8023557C	tls_native_fn_8023557C	pc	none	0x80076760	0x80235590	# piece 62
+0x80235590	tls_native_fn_80235590	pc	none	# piece 63 (returns cpu->lr)
+0x802355F8	tls_native_fn_802355F8	pc	none	0x800763C0	0x80235608	# piece 64
+0x80235608	tls_native_fn_80235608	pc	none	# piece 65 (returns cpu->lr)
+0x80235634	tls_native_fn_80235634	pc	none	# piece 66 (returns cpu->lr)
+#0x80235650	tls_native_fn_80235650	pc	none	# piece 67 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235694	tls_native_fn_80235694	pc	none	0x80615D50	0x802356B4	# piece 68   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356B4	tls_native_fn_802356B4	pc	none	0x806134E0	0x802356B8	# piece 69   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356B8	tls_native_fn_802356B8	pc	none	0x80612E80	0x802356C4	# piece 70   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356C4	tls_native_fn_802356C4	pc	none	0x80612E80	0x802356D0	# piece 71   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356D0	tls_native_fn_802356D0	pc	none	0x80612E80	0x802356DC	# piece 72   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356DC	tls_native_fn_802356DC	pc	none	0x80613520	0x802356F4	# piece 73   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802356F4	tls_native_fn_802356F4	pc	none	0x80613520	0x8023570C	# piece 74   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8023570C	tls_native_fn_8023570C	pc	none	0x80613520	0x80235724	# piece 75   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235724	tls_native_fn_80235724	pc	none	0x80076760	0x80235744	# piece 76   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235744	tls_native_fn_80235744	pc	none	0x80076760	0x80235754	# piece 77   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235754	tls_native_fn_80235754	pc	none	0x80076760	0x80235768	# piece 78   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235768	tls_native_fn_80235768	pc	none	# piece 79 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802357D0	tls_native_fn_802357D0	pc	none	0x800763C0	0x802357E0	# piece 80   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802357E0	tls_native_fn_802357E0	pc	none	# piece 81 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8023580C	tls_native_fn_8023580C	pc	none	# piece 82 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235828	tls_native_fn_80235828	pc	none	0x805F8CA0	0x80235864	# piece 83   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80235864	tls_native_fn_80235864	pc	none	0x805F8C50	0x802358A0	# piece 84   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802358A0	tls_native_fn_802358A0	pc	none	0x806183A0	0x802358AC	# piece 85   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x802358AC	tls_native_fn_802358AC	pc	none	# piece 86 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8023590C	tls_native_fn_8023590C	pc	none	yield:0x80235420,yield:0x8023542C	# piece 87 (returns cpu->lr)
+0x80235918	tls_native_fn_80235918	pc	none	yield:0x80235420,yield:0x8023542C	# piece 88 (returns cpu->lr)
+0x80235940	tls_native_fn_80235940	pc	none	0x80695EE0	0x80235958	# piece 89
+0x80235958	tls_native_fn_80235958	pc	none	ret:484	# piece 90 (returns the caller's lr from r1+484 - 4 columns?)
+# ---- fn_8009ADA4 (0x8009ADA4, game_focus.c): 35 of its pieces, EMITTED from the plan (0 refused), 35 new row(s).
+0x8009ADA4	tls_native_fn_8009ADA4	pc	none	0x80695E78	0x8009ADF0	# piece 0
+0x8009ADF0	tls_native_fn_8009ADF0	pc	none	yield:0x8009AE88	# piece 1 (returns cpu->lr)
+0x8009B004	tls_native_fn_8009B004	pc	none	# piece 2 (returns cpu->lr)
+0x8009B050	tls_native_fn_8009B050	pc	none	# piece 3 (returns cpu->lr)
+0x8009B108	tls_native_fn_8009B108	pc	none	0x8072D210	0x8009B11C	# piece 4
+0x8009B11C	tls_native_fn_8009B11C	pc	none	0x8072D210	0x8009B130	# piece 5
+0x8009B130	tls_native_fn_8009B130	pc	none	# piece 6 (returns cpu->lr)
+0x8009B1D4	tls_native_fn_8009B1D4	pc	none	0x8072D210	0x8009B1E8	# piece 7
+0x8009B1E8	tls_native_fn_8009B1E8	pc	none	0x8072D210	0x8009B1FC	# piece 8
+0x8009B1FC	tls_native_fn_8009B1FC	pc	none	0x805F99F0	0x8009B26C	# piece 9
+0x8009B26C	tls_native_fn_8009B26C	pc	none	# piece 10 (returns cpu->lr)
+0x8009B310	tls_native_fn_8009B310	pc	none	0x8072D210	0x8009B324	# piece 11
+0x8009B324	tls_native_fn_8009B324	pc	none	0x8072D210	0x8009B338	# piece 12
+0x8009B338	tls_native_fn_8009B338	pc	none	0x805F9190	0x8009B3B8	# piece 13
+0x8009B3B8	tls_native_fn_8009B3B8	pc	none	0x805F89F0	0x8009B3E0	# piece 14
+0x8009B3E0	tls_native_fn_8009B3E0	pc	none	# piece 15 (returns cpu->lr)
+0x8009B4FC	tls_native_fn_8009B4FC	pc	none	yield:0x8009B520	# piece 16 (returns cpu->lr)
+#0x8009B564	tls_native_fn_8009B564	pc	none	0x80084A78	0x8009B574	# piece 17   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B574	tls_native_fn_8009B574	pc	none	0x800844D8	0x8009B590	# piece 18   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B590	tls_native_fn_8009B590	pc	none	# piece 19 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B5C8	tls_native_fn_8009B5C8	pc	none	0x806822AC	0x8009B5D8	# piece 20   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B5D8	tls_native_fn_8009B5D8	pc	none	0x800DCA6C	0x8009B5E8	# piece 21   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B5E8	tls_native_fn_8009B5E8	pc	none	dyn	# piece 22 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B610	tls_native_fn_8009B610	pc	none	dyn	# piece 23 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8009B684	tls_native_fn_8009B684	pc	none	0x805F89F0	0x8009B6C8	# piece 24
+0x8009B6C8	tls_native_fn_8009B6C8	pc	none	# piece 25 (returns cpu->lr)
+0x8009B7A8	tls_native_fn_8009B7A8	pc	none	yield:0x8009ADA4,yield:0x8009AE88	# piece 26 (returns cpu->lr)
+#0x8009B7F0	tls_native_fn_8009B7F0	pc	none	0x80084A78	0x8009B800	# piece 27   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B800	tls_native_fn_8009B800	pc	none	0x800844D8	0x8009B81C	# piece 28   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B81C	tls_native_fn_8009B81C	pc	none	# piece 29 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B854	tls_native_fn_8009B854	pc	none	0x806822AC	0x8009B864	# piece 30   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B864	tls_native_fn_8009B864	pc	none	0x800DCA6C	0x8009B874	# piece 31   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B874	tls_native_fn_8009B874	pc	none	dyn	# piece 32 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009B89C	tls_native_fn_8009B89C	pc	none	dyn	# piece 33 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8009B928	tls_native_fn_8009B928	pc	none	ret:916	# piece 34 (returns the caller's lr from r1+916 - 4 columns?)
