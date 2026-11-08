@@ -1789,7 +1789,17 @@ def check_rows():
             # after ONE chunk call, because the original's dispatch ends at its first hand-over - a
             # loop head or the indirect transfer), so it does not need the atom to get the stop; a
             # non-yielding row does.
-            if not row_dyn and not row_yields:
+            #
+            # 5c.46 AP-EL: AND A `selfdc` ROW HAS THE SAME CONTRACT, for the same reason. A region
+            # whose in-block callee LEAVES the chunk is one dispatch (AP-EB's form, `self_dc` is a
+            # real argument of `tls_native_dispatch_probe`), and when such a region ALSO owns an
+            # indirect transfer the body still returns the target that transfer computes - so the
+            # oracle's one-dispatch stop is exactly the pc the body hands over, and the row needs no
+            # `dyn` atom. This rule refused radar_addBlipEntry's `0x800902C0`
+            # (indirect exits 80090328 / 8009037C / 800903B8 / 800903F8 inside a region that also
+            # calls the blocked 0x800904E0) that the EMITTER itself produced and that AP-EK then
+            # measured at 46 756 dispatches with 0 wrong pc - the second derivation was the stale one.
+            if not row_dyn and not row_yields and not row_selfdc:
                 note.append('indirect exit at %s but the row says neither `dyn` nor `yield`: the '
                             'oracle would stop somewhere the original did not'
                             % ', '.join('%08X' % s for s in ind_sites))

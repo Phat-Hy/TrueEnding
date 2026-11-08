@@ -3450,3 +3450,66 @@
 # ---- fn_806180B0 (0x806180B0, str.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x806180B0	tls_native_fn_806180B0	pc	none	# piece 0 (returns cpu->lr)
 #0x806181C0	tls_native_fn_806181C0	pc	none	# piece 1 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b59_apej.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+# ---- fn_8049AA1C (0x8049AA1C, fn_8049AA1C.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x8049AA1C	tls_native_fn_8049AA1C	pc	none	yield:0x8049AAC0	# piece 0 (returns cpu->lr)
+#0x8049AA5C	tls_native_fn_8049AA5C	pc	none	0x800902C0	0x8049AA74	# piece 1   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8049AA74	tls_native_fn_8049AA74	pc	none	ret:52,dyn	# piece 2 (returns the caller's lr from r1+52 - 4 columns?)   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8049AACC	tls_native_fn_8049AACC	pc	none	ret:52,yield:0x8049AAC0	# piece 3 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- atoi (0x80684600, msl_c.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80684600	tls_native_fn_80684600	pc	none	0x80683BB0	0x80684644	# piece 0
+0x80684644	tls_native_fn_80684644	pc	none	ret:52	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- town_updateInteractionPoint (0x80083AD4, game_town.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x80083AD4	tls_native_fn_80083AD4	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+#0x80083B28	tls_native_fn_80083B28	pc	none	dyn	# piece 1 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80083DF0	tls_native_fn_80083DF0	pc	none	ret:36	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+# ---- str_nextToken (0x8007A994, str.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8007A994	tls_native_fn_8007A994	pc	none	# piece 0 (returns cpu->lr)
+0x8007A9D0	tls_native_fn_8007A9D0	pc	none	ret:36,yield:0x8007A9B8	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+0x8007A9FC	tls_native_fn_8007A9FC	pc	none	ret:36,yield:0x8007A9E0	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8004D124 (0x8004D124, fn_8004D124.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8004D124	tls_native_fn_8004D124	pc	none	yield:0x8004D15C,yield:0x8004D1B4	# piece 0 (returns cpu->lr)
+0x8004D188	tls_native_fn_8004D188	pc	none	ret:36,yield:0x8004D15C,yield:0x8004D1B4	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8004CD5C (0x8004CD5C, fn_8004CD5C.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8004CD5C	tls_native_fn_8004CD5C	pc	none	yield:0x8004CDC4	# piece 0 (returns cpu->lr)
+#0x8004CEBC	tls_native_fn_8004CEBC	pc	none	ret:84,yield:0x8004CDC4	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)   # 5c.46 AP-EL: HELD, measured - THE AP-EK CULPRIT, found by bisecting the 47-row slice with the gate. This ONE row moves the content frame 2800: with it, 65517FCF... luma 37.86 and the frame block total 37884577 (-19, all of it at sampled frame 2790); without it, 54CB46BD... luma 38.20 and 37884596. Measured by subtraction on the same accepted base (2 108 rows): state L = 39 slice rows PASSES (gate_b72_apel_land39.log), state L + this row FAILS with the identical hash (gate_b71_bisect_tail1.log, and the same 65517FCF in all nine failing bisect builds: b63 full 47, b64 minus GXInitLightObj, b66 half B, b67 B-left, b69 atoi+this function, b71 this row). Every per-row instrument is clean on it - pc, lr, decrementer drain, register file (GPR/FPR/ps1/gpr/msr/sr/cr/xer/ctr/fpscr), stores and the GX stream all agree - so the defect is the SCHEDULE of suspensions at its back edge (0x8004CF18 -> 0x8004CDC4), not a value. It is 0.032 % and 133 400 dispatches in the gate; a row that moves a reference frame is not shippable, so it is held with its measurement rather than emitted.
+# ---- atn_normalizePath (0x8006A950, atn_util.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8006A950	tls_native_fn_8006A950	pc	none	0x8069533C	0x8006A968	# piece 0
+0x8006A968	tls_native_fn_8006A968	pc	none	ret:20,yield:0x8006A978	# piece 1 (returns the caller's lr from r1+20 - 4 columns?)
+# ---- parse_format (0x8067E5FC, msl_c.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8067E5FC	tls_native_fn_8067E5FC	pc	none	yield:0x8067E67C,yield:0x8067E754,yield:0x8067E840	# piece 0 (returns cpu->lr)
+#0x8067E718	tls_native_fn_8067E718	pc	none	ret:52,yield:0x8067E840	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8067E80C	tls_native_fn_8067E80C	pc	none	ret:52,dyn	# piece 2 (returns the caller's lr from r1+52 - 4 columns?)   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+# ---- fn_80687498 (0x80687498, fn_80687498.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x80687498	tls_native_fn_80687498	pc	none	# piece 0 (returns cpu->lr)
+0x80687514	tls_native_fn_80687514	pc	none	ret:52	# piece 1 (returns the caller's lr from r1+52 - 4 columns?)
+0x80687680	tls_native_fn_80687680	pc	none	ret:52	# piece 2 (returns the caller's lr from r1+52 - 4 columns?)
+# ---- GXInitLightObj (0x80615FF0, GXLight.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x80615FF0	tls_native_fn_80615FF0	pc	none	0x80695EA0	0x80616004	# piece 0
+0x80616004	tls_native_fn_80616004	pc	none	0x80006648	0x80616030	# piece 1
+0x80616030	tls_native_fn_80616030	pc	none	dyn	# piece 2 (indirect exit: the body returns the target it computes)
+0x806161EC	tls_native_fn_806161EC	pc	none	ret:68	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- mem_free (0x800844D8, mem.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x800844D8	tls_native_fn_800844D8	pc	none	yield:0x8008456C,yield:0x800845E0	# piece 0 (returns cpu->lr)
+0x80084630	tls_native_fn_80084630	pc	none	0x80695420	0x8008464C	# piece 1
+0x8008464C	tls_native_fn_8008464C	pc	none	0x800832AC	0x8008466C	# piece 2
+0x8008466C	tls_native_fn_8008466C	pc	none	ret:20	# piece 3 (returns the caller's lr from r1+20 - 4 columns?)
+# ---- radar_addBlipEntry (0x800902C0, radar.c): 3 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x800902C0	tls_native_fn_800902C0	pc	none	selfdc	# piece 0 (returns cpu->lr)
+0x80090438	tls_native_fn_80090438	pc	none	ret:164,dyn	# piece 1 (returns the caller's lr from r1+164 - 4 columns?)
+0x8009044C	tls_native_fn_8009044C	pc	none	ret:164,dyn	# piece 2 (returns the caller's lr from r1+164 - 4 columns?)
+# ---- fn_80617A10 (0x80617A10, fn_80617A10.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80617A10	tls_native_fn_80617A10	pc	none	yield:0x80617AD8,yield:0x80617AF8	# piece 0 (returns cpu->lr)
+0x80617B54	tls_native_fn_80617B54	pc	none	ret:68	# piece 1 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- fn_8070A620 (0x8070A620, fn_8070A620.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x8070A620	tls_native_fn_8070A620	pc	none	0x80695EA8	0x8070A674	# piece 0
+0x8070A674	tls_native_fn_8070A674	pc	none	# piece 1 (returns cpu->lr)
+0x8070A874	tls_native_fn_8070A874	pc	none	yield:0x8070A864	# piece 2 (returns cpu->lr)
+0x8070A9D8	tls_native_fn_8070A9D8	pc	none	ret:212	# piece 3 (returns the caller's lr from r1+212 - 4 columns?)
+# ---- OSUnlockMutex (0x805F3210, OS.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x805F3210	tls_native_fn_805F3210	pc	none	0x805F4BD0	0x805F3238	# piece 0
+0x805F3238	tls_native_fn_805F3238	pc	none	ret:36	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+#0x805F32A8	tls_native_fn_805F32A8	pc	none	0x805F5D60	0x805F32B4	# piece 2   # 5c.46 AP-EL: HELD, measured. 0 call(s) in the 3 520-frame gate logs_ap/gate_b63_apel_full47.log.a1 (the full 47-row AP-EK slice), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x805F32B4	tls_native_fn_805F32B4	pc	none	ret:36	# piece 3 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8004CF3C (0x8004CF3C, fn_8004CF3C.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8004CF3C	tls_native_fn_8004CF3C	pc	none	yield:0x8004CFA4	# piece 0 (returns cpu->lr)
+0x8004D09C	tls_native_fn_8004D09C	pc	none	ret:84,yield:0x8004CFA4	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
