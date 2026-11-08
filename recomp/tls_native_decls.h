@@ -1767,6 +1767,37 @@ extern u32 tls_native_fn_800A7FCC(CPUState* cpu);
 extern u32 tls_native_fn_800A80B8(CPUState* cpu);
 extern u32 tls_native_fn_800A812C(CPUState* cpu);
 extern u32 tls_native_fn_8067FD9C(CPUState* cpu);
+extern u32 tls_native_fn_8068AD58(CPUState* cpu);
+extern u32 tls_native_fn_8068A850(CPUState* cpu);
+extern u32 tls_native_fn_80231754(CPUState* cpu);
+extern u32 tls_native_fn_80231778(CPUState* cpu);
+extern u32 tls_native_fn_80231800(CPUState* cpu);
+extern u32 tls_native_fn_8023182C(CPUState* cpu);
+extern u32 tls_native_fn_8023192C(CPUState* cpu);
+extern u32 tls_native_fn_80013F78(CPUState* cpu);
+extern u32 tls_native_fn_8001409C(CPUState* cpu);
+extern u32 tls_native_fn_800140E0(CPUState* cpu);
+extern u32 tls_native_fn_800140F4(CPUState* cpu);
+extern u32 tls_native_fn_80014128(CPUState* cpu);
+extern u32 tls_native_fn_800141F0(CPUState* cpu);
+extern u32 tls_native_fn_80014200(CPUState* cpu);
+extern u32 tls_native_fn_80014238(CPUState* cpu);
+extern u32 tls_native_fn_80473958(CPUState* cpu);
+extern u32 tls_native_fn_80473960(CPUState* cpu);
+extern u32 tls_native_fn_80473968(CPUState* cpu);
+extern u32 tls_native_fn_80473970(CPUState* cpu);
+extern u32 tls_native_fn_804739D4(CPUState* cpu);
+extern u32 tls_native_fn_80473A00(CPUState* cpu);
+extern u32 tls_native_fn_80473A38(CPUState* cpu);
+extern u32 tls_native_fn_80473A44(CPUState* cpu);
+extern u32 tls_native_fn_80473A58(CPUState* cpu);
+extern u32 tls_native_fn_800A6198(CPUState* cpu);
+extern u32 tls_native_fn_800A61FC(CPUState* cpu);
+extern u32 tls_native_fn_800A620C(CPUState* cpu);
+extern u32 tls_native_fn_800A63E0(CPUState* cpu);
+extern u32 tls_native_fn_800A6400(CPUState* cpu);
+extern u32 tls_native_fn_800A6420(CPUState* cpu);
+extern u32 tls_native_fn_802328CC(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
