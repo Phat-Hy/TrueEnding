@@ -2869,3 +2869,34 @@
 0x80006594	tls_native_fn_80006594	pc	none	yield:0x800065B4,yield:0x800065EC,yield:0x8000661C,yield:0x80006638	# piece 0 (returns cpu->lr)
 # ---- memcmp (0x8067E23C, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x8067E23C	tls_native_fn_8067E23C	pc	none	yield:0x8067E24C	# piece 0 (returns cpu->lr)
+# ---- __save_fpr (0x80695DE0, runtime.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+#0x80695DE0	tls_native_fn_80695DE0	pc	none	# piece 0 (returns cpu->lr)   # 5c.46 AP-CG: HELD, measured. 0 call(s) in a 3 520-frame gate (logs_ap/gate_b48_apcg.log) and NO dispatch samples in logs_ap/coverage.tsv - this content never calls __save_fpr at its ENTRY, so the row is not coverage (the AP-EB rule). It is the fpr sibling of __save_gpr, whose row DOES dispatch 558 334 times; the two were unlocked together by the symbol-extent fix that un-clamped them from 4 B to their real 76 B. Without this row pc 0x80695DE0 runs the ORIGINAL chunk, as it did before the batch, so the hold cannot change the picture.
+# ---- __restore_fpr (0x80695E2C, runtime.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+#0x80695E2C	tls_native_fn_80695E2C	pc	none	# piece 0 (returns cpu->lr)   # 5c.46 AP-CG: HELD, measured. 0 call(s) in the same 3 520-frame gate and no dispatch samples - the fpr restore stub is never entered by this content (its gpr sibling __restore_gpr dispatches 558 334 times). Held rather than shipped; without it pc 0x80695E2C runs the ORIGINAL chunk, so the hold cannot change the picture.
+# ---- __save_gpr (0x80695E78, runtime.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80695E78	tls_native_fn_80695E78	pc	none	# piece 0 (returns cpu->lr)
+# ---- __restore_gpr (0x80695EC4, runtime.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80695EC4	tls_native_fn_80695EC4	pc	none	# piece 0 (returns cpu->lr)
+# ---- PSMTXConcat (0x805F89F0, PSMTX.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F89F0	tls_native_fn_805F89F0	pc	none	# piece 0 (returns cpu->lr)
+# ---- PSMTXMultVec (0x805F93C0, mtx.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F93C0	tls_native_fn_805F93C0	pc	none	# piece 0 (returns cpu->lr)
+# ---- PSMTXInvXpose (0x805F8DA0, PSMTX.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F8DA0	tls_native_fn_805F8DA0	pc	none	# piece 0 (returns cpu->lr)
+# ---- PSMTXMultVecArray (0x805F9420, mtx.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F9420	tls_native_fn_805F9420	pc	none	yield:0x805F946C	# piece 0 (returns cpu->lr)
+# ---- PSVECMag (0x805F9940, vec.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x805F9940	tls_native_fn_805F9940	pc	none	# piece 0 (returns cpu->lr)
+# ---- gx_setRenderStateParam (0x80076760, game_sequence.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80076760	tls_native_fn_80076760	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+# ---- str_findChar (0x800DC6B4, game_sky.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x800DC6B4	tls_native_fn_800DC6B4	pc	none	0x8069533C	0x800DC6D4	# piece 0
+0x800DC6D4	tls_native_fn_800DC6D4	pc	none	ret:36,yield:0x800DC70C,yield:0x800DC834	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- strchr (0x80682584, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80682584	tls_native_fn_80682584	pc	none	yield:0x80682590	# piece 0 (returns cpu->lr)
+# ---- memmove (0x8067E118, msl_c.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8067E118	tls_native_fn_8067E118	pc	none	yield:0x8067E198,yield:0x8067E1BC	# piece 0 (returns cpu->lr)
+# ---- area_getAreaId (0x80089ACC, game_area.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80089ACC	tls_native_fn_80089ACC	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_806130F0 (0x806130F0, GXAttr.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806130F0	tls_native_fn_806130F0	pc	none	yield:0x80613108	# piece 0 (returns cpu->lr)

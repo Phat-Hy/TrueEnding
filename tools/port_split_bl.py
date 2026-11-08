@@ -88,6 +88,7 @@ Usage:
   python tools/port_split_bl.py --check-rows         # every manifest row against the emitted code
 """
 import argparse
+import bisect
 import pathlib
 import re
 import sys
@@ -480,11 +481,27 @@ def parse_symbols():
         size = int(m.group(5), 16) if m.group(5) else 0
         funcs.setdefault(addr, {'name': m.group(1), 'section': sect, 'size': size})
     ordered = sorted(funcs)
+    sized = [a for a in ordered if funcs[a]['size']]
     for i, addr in enumerate(ordered):
         f = funcs[addr]
-        nxt = ordered[i + 1] if i + 1 < len(ordered) else addr + (f['size'] or 4)
         f['addr'] = addr
-        f['end'] = min(addr + f['size'], nxt) if f['size'] else nxt
+        # 5c.46 AP-CG: A ZERO-SIZE LABEL IS NOT A FUNCTION BOUNDARY. The MWCC runtime helpers carry a
+        # label every 4 bytes (`_savegpr_14` at 0x80695E78, `_savegpr_15` at 0x80695E7C, ...) inside one
+        # 76-byte function, so the old `min(addr+size, nxt)` clamped __save_gpr/__restore_gpr/
+        # __save_fpr/__restore_fpr to FOUR BYTES - the planner then saw a one-instruction "function"
+        # that ends in nothing (refused as "returns but does not end in blr"), while those four stubs
+        # carry ~4 % of all sampled dispatches and the chunk calls 0x80695E78 directly from a dozen
+        # other chunks, i.e. the ENTRY is dispatched. The extent is the symbol's own size, clamped only
+        # by the next SIZED function (overlapping symbols do occur and must still win).
+        if f['size']:
+            k = bisect.bisect_right(sized, addr)
+            nxt_sized = sized[k] if k < len(sized) else None
+            end = addr + f['size']
+            if nxt_sized is not None and nxt_sized < end:
+                end = nxt_sized
+            f['end'] = end
+        else:
+            f['end'] = ordered[i + 1] if i + 1 < len(ordered) else addr + 4
     return funcs
 
 

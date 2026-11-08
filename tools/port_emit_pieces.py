@@ -584,23 +584,134 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             body.append('    { u32 ea = %s; for (u32 k = %du; k < 32u; k++) cpu->gpr[k] ='
                         ' mem_read32(cpu, ea + 4u * (k - %du)); }   /* lmw %s */'
                         % (ea, d, d, ops))
-    elif kind in ('psq_l', 'psq_st', 'psq_lx', 'psq_stx'):
+    elif kind in ('psq_l', 'psq_st', 'psq_lx', 'psq_stx', 'psq_lu', 'psq_stu', 'psq_lux'):
+        # 5c.46 AP-CG: the UPDATE forms (`psq_lu`/`psq_stu`/`psq_lux`) are the same access plus
+        # `rA = EA`, and the chunk renders them exactly like the byte update forms with ONE exception:
+        # it guards the update with `if (ctx->exception) return;` after the access, because a faulting
+        # paired load/store must NOT update rA. The body keeps that guard as `if (ok)`, so a fault
+        # leaves rA alone (the register comparison covers rA, so this is the one thing a body cannot
+        # afford to get wrong here). `psq_stux` does not occur in this binary.
         if kind.endswith('x'):
             m = re.match(r'f(\d+), r(\d+), r(\d+), (\d+), (\d+)$', ops)
             if not m: raise Refuse(ops)
             fr, a, b, w, gqr = (int(x) for x in m.groups())
+            if a == 0 and kind.endswith('ux'):
+                raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no update register
             ea = 'cpu->gpr[%d]' % b if a == 0 else 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b)
             indexed = 'true'
+            upd = a
         else:
             m = re.match(r'f(\d+), ' + IMM + r'\((r\d+)\), (\d+), (\d+)$', ops)
             if not m: raise Refuse(ops)
             fr, off, base, w, gqr = int(m.group(1)), int(m.group(2)), m.group(3), int(m.group(4)), int(m.group(5))
+            if base == 'r0' and kind.endswith('u'):
+                raise Refuse('%s with rA = 0' % kind)
             ea, indexed = ea_of(base, off), 'false'
+            upd = reg(base) if kind.endswith('u') else None
         # The core helpers the generated chunk calls, so the body's paired-single access IS the
         # reference's: type-0 store flushes a denormal to +0 exactly as ppc_psq_store does.
         fn = 'ppc_psq_load_inline' if kind.startswith('psq_l') else 'ppc_psq_store_inline'
-        body.append('    %s(cpu, %du, %s, %s, %du, %s, 0x%su);   /* %s %s */'
-                    % (fn, fr, ea, 'true' if w else 'false', gqr, indexed, pc, kind, ops))
+        if upd is not None:
+            body.append('    { u32 ea = %s; bool ok = %s(cpu, %du, ea, %s, %du, %s, 0x%su);'
+                        % (ea, fn, fr, 'true' if w else 'false', gqr, indexed, pc))
+            body.append('      if (ok) cpu->gpr[%d] = ea; }   /* %s %s */' % (upd, kind, ops))
+        else:
+            body.append('    %s(cpu, %du, %s, %s, %du, %s, 0x%su);   /* %s %s */'
+                        % (fn, fr, ea, 'true' if w else 'false', gqr, indexed, pc, kind, ops))
+    elif kind in ('ps_add', 'ps_sub', 'ps_mul', 'ps_div'):
+        # 5c.46 AP-CG: THE PAIRED-SINGLE ARITHMETIC FAMILY, and the point is that the body does not
+        # implement it - it calls THE SAME `ppc_ps_*_op` helper the recompiled chunk calls, so denormal
+        # flush, the FPCC field and both halves of the pair cannot disagree with the reference. The
+        # chunk's text, copied verbatim (`// 8009C080: ps_mul f2, f2, f4` ->
+        # `ppc_ps_mul_op(ctx, 2, 2, 4)`), and the same four helpers cover add/sub/mul/div.
+        m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c = (int(x) for x in m.groups())
+        body.append('    ppc_ps_%s_op(cpu, %du, %du, %du);   /* %s %s */'
+                    % (kind[3:], d, a, c, kind, ops))
+    elif kind in ('ps_muls0', 'ps_muls1'):
+        # `ppc_ps_muls0(ctx, 2, 2, 0)` for `ps_muls0 f2, f2, f0`: the SCALAR is ps0 (muls0) or ps1
+        # (muls1) of the third operand, and the helper reads the pair exactly as the chunk does.
+        m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c = (int(x) for x in m.groups())
+        body.append('    ppc_%s(cpu, %du, %du, %du);   /* %s %s */' % (kind, d, a, c, kind, ops))
+    elif kind in ('ps_madd', 'ps_msub', 'ps_nmadd', 'ps_nmsub'):
+        # The chunk's form is `ppc_ps_madd_op(ctx, D, A, C, B, subtract, negative)`: `ps_madd` is
+        # (false, false), `ps_msub` (true, false), `ps_nmadd` (false, true), `ps_nmsub` (true, true) -
+        # all four verified against the chunk's own call at a real site.
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c, b = (int(x) for x in m.groups())
+        subtract = kind in ('ps_msub', 'ps_nmsub')
+        negative = kind in ('ps_nmadd', 'ps_nmsub')
+        body.append('    ppc_ps_madd_op(cpu, %du, %du, %du, %du, %s, %s);   /* %s %s */'
+                    % (d, a, c, b, 'true' if subtract else 'false',
+                       'true' if negative else 'false', kind, ops))
+    elif kind in ('ps_madds0', 'ps_madds1'):
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c, b = (int(x) for x in m.groups())
+        body.append('    ppc_%s(cpu, %du, %du, %du, %du);   /* %s %s */' % (kind, d, a, c, b, kind, ops))
+    elif kind in ('ps_sum0', 'ps_sum1'):
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c, b = (int(x) for x in m.groups())
+        body.append('    ppc_%s(cpu, %du, %du, %du, %du);   /* %s %s */' % (kind, d, a, c, b, kind, ops))
+    elif kind in ('ps_res', 'ps_rsqrte'):
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, b = (int(x) for x in m.groups())
+        body.append('    ppc_%s_op(cpu, %du, %du);   /* %s %s */' % (kind, d, b, kind, ops))
+    elif kind in ('ps_merge00', 'ps_merge01', 'ps_merge10', 'ps_merge11'):
+        # ps_mergeXY fD, fA, fB: the first half comes from psX of A, the second from psY of B, where
+        # ps0 is `fpr[]` and ps1 is `ps1[]`. The chunk inlines it as two assignments; copied here
+        # (merge00 f9,f11,f11 -> fpr[9]=fpr[11], ps1[9]=fpr[11]; merge10 f8,f4,f12 ->
+        # fpr[8]=ps1[4], ps1[8]=fpr[12]).
+        m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, b = (int(x) for x in m.groups())
+        h0 = 'cpu->ps1[%d]' % a if kind in ('ps_merge10', 'ps_merge11') else 'cpu->fpr[%d]' % a
+        h1 = 'cpu->ps1[%d]' % b if kind in ('ps_merge01', 'ps_merge11') else 'cpu->fpr[%d]' % b
+        body.append('    { f64 ps0 = %s; f64 ps1 = %s; cpu->fpr[%d] = ps0; cpu->ps1[%d] = ps1; }'
+                    '   /* %s %s */' % (h0, h1, d, d, kind, ops))
+    elif kind == 'ps_mr':
+        m = re.match(r'f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, b = (int(x) for x in m.groups())
+        body.append('    { cpu->fpr[%d] = cpu->fpr[%d]; cpu->ps1[%d] = cpu->ps1[%d]; }   /* ps_mr %s */'
+                    % (d, b, d, b, ops))
+    elif kind == 'ps_sel':
+        # `ps_sel fD, fA, fC, fB`: psX of A is the selector, fpr[] for ps0 and ps1[] for ps1 - the
+        # chunk compares the SINGLE (`(f32)ctx->fpr[4] >= 0.0f`), which a double comparison would get
+        # wrong for a value that rounds across zero.
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, c, b = (int(x) for x in m.groups())
+        body.append('    { cpu->fpr[%d] = ((f32)cpu->fpr[%d] >= 0.0f) ? cpu->fpr[%d] : cpu->fpr[%d];'
+                    % (d, a, c, b))
+        body.append('      cpu->ps1[%d] = ((f32)cpu->ps1[%d] >= 0.0f) ? cpu->ps1[%d] : cpu->ps1[%d]; }'
+                    '   /* ps_sel %s */' % (d, a, c, b, ops))
+    elif kind in ('ps_cmpu0', 'ps_cmpu1', 'ps_cmpo0', 'ps_cmpo1'):
+        # The chunk renders every one of the four as `ppc_fcmp(ctx, crfd, fpr[a], fpr[b], ordered)` -
+        # ps_cmpo0 -> (…, true) at `// 800B43DC`, so the ordered flag is the only difference between
+        # the four and ps_cmpx1 compares the same fpr[] halves as ps_cmpx0.
+        m = re.match(r'cr(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        cr, a, b = (int(x) for x in m.groups())
+        ordered = 'true' if kind.startswith('ps_cmpo') else 'false'
+        body.append('    ppc_fcmp(cpu, %du, cpu->fpr[%d], cpu->fpr[%d], %s);   /* %s %s */'
+                    % (cr, a, b, ordered, kind, ops))
     elif kind in ('fadds', 'fsubs', 'fmuls', 'fdivs', 'fadd', 'fsub', 'fmul', 'fdiv'):
         m = re.match(r'f(\d+), f(\d+), f(\d+)$', ops)
         d, a, b = (int(x) for x in m.groups())
@@ -616,7 +727,12 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             C = 'tls_f64_from_bits(tls_f64_bits(cpu->fpr[%d]) & 0x7FFFFFFFFFFFFFFFull)' % a
         body.append('    cpu->fpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
-    elif kind in ('fmadds', 'fmsubs', 'fnmadds', 'fnmsub', 'fmadd', 'fmsub', 'fnmadd', 'fnmsub'):
+    elif kind in ('fmadds', 'fmsubs', 'fnmadds', 'fnmsubs', 'fmadd', 'fmsub', 'fnmadd', 'fnmsub'):
+        # 5c.46 AP-CG: `fnmsubs` was never in this tuple - it was listed as a SECOND `'fnmsub'`, so the
+        # single-precision negative form fell through to "unknown instruction" and refused `PSVECMag`
+        # (0.171 %). The chunk's own rendering of `fnmsubs f1,f1,f2,f0` is
+        # `ppc_fma(ctx, fpr[1], fpr[2], fpr[0], true, true, true, &fpr[1] = ...)`, which is exactly what
+        # the flags below compute for this name, so the fix is the name and nothing else.
         m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
         d, a, c, b = (int(x) for x in m.groups())
         single = kind.endswith('s')
