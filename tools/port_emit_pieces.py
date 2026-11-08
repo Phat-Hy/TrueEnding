@@ -1001,6 +1001,40 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                         % (_cr_test(bo, bi), charge, _edge(tgt), ops))
         else:
             body.append('    if (%s) %s   /* %s */' % (_cr_test(bo, bi), _edge(tgt), ops))
+    elif kind in ('bctrl', 'bctr', 'blrl'):
+        # 5c.46 AP-EA: THE DYNAMIC EXIT. The chunk's own text for each of these is an unconditional
+        #     { u32 target = ctx->ctr & ~3u;            (or ctx->lr for blrl)
+        #       ...; ctx->lr = <pc+4>;                  (bctrl/blrl only - the LINK)
+        #       ctx->pc = target; return; }
+        # i.e. the ORIGINAL's dispatch ENDED here whatever the target is, so the body hands the
+        # computed target to the chassis and the chassis dispatches it - the same physics as the
+        # cross-chunk `bl` exit, one step less knowable. The row says `dyn`, which is also what tells
+        # the probe to stop the oracle after this one dispatch (tls_native_probe_dyn), because the
+        # stop pc is data-dependent too.
+        #
+        # It is rendered as an EXIT only: in a region that is its own vertex (the region walk stopped
+        # here), and in a linear piece it must be the last instruction (the planner cuts a linked form
+        # at site+4, so the continuation is another piece). Anything else is a planner disagreement
+        # about where the piece ended, and is refused rather than rendered as a mid-body return.
+        if region is None and not last:
+            raise Refuse('%s at 0x%s is not the end of the piece' % (kind, pc))
+        if kind == 'bctrl':
+            body.append('    cpu->lr = 0x%08Xu;   /* the chunk\'s bctrl link */' % (int(pc, 16) + 4))
+            body.append('    return cpu->ctr & ~3u;   /* bctrl: the target is DATA-DEPENDENT - the '
+                        'chassis dispatches it */')
+        elif kind == 'blrl':
+            body.append('    { u32 tls_t = cpu->lr & ~3u; cpu->lr = 0x%08Xu;'
+                        ' return tls_t; }   /* blrl: link to our successor, jump through the old lr */'
+                        % (int(pc, 16) + 4))
+        else:
+            body.append('    return cpu->ctr & ~3u;   /* bctr: the target is DATA-DEPENDENT - the '
+                        'chassis dispatches it, and lr is untouched (no link) */')
+    elif kind in ('bcctrl', 'bcctr', 'bclrl'):
+        # The conditional/`bclrl` indirect forms: they need a CR test AND a fall-through edge (the
+        # not-taken path continues at pc+4). Zero of these occur in this binary (0 of 6 763 indirect
+        # instructions), so they are refused rather than emitted half-rendered.
+        raise Refuse('%s (conditional indirect transfer: not emitted by this code, and the binary '
+                     'contains none)' % kind)
     elif kind in ('nop',):
         body.append('    /* nop */')
     else:
@@ -1149,6 +1183,12 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
                         'body': body, 'ins': p['ins'], 'lr_off': lr_off, 'region': True,
                         'yield': sorted({h for h, _c in p['yield'].values()}),
+                        # 5c.46 AP-EA: an indirect transfer is an EXIT of this region, so its target
+                        # is data-dependent and the row says `dyn` - unless the row already yields (a
+                        # yielding row's probe stops after one dispatch anyway, which is the same
+                        # contract, and its 5th column already carries the heads).
+                        'dyn': (not p['yield']) and any(m in ('bctrl', 'bctr', 'blrl')
+                                                        for _a, m, _o in p['ins']),
                         'ret_plain': lr_off is None and
                         any(m in ('blr', 'bclr') for _a, m, _o in p['ins'])})
         continue
@@ -1177,6 +1217,35 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         body.append('    return 0x%su;   /* runs off the 16 KiB chunk boundary */' % handover)
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
                         'body': body, 'ins': p['ins'], 'lr_off': None, 'handover': handover})
+        continue
+    mid = re.match(r'indirect (\w+) at 0x([0-9A-F]{8})', rest)
+    if mid:
+        # 5c.46 AP-EA: THE DYNAMIC-EXIT PIECE. The piece ends at an indirect transfer, so its row has
+        # no callee to name and no boundary pc the manifest could hold - `dyn` is the whole contract:
+        # the body ends with the transfer and returns the target it computes. The planner cut the
+        # piece at the transfer (a linked form's continuation is the next piece), so the transfer must
+        # be the piece's own last instruction; anything else is a planner disagreement, not a body.
+        mnem, site = mid.group(1), int(mid.group(2), 16)
+        why = None
+        if not p['ins']:
+            why = 'empty instruction stream'
+        elif p['ins'][-1][0] != mid.group(2):
+            why = ('the plan says the indirect exit is at 0x%s but the piece ends at 0x%s'
+                   % (mid.group(2), p['ins'][-1][0]))
+        elif p['ins'][-1][1] != mnem:
+            why = 'the plan says `%s` at 0x%s but the piece ends in `%s`' % (mnem, mid.group(2),
+                                                                            p['ins'][-1][1])
+        if why:
+            refused.append((p['piece'], pc, why)); continue
+        body, callees = [], []
+        last = len(p['ins']) - 1
+        try:
+            for i, (addr, kind, ops) in enumerate(p['ins']):
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+        except Refuse as e:
+            refused.append((p['piece'], pc, str(e))); continue
+        emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
+                        'body': body, 'ins': p['ins'], 'dyn': True})
         continue
     m = re.match(r'call 0x([0-9A-F]{8}), continuation 0x([0-9A-F]{8})', rest)
     if not m and rest.startswith('returns (no call)'):
@@ -1244,8 +1313,12 @@ for r in refused[:40]:
     print('  refused piece %2d %s: %s' % r)
 def row_cols(e):
     """(5th column, evidence note) for one emitted row. 5c.46 AP-DI: the column is an ATOM LIST, so a
-    region that both returns through its frame slot and hands a loop head over can say both."""
+    region that both returns through its frame slot and hands a loop head over can say both.
+    5c.46 AP-EA: and `dyn` is an atom too - the row's own exit is an INDIRECT transfer, so the pc it
+    returns is computed at run time and the oracle must stop after one dispatch."""
     atoms = ['yield:0x%08X' % h for h in e.get('yield', [])]
+    if e.get('dyn'):
+        atoms.append('dyn')
     if e.get('handover') is not None:
         return ','.join(atoms), ('piece %d (runs off the chunk boundary at 0x%s)'
                                  % (e['piece'], e['handover']))
@@ -1255,6 +1328,9 @@ def row_cols(e):
         atoms.insert(0, 'ret:%d' % e['lr_off'])
         return (','.join(atoms), 'piece %d (returns the caller\'s lr from r1+%d - 4 columns?)'
                 % (e['piece'], e['lr_off']))
+    if e.get('dyn'):
+        return (','.join(atoms), 'piece %d (indirect exit: the body returns the target it computes)'
+                % e['piece'])
     return (','.join(atoms), 'piece %d (returns cpu->lr)' % e['piece'])
 
 

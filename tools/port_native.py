@@ -86,6 +86,7 @@ def load():
         cont = int(f[5], 16) if len(f) == 6 else None
         lr_slot = None
         yield_heads = []
+        dyn = False
         if len(f) >= 5:
             # 5c.46 AP-DE: `ret:<off>` in the 5th column marks a RETURNING piece - a split's last
             # piece, which ends in `blr` and returns the CALLER's lr from `[r1 + off]`. A bare hex 5th
@@ -108,6 +109,11 @@ def load():
                     lr_slot = int(a.split(':', 1)[1], 0)
                 elif low.startswith('yield:'):
                     yield_heads.append(int(a.split(':', 1)[1], 16))
+                elif low == 'dyn':
+                    # 5c.46 AP-EA: the row's own exit is an INDIRECT transfer, so the pc it returns
+                    # is computed at run time. The atom names no value - it asks the probe to STOP
+                    # AFTER ONE DISPATCH and compare against the target the original computed.
+                    dyn = True
                 else:
                     stop = int(a, 16)
         if ret_piece and (ret != 'pc' or cont is not None or lr_slot is None):
@@ -116,6 +122,10 @@ def load():
             raise SystemExit('`yield:` is only for a `pc` row with no continuation: %r' % line)
         if yield_heads and stop is not None:
             raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % line)
+        if dyn and ret != 'pc':
+            raise SystemExit('`dyn` is only for a `pc` row: %r' % line)
+        if dyn and stop is not None:
+            raise SystemExit('a row cannot name both a boundary pc and `dyn`: %r' % line)
         # 5c.46 AP-DJ: 8 -> 12, because a yielding region now also names the CALLEE of every in-block
         # call it contains (the chunk's in-chunk `bl` is a suspension point too). AP-DK raises it to 32:
         # a big region really does have many heads - fn_8046E890 has SEVENTEEN back edges and three
@@ -154,7 +164,7 @@ def load():
                 raise SystemExit('bad arg type %r' % a)
         rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': stop,
                      'cont': cont, 'ret_piece': ret_piece, 'lr_slot': lr_slot,
-                     'yield': yield_heads})
+                     'yield': yield_heads, 'dyn': dyn})
     if len({r['pc'] for r in rows}) != len(rows):
         raise SystemExit('duplicate pc in manifest')
     return rows
@@ -205,6 +215,16 @@ def render(rows):
                  ' * is a dispatch the original really spent. */')
     decls.append('extern int  tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, '
                  'int nheads, int lr_slot);')
+    decls.append('/* 5c.46 AP-EA: the probe a DYNAMIC-EXIT row uses (`dyn` in the manifest). A piece\n'
+                 ' * whose own exit is an INDIRECT transfer (`bctrl`/`bctr`) computes its target at\n'
+                 ' * run time, so no pc can be named - but the chunk\'s own text for the transfer is an\n'
+                 ' * unconditional `ctx->pc = target; return;`, so the original\'s dispatch ends THERE\n'
+                 ' * whatever the target is. The probe therefore stops after ONE dispatch and\n'
+                 ' * verify_piece compares the body\'s pc against `pc_end`, the target the original\n'
+                 ' * computed. `lr_slot` is `ret:<off>` when the same row can also return (>= 0), else -1.\n'
+                 ' * No block credit: the bctrl ends the original\'s block even for a same-chunk target\n'
+                 ' * (the chunk does not goto a computed pc), so both worlds dispatch the target. */')
+    decls.append('extern int  tls_native_probe_dyn(CPUState* ctx, u32 pc, int lr_slot);')
     decls.append('extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);')
     decls.append('/* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to')
     decls.append(' * continue at against the pc the ORIGINAL\'s block actually ended at (the')
@@ -315,6 +335,11 @@ def render(rows):
                              '%du, %d);'
                              % (r['pc'], ','.join('0x%08Xu' % h for h in r['yield']),
                                 len(r['yield']), r['lr_slot'] if r['ret_piece'] else -1))
+            elif r['dyn']:
+                # 5c.46 AP-EA: the row's exit is an indirect transfer, so the stop is ONE dispatch and
+                # the pc to compare is the target the original computed.
+                cases.append('            tls_native_probe_dyn(ctx, 0x%08Xu, %d);'
+                             % (r['pc'], r['lr_slot'] if r['ret_piece'] else -1))
             else:
                 cases.append('            %s(ctx, 0x%08Xu%s);'
                              % ('tls_native_probe_piece_return' if r['ret_piece']

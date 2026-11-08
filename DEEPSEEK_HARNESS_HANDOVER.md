@@ -4,6 +4,8 @@
 
 > **STRATEGY PIVOT (owner, 2026-11-03): THE DESTINATION IS NOW A NATIVE x86-64 BUILD FROM DECOMPILED C, NOT A FASTER STATIC-RECOMPILATION RUNTIME. READ `docs/NATIVE_PORT_PLAN.md` FIRST.** Runtime optimisation of the translation layer is deprioritised; the runner becomes the **oracle and delivery vehicle** (its gate is the behavioural contract, and decompiled functions are swapped into it one at a time as native replacements, so the game stays playable during the port). The metric changes from "% of the retail binary matched" to **"% of executed dispatches whose function has readable C"**, ordered by measured runtime weight. `recomp/host_runner.c` gains **`TLS_COVERAGE=1`**, which samples the dispatch PC every 8th block, resolves it to its function through `config/symbols.txt` (`tls_sym_fn_start`), and writes `logs_ap/coverage.tsv` every 500 frames and at exit. One 3 520-frame gate run: **3 664 of 18 055 functions execute (20.3 %), 1 976 352 B of 7 477 608 B of code (26.4 %)**, and dispatches concentrate hard — **top 2 = 52.9 %, top 47 = 80 %, top 126 = 90 %, top 223 = 95 %, top 561 = 99 %**. **`SelectThread` alone is 49.1 %** (the guest OS idle spin, which a native build does not have), with `__fill_mem` 3.9 %, `CXUncompressLZ` 2.8 %, `memcmp` 1.5 % and the save/restore-GPR stubs ~1.9 % — i.e. ~a third of the "executed" bytes are SDK/libc that a native port **implements** rather than decompiles. Two consequences stated up front: the first playable native slice is **~561 functions (~400-500 of them game code)**, not 18 055 — order of **2-4 months of continuous agent work** for the slice, most of a year for the full game; and **byte-matching is no longer required** (behaviour-equal readable C is), which is what makes that arithmetic possible. The one retrofitting cost that must not be deferred: the game is big-endian and the native build is little-endian, so decompiled C must make byte order explicit where the original type-puns. Runner **`2C46C9A1…`**, gate **PASS attempt 1** (`logs_ap/gate_coverage.log`).
 
+> **§5c.46 AP-EA (THE LAST SECTION): THE DYNAMIC-EXIT PIECE FORM IS BUILT — a piece whose own exit is an INDIRECT call is now a row, and the eight targets four sessions had to REFUSE are landed at the UNCHANGED references.** The chunk's own text for `bctrl`/`bctr`/`blrl` is an unconditional `ctx->pc = target; return;`, so the ORIGINAL's dispatch ends there **whatever the target is** — exactly a cross-chunk `bl` with the callee unknown, which means a `pc` row's value already IS the answer and the manifest needs only a new atom, **`dyn`** (no value to name). Landed: the planner cuts a **linear** piece at a linked indirect site's `site+4` (two-pass, and NOT inside a region — the first attempt shipped two rows that duplicate loop labels the parent region already contains), the emitter renders the three forms (`cpu->lr = <pc+4>; return cpu->ctr & ~3u;` for `bctrl`, no lr write for `bctr`), the probe gets `tls_native_probe_dyn` with **`one_dispatch` split out of `self_dc`** (stop the oracle after ONE dispatch; the target it computes is `pc_end`), and `bcctrl`/`bcctr`/`bclrl` stay refused because the binary contains **0 of 6 763** indirect instructions of those forms. **17 rows emitted (1 727 → 1 744), 14 dispatched, 3 HELD with their measurement** — `0x8009EDA4` is one the callee's `return_dispatch_` CHAINS into (same-chunk target on all 391 904 calls), two are in a range the content never enters — leaving **1 741 rows**. Gate **PASS attempt 1** (`logs_ap/gate_b44_apea2.log`) at handover 1 680, popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344: `[NativeCharge]` **43 245 805 = `[NativeLedger]`** over **95 657 584** calls (+3 569 416 dispatches replaced, **+0 blocks charged** — a `bctrl` ends the original's block even for a same-chunk target, so this row type needs NO credit, unlike a same-chunk RETURN), 1 507 359 540 bytes compared / **0 differing**, `[NativePiece]` 82 655 800 with **0/0/0/0** and the armed-register-file YES line, `[NativeCheck] 0`, `[NativeLeak] 0`, `--check-rows` 0 of 1 741, no undispatched row, binary **`CDC59530…`**. **And a correction to how a counter was being read: `[NativeIndirect]` does NOT shrink when a `dyn` row lands** (it is wired to an lr change per chassis dispatch, and the row sets the same lr a `bctrl` does) — so the migrated share is computed from the (site,target) pairs against the manifest, and on that method it goes **48.8 % → 84.8 %** of 7 281 900 attributable calls. What did NOT land is the `blocked` class, not the indirect one: `fn_806165B0`'s bctrl migrates (516 661 calls) but its next piece calls a callee that LEAVES the chunk, and `atn_Task_resume` refuses for the same reason.
+
 > **§5c.46 AP-CJ (2026-11-03, THE NATIVE-PORT THREAD'S FIRST ACCEPTANCE): THE MIGRATION ACCEPTANCE PROTOCOL IS BUILT, THE DIFFERENTIAL ORACLE'S ONE-IN-THOUSANDS DISAGREEMENT IS EXPLAINED AND FIXED, AND `0x800A05AC` IS THE FIRST FUNCTION MIGRATED AND ACCEPTED END TO END.** The gate passes **with `-ExtraEnv "TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1"`** at the unchanged references — handover **1 680**, popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B — with **zero** `[NativeCheck]` mismatches over **177 448** native calls, and two runs reproduce the charge statistics digit for digit (`logs_ap/gate_native_accept.log.a1`, `gate_native_charge2.log.a1`). **Two mechanisms had to be right, and the second was not in the brief:** (1) the charge is `guard` — the *further* dispatches the original consumed, because the native dispatch itself is already counted — added to the frame's block total by `host_runner.c`, and it is **data-dependent, not 1 per call**: the recompiled chunks suspend a loop at every back edge once the decrementer is exhausted, so a 31-element linear search costs ~19 dispatches/call (measured 19.091, histogram b1=54 800 … b8+=76 616); (2) **the decrementer must be charged too**, because that same suspend rule makes `downcount` decide *how many dispatches a frame's loops cost* — a native body that runs without decrementing changes the frame's shape even with the blocks matched. **The oracle was measuring the wrong code, and that was the whole "advisory only" problem:** chunks do not return to the chassis at every `blr` — while `downcount > -256` they continue at the return target *inside the chunk*, so an oracle block started at a function entry chained into its caller and reported *that* code's `r3`. Measured with the new `TLS_NATIVE_DIAG` (`logs_ap/perf/nativediag.log`, 3 mismatches in 3 520 frames): every one had `dc_entry=10000` (a slice start), a first block that ended at an unrelated pc (`0x800DC500`), and a re-run with an exhausted decrementer that **agreed with the native every time** (guard 2/37/2). Oracle runs now start from a clamped `downcount`, so their block sequence is the function's own and their result no longer depends on *when* the dispatch happened. **Speed with charging off is recorded but it is not the headline, and the honest reading is a null:** four interleaved 2 200-frame runs (`logs_ap/perf/ab_*`) — the two binaries no longer run the same content (handover 1 680/1 680 base vs 1 680 and **1 080** pilot; `vtx2100` 261 681/261 681 vs 233 178/91 569), which is exactly what the protocol predicts, so a fixed-frame average measures the trajectory, not the function; the arithmetic from the accepted run is **~3 387 720 dispatches removed over 177 448 calls ≈ 2 000 blocks/frame in the band where it is hot ≈ 0.6 % of the 321 000-block budget ≈ 0.2 ms of a ~35 ms CPU frame** — below run-to-run variance, and the payoff arrives in aggregate, when the budget stops binding. Runner **`E72CE7F6…`**; the manifest carries one row; `src/` untouched.
 
 > **§5c.46 AP-CE: THE EFB COPY PATH IS A GPU SYNC, NOT THE SWIZZLE — 12.9 OF ITS 14.5 ms PER FRAME IS ACQUISITION, 10.6 OF THAT IS `Map` WAITING FOR THE LAYER'S DRAWS, AND THE CONVERSION IS 1.5 ms. The brief's item 1 ("the copy-conversion loop, ~6-8 ms at ~10 ns/px") was the wrong half**: a new split (`TLS_FRAME_SPLIT`, per-frame units only) times acquisition / conversion / `CopyResource` / `Map` separately and the cave reports **EFB copies 14.27-15.61 ms = acq 12.75-14.02 + conv 1.42-1.52**, with **copy 0.01 ms and map 9.73-10.63**. So the conversion runs at **~1.02 ns/px** (the 10 ns/px figure was the whole copy term divided by pixels), and 7.5 backbuffer copies per frame at **1.7 ms each** are waiting. **What they wait for is measured by removing it**: with `TLS_AURORA_SKIP_LAYER` — no layer draws — EFB copies fall to **4.4-6.4 ms** and map to **2.6-4.6 ms** at the same copy count and rectangles, i.e. **~8 ms of the term is the GPU finishing the layer's queued draws**, paid synchronously by the CPU, plus a **~2.6 ms** fixed per-readback sync. Shipped: the loop refactor (**one loop per destination layout + per-copy source tables, byte-identical, gate PASS attempt 1 twice**; its target is only 1.5 ms, so it is a cleanup with a small bounded win, not a 6-8 ms win) and a **sub-rectangle readback** (one cached staging texture + `CopySubresourceRegion` of exactly the box the conversion reads: copy submit **0.01 ms**, **-28 MB/frame** of transfers, `TLS_EFB_SUBRECT=0` reverts) which is **neutral end-to-end** (interleaved pair means **59.59 vs 58.98 ms**, inside the ±3.5 ms the same binary moves between runs) and is kept as the substrate for the real fix, **deferred copy servicing** (submit, record pending, `Map`+convert only when the destination is next bound as a texture) — ceiling is §9.4's skip-copies floor, **26.06 fps**. Runner **`F189FBB7…`**, gate **PASS attempt 1** (`logs_ap/gate_apce_units.log`); the band held all session (**frame 300 CPU 8.64-11.12 ms**), and **cave totals are not comparable across sessions** (52.9-65.1 ms across six runs of two binaries). The `[FrameSplit]` copy figures are now **per frame** — older logs' "255 calls" is 8.5/frame.
@@ -20116,3 +20118,126 @@ So the batch is **the four highest-call targets whose pieces are clean**, not "t
 | **Phase 1 link target** | **996 puns / 288 units**, 990/990 compiling | a build-side endianness transform + link; the largest item on the board |
 
 **5. The honest summary of the session, in one paragraph.** Four certified batches (AP-DX's latent inner-leader repair, then AP-DZ/AP-DZ2/AP-DZ3 taking the indirect class from **28.4 % to 64.7 %** of 4 201 355 measured calls) and one measurement that closes a question the brief had carried for two sessions (AP-DY: the 113 are not a run-length problem). Every batch is gate **PASS attempt 1** at the **unchanged references**, with charge = ledger, 0 differing bytes, 0 `[NativeLeak]`, no undispatched rows and a 0-row armed register check; the binary is `19F74C80…` at 1 727 rows and the accepted state is committed. What it deliberately did **not** do is start a mechanism it could not certify — the next item is the dynamic-exit form, and that is a fresh session's work, not an appendage to this one.
+
+#### 5c.46 AP-EA — **THE DYNAMIC-EXIT PIECE FORM IS BUILT AND CERTIFIED: a piece whose own exit is an INDIRECT call is now a row — 8 of the 10 targets the last four sessions had to REFUSE now have rows (7 in full; `fn_806165B0` only its bctrl piece, because its next piece is the `blocked` class): 17 emitted rows, 14 dispatched, 3 HELD with their measurement, gate PASS attempt 1 at the UNCHANGED references, `[NativeCharge]` 43 245 805 = `[NativeLedger]` over 95 657 584 calls (+3 569 416 dispatches replaced, +0 blocks charged).**
+
+**1. The mechanism, in the chunk's own words.** The recompiler emits an indirect transfer as
+
+```
+{ u32 target = ctx->ctr & ~3u;            // (ctx->lr & ~3u for blrl)
+  bool ctr_ok = true; bool cr_ok = true;
+  if (ctr_ok && cr_ok) {
+      ctx->lr = <site+4>;                 // bctrl / blrl ONLY - the link
+      ctx->pc = target; return; } }        // NO goto: the ORIGINAL's dispatch ENDS here
+```
+
+i.e. an unconditional end-of-dispatch **whatever the target is**, which is exactly the physics of a
+cross-chunk `bl` (`ctx->lr = <cont>; ctx->pc = <callee>; return;`) with the callee unknown. So the piece
+form needed no new semantics: a `pc` row's C return value already IS "the pc the body stopped at", and
+`tls_native_verify_piece` already compares it against `pc_end` — the target the ORIGINAL's own chunk
+computed. Three things were missing: the planner would not cut there, the emitter had no rendering, and
+the probe kept re-dispatching past the transfer because it could not predict the stop.
+
+**2. The four changes, and why each is where it is.**
+
+* **`tools/port_split_bl.py` — the planner.** `INDIRECT_LINKED = ('bctrl','blrl')`,
+  `INDIRECT_PLAIN = ('bctr',)`, `INDIRECT_EMITTABLE` = both. `classify()` now returns `indirect` ONLY for
+  the conditional/`bclrl` forms (which the binary does not contain: **0 of 6 763** indirect instructions;
+  `bcctr` 0, `bcctrl` 0, `bclrl` 0, `blrl` 4, `bctr` 483, `bctrl` 6 276), so a `bctrl` caller is a
+  `split`/`mixed` function like any `bl` caller. `plan()` cuts a **LINEAR** piece at a linked indirect
+  site's `site+4` (the continuation `ctx->lr` names) in a **two-pass** loop, and `piece_is_region()` was
+  factored out so `plan()` asks the same question `describe()` does.
+  **THE FIRST ATTEMPT CUT INSIDE A REGION AND THAT WAS WRONG, measured:** cutting at every linked indirect
+  continuation produced extra rows at `0x800B32F8` (fn_800B326C) and `0x800B3630` (fn_800B35F8) — LOOP
+  LABELS the parent region already contains as its own vertices, so the batch would have shipped two rows
+  that duplicate code the parent runs (and `[NativePiece]` would have shown them at 0 or at a different
+  count). A region's indirect transfer is just an EXIT: the parent body returns the computed target, the
+  label after it stays a label, and the chassis reaches it by the callee's `return_dispatch_` exactly as it
+  always did.
+* **`tools/port_emit_pieces.py` — the emitter.** `bctrl` → `cpu->lr = <pc+4>; return cpu->ctr & ~3u;`;
+  `bctr` → `return cpu->ctr & ~3u;` (no link, lr untouched); `blrl` → `{ u32 tls_t = cpu->lr & ~3u;
+  cpu->lr = <pc+4>; return tls_t; }`. It is rendered as an EXIT only — in a region it is its own vertex,
+  in a linear piece it must be the piece's LAST instruction (anything else is a planner disagreement and
+  is REFUSED, never turned into a mid-body return). `bcctrl`/`bcctr`/`bclrl` are still refused with a
+  message that says the binary contains none. `row_cols()` emits the `dyn` atom, and for a REGION only when
+  the row has no `yield:` — a yielding row's probe already stops after one dispatch.
+* **`recomp/host_runner.c` — the probe.** `one_dispatch` is now its own parameter instead of being
+  `self_dc` (the two coincide only for a yielding region), and `tls_native_probe_dyn(ctx, pc, lr_slot)`
+  passes `one_dispatch = 1, self_dc = 0`. `lr_slot` is `ret:<off>` for a region that can ALSO return
+  (`ret:548,dyn` etc.), so those paths still get the frame sentinel. **NO BLOCK CREDIT**, and that is the
+  one place this row type differs from a same-chunk RETURN: a `bctrl` ends the original's block even when
+  the target is inside the same 16 KiB chunk, because the chunk does not `goto` a computed pc — the
+  chassis dispatches the target in BOTH worlds, so `guard` is 0 and the row charges nothing.
+* **`tools/port_native.py` — the generator.** `dyn` parses as an atom (refused on a non-`pc` row or
+  alongside a boundary pc), routes the row to `tls_native_probe_dyn`, and `verify_piece` is called with
+  `expected_lr = 0` — the pc comparison against `pc_end` is the whole check, because the manifest cannot
+  name a value that does not exist.
+  `check_rows()` audits it from the plan, not from the atom: an indirect exit must be reachable, the body
+  must `return cpu->ctr & ~3u` (or `cpu->lr & ~3u`), a linked form must set `cpu->lr = <site+4>`, and a
+  non-yielding row must say `dyn` or the oracle would stop somewhere the original did not.
+
+**3. The batch, by the numbers.** `port_emit_batch --write --fns` for the eight targets the brief named
+that are emittable, via `docs/apdz_tools/apdz_apply.py` (which mirrors the appended block into
+`build/manifest_full.tsv` and asserts the copies agree). 17 rows emitted (1 727 → 1 744), and
+`port_row_evidence.py` on the first gate log found **three that never dispatch** — `0x8008E740` (the
+continuation of a call the content never reaches: the piece before it ran 372 702 calls and always took
+its other exit), `0x8008E78C` (inside that same never-entered range) and `0x8009EDA4` (**the callee's
+`return_dispatch_` CHAINS into it because the bctrl's target was in the same chunk on all 391 904 calls**,
+so the chassis never dispatches that pc). All three are HELD in both manifest copies with their
+measurement inline — the AP-DZ2/AP-DX pattern — leaving **1 741 rows**. The 14 dispatched rows and their
+gate counts:
+
+| row | calls | row | calls |
+|---|---|---|---|
+| `0x806165B0` | 516 661 | `0x8008E5DC` / `0x8008E700` | 372 702 each |
+| `0x80076FD4` | 516 653 | `0x8008E6B0` | 165 405 |
+| `0x8009EC2C` | 391 904 | `0x80491234` / `0x80491270` | 40 594 / 40 580 |
+| `0x8008E304` / `0x8008E388` / `0x8008E808` | 379 701 each | `0x800B326C` | 9 012 |
+| `0x806959D8` (`__destroy_new_array`) | 2 609 | `0x800B35F8` | 1 491 |
+
+Sum **3 569 416**, which is exactly the native-call delta 95 657 584 − 92 088 168.
+
+**4. Result — gate PASS attempt 1, references UNCHANGED.** `logs_ap/gate_b44_apea2.log`: handover 1 680,
+popup `A81F3E35…` (luma 89.89, bright>250 0.0185), content `54CB46BD…` (luma 38.20), save 1 348 992 /
+29 344 B; `[NativeCharge]` **43 245 805** = `[NativeLedger]` 43 245 805 over **95 657 584** calls, the
+charge total **identical to AP-DZ3's** because every new row charges ZERO blocks; `[NativeMem]`
+1 507 359 540 bytes compared / **0 differing** / 0 non-RAM over 42 462 873 stored calls; `[NativePiece]`
+**82 655 800** calls with **0 wrong pc / 0 wrong lr / 0 wrong drain / 0 wrong register file** and the
+`register file compared on every call: YES` line; `[NativeSelftest] PASS`; `[NativeCheck] 0`;
+`[NativeLeak] 0`; `[NativeInline]` 368 742 / 4 715 686 / 6 / 218 — **identical to AP-DZ3 to the digit**;
+`--check-rows` **0 of 1 741**; reconcile "every manifest row has a body (2 209 rows defined)";
+`port_row_evidence` "rows with NO dispatch in this run: none". Binary
+**`CDC59530F920429C…24479958`** (`logs_ap/exe_batch42.sha256`), 282 native body files, 754 objects in the
+link, 136.32 MB. The control run before it was clean (CPU 12.87 / 11.21 ms at frames 180/300, Gfx 14.38).
+
+**5. What did NOT land, and it is a DIFFERENT wall.** **`fn_806165B0`** — the brief's #1 target — is
+classified **`blocked`, not `indirect`**: its bctrl piece migrates (516 661 calls, 0 mismatches), but the
+piece after the call contains `bl 0x80616440`, whose callee **LEAVES the chunk**, so an in-block call
+cannot resume there and the emitter refuses it (`INLINE-LEFT-CHUNK` at run time is what the refusal
+avoids). That is the `blocked` class AP-DM narrowed, not the indirect class this session removed.
+`atn_Task_resume` refuses for the same reason (0 of 1 piece emitted). **`font_renderString`** (91 pieces,
+77 clean) was not attempted. So of the ten refusals the outgoing brief listed, **seven are now rows**
+(`fn_80076FD4`, `fn_800B326C`, `fn_8008E304`, `fn_8009EC2C`, `fn_800B35F8`, `__destroy_new_array`,
+`fn_80491234`), one is half (`fn_806165B0`), and two are the `blocked` wall.
+
+**6. THE `[NativeIndirect]` CENSUS DOES NOT SHRINK WHEN A DYNAMIC-EXIT ROW LANDS, and that is the
+instrument's shape, not a null result.** A census run at the gate's content and env
+(`logs_ap/perf/ind_apdw211.log`, `TLS_NATIVE_INDIRECT=build/indirect_heads.txt`) reports **7 281 900**
+indirect calls over 1 723 (site,target) pairs, against the pre-batch log's 7 267 970 — i.e. it went UP
+slightly. The reason is exact: the census is wired to a **change of `ctx->lr` across a chassis dispatch**,
+and a `dyn` row sets the same `ctx->lr = <site+4>` a `bctrl` does, so its site is still counted. So that
+counter is a (site,target) MAP of what the chassis dispatched, **not a meter of unmigrated work** — which
+is why the migrated share has always been computed as "pairs whose TARGET's containing function holds a
+manifest row", and on that method the same two logs agree: **48.7–48.8 % before the batch → 84.8 % after**
+(7 267 970 / 7 281 900 attributable calls, **+2 621 943**). *(The outgoing brief's 64.7 % was that same
+method on an older census table, where only 4 201 355 calls resolved; the numbers are not comparable
+across logs, the deltas are.)*
+
+**7. What is left, ranked by the same worklist.** `python docs/apdz_tools/remaining_targets.py`:
+`__pformatter` **97 879** (`blocked`, 31 pieces, 1 clean), `font_renderString` **47 890** (91 pieces, 77
+clean — untried), `atn_Task_resume` **46 218** (`blocked`), `fn_8009ADA4` 37 688 (35 pieces), `fn_8004CD5C`
+32 813 (0 clean), `fn_800C122C` 31 706, `fn_803F4698` 22 880, `field_getTextureSlot` 21 175 — i.e. **the
+top indirect target is now 97 879 calls, an order of magnitude below the 516 661 this session started
+from**, and the next batch is no longer a mechanism question: it is a size choice. The two walls that
+remain are both named and measurable: the **`blocked` in-block callee** (a callee that leaves the chunk
+needs pieces keyed INSIDE it) and **Phase 1's 996-pun endianness retrofit**.

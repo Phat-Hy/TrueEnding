@@ -543,9 +543,19 @@ static int tls_is_stop_pc(u32 pc, const u32* stops, int nstops) {
  *   tail_credit   0 for every row that does not name a same-chunk TAIL - a yield head is a dispatch
  *                 the original really spent, so the AP-CP -1 must not fire on it;
  *   self_dc       1 for a row whose BODY pays the chunk's own decrementer costs (a yielding region),
- *                 so the oracle's cycles must NOT be subtracted a second time. */
+ *                 so the oracle's cycles must NOT be subtracted a second time.
+ *
+ * 5c.46 AP-EA: `one_dispatch` is now its own parameter, NOT `self_dc`. The two coincide for a
+ * yielding region, which is why the first session could tie them together - but a DYNAMIC EXIT row
+ * (a piece whose own exit is an indirect `bctrl`/`bctr`) needs "stop after this one dispatch"
+ * WITHOUT paying its own decrementer: the body is straight-line code whose block costs the oracle's
+ * `dcyc` already covers, and the stop is one dispatch because the chunk's own text for an indirect
+ * transfer is an unconditional `ctx->pc = target; return;`. Without the split the oracle would keep
+ * re-entering at the target it cannot predict and compare the body's correct pc against wherever
+ * that wander ended. */
 static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
-                          int stop_at_entry_lr, int lr_slot, int tail_credit, int self_dc) {
+                          int stop_at_entry_lr, int lr_slot, int tail_credit, int self_dc,
+                          int one_dispatch) {
     if (s_native_mode < 0) {
         s_native_mode = (getenv("TLS_NATIVE_CHECK") ? 1 : 0) | (getenv("TLS_NATIVE_CHARGE") ? 2 : 0);
         const char* tr = getenv("TLS_NATIVE_TRACE");
@@ -690,8 +700,8 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
      * `guard` is therefore 0 for these rows by construction, which is what the accepted 45 yield rows
      * already measured (804 232 calls over three in-block-call rows, every one charged 0 blocks) - so
      * this changes no accepted row's behaviour and makes the continuation a checkable boundary. */
-    const int one_dispatch = self_dc;
-    while (!one_dispatch &&
+    const int one_dispatch_row = one_dispatch;
+    while (!one_dispatch_row &&
            s.pc != TLS_ORACLE_LR && !tls_is_stop_pc(s.pc, stops, nstops) &&
            !(stop_at_entry_lr && s.pc == entry_lr) &&
            tls_chunk_base(s.pc) == entry_chunk &&
@@ -894,7 +904,7 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
  * the AP-CP same-chunk credit: its `b <target>` was a goto in the original, so the dispatch the
  * native case spends at the target is one the original never spent. */
 int tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc) {
-    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 1, 0);
+    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 1, 0, 0);
 }
 
 /* 5c.46 AP-CS: the probe a `pc` ROW uses. Same as the tail probe (an explicit boundary pc when the
@@ -903,7 +913,26 @@ int tls_native_probe_tail(CPUState* ctx, u32 pc, u32 stop_pc) {
  * A piece boundary is a CALLEE (guaranteed in another chunk by port_native.load) or nothing, so it
  * takes no same-chunk credit; AP-DI made that explicit rather than incidental. */
 int tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc) {
-    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 0, 0);
+    return tls_probe_impl(ctx, pc, &stop_pc, stop_pc ? 1 : 0, 1, -1, 0, 0, 0);
+}
+
+/* 5c.46 AP-EA: THE DYNAMIC EXIT'S PROBE. A piece whose own exit is an INDIRECT transfer computes its
+ * target at run time, so neither the manifest nor the oracle can name the pc to stop at - but neither
+ * needs to: the chunk's own text for `bctrl`/`bctr` is `ctx->pc = target; return;`, i.e. the
+ * original's block ends at the instruction whatever the target is, so ONE call of the original is
+ * exactly the dispatch the row replaces, and `pc_end` IS the target. `verify_piece` already compares
+ * the body's pc against `pc_end`, so the dynamic value needs no special case there.
+ *
+ * Why no credit: unlike a same-chunk RETURN (AP-DW), the bctrl ends the original's block even when the
+ * target is inside the same 16 KiB chunk, because the chunk does not goto a computed target. The
+ * chassis dispatches the target in both worlds, so `guard` is 0 and the row charges nothing - only the
+ * oracle's own cycles, which `self_dc = 0` leaves to the standard accounting.
+ *
+ * `lr_slot` >= 0 when the same region can also RETURN through its frame (a `ret:<off>,dyn` row): the
+ * sentinel goes in that slot as for any returning piece, and the target of THOSE paths is the restored
+ * caller lr, which is exactly what the body returns. */
+int tls_native_probe_dyn(CPUState* ctx, u32 pc, int lr_slot) {
+    return tls_probe_impl(ctx, pc, NULL, 0, 0, lr_slot, 0, 0, 1);
 }
 
 /* 5c.46 AP-DI: THE LOOP REGION'S PROBE. A region that contains a back edge hands the LOOP HEAD to the
@@ -917,7 +946,7 @@ int tls_native_probe_piece(CPUState* ctx, u32 pc, u32 stop_pc) {
  *     way its keep-or-hand-over test can fire at the same iteration the original did.
  * The body's stores, r-registers and the pc it returns are checked exactly as for any region row. */
 int tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, int nheads, int lr_slot) {
-    return tls_probe_impl(ctx, pc, heads, nheads, 1, lr_slot, 0, 1);
+    return tls_probe_impl(ctx, pc, heads, nheads, 1, lr_slot, 0, 1, 1);
 }
 
 /* The plain entry: the oracle stops at the sentinel (a return) or at the chunk boundary. */
@@ -929,11 +958,11 @@ int tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, int nheads, 
  * it). The `--plan --asm` shape the emitter requires - `lwz rX, off(r1)` feeding `mtlr rX` - is what
  * makes the body's returned pc and pc_end the same datum. */
 int tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot) {
-    return tls_probe_impl(ctx, pc, NULL, 0, 0, (int)lr_slot, 0, 0);
+    return tls_probe_impl(ctx, pc, NULL, 0, 0, (int)lr_slot, 0, 0, 0);
 }
 
 int tls_native_probe(CPUState* ctx, u32 pc) {
-    return tls_probe_impl(ctx, pc, NULL, 0, 0, -1, 0, 0);
+    return tls_probe_impl(ctx, pc, NULL, 0, 0, -1, 0, 0, 0);
 }
 
 /* 5c.46 AP-CQ: a piece's own checks live in tls_native_verify_piece, which then calls

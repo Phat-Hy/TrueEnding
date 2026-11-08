@@ -1729,6 +1729,20 @@ extern u32 tls_native_fn_8009F444(CPUState* cpu);
 extern u32 tls_native_fn_8049C454(CPUState* cpu);
 extern u32 tls_native_fn_800EF3E0(CPUState* cpu);
 extern u32 tls_native_fn_80043128(CPUState* cpu);
+extern u32 tls_native_fn_80076FD4(CPUState* cpu);
+extern u32 tls_native_fn_806165B0(CPUState* cpu);
+extern u32 tls_native_fn_800B326C(CPUState* cpu);
+extern u32 tls_native_fn_800B35F8(CPUState* cpu);
+extern u32 tls_native_fn_8009EC2C(CPUState* cpu);
+extern u32 tls_native_fn_8008E304(CPUState* cpu);
+extern u32 tls_native_fn_8008E388(CPUState* cpu);
+extern u32 tls_native_fn_8008E5DC(CPUState* cpu);
+extern u32 tls_native_fn_8008E6B0(CPUState* cpu);
+extern u32 tls_native_fn_8008E700(CPUState* cpu);
+extern u32 tls_native_fn_8008E808(CPUState* cpu);
+extern u32 tls_native_fn_806959D8(CPUState* cpu);
+extern u32 tls_native_fn_80491234(CPUState* cpu);
+extern u32 tls_native_fn_80491270(CPUState* cpu);
 
 /* Provided by host_runner.c: dolrecomp_call_original is a static inline in
  * generated.h, which this translation unit does not include. */
@@ -1764,6 +1778,16 @@ extern int  tls_native_probe_piece_return(CPUState* ctx, u32 pc, u32 lr_slot);
  * A same-chunk head gets NO tail credit: a tail call was a goto in the original, this
  * is a dispatch the original really spent. */
 extern int  tls_native_probe_loops(CPUState* ctx, u32 pc, const u32* heads, int nheads, int lr_slot);
+/* 5c.46 AP-EA: the probe a DYNAMIC-EXIT row uses (`dyn` in the manifest). A piece
+ * whose own exit is an INDIRECT transfer (`bctrl`/`bctr`) computes its target at
+ * run time, so no pc can be named - but the chunk's own text for the transfer is an
+ * unconditional `ctx->pc = target; return;`, so the original's dispatch ends THERE
+ * whatever the target is. The probe therefore stops after ONE dispatch and
+ * verify_piece compares the body's pc against `pc_end`, the target the original
+ * computed. `lr_slot` is `ret:<off>` when the same row can also return (>= 0), else -1.
+ * No block credit: the bctrl ends the original's block even for a same-chunk target
+ * (the chunk does not goto a computed pc), so both worlds dispatch the target. */
+extern int  tls_native_probe_dyn(CPUState* ctx, u32 pc, int lr_slot);
 extern void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind);
 /* 5c.46 AP-CQ: the check a `pc` row needs. Compares the pc the body decided to
  * continue at against the pc the ORIGINAL's block actually ended at (the

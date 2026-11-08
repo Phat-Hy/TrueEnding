@@ -2708,3 +2708,28 @@
 0x800EF3E0	tls_native_fn_800EF3E0	pc	none	# piece 0 (returns cpu->lr)
 # ---- menu_dummyCallback (0x80043128, game_menu.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x80043128	tls_native_fn_80043128	pc	none	# piece 0 (returns cpu->lr)
+# ---- fn_80076FD4 (0x80076FD4, game_sequence.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80076FD4	tls_native_fn_80076FD4	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+# ---- fn_806165B0 (0x806165B0, game_drv_gx_transform.c): 1 of its pieces, EMITTED from the plan (1 refused), 1 new row(s).
+0x806165B0	tls_native_fn_806165B0	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+# ---- fn_800B326C (0x800B326C, game_draw_2d.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800B326C	tls_native_fn_800B326C	pc	none	yield:0x800B32A0	# piece 0 (returns cpu->lr)
+# ---- fn_800B35F8 (0x800B35F8, game_draw_2d.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x800B35F8	tls_native_fn_800B35F8	pc	none	yield:0x800B3618	# piece 0 (returns cpu->lr)
+# ---- fn_8009EC2C (0x8009EC2C, game_hud.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8009EC2C	tls_native_fn_8009EC2C	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+#0x8009EDA4	tls_native_fn_8009EDA4	pc	none	dyn	# piece 1 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EA: HELD, measured. It is the continuation of the bctrl at 0x8009EDC0, and its target was in the SAME 16 KiB chunk on every one of the 391 904 calls the parent row 0x8009EC2C took: `return_dispatch_<chunk>` therefore CHAINS into 0x8009EDA4 inside the callee's own dispatch, so the chassis never dispatches this pc and this row ran 0 times in a 3 520-frame gate (logs_ap/gate_b44_apea.log.a1; 0x8009EC2C ran 391 904). The parent row still covers the bctrl, and the continuation runs as the original chunk code exactly as it did before, so holding this row costs nothing and cannot change the picture.
+# ---- fn_8008E304 (0x8008E304, game_marker.c): 8 of its pieces, EMITTED from the plan (0 refused), 8 new row(s).
+0x8008E304	tls_native_fn_8008E304	pc	none	0x80695EAC	0x8008E388	# piece 0
+0x8008E388	tls_native_fn_8008E388	pc	none	# piece 1 (returns cpu->lr)
+0x8008E5DC	tls_native_fn_8008E5DC	pc	none	# piece 2 (returns cpu->lr)
+0x8008E6B0	tls_native_fn_8008E6B0	pc	none	# piece 3 (returns cpu->lr)
+0x8008E700	tls_native_fn_8008E700	pc	none	# piece 4 (returns cpu->lr)
+#0x8008E740	tls_native_fn_8008E740	pc	none	dyn	# piece 5 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EA: HELD, measured. 0 dispatches in a 3 520-frame gate: the piece starts at the continuation of the cross-chunk call at 0x8008E73C -> 0x800902C0, and the path that reaches that call never runs on the gate's content - the piece before it (0x8008E700) ran 372 702 calls and always took its OTHER exit (0x8008E8A0 -> 0x80695EA0). Nothing is lost: without the row that pc runs the original chunk code, which is what it did before the batch.
+#0x8008E78C	tls_native_fn_8008E78C	pc	none	0x80695EF8	0x8008E808	# piece 6   # 5c.46 AP-EA: HELD, measured. 0 dispatches in a 3 520-frame gate, for the same reason as its neighbour 0x8008E740: it is inside the range of a piece the content never enters (the cross-chunk call at 0x8008E788 -> 0x80091684 is only reachable through the path that never runs). Without the row that pc runs the original chunk code.
+0x8008E808	tls_native_fn_8008E808	pc	none	ret:548	# piece 7 (returns the caller's lr from r1+548 - 4 columns?)
+# ---- __destroy_new_array (0x806959D8, game_actor_spawn.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806959D8	tls_native_fn_806959D8	pc	none	yield:0x80695A0C	# piece 0 (returns cpu->lr)
+# ---- fn_80491234 (0x80491234, game_coliseum_enemy.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x80491234	tls_native_fn_80491234	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+0x80491270	tls_native_fn_80491270	pc	none	ret:36	# piece 1 (returns the caller's lr from r1+36 - 4 columns?)

@@ -53,8 +53,20 @@ THE TWO WAYS A CALLEE RAN, AND WHAT EACH COSTS THE MIGRATION:
     original's `b` was a goto, the callee returns to OUR caller. The body makes it in-block and
     returns cpu->lr. (This is what turned the held 0x800A05FC into an expressible row.)
 
-  * `bctrl`/`bctr`/`blrl`/`bcctr` (an indirect call) has a data-dependent target: the exit is not a
-    pc either side can name. REFUSED (yet).
+  * `bctrl`/`bctr`/`blrl` (an indirect call) has a DATA-DEPENDENT target, so the exit is not a pc
+    either side can name - and the chunk's own text for it is an unconditional
+    `ctx->pc = target; return;`, i.e. the original's dispatch ENDS there whatever the target is
+    (`bcctr`/`bcctrl`/`bclrl` do not occur in this binary and stay refused). So (5c.46 AP-EA):
+        - a LINKED form (`bctrl`, `blrl`) also writes `ctx->lr = <site+4>`, so the piece is CUT at
+          site+4 like a cross-chunk call - but its row cannot name the callee, and it says `dyn`
+          instead: the body sets lr and returns `cpu->ctr & ~3u` (or `cpu->lr & ~3u` for `blrl`);
+        - an UNLINKED form (`bctr`) touches no lr and has no continuation: it is the piece's exit;
+        - in a REGION an indirect transfer is an EXIT like a cross-chunk call, with the same body.
+    The oracle cannot know where the target is either, so `dyn` also means STOP AFTER ONE DISPATCH
+    (`tls_native_probe_dyn`): the pc the probe compares is `pc_end`, the target the ORIGINAL's own
+    chunk computed, not a constant. The charge needs no credit - a bctrl ends the original's block
+    whether or not its target is in the same chunk, which is what makes this row exact where a
+    same-chunk return is not.
 
 THE MANIFEST SHAPE a split produces (6 columns, written up in port/native/manifest.tsv's header):
 
@@ -117,6 +129,15 @@ RE_DOWNCOUNT = re.compile(r'ctx->downcount -= (\d+);')
 
 # branch mnemonics that can carry a transfer; the emitted text decides which kind
 CALL_MNEMS = ('bl', 'b', 'bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl', 'blr')
+
+# 5c.46 AP-EA: the indirect forms this port can EXPRESS. A linked indirect call writes lr and has a
+# static continuation, so the piece is cut at site+4; an unlinked one is a tail transfer. The
+# conditional/`bclrl` forms (`bcctr`, `bcctrl`, `bclrl`) do not occur anywhere in this binary (0 of
+# 6 763 indirect instructions) and would need a CR test plus a fall-through edge, so they stay refused
+# rather than emitted half-rendered.
+INDIRECT_LINKED = ('bctrl', 'blrl')
+INDIRECT_PLAIN = ('bctr',)
+INDIRECT_EMITTABLE = INDIRECT_LINKED + INDIRECT_PLAIN
 
 
 def chunk_base(pc):
@@ -620,7 +641,11 @@ def inline_blocked(funcs, chunks, f):
 def classify(funcs, chunks, f):
     """The single word a migration planner needs."""
     calls = calls_of(funcs, chunks, f)
-    if any(t.kind == 'indirect' for t in calls):
+    # 5c.46 AP-EA: an indirect transfer is only a REFUSAL when its FORM is un-emittable (the
+    # conditional/`bclrl` shapes). The linked and plain forms the binary actually contains are a
+    # dynamic-exit piece, so the function falls through to the ordinary call classification and a
+    # `bctrl` caller is a `split`/`mixed` function like any other `bl` caller.
+    if any(t.kind == 'indirect' and t.mnem not in INDIRECT_EMITTABLE for t in calls):
         return 'indirect', calls
     outs = [t for t in calls if t.kind == 'call-out'
             or (t.kind == 'tail' and chunk_base(t.target) != chunk_base(t.site))]
@@ -637,6 +662,19 @@ def classify(funcs, chunks, f):
     if ins and not outs:
         return 'inline', calls
     return 'mixed', calls             # both: pieces, and in-block calls inside a piece
+
+
+def piece_is_region(chunks, pc, end):
+    """Is this piece rendered as a REGION? The planner's own rule (5c.46 AP-DH/AP-DM): its linear
+    range contains a branch, or an in-chunk call whose callee cannot return (so `region_of()` follows
+    it). Extracted so `plan()` can ask the same question it asks in `describe()` - the indirect cut of
+    5c.46 AP-EA depends on it (a cut is only right in a linear piece)."""
+    linear = [(a, m, o) for a, m, o in chunks.instrs(chunk_base(pc)) if pc <= a < end]
+    if has_branch(linear):
+        return True
+    base = chunk_base(pc)
+    return any(m == 'bl' and (t := _last_target(o)) is not None and chunk_base(t) == base
+               and never_returns(chunks, base, t) for _a, m, o in linear)
 
 
 def plan(funcs, chunks, f):
@@ -658,13 +696,43 @@ def plan(funcs, chunks, f):
     for b in chunk_bases(lo, hi)[1:]:
         if lo < b < hi:
             cuts.add(b)
-    starts = sorted({lo} | cuts)
-    pieces = []
-    for k, start in enumerate(starts):
-        end = starts[k + 1] if k + 1 < len(starts) else hi
-        inside = [t for t in calls if start <= t.site < end]
-        cross = end == chunk_base(start) + CHUNK_SIZE and end < hi
-        pieces.append({'pc': start, 'end': end, 'calls': inside, 'cross': cross})
+
+    def _pieces_from(cuts):
+        starts = sorted({lo} | cuts)
+        out = []
+        for k, start in enumerate(starts):
+            end = starts[k + 1] if k + 1 < len(starts) else hi
+            inside = [t for t in calls if start <= t.site < end]
+            cross = end == chunk_base(start) + CHUNK_SIZE and end < hi
+            out.append({'pc': start, 'end': end, 'calls': inside, 'cross': cross})
+        return out
+
+    # 5c.46 AP-EA: AN INDIRECT CALL IS A PIECE BOUNDARY - BUT ONLY IN A LINEAR PIECE.
+    #
+    # The chunk's own text for `bctrl` is `ctx->lr = <site+4>; ctx->pc = target; return;`, i.e. the
+    # ORIGINAL's dispatch ended at the call however the target was computed: exactly the physics of a
+    # cross-chunk `bl`, one step less knowable. So the piece is cut at the call's own continuation and
+    # that continuation is a dispatch point of its own (the chassis reaches it when the callee's
+    # `return_dispatch_<chunk>` test fires), which is what makes the rest of the function migratable.
+    #
+    # In a REGION the cut would be wrong twice over: the region already contains the continuation as
+    # its own vertex (a branch reaches it, or the region walk would not have stopped at the call), and
+    # a second row for that label would duplicate code the parent row runs. There the indirect
+    # transfer is just an EXIT of the region - the parent body returns the target and the label after
+    # it stays a label, exactly like a call exit's continuation.
+    for _pass in range(2):
+        pieces = _pieces_from(cuts)
+        extra = set()
+        for p in pieces:
+            if piece_is_region(chunks, p['pc'], p['end']):
+                continue
+            for t in p['calls']:
+                if t.kind == 'indirect' and t.mnem in INDIRECT_LINKED and lo < t.site + 4 < hi:
+                    extra.add(t.site + 4)
+        extra -= cuts
+        if not extra:
+            break
+        cuts |= extra
     return pieces, calls
 
 
@@ -999,9 +1067,21 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     ok = cls in ('split', 'inline', 'mixed', 'leaf')
     for t in calls:
         if t.kind == 'indirect':
-            ok = False
-            print('  REFUSE  %08X  indirect %s: target is data-dependent' % (t.site, t.mnem))
-        elif t.kind == 'call-out':
+            if t.mnem not in INDIRECT_EMITTABLE:
+                ok = False
+                print('  REFUSE  %08X  indirect %s: conditional/`bclrl` indirect form is not emitted'
+                      % (t.site, t.mnem))
+                continue
+            # 5c.46 AP-EA: the data-dependent target is NOT a refusal any more. The chunk ended the
+            # original's dispatch at this instruction (`ctx->pc = target; return;`), so the piece is
+            # cut here and the row says `dyn`: the body returns the target and the chassis dispatches
+            # it, exactly as the chassis dispatched a cross-chunk callee.
+            print('  indirect %08X %s: DYNAMIC EXIT - the piece ends here, the row says `dyn`, and '
+                  'the body returns the target cpu->ctr computes%s'
+                  % (t.site, t.mnem,
+                     ' (lr = 0x%08X first)' % (t.site + 4) if t.mnem in INDIRECT_LINKED else ''))
+            continue
+        if t.kind == 'call-out':
             print('  call    %08X  -> 0x%08X  (cont 0x%08X)  split: piece ends here, the chassis '
                   'dispatches the callee' % (t.site, t.target, t.cont))
         elif t.kind in ('call-in', 'tail'):
@@ -1069,7 +1149,7 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
         else:
             exit_tr = None
             for t in p['calls']:
-                if t.kind in ('call-out', 'tail'):
+                if t.kind in ('call-out', 'tail', 'indirect'):
                     exit_tr = t
             inline = [t for t in p['calls'] if t.kind == 'call-in']
             if exit_tr is None and p.get('cross'):
@@ -1082,6 +1162,18 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
             elif exit_tr is None:
                 shape = 'returns (no call): 4 columns, body returns cpu->lr or the restored lr'
                 rows.append('0x%08X  tls_native_fn_%08X  pc  <args>' % (p['pc'], p['pc']))
+            elif exit_tr.kind == 'indirect':
+                # 5c.46 AP-EA: the row names no callee because there is none to name. `dyn` is the
+                # atom: the body ends with the transfer and returns the target it computed.
+                if exit_tr.mnem in INDIRECT_LINKED:
+                    shape = ('indirect %s at 0x%08X, continuation 0x%08X (dynamic exit, 4 columns): '
+                             'the body sets lr and returns the target it computes'
+                             % (exit_tr.mnem, exit_tr.site, exit_tr.site + 4))
+                else:
+                    shape = ('indirect %s at 0x%08X (dynamic exit, 4 columns): the body returns the '
+                             'target it computes and leaves lr alone' % (exit_tr.mnem, exit_tr.site))
+                rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  dyn'
+                            % (p['pc'], p['pc']))
             elif exit_tr.kind == 'tail':
                 shape = 'tail to 0x%08X (5 columns)' % exit_tr.target
                 rows.append('0x%08X  tls_native_fn_%08X  pc  <args>  0x%08X'
@@ -1177,7 +1269,7 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
 
 
 def parse_stop(stop):
-    """(tail_pc|None, ret_off|None, [yield heads]) for a manifest row's 5th column.
+    """(tail_pc|None, ret_off|None, [yield heads], dyn) for a manifest row's 5th column.
 
     5c.46 AP-DI: the column is now an ATOM LIST, because one row can need two different pieces of
     probe data at once - a region that both returns through its frame slot AND hands a loop head
@@ -1185,12 +1277,15 @@ def parse_stop(stop):
         <hex>              a TAIL target the oracle must stop at (AP-CP)
         ret:<off>          the frame slot the piece's return restores lr from (AP-DF/AP-DH)
         yield:<hex>        a BACK EDGE head the body hands the pc over at (AP-DI); repeatable
+        dyn                the row's own exit is an INDIRECT transfer, so its pc is DATA-DEPENDENT:
+                           the oracle must stop after ONE dispatch and compare against the target it
+                           computed (5c.46 AP-EA). Never names a value.
     A bare hex and `yield:` never coexist (a region's same-chunk branch is either a goto or a
     hand-over), and the generator refuses a row whose atoms contradict each other.
     """
     if stop is None:
-        return None, None, []
-    tail_pc, ret_off, heads = None, None, []
+        return None, None, [], False
+    tail_pc, ret_off, heads, dyn = None, None, [], False
     for atom in str(stop).split(','):
         a = atom.strip()
         if not a:
@@ -1202,6 +1297,8 @@ def parse_stop(stop):
             ret_off = int(a.split(':', 1)[1], 0)
         elif low.startswith('yield:'):
             heads.append(int(a.split(':', 1)[1], 16))
+        elif low == 'dyn':
+            dyn = True
         elif low.startswith('0x'):
             if tail_pc is not None:
                 raise SystemExit('two tail pcs in one row: %r' % stop)
@@ -1210,7 +1307,9 @@ def parse_stop(stop):
             raise SystemExit('unknown atom %r in the 5th column: %r' % (a, stop))
     if tail_pc is not None and heads:
         raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % stop)
-    return tail_pc, ret_off, heads
+    if tail_pc is not None and dyn:
+        raise SystemExit('a row cannot name both a tail pc and `dyn`: %r' % stop)
+    return tail_pc, ret_off, heads, dyn
 
 
 def manifest_pcs():
@@ -1399,7 +1498,7 @@ def check_rows():
                     m == 'bl' and (t := _last_target(o)) is not None
                     and chunk_base(t) == base and never_returns(chunks, base, t)
                     for _a, m, o in linear)
-        tail_stop, ret_off, row_yields = parse_stop(stop)
+        tail_stop, ret_off, row_yields, row_dyn = parse_stop(stop)
         # 5c.46 AP-DM: an in-chunk call whose callee NEVER RETURNS is followed by the region, so the
         # body shows `goto label_<callee>` and no call. Those sites are satisfied differently.
         ins_map = {a: (m, o) for a, m, o in chunks.instrs(base)}
@@ -1424,6 +1523,13 @@ def check_rows():
             lo_need = pc
             hi_need = min(int(cont, 16) if cont is not None else f['end'],
                           base + CHUNK_SIZE)
+            # 5c.46 AP-EA: A `dyn` PIECE'S EXTENT IS THE CUT, NOT THE FUNCTION. A piece cut at an
+            # indirect call's continuation owns only its own instructions; the calls after the cut
+            # belong to the NEXT piece and are audited on that row. The plan already knows the cut,
+            # so use it when it is narrower (it is the same value as `cont` for every 6-column row,
+            # which is why no accepted row's extent changes).
+            if hpc is not None:
+                hi_need = min(hi_need, hpc['end'])
             need = [t for t in function_transfers(funcs, chunks, f)
                     if lo_need <= t.site < hi_need
                     and t.kind in ('call-in', 'tail')
@@ -1475,6 +1581,37 @@ def check_rows():
                                 % (site, site + 4))
         if cont is not None and tail_stop is not None and chunk_base(pc) == chunk_base(tail_stop):
             note.append('piece boundary in the SAME chunk')
+        # 5c.46 AP-EA: THE DYNAMIC EXIT. A row whose reachable set holds an indirect transfer ends
+        # with a target neither side can write down, so three things must hold and all three are
+        # checkable from the chunk text plus the body:
+        #   * the row SAYS `dyn` (otherwise it is a plain pc row and the oracle would run past the
+        #     indirect exit until it left the chunk - a measurement of something else);
+        #   * the body RETURNS the target the transfer computes (`cpu->ctr & ~3u`, or `cpu->lr & ~3u`
+        #     for `blrl`), not a constant;
+        #   * a LINKED form sets lr to its own continuation first, because the chunk does
+        #     (`ctx->lr = <site+4>; ctx->pc = target; return;`) and the callee returns through it.
+        ind_sites = [e[0] for e in exits if e[1] == 'indirect'] if rbad is None else []
+        if ind_sites:
+            # A YIELDING row already has the one-dispatch contract (`tls_native_probe_loops` stops
+            # after ONE chunk call, because the original's dispatch ends at its first hand-over - a
+            # loop head or the indirect transfer), so it does not need the atom to get the stop; a
+            # non-yielding row does.
+            if not row_dyn and not row_yields:
+                note.append('indirect exit at %s but the row says neither `dyn` nor `yield`: the '
+                            'oracle would stop somewhere the original did not'
+                            % ', '.join('%08X' % s for s in ind_sites))
+            for s in ind_sites:
+                mnem = ins_map.get(s, ('?', ''))[0]
+                want = ('cpu->lr & ~3u' if mnem == 'blrl' else 'cpu->ctr & ~3u')
+                if not (piece_body and want in piece_body):
+                    note.append('indirect exit %s at %08X: the body does not return `%s`'
+                                % (mnem, s, want))
+                if mnem in INDIRECT_LINKED and not (piece_body and re.search(
+                        r'cpu->lr = 0x%08Xu' % (s + 4), piece_body)):
+                    note.append('indirect call %s at %08X does not set lr = 0x%08X first'
+                                % (mnem, s, s + 4))
+        elif row_dyn:
+            note.append('`dyn` but no indirect transfer is reachable from this pc')
         if ret == 'pc' and ret_off is not None:
             # 5c.46 AP-DE: a RETURNING piece. The chained shape it must produce is exact, so audit all
             # three parts: the chunk's own code ends the piece in `blr`, it restores lr from the frame
