@@ -1660,6 +1660,7 @@ static struct { u32 pc; u32 n; u32 disp; } s_inline_pc[TLS_INLINE_PCS];
 static u32 s_inline_pc_n;
 static u32 s_inline_calls;
 static u32 s_inline_lr_leak;   /* 5c.46 AP-DP: in-block callees that suspended with lr still sentinel */
+static u32 s_inline_left;      /* 5c.46 AP-EB: in-block callees whose ONE dispatch left its chunk (a hand-over) */
 static s64 s_inline_dispatches;
 
 static s64 tls_native_guest_call_impl(CPUState* ctx, u32 callee_pc);
@@ -1863,16 +1864,27 @@ u32 tls_native_guest_call_yield(CPUState* ctx, u32 callee_pc, s64* cycles) {
         exit(4);
     }
     if (ctx->pc != TLS_ORACLE_LR && tls_chunk_base(ctx->pc) != entry_chunk) {
-        const u32 left = ctx->pc;
-        ctx->lr = saved_lr;
-        ctx->downcount = saved_dc;
-        printf("[NativeCheck] INLINE-LEFT-CHUNK: the in-block callee 0x%08X (site 0x%08X) left "
-               "its chunk at 0x%08X for 0x%08X - the original's block ended there, so this row "
-               "needs pieces, not an in-block call\n", callee_pc, callee_pc, callee_pc, left);
-        fflush(stdout);
-        exit(4);
+        /* 5c.46 AP-EB: THE CALLEE THAT LEAVES ITS CHUNK IS A HAND-OVER, NOT AN ABORT.
+         *
+         * When the callee's own execution reaches a cross-chunk `bl`/tail, its chunk does
+         * `ctx->lr = <cont>; ctx->pc = <target>; return;` - so the ORIGINAL's enclosing dispatch
+         * ENDED there too, exactly as it does at a back edge. The body's contract is the same one
+         * this helper already implements for a suspension: return the pc and let the chassis
+         * dispatch it. `exit(4)` was right only while such a row could not be emitted (the planner
+         * REFUSED the piece - the `blocked` class); with the `selfdc` row form it is emittable, and
+         * aborting would turn a correct hand-over into a stopped run.
+         *
+         * Nothing is restored here, and that is deliberate: `end_pc` is the pc the ORIGINAL's
+         * dispatch ended at, the lr the callee wrote (its own continuation) is the lr that dispatch
+         * left behind, and the cycles the callee burned are paid by the caller just below - the same
+         * three data the suspension path reports. The row must be a `selfdc` one (its body pays the
+         * chunk's own cycle costs and stops after ONE dispatch), which is what the planner's
+         * `SELFDC` marker and `port_native.py`'s `selfdc` atom are for. */
+        s_inline_left++;
+        end_pc = ctx->pc;
+    } else {
+        end_pc = ctx->pc;
     }
-    end_pc = ctx->pc;
     *cycles = saved_dc - ctx->downcount;      /* what the callee's own chunk burned */
     ctx->downcount = saved_dc;                /* the caller pays it, once */
     /* 5c.46 AP-DR: the MEMORY half of the sentinel rule (see tls_repair_oracle_lr_store). Done before
@@ -1939,6 +1951,9 @@ void tls_native_inline_summary(void) {
     if (s_inline_lr_leak)
         printf("[NativeInline] %u of them SUSPENDED without writing lr (the sentinel was replaced "
                "by the site's continuation - 5c.46 AP-DP)\n", s_inline_lr_leak);
+    if (s_inline_left)
+        printf("[NativeInline] %u of them LEFT their chunk in that ONE dispatch - the original's "
+               "block ended there, so the body handed the target over (5c.46 AP-EB)\n", s_inline_left);
     if (s_inline_lr_store)
         printf("[NativeInline] %u stack word(s) repaired from the probe's sentinel to the site's "
                "continuation (5c.46 AP-DR: the callee STORES lr, and a resumed callee reads it back)\n",

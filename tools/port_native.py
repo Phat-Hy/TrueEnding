@@ -87,6 +87,7 @@ def load():
         lr_slot = None
         yield_heads = []
         dyn = False
+        selfdc = False
         if len(f) >= 5:
             # 5c.46 AP-DE: `ret:<off>` in the 5th column marks a RETURNING piece - a split's last
             # piece, which ends in `blr` and returns the CALLER's lr from `[r1 + off]`. A bare hex 5th
@@ -114,6 +115,12 @@ def load():
                     # is computed at run time. The atom names no value - it asks the probe to STOP
                     # AFTER ONE DISPATCH and compare against the target the original computed.
                     dyn = True
+                elif low == 'selfdc':
+                    # 5c.46 AP-EB: the BODY pays the chunk's own decrementer costs (it reproduces the
+                    # chunk's call-edge hand-over tests) and the row is exactly ONE dispatch. It is
+                    # the yielding region's probe with no heads: the row's in-block callee LEAVES the
+                    # chunk, so the pc it hands over is whatever the callee's dispatch ended at.
+                    selfdc = True
                 else:
                     stop = int(a, 16)
         if ret_piece and (ret != 'pc' or cont is not None or lr_slot is None):
@@ -126,6 +133,10 @@ def load():
             raise SystemExit('`dyn` is only for a `pc` row: %r' % line)
         if dyn and stop is not None:
             raise SystemExit('a row cannot name both a boundary pc and `dyn`: %r' % line)
+        if selfdc and ret != 'pc':
+            raise SystemExit('`selfdc` is only for a `pc` row: %r' % line)
+        if selfdc and stop is not None:
+            raise SystemExit('a row cannot name both a boundary pc and `selfdc`: %r' % line)
         # 5c.46 AP-DJ: 8 -> 12, because a yielding region now also names the CALLEE of every in-block
         # call it contains (the chunk's in-chunk `bl` is a suspension point too). AP-DK raises it to 32:
         # a big region really does have many heads - fn_8046E890 has SEVENTEEN back edges and three
@@ -164,7 +175,7 @@ def load():
                 raise SystemExit('bad arg type %r' % a)
         rows.append({'pc': int(pc, 16), 'fn': fn, 'ret': ret, 'args': arglist, 'tail': stop,
                      'cont': cont, 'ret_piece': ret_piece, 'lr_slot': lr_slot,
-                     'yield': yield_heads, 'dyn': dyn})
+                     'yield': yield_heads, 'dyn': dyn, 'selfdc': selfdc})
     if len({r['pc'] for r in rows}) != len(rows):
         raise SystemExit('duplicate pc in manifest')
     return rows
@@ -339,6 +350,13 @@ def render(rows):
                 # 5c.46 AP-EA: the row's exit is an indirect transfer, so the stop is ONE dispatch and
                 # the pc to compare is the target the original computed.
                 cases.append('            tls_native_probe_dyn(ctx, 0x%08Xu, %d);'
+                             % (r['pc'], r['lr_slot'] if r['ret_piece'] else -1))
+            elif r['selfdc']:
+                # 5c.46 AP-EB: the body pays its own cycle costs (an in-block callee LEAVES the chunk,
+                # so the original's dispatch ends at whatever pc that callee's first dispatch ended
+                # at) - the yielding probe with NO heads: one dispatch, no block credit, no cycle
+                # charge, and the pc compared is the one the ORIGINAL's own dispatch stopped at.
+                cases.append('            tls_native_probe_loops(ctx, 0x%08Xu, NULL, 0, %d);'
                              % (r['pc'], r['lr_slot'] if r['ret_piece'] else -1))
             else:
                 cases.append('            %s(ctx, 0x%08Xu%s);'

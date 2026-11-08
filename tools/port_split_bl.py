@@ -664,17 +664,33 @@ def classify(funcs, chunks, f):
     return 'mixed', calls             # both: pieces, and in-block calls inside a piece
 
 
-def piece_is_region(chunks, pc, end):
+def piece_is_region(chunks, pc, end, funcs=None):
     """Is this piece rendered as a REGION? The planner's own rule (5c.46 AP-DH/AP-DM): its linear
     range contains a branch, or an in-chunk call whose callee cannot return (so `region_of()` follows
     it). Extracted so `plan()` can ask the same question it asks in `describe()` - the indirect cut of
-    5c.46 AP-EA depends on it (a cut is only right in a linear piece)."""
+    5c.46 AP-EA depends on it (a cut is only right in a linear piece).
+
+    5c.46 AP-EB: with `funcs`, a piece whose in-block callee LEAVES the chunk is a region too (it is a
+    one-dispatch `selfdc` row and needs the region's call-edge plan data) - so `plan()` must not cut it
+    at an indirect continuation just because its linear range has no branch."""
     linear = [(a, m, o) for a, m, o in chunks.instrs(chunk_base(pc)) if pc <= a < end]
     if has_branch(linear):
         return True
     base = chunk_base(pc)
-    return any(m == 'bl' and (t := _last_target(o)) is not None and chunk_base(t) == base
-               and never_returns(chunks, base, t) for _a, m, o in linear)
+    if any(m == 'bl' and (t := _last_target(o)) is not None and chunk_base(t) == base
+           and never_returns(chunks, base, t) for _a, m, o in linear):
+        return True
+    if funcs is not None:
+        for _a, m, o in linear:
+            if m != 'bl':
+                continue
+            t = _last_target(o)
+            if t is None or chunk_base(t) != base:
+                continue
+            g = function_of(funcs, t)
+            if g is not None and exits_of(funcs, chunks, g):
+                return True
+    return False
 
 
 def plan(funcs, chunks, f):
@@ -724,7 +740,7 @@ def plan(funcs, chunks, f):
         pieces = _pieces_from(cuts)
         extra = set()
         for p in pieces:
-            if piece_is_region(chunks, p['pc'], p['end']):
+            if piece_is_region(chunks, p['pc'], p['end'], funcs):
                 continue
             for t in p['calls']:
                 if t.kind == 'indirect' and t.mnem in INDIRECT_LINKED and lo < t.site + 4 < hi:
@@ -774,7 +790,7 @@ def _is_branch(m):
     return m in BRANCH_MNEMS or m == 'b'
 
 
-def region_of(chunks, pc, limit=REGION_LIMIT):
+def region_of(chunks, pc, limit=REGION_LIMIT, force_tests=False):
     """(members, exits, calls, yields, bad): the instruction set the ORIGINAL runs from `pc`.
 
     members  [(addr, mnem, ops)] sorted by address. NOT contiguous - a `b` skips code, and a branch
@@ -784,6 +800,12 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     calls    [(site, target)] the in-chunk `bl` sites the body must make in-block
     yields   [(site, mnem, head, cond)] a BACK EDGE the body must HAND OVER at (5c.46 AP-DI)
     bad      a refusal string, or None
+
+    5c.46 AP-EB: `force_tests` asks for the chunk's CALL-EDGE tests even when the region has no back
+    edge. A piece whose in-block callee LEAVES the chunk is a one-dispatch row (its body pays the
+    chunk's own cycle costs and hands the target over), so it must reproduce the chunk's PRE-CALL
+    suspend test and its `return_dispatch_` continuation test exactly as a yielding region does -
+    and both of those live in the same block of the plan that used to be printed only `if yields`.
     """
     base = chunk_base(pc)
     ins = {a: (m, o) for a, m, o in chunks.instrs(base)}
@@ -932,7 +954,7 @@ def region_of(chunks, pc, limit=REGION_LIMIT):
     # CALL - `emit_direct_branch` writes the pre-call test only for a BACKWARD callee, so a forward
     # in-chunk call is a plain `goto` and the original's dispatch cannot end at the callee there.
     # Read off the chunk text (`Transfer.susp`), never off the address rule that produced it.
-    if yields:
+    if yields or force_tests:
         if not chunks.return_dispatch(base):
             return [], [], [], [], ('region: the chunk has no `return_dispatch_` block, so an '
                                     'in-chunk call has no continuation test to reproduce')
@@ -1102,8 +1124,16 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                 verdict = ('INLINED: a same-chunk tail is an edge - the region contains the target\'s '
                            'code')
             elif bad:
-                ok = False
-                verdict = ('REFUSE: the callee LEAVES the chunk at 0x%08X (%s)'
+                # 5c.46 AP-EB: THE CALLEE THAT LEAVES THE CHUNK IS A HAND-OVER NOW, not a refusal.
+                # The chunk's in-chunk `bl` is `ctx->lr = <cont>; goto label_<callee>;`, and when the
+                # callee's own execution reaches a cross-chunk call it does
+                # `ctx->lr = <cont2>; ctx->pc = <target>; return;` - so the ORIGINAL's enclosing
+                # dispatch ENDED there. The body runs ONE dispatch of the callee and hands that pc
+                # over, which is the same contract the yielding form already implements for a callee
+                # that suspends. The piece becomes a SELFDC row: one dispatch, the body pays the
+                # chunk's own cycle costs and reproduces both call-edge tests.
+                verdict = ('DYNAMIC HAND-OVER: the callee LEAVES the chunk at 0x%08X (%s), so the '
+                           'body runs ONE dispatch of it and hands the target over (SELFDC row)'
                            % (bad[0][0], bad[0][1]))
             else:
                 verdict = 'INLINE: the body runs it in-block (tls_native_guest_call)'
@@ -1129,21 +1159,50 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                            and chunk_base(t) == chunk_base(p['pc'])
                            and never_returns(chunks, chunk_base(t), t)
                            for _a, m, o in linear)
+        # 5c.46 AP-EB: A PIECE IS ALSO A REGION IF ONE OF ITS IN-BLOCK CALLEES LEAVES THE CHUNK.
+        # Such a piece is a one-dispatch row (the body runs one dispatch of the callee and hands its
+        # target over), so it needs the SAME plan data a yielding region carries: the chunk's
+        # pre-call suspend test, the `return_dispatch_` continuation, and the per-label decrementer
+        # costs. Forcing the region form gets all three from code that already exists, and the
+        # emitter then renders the call with `tls_native_guest_call_yield` instead of the
+        # run-to-completion form.
+        blocked_lin = any(m == 'bl' and (t := _last_target(o)) is not None
+                          and chunk_base(t) == chunk_base(p['pc'])
+                          and not never_returns(chunks, chunk_base(t), t)
+                          and (lambda g: g is not None and bool(exits_of(funcs, chunks, g)))(
+                              function_of(funcs, t))
+                          for _a, m, o in linear)
         region = None
-        if has_branch(linear) or inlined_here:
-            members, exits, rcalls, ryields, bad = region_of(chunks, p['pc'])
+        # 5c.46 AP-EB: THE BLOCKED TEST READS THE REACHABLE SET, NOT THE LINEAR RANGE. A piece's
+        # range may contain a `bl` that no path from the pc reaches (a branch skips it), and marking
+        # THAT piece `SELFDC` would be a lie the audit catches (measured: piece 0x8067FD9C of
+        # __pformatter). So the region is walked once without the forced tests, the reachable calls
+        # decide, and only a piece that really needs the call-edge tests is walked a second time.
+        reg_needed = has_branch(linear) or inlined_here or blocked_lin
+        pre = region_of(chunks, p['pc']) if reg_needed else None
+        blocked_here = bool(pre) and pre[4] is None and any(
+            (g := function_of(funcs, t)) is not None and bool(exits_of(funcs, chunks, g))
+            for _s, t in pre[2])
+        if reg_needed or blocked_here:
+            if blocked_here:
+                members, exits, rcalls, ryields, bad = region_of(chunks, p['pc'],
+                                                                force_tests=True)
+            else:
+                members, exits, rcalls, ryields, bad = pre
             region = (members, exits, rcalls, ryields, bad)
             nret = sum(1 for e in exits if e[1] == 'return')
-            shape = ('REGION %d insn(s), %d exit(s), %d yield(s), chunk 0x%08X+0x4000, %s'
+            shape = ('REGION %d insn(s), %d exit(s), %d yield(s), chunk 0x%08X+0x4000, %s%s'
                      % (len(members), len(exits), len(ryields), chunk_base(p['pc']),
-                        ('%d return(s)' % nret) if nret else 'no return'))
+                        ('%d return(s)' % nret) if nret else 'no return',
+                        '  SELFDC' if blocked_here else ''))
             if bad:
                 shape += '  REFUSED: ' + bad
             note = ', '.join(sorted({e[1] for e in exits})) or 'none'
             rows.append('# REGION from 0x%08X: exits %s, yields %s (row: pc none [+ ret:<off> when '
-                        'a return exit exists] [+ yield:<head> per loop])'
+                        'a return exit exists] [+ yield:<head> per loop]%s)'
                         % (p['pc'], note,
-                           ','.join('%08X' % y[2] for y in ryields) if ryields else 'none'))
+                           ','.join('%08X' % y[2] for y in ryields) if ryields else 'none',
+                           ' [selfdc: the body pays its own cycle costs]' if blocked_here else ''))
         # The piece's EXIT is what decides its row shape - a piece may also contain in-block calls,
         # which are NOT exits (the body absorbs them).
         else:
@@ -1269,7 +1328,7 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
 
 
 def parse_stop(stop):
-    """(tail_pc|None, ret_off|None, [yield heads], dyn) for a manifest row's 5th column.
+    """(tail_pc|None, ret_off|None, [yield heads], dyn, selfdc) for a manifest row's 5th column.
 
     5c.46 AP-DI: the column is now an ATOM LIST, because one row can need two different pieces of
     probe data at once - a region that both returns through its frame slot AND hands a loop head
@@ -1280,12 +1339,17 @@ def parse_stop(stop):
         dyn                the row's own exit is an INDIRECT transfer, so its pc is DATA-DEPENDENT:
                            the oracle must stop after ONE dispatch and compare against the target it
                            computed (5c.46 AP-EA). Never names a value.
+        selfdc             the BODY pays the chunk's own decrementer costs (it reproduces the chunk's
+                           call-edge hand-over tests, so the probe must not charge the oracle's cycles
+                           a second time) and the row is exactly ONE dispatch. This is the form a
+                           piece with an in-block callee that LEAVES the chunk needs (5c.46 AP-EB);
+                           it is the same probe a yielding region uses, with no heads.
     A bare hex and `yield:` never coexist (a region's same-chunk branch is either a goto or a
     hand-over), and the generator refuses a row whose atoms contradict each other.
     """
     if stop is None:
-        return None, None, [], False
-    tail_pc, ret_off, heads, dyn = None, None, [], False
+        return None, None, [], False, False
+    tail_pc, ret_off, heads, dyn, selfdc = None, None, [], False, False
     for atom in str(stop).split(','):
         a = atom.strip()
         if not a:
@@ -1299,6 +1363,8 @@ def parse_stop(stop):
             heads.append(int(a.split(':', 1)[1], 16))
         elif low == 'dyn':
             dyn = True
+        elif low == 'selfdc':
+            selfdc = True
         elif low.startswith('0x'):
             if tail_pc is not None:
                 raise SystemExit('two tail pcs in one row: %r' % stop)
@@ -1309,7 +1375,9 @@ def parse_stop(stop):
         raise SystemExit('a row cannot name both a tail pc and a yield head: %r' % stop)
     if tail_pc is not None and dyn:
         raise SystemExit('a row cannot name both a tail pc and `dyn`: %r' % stop)
-    return tail_pc, ret_off, heads, dyn
+    if tail_pc is not None and selfdc:
+        raise SystemExit('a row cannot name both a tail pc and `selfdc`: %r' % stop)
+    return tail_pc, ret_off, heads, dyn, selfdc
 
 
 def manifest_pcs():
@@ -1475,12 +1543,16 @@ def check_rows():
             f = {'name': host['name'], 'addr': pc, 'end': host['end'], 'section': host['section'],
                  'size': host['end'] - pc}
         base = chunk_base(pc)
+        # 5c.46 AP-EB: the atoms are read BEFORE the region walk, because a `selfdc` row asks for the
+        # chunk's call-edge tests (`force_tests`) and that changes what the walk reports.
+        tail_stop, ret_off, row_yields, row_dyn, row_selfdc = parse_stop(stop)
         # 5c.46 AP-DH: a REGION row's in-block calls are the ones its own reachable set requires, which
         # is not the row's address extent (a branch pulls in another piece's code, and a `b` into
         # another function in the same chunk is INLINED rather than called). So the audit asks the
         # same function the emitter asked: region_of(). For every non-region row the set is the same
         # one the old rule produced, so nothing that was audited before stops being audited.
-        members, exits, rcalls, ryields, rbad = region_of(chunks, pc)
+        members, exits, rcalls, ryields, rbad = region_of(chunks, pc,
+                                                          force_tests=row_selfdc)
         # 5c.46 AP-DM: IS THIS ROW A REGION? Ask the PLANNER's own rule - the piece's LINEAR range
         # contains a branch - because a region and a straight-line piece can have the same reachable
         # set (a `b` in the piece's range may be unreachable from its pc, and a region may contain no
@@ -1496,9 +1568,10 @@ def check_rows():
                           if hpc['pc'] <= a < hpc['end']]
                 is_region = has_branch(linear) or any(
                     m == 'bl' and (t := _last_target(o)) is not None
-                    and chunk_base(t) == base and never_returns(chunks, base, t)
+                    and chunk_base(t) == base
+                    and (never_returns(chunks, base, t) or (lambda g: g is not None and bool(
+                        exits_of(funcs, chunks, g)))(function_of(funcs, t)))
                     for _a, m, o in linear)
-        tail_stop, ret_off, row_yields, row_dyn = parse_stop(stop)
         # 5c.46 AP-DM: an in-chunk call whose callee NEVER RETURNS is followed by the region, so the
         # body shows `goto label_<callee>` and no call. Those sites are satisfied differently.
         ins_map = {a: (m, o) for a, m, o in chunks.instrs(base)}
@@ -1639,12 +1712,34 @@ def check_rows():
         elif ret == 'pc' and cont is None and tail_stop is not None:
             if chunk_base(tail_stop) == base:
                 note.append('same-chunk tail: must now be an in-block call, not a `pc` leak')
-        if row_yields:
+        if row_yields or row_selfdc:
             # 5c.46 AP-DI: A YIELD ROW. Three things must hold, and all three are checkable from the
             # plan's own data: the heads the row names ARE the region's back-edge heads, the body
             # hands the pc over at each (so it cannot spin), and the body pays the chunk's own
             # decrementer costs (without them the hand-over test fires at the wrong iteration and the
             # row over-charges or under-charges; AP-DH measured 1.1 G blocks that way).
+            #
+            # 5c.46 AP-EB: A `selfdc` ROW IS THE SAME FORM WITHOUT HEADS. Its in-block callee leaves
+            # the chunk, so the body runs ONE dispatch of it and hands the pc over; that hand-over
+            # and the chunk's pre-call/continuation tests only fire at the right moment if the body
+            # pays the same per-label costs, so `selfdc` asserts exactly the accounting a yield row
+            # does - and the row must actually contain a blocked in-block call, or the atom is a lie.
+            if row_selfdc and not row_yields:
+                if not is_region:
+                    note.append('`selfdc` on a row the chunk does not compile as a region')
+                blocked_sites = [s for s, t in rcalls
+                                 if (g := function_of(funcs, t)) is not None
+                                 and exits_of(funcs, chunks, g)]
+                if not blocked_sites:
+                    note.append('`selfdc` but no in-block callee leaves the chunk')
+            elif not row_yields and any(
+                    (g := function_of(funcs, t)) is not None and exits_of(funcs, chunks, g)
+                    for _s, t in rcalls):
+                # The other direction: a piece whose reachable in-block callee leaves the chunk MUST
+                # be a one-dispatch row, or the oracle keeps running past the point the original's
+                # dispatch ended at and the pc comparison is against the wrong place.
+                note.append('an in-block callee leaves the chunk but the row says neither `yield` '
+                            'nor `selfdc`')
             heads = {y[2] for y in ryields}
             if not is_region and ryields:
                 note.append('`yield` on a row the chunk does not compile as a region')
@@ -1655,10 +1750,19 @@ def check_rows():
             for h in row_yields:
                 if not (piece_body and re.search(r'return\s+0x%08Xu\s*;' % h, piece_body)):
                     note.append('`yield` but no `return 0x%08Xu` in the body' % h)
+            # A `selfdc` row's hand-over is DATA-DEPENDENT (the pc the callee's dispatch ended at),
+            # so it is a `return <expr>` rather than a constant - require the suspension-aware call
+            # form, which is the only one that can produce it.
+            if row_selfdc and piece_body and not row_yields:
+                for t in need:
+                    if re.search(r'tls_native_guest_call(?:_cycles)?\s*\(\s*cpu\s*,\s*0x%08Xu'
+                                 % t.target, piece_body):
+                        note.append('selfdc row calls 0x%08X cycle-neutrally (wants '
+                                    'tls_native_guest_call_yield)' % t.target)
             dc = {a: n for a, n in chunks.downcounts(base).items() if a in {m[0] for m in members}}
             if dc and not (piece_body and 'cpu->downcount -=' in piece_body):
-                note.append('`yield` but the body pays none of the chunk\'s %d decrementer cost(s)'
-                            % len(dc))
+                note.append('`%s` but the body pays none of the chunk\'s %d decrementer cost(s)'
+                            % ('yield' if row_yields else 'selfdc', len(dc)))
         if note:
             bad += 1
             print('[row] %08X %-26s %s' % (pc, fn, '; '.join(note)))

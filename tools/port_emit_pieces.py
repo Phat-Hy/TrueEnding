@@ -657,7 +657,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             # was `ctx->lr = <pc+4>; goto label_<callee>` in the original, so the body runs it
             # in-block and continues; a cross-chunk one was a hand-over and stays one, with the
             # continuation being this instruction's own address + 4 - never a value typed twice.
-            r_aset, r_boundary, r_base, r_yield, r_conts, r_edge = region
+            r_aset, r_boundary, r_base, r_yield, r_conts, r_edge, r_selfdc = region
             # 5c.46 AP-DM: THE THIRD SHAPE - THE CALLEE CANNOT RETURN, SO THE REGION FOLLOWED IT.
             # The chunk's text is `ctx->lr = <site+4>; [if (downcount <= -BUDGET) { pc = <callee>;
             # return; }] goto label_<callee>;` and the planner has put the callee's code IN this
@@ -679,11 +679,21 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                             'is in this region */' % tgt)
                 return
             if tgt in ibset:
-                if r_yield:
+                if r_yield or r_selfdc:
                     # 5c.46 AP-DI: a YIELDING region pays the chunk's decrementer costs itself, so the
                     # in-block call's own cycles must be paid too - `tls_native_guest_call` is cycle
                     # neutral (its restore is what makes every non-yielding row's `dcyc` exact), and
                     # leaving the callee's cycles out would delay the hand-over past the original's.
+                    #
+                    # 5c.46 AP-EB: A `SELFDC` PIECE IS THE SAME FORM WITHOUT A BACK EDGE. Its reason is
+                    # the callee itself: every path of it LEAVES the chunk (that is what made the
+                    # planner call the piece `blocked`), so the ORIGINAL's dispatch ends wherever the
+                    # callee's own first dispatch ended - a cross-chunk call target or an indirect
+                    # target the body cannot name. Running the callee to completion would keep
+                    # executing where the original had already handed the chassis a pc, and the
+                    # charge would have to absorb the whole excursion. So the body runs ONE dispatch
+                    # and hands the pc over; the row is one dispatch, pays its own costs, and the
+                    # probe stops the oracle at the same place.
                     #
                     # 5c.46 AP-DJ: AND THE CALL IS A SUSPENSION POINT. The chunk's own shape is
                     #     ctx->lr = <cont>;
@@ -721,7 +731,8 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     body.append('      u32 tls_y = tls_native_guest_call_yield(cpu, 0x%su, &tls_cyc);'
                                 '   /* in-block call %s */' % (tgt, ops))
                     body.append('      cpu->downcount -= tls_cyc;')
-                    body.append('      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }')
+                    body.append('      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its '
+                                'chunk: hand the pc it ended at over */ }')
                     body.append('    if (tls_native_call_continuation(cpu, 0x%08Xu))' % cont)
                     body.append('        return 0x%08Xu;   /* the callee RETURNED and the chunk\'s '
                                 'return_dispatch test ends the dispatch at the continuation */' % cont)
@@ -930,7 +941,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # not), so reaching here without a region is a planner disagreement, not a translator gap.
         if region is None:
             raise Refuse('%s in a piece that is not a region' % kind)
-        aset, boundary, base, yields, conts, edges = region
+        aset, boundary, base, yields, conts, edges, selfdc = region
         # 5c.46 AP-DI: THE LOOP HAND-OVER. A back edge is not a goto: the chunk never runs a loop
         # inline. `emit_direct_branch` gives a back edge one of two shapes and BOTH end the
         # ORIGINAL's block at the loop head, so the body must do the same and the row names that head:
@@ -1143,6 +1154,11 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         # needed - that was the design guess, and the oracle's own stop already names the exit.
         base = int(mr.group(4), 16)
         n_yield = int(mr.group(3))
+        # 5c.46 AP-EB: the planner appends `SELFDC` when a piece's in-block callee LEAVES the chunk.
+        # Such a piece is ONE dispatch: the body pays the chunk's own cycle costs and hands over the
+        # pc the callee's dispatch ended at (a `selfdc` row), which is the same form a yielding region
+        # uses - with no back edge to yield at.
+        p_selfdc = 'SELFDC' in rest
         if 'REFUSED:' in rest:
             refused.append((p['piece'], pc, rest.split('REFUSED:', 1)[1].strip())); continue
         if not p['ins']:
@@ -1173,22 +1189,26 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
                 # 5c.46 AP-DI: ONLY a YIELDING region pays the chunk's decrementer costs. A
                 # loop-free region never has to decide anything from the decrementer, so its charge
                 # is the probe's (the oracle's own cycles, AP-CJ) - and paying both would double-count.
-                if p['yield'] and int(addr, 16) in p['dc']:
+                # 5c.46 AP-EB: a `selfdc` region is the other exception - its call-edge hand-over
+                # tests compare against `ctx->downcount`, so it pays the same per-label costs a
+                # yielding region does (the probe then charges no cycles at all).
+                if (p['yield'] or p_selfdc) and int(addr, 16) in p['dc']:
                     body.append('    cpu->downcount -= %du;   /* the chunk pays this on entry */'
                                 % p['dc'][int(addr, 16)])
                 emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
-                     (aset, base + 0x4000, base, p['yield'], p['cont'], p['edge']))
+                     (aset, base + 0x4000, base, p['yield'], p['cont'], p['edge'], p_selfdc))
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
                         'body': body, 'ins': p['ins'], 'lr_off': lr_off, 'region': True,
                         'yield': sorted({h for h, _c in p['yield'].values()}),
+                        'selfdc': p_selfdc,
                         # 5c.46 AP-EA: an indirect transfer is an EXIT of this region, so its target
-                        # is data-dependent and the row says `dyn` - unless the row already yields (a
-                        # yielding row's probe stops after one dispatch anyway, which is the same
-                        # contract, and its 5th column already carries the heads).
-                        'dyn': (not p['yield']) and any(m in ('bctrl', 'bctr', 'blrl')
-                                                        for _a, m, _o in p['ins']),
+                        # is data-dependent and the row says `dyn` - unless the row already yields or
+                        # is `selfdc` (both stop the oracle after one dispatch, which is the same
+                        # contract, and their 5th columns already say so).
+                        'dyn': (not p['yield'] and not p_selfdc)
+                               and any(m in ('bctrl', 'bctr', 'blrl') for _a, m, _o in p['ins']),
                         'ret_plain': lr_off is None and
                         any(m in ('blr', 'bclr') for _a, m, _o in p['ins'])})
         continue
@@ -1319,6 +1339,8 @@ def row_cols(e):
     atoms = ['yield:0x%08X' % h for h in e.get('yield', [])]
     if e.get('dyn'):
         atoms.append('dyn')
+    if e.get('selfdc'):
+        atoms.append('selfdc')
     if e.get('handover') is not None:
         return ','.join(atoms), ('piece %d (runs off the chunk boundary at 0x%s)'
                                  % (e['piece'], e['handover']))
