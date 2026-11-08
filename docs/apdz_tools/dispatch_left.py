@@ -75,11 +75,19 @@ def dry_run(plan_path, out_path, name):
 
 chunks, funcs = P.Chunks(), P.parse_symbols()
 enabled = P.manifest_pcs()
-held = set()
+held = {}          # pc -> 'UNPROVEN' | 'held', read off the manifest's OWN comment text
 for line in (ROOT / 'port' / 'native' / 'manifest.tsv').read_text(encoding='utf-8').splitlines():
     if line.startswith('#0x') and '\t' in line:
         try:
-            held.add(int(line[1:9], 16))
+            # 5c.46 AP-EH: `line[1:9]` read EIGHT characters after the '#', i.e. `0x8046E5` out of
+            # `#0x8046E55C` - a pc that is one hex digit SHORT, so the `held` set never matched a
+            # real address and the `parked` column was permanently blank. Measured after AP-EF:
+            # nine held leaves worth 0.129 % were still being proposed as free rows, i.e. the next
+            # session would have re-taken rows the gate had already proved dispatch ZERO times.
+            # And the LABEL comes from the comment: a row held by measurement carries the AP-EB/AP-EX
+            # note, an AP-DO row says `UNPROVEN` - the old test guessed `UNPROVEN` for any comment
+            # whose pc fell inside the function, which mislabelled every held one-piece leaf.
+            held[int(line[1:11], 16)] = 'UNPROVEN' if 'UNPROVEN' in line else 'held'
         except ValueError:
             pass
 repl = P.replacements()
@@ -94,10 +102,11 @@ for addr in sorted(funcs):
         continue
     if any(f['addr'] <= p < f['end'] for p in enabled) or addr in repl:
         continue
-    if addr in held:
-        park = 'UNPROVEN' if any(f['addr'] <= p < f['end'] for p in held) else 'held'
-    else:
-        park = ''
+    park = ''
+    for p, lab in held.items():
+        if f['addr'] <= p < f['end']:
+            park = lab
+            break
     cls, _ = P.classify(funcs, chunks, f)
     cands.append((n, share, addr, name, size, cls, park))
 
