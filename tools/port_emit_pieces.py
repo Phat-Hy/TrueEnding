@@ -402,7 +402,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && '
                     '((value << (32u - %du)) != 0)) ? 0x20000000u : 0u); }   /* srawi %s */'
                     % (sh, ops))
-    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux'):
+    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu'):
         # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
         # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),
         # which is a silent register corruption that no r3/pc check can see. It cost 534 stores of a
@@ -410,9 +410,26 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # than the ORIGINAL and the store comparison named it (row 0x800BEDE4, one call in 6 136 - the
         # only one that ran the loop to completion, because every other dispatch reached it with an
         # exhausted decrementer and handed the head over first).
+        #
+        # 5c.46 AP-CF: `stbu` IS THE BYTE FORM of `stwu` - EA from rA, store rS, THEN rA = EA - and it
+        # is what three hot SDK leaves were refused on (`__fill_mem` alone carries 3.868 % of all
+        # sampled dispatches). The rendering is the chunk's own, instruction for instruction:
+        #     u32 ea = ctx->gpr[A] + (u32)(s32)(d);
+        #     mem_write8(ctx, ea, (u8)ctx->gpr[S]);
+        #     ctx->gpr[A] = ea;
+        # mem_write8 already calls tls_store_note, so the body does not add a second note (the
+        # chunk's extra note carries the pc; the bodies' convention is the note the helper makes).
         if kind == 'stwu':
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            ea, upd = ea_of(base, off), reg(base)
+        elif kind == 'stbu':
+            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+            if not m:
+                raise Refuse(ops)
+            s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            if base == 'r0':
+                raise Refuse('stbu with rA = 0')     # reserved by the ISA: no address, no update
             ea, upd = ea_of(base, off), reg(base)
         elif kind == 'stwux':
             m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
@@ -424,8 +441,13 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             c, s, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
             ea, upd = ea_of(base, off), None
         if upd is not None:
-            body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
-                        '   /* %s %s */' % (ea, s, upd, kind, ops))
+            if kind == 'stbu':
+                body.append('    { u32 ea = %s; mem_write8(cpu, ea, (u8)cpu->gpr[%d]);'
+                            ' cpu->gpr[%d] = ea; }   /* stbu r%d,%d(%s) */'
+                            % (ea, s, upd, s, off, base))
+            else:
+                body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
+                            '   /* %s %s */' % (ea, s, upd, kind, ops))
             return
         if kind == 'stw':
             body.append('    mem_write32(cpu, %s, cpu->gpr[%d]);   /* stw r%d,%d(%s) */' % (ea, s, s, off, base))
@@ -874,14 +896,35 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     '   /* %s %s */' % (d, d, (~mask) & 0xFFFFFFFF, mask, kind, ops))
         if kind.endswith('.'):
             body += _cr0_lines('cpu->gpr[%d]' % d)
-    elif kind == 'lwzu':
+    elif kind in ('lwzu', 'lbzu'):
+        # 5c.46 AP-CF: `lbzu` is `lwzu`'s byte form and was the ONE refusal on `memcmp` (0.594 % of
+        # sampled dispatches) and `CXUncompressLZ` (2.839 %). The chunk's own rendering, copied:
+        #     u32 ea = ctx->gpr[A] + (u32)(s32)(d);
+        #     ctx->gpr[D] = mem_read8(ctx, ea);
+        #     ctx->gpr[A] = ea;
+        # The order matters when D == A (the load writes D, then A = EA, so the final value is EA).
         m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
         if not m:
             raise Refuse(ops)
         d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+        if base == 'r0':
+            raise Refuse('%s with rA = 0' % kind)     # reserved by the ISA: no address, no update
         ea = ea_of(base, off)
-        body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read32(cpu, ea); cpu->gpr[%d] = ea; }'
-                    '   /* lwzu %s */' % (ea, d, reg(base), ops))
+        if kind == 'lwzu':
+            body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read32(cpu, ea); cpu->gpr[%d] = ea; }'
+                        '   /* lwzu %s */' % (ea, d, reg(base), ops))
+        else:
+            body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read8(cpu, ea); cpu->gpr[%d] = ea; }'
+                        '   /* lbzu %s */' % (ea, d, reg(base), ops))
+    elif kind == 'mfmsr':
+        # 5c.46 AP-CF: `mfmsr rD` is `ctx->gpr[D] = ctx->msr;` in the chunk, verbatim. It was the one
+        # refusal on fn_805ED2C0 (0.527 % of sampled dispatches), and the register comparison covers
+        # the result because gpr[] is compared on every piece call.
+        m = re.match(r'r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d = int(m.group(1))
+        body.append('    cpu->gpr[%d] = cpu->msr;   /* mfmsr r%d */' % (d, d))
     elif kind in ('sthbrx', 'stwbrx'):
         m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
         if not m:
@@ -1048,6 +1091,13 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                      'contains none)' % kind)
     elif kind in ('nop',):
         body.append('    /* nop */')
+    elif kind in ('dcbt', 'dcbtst'):
+        # 5c.46 AP-CF: the DATA CACHE TOUCH hints do nothing, and that is the REFERENCE's own answer,
+        # not an approximation: the chunk renders them as `(void)ctx;` (`// 80006324: dcbt 0, r4` in
+        # chunk_0000_text0_80004000.c). Their siblings are NOT the same thing and are still refused -
+        # `dcbf`/`dcbi`/`dcbst` reach `ppc_fallback_instruction`, which raises an ILLEGAL program
+        # exception and ENDS the block, so a piece containing one is a different row form.
+        body.append('    (void)cpu;   /* %s %s - the chunk renders this as (void)ctx */' % (kind, ops))
     else:
         raise Refuse(kind + ' ' + ops)
 

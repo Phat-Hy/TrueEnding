@@ -780,6 +780,13 @@ INDIRECT_MNEMS = ('bctrl', 'bctr', 'blrl', 'bcctr', 'bcctrl')
 RETURN_MNEMS = ('blr', 'bclr')
 BRANCH_MNEMS = ('b', 'bc', 'bcl', 'bdnz', 'bdz', 'bclr')
 
+# 5c.46 AP-CF: does a CONDITIONAL `bclr` (`beqlr`/`bnelr`/...) contribute its fall-through to the
+# region, or terminate it? True is the correct semantics and the default; False reproduces the walk
+# before this session, and exists so docs/apdz_tools/bclr_audit.py can measure WHICH already-accepted
+# rows were planned under the truncated rule (a row planned that way is only sound while the content
+# never takes the fall-through - the same "latent defect" shape AP-DX repaired in a chunk leader).
+COND_BCLR_FALLTHROUGH = True
+
 
 def _last_target(ops):
     t = ops.split(',')[-1].strip()
@@ -837,6 +844,27 @@ def region_of(chunks, pc, limit=REGION_LIMIT, force_tests=False):
                 exits.append((a, 'indirect', 0, 0))
                 break
             if m in RETURN_MNEMS:
+                # 5c.46 AP-CF: A CONDITIONAL `bclr` IS NOT A TERMINATOR. `blr` is `bclr 20,0` and
+                # returns always; `bclr 12,2` (`beqlr`) returns only WHEN the condition holds and
+                # FALLS THROUGH otherwise. The walk used to end the region at any `bclr`, so the
+                # fall-through path was dropped from the REGION and the emitted body simply ran off
+                # the end of a non-void function - measured, twice, in the first 900 frames:
+                #   __fill_mem 0x80006594  `bclr 12,2` at 0x80006634 with the countdown at 0x80006638
+                #                          behind it: 4 [NativeCheck] lines, r5 0x10 vs 0xF, the
+                #                          body returning 0x20000000 as a pc, MISMATCH-DC delta 3
+                #   memcpy     0x800062F8  `bclr 12,6` (count == 0) with the whole 668-byte body
+                #                          behind it: 23 [NativeCheck] lines, 12 oracle stores
+                #                          against 0, r4 off by 0x24, pc 0x24000000
+                # A conditional `bclr` is therefore BOTH an exit (the return edge) and a successor
+                # (the fall-through), exactly like a conditional `bc`. The emitter already renders
+                # the conditional return; it only needed the plan to contain what follows.
+                if m == 'bclr' and COND_BCLR_FALLTHROUGH:
+                    parts = [x.strip() for x in ops.split(',')] if ops.strip() else []
+                    bo = int(parts[0], 0) if parts and parts[0] else 20
+                    if bo != 20:                    # 20 = branch always = `blr`
+                        exits.append((a, 'return', 0, 0))
+                        a += 4
+                        continue
                 exits.append((a, 'return', 0, 0))
                 break
             if m == 'bl':
