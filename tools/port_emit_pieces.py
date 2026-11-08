@@ -132,8 +132,22 @@ def store_hazard(ins):
     0x12 - which cost fn_804716B8 and fn_80081514 their rows. A small constant is never a real EA,
     so it is a tracking artifact, not evidence; the class this rule exists for (the GX FIFO at
     0xCC008000) is always `lis`-built, and that is still refused.
+
+    5c.46 AP-ED: A REGISTER SELF-UPDATED MORE THAN ONCE CANNOT BE TRACKED LINEARLY. This walk is a
+    single pass over the piece's INSTRUCTIONS, not over its reachable paths, so an instruction that
+    a branch can reach twice - or that sits on two arms of one if - is applied twice to the same
+    register. `GXLoadTexMtxImm` is the worked example: `lis r4,-13311` (0xCC010000) then
+    `bc 4,2,0x806184AC` selects ONE of two arms, each of which opens with its own
+    `addi r4, r4, -32768`. The linear walk applies BOTH, tracking 0xCC000000 on the second arm
+    instead of 0xCC008000 - and refused six perfectly good `psq_st f5, 0(r4), 0, 0` on an address
+    the code never forms. So a SECOND self-update of the same register drops it from `known`, and an
+    unknown base is ALLOWED (the same conservative rule the paragraph above states). One self-update
+    is unambiguous in a straight-line piece, so it still tracks: this only refuses to guess where the
+    linear model provably double-counts. The runtime `NON-RAM-STORE` check is the backstop for
+    anything this gives up at emit time.
     """
     known = {}
+    selfupd = {}
     for addr, kind, ops in ins:
         parts = [x.strip() for x in ops.split(',')]
         if parts and parts[0].startswith('r') and kind in DEST_FIRST:
@@ -141,10 +155,16 @@ def store_hazard(ins):
             if kind == 'lis' and len(parts) > 1:
                 try:
                     known[d] = ((int(parts[1], 0) & 0xFFFF) << 16, True)
+                    selfupd.pop(d, None)
                     continue
                 except ValueError:
                     pass
             elif kind in ('addi', 'addis') and len(parts) > 2 and parts[1] in known:
+                if d == parts[1]:
+                    selfupd[d] = selfupd.get(d, 0) + 1
+                    if selfupd[d] > 1:
+                        known.pop(d, None)      # AP-ED: see the docstring - do not guess
+                        continue
                 try:
                     delta = int(parts[2], 0) << (16 if kind == 'addis' else 0)
                     known[d] = ((known[parts[1]][0] + delta) & 0xFFFFFFFF, known[parts[1]][1])
@@ -154,6 +174,7 @@ def store_hazard(ins):
             elif kind == 'li' and len(parts) > 1:
                 try:
                     known[d] = (int(parts[1], 0) & 0xFFFFFFFF, False)
+                    selfupd.pop(d, None)
                     continue
                 except ValueError:
                     pass
@@ -300,36 +321,54 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             body.append('    cpu->gpr[%d] = %du;   /* addi r%d,0,%d */' % (d, v & 0xFFFFFFFF, d, v))
         else:
             body.append('    cpu->gpr[%d] = cpu->gpr[%d] + %du;   /* addi r%d,r%d,%d */' % (d, a, v & 0xFFFFFFFF, d, a, v))
-    elif kind in ('add', 'subf', 'and', 'orx', 'orc', 'xor', 'nor', 'slw', 'srw', 'sraw'):
+    elif (kind.rstrip('.') in ('add', 'subf', 'and', 'andc', 'orc', 'xor', 'nor', 'slw', 'srw',
+                               'sraw')
+          and kind in ('add', 'subf', 'and', 'andc', 'orc', 'xor', 'nor', 'slw', 'srw', 'sraw',
+                       'add.', 'subf.', 'and.', 'andc.', 'orc.', 'xor.', 'nor.',
+                       'slw.', 'srw.', 'sraw.')):
+        # 5c.46 AP-ED: THE RECORD FORMS OF THE WHOLE ALU ROW (`add.`, `subf.`, `and.`, `or.`,
+        # `xor.`, `nor.`, `andc.`, `slw.`, `srw.`, `sraw.`) WERE UNREACHABLE, exactly like `mullw.`
+        # was: `REC0` lists them and no arm handled the dot, so they refused. `strcmp` (0.052 %),
+        # `fn_80625110` (0.078 %) and `GXSetTevOrder`'s neighbour all refuse on ONE of them, and a
+        # record form's CR0 is a guest register a following `bc` reads - so the dot is now stripped
+        # to select the operation and the CR0 write is added once, after whatever shape the base
+        # form emits. `andc` is new too: `gpr[D] = gpr[A] & ~gpr[B]`, the chunk's own text at
+        # `// 806824C4: andc r5, r5, r7` -> `ctx->gpr[5] = ctx->gpr[5] & ~ctx->gpr[7];`.
+        rec = kind.endswith('.')
+        base = kind[:-1] if rec else kind
         m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
         if not m: raise Refuse(ops)
         d, a, b = (int(x) for x in m.groups())
         A, B = 'cpu->gpr[%d]' % a, 'cpu->gpr[%d]' % b
-        if kind == 'add':
+        if base == 'add':
             C = '%s + %s' % (A, B)
-        elif kind == 'subf':
+        elif base == 'subf':
             C = '%s - %s' % (B, A)
-        elif kind == 'and':
+        elif base == 'and':
             C = '%s & %s' % (A, B)
-        elif kind == 'orx':
-            C = '%s | %s' % (A, B)
-        elif kind == 'orc':
+        elif base == 'andc':
+            C = '%s & ~%s' % (A, B)
+        elif base == 'orc':
             # 5c.46 AP-CH: `orc rD,rA,rB` is `gpr[D] = gpr[A] | ~gpr[B]` - the chunk's own text at
             # `// 80091724: orc r4, r4, r5` -> `ctx->gpr[4] = ctx->gpr[4] | ~ctx->gpr[5];`. It was the
             # single piece of font_renderString (0.507 %) that still refused, and `u32 | ~u32` is exact
             # in C for a 32-bit operand (no promotion surprise, unlike a sub-word form).
             C = '%s | ~%s' % (A, B)
-        elif kind == 'xor':
+        elif base == 'xor':
             C = '%s ^ %s' % (A, B)
-        elif kind == 'nor':
+        elif base == 'nor':
             C = '~(%s | %s)' % (A, B)
-        elif kind == 'slw':
+        elif base == 'slw':
             body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? 0u : (%s << sh); }'
                         '   /* slw %s */' % (B, d, A, ops))
+            if rec:
+                body += _cr0_lines('cpu->gpr[%d]' % d)
             return
-        elif kind == 'srw':
+        elif base == 'srw':
             body.append('    { u32 sh = %s & 63u; cpu->gpr[%d] = (sh > 31u) ? 0u : (%s >> sh); }'
                         '   /* srw %s */' % (B, d, A, ops))
+            if rec:
+                body += _cr0_lines('cpu->gpr[%d]' % d)
             return
         else:
             # 5c.46 AP-DV: `sraw` SETS CA TOO (see the srawi branch above for the measurement and
@@ -341,8 +380,36 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                         ' : ((value & 0x80000000u) && ((value << (32u - sh)) != 0)); }' % d)
             body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (ca ? 0x20000000u : 0u); }'
                         '   /* sraw %s */' % ops)
+            if rec:
+                body += _cr0_lines('cpu->gpr[%d]' % d)
             return
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+        if rec:
+            body += _cr0_lines('cpu->gpr[%d]' % d)
+    elif kind in ('divw', 'divwu', 'divw.', 'divwu.'):
+        # 5c.46 AP-ED: THE DIVIDES WERE IN `DEST_FIRST` AND NOWHERE ELSE, so `divw`/`divwu` refused
+        # outright - `fn_80683BB0` (0.157 %) refuses on `divwu r24, r0, r17` alone. Both forms are the
+        # CHUNK'S OWN text, copied verbatim: `// 80683C4C: divwu r24, r0, r17` ->
+        # `{ u32 divisor = gpr[17]; gpr[24] = divisor == 0 ? 0u : gpr[0] / divisor; }`, and
+        # `// 80016EAC: divw r0, r3, r28` -> the signed form, which also has to reproduce the
+        # 0x80000000 / -1 overflow case (the result is the dividend's sign, not a trap).
+        rec = kind.endswith('.')
+        base = kind[:-1] if rec else kind
+        m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+        if not m: raise Refuse(ops)
+        d, a, b = (int(x) for x in m.groups())
+        if base == 'divw':
+            body.append('    { s32 dividend = (s32)cpu->gpr[%d]; s32 divisor = (s32)cpu->gpr[%d];'
+                        % (a, b))
+            body.append('      bool ov = divisor == 0 || ((u32)dividend == 0x80000000u &&'
+                        ' divisor == -1);')
+            body.append('      cpu->gpr[%d] = ov ? ((dividend < 0) ? 0xFFFFFFFFu : 0u)'
+                        ' : (u32)(dividend / divisor); }   /* %s %s */' % (d, kind, ops))
+        else:
+            body.append('    { u32 divisor = cpu->gpr[%d]; cpu->gpr[%d] = divisor == 0 ? 0u'
+                        ' : cpu->gpr[%d] / divisor; }   /* %s %s */' % (b, d, a, kind, ops))
+        if rec:
+            body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind in ('ori', 'oris', 'andi.', 'andis.', 'xori', 'xoris'):
         # The plan prints this family's immediate as HEX (`xoris r4, r28, 0x8000`) and the arithmetic
         # family's as decimal, so both forms are accepted here - the staged-int idiom's xoris is the
