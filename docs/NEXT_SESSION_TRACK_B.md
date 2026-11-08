@@ -1,19 +1,22 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-DY** first (the **113 `UNPROVEN` rows are not a run-length problem**: 6 000 frames dispatches
-> **0 of them** with the counters identical to the 1 719-row run **to the digit**, and a post-3500
-> `START/DOWN/A/B/2` poke dispatches none either while moving the census by 11 calls — so the pad is read and
-> the screens are never opened; they are **alternate UI draw paths**, `fn_800B47AC` alone holding 33 of the
-> 113; a 6 000-frame gate is priced and moves no reference), then AP-DX (the **latent inner-leader rows are
-> landed**: `fn_8046E890`'s 3 and `net_listClearAll`'s 1 inner leader now charge on the **EDGE that enters the
-> loop span**, 4 charge moves in 2 bodies, gate **PASS attempt 1 at the UNCHANGED references** with every
-> counter identical to AP-DW to the digit; `0x807251DC` is emitted but **NOT a row**: 0 call(s) in 2 100 frames
-> against a parent's 144 645), then AP-DW (the same-chunk RETURN's **budget-tested credit**: 119 679 of
-> 4 964 638 charged −1 block, `[NativeCharge]` 43 369 338 → **43 250 228**, popup re-recorded `05E45FF1` →
-> `A81F3E35` on a controlled A/B), AP-DV (the register-disagreeing set 28 rows / 417 615 calls → **0 / 0**, now
-> an acceptance criterion), AP-DU, AP-DT, AP-DS, AP-DR (the sentinel-store repair), AP-DQ, AP-DP, AP-DO, AP-DN,
-> AP-DM, AP-DL, AP-DK, AP-DJ, AP-DI, AP-DH, AP-DG, AP-DF, AP-DE, AP-DD, AP-DC, AP-DB (§6, the indirect class),
+> §5c.46 **AP-DZ4** first (the **row-emission queue is EMPTY, measured**: `triage_untouched.py` finds **2**
+> functions with no row anywhere inside and **2** clean pieces in total, both the pcs AP-DK pruned for taking
+> 0 calls in 3 520 frames — and Phase 1's link target is sized: **990/990 units compile**, so it is an
+> **endianness retrofit of 996 pointer puns across 288 units**, not a compile problem), then **AP-DZ3** (the
+> last two clean indirect targets; 1 727 rows), **AP-DZ2** (`hud_projectWorldPoints` `0x8009F444`, the biggest
+> single one-target site at **596 997 calls**, is a **4-byte thunk** — and the row that FAILED that batch was
+> the one the classifier called *clean*: `0x801F43E8` is HELD, its body hands the probe **sentinel** back as a
+> return address), **AP-DZ** (the four highest-call unmigrated indirect targets, 846 541 calls), **AP-DY**
+> (the **113 `UNPROVEN` rows are NOT a run-length problem**: 6 000 frames dispatches **0 of them** with
+> counters identical to the 1 719-row run **to the digit**), **AP-DX** (the **latent inner-leader rows are
+> landed**: 4 charge moves in 2 bodies, gate PASS at the UNCHANGED references with every counter identical to
+> AP-DW to the digit), **AP-DW** (the same-chunk RETURN's **budget-tested credit**: 119 679 of 4 964 638
+> charged −1 block, `[NativeCharge]` 43 369 338 → 43 250 228, popup re-recorded `05E45FF1` → `A81F3E35` on a
+> controlled A/B), AP-DV (the register-disagreeing set 28 rows / 417 615 calls → **0 / 0**, now an acceptance
+> criterion), AP-DU, AP-DT, AP-DS, AP-DR (the sentinel-store repair), AP-DQ, AP-DP, AP-DO, AP-DN, AP-DM,
+> AP-DL, AP-DK, AP-DJ, AP-DI, AP-DH, AP-DG, AP-DF, AP-DE, AP-DD, AP-DC, AP-DB (§6, the indirect class),
 > AP-CX §2, AP-CT §4, AP-CU, AP-CS §5, AP-CP.
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
@@ -25,11 +28,12 @@ from decompiled C, not a faster static-recompilation runner.
 **The accepted state is 1 727 rows — gate PASS attempt 1 at popup `A81F3E35…`, content `54CB46BD…`,
 handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 43 245 805 = `[NativeLedger]`
 (92 088 168 calls), 0 differing bytes, 0 `[NativeLeak]`, the register file compared on every one of the
-79 086 384 piece calls with **0 disagreements**, and the last three results: **the latent inner-leader
-charge defects are gone from the tree and the batch that removed them is provably neutral** (AP-DX), **the
-113 `UNPROVEN` rows are not a run-length problem and that is now measured** (AP-DY), and **the four
-highest-call UNMIGRATED indirect targets are now rows — 846 541 indirect calls, 20.1 % of the measured
-traffic, taking the migrated share of the indirect class from 28.4 % to 48.5 %** (AP-DZ).**
+79 086 384 piece calls with **0 disagreements**, and the last session's four results: **the latent
+inner-leader charge defects are gone and the batch that removed them is provably neutral** (AP-DX),
+**the 113 `UNPROVEN` rows are not a run-length problem and that is now measured** (AP-DY), **three
+batches took the migrated share of the indirect class from 28.4 % to 64.7 %** — 2 716 243 of the
+measured 4 201 355 indirect calls (AP-DZ, AP-DZ2, AP-DZ3) — and **the row-emission queue is EMPTY,
+measured** (AP-DZ4), so the next work is a mechanism, not a batch.**
 
 ## State you inherit (verify, do not trust)
 
@@ -37,7 +41,7 @@ traffic, taking the migrated share of the indirect class from 28.4 % to 48.5 %**
 |---|---|
 | runner | **1 727** manifest rows, `port_split_bl.py --check-rows` clean **1 727/1 727**, binary **`19F74C80…`** (`logs_ap/exe_batch41.sha256`), 295 objects, 136.25 MB |
 | gate | **PASS attempt 1**, `logs_ap/gate_b43_apdz3.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`**, luma 89.89 / 38.20, save 1 348 992 / 29 344 B |
-| counters | `[NativeCharge]` **43 245 805** = `[NativeLedger]` (92 019 357 native calls), `[NativeMem]` 1 344 922 796 bytes compared / **0 differing** / 0 non-RAM, `[NativePiece]` 79 017 573 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
+| counters | `[NativeCharge]` **43 245 805** = `[NativeLedger]` (92 088 168 native calls), `[NativeMem]` 1 344 922 796 bytes compared / **0 differing** / 0 non-RAM, `[NativePiece]` 79 086 384 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, `[NativeLeak]` 0 |
 | charge credit | **119 679** of **4 964 638** same-chunk RETURN pieces are charged **−1 block** (the decrementer was NOT exhausted, so the original chained); the other 4 844 741 stay at 0. `TLS_NATIVE_RETCHAIN=1` prints `[NativeRetCh]` with the split per row |
 | `[NativeInline]` | **368 742** in-block calls, **4 715 686** chunk dispatches absorbed, **6** suspended-without-writing-lr, **218** stack words repaired (AP-DR). *(The outgoing brief said 368 764 / 4 715 708 / 5; `gate_b39_apdw.log.a1` itself says 368 742 / 4 715 686 / 6 — the brief had drifted, the counters did not move.)* |
 | register check | **0 rows / 0 disagreeing calls at 3 520 frames** (`logs_ap/perf/apdz3_regs3520.log`, charge OFF, 82 068 442 piece calls). Run it with `pwsh -NoProfile -File tools/native_regs.ps1 -Tag <t> -Frames 3520` (`-Charge` for the other switch position) |
