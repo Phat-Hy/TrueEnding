@@ -3429,3 +3429,11 @@
 0x800B3464	tls_native_fn_800B3464	pc	none	yield:0x800B3484	# piece 0 (returns cpu->lr)
 # ---- fn_8070A050 (0x8070A050, recomp/native/8070A050_fn_8070A050.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
 0x8070A050	tls_native_fn_8070A050	pc	none	dyn	# piece 0 (indirect exit: the body returns the target it computes)
+# ---- LCDisable (0x805ED3D0, recomp/native/805ED3D0_LCDisable.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x805ED3D0	tls_native_fn_805ED3D0	pc	none	yield:0x805ED3E0	# piece 0 (returns cpu->lr)
+0x805ED3E0	tls_native_fn_805ED3E0	pc	none	yield:0x805ED3DC,yield:0x805ED3E0	# piece 1 (returns cpu->lr)
+# ---- fn_805ED2C0 (0x805ED2C0, recomp/native/805ED2C0_fn_805ED2C0.c): 4 of its pieces, EMITTED from the plan (0 refused), 4 new row(s).
+0x805ED2C0	tls_native_fn_805ED2C0	pc	none	yield:0x805ED2E0	# piece 0 (returns cpu->lr)
+0x805ED2E0	tls_native_fn_805ED2E0	pc	none	yield:0x805ED2D8,yield:0x805ED2E0,yield:0x805ED330	# piece 1 (returns cpu->lr)
+0x805ED330	tls_native_fn_805ED330	pc	none	yield:0x805ED338	# piece 2 (returns cpu->lr)
+0x805ED338	tls_native_fn_805ED338	pc	none	yield:0x805ED34C	# piece 3 (returns cpu->lr)

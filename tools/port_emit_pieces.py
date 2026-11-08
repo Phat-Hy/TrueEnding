@@ -51,6 +51,10 @@ def parse(path):
         # block cost; the loop's own path (which the helper head already paid for) does not. The
         # label therefore carries no cost and this edge does - measured on row 0x80074FA4
         # (0x800751B0 `b 0x800751C0`, span 0x800751B4..0x800751C8, cost 3).
+        mf = re.match(r'\s+FALLBACK ([0-9A-F]{8}) -> 0x([0-9A-F]{8})', l)
+        if mf and cur is not None:
+            pieces[cur]['fb'][int(mf.group(1), 16)] = int(mf.group(2), 16)
+            continue
         me = re.match(r'\s+EDGE ([0-9A-F]{8}) ([0-9A-F]{8}) (\d+)\s*(?:#.*)?$', l)
         if me and cur is not None:
             pieces[cur]['edge'][int(me.group(1), 16)] = (int(me.group(2), 16), int(me.group(3)))
@@ -63,7 +67,7 @@ def parse(path):
             pieces[cur] = {'piece': int(m.group(1)), 'spc': m.group(2), 'end': m.group(3),
                            'rest': rest, 'ins': [], 'inblock': 'in-block' in rest,
                            'ibset': set(ib.group(1).split()) if ib else set(),
-                           'yield': {}, 'dc': {}, 'cont': {}, 'edge': {}}
+                           'yield': {}, 'fb': {}, 'dc': {}, 'cont': {}, 'edge': {}}
             continue
         m2 = re.match(r'\s{6}([0-9A-F]{8})  (\S+)\s*(.*)$', l)
         if m2 and cur is not None:
@@ -263,10 +267,11 @@ def ea_of(base, off):
         return '(u32)(s32)%d' % off
     return 'cpu->gpr[%d] + (u32)(s32)%d' % (b, off)
 
-def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None):
+def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None,
+         fbset=None):
     """Render one instruction, converting any operand-parse surprise into an honest refusal."""
     try:
-        _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last, region)
+        _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last, region, fbset)
     except AttributeError:
         raise Refuse(kind + ' ' + ops)
 
@@ -279,7 +284,8 @@ def _last_target(ops):
     return int(m.group(1), 16) if m else None
 
 
-def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None):
+def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None,
+          fbset=None):
     """Append C lines for one instruction. kind is the mnemonic."""
     if kind == 'mr':
         m = re.match(r'r(\d+), r(\d+)$', ops)
@@ -1156,6 +1162,51 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             raise Refuse(ops)
         d = int(m.group(1))
         body.append('    cpu->gpr[%d] = cpu->msr;   /* mfmsr r%d */' % (d, d))
+    elif kind == 'dcbz_l':
+        # 5c.46 AP-EH: THE LOCKED-CACHE ZERO-FILL, and the ONE instruction here that can raise an
+# exception. The chunk's own text (chunk_0378_text1_805EC1C0.c at 0x805ED34C) is
+        #     { u32 ea = ctx->gpr[6] + ctx->gpr[3];
+        #       ppc_dcbz_l(ctx, ea, 0x805ED34Cu);
+        #       if (ctx->exception) return; }
+        # so the body CALLS THE SAME CORE HELPER (AP-CG's rule - it owns the HID2[LCE] and MSR[PR]
+        # checks, the locked-cache slot fill and the stores) and ends the block when the helper
+        # raised. `return <pc>` is the pc the chunk's own label had set; with ctx->exception set the
+        # chassis stops the guest loop before dispatching it (host_runner.c:3015).
+        m = re.match(r'r(\d+), r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        ra, rb = int(m.group(1)), int(m.group(2))
+        body.append('    { u32 ea = cpu->gpr[%d] + cpu->gpr[%d];' % (ra, rb))
+        body.append('      ppc_dcbz_l(cpu, ea, 0x%su);' % pc)
+        body.append('      if (cpu->exception) return 0x%su; }   /* dcbz_l %s - the exception ends '
+                    'the block */' % (pc, ops))
+    elif kind == 'isync':
+        # 5c.46 AP-EH: `isync` is a memory fence in the chunk - `ppc_memory_fence();`, the core's
+        # own helper (cpu.h:412) - and calling THE SAME helper is AP-CG's rule, so the body cannot
+        # disagree with the reference about the fence. It was the last refusal on fn_805ED2C0,
+        # which issues one after the HID2 write that turns the data cache off.
+        body.append('    ppc_memory_fence();   /* isync - the chunk calls the same core helper */')
+    elif kind in ('mtmsr', 'mfhid2', 'mthid2'):
+        # 5c.46 AP-EH: THE MSR / HID2 MOVES, each the chunk's own line, copied verbatim from
+        # chunk_0378_text1_805EC1C0.c:
+        #     // 805ED2C8: mtmsr r5   ->  ctx->msr = ctx->gpr[5];
+        #     // 805ED3E8: mfhid2 r4  ->  ctx->gpr[4] = ctx->hid2;
+        #     // 805ED3F0: mthid2 r4  ->  ctx->hid2 = ctx->gpr[4];
+        # None of the three reaches `ppc_fallback_instruction`, so none is a fallback: they are
+        # ordinary state moves and the piece does NOT end at them. `mtmsr` was the one refusal on
+        # fn_805ED2C0 (0.527 % of sampled dispatches) and `mfhid2`/`mthid2` the two on `LCDisable`'s
+        # loop tail (0.215 %). The register comparison covers BOTH registers on every piece call
+        # (host_runner.c records oracle_msr/oracle_hid2 beside the 32 GPRs).
+        m = re.match(r'r(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d = int(m.group(1))
+        if kind == 'mtmsr':
+            body.append('    cpu->msr = cpu->gpr[%d];   /* mtmsr r%d */' % (d, d))
+        elif kind == 'mfhid2':
+            body.append('    cpu->gpr[%d] = cpu->hid2;   /* mfhid2 r%d */' % (d, d))
+        else:
+            body.append('    cpu->hid2 = cpu->gpr[%d];   /* mthid2 r%d */' % (d, d))
     elif kind in ('sthbrx', 'stwbrx'):
         m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
         if not m:
@@ -1329,6 +1380,21 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # `dcbf`/`dcbi`/`dcbst` reach `ppc_fallback_instruction`, which raises an ILLEGAL program
         # exception and ENDS the block, so a piece containing one is a different row form.
         body.append('    (void)cpu;   /* %s %s - the chunk renders this as (void)ctx */' % (kind, ops))
+    elif fbset and int(pc, 16) in fbset:
+        # 5c.46 AP-EH: THE FALLBACK INSTRUCTION - the ONE form the chunks render as
+        # `ppc_fallback_instruction(ctx, <raw>, <cia>); return;` (~100 distinct mnemonics over the
+        # 459 chunks: mtspr, mtsprg1/2/3, mfspr, mthid0, dcbf, dcbst, icbi, dcbi, ...). With the
+        # runner's hook installed (recomp/replacements.c:157) it is a NO-OP that advances
+        # `cpu->pc = cia + 4` and RETURNS, so the ORIGINAL's block ENDED here: the body ends here
+        # too and hands pc+4 to the chassis. Placed at the END of the table on purpose - a BACK
+        # EDGE is also a YIELD atom, and rendering it here would skip its condition (which is what
+        # decrements CTR for a `bdnz`). The target comes from the plan's own FALLBACK annotation,
+        # so the value is never typed twice.
+        if region is None and not last:
+            raise Refuse('%s at 0x%s is a fallback instruction and is not the end of a linear piece'
+                         % (kind, pc))
+        body.append('    return 0x%08Xu;   /* %s: ppc_fallback_instruction - a NO-OP that ENDS the '
+                    'block; the chassis dispatches pc+4 */' % (fbset[int(pc, 16)], kind))
     else:
         raise Refuse(kind + ' ' + ops)
 
@@ -1450,7 +1516,7 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
             # body that spins on a back edge the row did not name.
             refused.append((p['piece'], pc, 'plan says %d yield(s) but lists %d YIELD line(s)'
                             % (n_yield, len(p['yield'])))); continue
-        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0)
+        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0 or 'FALLBACK-CONT' in rest)
         if why:
             refused.append((p['piece'], pc, why)); continue
         aset = {int(a, 16) for a, _, _ in p['ins']}
@@ -1477,7 +1543,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
                     body.append('    cpu->downcount -= %du;   /* the chunk pays this on entry */'
                                 % p['dc'][int(addr, 16)])
                 emit(addr, kind, ops, body, [], None, p['ins'], p['ibset'], False,
-                     (aset, base + 0x4000, base, p['yield'], p['cont'], p['edge'], p_selfdc))
+                     (aset, base + 0x4000, base, p['yield'], p['cont'], p['edge'], p_selfdc),
+                     p['fb'])
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
@@ -1512,7 +1579,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         last = len(p['ins']) - 1
         try:
             for i, (addr, kind, ops) in enumerate(p['ins']):
-                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last,
+                         None, p['fb'])
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         body.append('    return 0x%su;   /* runs off the 16 KiB chunk boundary */' % handover)
@@ -1542,7 +1610,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         last = len(p['ins']) - 1
         try:
             for i, (addr, kind, ops) in enumerate(p['ins']):
-                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last,
+                         None, p['fb'])
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
@@ -1580,14 +1649,15 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
         # offset is ENTRY-relative (see region_lr_slot), because the sentinel is written at
         # ctx->gpr[1] + off and gpr[1] is the r1 the dispatch arrived with - so a piece that runs
         # its own `stwu` first must subtract the frame it built.
-        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0)
+        lr_off, why = region_lr_slot(p['ins'], p['piece'] == 0 or 'FALLBACK-CONT' in rest)
         if why:
             refused.append((p['piece'], pc, why)); continue
         body, callees = [], []
         last = len(p['ins']) - 1
         try:
             for i, (addr, kind, ops) in enumerate(p['ins']):
-                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last)
+                emit(addr, kind, ops, body, callees, None, p['ins'], p['ibset'], i == last,
+                         None, p['fb'])
         except Refuse as e:
             refused.append((p['piece'], pc, str(e))); continue
         emitted.append({'pc': pc, 'piece': p['piece'], 'callee': None, 'cont': None,
@@ -1603,7 +1673,8 @@ for pc, p in sorted(pieces.items(), key=lambda kv: kv[1]['piece']):
     last = len(p['ins']) - 1
     try:
         for i, (addr, kind, ops) in enumerate(p['ins']):
-            emit(addr, kind, ops, body, callees, cont, p['ins'], p['ibset'], i == last)
+            emit(addr, kind, ops, body, callees, cont, p['ins'], p['ibset'], i == last,
+                         None, p['fb'])
     except Refuse as e:
         refused.append((p['piece'], pc, str(e))); continue
     emitted.append({'pc': pc, 'piece': p['piece'], 'callee': callee_pc, 'cont': cont,

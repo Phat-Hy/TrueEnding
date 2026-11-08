@@ -441,6 +441,18 @@ class Chunks:
 def _classify(pending, instrs):
     addr, mnem, lines = pending[:3]
     raw = '\n'.join(lines)
+    # 5c.46 AP-EH: THE FALLBACK INSTRUCTION, read off the chunk's OWN text exactly as every other
+    # transfer here is. `ppc_fallback_instruction(ctx, <raw>, <cia>); return;` is what the recompiler
+    # emits for an instruction it does not translate (measured over the 459 chunks: `mtspr` 99,
+    # `mtsprg1/2/3` 33/29/27, `mfspr` 18, `mthid0` 9, `dcbf` 4, `dcbst` 4, `icbi` 4, `dcbi` 3, ... -
+    # 377 occurrences, ~100 distinct mnemonics). At RUN time the hook the runner installs
+    # (`recomp/replacements.c:157 handle_instruction_fallback`) makes it a NO-OP that advances
+    # `cpu->pc = cia + 4` and RETURNS, i.e. it ENDS THE BLOCK - so it is a transfer, not an ordinary
+    # instruction: the piece ends here and the chassis dispatches pc+4, which is the same physics as a
+    # call continuation. The emitter's comment used to call this "an ILLEGAL program exception"; it is
+    # not, because the hook is always installed (host_runner.c:3929).
+    if 'ppc_fallback_instruction(' in raw:
+        return Transfer(addr, mnem, 'fallback', addr + 4, 0)
     # 5c.46 AP-DL: WAS THE SUSPEND TEST EMITTED AT THIS TRANSFER? `RE_SUSPEND` is the chunk's own
     # text for it, so this is read off the emitted code and not inferred from addresses - the address
     # rule (`branch_target <= address`) is DolRecomp's, and the chunk is what runs.
@@ -693,6 +705,12 @@ def piece_is_region(chunks, pc, end, funcs=None):
     linear = [(a, m, o) for a, m, o in chunks.instrs(chunk_base(pc)) if pc <= a < end]
     if has_branch(linear):
         return True
+    # 5c.46 AP-EH: a piece that REACHES a fallback instruction ends there (the chunk's block did), so
+    # it needs the region form to name the hand-over and to keep the plan's YIELD atom.
+    base0 = chunk_base(pc)
+    fbset = {t.site for t in chunks.transfers(base0) if t.kind == 'fallback'}
+    if any(a in fbset for a, _m, _o in linear):
+        return True
     base = chunk_base(pc)
     if any(m == 'bl' and (t := _last_target(o)) is not None and chunk_base(t) == base
            and never_returns(chunks, base, t) for _a, m, o in linear):
@@ -726,6 +744,16 @@ def plan(funcs, chunks, f):
     lo, hi = f['addr'], f['end']
     calls = calls_of(funcs, chunks, f)
     cuts = {t.cont for t in calls if t.kind == 'call-out' and lo < t.cont < hi}
+    # 5c.46 AP-EH: A FALLBACK'S CONTINUATION IS A DISPATCH POINT. The original's block ended at the
+    # fallback instruction and the chassis dispatched `site + 4` next - so, exactly like a cross-chunk
+    # call's continuation, that pc is a piece of its own. Without this cut the entry piece swallows
+    # everything up to the FIRST fallback and the repeated dispatch that follows it (a `dcbst`/`dcbi`
+    # inside a counted loop is dispatched once per iteration) never gets a row. Measured on
+    # `LCDisable` 0x805ED3D0: the entry is dispatched once per call, while 0x805ED3E0 - the pc the
+    # `dcbi` hands over to - is dispatched once per ITERATION, which is where its 0.215 % lives.
+    for t in function_transfers(funcs, chunks, f):
+        if t.kind == 'fallback' and lo < t.site + 4 < hi:
+            cuts.add(t.site + 4)
     for b in chunk_bases(lo, hi)[1:]:
         if lo < b < hi:
             cuts.add(b)
@@ -856,6 +884,17 @@ def region_of(chunks, pc, limit=REGION_LIMIT, force_tests=False):
             members[a] = (m, ops)
             if len(members) > limit:
                 bad = 'region: more than %d instructions reachable from 0x%08X' % (limit, pc)
+                break
+            # 5c.46 AP-EH: A FALLBACK INSTRUCTION IS AN UNCONDITIONAL HAND-OVER, like the `b`-tail
+            # case below - the chunk's block ENDS there whatever the mnemonic is, because
+            # `ppc_fallback_instruction` returns. So it is an EXIT of the region (the body returns
+            # pc+4) and a YIELD atom (`yield:<pc+4>`), which is what tells the probe to stop the
+            # ORACLE at pc+4 instead of re-dispatching into the loop the instruction may sit in. It
+            # charges 0: the original spent one block here and the body spends one block here.
+            t_fb = tr.get(a)
+            if t_fb is not None and t_fb.kind == 'fallback':
+                exits.append((a, 'yield', a + 4, 0))
+                yields.append((a, m, a + 4, False))
                 break
             if m in INDIRECT_MNEMS:
                 exits.append((a, 'indirect', 0, 0))
@@ -1132,6 +1171,13 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
     print('chunk 0x%08X   pieces: %d   calls: %d   class: %s'
           % (chunk_base(f['addr']), len(pieces), len(calls), cls.upper()))
     ok = cls in ('split', 'inline', 'mixed', 'leaf')
+    for t in function_transfers(funcs, chunks, f):
+        if t.kind == 'fallback':
+            # 5c.46 AP-EH: the transfer the list used to drop on the floor - the chunk's
+            # `ppc_fallback_instruction(...); return;`. It is an unconditional hand-over to t.site+4.
+            print('  fallback %08X %s: A NO-OP THAT ENDS THE BLOCK - the piece ends here and the '
+                  'body returns 0x%08X (the row says yield:0x%08X)' % (t.site, t.mnem, t.target,
+                                                                        t.target))
     for t in calls:
         if t.kind == 'indirect':
             if t.mnem not in INDIRECT_EMITTABLE:
@@ -1224,6 +1270,14 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
         # __pformatter). So the region is walked once without the forced tests, the reachable calls
         # decide, and only a piece that really needs the call-edge tests is walked a second time.
         reg_needed = has_branch(linear) or inlined_here or blocked_lin
+        # 5c.46 AP-EH: AND A PIECE THAT REACHES A FALLBACK INSTRUCTION IS A REGION. The chunk's block
+        # ENDS at that instruction (`ppc_fallback_instruction(...); return;`), so the piece's own plan
+        # must carry the hand-over as an EXIT + YIELD atom - the linear renderer would otherwise walk
+        # straight through it and emit code the original never reaches in that dispatch.
+        if not reg_needed:
+            _fbset = {t.site for t in chunks.transfers(chunk_base(p['pc']))
+                      if t.kind == 'fallback'}
+            reg_needed = any(a in _fbset for a, _m, _o in linear)
         pre = region_of(chunks, p['pc']) if reg_needed else None
         blocked_here = bool(pre) and pre[4] is None and any(
             (g := function_of(funcs, t)) is not None and bool(exits_of(funcs, chunks, g))
@@ -1291,6 +1345,14 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
             inline = [t for t in p['calls'] if t.kind == 'call-in']
         else:
             inline = [Transfer(s, 'bl', 'call-in', t, s + 4) for s, t in region[2]]
+        # 5c.46 AP-EH: A PIECE THAT BEGINS AT A FALLBACK'S CONTINUATION INHERITS THE CALLER'S LR.
+        # The pc was reached by the chunk's own `pc = site+4; return;`, which does not touch lr, so a
+        # `blr` in this piece returns the CALLER's continuation exactly as the function entry does -
+        # which is what tells the emitter that the mid-function piece needs no frame-slot sentinel
+        # (the same rule AP-DH derived for the entry).
+        if any(t.kind == 'fallback' and t.site + 4 == p['pc']
+               for t in function_transfers(funcs, chunks, f)):
+            shape += '  FALLBACK-CONT'
         extra = ('  [+%d in-block call(s): %s]'
                  % (len(inline), ' '.join('%08X' % t.target for t in inline))) if inline else ''
         print('  piece %d: pc 0x%08X .. 0x%08X  %s%s' % (k, p['pc'], p['end'], shape, extra))
@@ -1311,6 +1373,15 @@ def describe(funcs, f, pieces, calls, chunks, show_asm=False, show_rows=False):
                     print('      EXIT %08X yield 0x%08X (unconditional hand-over)' % (a, tgt))
                 else:
                     print('      EXIT %08X %s' % (a, kind))
+            # 5c.46 AP-EH: THE FALLBACK SITES, as their OWN annotation. A fallback is a YIELD to the
+            # probe (the oracle must stop at pc+4), but it is NOT a back edge: the emitter must render
+            # it as an unconditional `return pc+4` with no decrementer test, while a `bc`/`bdnz` back
+            # edge must still evaluate its condition (which DECREMENTS CTR - measured the hard way:
+            # the first build of this batch rendered the `bdnz` of fn_805ED2C0's loop as a bare return,
+            # so CTR never moved and the row dispatched 117 514 658 times in 900 frames).
+            for t in chunks.transfers(chunk_base(p['pc'])):
+                if t.kind == 'fallback' and any(m[0] == t.site for m in members):
+                    print('      FALLBACK %08X -> 0x%08X' % (t.site, t.target))
             for site, mnem, head, cond in ryields:
                 if mnem == 'bl':
                     # 5c.46 AP-DL: the 4th field drives the emitter, so it must be the word the
@@ -1611,7 +1682,11 @@ def check_rows():
             if hpc is not None:
                 linear = [(a, m, o) for a, m, o in chunks.instrs(base)
                           if hpc['pc'] <= a < hpc['end']]
-                is_region = has_branch(linear) or any(
+                # 5c.46 AP-EH: the same two triggers `describe()` uses, plus the third the fallback
+                # form added - a piece that REACHES a fallback instruction is a region, because the
+                # chunk's block ended there and the piece hands pc+4 over.
+                _fbset = {t.site for t in chunks.transfers(base) if t.kind == 'fallback'}
+                is_region = has_branch(linear) or any(a in _fbset for a, _m, _o in linear) or any(
                     m == 'bl' and (t := _last_target(o)) is not None
                     and chunk_base(t) == base
                     and (never_returns(chunks, base, t) or (lambda g: g is not None and bool(
