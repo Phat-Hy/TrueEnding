@@ -3032,3 +3032,26 @@
 #0x8009B874	tls_native_fn_8009B874	pc	none	dyn	# piece 32 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
 #0x8009B89C	tls_native_fn_8009B89C	pc	none	dyn	# piece 33 (indirect exit: the body returns the target it computes)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b49_apch.log), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
 0x8009B928	tls_native_fn_8009B928	pc	none	ret:916	# piece 34 (returns the caller's lr from r1+916 - 4 columns?)
+# ---- GXBegin (0x80614790, recomp/native/80614790_GXBegin.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80614790	tls_native_fn_80614790	pc	none	yield:0x80614510,yield:0x80614854,yield:0x8061489C,selfdc	# piece 0 (returns cpu->lr)
+# ---- GXSetArray (0x80613910, recomp/native/80613910_GXSetArray.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80613910	tls_native_fn_80613910	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXLoadPosMtxImm (0x80618350, recomp/native/80618350_GXLoadPosMtxImm.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80618350	tls_native_fn_80618350	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXLoadNrmMtxImm3x3 (0x806183a0, recomp/native/806183a0_GXLoadNrmMtxImm3x3.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806183A0	tls_native_fn_806183A0	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetIndTexMatrix (0x806175f0, recomp/native/806175f0_GXSetIndTexMatrix.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806175F0	tls_native_fn_806175F0	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetIndTexCoordScale (0x806186a0, recomp/native/806186a0_GXSetIndTexCoordScale.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x806186A0	tls_native_fn_806186A0	pc	none	# piece 0 (returns cpu->lr)
+# ---- GXSetTevIndirect (0x80617460, recomp/native/80617460_GXSetTevIndirect.c): 1 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x80617460	tls_native_fn_80617460	pc	none	# piece 0 (returns cpu->lr)
+# ---- __GXSetDirtyState (0x80614510, recomp/native/80614510___GXSetDirtyState.c): 8 of its pieces, EMITTED from the plan (0 refused), 8 new row(s).
+0x80614510	tls_native_fn_80614510	pc	none	yield:0x80614680,yield:0x806146F8	# piece 0 (returns cpu->lr)
+0x80614578	tls_native_fn_80614578	pc	none	ret:20,yield:0x80614680,yield:0x806146F8	# piece 1 (returns the caller's lr from r1+20 - 4 columns?)
+0x80614584	tls_native_fn_80614584	pc	none	ret:20,yield:0x80614680,yield:0x806146F8	# piece 2 (returns the caller's lr from r1+20 - 4 columns?)
+0x80614590	tls_native_fn_80614590	pc	none	ret:20,yield:0x80614680,yield:0x806146F8	# piece 3 (returns the caller's lr from r1+20 - 4 columns?)
+0x80614748	tls_native_fn_80614748	pc	none	0x806186A0	0x80614750	# piece 4
+0x80614750	tls_native_fn_80614750	pc	none	ret:20	# piece 5 (returns the caller's lr from r1+20 - 4 columns?)
+0x8061475C	tls_native_fn_8061475C	pc	none	ret:20	# piece 6 (returns the caller's lr from r1+20 - 4 columns?)
+0x80614768	tls_native_fn_80614768	pc	none	ret:20	# piece 7 (returns the caller's lr from r1+20 - 4 columns?)

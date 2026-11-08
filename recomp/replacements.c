@@ -345,6 +345,11 @@ void mmio_external_write(CPUState* cpu, u32 ea, u64 value, u8 size) {
 
     // Graphics Command FIFO / WGPIPE (0xCC008000 - 0xCC00803F / 0xCD008000 - 0xCD00803F)
     if ((ea & ~0x3Fu) == 0xCC008000u || (ea & ~0x3Fu) == 0xCD008000u) {
+        /* 5c.46 AP-ED: with a native row's probe in flight, a store to the pipe is a CAPTURE rather
+         * than a parse (gx_pipeline_feed_*), and this counter is the separate evidence that the row
+         * really reached the pipe. The byte count alone cannot distinguish "the row never wrote the
+         * pipe" from "the write never reached the feed", so both are counted. */
+        if (gx_fifo_defer_active() >= 0) gx_fifo_defer_note_store();
         gx_pipeline_set_debug_pc(cpu->pc, cpu->lr);
         /* 5c.46 AP-DM ROUND 9: THE GUEST'S WGPIPE WRITE STREAM, WITH THE pc THAT WROTE IT.
          *

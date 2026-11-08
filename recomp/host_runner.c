@@ -361,6 +361,16 @@ static u32 s_native_mem_stack;       /* bytes skipped because they are the calle
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
 static u32 s_native_nonram_reports;  /* how many of those the log has named (cap 16, AP-DG) */
 static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
+/* 5c.46 AP-ED - THE GX FIFO STORE-HAZARD FORM's counters. `stores` counts the write-gather-pipe
+ * stores the deferred feed captured instead of letting them refuse the row; `calls` counts the
+ * probe+body pairs whose two streams were compared, and `bytes` the total compared. A run whose
+ * `calls` is 0 has proved the arm is inert, which is as much a measurement as one that fired. */
+static u32 s_native_fifo_stores;
+static u32 s_native_fifo_calls;
+static u32 s_native_fifo_bytes;
+static u32 s_native_fifo_bad;
+static u32 s_native_fifo_lenskew;
+static u32 s_native_fifo_reports;
 static u32 s_native_overcharge_pc[12];   /* 5c.46 AP-DH: rows whose oracle ran > 64 blocks once */
 static u32 s_native_overcharge_n;
 static u32 s_native_overcharge_reports;
@@ -395,6 +405,21 @@ static void tls_journal_write(u32 off, u32 size, u32 ea, u32 region, void* user)
     (void)user;
     if (!s_j_armed) return;
     if (region == TLS_JOURNAL_OTHER) {
+        /* 5c.46 AP-ED: THE GX FIFO IS A DEFERRED STREAM, NOT A LOST SIDE EFFECT.
+         *
+         * A write-gather-pipe store used to land here as MMIO and count itself a refusal, because
+         * the parser consumed the bytes and nothing could undo that. With the deferred feed armed
+         * (gx_pipeline.c) `gx_pipeline_feed_byte/feed_bytes` CAPTURE the bytes instead of parsing
+         * them, so the store has no effect on the parser and is undone by simply dropping the
+         * capture - the reference stream or the body's stream is published afterwards, once. It is
+         * therefore not a NON-RAM-STORE and must not fail the row.
+         *
+         * Only while a capture is live: an MMIO store outside a probe is still unundoable. */
+        if (gx_fifo_defer_active() >= 0 &&
+            (((ea & ~0x3Fu) == 0xCC008000u) || ((ea & ~0x3Fu) == 0xCD008000u))) {
+            s_native_fifo_stores++;
+            return;
+        }
         if (ea >= TLS_LOCKED_BASE && ea + size <= TLS_LOCKED_BASE + TLS_LOCKED_SIZE) {
             /* The locked scratchpad: journalable, unlike the GX FIFO next to it in the map. */
             region = TLS_JOURNAL_LOCKED;
@@ -650,9 +675,14 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_j_overflow = 0;
     s_j_phase = 0;
     s_j_armed = 1;
+    /* 5c.46 AP-ED: capture the ORIGINAL's GX FIFO stream instead of letting it into the parser. The
+     * parser's global state cannot be rolled back, so the oracle's bytes must never be parsed; they
+     * are the reference the native body's own stream is compared against (slot 0). */
+    gx_fifo_defer_begin(0);
 
     if (!tls_oracle_call_original(&s, pc)) {
         s_j_armed = 0;
+        gx_fifo_defer_end(0);   /* nothing ran; disarm or the next guest store would be captured */
         tls_ledger_add(pc, 1, 0, 0);
         if (s_native_aborts < 4) {
             s_native_aborts++;
@@ -713,6 +743,19 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
         if (s.gpr[1] < s_probe.sp_lo) s_probe.sp_lo = s.gpr[1];
     }
     s_j_armed = 0;
+    /* 5c.46 AP-ED: the oracle's GX FIFO stream is complete. Close the capture and keep it as slot 0 -
+     * it must NOT be published: the native body's stream is what the guest's parser will receive. */
+    {
+        const u32 fifo_orig = gx_fifo_defer_end(0);
+        if (gx_fifo_defer_overflow(0)) {
+            printf("[NativeCheck] %08X FIFO-DEFER-OVERFLOW: the original's GX stream is longer than "
+                   "%u B - the stream cannot be compared, so this row is not acceptable\n",
+                   pc, (unsigned)GX_FIFO_DEFER_MAX);
+            fflush(stdout);
+            exit(3);
+        }
+        (void)fifo_orig;
+    }
     /* 5c.46 AP-DI: DID IT STOP AT A LOOP HEAD, or at an exit? A yield is the one stop that leaves lr
      * alone (a back edge never writes it), so the lr check must not fire on it - and the row's own
      * body pays the cycles, so the oracle's must not be charged twice. */
@@ -803,6 +846,10 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_probe.stop_lr = (u32)s.lr;
 
     if (s.exception || guard >= 200000u) {
+        /* 5c.46 AP-ED: the body will not run, so the ORIGINAL's captured GX stream is the only one
+         * the guest can get. Publish it rather than dropping the commands the original emitted - the
+         * row is already refused by the ORACLE-ABORT line, so this only keeps the frame faithful. */
+        gx_fifo_defer_publish(0);
         tls_ledger_add(pc, 1, 0, 0);
         if (s_native_aborts < 4) {
             s_native_aborts++;
@@ -894,6 +941,10 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
     s_j_n = 0;
     s_j_phase = 1;
     s_j_armed = 1;
+    /* 5c.46 AP-ED: and capture the NATIVE body's GX FIFO stream as slot 1. It is compared against the
+     * oracle's slot 0 and then published by tls_native_verify - exactly one stream reaches the parser
+     * per dispatch, which is the whole point of the form. */
+    gx_fifo_defer_begin(1);
     s_probe.active = 1;
     if (!(s_native_mode & 2)) tls_ledger_add(pc, 0, 0, 0);
     return 1;
@@ -974,6 +1025,50 @@ static int s_verify_is_piece;
  * `ret_kind`: 0 = integer result in r3, 1 = f32 result in fpr1, 2 = void (memory is the only
  * observable, which is exactly what the store comparison is for). */
 void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
+    /* 5c.46 AP-ED: CLOSE THE GX FIFO CAPTURE FIRST, whatever else this call decides to do.
+     *
+     * A row whose probe was refused (ORACLE-MISSING / ORACLE-ABORT) still runs its body - the
+     * generated case does not test the probe's return - and a capture left armed would swallow
+     * every later guest write to the pipe, i.e. the run would go black exactly as AP-DG's 24 697
+     * NON-RAM-STORE gate did. So the close-and-publish is unconditional and happens before the
+     * `s_probe.active` test; the COMPARISON only runs when a probe was actually laid down. */
+    {
+        const int have_probe = s_probe.active;
+        const u32 n_native = gx_fifo_defer_end(1);
+        if (gx_fifo_defer_overflow(1)) {
+            printf("[NativeCheck] %08X FIFO-DEFER-OVERFLOW (native body): the body's GX stream is "
+                   "longer than %u B - stopping rather than comparing a truncated stream\n",
+                   pc, (unsigned)GX_FIFO_DEFER_MAX);
+            fflush(stdout);
+            exit(3);
+        }
+        /* 5c.46 AP-ED: THE GX FIFO STREAM IS THE SECOND OBSERVABLE. The body ran with the deferred
+         * feed armed, so its write-gather-pipe bytes are in slot 1 and the original's are in slot 0,
+         * and NOTHING has reached the parser yet. Compare the two streams, then publish the body's,
+         * so the guest's command stream is the one this row emitted and exactly one stream is
+         * parsed. A row with no FIFO stores takes the same path with two empty streams and costs one
+         * pair of integer compares. */
+        if (have_probe && (gx_fifo_defer_len(0) != 0 || n_native != 0)) {
+            const u32 bad = gx_fifo_defer_compare();
+            s_native_fifo_calls++;
+            s_native_fifo_bytes += gx_fifo_defer_len(0) + n_native;
+            if (bad != 0) {
+                s_native_fifo_bad++;
+                if (gx_fifo_defer_len(0) != n_native) s_native_fifo_lenskew++;
+                if (s_native_fifo_reports < 16) {
+                    s_native_fifo_reports++;
+                    printf("[NativeCheck] %08X MISMATCH-FIFO %u byte(s) differ over the two stream(s) "
+                           "(oracle %u B, native %u B)\n", pc, bad, gx_fifo_defer_len(0), n_native);
+                    fflush(stdout);
+                }
+            }
+        }
+        /* Published whatever the comparison said: the row's own bytes are the row's effect, and a
+         * mismatch is already reported above - publishing the ORACLE's stream instead would make the
+         * picture come out right while hiding the defect this check exists to name. */
+        gx_fifo_defer_publish(1);
+    }
+
     if (!s_probe.active) return;
     s_j_armed = 0;
     s_probe.active = 0;
@@ -986,6 +1081,7 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
     }
     s_j_native_n = s_j_n;
     for (u32 i = 0; i < s_j_n; i++) tls_journal_capture_after(ctx, &s_j_native[i]);
+
 
     /* THE ASSERTION THE ORACLE NEVER MADE: the two bodies must leave guest memory equal. */
     if (s_j_orig_n != 0 || s_j_native_n != 0) {
@@ -1083,6 +1179,16 @@ void tls_native_mem_summary(void) {
            "%u call(s) whose original wrote non-RAM memory\n",
            s_native_mem_calls, s_native_mem_stores, s_native_mem_bytes, s_native_mem_bad,
            s_native_mem_stack, s_native_nonram);
+    /* 5c.46 AP-ED: the GX FIFO half of the same evidence. `stores` is the count the write-gather-pipe
+     * defer captured instead of refusing (it used to be a NON-RAM-STORE, i.e. a held row), `calls` is
+     * how many probe+body pairs actually had GX traffic, and `differing` is the acceptance number. A
+     * run whose `stream(s) compared` is 0 is the inert-arm measurement, not a pass. */
+    printf("[NativeFifo] %u write-gather-pipe store(s) deferred, %u stream(s) compared over %u "
+           "byte(s), %u differing, %u length skew(s), %u capture(s) taken / %u byte(s) total; "
+           "%u pipe store(s) reached the external hook while a capture was armed\n",
+           s_native_fifo_stores, s_native_fifo_calls, s_native_fifo_bytes, s_native_fifo_bad,
+           s_native_fifo_lenskew, gx_fifo_defer_streams(), gx_fifo_defer_total_bytes(),
+           gx_fifo_defer_store_calls_total());
     fflush(stdout);
 }
 

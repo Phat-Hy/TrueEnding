@@ -112,6 +112,36 @@ void gx_pipeline_end_frame(int at_present);
 void gx_pipeline_feed_byte(uint8_t byte);
 void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size);
 
+/* 5c.46 AP-ED - THE GX FIFO STORE-HAZARD FORM: A DEFERRED FEED.
+ *
+ * A store to the write-gather pipe cannot be undone: it reaches `mmio_external_write`, which hands
+ * the bytes to the parser, and the parser mutates global state once per byte. So a migrated row whose
+ * stores land there was refused twice - at emit time by `store_hazard`, and at run time by
+ * `[NativeCheck] NON-RAM-STORE`. While a probe is in flight these two functions stop being entry
+ * points into the parser and become CAPTURES instead, which is what makes such a row expressible:
+ * slot 0 is the ORIGINAL's stream (the reference, discarded), slot 1 is the NATIVE body's stream
+ * (compared against slot 0, then published exactly once). See gx_pipeline.c for the measurement.
+ *
+ * Inert unless a probe armed it; every entry point is one test on a static int. */
+#define GX_FIFO_DEFER_MAX (16u * 1024u * 1024u)   /* largest single captured stream, either side */
+void     gx_fifo_defer_begin(int slot);        /* slot 0 = the oracle, 1 = the native body */
+uint32_t gx_fifo_defer_end(int slot);          /* stop capturing slot; returns its byte count */
+const uint8_t* gx_fifo_defer_data(int slot);
+uint32_t gx_fifo_defer_len(int slot);
+int      gx_fifo_defer_active(void);
+uint32_t gx_fifo_defer_overflow(int slot);     /* nonzero = the capture is incomplete */
+uint32_t gx_fifo_defer_compare(void);          /* differing bytes between the two slots (0 = equal),
+                                                * printing the first few with their offsets */
+void     gx_fifo_defer_publish(int slot);      /* feed a captured stream to the REAL parser, once */
+uint32_t gx_fifo_defer_streams(void);          /* captures taken - evidence the arm was live */
+uint32_t gx_fifo_defer_total_bytes(void);
+uint32_t gx_fifo_defer_compared(void);         /* (slot0,slot1) pairs compared */
+uint32_t gx_fifo_defer_mismatched(void);
+/* AP-ED diagnostic: a write-gather-pipe STORE reached the external hook while a capture was armed.
+ * Separate from the byte count on purpose - see the definition in gx_pipeline.c. */
+void     gx_fifo_defer_note_store(void);
+uint32_t gx_fifo_defer_store_calls_total(void);
+
 // Display list processing
 void gx_pipeline_process_display_list(const uint8_t* data, uint32_t size);
 

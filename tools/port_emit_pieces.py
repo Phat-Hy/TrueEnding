@@ -87,6 +87,24 @@ def reg(s): return int(s[1:])
 RAM_RANGES = ((0x80000000, 0x84000000),   # MEM1, 64 MiB
               (0x90000000, 0x94000000),   # MEM2, 64 MiB
               (0xE0000000, 0xE0010000))   # the locked L1 scratchpad (AP-DE)
+# 5c.46 AP-ED: THE GX FIFO IS NOW EXPRESSIBLE, AND THIS IS WHY IT IS SAFE TO LET THROUGH.
+#
+# The refusal below exists because the probe's oracle runs the ORIGINAL, journals its stores and undoes
+# them - and a write-gather-pipe store (0xCC008000..0xCC00803F) could not be undone: it went straight
+# to the parser, which mutates global state once per byte, so the guest's command stream ended up
+# carrying the original's bytes AND the body's and the frame went black (AP-DG measured 24 697
+# NON-RAM-STORE calls, 0 draws). That is now fixed at the ONLY place that sees the whole stream:
+# `gx_pipeline_feed_byte/feed_bytes` stop being parser entry points while a probe is in flight and
+# CAPTURE instead - slot 0 the original's stream, slot 1 the body's - so the oracle's bytes are
+# dropped rather than parsed, the two streams are compared byte for byte, and exactly one is published
+# (recomp/gx_pipeline.c; host_runner.c's tls_probe_impl / tls_native_verify). The store therefore IS
+# undoable: undoing it is discarding a capture, which is cheaper than any journal.
+#
+# WHAT IS STILL REFUSED: every other MMIO address. The defer covers the write-gather pipe and nothing
+# else, so a store to a hardware register (VI 0xCC002000, DSP 0xCC005000, PI/PE) remains an
+# irreversible side effect and stays a hazard.
+FIFO_RANGES = ((0xCC008000, 0xCC008040),   # WGPIPE, normal
+               (0xCD008000, 0xCD008040))   # WGPIPE, the second address window
 # Kinds whose FIRST operand is a GPR destination: they kill a tracked constant for that register.
 DEST_FIRST = frozenset((
     'lis', 'li', 'addi', 'addis', 'add', 'addic', 'addic.', 'subf', 'or', 'ori', 'and', 'andi.',
@@ -98,6 +116,11 @@ DEST_FIRST = frozenset((
 
 def _journalable(ea):
     return any(lo <= ea < hi for lo, hi in RAM_RANGES)
+
+
+def _fifo(ea):
+    """True for a write-gather-pipe address: captured by the deferred feed, so the probe can undo it."""
+    return any(lo <= ea < hi for lo, hi in FIFO_RANGES)
 
 
 def store_hazard(ins):
@@ -144,6 +167,8 @@ def store_hazard(ins):
                 k = known.get('r' + m.group(2), None)
                 if k is not None and k[1]:
                     ea = (k[0] + int(m.group(1))) & 0xFFFFFFFF
+                    if _fifo(ea):
+                        continue   # AP-ED: the GX FIFO is captured by the deferred feed, not lost
                     if not _journalable(ea):
                         return '%s at 0x%08X is outside every journalable region (the FIFO/MMIO ' \
                                'cannot be undone by the probe)' % (kind, ea)
@@ -376,7 +401,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         d, a = int(m.group(1)), int(m.group(2))
         body.append('    cpu->gpr[%d] = %s;   /* %s %s */'
                     % (d, ('~cpu->gpr[%d]' % a) if kind == 'not' else ('0u - cpu->gpr[%d]' % a), kind, ops))
-    elif kind in ('mulli', 'mullw', 'mulhw', 'mulhwu'):
+    elif kind in ('mulli', 'mullw', 'mullw.', 'mulhw', 'mulhwu'):
         if kind == 'mulli':
             m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
             d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -385,13 +410,20 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
             d, a, b = (int(x) for x in m.groups())
-            if kind == 'mullw':
+            if kind in ('mullw', 'mullw.'):
                 C = '(u32)((s32)cpu->gpr[%d] * (s32)cpu->gpr[%d])' % (a, b)
             elif kind == 'mulhw':
                 C = '(u32)(((s64)(s32)cpu->gpr[%d] * (s64)(s32)cpu->gpr[%d]) >> 32)' % (a, b)
             else:
                 C = '(u32)(((u64)cpu->gpr[%d] * (u64)cpu->gpr[%d]) >> 32)' % (a, b)
             body.append('    cpu->gpr[%d] = %s;   /* %s %s */' % (d, C, kind, ops))
+            # 5c.46 AP-ED: `mullw.` IS A RECORD FORM, and it was listed in REC0 with no arm in the
+            # table above, so it refused. The chunk renders it as the s64 product, the low word into
+            # rD, then CR0 from that result - checked against chunk_0388's
+            # `806147F0: mullw. r5, r5, r4`, which is the instruction GXBegin's own piece refused on
+            # once the FIFO store hazard was lifted. CR0 is a guest register like any other.
+            if kind.endswith('.'):
+                body += _cr0_lines('cpu->gpr[%d]' % d)
     elif kind == 'srawi':
         m = re.match(r'r(\d+), r(\d+), (\d+)$', ops)
         d, a, sh = (int(x) for x in m.groups())

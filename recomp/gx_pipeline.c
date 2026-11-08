@@ -2960,8 +2960,172 @@ static void tls_fd_draw(unsigned long long off, uint8_t prim, uint32_t vcnt, con
             v ? v->u : 0.f, v ? v->v : 0.f);
 }
 
+/* ============================================================================================
+ * 5c.46 AP-ED - THE GX FIFO STORE-HAZARD FORM: A DEFERRED FEED.
+ *
+ * THE HAZARD, measured twice. A migrated row is accepted by running the ORIGINAL first (the oracle),
+ * journaling its stores, undoing them, then running the native body and comparing. A store to the
+ * write-gather pipe (0xCC008000) is not memory: it reaches `mmio_external_write`, which hands the
+ * bytes straight to the parser below, and the parser MUTATES GLOBAL STATE once per byte (parser
+ * state, batch state, pending commands). Nothing can undo that, so a row whose stores land there was
+ * refused twice over - at EMIT time by `store_hazard` ("outside every journalable region") and at RUN
+ * time by `[NativeCheck] NON-RAM-STORE` - and the class was the last one on the board (~1.7 %):
+ * every GX register writer, GXBegin, and four of `__GXSetDirtyState`'s eight pieces.
+ *
+ * AP-CF's measurement is why a JOURNAL is the wrong shape: row 0x806169D4 wrote 0xCC008000 on 3 of
+ * 24 028 calls, and the oracle's write could not be rolled back. A rollback would need the parser's
+ * whole global state copied per byte; a DEFERRED FEED needs nothing copied, because the parser never
+ * runs during the capture.
+ *
+ * THE FORM. While a probe is in flight the two feed functions stop being entry points into the parser
+ * and become CAPTURES into a buffer. The probe takes TWO streams:
+ *
+ *     slot 0  the ORIGINAL's stream, captured during the oracle run and DISCARDED - it is the
+ *             reference the native body is compared against;
+ *     slot 1  the NATIVE body's stream, captured while the body runs, COMPARED against slot 0 and
+ *             then PUBLISHED: fed to the real parser exactly once, so the guest's command stream is
+ *             the one the native body produced and the run's picture is the run's own.
+ *
+ * The byte stream is therefore the observable, exactly as guest memory is for an ordinary store row,
+ * and the parser sees one stream rather than two. `mmio_external_write` is untouched - it still
+ * computes the big-endian bytes - and `tls_journal_write` reclassifies the store as
+ * captured-rather-than-lost (host_runner.c) so it is not counted as a NON-RAM-STORE refusal.
+ *
+ * The interception is at the TOP of both feed functions, before the hash/fd/capture/aurora taps, so
+ * the taps see the published stream once: a captured byte is noted when it is published, not when it
+ * is captured.
+ *
+ * INERT BY DEFAULT. Armed only inside `tls_probe_impl` - i.e. only in a TLS_NATIVE_CHECK/CHARGE run -
+ * and only for the duration of one probe + body pair. Every entry point is one test on a static int,
+ * so the shipped path (no probe) pays a load and a not-taken branch per feed call.
+ * ============================================================================================ */
+static uint8_t* s_fifo_defer_buf[2];
+static uint32_t s_fifo_defer_cap[2];
+static uint32_t s_fifo_defer_len[2];
+static uint32_t s_fifo_defer_ovf[2];
+/* A slot holds a capture that was BEGUN and has not yet been ENDED, or one that was ENDED and not
+ * yet PUBLISHED. `ended` is what makes publish-once true: without it a row whose probe was refused
+ * would re-publish the PREVIOUS row's stream, because `len` survived its own begin. */
+static int      s_fifo_defer_ended[2];
+static int      s_fifo_defer_on = -1;          /* -1 = off, else the slot being captured */
+static uint32_t s_fifo_defer_streams;
+static uint32_t s_fifo_defer_bytes;
+static uint32_t s_fifo_defer_cmp_calls;
+static uint32_t s_fifo_defer_cmp_bad;
+static uint32_t s_fifo_defer_reports;
+
+void gx_fifo_defer_begin(int slot) {
+    if (slot < 0 || slot > 1) return;
+    s_fifo_defer_len[slot] = 0;
+    s_fifo_defer_ovf[slot] = 0;
+    s_fifo_defer_ended[slot] = 0;
+    s_fifo_defer_on = slot;
+}
+
+int gx_fifo_defer_active(void) { return s_fifo_defer_on; }
+
+/* Append to the slot being captured. The buffer grows on demand (a GXBegin's own vertex payload is
+ * the largest single stream a row can make) and an overflow is RECORDED, never silently truncated:
+ * `gx_fifo_defer_overflow` makes the row unverifiable and the caller refuses it rather than comparing
+ * a prefix. */
+static void gx_fifo_defer_append(const uint8_t* data, uint32_t size) {
+    const int slot = s_fifo_defer_on;
+    if (slot < 0) return;
+    if (s_fifo_defer_ovf[slot]) return;
+    const uint32_t need = s_fifo_defer_len[slot] + size;
+    if (need > GX_FIFO_DEFER_MAX) { s_fifo_defer_ovf[slot] = 1; return; }
+    if (need > s_fifo_defer_cap[slot]) {
+        uint32_t cap = s_fifo_defer_cap[slot] ? s_fifo_defer_cap[slot] : 65536u;
+        while (cap < need) cap *= 2u;
+        if (cap > GX_FIFO_DEFER_MAX) cap = GX_FIFO_DEFER_MAX;
+        uint8_t* p = (uint8_t*)realloc(s_fifo_defer_buf[slot], cap);
+        if (p == NULL) { s_fifo_defer_ovf[slot] = 1; return; }
+        s_fifo_defer_buf[slot] = p;
+        s_fifo_defer_cap[slot] = cap;
+    }
+    memcpy(s_fifo_defer_buf[slot] + s_fifo_defer_len[slot], data, size);
+    s_fifo_defer_len[slot] += size;
+    s_fifo_defer_bytes += size;
+}
+
+uint32_t gx_fifo_defer_end(int slot) {
+    if (slot < 0 || slot > 1) return 0;
+    if (s_fifo_defer_on == slot) {
+        s_fifo_defer_on = -1;
+        s_fifo_defer_ended[slot] = 1;
+        s_fifo_defer_streams++;
+    }
+    return s_fifo_defer_len[slot];
+}
+
+const uint8_t* gx_fifo_defer_data(int slot) {
+    if (slot < 0 || slot > 1) return NULL;
+    return s_fifo_defer_buf[slot];
+}
+
+uint32_t gx_fifo_defer_len(int slot) {
+    if (slot < 0 || slot > 1) return 0;
+    return s_fifo_defer_len[slot];
+}
+
+uint32_t gx_fifo_defer_overflow(int slot) {
+    if (slot < 0 || slot > 1) return 0;
+    return s_fifo_defer_ovf[slot];
+}
+
+uint32_t gx_fifo_defer_streams(void) { return s_fifo_defer_streams; }
+uint32_t gx_fifo_defer_total_bytes(void) { return s_fifo_defer_bytes; }
+uint32_t gx_fifo_defer_compared(void) { return s_fifo_defer_cmp_calls; }
+uint32_t gx_fifo_defer_mismatched(void) { return s_fifo_defer_cmp_bad; }
+/* How many write-gather-pipe STORES arrived while a capture was armed. It is deliberately separate
+ * from the byte count: a store that arrives and captures NOTHING means the store did not reach the
+ * feed functions, while a store that never arrives means it never reached the external hook at all -
+ * two completely different defects, and only counting both tells them apart. */
+static uint32_t s_fifo_defer_store_calls;
+void gx_fifo_defer_note_store(void) { s_fifo_defer_store_calls++; }
+uint32_t gx_fifo_defer_store_calls_total(void) { return s_fifo_defer_store_calls; }
+
+/* Compare the two captured streams byte for byte and return the number of bytes that differ. A length
+ * skew is a difference in its own right (one side emitted fewer bytes), reported separately because
+ * it names the defect differently: a short stream is a missing command, not a wrong value. */
+uint32_t gx_fifo_defer_compare(void) {
+    const uint32_t a = s_fifo_defer_len[0], b = s_fifo_defer_len[1];
+    const uint32_t n = (a < b) ? a : b;
+    uint32_t bad = (a > b) ? (a - b) : (b - a);
+    s_fifo_defer_cmp_calls++;
+    for (uint32_t i = 0; i < n; i++) {
+        if (s_fifo_defer_buf[0][i] == s_fifo_defer_buf[1][i]) continue;
+        bad++;
+        if (s_fifo_defer_reports < 8) {
+            s_fifo_defer_reports++;
+            printf("[NativeFifo] stream differs at byte %u: oracle=%02X native=%02X "
+                   "(lengths %u / %u)\n", i, s_fifo_defer_buf[0][i], s_fifo_defer_buf[1][i],
+                   a, b);
+            fflush(stdout);
+        }
+    }
+    if (bad) s_fifo_defer_cmp_bad++;
+    return bad;
+}
+
+/* Publish a captured stream: hand it to the REAL parser, exactly once, in order. `s_fifo_defer_on` is
+ * already -1 (the caller always ended the capture first), so this cannot re-enter the capture. The
+ * bytes go through `gx_pipeline_feed_bytes`, i.e. the same fast path the guest's own stores use, so
+ * the parser state the run ends with is the state the byte stream implies - not a second replay.
+ * PUBLISH-ONCE, and only for a slot that really ended: a second call is a no-op, and a slot that was
+ * never captured is never published (that would replay the previous row's stream). */
+void gx_fifo_defer_publish(int slot) {
+    if (slot < 0 || slot > 1) return;
+    if (!s_fifo_defer_ended[slot]) return;
+    s_fifo_defer_ended[slot] = 0;
+    if (s_fifo_defer_len[slot] == 0 || s_fifo_defer_buf[slot] == NULL) return;
+    if (s_fifo_defer_on == slot) s_fifo_defer_on = -1;
+    gx_pipeline_feed_bytes(s_fifo_defer_buf[slot], s_fifo_defer_len[slot]);
+}
+
 // Byte-by-byte FIFO stream processor
 void gx_pipeline_feed_byte(uint8_t byte) {
+    if (s_fifo_defer_on >= 0) { gx_fifo_defer_append(&byte, 1); return; }
     tls_fifo_hash_note(&byte, 1);
     tls_fd_bytes(&byte, 1);
     /* TLS_GX_CAPTURE: record the byte before it is consumed, so the recorder sees the same
@@ -3151,6 +3315,9 @@ void gx_pipeline_feed_byte(uint8_t byte) {
 
 void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
     if (!data || size == 0) return;
+    /* 5c.46 AP-ED: the deferred feed's other entry point. Intercepted before the hash/fd taps for the
+     * reason stated at the defer block above: a captured byte is noted when it is PUBLISHED. */
+    if (s_fifo_defer_on >= 0) { gx_fifo_defer_append(data, size); return; }
     tls_fifo_hash_note(data, size);
 
     /* TLS_GX_CAPTURE needs every byte to pass through gx_pipeline_feed_byte(), where the
