@@ -1360,7 +1360,13 @@ void tls_native_verify_piece(CPUState* ctx, u32 pc, u32 next_pc, u32 expected_lr
                 if (s_native_reports < 8 &&
                     (s_native_trace_pc == 0u || pc == s_native_trace_pc)) {
                     s_native_reports++;
-                    if (reg_bad >= 500 || reg_bad >= 300) {
+                    if (reg_bad >= 500 || (reg_bad >= 300 && reg_bad < 400)) {
+                        /* 5c.46 AP-EE: THIS TEST USED TO BE `reg_bad >= 500 || reg_bad >= 300`,
+                         * which is just `>= 300` - so the msr/hid2/reserve codes (400/401/402)
+                         * fell into the gqr branch and printed as `gqr100` with an OUT-OF-BOUNDS
+                         * `gqr[100]` value. The memcpy row's real mismatch (msr, 6 of 502 139
+                         * calls) therefore read as a bogus gqr comparison against garbage. The
+                         * range test is what the ids mean: 300..307 = gqr, 500..515 = sr. */
                         const char* nm = reg_bad >= 500 ? "sr" : "gqr";
                         const int ix = reg_bad >= 500 ? reg_bad - 500 : reg_bad - 300;
                         u32 mine, theirs;

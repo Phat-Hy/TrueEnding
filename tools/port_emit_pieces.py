@@ -231,16 +231,44 @@ def _cr0_lines(expr, shift=28):
 
 
 def _cr_test(bo, bi):
-    """The C condition of a `bc`/`bclr`, as the chunk renders it."""
-    if bo == 12:
-        return '(cpu->cr & 0x%08Xu) != 0u' % (0x80000000 >> bi)
-    if bo == 4:
-        return '(cpu->cr & 0x%08Xu) == 0u' % (0x80000000 >> bi)
-    if bo == 16:
-        return '(--cpu->ctr) != 0u'
-    if bo == 18:
-        return '(--cpu->ctr) == 0u'
-    raise Refuse('bc BO=%d (only 12 / 4 / 16 / 18 are emitted by this code)' % bo)
+    """The C condition of a `bc`/`bclr`, decoded the way the RECOMPILER decodes it.
+
+    5c.46 AP-EE: this was a four-literal table (12 / 4 / 16 / 18) that refused everything else, and
+    that table — not a mechanism — is what kept `memcpy` (0.322 %, the last reachable row above 0.3 %)
+    off the board under the name "the last branch form, `bc BO=13`". The BO field is not a list of
+    mnemonics: it is FOUR INDEPENDENT BITS, and DolRecomp decodes them one at a time —
+    `tools/DolRecomp/src/ir/dolir_builder.c:257-275` (`branch_condition`) rendered by
+    `src/backend/emitter.c:290-309` (`emit_branch_condition`):
+
+        0x04 set  -> the CTR half is IGNORED (no decrement at all: `ctr_ok = true`)
+        0x10 set  -> the CR  half is IGNORED (`cr_ok = true`)
+        0x02 set  -> the `CTR != 0` test is INVERTED (`bdz`)
+        0x08 set  -> the CR polarity is TRUE (branch if the bit is set) instead of FALSE
+        (0x01      -> a branch HINT; the renderer touches neither half, i.e. it is dropped)
+
+    So BO=13 (0x08|0x04|0x01) is `bt` with NO CTR test — the same condition as BO=12 — and BO=5 is
+    the same as BO=4. The chunk's own text at memcpy 0x80006334 / 0x80006498 is the check:
+
+        // 80006334: bc    13, 2, 0x80006360
+        bool ctr_ok = true;
+        bool cr_ok = (((ctx->cr & 0x20000000u) != 0) == true);
+
+    which is byte-for-byte what this function now returns for (13, 2). Copying the DECODE rather than
+    adding 13 to a table is the difference between one line and the next BO value being a refusal.
+    """
+    ctr_ignored = (bo & 0x04) != 0
+    cond_ignored = (bo & 0x10) != 0
+    if ctr_ignored and cond_ignored:
+        raise Refuse('bc BO=%d (both halves ignored: an unconditional form is spelled `b`)' % bo)
+    halves = []
+    if not ctr_ignored:
+        halves.append('(--cpu->ctr) %s 0u' % ('==' if (bo & 0x02) else '!='))
+    if not cond_ignored:
+        halves.append('(cpu->cr & 0x%08Xu) %s 0u'
+                      % (0x80000000 >> bi, '!=' if (bo & 0x08) else '=='))
+    # The CTR half stays FIRST: its decrement is a side effect the original performed on every pass,
+    # and `&&` short-circuiting never skips it (the CR half is a pure read).
+    return ' && '.join(halves)
 
 
 def _bc_operands(ops, want_target):
@@ -266,6 +294,33 @@ def ea_of(base, off):
     if b == 0:
         return '(u32)(s32)%d' % off
     return 'cpu->gpr[%d] + (u32)(s32)%d' % (b, off)
+
+def _fp_avail(pc):
+    """5c.46 AP-EE: THE CHUNK'S FP GUARD IS A GUEST MSR WRITE, NOT A TEST.
+
+    Every FP instruction in every chunk is preceded by
+
+        if (!ppc_fp_available_inline(ctx, <pc>)) return;
+
+    and in THIS core that helper is not an availability check at all
+    (`tools/DolRecomp/src/cpu/cpu.c`):
+
+        bool ppc_fp_available(CPUState* cpu, u32 cia) { cpu->msr |= 0x00002000u; return true; }
+
+    i.e. it FORCES MSR[FP] ON and never fails. So the "guard" is a guest-visible register write, and a
+    body that omits it diverges on exactly the calls that enter with FP DISABLED (353 209 guarded
+    sites, `lfs` 109 042 / `stfs` 96 524 / `lfd` 12 728 / `stfd` 8 406 / ...).
+
+    Measured, and it is the register comparison that caught it: `memcpy`'s row disagreed on **msr**
+    on 6 of 502 139 calls (first=msr) while pc, lr and EVERY store agreed - because the only thing the
+    two runs differed in was the bit the oracle's guard had turned on. It is rendered as the call,
+    not as `cpu->msr |= 0x2000u`, so the body asks the same helper the chunk asks (AP-CG's rule) and
+    follows the core if the helper ever grows a real FPU-unavailable exception; `ppc_fp_available_
+    inline` is a `static inline` in cpu/cpu.h, which every body already includes.
+    """
+    return ('    ppc_fp_available_inline(cpu, 0x%s);   /* the chunk\'s FP guard: in this core it '
+            'SETS MSR[FP] and never fails */' % pc)
+
 
 def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None,
          fbset=None):
@@ -513,7 +568,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && '
                     '((value << (32u - %du)) != 0)) ? 0x20000000u : 0u); }   /* srawi %s */'
                     % (sh, ops))
-    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu', 'sthu'):
+    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu', 'sthu', 'stfdu'):
         # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
         # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),
         # which is a silent register corruption that no r3/pc check can see. It cost 534 stores of a
@@ -530,15 +585,23 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         #     ctx->gpr[A] = ea;
         # mem_write8 already calls tls_store_note, so the body does not add a second note (the
         # chunk's extra note carries the pc; the bodies' convention is the note the helper makes).
+        if kind in ('stfs', 'stfd', 'stfdu'):
+            body.append(_fp_avail(pc))   # AP-EE: the chunk guards every FP store; the guard writes MSR[FP]
         if kind == 'stwu':
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
             ea, upd = ea_of(base, off), reg(base)
-        elif kind in ('stbu', 'sthu'):
-            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+        elif kind in ('stbu', 'sthu', 'stfdu'):
+            # 5c.46 AP-EE: `stfdu` is the FLOAT-DOUBLE form and it was the second refusal `memcpy`
+            # revealed once the `bc 13` decode landed. The chunk at 0x800064D8 is the whole rule:
+            #     u32 ea = ctx->gpr[12] + (u32)(s32)(-32);
+            #     mem_write64(ctx, ea, dolrecomp_f64_to_bits(ctx->fpr[4]));
+            #     tls_store_note(...); ctx->gpr[12] = ea;      <- the UPDATE, on rA
+            # i.e. exactly `stfd` + the rA update of `stwu` (AP-DI's rule, not a new one).
+            m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             if not m:
                 raise Refuse(ops)
-            s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            c, s, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
             if base == 'r0':
                 raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no address, no update
             ea, upd = ea_of(base, off), reg(base)
@@ -560,6 +623,10 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                 body.append('    { u32 ea = %s; mem_write16(cpu, ea, (u16)cpu->gpr[%d]);'
                             ' cpu->gpr[%d] = ea; }   /* sthu r%d,%d(%s) */'
                             % (ea, s, upd, s, off, base))
+            elif kind == 'stfdu':
+                body.append('    { u32 ea = %s; tls_stf64(cpu, ea, cpu->fpr[%d]);'
+                            ' cpu->gpr[%d] = ea; }   /* stfdu f%d,%d(%s) */'
+                            % (ea, s, upd, s, off, base))
             else:
                 body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
                             '   /* %s %s */' % (ea, s, upd, kind, ops))
@@ -579,6 +646,8 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         if not m: raise Refuse(ops)
         c, d, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
         ea = ea_of(base, off)
+        if kind in ('lfs', 'lfd'):
+            body.append(_fp_avail(pc))   # AP-EE: the chunk guards every FP load; the guard writes MSR[FP]
         if kind == 'lwz':
             body.append('    cpu->gpr[%d] = mem_read32(cpu, %s);   /* lwz r%d,%d(%s) */' % (d, ea, d, off, base))
         elif kind == 'lbz':
@@ -637,6 +706,8 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             C = 'tls_stf64(cpu, %s, cpu->fpr[%d])' % (ea, r)
         else:
             raise Refuse(ops)
+        if kind in ('lfsx', 'lfdx', 'stfsx', 'stfdx'):
+            body.append(_fp_avail(pc))   # AP-EE: the chunk guards the indexed FP forms too
         body.append('    %s;   /* %s %s */' % (C, kind, ops))
         if kind == 'lfsx':
             # 5c.46 AP-DM: the INDEXED `lfs` writes ps1 as well, exactly like the D-form (the chunk's

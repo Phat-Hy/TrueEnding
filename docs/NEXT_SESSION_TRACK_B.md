@@ -1,9 +1,15 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EH** first (THE FALLBACK FORM — `ppc_fallback_instruction` is a **no-op that ends the block at
-> `pc+4`**, not the ILLEGAL exception this brief used to claim; six rows for 0.742 %, and **the emitter bug the
-> register file caught**: a fallback arm keyed on the plan's YIELD set also matched a `bdnz`, so the loop lost its
+> §5c.46 **AP-EE** first (THE `bc` REFUSAL WAS A DECODE — the four-literal branch table (12/4/16/18) was standing in
+> for DolRecomp's **four-bit BO decode** (0x04 CTR-ignored, 0x10 CR-ignored, 0x02 invert, 0x08 CR polarity, 0x01 hint
+> dropped), so BO=13 is `bt` and BO=5 is BO=4; `memcpy` 0.322 % taken as **one region** for **charge delta 0** with the
+> frame block total bit-identical — **and the defect the register file caught: the chunk's FP "guard"
+> `ppc_fp_available_inline` is not a test, it is `cpu->msr |= 0x2000`** (it forces `MSR[FP]` on and never fails), so a
+> body that omits it diverges on exactly the calls that enter with FP disabled — 6 of 502 139 for `memcpy`, with pc,
+> lr and every store agreeing), then **AP-EH** (THE FALLBACK FORM — `ppc_fallback_instruction` is a **no-op that ends
+> the block at `pc+4`**, not the ILLEGAL exception this brief used to claim; six rows for 0.742 %, and **the emitter bug
+> the register file caught**: a fallback arm keyed on the plan's YIELD set also matched a `bdnz`, so the loop lost its
 > condition and `--cpu->ctr` and the row dispatched 117 514 658 times in 900 frames), then **AP-EG** (the `cls none`
 > slice — the last "excluded class" turned out to be a PLANNER WORD, not a mechanism: 13 rows, 12 dispatch, charge
 > +2, frame total bit-identical), then **AP-EF** (the second free-row slice and the finding that **the free seam is
@@ -23,7 +29,14 @@
 > and the proof of neutrality is the FRAME BLOCK TOTAL; (j) **A SELF-RECURSIVE REGION ROW CAN DISPATCH WITH A WRONG
 > `r1`** (`0x800D4280`, 122 of 174 calls, held); (k) **THE GATE IS ONLY A GATE ON A QUIET HOST** — measured two-sided on
 > one binary; (l) **A PLAN ANNOTATION THAT MEANS TWO THINGS WILL BE MISREAD** — YIELD covers both back edges and
-> fallbacks, and the emitter was wrong for exactly that reason until the fallback got its own `FALLBACK` line.
+> fallbacks, and the emitter was wrong for exactly that reason until the fallback got its own `FALLBACK` line; (m) **A
+> "GUARD" IN THE CHUNK MAY BE A REGISTER WRITE** (AP-EE: `ppc_fp_available_inline` sets `MSR[FP]` and returns true, so
+> omitting it diverges only on the calls that enter with FP off — invisible to the stores, visible to the register
+> file); (n) **A REFUSAL NAMED AFTER A VALUE IS USUALLY A DECODE** (AP-EE: BO is four bits + a hint, not twelve
+> mnemonics — copy the decider out of `dolir_builder.c`/`emitter.c`, never add the next literal); (o) **A MANIFEST
+> COMMENT IS NOT A ROW** (`# ---- memcpy (0x800062F8 …)` sat there with no row under it, which is why the board kept
+> calling `memcpy` "already partially migrated"); (p) **A DEBUG PRINT'S OWN CONDITION CAN LIE** (`reg_bad >= 500 ||
+> reg_bad >= 300` is `>= 300`, so the msr mismatch printed as an out-of-bounds `gqr100` and cost a wrong diagnosis).
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. The destination is a native x86-64 build
@@ -31,97 +44,95 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 2 102 rows — gate PASS attempt 1 on a quiet host (`logs_ap/gate_b55_apeh.log`) at popup
+**The accepted state is 2 103 rows — gate PASS attempt 1 on a quiet host (`logs_ap/gate_b57_apee.log`) at popup
 `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 45 108 355 =
-`[NativeLedger]` (186 610 923 calls), 3 502 055 512 bytes compared / **0 differing / 0 non-RAM**, no `[NativeLeak]`
-line (the tag prints only on a leak), the register file compared on every one of the **173 633 973** piece calls with
-**0 disagreements**, `[NativeCheck]` **0 of every kind**, **2 102 pcs probed for 2 102 rows** (no undispatched enabled
+`[NativeLedger]` (187 113 062 calls), 3 513 328 440 bytes compared / **0 differing / 0 non-RAM**, no `[NativeLeak]`
+line (the tag prints only on a leak), the register file compared on every one of the **174 136 112** piece calls with
+**0 disagreements**, `[NativeCheck]` **0 of every kind**, **2 103 pcs probed for 2 103 rows** (no undispatched enabled
 row), and `[NativeFifo]` proving the GX stream is a first-class observable: **394 444 272 pipe stores deferred,
-27 610 805 streams over 1 257 148 906 bytes, 0 differing, 0 length skew** — **23.68 % of sampled dispatches fully
-migrated / 39.51 % with some piece migrated (48.84 % / 81.48 % without the guest idle loop)**.**
+27 610 805 streams over 1 257 148 906 bytes, 0 differing, 0 length skew** — **24.00 % of sampled dispatches fully
+migrated / 39.83 % with some piece migrated (49.50 % / 82.14 % without the guest idle loop)**.**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **2 102** enabled manifest rows (229 commented: **113** `UNPROVEN (AP-DO)`, **116** held by measurement — 105 before AP-EF + its 10 + AP-EG's 1), `port_split_bl.py --check-rows` clean **0 of 2 102**, binary **`C488FC6DB9DA9C3798B29246EFDDAB2EB638FB4A2AD7F2D4660AB38F357C42B7`** (`logs_ap/exe_batch55.sha256`), 515 body files, 987 objects, 137.42 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b55_apeh.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
-| counters | `[NativeCharge]` **45 108 355** = `[NativeLedger]` (186 610 923 probes), `[NativeMem]` 3 502 055 512 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 173 633 973 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
-| `[NativeFifo]` | **394 444 272** write-gather-pipe store(s) deferred, **27 610 805** stream(s) compared over **1 257 148 906** byte(s), **0 differing**, **0 length skew**; 373 221 846 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
-| charge | **45 108 355**, i.e. **−2 across AP-EH** and it closes in one line: `0x80617220` −2 (the field-feedback term). **All six AP-EH rows charge 0** (yielding regions pay the chunk's own per-label decrementer costs; the probe's guard is 0 by construction), and the probe growth is **exactly** the six rows' call counts (+3 570 655 = 2 374 656 + 1 186 816 + 2 318 + 2 227 + 2 319 + 2 319). AP-EG was +2 (two rows +1 each), AP-EF was +162 026 of pure attribution. **The frame block total has been 37 884 596 in all three gates** — that is the invariant that separates attribution from a timeline move |
+| runner | **2 103** enabled manifest rows (229 commented: **113** `UNPROVEN (AP-DO)`, **116** held by measurement — 105 before AP-EF + its 10 + AP-EG's 1), `port_split_bl.py --check-rows` clean **0 of 2 103**, binary **`6574C178CF18CBFF1B26D8515E221072B651B9ACD9C712B3F107252BB5BB7E95`** (`logs_ap/exe_batch56.sha256`), 516 body files, 988 objects (linked), 137.43 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b57_apee.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
+| counters | `[NativeCharge]` **45 108 355** = `[NativeLedger]` (187 113 062 probes), `[NativeMem]` 3 513 328 440 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` 174 136 112 calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
+| `[NativeFifo]` | **394 444 272** write-gather-pipe store(s) deferred, **27 610 805** stream(s) compared over **1 257 148 906** byte(s), **0 differing**, **0 length skew**; 374 226 124 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
+| charge | **45 108 355**, i.e. **delta 0 across AP-EE**: the per-row ledger diff against AP-EH's gate is **0 changed rows of 2 103, total 0**, the new row (`0x800062F8 memcpy`) charges **0** (yielding region pays the chunk's own per-label decrementer costs), and the probe growth is **exactly** its call count (**+502 139**). **The frame block total is 37 884 596, bit-identical to AP-EH, AP-EG and AP-EF** — that is the invariant that separates attribution from a timeline move |
 | `[NativeInline]` | 2 250 053 in-block calls, 6 752 832 dispatches absorbed, 15 916 suspended-without-writing-lr, **10 587 LEFT their chunk**, 79 958 stack words repaired |
 | register check | **0 rows / 0 disagreeing calls**. `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run` |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]` |
 | held rows | **116 by measurement** (AP-DZ2 1, AP-EA's continuations, AP-EB's 32, AP-EC's 18, AP-CF's 3, AP-CG's 2, AP-CH's 40, **AP-EF's 10**, **AP-EG's 1**). AP-EF's ten are two different measured facts: nine took **0 call(s) in a 3 520-frame gate** (`0x8046E55C` 0.045 %, `0x8004A600` 0.021 %, `0x8046F5CC` 0.021 %, `0x800A1934` 0.017 %, `0x8046E410` 0.012 %, `0x804716B8` 0.005 %, `0x803C6D90` 0.003 %, `0x800A19B8` 0.003 %, `0x8067E344` 0.002 %) and **one was a defect** (`0x800D4280`, 174 dispatches, **122 wrong `r1`**). AP-EG's one is `0x80615F30` (192 B, 0.004 %, 0 calls) |
-| latent | **one known, named**: a **self-recursive region row** (`0x800D4280`, `bloom_renderExtractPass`, 728 B, one piece, three in-block calls to itself) dispatches with a stack-pointer disagreement while pc/lr/stores all agree, guard 84 blocks/call. `bclr_audit.py` reports 0 rows unaccounted for |
+| latent | **two, both named.** (1) a **self-recursive region row** (`0x800D4280`, `bloom_renderExtractPass`, 728 B, one piece, three in-block calls to itself) dispatches with a stack-pointer disagreement while pc/lr/stores all agree, guard 84 blocks/call; `bclr_audit.py` reports 0 rows unaccounted for. (2) **every body emitted before AP-EE omits the chunk's FP guard**, and that guard is an **`MSR[FP]` write** (`ppc_fp_available` forces it on and never fails) — it diverges only if a row is entered with FP disabled, which no shipped row has hit (0 disagreements over 173.6 M calls), but any re-emit takes the fix |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
-| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 23.68 %** (**48.84 %** without `SelectThread`, the idle loop at 51.5 %); **some piece migrated 39.51 %** (**81.48 %** without idle) |
-| what is left, priced | `python docs/apdz_tools/dispatch_left.py [N]` — the reachable top is now **`memcpy` 0.322 %**, which is NOT rowless (it carries a partial row) and whose remaining refusal is **`bc BO=13`**, a branch form; then **`ps_neg`** (`math_normalizeAngle` 0.073 %, needs a `ppc_ps_neg_op` core helper); then **the fallback bucket's remaining reach** — `mtspr`/`mfspr`/`mtsprg*`/`mfsprg*`/`mthid*` are all the same form now, so any function whose only refusal was one of those is **one `price_fns.py` away** (e.g. `fn_80072F64`, `GXSetVtxAttrFmt` were taken; re-price the tail); then the `blocked` tail (243 functions / 0.413 % / ~2 379 rows) and the 113 `UNPROVEN` |
+| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece migrated 24.00 %** (**49.50 %** without `SelectThread`, the idle loop at 51.5 %); **some piece migrated 39.83 %** (**82.14 %** without idle) |
+| what is left, priced | `python docs/apdz_tools/dispatch_left.py [N]` — the reachable top is now **`ps_neg`**: `math_normalizeAngle` 0.073 % and `PSVECCrossProduct` 0.018 %, which need a `ppc_ps_neg_op` core helper **and** must pay the `MSR[FP]` write AP-EE measured; then the one-instruction tail (`str_parseInt` 0.039 % `blr`, `fn_806180B0` 0.016 % `blr`); then the `blocked` tail (243 functions / 0.413 % / ~2 379 rows) and the 113 `UNPROVEN`. **`memcpy` 0.322 % is DONE (AP-EE)** — do not re-price it, and note the BO=5/BO=24 sites the decode unlocked are ten `.text` functions worth ≤0.001 % together plus one at 0 samples: expressible, not worth a row |
 | `SelectThread` / `CXUncompressLZ` | 51.510 % (idle, needs no migration) / 2.839 % (entry-unreachable, AP-CF's measurement) — neither is work |
 
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next37 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next38 -Frames 900
 TLS_* is scrubbed by the script; take logs_ap/HOST.lock, delete it after, ONE tls_runner at a time
 (Get-Process first). The accepted reference for this harness: frame 300 CPU low-teens ms, Gfx high-teens, and
-frame 180 reads 321488 blks (321000 is the accepted per-frame budget; frame 180 has always carried +488).
-The quiet references: base_next28 12.87 / 11.21 at frames 180/300 with Gfx 14.38; base_next34 12.79 / 12.44
-Gfx 15.39; base_next35 13.92 / 12.33 Gfx 16.32; all shadow-clean. A 900-frame control cannot read the handover
-or vtx2100 — both are past frame 1 680 — so its RENDER/STALL tag says STALL for a run that simply stops early;
-READ THE FRAME ROWS, not that tag. A loaded host fakes EVERYTHING, and that includes the GATE: the same exe hash
-gave D48DE66F/F6B2DA25 while another tool ran and A81F3E35/54CB46BD on the idle re-run. **Run nothing else while
-a gate is in flight.** Gfx ~50 ms or handover 720 → stop.
+frame 180 reads 321000 blks (321000 is the accepted per-frame budget). AP-EE measured the frame-180 number across
+four control logs — base_next32 / 34 / 35 / 37 all read exactly 321000, and the "321488, always +488" this brief
+used to carry is not reproduced by any of them, so do not treat 321488 as the reference. The quiet references:
+base_next28 12.87 / 11.21 at frames 180/300 with Gfx 14.38; base_next34 12.79 / 12.44 Gfx 15.39; base_next35
+13.92 / 12.33 Gfx 16.32; base_next37 13.23 / 13.96 Gfx 17.25 (AP-EE); all shadow-clean. A 900-frame control
+cannot read the handover or vtx2100 — both are past frame 1 680 — so its RENDER/STALL tag says STALL for a run
+that simply stops early; READ THE FRAME ROWS, not that tag. A loaded host fakes EVERYTHING, and that includes the
+GATE: the same exe hash gave D48DE66F/F6B2DA25 while another tool ran and A81F3E35/54CB46BD on the idle re-run.
+**Run nothing else while a gate is in flight.** Gfx ~50 ms or handover 720 → stop.
 ```
 
 ## Next work, in order
 
-**1. `memcpy`'s `bc BO=13` — the last branch form, and it is ONE arm.** `memcpy` carries **0.322 %** and already has
-a partial row, so it does not appear in `dispatch_left.py`'s rowless list: `price_fns.py 0x800062F0:memcpy` still
-names the refusal. `_cr_test` in `tools/port_emit_pieces.py` handles BO **12 / 4 / 16 / 18** only; **13** is `bf`
-(bit false) — `(cpu->cr & mask) == 0u` — and 5 is its complement, so the arm is two lines **in the same table as
-12/4**, which is why this is a table entry and not a mechanism. Read the chunk's own rendering at the site first
-(the corrected region is 167 insns / 12 exits / 14 yields, so re-price with `price_fns.py` before emitting, and
-expect the emitter to hand over at each yield).
+**1. `ps_neg` / `math_normalizeAngle` 0.073 % + `PSVECCrossProduct` 0.018 % — now the reachable top, and AP-EE
+sharpened the reason it is open.** The core has NO `ppc_ps_neg` helper; the chunk inlines
+`dolrecomp_ps_to_bits(fpr[D]) ^ 0x80000000u` on BOTH `fpr[D]` and `ps1[D]` behind a `ppc_fp_available_inline` guard
+that `return`s — which in a `u32`-returning body is not a bare `return;`. **And AP-EE measured what that guard IS**: in
+this core it is not a test at all, it is `cpu->msr |= 0x00002000u; return true;` — a guest-visible `MSR[FP]` write.
+So `ppc_ps_neg_op` must do **both** (the paired XOR on `fpr`/`ps1` **and** the availability call), or the body must
+call the new `_fp_avail(pc)` emitter helper beside it. Either way the register comparison is the instrument that will
+judge it (a missing `MSR[FP]` shows up as `first=msr` and nothing else).
 
-**2. THE FALLBACK BUCKET'S REMAINING REACH — newly unlocked, and it is the cheapest seam on the board.** AP-EH made
-every `mtspr`/`mfspr`/`mtsprg*`/`mfsprg*`/`mthid*`/`mtdmau`/`mtdmal`/`mfdar`/`mtdar`/`mttbl`/`mttbu` instruction
-expressible as a hand-over. Functions whose ONLY refusal was one of those now price clean: **re-run
-`dispatch_left.py 200` and take every one-piece row at ≥0.002 % that now says `emit` 1**, exactly as AP-EF did —
-but this time the seam is a *mechanism* seam, not a leaf-count seam, and each row is a complete function. Watch the
-two things this form can get wrong: a fallback **inside** a loop must keep its `bdnz` condition (AP-EH's 117-million
-dispatch bug), and a fallback whose `pc+4` is ALREADY inside the region must return the pc, not `goto` it.
+**2. THE ONE-INSTRUCTION TAIL, and it is now the whole reachable seam above 0.04 %.** `dispatch_left.py` names
+functions whose first refusal is a single mnemonic — `str_parseInt` 0.039 % (`blr`), `fn_806180B0` 0.016 % (`blr`),
+then the `stbux`/`lwzux`/`ps` families. **Price, do not guess**: `price_fns.py` names the ONE instruction each refuses
+on, and **remember (c) above — a false EA in `store_hazard` runs BEFORE the table.** Take them in share order, in
+slices, and skip anything `parked`. The fallback-bucket reach AP-EH unlocked is now **measured as taken**: re-running
+`dispatch_left.py 40` after AP-EE reproduces the same top-40 with no `bc`/fallback refusals left in it.
 
-**3. `ps_neg` / `math_normalizeAngle` 0.073 % — priced and deliberately deferred.** The core has NO `ppc_ps_neg`
-helper; the chunk inlines `dolrecomp_ps_to_bits(fpr[D]) ^ 0x80000000u` on BOTH `fpr[D]` and `ps1[D]` behind a
-`ppc_fp_available_inline` guard that `return`s — which in a `u32`-returning body is not a bare `return;`. So this is
-a **helper-plus-guard decision**: add `ppc_ps_neg_op` to the core (the right shape — the body then calls the same
-helper the chunk calls, AP-CG's rule) or decide what the body returns when FP is unavailable.
-
-**4. THE SELF-RECURSIVE REGION ROW (`0x800D4280`) — the latent defect AP-EF named.** 174 dispatches, **122 wrong
-`r1`**, pc/lr/stores all agree, guard 84 blocks/call, and the row is held. Its shape: a one-piece `inline` region
-with **three in-block calls to its own entry**, and an `entry_lr` (0x800D4530) that is ALSO an internal `goto`
-target (`b 0x800D4530` at 0x800D442C). The AP-CS `stop_at_entry_lr` rule stops the oracle there; the body runs to
-its epilogue and pops. **Reproduce with `tools/native_regs.ps1 -Frames 900 -TracePc 0x800D4280 -ExtraEnv
+**3. THE SELF-RECURSIVE REGION ROW (`0x800D4280`) — the latent defect AP-EF named, still open.** 174 dispatches, **122
+wrong `r1`**, pc/lr/stores all agree, guard 84 blocks/call, and the row is held. Its shape: a one-piece `inline`
+region with **three in-block calls to its own entry**, and an `entry_lr` (0x800D4530) that is ALSO an internal `goto`
+target (`b 0x800D4530` at 0x800D442C). The AP-CS `stop_at_entry_lr` rule stops the oracle there; the body runs to its
+epilogue and pops. **Reproduce with `tools/native_regs.ps1 -Frames 900 -TracePc 0x800D4280 -ExtraEnv
 "TLS_NATIVE_REGDIF=1"`** (remove the hold with `python build/toggle_row.py 800D4280 on` first), then decide whether
 the fix is a planner rule ("a row's entry_lr may not be a pc inside its own region") or a body rule.
 
-**5. THE ONE-INSTRUCTION TAIL.** `dispatch_left.py` names functions whose first refusal is a single mnemonic.
-**Price, do not guess**: `price_fns.py` names the ONE instruction each refuses on, and **remember (c) above — a
-false EA in `store_hazard` runs BEFORE the table.** Take them in share order, in slices, and skip anything `parked`.
+**4. THE FP-GUARD RE-EMIT (optional, AP-EE's named latent) — a body-only change that needs its own gate.** Every body
+written before AP-EE omits `ppc_fp_available_inline`, so it diverges from the oracle if it is ever entered with
+`MSR[FP]=0`. No shipped row has hit it (0 register disagreements over 173.6 M calls in AP-EH's gate), but the emitter
+now renders the guard, so re-emitting the FP-heavy bodies would close it. `port_emit_batch.py --write --fns …` per
+slice, then `--check-rows`, the 900-frame check with `TLS_NATIVE_REGS=1`, and a gate. Low risk, no new rows.
 
-**6. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % / ~2 379 rows
+**5. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % / ~2 379 rows
 (`docs/apdz_tools/blocked_price.py`). If it is worked at all, emit in ~50-row slices, skip the piece monsters, and
 remember **entry reachability** — and the sharper version: check that the row's own path reaches the pieces.
 
-**7. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then `fn_800AF544` 16,
+**6. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then `fn_800AF544` 16,
 `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6. `docs/apdz_tools/toggle_unproven_rows.py on|off`
 installs/holds all 113 at once; `docs/apdz_tools/unproven_report.py <log>` is the census. A 6 000-frame gate is
 already priced (add `-Frames` to `tools/invariant.ps1` — it hardcodes `--frames 3520` — and keep the input after
 frame 3 500). `0x80615F30` (AP-EG's hold) is the other row worth re-testing at 6 000 frames.
 
-**8. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).** 990 of 990 units
+**7. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).** 990 of 990 units
 compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield decls / 0 `be*` calls.
 Worst units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53, `game_town_castle_gate.c` 33. `src/` is
 read-only, so this must be a build-time transform or a generated copy; that design question is the task.
@@ -141,6 +152,14 @@ return), and the signature was a register that was simply never written (`ctr 0x
 dispatch count in the tens of millions. Read the COUNT first: a row that dispatches more in 900 frames than the
 whole gate's block budget is not translating a loop, it is failing to terminate one.**
 
+**and AP-EE is the worked example of the THIRD outcome: the register was `msr`, on 6 of 502 139 calls.** A
+`first=msr` mismatch with pc, lr and every store agreeing is not a body bug at all — nothing in the row writes MSR.
+It is the chunk calling a `ppc_*` helper the body skipped, and in this core `ppc_fp_available_inline` is an
+**`MSR[FP]` write**. So the recipe for a lone `msr`/`hid2`/`fpscr` disagreement is: read the chunk's lines for the
+piece, list every `ppc_*` call in them, and ask of each what it does to `CPUState` — then call it from the body.
+Before trusting the print, check the print's own conditions: `MISMATCH-REG gqr100` was a broken `>= 300` test
+reading `gqr[100]` out of bounds, and the true register was only named by `[NativePiece]`.
+
 ## How to work an instruction-table gap (the cheapest kind of batch — AP-CF's shape)
 
 1. `python docs/apdz_tools/price_fns.py <pc>:<name> …` — names the ONE instruction each function refuses
@@ -159,13 +178,20 @@ whole gate's block budget is not translating a loop, it is failing to terminate 
    mnemonic (`dcbi`) even though the reason is the FORM, not the opcode.
 4. Add the entry, re-price, repeat — the emitter refuses a piece on the FIRST gap, so fixing one often
    reveals the next (`stb` → `mullw.`; `mfmsr` → `mtmsr`; `psq_st` → the tracker; AP-EH: `mfhid2` → `isync`
-   → `dcbz_l`).
+   → `dcbz_l`; AP-EE: `bc BO=13` → `stfdu`).
+5. **A `case`/table/inline in the chunk can be a WRITE, not a test** — AP-EE: `ppc_fp_available_inline` in front
+   of every FP instruction is `cpu->msr |= 0x2000; return true;` here, so a body that "obviously does not need the
+   guard" diverges on the calls that enter with FP off. When a chunk line calls a `ppc_*` helper, ask what that
+   helper does to `CPUState` before deciding it is a check.
 5. `python docs/apdz_tools/apdz_apply.py "<fns>"`, then `python tools/port_native.py`, then the build.
    **When only the BODIES change (a re-emit after an emitter fix) `apdz_apply.py` asserts on an empty
    append — use `python tools/port_emit_batch.py --write --fns "…"` directly** and check the two manifest
    copies still agree.
 6. **900 frames with the instruments BEFORE the gate — but do not read a 900-frame non-dispatch as a hold**
    (AP-EF: 45 of 134 non-dispatch at 900 frames, 9 at 3 520), and **do read a suspicious DISPATCH count**.
+   **PASS `-ExtraEnv "TLS_NATIVE_REGS=1"`**: `tools/native_check.ps1` arms `TLS_NATIVE_CHECK`/`TLS_NATIVE_CHARGE`
+   but **NOT `TLS_NATIVE_REGS`**, and AP-EE's pre-fix check therefore reported "0 wrong register file" on the same
+   binary whose gate found six — a check that is not armed is not a check.
 7. Then `port_row_evidence.py <gate log>`: **rows with NO dispatch must be held**, measurement inline in both
    manifest copies (`docs/apdz_tools/hold_undispatched_rows.py "<gate log>.a1" --write` — quote the path; the
    tool exits silently with its usage line if `$log.a1` is parsed as a property). A row that dispatches TWICE
@@ -208,8 +234,8 @@ Two text-pass fixers exist: `tools/port_fix_lfs_ps1.py` (`ps1` half of `lfs`) an
 
 **THE SECTION TAGS ARE A NAMESPACE AND IT IS ALREADY CROWDED.** Before writing a section, grep the file for the tag —
 `Select-String -Path DEEPSEEK_HARNESS_HANDOVER.md -Pattern 'AP-[A-Z]{2}\b'` — and pick one that does not appear.
-**`AP-EE` and `AP-EI` are still free.** A second batch of the same mechanism shares the tag with `(BATCH 1)` /
-`(BATCH 2)`.
+**`AP-EE` is now used (the `bc` decode + the FP-guard/MSR defect); `AP-EI`, `AP-EJ` and `AP-EK` are still free.** A
+second batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
 
 ## Traps (all measured)
 
@@ -248,15 +274,30 @@ emit its `--cpu->ctr`**; `ret:<off>` is entry-relative; `-is` immediates are hig
 `mem_read8/mem_write8`; `lfs/lfsx` and every single-precision RESULT write BOTH `fpr[d]` and `ps1[d]`; `psq_l` writes
 ps1; `fcmpo` writes CR0 AND FPCC; `sraw/srawi` and `addic` write XER[CA]. **Paired-single ops must call the core's
 `ppc_ps_*` helpers by their exact names**; `ps_merge*`/`ps_mr`/`ps_sel` are inline assignments, `ps_sel` compares the
-SINGLE, `ps_cmp*` is `ppc_fcmp` with the ordered flag. Sandbox: `Move-Item` to `build/` where `Remove-Item` fails.
+SINGLE, `ps_cmp*` is `ppc_fcmp` with the ordered flag. **A "GUARD" IN THE CHUNK MAY BE A REGISTER WRITE — AP-EE
+measured that `ppc_fp_available_inline` (353 209 sites, in front of every FP instruction) is
+`cpu->msr |= 0x00002000u; return true;` in this core, i.e. it forces `MSR[FP]` ON and never fails, so a body that
+omits it diverges exactly on the calls that enter with FP disabled while pc, lr and every store agree; the emitter's
+`_fp_avail(pc)` now renders it, and the instrument that sees it is the REGISTER FILE (`first=msr`).** **A REFUSAL
+NAMED AFTER A VALUE IS USUALLY A DECODE, NOT A TABLE** (AP-EE: `_cr_test` listed 12/4/16/18 and refused 13, but BO
+is four bits — 0x04 CTR-ignored, 0x10 CR-ignored, 0x02 invert, 0x08 CR polarity, 0x01 hint dropped — so BO=13 is `bt`
+and BO=5 is BO=4; copy the decider out of `dolir_builder.c:257-275` / `emitter.c:290-309` instead of adding the next
+literal). **A MANIFEST COMMENT IS NOT A ROW** (`# ---- memcpy (0x800062F8 …) 1 of its pieces, EMITTED` sat there with
+no row under it, which is why the board kept describing `memcpy` as "already partially migrated"). **A DEBUG PRINT'S
+OWN CONDITION CAN LIE** (`reg_bad >= 500 || reg_bad >= 300` is `>= 300`, so an `msr` mismatch printed as `gqr100`
+read out of bounds and sent this session chasing the wrong register until `[NativePiece]`'s `first=msr` corrected it).
+**`tools/native_check.ps1` DOES NOT ARM `TLS_NATIVE_REGS`** — its default run reported "0 wrong register file" on the
+very binary whose gate found six — so pass `-ExtraEnv "TLS_NATIVE_REGS=1"` or the check cannot see the comparison.
+`stwux/stwux/stbu/stfdu` update rA. Sandbox: `Move-Item` to `build/` where `Remove-Item` fails.
 Carried: `--blocks 0` = UNLIMITED and unusable; the handover must be 1 680; if `git status` shows files you did not
 edit, stop.
 
 ## Definition of done for the session
 
-One of: **`memcpy`'s `bc BO=13`**, **the fallback bucket's remaining reach (newly unlocked)**, **`ps_neg` + the
-`ppc_ps_neg_op` helper**, **the self-recursive-region defect**, **the 113 unproven rows exercised**, or **Phase 1's
-link target** — plus, for any batch: gate PASS with `--check-rows` clean under
+One of: **`ps_neg` + the `ppc_ps_neg_op` helper** (which must now also pay the `MSR[FP]` write AP-EE measured),
+**the one-instruction tail**, **the self-recursive-region defect**, **the FP-guard re-emit (AP-EE's latent)**, **the
+113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with `--check-rows`
+clean under
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`, **zero
 `[NativeCheck]` of every kind**, no `[NativeLeak]` line, `[NativeMem] … 0 differing byte(s)` and 0 non-RAM calls,
 **`[NativeFifo]` with a NON-ZERO `stream(s) compared` and a non-zero byte count whenever a FIFO row is in the

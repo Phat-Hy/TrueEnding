@@ -14756,4 +14756,11 @@
             ctx->pc = next_pc;
             return 1;
         }
+        case 0x800062F8: {   /* tls_native_fn_800062F8 -> native C */
+            tls_native_probe_loops(ctx, 0x800062F8u, (const u32[]){0x8000634Cu,0x80006368u,0x800063A8u,0x800063E8u,0x80006404u,0x80006444u,0x80006460u,0x800064A0u,0x800064B8u,0x800064ECu,0x80006524u,0x8000653Cu,0x80006570u,0x80006584u}, 14u, -1);
+            const u32 next_pc = (u32)tls_native_fn_800062F8(ctx);
+            tls_native_verify_piece(ctx, 0x800062F8u, next_pc, 0u);
+            ctx->pc = next_pc;
+            return 1;
+        }
 
