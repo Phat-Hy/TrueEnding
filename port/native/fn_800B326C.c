@@ -29,6 +29,8 @@ static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, size
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
 static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+static f64 tls_ps_from_bits(u32 bits) { u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result; if (exp > 0 && exp < 255) {  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } else if (exp == 0 && frac != 0) {  exp = 1023 - 126;  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29); } else {  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } f64 value; memcpy(&value, &result, sizeof(value)); return value; }
+static u32 tls_ps_to_bits(f64 value) { u64 bits; memcpy(&bits, &value, sizeof(bits)); u32 exp = (u32)((bits >> 52) & 0x7FFu); if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); if (exp >= 874) {  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result; } return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }
 
 u32 tls_native_fn_800B326C(CPUState* cpu) {
     goto label_800B326C;   /* the region is a graph: enter at the row's pc */
@@ -40,10 +42,13 @@ label_800B3270:;
 label_800B3274:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r1) */
 label_800B3278:;
+    ppc_fp_available_inline(cpu, 0x800B3278);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)32, cpu->fpr[31]);   /* stfd f31,32(r1) */
 label_800B327C:;
+    ppc_fp_available_inline(cpu, 0x800B327C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)40, false, 0u, false, 0x800B327Cu);   /* psq_st f31, 40(r1), 0, 0 */
 label_800B3280:;
+    ppc_fp_available_inline(cpu, 0x800B3280);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-30320);   /* lfs f31,-30320(r2) */
     cpu->ps1[31] = cpu->fpr[31];   /* lfs writes the paired-single half too */
 label_800B3284:;
@@ -74,9 +79,11 @@ label_800B32A8:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_800B32F8;   /* 12, 2, 0x800B32F8 */
 label_800B32AC:;
     cpu->downcount -= 4u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x800B32AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[30] + (u32)(s32)4);   /* lfs f0,4(r30) */
     cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_800B32B0:;
+    ppc_fp_available_inline(cpu, 0x800B32B0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[0], cpu->fpr[31], true);   /* fcmpo cr0, f0, f31 */
 label_800B32B4:;
     { u32 a = (cpu->cr >> (31u - 0u)) & 1u;
@@ -150,8 +157,10 @@ label_800B3304:;
     cpu->downcount -= 10u;   /* the chunk pays this on entry */
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)52);   /* lwz r0,52(r1) */
 label_800B3308:;
+    ppc_fp_available_inline(cpu, 0x800B3308);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)40, false, 0u, false, 0x800B3308u);   /* psq_l f31, 40(r1), 0, 0 */
 label_800B330C:;
+    ppc_fp_available_inline(cpu, 0x800B330C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)32);   /* lfd f31,32(r1) */
 label_800B3310:;
     cpu->gpr[31] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)28);   /* lwz r31,28(r1) */

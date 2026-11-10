@@ -99,7 +99,13 @@ for pc, name, src_file in FNS:
     # deterministic, so every row that already had one gets a byte-identical body back.
     known = set()
     for line in (ROOT / 'port' / 'native' / 'manifest.tsv').read_text(encoding='utf-8').splitlines():
-        m2 = re.match(r'^(0x[0-9A-Fa-f]{8})\s', line)
+        # 5c.46 AP-EO: A HELD ROW IS STILL A ROW. This used to match only ENABLED lines, so a pc
+        # whose row is COMMENTED (held by measurement, or `UNPROVEN`) was not "known" and a re-emit
+        # appended a fresh ENABLED copy of it - i.e. a re-emit could silently UN-HOLD a row. Measured
+        # on the AP-EO FP-guard re-emit: 59 rows were appended for pieces the manifest had never had
+        # (none of them held, so no hold was actually reversed that time), which is the safe side of
+        # a mechanism that is one line from the unsafe one.
+        m2 = re.match(r'^#?(0x[0-9A-Fa-f]{8})\s', line)
         if m2:
             known.add(int(m2.group(1), 16))
     # 5c.46 AP-DM: A PC THAT ALREADY HAS A HAND-WRITTEN HOOK CANNOT ALSO HAVE A ROW. The manifest's

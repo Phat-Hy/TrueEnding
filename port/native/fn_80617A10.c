@@ -45,6 +45,7 @@ label_80617A1C:;
     ppc_fp_available_inline(cpu, 0x80617A1C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)48, cpu->fpr[31]);   /* stfd f31,48(r1) */
 label_80617A20:;
+    ppc_fp_available_inline(cpu, 0x80617A20);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)56, false, 0u, false, 0x80617A20u);   /* psq_st f31, 56(r1), 0, 0 */
 label_80617A24:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)44, cpu->gpr[31]);   /* stw r31,44(r1) */
@@ -70,11 +71,13 @@ label_80617A40:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_80617A8C;   /* 12, 2, 0x80617A8C */
 label_80617A44:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617A44);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[4], cpu->fpr[3], false);   /* fcmpu cr0, f4, f3 */
 label_80617A48:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_80617A54;   /* 12, 2, 0x80617A54 */
 label_80617A4C:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617A4C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[2], cpu->fpr[1], false);   /* fcmpu cr0, f2, f1 */
 label_80617A50:;
     if ((cpu->cr & 0x20000000u) == 0u) goto label_80617A64;   /* 4, 2, 0x80617A64 */
@@ -93,20 +96,26 @@ label_80617A60:;
     goto label_80617B94;   /* b 0x80617B94 */
 label_80617A64:;
     cpu->downcount -= 26u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617A64);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 6u, 2u, 1u);   /* fsubs f6, f2, f1 */
 label_80617A68:;
     ppc_fp_available_inline(cpu, 0x80617A68);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[5] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)540);   /* lfs f5,540(r2) */
     cpu->ps1[5] = cpu->fpr[5];   /* lfs writes the paired-single half too */
 label_80617A6C:;
+    ppc_fp_available_inline(cpu, 0x80617A6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 2u, 4u, 3u);   /* fsubs f2, f4, f3 */
 label_80617A70:;
+    ppc_fp_available_inline(cpu, 0x80617A70);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 0u, 1u, 3u);   /* fsubs f0, f1, f3 */
 label_80617A74:;
+    ppc_fp_available_inline(cpu, 0x80617A74);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fdivs(cpu, 3u, 5u, 6u);   /* fdivs f3, f5, f6 */
 label_80617A78:;
+    ppc_fp_available_inline(cpu, 0x80617A78);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 1u, 3u, 2u);   /* fmuls f1, f3, f2 */
 label_80617A7C:;
+    ppc_fp_available_inline(cpu, 0x80617A7C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 0u, 3u, 0u);   /* fmuls f0, f3, f0 */
 label_80617A80:;
     ppc_fp_available_inline(cpu, 0x80617A80);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
@@ -118,11 +127,13 @@ label_80617A88:;
     goto label_80617B94;   /* b 0x80617B94 */
 label_80617A8C:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617A8C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[4], cpu->fpr[3], false);   /* fcmpu cr0, f4, f3 */
 label_80617A90:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_80617A9C;   /* 12, 2, 0x80617A9C */
 label_80617A94:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617A94);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[2], cpu->fpr[1], false);   /* fcmpu cr0, f2, f1 */
 label_80617A98:;
     if ((cpu->cr & 0x20000000u) == 0u) goto label_80617AAC;   /* 4, 2, 0x80617AAC */
@@ -136,23 +147,31 @@ label_80617AA0:;
     cpu->fpr[4] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)544);   /* lfs f4,544(r2) */
     cpu->ps1[4] = cpu->fpr[4];   /* lfs writes the paired-single half too */
 label_80617AA4:;
+    ppc_fp_available_inline(cpu, 0x80617AA4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = cpu->fpr[3];   /* fmr f31, f3 */
 label_80617AA8:;
     goto label_80617AC8;   /* b 0x80617AC8 */
 label_80617AAC:;
     cpu->downcount -= 55u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617AAC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 0u, 4u, 3u);   /* fsubs f0, f4, f3 */
 label_80617AB0:;
+    ppc_fp_available_inline(cpu, 0x80617AB0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 2u, 2u, 1u);   /* fsubs f2, f2, f1 */
 label_80617AB4:;
+    ppc_fp_available_inline(cpu, 0x80617AB4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 3u, 4u, 3u);   /* fmuls f3, f4, f3 */
 label_80617AB8:;
+    ppc_fp_available_inline(cpu, 0x80617AB8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fdivs(cpu, 4u, 4u, 0u);   /* fdivs f4, f4, f0 */
 label_80617ABC:;
+    ppc_fp_available_inline(cpu, 0x80617ABC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 0u, 0u, 2u);   /* fmuls f0, f0, f2 */
 label_80617AC0:;
+    ppc_fp_available_inline(cpu, 0x80617AC0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fdivs(cpu, 31u, 1u, 2u);   /* fdivs f31, f1, f2 */
 label_80617AC4:;
+    ppc_fp_available_inline(cpu, 0x80617AC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fdivs(cpu, 3u, 3u, 0u);   /* fdivs f3, f3, f0 */
 label_80617AC8:;
     cpu->downcount -= 4u;   /* the chunk pays this on entry */
@@ -168,11 +187,13 @@ label_80617AD4:;
     goto label_80617AE0;   /* b 0x80617AE0 */
 label_80617AD8:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617AD8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 4u, 4u, 1u);   /* fmuls f4, f4, f1 */
 label_80617ADC:;
     cpu->gpr[28] = cpu->gpr[28] + 1u;   /* addi r28,r28,1 */
 label_80617AE0:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617AE0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[4], cpu->fpr[0], true);   /* fcmpo cr0, f4, f0 */
 label_80617AE4:;
     if ((cpu->cr & 0x40000000u) != 0u) {
@@ -196,11 +217,13 @@ label_80617AF4:;
     goto label_80617B00;   /* b 0x80617B00 */
 label_80617AF8:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617AF8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 4u, 4u, 2u);   /* fmuls f4, f4, f2 */
 label_80617AFC:;
     cpu->gpr[28] = cpu->gpr[28] + 4294967295u;   /* addi r28,r28,-1 */
 label_80617B00:;
     cpu->downcount -= 4u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617B00);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[4], cpu->fpr[1], true);   /* fcmpo cr0, f4, f1 */
 label_80617B04:;
     cpu->gpr[0] = cpu->cr;   /* mfcr r0 */
@@ -216,6 +239,7 @@ label_80617B0C:;
     if ((cpu->cr & 0x20000000u) != 0u) goto label_80617B18;   /* 12, 2, 0x80617B18 */
 label_80617B10:;
     cpu->downcount -= 2u;   /* the chunk pays this on entry */
+    ppc_fp_available_inline(cpu, 0x80617B10);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[4], cpu->fpr[0], true);   /* fcmpo cr0, f4, f0 */
 label_80617B14:;
     if ((cpu->cr & 0x80000000u) != 0u) {
@@ -246,13 +270,16 @@ label_80617B34:;
 label_80617B38:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)20, cpu->gpr[3]);   /* stw r3,20(r1) */
 label_80617B3C:;
+    ppc_fp_available_inline(cpu, 0x80617B3C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fmuls(cpu, 1u, 0u, 4u);   /* fmuls f1, f0, f4 */
 label_80617B40:;
     ppc_fp_available_inline(cpu, 0x80617B40);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)16);   /* lfd f0,16(r1) */
 label_80617B44:;
+    ppc_fp_available_inline(cpu, 0x80617B44);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fsubs(cpu, 0u, 0u, 2u);   /* fsubs f0, f0, f2 */
 label_80617B48:;
+    ppc_fp_available_inline(cpu, 0x80617B48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fdivs(cpu, 0u, 3u, 0u);   /* fdivs f0, f3, f0 */
 label_80617B4C:;
     ppc_fp_available_inline(cpu, 0x80617B4C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
@@ -338,6 +365,7 @@ label_80617C0C:;
 label_80617C10:;
     mem_write16(cpu, cpu->gpr[3] + (u32)(s32)2, (u16)cpu->gpr[0]);   /* sth r0,2(r3) */
 label_80617C14:;
+    ppc_fp_available_inline(cpu, 0x80617C14);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)56, false, 0u, false, 0x80617C14u);   /* psq_l f31, 56(r1), 0, 0 */
 label_80617C18:;
     ppc_fp_available_inline(cpu, 0x80617C18);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
@@ -426,6 +454,7 @@ u32 tls_native_fn_80617B54(CPUState* cpu) {
     cpu->gpr[0] = 0u;   /* li r0,0 */
     mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-32768, cpu->gpr[6]);   /* stw r6,-32768(r4) */
     mem_write16(cpu, cpu->gpr[3] + (u32)(s32)2, (u16)cpu->gpr[0]);   /* sth r0,2(r3) */
+    ppc_fp_available_inline(cpu, 0x80617C14);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)56, false, 0u, false, 0x80617C14u);   /* psq_l f31, 56(r1), 0, 0 */
     ppc_fp_available_inline(cpu, 0x80617C18);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)48);   /* lfd f31,48(r1) */

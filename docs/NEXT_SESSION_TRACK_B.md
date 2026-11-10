@@ -1,7 +1,14 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EN** first (**THE AP-EK CULPRIT ROW IS LANDED, AND THE DEFECT WAS THE PROBE'S RETURN-SHAPE CREDIT** —
+> §5c.46 **AP-EO** first (**THE FP-GUARD RE-EMIT: 94 bodies, 4 004 guard lines, and the gate's ENTIRE accounting
+> BIT-IDENTICAL** — AP-EE had guarded only the FP LOADS AND STORES; the chunk guards **every** FP instruction,
+> **353 209 sites over 70 mnemonics**, because `ppc_fp_available_inline` is an `MSR[FP]` WRITE. `fp_guard_audit.py`
+> measured the class before anything was touched: **162 of 2 149 rows had FP sites and no guard**; **94 functions**
+> qualified for a wholesale re-emit on a drift proof (today's emitter reproduces every non-guard line), **68 are
+> HELD** (hand-written bodies, or a one-row file the emitter would now fill with sibling functions). Gate **PASS
+> attempt 1**, charge delta **0**, 0 rows changed, **0 differing sampled frames**, binary **`E23CF0FF…`**), then
+> **AP-EN** (**THE AP-EK CULPRIT ROW IS LANDED, AND THE DEFECT WAS THE PROBE'S RETURN-SHAPE CREDIT** —
 > one condition, `s.pc == TLS_ORACLE_LR`, on the same-chunk RETURN credit, which was armed by the row's SHAPE
 > (`lr_slot >= 0`) instead of by the call having actually RETURNED: `0x8004CEBC` took **25 848** −1-block credits
 > where only **1 230** were owed. **2 149 rows**, gate **PASS attempt 1 twice** at the unchanged references, and the
@@ -52,7 +59,14 @@
 > unarmed run is a DIFFERENT TIMELINE that fails 3/3 identical and plausibly (AP-EN: popup `382D7157…` at **luma
 > 89.72** against 89.89, content luma 116.35, every frame exactly 321 000, no accounting line in the log at all);
 > (r) **PRICE A PLANNER RULE BEFORE YOU WRITE IT** — `docs/apdz_tools/cut_audit.py` refused AP-EL's proposed rule in
-> minutes; the rule would have cost 95 already-accepted rows (96 with the row AP-EN landed).
+> minutes; the rule would have cost 95 already-accepted rows (96 with the row AP-EN landed); (s) **A FIX AT THE
+> FOUR PLACES A DEFECT WAS SEEN IS NOT THE MECHANISM'S SCOPE** — AP-EE guarded the FP loads/stores it had caught
+> disagreeing, while the chunk guards 70 mnemonics at 353 209 sites; (t) **A BODIES-ONLY RE-EMIT CAN CHANGE THE ROW
+> SET** — `port_emit_batch.py` counted only ENABLED lines as "known", so a HELD pc looked new and would be appended
+> as an enabled copy (measured: 59 rows appended on the AP-EO re-emit, none of them held; the regex now accepts a
+> leading `#`). Always `git diff` the manifest after a re-emit; (u) **A LATENT THE GATE CANNOT SEE IS THE ONE TO
+> MEASURE WITH A COUNTER, NOT A PICTURE** — 190 M calls at 0 register disagreements, and the FP-guard class was
+> 162 rows.
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. The destination is a native x86-64 build
@@ -60,23 +74,23 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 2 149 rows — gate PASS attempt 1 TWICE on a quiet host (`logs_ap/gate_b77_apen_land2149.log`
-is the full gate, `logs_ap/gate_b74_apen_cebc.log` the `gate_once` reproduction, same binary) at popup `A81F3E35…`,
+**The accepted state is 2 149 rows — gate PASS attempt 1 on a quiet host (`logs_ap/gate_b78_apeo_fpguard.log`, the
+AP-EO FP-guard re-emit; `logs_ap/gate_b77_apen_land2149.log` is the same accounting before it) at popup `A81F3E35…`,
 content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 45 252 933 =
 `[NativeLedger]` (190 584 976 calls), 3 539 833 430 bytes compared / 0 differing / 0 non-RAM, no `[NativeLeak]`
 line, the register file compared on every one of the 177 608 032 piece calls with 0 disagreements, `[NativeCheck]`
 0 of every kind, 2 149 pcs probed for 2 149 rows, `[NativeFifo]` 395 329 830 pipe stores deferred / 27 655 053
 streams over 1 259 363 038 bytes / 0 differing / 0 length skew, and the frame block total is **37 884 706, with 4
 of 118 sampled frames differing (180 +57, 1680 +21, 1710 +35, 2460 −3) and BOTH reference frames unmoved** — the 4
-belong to the AP-EN credit fix, not to any row — 24.39 % of sampled dispatches fully migrated / 40.34 % with some
-piece migrated (50.30 % / 83.20 % without the guest idle loop).**
+belong to the AP-EN credit fix, not to any row, and **the AP-EO re-emit moved NOTHING** — 24.39 % of sampled
+dispatches fully migrated / 40.34 % with some piece migrated (50.30 % / 83.20 % without the guest idle loop).**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **2 149** enabled manifest rows (236 commented: **113** `UNPROVEN (AP-DO)`, **123** held by measurement — 117 before AP-EL + AP-EL's 8 − AP-EM's 1 − AP-EN's 1 landed), `port_split_bl.py --check-rows` clean **0 of 2 149**, binary **`2153A2ADC455E721C3B309846453A532F53EA733107CECCE5A5590978F8D36B2`** (`logs_ap/exe_batch61.sha256`), 536 body files (the AP-EN row's body was already on disk), 1 008 objects (linked), 137.64 MB |
-| gate | **PASS attempt 1 twice**, `logs_ap/gate_b77_apen_land2149.log` (full gate) and `logs_ap/gate_b74_apen_cebc.log` (`gate_once`) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
+| runner | **2 149** enabled manifest rows (236 commented: **113** `UNPROVEN (AP-DO)`, **123** held by measurement), `port_split_bl.py --check-rows` clean **0 of 2 149**, binary **`E23CF0FF25838831773E3E3AB503B8CD1941E46DF05C84B33C91F4D94852064E`** (`logs_ap/exe_batch62.sha256`), 536 body files, 1 008 objects (linked), 137.68 MB |
+| gate | **PASS attempt 1**, `logs_ap/gate_b78_apeo_fpguard.log` (AP-EO; `gate_b77_apen_land2149.log` and `gate_b74_apen_cebc.log` are the AP-EN state, identical accounting) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
 | gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical, and **_`gate_b72_apel_land39.log` describes the 2 147-row AP-EL state, superseded by AP-EM's 2 148_** |
 | counters | `[NativeCharge]` **45 252 933** = `[NativeLedger]` (190 584 976 probes, 2 149 pcs), `[NativeMem]` 3 539 833 430 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` **177 608 032** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
 | `[NativeFifo]` | **395 329 830** write-gather-pipe store(s) deferred, **27 655 053** stream(s) compared over **1 259 363 038** byte(s), **0 differing**, **0 length skew**; 381 169 952 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
@@ -85,7 +99,7 @@ piece migrated (50.30 % / 83.20 % without the guest idle loop).**
 | register check | **0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apen.log`, 900 frames, 21 413 498 piece calls, `-ExtraEnv "TLS_NATIVE_REGS=1"`, charge off). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`** |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; `docs/apdz_tools/ppm_stats.py <ppm>` prints the gate's own luma/bright statistics |
 | held rows | **123 by measurement**: 117 before AP-EL, AP-EL's 8 (the seven rows that took **0 calls** in the 3 520-frame gate — `0x8049AA5C`, `0x8049AA74`, `0x80083B28`, `0x80083DF0`, `0x8067E718`, `0x8067E80C`, `0x805F32A8` — plus `0x8004CEBC`), less **`0x800D4280` (AP-EM)** and **`0x8004CEBC` (AP-EN, landed)** |
-| latent (named) | **ONE.** **Every body emitted before AP-EE omits the chunk's FP guard**, and that guard is an **`MSR[FP]` write** — the AP-EL, AP-EM and AP-EN rows were emitted under the fixed emitter and carry it; older bodies do not. `0x8004CEBC` was the other one and is CLOSED: the row is landed and the shape it was blamed for is the ordinary form of 95 accepted rows |
+| latent (named) | **NONE.** The FP guard is closed in the emitter and re-emitted into **94 of the 162** affected bodies; the remaining **68 rows** are HELD from re-emit with a per-function reason (hand-written bodies, or a one-row file the emitter would now fill with sibling functions) and need a hand-insert pass — one guard line per FP site, keyed on the body's own `/* <mnemonic> */` comment. `0x8004CEBC` was the schedule-shape latent and is landed. |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
 | dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece 24.39 %** (**50.30 %** without `SelectThread`, the idle loop at 51.5 %); **some piece 40.34 %** (**83.20 %** without idle) |
@@ -111,14 +125,15 @@ with a plausible-looking picture.
 
 ## Next work, in order
 
-**1 (was 2). THE FP-GUARD RE-EMIT (AP-EE's latent) — the ONLY named latent left, and a body-only change that needs
-its own gate.** Every body written before AP-EE omits `ppc_fp_available_inline`, and that guard is an `MSR[FP]`
-**write**; it diverges only on the calls that enter with FP disabled (none has hit it in 190 M calls, but the
-re-emit closes it). `python tools/port_emit_batch.py --write --fns "…"` per slice (bodies only —
-`apdz_apply.py` asserts on an empty append), then `--check-rows`, the armed 900-frame check with `TLS_NATIVE_REGS=1`,
-and a gate. **Price the slice's charge first**: the AP-EN probe fix means a re-emitted `ret:`/region body can change
-which credits it earns, so diff the ledger (`docs/apdz_tools/ledger_diff.py old.log.a1 new.log.a1 --frames`) instead
-of assuming a body-only change is charge-neutral.
+**1 (was 2). THE FP-GUARD HAND-INSERT PASS — the 68 rows the re-emit could not take.** The emitter now guards
+every FP mnemonic and 94 bodies were re-emitted (`logs_ap/gate_b78_apeo_fpguard.log`, accounting bit-identical);
+`docs/apdz_tools/fp_guard_audit.py` lists the rest with the site count per row (`logs_ap/fp_guard_remaining.json` is
+that list). Those bodies must NOT be re-emitted — a wholesale rewrite would change more than the guard (hand-written
+bodies, or one-row files the emitter would fill with sibling functions) — so the guard is INSERTED: one
+`ppc_fp_available_inline(cpu, 0x<pc>);` line before each FP instruction, keyed on the body's own trailing
+`/* <mnemonic> ... */` comment, which is exactly where the emitter puts it. Same discipline as the re-emit: prove the
+diff is guard-lines-only (`git diff -U0 -- port/native` must show 0 removed lines), then the armed 900-frame check
+with `TLS_NATIVE_REGS=1`, then a gate whose `ledger_diff.py` delta is 0 (AP-EO is the reference for that shape).
 
 **2 (was 3). THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % / ~2 379
 rows (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, and check **entry

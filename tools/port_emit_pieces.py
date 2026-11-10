@@ -322,9 +322,40 @@ def _fp_avail(pc):
             'SETS MSR[FP] and never fails */' % pc)
 
 
+# 5c.46 AP-EO: THE GUARD BELONGS TO EVERY FP INSTRUCTION, NOT JUST THE LOADS AND STORES.
+#
+# AP-EE added it at the four places the emitter rendered an FP memory access, from the defect it had
+# caught (`memcpy`'s row disagreed on **msr** on 6 of 502 139 calls). But the CHUNK guards every FP
+# instruction - `tools/DolRecomp/src/backend/emitter.c` puts the test in front of the instruction
+# whenever `ppc_op_uses_fpu(inst->op)`, which is the whole decoder range `PPC_OP_STFIWX..PPC_OP_PS_SEL`
+# - so a body whose FP site is ARITHMETIC (`fadds`, `fcmpo`, `fmr`, `frsp`, a paired-single op, a
+# `psq_l`) still omitted the MSR write, and the class was as live as the one AP-EE fixed.
+#
+# The set below is not guessed: it is read off the chunk text, one mnemonic per guarded site, over all
+# 459 chunk files - **353 209 guarded sites, 70 distinct mnemonics** (lfs 109 042, stfs 96 524,
+# `psq_st` 27 636, `psq_l` 26 798, lfd 12 728, `fsubs` 12 548, `fcmpo` 11 799, `fmuls` 10 258,
+# `fadds` 8 932, `stfd` 8 406, `fmr` 8 030, ... down to `stfdx` 1). Anything in this list that the
+# emitter cannot render is refused by the table anyway, so a guard on it costs nothing.
+FP_GUARD_MNEMS = frozenset("""
+lfs stfs lfd stfd lfsu stfsu lfdu stfdu lfsx stfsx lfdx stfdx lfsux stfsux lfdux stfdux
+psq_l psq_st psq_lu psq_stu psq_lx psq_stx psq_lux psq_stux
+fadd fadds fsub fsubs fmul fmuls fdiv fdivs fmadd fmadds fmsub fmsubs fnmadd fnmadds fnmsub fnmsubs
+fsel fres frsqrte fmr fneg fabs fnabs frsp fctiw fctiwz fcmpo fcmpu mffs mtfsf mtfsb0 mtfsb1
+ps_add ps_sub ps_mul ps_div ps_madd ps_msub ps_nmadd ps_nmsub ps_muls0 ps_muls1 ps_madds0 ps_madds1
+ps_sum0 ps_sum1 ps_sel ps_mr ps_neg ps_abs ps_nabs ps_merge00 ps_merge01 ps_merge10 ps_merge11
+ps_cmpo0 ps_cmpo1 ps_cmpu0 ps_cmpu1 ps_res ps_rsqrte
+""".split())
+
+
 def emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=False, region=None,
          fbset=None):
     """Render one instruction, converting any operand-parse surprise into an honest refusal."""
+    # 5c.46 AP-EO: the chunk's FP guard goes before EVERY FP instruction. It is appended here, at the
+    # single entry point, so it always lands after the label and the chunk's own
+    # `cpu->downcount -= N;` (both written by the caller) and immediately before the instruction -
+    # exactly where the chunk puts it. A refusal discards the whole body, guard included.
+    if kind in FP_GUARD_MNEMS:
+        body.append(_fp_avail(pc))
     try:
         _emit(pc, kind, ops, body, callee, cont, ins_list, ibset, last, region, fbset)
     except AttributeError:
@@ -586,7 +617,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # mem_write8 already calls tls_store_note, so the body does not add a second note (the
         # chunk's extra note carries the pc; the bodies' convention is the note the helper makes).
         if kind in ('stfs', 'stfd', 'stfdu'):
-            body.append(_fp_avail(pc))   # AP-EE: the chunk guards every FP store; the guard writes MSR[FP]
+            pass   # 5c.46 AP-EO: the guard is emitted once, in emit(), for every FP mnemonic
         if kind == 'stwu':
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
@@ -647,7 +678,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         c, d, off, base = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
         ea = ea_of(base, off)
         if kind in ('lfs', 'lfd'):
-            body.append(_fp_avail(pc))   # AP-EE: the chunk guards every FP load; the guard writes MSR[FP]
+            pass   # 5c.46 AP-EO: the guard is emitted once, in emit(), for every FP mnemonic
         if kind == 'lwz':
             body.append('    cpu->gpr[%d] = mem_read32(cpu, %s);   /* lwz r%d,%d(%s) */' % (d, ea, d, off, base))
         elif kind == 'lbz':
@@ -707,7 +738,7 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         else:
             raise Refuse(ops)
         if kind in ('lfsx', 'lfdx', 'stfsx', 'stfdx'):
-            body.append(_fp_avail(pc))   # AP-EE: the chunk guards the indexed FP forms too
+            pass   # 5c.46 AP-EO: the guard is emitted once, in emit(), for every FP mnemonic
         body.append('    %s;   /* %s %s */' % (C, kind, ops))
         if kind == 'lfsx':
             # 5c.46 AP-DM: the INDEXED `lfs` writes ps1 as well, exactly like the D-form (the chunk's
@@ -917,7 +948,6 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         d, b = int(m.group(1)), int(m.group(2))
         op = {'ps_neg': '^ 0x80000000u', 'ps_abs': '& 0x7FFFFFFFu',
               'ps_nabs': '| 0x80000000u'}[kind]
-        body.append(_fp_avail(pc))
         body.append('    cpu->fpr[%d] = tls_ps_from_bits(tls_ps_to_bits(cpu->fpr[%d]) %s);   /* %s %s */'
                     % (d, b, op, kind, ops))
         body.append('    cpu->ps1[%d] = tls_ps_from_bits(tls_ps_to_bits(cpu->ps1[%d]) %s);'

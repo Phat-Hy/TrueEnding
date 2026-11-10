@@ -29,12 +29,15 @@ static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, size
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
 static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+static f64 tls_ps_from_bits(u32 bits) { u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result; if (exp > 0 && exp < 255) {  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } else if (exp == 0 && frac != 0) {  exp = 1023 - 126;  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29); } else {  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } f64 value; memcpy(&value, &result, sizeof(value)); return value; }
+static u32 tls_ps_to_bits(f64 value) { u64 bits; memcpy(&bits, &value, sizeof(bits)); u32 exp = (u32)((bits >> 52) & 0x7FFu); if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); if (exp >= 874) {  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result; } return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }
 
 u32 tls_native_fn_8068A6D8(CPUState* cpu) {
     goto label_8068A6D8;   /* the region is a graph: enter at the row's pc */
 label_8068A6D8:;
     { u32 ea = cpu->gpr[1] + (u32)(s32)-16; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -16(r1) */
 label_8068A6DC:;
+    ppc_fp_available_inline(cpu, 0x8068A6DC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->fpr[1]);   /* stfd f1,8(r1) */
 label_8068A6E0:;
     cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)8);   /* lwz r5,8(r1) */
@@ -85,12 +88,16 @@ label_8068A710:;
 label_8068A714:;
     goto label_8068A81C;   /* b 0x8068A81C */
 label_8068A718:;
+    ppc_fp_available_inline(cpu, 0x8068A718);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2544);   /* lfd f2,2544(r2) */
 label_8068A71C:;
+    ppc_fp_available_inline(cpu, 0x8068A71C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2552);   /* lfd f0,2552(r2) */
 label_8068A720:;
+    ppc_fp_available_inline(cpu, 0x8068A720);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fadd(cpu, 1u, 2u, 1u);   /* fadd f1, f2, f1 */
 label_8068A724:;
+    ppc_fp_available_inline(cpu, 0x8068A724);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[1], cpu->fpr[0], true);   /* fcmpo cr0, f1, f0 */
 label_8068A728:;
     if ((cpu->cr & 0x40000000u) == 0u) goto label_8068A810;   /* 4, 1, 0x8068A810 */
@@ -149,12 +156,16 @@ label_8068A768:;
 label_8068A76C:;
     goto label_8068A81C;   /* b 0x8068A81C */
 label_8068A770:;
+    ppc_fp_available_inline(cpu, 0x8068A770);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2544);   /* lfd f2,2544(r2) */
 label_8068A774:;
+    ppc_fp_available_inline(cpu, 0x8068A774);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2552);   /* lfd f0,2552(r2) */
 label_8068A778:;
+    ppc_fp_available_inline(cpu, 0x8068A778);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fadd(cpu, 1u, 2u, 1u);   /* fadd f1, f2, f1 */
 label_8068A77C:;
+    ppc_fp_available_inline(cpu, 0x8068A77C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[1], cpu->fpr[0], true);   /* fcmpo cr0, f1, f0 */
 label_8068A780:;
     if ((cpu->cr & 0x40000000u) == 0u) goto label_8068A810;   /* 4, 1, 0x8068A810 */
@@ -181,6 +192,7 @@ label_8068A798:;
 label_8068A79C:;
     goto label_8068A810;   /* b 0x8068A810 */
 label_8068A7A0:;
+    ppc_fp_available_inline(cpu, 0x8068A7A0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fadd(cpu, 1u, 1u, 1u);   /* fadd f1, f1, f1 */
 label_8068A7A4:;
     goto label_8068A81C;   /* b 0x8068A81C */
@@ -203,12 +215,16 @@ label_8068A7BC:;
 label_8068A7C0:;
     goto label_8068A81C;   /* b 0x8068A81C */
 label_8068A7C4:;
+    ppc_fp_available_inline(cpu, 0x8068A7C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2544);   /* lfd f2,2544(r2) */
 label_8068A7C8:;
+    ppc_fp_available_inline(cpu, 0x8068A7C8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = tls_ldf64(cpu, cpu->gpr[2] + (u32)(s32)2552);   /* lfd f0,2552(r2) */
 label_8068A7CC:;
+    ppc_fp_available_inline(cpu, 0x8068A7CC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fadd(cpu, 1u, 2u, 1u);   /* fadd f1, f2, f1 */
 label_8068A7D0:;
+    ppc_fp_available_inline(cpu, 0x8068A7D0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[1], cpu->fpr[0], true);   /* fcmpo cr0, f1, f0 */
 label_8068A7D4:;
     if ((cpu->cr & 0x40000000u) == 0u) goto label_8068A810;   /* 4, 1, 0x8068A810 */
@@ -257,6 +273,7 @@ label_8068A810:;
 label_8068A814:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[6]);   /* stw r6,12(r1) */
 label_8068A818:;
+    ppc_fp_available_inline(cpu, 0x8068A818);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[1] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)8);   /* lfd f1,8(r1) */
 label_8068A81C:;
     cpu->gpr[1] = cpu->gpr[1] + 16u;   /* addi r1,r1,16 */
