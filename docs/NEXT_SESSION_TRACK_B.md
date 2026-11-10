@@ -153,9 +153,9 @@ the guest idle loop, some piece 40.34 % / 83.20 %**.**
 | gate | **PASS attempt 1**, `logs_ap/gate_b84_aq3_2208.log` (AP-EQ batches 2-3; `gate_b82_aq2_node.log` = batch 2 at 2 191, `gate_b81_aq_2187.log` = AP-EQ batch 1, `gate_b79_apep_fpinsert.log` = AP-EP, `gate_b78` = AP-EO — all carry the same references) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
 | gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical, and **_`gate_b72_apel_land39.log` describes the 2 147-row AP-EL state and `gate_b73_apem_d4280.log` the 2 148-row AP-EM state — both superseded by AP-EN's 2 149 (whose accounting AP-EO kept bit-identical)_**. **`gate_b76_UNCHARGED_notagate.log` is NOT A GATE AT ALL**: it is the 3/3-identical run with no `TLS_NATIVE_*` armed (popup `382D7157…` luma 89.72, content luma 116.35, every frame exactly 321 000) — the trap, kept as evidence |
 | counters | `[NativeCharge]` **45 245 017** = `[NativeLedger]` (214 764 538 probes, 2 208 pcs), `[NativeMem]` 4 254 042 204 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` **201 787 594** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
-| `[NativeFifo]` | **395 329 830** write-gather-pipe store(s) deferred, **27 655 053** stream(s) compared over **1 259 363 038** byte(s), **0 differing**, **0 length skew**; 381 169 952 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
+| `[NativeFifo]` | **395 329 830** write-gather-pipe store(s) deferred, **27 655 053** stream(s) compared over **1 259 363 038** byte(s), **0 differing**, **0 length skew**; **429 529 076** capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
 | charge | **45 245 017**, UNCHANGED across AP-EQ batches 2 and 3 (**delta 0 at both landings**): batch 2's four rows are `yield:` rows charged 0 by the AP-DI rule, and batch 3's 17 rows are the same shape; **0 pre-existing rows changed and the frame block total 37 884 706 with 0 of 118 sampled frames differing at every one of the three landings**. The only charge movement in the session was AP-EQ batch 1's **−7 916** (one row's RETURN credit, `0x8009C1C0`) |
-| `[NativeInline]` | 2 344 373 in-block calls, 6 871 713 dispatches absorbed, 15 911 suspended-without-writing-lr, 10 583 LEFT their chunk, 122 438 stack words repaired |
+| `[NativeInline]` | 2 488 470 in-block calls, 7 015 810 dispatches absorbed, **155 503** suspended without writing lr, **15 088** LEFT their chunk, **266 535** stack words repaired (b84; the AP-EO state was 2 344 373 / 6 871 713 / 15 911 / 10 583 / 122 438, so the AP-EQ rows moved it) |
 | register check | **0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apep.log`, 900 frames, 21 413 498 piece calls — the same counter as `regs_apeo.log`; the AP-EQ 900-frame filter `logs_ap/aq_new41.log` is also 0/0/0/0 with 0 differing bytes). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`** |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; `docs/apdz_tools/ppm_stats.py <ppm>` prints the gate's own luma/bright statistics |
 | held rows | **146 by measurement** of 259 commented (113 are `UNPROVEN (AP-DO)`): 123 before this session's batches, +3 (AP-EQ batch 1's `0x8009BD28/B34/B54`), +14 (batch 3's entry-piece holds: `0x8009F4AC`, `0x800955B0`, `0x800955FC`, `0x8009564C`, `0x8009569C`, `0x800956E4`, `0x8008E818`, `0x8008EE20`, `0x8008EE34`, `0x80236938`, `0x80236AA0`, `0x80236AE8`, `0x80236B30`, `0x800B5528` — each held with its 0-call measurement inline in both copies) |
@@ -173,7 +173,7 @@ pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next40 -Frames 900
 TLS_* is scrubbed by the script; take logs_ap/HOST.lock, delete it after, ONE tls_runner at a time
 (Get-Process first). Accepted reference: frame 180 reads 321000 blks, frame 300 CPU low-teens ms and Gfx
 high-teens, shadow clean. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 20.05 at frame 300, exit 0,
-wall 32.2 s. A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
+wall 32.2 s; this session's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s. A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
 not the RENDER/STALL tag. A loaded host fakes everything, including the gate: AP-EK's gate was 2/2 deterministic
 and a third attempt host-moved; AP-EL's reproduction gate was 3/3 identical on a quiet host. Run nothing else
 while a gate is in flight. **The control run is UNCHARGED (the script scrubs `TLS_*`), so the AP-EN charge
@@ -234,7 +234,7 @@ It exits 0 on PASS and 1 on FAIL, and prints the per-attempt row. Then, with the
 every earlier session re-wrote:
 
 ```powershell
-python docs/apdz_tools/ledger_diff.py logs_ap/gate_b78_apeo_fpguard.log.a1 <new gate log>.a1 --frames
+python docs/apdz_tools/ledger_diff.py logs_ap/gate_b84_aq3_2208.log.a1 <new gate log>.a1 --frames
 ```
 
 which prints the charge delta, the rows that appeared/disappeared, every pre-existing row that changed (probe /
@@ -329,7 +329,7 @@ Two text-pass fixers exist: `tools/port_fix_lfs_ps1.py` (`ps1` half of `lfs`) an
 
 **THE SECTION TAGS ARE A NAMESPACE AND IT IS ALREADY CROWDED.** Before writing a section, grep the file for the
 tag — `Select-String -Path DEEPSEEK_HARNESS_HANDOVER.md -Pattern 'AP-[A-Z]{2}\b'` — and pick one that does not
-appear. **`AP-EE` … `AP-EN` and `AP-EO` are now used; `AP-EP` is free.** A second batch of the
+appear. **`AP-EE` … `AP-EP`, `AP-EQ` (with `(BATCH 1..3)`) and `AP-ER` are used; `AP-ES` is free.** A second batch of the
 same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
 
 ## Traps (all measured)
@@ -394,8 +394,7 @@ stop. **A HOLD CHANGES THE MANIFEST, SO FINALIZE HOLDS BEFORE THE GATE.**
 
 ## Definition of done for the session
 
-One of: **the FP-guard hand-insert pass for the 68 rows the re-emit could not take**, **the `blocked` tail**,
-**the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with
+One of: **the refuted cheap batch finished (AP-ER's recipe)**, **the appendable partial tail**, **the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with
 `--check-rows` clean under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;
 TLS_NATIVE_REGS=1`, **zero `[NativeCheck]` of every kind**, no `[NativeLeak]` line, `[NativeMem] … 0 differing
 byte(s)` and 0 non-RAM calls, **`[NativeFifo]` with a NON-ZERO `stream(s) compared` and a non-zero byte count
