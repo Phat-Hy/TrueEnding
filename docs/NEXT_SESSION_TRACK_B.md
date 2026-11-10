@@ -8,7 +8,7 @@
 > line whose `/* <mnemonic> … */` comment is that instruction (matched in program order, `0x`-vs-decimal normalised);
 > **19 bodies are HAND-WRITTEN** — a `stfs` is a `mem_write32`, an `lfs` is a `mem_read32`, six `psq_st` are ONE loop,
 > a `fcmpo` is a C comparison — so they are placed from an explicit `(site pc, line, checksum)` plan
-> (`docs/apdz_tools/fp_guard_manual.json`) and the map is a **FOLD: 264 sites -> 169 guard lines**, because the helper only ORs
+> (`docs/apdz_tools/fp_guard_manual.json`) and the map is a **FOLD: 266 sites -> 158 guard lines**, because the helper only ORs
 > `MSR[FP]` and one guard per program POSITION is the whole write. The audit's 13 PARTIAL rows ARE those folds — a
 > shape, not an unfinished pass. Gate **PASS attempt 1**, `ledger_diff.py` **charge delta 0, 0 rows changed, frame total
 > 37 884 706 -> 37 884 706 with 0 differing sampled frames**, armed 900-frame register check **ROWS 0 / 0 disagreeing**
@@ -88,7 +88,7 @@
 > a guard inserted in front of that statement makes it run on both arms. A hand-written body must be placed from an
 > explicit `(site pc, line, checksum)` plan, never from a pattern match. (w) **GUARD LINES < FP SITES IS A SHAPE,
 > NOT AN UNFINISHED PASS** — AP-EP: six `psq_st` fold into ONE loop position, and because `ppc_fp_available_inline`
-> only ORs `MSR[FP]`, one guard per program POSITION is the whole write, so 264 sites took 169 lines and the audit's
+> only ORs `MSR[FP]`, one guard per program POSITION is the whole write, so 266 sites took 158 lines and the audit's
 > 13 PARTIAL rows ARE those folds; **do not top up a folded row to one line per site**. (x) **THE GATE CANNOT SEE A
 > LATENT THE TIMELINE NEVER ENTERS** — AP-EP's 908 lines left every counter, every ledger line and every sampled
 > frame bit-identical (0 register disagreements before and after), so a green gate is the ATTRIBUTION proof and the
@@ -125,7 +125,7 @@ dispatches fully migrated / 40.34 % with some piece migrated (50.30 % / 83.20 % 
 | register check | **0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apep.log`, 900 frames, 21 413 498 piece calls — the SAME counter as `regs_apeo.log`, so the AP-EP insert did not move one call, `-ExtraEnv "TLS_NATIVE_REGS=1"`, charge off). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`** |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; `docs/apdz_tools/ppm_stats.py <ppm>` prints the gate's own luma/bright statistics |
 | held rows | **123 by measurement**: 117 before AP-EL, AP-EL's 8 (the seven rows that took **0 calls** in the 3 520-frame gate — `0x8049AA5C`, `0x8049AA74`, `0x80083B28`, `0x80083DF0`, `0x8067E718`, `0x8067E80C`, `0x805F32A8` — plus `0x8004CEBC`), less **`0x800D4280` (AP-EM)** and **`0x8004CEBC` (AP-EN, landed)** |
-| latent (named) | **NONE — THE FP-GUARD CLASS IS CLOSED AS OF AP-EP.** All 162 affected rows are guarded: 94 re-emitted (AP-EO) and **68 hand-inserted (AP-EP, 908 guard lines, `git diff --numstat` 908 added / 0 removed)**. `fp_guard_audit.py` reads **1 989 rows with no FP site in their piece, 147 OK, 0 MISSING, 13 PARTIAL** — the 13 are the hand-written FOLD rows (`docs/apdz_tools/fp_guard_manual.json`: 264 sites -> 169 guard positions, and because `ppc_fp_available_inline` only ORs `MSR[FP]`, one guard per program position IS the write). **Do not re-open this class; do not "top up" a folded row to one guard per site.** |
+| latent (named) | **NONE — THE FP-GUARD CLASS IS CLOSED AS OF AP-EP.** All 162 affected rows are guarded: 94 re-emitted (AP-EO) and **68 hand-inserted (AP-EP, 908 guard lines, `git diff --numstat` 908 added / 0 removed)**. `fp_guard_audit.py` reads **1 989 rows with no FP site in their piece, 147 OK, 0 MISSING, 13 PARTIAL** — the 13 are the hand-written FOLD rows (`docs/apdz_tools/fp_guard_manual.json`: 266 sites -> 158 guard positions, and because `ppc_fp_available_inline` only ORs `MSR[FP]`, one guard per program position IS the write). **Do not re-open this class; do not "top up" a folded row to one guard per site.** |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
 | dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece 24.39 %** (**50.30 %** without `SelectThread`, the idle loop at 51.5 %); **some piece 40.34 %** (**83.20 %** without idle) |
@@ -172,7 +172,7 @@ calls. Worst units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53, `ga
 (94 re-emitted by AP-EO + 68 hand-inserted by AP-EP). `docs/apdz_tools/fp_guard_audit.py` is the instrument; if it
 ever reads a row with **FP sites and ZERO guards**, that is a real defect — but a row reading **PARTIAL** is a
 hand-written body folding several sites onto one position, which is correct because the helper only ORs `MSR[FP]`
-(the 264 -> 169 map is in `docs/apdz_tools/fp_guard_manual.json`). The gate cannot see this class at all (the guest enables
+(the 266 -> 158 map is in `docs/apdz_tools/fp_guard_manual.json`). The gate cannot see this class at all (the guest enables
 FP early), so a green gate is not evidence for it and a red one would not be evidence against it.
 
 **Aurora: the AGENTS.md §1 exit criteria are met (P1/P3, AP-BR's P4, AP-BX's present split) — that briefing item
