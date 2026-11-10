@@ -69,6 +69,10 @@ static u32 s_native_tail_credit = 0;  /* same-chunk tail calls, charged -1 (AP-C
 static u32 s_native_ret_pieces = 0;   /* same-chunk RETURNING pieces seen, charged 0 (5c.46 AP-DE) */
 static u32 s_native_ret_credit = 0;   /* ... of which the decrementer was NOT exhausted, so the
                                        * original CHAINED and the row is charged -1 (5c.46 AP-DW) */
+static u32 s_native_ret_declined = 0; /* 5c.46 AP-EN: RETURN-shape credits NOT taken because the run
+                                       * ended at a call/indirect exit instead of the return - the
+                                       * original did not chain there, so a credit would have given
+                                       * back a block the original spent */
 static u32 s_native_yield_calls = 0;  /* loop regions that STOPPED at a loop head (5c.46 AP-DI) */
 static u32 s_native_charge_hist[8];   /* blocks charged per call, index = min(blocks, 8) - 1 */
 
@@ -904,8 +908,23 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
             /* 5c.46 AP-DE: the same rule for a RETURNING piece, whose target is the frame-restored
              * caller lr and is therefore only known after the run. A target in ANOTHER chunk is the
              * ordinary case: the chunk returned to the chassis in both worlds, so no adjustment. */
-            const int same_chunk_return = (lr_slot >= 0) &&
+            /* 5c.46 AP-EN: AND THE RUN MUST ACTUALLY HAVE ENDED AT THE RETURN.
+             *
+             * `lr_slot >= 0` says the row CAN return through its frame, not that this call DID: a
+             * region row with a call or an indirect exit takes that exit on a path that never reads
+             * the slot, and the original did NOT chain there - `ctx->lr = <cont>; ctx->pc = <callee>;
+             * return;` ends its block at the site in both worlds, so nothing is owed back. Before
+             * this test the credit was armed by the row's SHAPE and fired on those exits too,
+             * whenever the decrementer happened to be fresh; `s.pc` is the discriminator, because the
+             * sentinel is what a real return lands on (`s_probe.pc_end` already uses exactly this
+             * expression), and the declined cases are counted so the size of the class is visible in
+             * the [NativeCharge] line instead of having to be argued from the ledger residual. */
+            const int returned = (lr_slot >= 0) && (s.pc == TLS_ORACLE_LR);
+            const int same_chunk_return = returned &&
                                           (tls_chunk_base(returning_lr) == entry_chunk);
+            if ((lr_slot >= 0) && !returned && (tls_chunk_base(returning_lr) == entry_chunk) &&
+                s_probe.chained)
+                s_native_ret_declined++;   /* AP-EN: a RETURN-shape credit on a NON-return exit */
             /* 5c.46 AP-DW: AND THE BUDGET TEST AP-DE'S ATTEMPT LACKED. `return_dispatch_<base>`
              * chains at a same-chunk target only while the decrementer is NOT exhausted:
              *
@@ -4461,6 +4480,8 @@ int main(int argc, char** argv) {
                "%u same-chunk tail call(s) charged -1 block (AP-CP); "
                "%u same-chunk RETURN piece(s), of which %u ended with the decrementer NOT exhausted - "
                "the original CHAINED there, so each is charged -1 block and the rest 0 (AP-DE/AP-DW); "
+               "%u RETURN-shape credit(s) DECLINED because the run ended at a call/indirect exit, not "
+               "the return (AP-EN); "
                "%u loop yield(s), charged 0 (AP-DI)\n",
                (long long)s_native_charge_total, s_native_charge_calls,
                s_native_charge_calls ? (double)s_native_charge_total / (double)s_native_charge_calls : 0.0,
@@ -4468,7 +4489,7 @@ int main(int argc, char** argv) {
                s_native_charge_hist[3], s_native_charge_hist[4], s_native_charge_hist[5],
                s_native_charge_hist[6], s_native_charge_hist[7],
                g_native_charged_chained_calls, s_native_charge_credit, s_native_tail_credit,
-               s_native_ret_pieces, s_native_ret_credit, s_native_yield_calls);
+               s_native_ret_pieces, s_native_ret_credit, s_native_ret_declined, s_native_yield_calls);
         fflush(stdout);
     }
     tls_native_ledger_summary();

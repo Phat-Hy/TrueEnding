@@ -1,7 +1,14 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EM** first (**THE SELF-RECURSIVE REGION ROW IS LANDED AND THE DEFECT WAS THE PROBE'S OWN STOP RULE —
+> §5c.46 **AP-EN** first (**THE AP-EK CULPRIT ROW IS LANDED, AND THE DEFECT WAS THE PROBE'S RETURN-SHAPE CREDIT** —
+> one condition, `s.pc == TLS_ORACLE_LR`, on the same-chunk RETURN credit, which was armed by the row's SHAPE
+> (`lr_slot >= 0`) instead of by the call having actually RETURNED: `0x8004CEBC` took **25 848** −1-block credits
+> where only **1 230** were owed. **2 149 rows**, gate **PASS attempt 1 twice** at the unchanged references, and the
+> row now costs **0 pre-existing rows changed and 0 differing sampled frames**. **AND THE BRIEF'S OWN
+> "loop-across-a-piece-cut" PLANNER RULE WAS REFUTED BY MEASUREMENT BEFORE IT WAS BUILT — 96 enabled rows have
+> exactly that shape, 95 of them accepted before this session** (`fn_8004CF3C`'s tail row `0x8004D09C` is the twin: accepted, −3 136 blocks, `cut_audit.py`)
+> **— do not implement it**), then **AP-EM** (**THE SELF-RECURSIVE REGION ROW IS LANDED AND THE DEFECT WAS THE PROBE'S OWN STOP RULE —
 > AP-CS's "stop at the dispatch lr" fired on a NESTED return, because the row's `entry_lr` (`0x800D4530`) is a label
 > INSIDE its own region; one condition, `s.gpr[1] >= s_probe.sp_entry`, turned 122-of-176 `r1` disagreements into
 > ZERO. 2 148 rows, gate PASS attempt 1 at the unchanged references, charge +25 482 = the row's own ledger line with
@@ -21,8 +28,11 @@
 > not a test — the FP-guard re-emit is still open). **What they learned that must not be re-learned:**
 > (a) **"every instrument clean" is not "attribution-neutral"** — AP-EK's 47 rows had 0 wrong pc/lr/drain/register
 > file, 0 differing bytes and 0 FIFO differences and still moved a reference frame; (b) **THE FRAME BLOCK TOTAL
-> IS NOT JUST AN EARLY WARNING, IT IS A SUFFICIENT ONE** — AP-EL measured it predicting the content hash on nine
-> builds, per sampled frame; (c) **NEVER BISECT WITH A HAND-ROLLED REPLICA OF THE GATE** (AP-EK's gave a third
+> IS A STRONG BUT NOT A SUFFICIENT PREDICTOR** — AP-EL measured it predicting the content hash on nine builds,
+> per sampled frame, and **AP-EN measured the counter-example: 4 of 118 sampled frames moved (+110 blocks, total
+> 37 884 596 -> 37 884 706) with BOTH reference frames unmoved and the gate PASSING twice.** A moved table must be
+> reported and explained, but it is a proxy for the reference frames, not the verdict; and a table that reads
+> EXACTLY 321 000 at every frame means **no charge was armed at all**; (c) **NEVER BISECT WITH A HAND-ROLLED REPLICA OF THE GATE** (AP-EK's gave a third
 > picture) — AP-EL's `tools/gate_once.ps1` runs the gate script verbatim and stops after attempt 1, which on a
 > quiet host is the gate (3/3);
 > (d) **a SHARE ranks a function, the LOOP is the share, and the LAST piece is usually the traffic**; (e) **a 900-frame
@@ -35,7 +45,14 @@
 > does NOT arm `TLS_NATIVE_REGS`** — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`; (n) **a handover's claim about a tool's
 > precondition can be false** (AP-EL: the two manifest copies disagreed even though AP-EK said they were identical);
 > (o) **AN INSTRUMENT'S OWN STOP RULE CAN BE THE DEFECT** — AP-EM: the oracle stopped at the dispatch lr on a
-> NESTED return, so the row and its body were both right and the probe was wrong.
+> NESTED return, so the row and its body were both right and the probe was wrong; (p) **A ROW'S SHAPE IS NOT A
+> PER-CALL FACT** — AP-EN: a credit armed by "this row can return" was taken on calls that did not return, so the
+> discriminator must be a value from the run (`s.pc == TLS_ORACLE_LR`), the same move as AP-EM's `sp_entry`;
+> (q) **A BARE `tools/invariant.ps1` INVOCATION ARMS NOTHING** — it does not set the five `TLS_NATIVE_*` vars, and the
+> unarmed run is a DIFFERENT TIMELINE that fails 3/3 identical and plausibly (AP-EN: popup `382D7157…` at **luma
+> 89.72** against 89.89, content luma 116.35, every frame exactly 321 000, no accounting line in the log at all);
+> (r) **PRICE A PLANNER RULE BEFORE YOU WRITE IT** — `docs/apdz_tools/cut_audit.py` refused AP-EL's proposed rule in
+> minutes; the rule would have cost 95 already-accepted rows (96 with the row AP-EN landed).
 
 You are **Track B** (native PC port) for *Project The Maybe(Not) Last Story*. Workspace
 `G:\Program\Project The Maybe(Not) Last Story`, branch `track-b`. The destination is a native x86-64 build
@@ -43,33 +60,35 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 2 148 rows — gate PASS attempt 1 on a quiet host (`logs_ap/gate_b73_apem_d4280.log`) at
-popup `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]`
-45 225 795 = `[NativeLedger]` (190 451 607 calls), 3 539 888 206 bytes compared / 0 differing / 0 non-RAM, no
-`[NativeLeak]` line, the register file compared on every one of the 177 474 658 piece calls with 0
-disagreements, `[NativeCheck]` 0 of every kind, 2 148 pcs probed for 2 148 rows, `[NativeFifo]` 395 328 956 pipe
-stores deferred / 27 655 041 streams over 1 259 360 736 bytes / 0 differing / 0 length skew, and the frame block
-total is 37 884 596 for the SEVENTH consecutive gate, bit-identical at every sampled frame — 24.36 % of sampled
-dispatches fully migrated / 40.34 % with some piece migrated (50.24 % / 83.20 % without the guest idle loop).**
+**The accepted state is 2 149 rows — gate PASS attempt 1 TWICE on a quiet host (`logs_ap/gate_b77_apen_land2149.log`
+is the full gate, `logs_ap/gate_b74_apen_cebc.log` the `gate_once` reproduction, same binary) at popup `A81F3E35…`,
+content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B — with `[NativeCharge]` 45 252 933 =
+`[NativeLedger]` (190 584 976 calls), 3 539 833 430 bytes compared / 0 differing / 0 non-RAM, no `[NativeLeak]`
+line, the register file compared on every one of the 177 608 032 piece calls with 0 disagreements, `[NativeCheck]`
+0 of every kind, 2 149 pcs probed for 2 149 rows, `[NativeFifo]` 395 329 830 pipe stores deferred / 27 655 053
+streams over 1 259 363 038 bytes / 0 differing / 0 length skew, and the frame block total is **37 884 706, with 4
+of 118 sampled frames differing (180 +57, 1680 +21, 1710 +35, 2460 −3) and BOTH reference frames unmoved** — the 4
+belong to the AP-EN credit fix, not to any row — 24.39 % of sampled dispatches fully migrated / 40.34 % with some
+piece migrated (50.30 % / 83.20 % without the guest idle loop).**
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **2 148** enabled manifest rows (237 commented: **113** `UNPROVEN (AP-DO)`, **124** held by measurement — 117 before AP-EL + AP-EL's 8 − AP-EM's 1), `port_split_bl.py --check-rows` clean **0 of 2 148**, binary **`0951E8CCC30B9C0B0904AB1A2E00144007583BFFD4B936E891A0F5096B6CEEC4`** (`logs_ap/exe_batch60.sha256`), 536 body files, 1 008 objects (linked), 137.63 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b73_apem_d4280.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
+| runner | **2 149** enabled manifest rows (236 commented: **113** `UNPROVEN (AP-DO)`, **123** held by measurement — 117 before AP-EL + AP-EL's 8 − AP-EM's 1 − AP-EN's 1 landed), `port_split_bl.py --check-rows` clean **0 of 2 149**, binary **`2153A2ADC455E721C3B309846453A532F53EA733107CECCE5A5590978F8D36B2`** (`logs_ap/exe_batch61.sha256`), 536 body files (the AP-EN row's body was already on disk), 1 008 objects (linked), 137.64 MB |
+| gate | **PASS attempt 1 twice**, `logs_ap/gate_b77_apen_land2149.log` (full gate) and `logs_ap/gate_b74_apen_cebc.log` (`gate_once`) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
 | gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical, and **_`gate_b72_apel_land39.log` describes the 2 147-row AP-EL state, superseded by AP-EM's 2 148_** |
-| counters | `[NativeCharge]` **45 225 795** = `[NativeLedger]` (190 451 607 probes, 2 148 pcs), `[NativeMem]` 3 539 888 206 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` **177 474 658** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
-| `[NativeFifo]` | **395 328 956** write-gather-pipe store(s) deferred, **27 655 041** stream(s) compared over **1 259 360 736** byte(s), **0 differing**, **0 length skew**; 380 903 214 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
-| charge | **45 225 795**, i.e. **+25 482 across AP-EM — ONE row, to the digit**: per-row ledger diff against `gate_b72_apel_land39.log.a1` is the single new line `0x800D4280 probe=174 blocks=25 482`, **pre-existing rows changed 0**, probe growth exactly **+174**. AP-EL's own **+91 958** is under it (7 charging new rows / +91 548 + 410 churn). **The frame block total is 37 884 596** — the invariant, **bit-identical at all 118 sampled frames** |
-| `[NativeInline]` | 2 343 629 in-block calls, 6 846 408 dispatches absorbed, 15 916 suspended-without-writing-lr, 10 587 LEFT their chunk, 122 250 stack words repaired |
-| register check | **0 rows / 0 disagreeing calls**. `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`** |
+| counters | `[NativeCharge]` **45 252 933** = `[NativeLedger]` (190 584 976 probes, 2 149 pcs), `[NativeMem]` 3 539 833 430 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` **177 608 032** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
+| `[NativeFifo]` | **395 329 830** write-gather-pipe store(s) deferred, **27 655 053** stream(s) compared over **1 259 363 038** byte(s), **0 differing**, **0 length skew**; 381 169 952 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
+| charge | **45 252 933**, i.e. **+27 138 across AP-EN**, split to the digit: **+28 368** = the **54 937** RETURN-shape credits the AP-EN probe fix DECLINES (**30 319** of them on **101 pre-existing rows**), **−1 230** = the new row's own ledger line `0x8004CEBC probe=133400 blocks=-1 230`. `ledger_diff.py` cross-checks charge against the summed rows and prints `CONSISTENT`. **The frame block total is 37 884 706, 4 of 118 sampled frames differ (180 +57, 1680 +21, 1710 +35, 2460 −3), both reference frames unmoved — a MOVED TABLE, explained** |
+| `[NativeInline]` | 2 344 373 in-block calls, 6 871 713 dispatches absorbed, 15 911 suspended-without-writing-lr, 10 583 LEFT their chunk, 122 438 stack words repaired |
+| register check | **0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apen.log`, 900 frames, 21 413 498 piece calls, `-ExtraEnv "TLS_NATIVE_REGS=1"`, charge off). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`** |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; `docs/apdz_tools/ppm_stats.py <ppm>` prints the gate's own luma/bright statistics |
-| held rows | **124 by measurement**: 117 before AP-EL, AP-EL's 8 (the seven rows that took **0 calls** in the 3 520-frame gate — `0x8049AA5C`, `0x8049AA74`, `0x80083B28`, `0x80083DF0`, `0x8067E718`, `0x8067E80C`, `0x805F32A8` — plus **`0x8004CEBC`**, the AP-EK culprit), less **`0x800D4280`, which AP-EM LANDED** |
-| latent (named) | **two.** (1) **`0x8004CEBC`** (tail of `fn_8004CD5C`, 133 400 dispatches): every per-row instrument clean, and it still shifts the schedule at ONE frame — **a back edge that hands its head back INTO ANOTHER PIECE** (`0x8004CF18 -> 0x8004CDC4`, and `0x8004CDC4` lies inside piece 0). This is NOT a stop-rule question (a yielding row is `one_dispatch`, so the oracle loop never runs) — it is the piece-cut/yield form. (2) **every body emitted before AP-EE omits the chunk's FP guard**, and that guard is an **`MSR[FP]` write** — the AP-EL and AP-EM rows were emitted under the fixed emitter and carry it; older bodies do not |
+| held rows | **123 by measurement**: 117 before AP-EL, AP-EL's 8 (the seven rows that took **0 calls** in the 3 520-frame gate — `0x8049AA5C`, `0x8049AA74`, `0x80083B28`, `0x80083DF0`, `0x8067E718`, `0x8067E80C`, `0x805F32A8` — plus `0x8004CEBC`), less **`0x800D4280` (AP-EM)** and **`0x8004CEBC` (AP-EN, landed)** |
+| latent (named) | **ONE.** **Every body emitted before AP-EE omits the chunk's FP guard**, and that guard is an **`MSR[FP]` write** — the AP-EL, AP-EM and AP-EN rows were emitted under the fixed emitter and carry it; older bodies do not. `0x8004CEBC` was the other one and is CLOSED: the row is landed and the shape it was blamed for is the ordinary form of 95 accepted rows |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
-| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece 24.36 %** (**50.24 %** without `SelectThread`, the idle loop at 51.5 %); **some piece 40.34 %** (**83.20 %** without idle) |
+| dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece 24.39 %** (**50.30 %** without `SelectThread`, the idle loop at 51.5 %); **some piece 40.34 %** (**83.20 %** without idle) |
 | what is left, priced | `python docs/apdz_tools/dispatch_left.py [N]` — rowless 2 995 / 56.33 %. **The next decision is PIECE COUNT, not share**: `tex_bakeCharacterTexture` 0.092 % is **43 pieces**, `fn_8057D8C4` 0.073 % / 10, `fn_8049AA1C` 0.048 % / 4 (2 landed), `atoi` 0.040 % / 2 (landed). **`memcpy`, `ps_neg`, the `blr` family and the AP-EK slice are DONE** — do not re-price them |
 | `SelectThread` / `CXUncompressLZ` | 51.510 % (idle, needs no migration) / 2.839 % (entry-unreachable) — neither is work |
 
@@ -83,46 +102,38 @@ high-teens, shadow clean. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 2
 wall 32.2 s. A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
 not the RENDER/STALL tag. A loaded host fakes everything, including the gate: AP-EK's gate was 2/2 deterministic
 and a third attempt host-moved; AP-EL's reproduction gate was 3/3 identical on a quiet host. Run nothing else
-while a gate is in flight.
+while a gate is in flight. **The control run is UNCHARGED (the script scrubs `TLS_*`), so the AP-EN charge
+fix cannot move it — its readings stand.** And for the GATE itself: **`tools/invariant.ps1` arms NOTHING by itself**;
+export `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1` before
+you call it (that is exactly what `gate_once.ps1` does), or you will measure a different timeline that fails 3/3
+with a plausible-looking picture.
 ```
 
 ## Next work, in order
 
-**1. `0x8004CEBC` — THE LAST NAMED SCHEDULE-SHAPE LATENT (AP-EM landed the other one).** AP-EL's culprit is
-held, not fixed: a region whose back edge yields to a head that lies **in another piece**
-(`0x8004CF18 -> 0x8004CDC4`, and `0x8004CDC4` is inside piece 0 of the same function) shifts the frame schedule at
-one frame and moves the content reference, with every register, store and FIFO byte in agreement. **AP-EM proved
-this is NOT a stop-rule question** — a yielding row is `one_dispatch`, so the oracle's re-dispatch loop never runs
-and the entry-lr condition cannot be what differs. **And AP-EM read the two bodies, which settles WHAT the cut is:**
-piece 0 (the entry row `0x8004CD5C`) carries the WHOLE function as a region — 99 labels, through the epilogue at
-0x8004CF30 and the back edge `label_8004CF18` with its loop yield — while the culprit tail (`0x8004CEBC`) is a
-**SECOND ENTRY into that same loop** (85 of the same labels), cut at the call continuation `0x8004CEB8 ->
-0x8004CEBC`. So it adds native coverage only for dispatches that arrive at the continuation, and its yield head is
-a label the OTHER piece owns. The rule to decide, with the measurement behind it: **a call-continuation piece whose
-region is a subset of another piece of the same function is redundant coverage, and its back-edge hand-over moves
-WHERE the dispatch boundary falls (the `−19` at f2790) without changing any guest-visible value.** A planner rule
-("do not cut at a continuation inside a region that already covers it when the piece's yield head lies outside the
-piece") would refuse exactly the row that moved AP-EK's reference frame — but it changes the plan of every function
-with that shape, so it needs `bclr_audit.py`, `dispatch_left.py` and `--check-rows` on all 2 148 rows before any
-gate, and the 0.032 % is the honest price of not having a schedule-sensitive row. Re-measure the row alone with
-`tools/gate_once.ps1` if the rule is attempted — the fingerprint is the frame total at f2790 (321 019 ⇔ reference,
-321 000 ⇔ moved).
+**1 (was 2). THE FP-GUARD RE-EMIT (AP-EE's latent) — the ONLY named latent left, and a body-only change that needs
+its own gate.** Every body written before AP-EE omits `ppc_fp_available_inline`, and that guard is an `MSR[FP]`
+**write**; it diverges only on the calls that enter with FP disabled (none has hit it in 190 M calls, but the
+re-emit closes it). `python tools/port_emit_batch.py --write --fns "…"` per slice (bodies only —
+`apdz_apply.py` asserts on an empty append), then `--check-rows`, the armed 900-frame check with `TLS_NATIVE_REGS=1`,
+and a gate. **Price the slice's charge first**: the AP-EN probe fix means a re-emitted `ret:`/region body can change
+which credits it earns, so diff the ledger (`docs/apdz_tools/ledger_diff.py old.log.a1 new.log.a1 --frames`) instead
+of assuming a body-only change is charge-neutral.
 
-**2. THE FP-GUARD RE-EMIT (AP-EE's latent) — a body-only change that needs its own gate.** Every body written
-before AP-EE omits `ppc_fp_available_inline`, and that guard is an `MSR[FP]` **write**; it diverges only on the
-calls that enter with FP disabled (none has hit it in 177 M calls, but the re-emit closes it). `python
-tools/port_emit_batch.py --write --fns "…"` per slice (bodies only — `apdz_apply.py` asserts on an empty append),
-then `--check-rows`, the armed 900-frame check with `TLS_NATIVE_REGS=1`, and a gate.
-
-**3. THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % / ~2 379 rows
-(`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, and check **entry
+**2 (was 3). THE `blocked` TAIL — priced, and it is a BAD trade unless done in bulk.** 243 functions / 0.413 % / ~2 379
+rows (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, and check **entry
 reachability** — and the sharper version AP-EJ measured: check that the row's own path reaches its tail pieces.
 
-**4. The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then `fn_800AF544` 16,
-`fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6. `docs/apdz_tools/toggle_unproven_rows.py
+**3 (was 4). The 113 `UNPROVEN` (AP-DO) rows need targeted content.** `fn_800B47AC` alone holds 33, then `fn_800AF544`
+16, `fn_800B5994` 7, `wcs_vformat` 7, `fn_800AC6DC` 6, `fn_804766B0` 6. `docs/apdz_tools/toggle_unproven_rows.py
 on|off` installs/holds all 113 at once; `docs/apdz_tools/unproven_report.py <log>` is the census. A 6 000-frame
 gate is priced (`tools/invariant.ps1` hardcodes `--frames 3520`; add `-Frames`, keep the input after 3 500).
 `0x80615F30` (AP-EG's hold) and the seven AP-EL 0-call rows are the rows worth re-testing there.
+
+**4 (was 5). Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).** 990 of 990
+units compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield decls / 0 `be*`
+calls. Worst units: `game_net_voice_chat.c` 53, `game_net_patch_apply.c` 53, `game_town_castle_gate.c` 33.
+`src/` is read-only, so this must be a build-time transform or a generated copy; that design question is the task.
 
 **5. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).** 990 of 990
 units compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield decls / 0 `be*`
@@ -233,7 +244,9 @@ ROW CAN TAKE IT — AND THE SHARE IS USUALLY THE LOOP, SO CUT AT EVERY CONTINUAT
 TAIL piece carries the traffic, so the last cut is the most expensive one to get wrong** (`0x8004CEBC` 133 400 vs
 `0x8004CD5C` 6 008). **A SIZE-ONLY BATCH BUYS BRANCHES THE CONTENT NEVER TAKES.** **A 900-FRAME NON-DISPATCH IS NOT
 YET A HOLD — and it OVER-COUNTS about 5×.** A ROW THAT NEVER DISPATCHES IS NOT COVERAGE. **A CHARGE FIX IS A
-TIMELINE FIX** — and **a ZERO OR ±2 charge delta is a measurement**. **A CHARGE DELTA MAY BE PURE ATTRIBUTION:
+TIMELINE FIX** — and **a ZERO OR ±2 charge delta is a measurement**. **A CREDIT ARMED BY A ROW'S SHAPE IS NOT ARMED BY
+THE CALL** (AP-EN: `lr_slot >= 0` says the row CAN return, not that it DID), and **a moved frame table with the
+references unmoved is a real, reportable outcome — not a reason to re-record, and not a pass by itself**. **A CHARGE DELTA MAY BE PURE ATTRIBUTION:
 prove it with the frame block total — and AP-EL's sharper form: prove it with the frame block total AT EVERY SAMPLED
 FRAME, because one row's schedule shift lands on exactly one of them (`f2790`, −19) and moves the content hash.**
 AN UNCONDITIONAL CREDIT IS NOT THE SAME RULE AS A BUDGET-TESTED ONE. **A `SELFDC`/`blocked` test must read the
