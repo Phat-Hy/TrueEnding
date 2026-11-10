@@ -1,9 +1,20 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EQ (BATCHES 2 AND 3)** first:
+> §5c.46 **AP-ER** first:
+
+> **§5c.46 AP-ER: A CHEAP-COMPLETION BATCH WAS ATTEMPTED AND **REFUTED**, AND THE TWO BLIND SPOTS ARE NAMED** — 18 rows priced at **1.03 %** (five of them completing a function with ONE row each; all nine functions priced at **0 refusals** with the emitter's new `fsel`/`stfsu`-family entries) and **two of the rows break the guest while every per-call instrument reads clean**. Reverted; the shipped state is unchanged at **2 208 rows** (`5B3D90BF…`, gate `gate_b84_aq3_2208.log`). The named defect: **`0x8005B734`** (`talk_parseDialogue` piece 1, a `ret:20` + 4-yield row) makes the guest call **`abort()` 20 times** with `[NativeMem]` **0 differing**, `[NativePiece]` **0/0/0/0** and `[NativeCheck]` **0** — **the guest's own `abort()` is an instrument the `[NativeCheck]` counters do not cover**, and a 2 000-frame run with an abort counter bisected 5 rows in **3 runs of ~2.5 min**. The second defect is unidentified: with the other 17 enabled the gate moves **handover to 540** and the popup to a white-out (luma 196.98), and a **600-frame run with the CHARGE OFF is clean**, so that detector needs the gate's own charge switch. **The blind spot: the callee's own stack frame is EXCLUDED from the store comparison** (379 300 494 bytes skipped at that gate), which is exactly what a `ret:<off>` row depends on. **Next session's cheap bisect: charge ON, 600 frames, watch for `[TLS Frame N] Seq: Game` (absent = clean) — ~1 minute per candidate.**
+
 
 > **§5c.46 AP-EQ (BATCHES 2 AND 3): THE PARTIAL BOARD IS WORKED — 2 208 rows, EVERY PIECE MIGRATED 24.39 % -> 28.86 % in one session (55.01 % -> 59.52 % without the idle loop), charge delta 0 at BOTH landings and the frame block total BIT-IDENTICAL each time.** Batch 2 (`atn_Model_loadNodeMatrices`, 1.328 %) needed a MECHANISM: nine hand-written bodies plus four pieces they cannot take, so the four were emitted BESIDE them into `port/native/fn_8009B9E8_b.c` by the new `docs/apdz_tools/append_pieces.py` (derived from the emitter's own output, the hand-written file byte-untouched) — all four dispatch, 3 271 977 calls, all `yield:` rows so charge **+0**. Batch 3 took seven functions that COMPLETE from appendable rows only (the new `docs/apdz_tools/partial_gap.py` splits a partial gap into **1 190 appendable / 219 held**), and needed **four table entries of one shape**: `fsel` (149 chunk sites), `stfsu`/`stfsux`, `lfsu`/`lfsux`/`lfdu`/`lfdux`, and `lwzux`/`lbzux`/`lhzux` (208/13/2) — every one the rA-update rule AP-DI already owned. 31 rows written, **17 dispatched, 14 held** (the ENTRY-PIECE pattern) before the landing gate. Binary **`5B3D90BF…`**. **The lesson: THE EMITTER'S TABLE IS ONLY AS TESTED AS THE INSTRUCTIONS THE QUEUE CONTAINS** — `fsel`, `lwzux` and `stfsux` each blocked a hot function by itself, unrendered for eleven sessions; and **price twice**, because the first version of the update arm was silently incomplete in two independent ways and the second `price_fns.py` run named both.
+>
+> (dd) **A BATCH CAN BE INSTRUMENT-CLEAN AND STILL ABORT THE GUEST** — AP-ER: 0 differing bytes, 0 wrong registers,
+> 0 `[NativeCheck]` lines, **20 `abort()` calls** and a white-out popup; the per-call counters compare the body to the
+> ORACLE, and the abort happens in code neither of them is watching. (ee) **THE FRAME A `ret:<off>` PIECE READS IS NOT
+> COMPARED** — a callee's own stack-frame stores are skipped by design (379 MB at the b84 gate), so a `ret:` row's
+> correctness rests on frame slots nothing checks. (ff) **BISECT WITH THE GUEST'S OWN SIGNAL WHEN THE INSTRUMENTS ARE
+> SILENT** — the `abort()` counter (2 000 frames, ~2.5 min) and the `Seq:` handover (600 frames, ~1 min, **CHARGE
+> ON**; charge off is clean on the same rows) are cheaper than a gate and decisive.
 
 > **§5c.46 AP-EQ: THE CHEAP COMPLETIONS — the board `port_progress.py` was hiding is the gap between "some piece migrated" and "every piece migrated", and **38 rows bought 2.28 points of it**.** The new `docs/apdz_tools/partial_price.py` joins the planner's piece list, the manifest and the gate's dispatch census: **175 functions hold 15.95 % of sampled dispatches with 0 < rows < pieces**, and their top nine were **127 rows for 6.7 %** — against **1.6 %** for the ENTIRE rowless remainder (the 55.969 % headline is 51.510 % `SelectThread` + 2.839 % entry-unreachable `CXUncompressLZ`). **Eight of the nine were free**: their files still say "14 pieces are REFUSED ... AP-CT 4 says the manifest cannot express yet" while the REGION form now renders all 28 — AP-ED's shape on HOT functions. The one real gap was **`adde`**, absent from the table next to `addc` (127 chunk sites) / `subfze` (15) / `adde.` (6) / `subfe.` (4); the whole CA carry family is now one arm with the chunk's shapes. **41 rows written, 3 held** (0 dispatch in 3 520 frames), **2 187 enabled rows**. Gate **PASS attempt 1** at the unchanged references, `ledger_diff.py` **38 appeared / 0 disappeared / 0 pre-existing changed**, charge **−7 916** and ALL of it one row's RETURN credit (`0x8009C1C0 probe=228212 blocks=-7916`), **frame block total 37 884 706 -> 37 884 706 with 0 differing sampled frames**, `[NativeMem]` **3 862 371 694** bytes / 0 differing, `[NativePiece]` **192 264 221** calls **0/0/0/0**, `[NativeCheck]` 0, no leak, no undispatched row. **every piece migrated 24.39 % -> 26.67 %** (50.30 % -> 55.01 % without idle). Binary **`B9E91960…`**. **New tools: `partial_price.py` (the SOME/EVERY gap, ranked) and `reemit_row_check.py` (per-ROW equivalence, because `reemit_drift.py` is DIFF by construction when a batch ADDS pieces — 74 of 78 reproduce, the 4 that do not change a comment or add a no-op `goto label;`).**
 
@@ -173,6 +184,16 @@ with a plausible-looking picture.
 ```
 
 ## Next work, in order
+
+**0. FINISH THE REFUTED CHEAP BATCH — the recipe is priced and the detector is cheap.** The 18 rows of AP-ER were
+reverted, but their bodies were correct on paper (`reemit_row_check.py`: 27 of 34 reproduce; the other 7 change a
+comment, a no-op `goto`, or a line wrap). **Two rows break the guest**: one is named (`0x8005B734`, `talk_parseDialogue`
+piece 1, `ret:20`, 20 guest `abort()`s from frame ~1830) and one is among the other 17 (handover 540 with charge on).
+Bisect with **charge ON** and either a 2 000-frame run counting `abort() called from LR=` (~2.5 min) or 600 frames
+watching `[TLS Frame N] Seq: Game` (absent = clean, ~1 min). Hold the bad rows with the measurement, land the rest —
+the surviving ~16 rows are worth ~0.9 %. **Do not trust `[NativeCheck]`/`[NativeMem]` alone for a `ret:` row**: the
+callee's own frame is excluded from the store comparison (379 MB at b84) and an abort is invisible to both.
+
 
 **1. THE REST OF THE APPENDABLE PARTIAL TAIL — 1 190 pieces, priced by `partial_gap.py`.** `gx_drawScreenQuad`
 0.276 % / 23 pieces and `fn_8009ADA4` 0.416 % / 14 are the best of it; `fn_8022DD1C` 0.270 % / 69 is the piece
