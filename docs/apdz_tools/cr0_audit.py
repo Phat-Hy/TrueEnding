@@ -85,9 +85,24 @@ def main():
 
     n_ok = n_missing = n_partial = n_none = n_nosite = 0
     hits = []
-    for pc in rows:
+    # 5c.46 AP-ES FOLLOW-UP: a row is not always a FUNCTION ENTRY. 1 762 of the 2 218 enabled rows are
+    # CONTINUATION pieces (the first version of this tool read `funcs.get(pc)` and counted every one of
+    # them as "unusable", which would have priced the class off the entry rows only). The owning
+    # function is the one whose [addr, end) contains the pc; the row's piece is then the planned piece
+    # whose pc matches, and the CR0 sites are the instructions in [pc, piece_end) of the region that
+    # contains it.
+    def owning_function(pc):
         f = funcs.get(pc)
-        if f is None or not f.get('end'):
+        if f is not None and f.get('end'):
+            return f
+        for cand in funcs.values():
+            if cand.get('end') and cand['addr'] <= pc < cand['end']:
+                return cand
+        return None
+
+    for pc in rows:
+        f = owning_function(pc)
+        if f is None:
             n_none += 1
             continue
         pieces, _calls = P.plan(funcs, chunks, f)
