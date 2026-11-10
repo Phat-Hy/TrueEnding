@@ -58,7 +58,7 @@ dispatches fully migrated / 40.34 % with some piece migrated (50.24 % / 83.20 % 
 |---|---|
 | runner | **2 148** enabled manifest rows (237 commented: **113** `UNPROVEN (AP-DO)`, **124** held by measurement — 117 before AP-EL + AP-EL's 8 − AP-EM's 1), `port_split_bl.py --check-rows` clean **0 of 2 148**, binary **`0951E8CCC30B9C0B0904AB1A2E00144007583BFFD4B936E891A0F5096B6CEEC4`** (`logs_ap/exe_batch60.sha256`), 536 body files, 1 008 objects (linked), 137.63 MB |
 | gate | **PASS attempt 1**, `logs_ap/gate_b73_apem_d4280.log` — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
-| gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical |
+| gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical, and **_`gate_b72_apel_land39.log` describes the 2 147-row AP-EL state, superseded by AP-EM's 2 148_** |
 | counters | `[NativeCharge]` **45 225 795** = `[NativeLedger]` (190 451 607 probes, 2 148 pcs), `[NativeMem]` 3 539 888 206 bytes / **0 differing** / **0 non-RAM calls**, `[NativePiece]` **177 474 658** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line |
 | `[NativeFifo]` | **395 328 956** write-gather-pipe store(s) deferred, **27 655 041** stream(s) compared over **1 259 360 736** byte(s), **0 differing**, **0 length skew**; 380 903 214 capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
 | charge | **45 225 795**, i.e. **+25 482 across AP-EM — ONE row, to the digit**: per-row ledger diff against `gate_b72_apel_land39.log.a1` is the single new line `0x800D4280 probe=174 blocks=25 482`, **pre-existing rows changed 0**, probe growth exactly **+174**. AP-EL's own **+91 958** is under it (7 charging new rows / +91 548 + 410 churn). **The frame block total is 37 884 596** — the invariant, **bit-identical at all 118 sampled frames** |
@@ -106,8 +106,7 @@ piece") would refuse exactly the row that moved AP-EK's reference frame — but 
 with that shape, so it needs `bclr_audit.py`, `dispatch_left.py` and `--check-rows` on all 2 148 rows before any
 gate, and the 0.032 % is the honest price of not having a schedule-sensitive row. Re-measure the row alone with
 `tools/gate_once.ps1` if the rule is attempted — the fingerprint is the frame total at f2790 (321 019 ⇔ reference,
-321 000 ⇔ moved). A
-planner change means `bclr_audit.py`, `dispatch_left.py` and `--check-rows`, then a gate.
+321 000 ⇔ moved).
 
 **2. THE FP-GUARD RE-EMIT (AP-EE's latent) — a body-only change that needs its own gate.** Every body written
 before AP-EE omits `ppc_fp_available_inline`, and that guard is an `MSR[FP]` **write**; it diverges only on the
