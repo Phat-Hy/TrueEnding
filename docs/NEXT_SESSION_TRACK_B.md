@@ -93,14 +93,20 @@ held, not fixed: a region whose back edge yields to a head that lies **in anothe
 (`0x8004CF18 -> 0x8004CDC4`, and `0x8004CDC4` is inside piece 0 of the same function) shifts the frame schedule at
 one frame and moves the content reference, with every register, store and FIFO byte in agreement. **AP-EM proved
 this is NOT a stop-rule question** — a yielding row is `one_dispatch`, so the oracle's re-dispatch loop never runs
-and the entry-lr condition cannot be what differs. The open question is the piece CUT: the function's loop is
-split across two pieces at an in-block call (`0x8004CEB8 -> 0x80056EB0`, continuation `0x8004CEBC`), so the tail
-piece's back edge hands the pc to a head that lives in the entry piece. Two candidate rules: (a) the PLANNER
-refuses to cut a loop across a piece boundary (the cut moves to include the head, as the plan already prints
-"BRANCH … CROSS: the body must take this path INLINE" for intra-region branches), or (b) the emitter renders the
-tail's back edge as a suspension the original also spent. Decide with `price_fns.py`/`--plan --asm` (does the plan
-name 0x8004CDC4 as a yield head for piece 1 while it is inside piece 0?), then re-measure `0x8004CEBC` alone with
-`tools/gate_once.ps1` — the fingerprint is the frame total at f2790 (321 019 ⇔ reference, 321 000 ⇔ moved). A
+and the entry-lr condition cannot be what differs. **And AP-EM read the two bodies, which settles WHAT the cut is:**
+piece 0 (the entry row `0x8004CD5C`) carries the WHOLE function as a region — 99 labels, through the epilogue at
+0x8004CF30 and the back edge `label_8004CF18` with its loop yield — while the culprit tail (`0x8004CEBC`) is a
+**SECOND ENTRY into that same loop** (85 of the same labels), cut at the call continuation `0x8004CEB8 ->
+0x8004CEBC`. So it adds native coverage only for dispatches that arrive at the continuation, and its yield head is
+a label the OTHER piece owns. The rule to decide, with the measurement behind it: **a call-continuation piece whose
+region is a subset of another piece of the same function is redundant coverage, and its back-edge hand-over moves
+WHERE the dispatch boundary falls (the `−19` at f2790) without changing any guest-visible value.** A planner rule
+("do not cut at a continuation inside a region that already covers it when the piece's yield head lies outside the
+piece") would refuse exactly the row that moved AP-EK's reference frame — but it changes the plan of every function
+with that shape, so it needs `bclr_audit.py`, `dispatch_left.py` and `--check-rows` on all 2 148 rows before any
+gate, and the 0.032 % is the honest price of not having a schedule-sensitive row. Re-measure the row alone with
+`tools/gate_once.ps1` if the rule is attempted — the fingerprint is the frame total at f2790 (321 019 ⇔ reference,
+321 000 ⇔ moved). A
 planner change means `bclr_audit.py`, `dispatch_left.py` and `--check-rows`, then a gate.
 
 **2. THE FP-GUARD RE-EMIT (AP-EE's latent) — a body-only change that needs its own gate.** Every body written
