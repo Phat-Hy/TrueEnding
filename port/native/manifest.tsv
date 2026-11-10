@@ -3562,3 +3562,8 @@
 0x8009D9B0	tls_native_fn_8009D9B0	pc	none	# piece 5 (returns cpu->lr)
 0x8009DA18	tls_native_fn_8009DA18	pc	none	# piece 6 (returns cpu->lr)
 0x8009DA40	tls_native_fn_8009DA40	pc	none	# piece 7 (returns cpu->lr)
+# ---- atn_Model_loadNodeMatrices (0x8009B9E8, game_reticle.c): the pieces the hand-written body could not take, EMITTED from the plan (5c.46 AP-EQ, second file), 4 new row(s).
+0x8009BA04	tls_native_fn_8009BA04	pc	none	yield:0x8009BAA0,yield:0x8009BAFC	# piece 1 (returns cpu->lr)
+0x8009BA64	tls_native_fn_8009BA64	pc	none	# piece 6 (returns cpu->lr)
+0x8009BACC	tls_native_fn_8009BACC	pc	none	yield:0x8009BAA0	# piece 7 (returns cpu->lr)
+0x8009BB64	tls_native_fn_8009BB64	pc	none	yield:0x8009BAFC	# piece 11 (returns cpu->lr)
