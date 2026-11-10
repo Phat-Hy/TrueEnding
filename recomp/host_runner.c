@@ -731,9 +731,27 @@ static int tls_probe_impl(CPUState* ctx, u32 pc, const u32* stops, int nstops,
      * already measured (804 232 calls over three in-block-call rows, every one charged 0 blocks) - so
      * this changes no accepted row's behaviour and makes the continuation a checkable boundary. */
     const int one_dispatch_row = one_dispatch;
+    /* 5c.46 AP-EM: THE STOP AT `entry_lr` MUST BE OUR *OWN* RETURN, NOT A NESTED ONE.
+     *
+     * AP-CS's rule ("a `pc` row stops as soon as the run comes back to the DISPATCH's lr") is right
+     * for a row whose caller's continuation is outside the function - but a row that the function
+     * calls RECURSIVELY is entered with `lr` pointing at a label INSIDE its own region, and then every
+     * nested activation also returns to that same pc. The rule fired on the first nested return,
+     * stopped the oracle with the outer frames still live, and the body (which runs to its own exit
+     * and pops them) then disagreed on r1 and nothing else.
+     *
+     * Measured (row 0x800D4280, `bloom_renderExtractPass`, entry_lr = 0x800D4530 which is also its
+     * own internal `goto` target): 176 calls in a 3 520-frame run, 122 with `first=gpr1`, native
+     * 0x80899238 against oracle 0x80898F98 / 0x808990D8 / 0x80898E78 (0x60 .. 0xDC0 apart, varying
+     * with the depth of the activation that happened to return), while pc_end = lr = 0x800D4530 and
+     * every store agreed - the oracle had simply stopped k frames too deep.
+     *
+     * The frame pointer distinguishes them exactly: our own epilogue has already restored r1 to the
+     * entry value, while a nested return leaves r1 below it (every activation pushes its own frame).
+     * `>=` rather than `==` so a function that restores MORE than it pushed still qualifies. */
     while (!one_dispatch_row &&
            s.pc != TLS_ORACLE_LR && !tls_is_stop_pc(s.pc, stops, nstops) &&
-           !(stop_at_entry_lr && s.pc == entry_lr) &&
+           !(stop_at_entry_lr && s.pc == entry_lr && s.gpr[1] >= s_probe.sp_entry) &&
            tls_chunk_base(s.pc) == entry_chunk &&
            ++guard < 200000u && !s.exception) {
         if (!tls_oracle_call_original(&s, s.pc)) break;

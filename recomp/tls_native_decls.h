@@ -2052,6 +2052,7 @@ extern u32 tls_native_fn_8008CCC0(CPUState* cpu);
 extern u32 tls_native_fn_8008B138(CPUState* cpu);
 extern u32 tls_native_fn_80237B8C(CPUState* cpu);
 extern u32 tls_native_fn_800DEF94(CPUState* cpu);
+extern u32 tls_native_fn_800D4280(CPUState* cpu);
 extern u32 tls_native_fn_80013404(CPUState* cpu);
 extern u32 tls_native_fn_800816A8(CPUState* cpu);
 extern u32 tls_native_fn_801F4484(CPUState* cpu);
