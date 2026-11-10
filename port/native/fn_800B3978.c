@@ -67,15 +67,23 @@ void tls_native_fn_800B3978(CPUState* cpu, u32 dst, u32 src, u32 width, u32 heig
 
         for (s32 i = 0; i < half_w; i++) {                     /* mtctr r12; bdnz    */
             const u32 o = (u32)i * 8u;                         /* addi r6, r6, 0x8   */
+    ppc_fp_available_inline(cpu, 0x800B39E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             const f32 a = tls_ld_f32(cpu, row0 + o);           /* lfsx f3, r10, r6   */
+    ppc_fp_available_inline(cpu, 0x800B39EC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             const f32 b = tls_ld_f32(cpu, row0 + o + 4u);      /* lfs  f2, 0x4(r7)   */
+    ppc_fp_available_inline(cpu, 0x800B39F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             const f32 c = tls_ld_f32(cpu, row1 + o);           /* lfsx f0, r6, r0    */
+    ppc_fp_available_inline(cpu, 0x800B39F8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             const f32 d = tls_ld_f32(cpu, row1 + o + 4u);      /* lfs  f1, 0x4(r11)  */
 
+    ppc_fp_available_inline(cpu, 0x800B39FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             f32 m = (b >= a) ? a : b;                          /* fcmpo f2,f3; bge  */
+    ppc_fp_available_inline(cpu, 0x800B3A20);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             m = (c >= m) ? m : c;                              /* fcmpo f0,f2; bge  */
+    ppc_fp_available_inline(cpu, 0x800B3A3C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             m = (d >= m) ? m : d;                              /* fcmpo f1,f0; bge  */
 
+    ppc_fp_available_inline(cpu, 0x800B3A58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             tls_st_f32(cpu, dstp, m);                          /* stfs f0, 0x0(r29) */
             dstp += 4u;                                        /* addi r29, r29, 4  */
         }

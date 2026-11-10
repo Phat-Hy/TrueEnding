@@ -48,6 +48,7 @@ void tls_native_fn_801F04FC(CPUState* cpu, u32 self, u32 key, f32 arg1) {
         const u32 base = mem_read32(cpu, self + 0x00u); /* lwz r6, 0x0(r3) */
         if (mem_read32(cpu, base + r5) == key) {        /* lwzx r0, r6, r5 ; cmpw r4, r0 */
             const u32 elem = base + r7 * 8u;            /* slwi r0, r7, 3 ; add r3, r6, r0 */
+    ppc_fp_available_inline(cpu, 0x801F052C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, elem + 0x04u, tls_f32_to_bits(arg1));   /* stfs f1, 0x4(r3) */
             return;
         }

@@ -134,27 +134,44 @@ u32 tls_native_fn_800B4390(CPUState* cpu, u32 plane, u32 first, u32 count, u32 o
     r3 = plane;                    /* r3 = the plane argument */
     r6 = out;                      /* r6 = the output cursor */
 
+    ppc_fp_available_inline(cpu, 0x800B43B0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load(cpu, 8u, r8, false, 0u, false, 0x800B43B0u);          /* psq_l f8, 0(r8), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43B4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load(cpu, 0u, r3, false, 0u, false, 0x800B43B4u);          /* psq_l f0, 0(r3), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43B8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load(cpu, 1u, r3 + 8u, false, 0u, false, 0x800B43B8u);     /* psq_l f1, 8(r3), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43BC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_ps_neg_pair(cpu, 0u, 0u);                                     /* ps_neg f0, f0 */
+    ppc_fp_available_inline(cpu, 0x800B43C0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_ps_neg_pair(cpu, 1u, 1u);                                     /* ps_neg f1, f1 */
+    ppc_fp_available_inline(cpu, 0x800B43C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load(cpu, 2u, first, false, 0u, false, 0x800B43C4u);       /* psq_l f2, 0(r4), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43C8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load(cpu, 3u, first + 8u, true, 0u, false, 0x800B43C8u);   /* psq_l f3, 8(r4), 1, 0 */
     r3 = first + 12u;                                                 /* addi r3, r4, 12 */
+    ppc_fp_available_inline(cpu, 0x800B43D0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_ps_mul_op(cpu, 9u, 2u, 0u);                                   /* ps_mul f9, f2, f0 */
+    ppc_fp_available_inline(cpu, 0x800B43D4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_ps_madd_op(cpu, 10u, 3u, 1u, 9u, false, false);               /* ps_madd f10, f3, f1, f9 */
+    ppc_fp_available_inline(cpu, 0x800B43D8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_ps_sum0(cpu, 6u, 10u, 10u, 10u);                              /* ps_sum0 f6, f10, f10, f10 */
+    ppc_fp_available_inline(cpu, 0x800B43DC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_fcmp(cpu, 0u, cpu->fpr[8], cpu->fpr[6], true);                /* ps_cmpo0 cr0, f8, f6 */
 
     while (ctr != 0u) {
         ctr -= 1u;                                   /* 800B4424 bc 16,0 (bdnz) */
 
+    ppc_fp_available_inline(cpu, 0x800B43E0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_psq_load(cpu, 4u, r3, false, 0u, false, 0x800B43E0u);        /* psq_l f4, 0(r3), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43E4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_psq_load(cpu, 5u, r3 + 8u, true, 0u, false, 0x800B43E4u);    /* psq_l f5, 8(r3), 1, 0 */
+    ppc_fp_available_inline(cpu, 0x800B43E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_ps_mul_op(cpu, 9u, 4u, 0u);                                  /* ps_mul f9, f4, f0 */
+    ppc_fp_available_inline(cpu, 0x800B43EC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_ps_madd_op(cpu, 10u, 5u, 1u, 9u, false, false);              /* ps_madd f10, f5, f1, f9 */
+    ppc_fp_available_inline(cpu, 0x800B43F0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_ps_sum0(cpu, 7u, 10u, 10u, 10u);                             /* ps_sum0 f7, f10, f10, f10 */
+    ppc_fp_available_inline(cpu, 0x800B43F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         ppc_fcmp(cpu, 1u, cpu->fpr[8], cpu->fpr[7], true);               /* ps_cmpo0 cr1, f8, f7 */
         r3 += 12u;                                                       /* addi r3, r3, 12 */
 
@@ -163,18 +180,25 @@ u32 tls_native_fn_800B4390(CPUState* cpu, u32 plane, u32 first, u32 count, u32 o
             const int lt1 = tls_cr_lt(cpu->cr, 1u);
 
             if (lt0 && lt1) {
+    ppc_fp_available_inline(cpu, 0x800B4468);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 tls_emit_point(cpu, &r6, &r9);       /* 800B43FC taken, 800B442C taken */
             } else if (lt0) {
+    ppc_fp_available_inline(cpu, 0x800B4430);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 tls_emit_cross(cpu, &r6, &r9);       /* 800B442C clear -> 800B4430 */
             } else if (lt1) {
+    ppc_fp_available_inline(cpu, 0x800B4430);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 tls_emit_cross(cpu, &r6, &r9);       /* 800B43FC clear, 800B4400 taken */
+    ppc_fp_available_inline(cpu, 0x800B4468);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 tls_emit_point(cpu, &r6, &r9);       /* 800B445C taken -> 800B4464 */
             }
         }
 
         /* 800B4404 tail */
+    ppc_fp_available_inline(cpu, 0x800B4404);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         tls_ps_mr(cpu, 2u, 4u);                      /* ps_mr f2, f4 */
+    ppc_fp_available_inline(cpu, 0x800B4408);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         tls_ps_mr(cpu, 3u, 5u);                      /* ps_mr f3, f5 */
+    ppc_fp_available_inline(cpu, 0x800B440C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         tls_ps_mr(cpu, 6u, 7u);                      /* ps_mr f6, f7 */
         tls_mcrf(cpu, 0u, 1u);                       /* mcrf cr0, cr1 */
         r5 -= 1u;                                    /* addi r5, r5, -1 */

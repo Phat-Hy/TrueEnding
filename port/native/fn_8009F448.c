@@ -61,20 +61,27 @@ u32 tls_native_fn_8009F448(CPUState* cpu, u32 r3_in, u32 bones) {
         off += 0x30u;
 
         /* The six psq_l, in the assembly's order, before any store. They cover 0x00..0x2F. */
+    ppc_fp_available_inline(cpu, 0x8009F46C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[0]  = mem_read32(cpu, src + 0x00u);   /* psq_l f1, 0x0(r5)  */
         m[1]  = mem_read32(cpu, src + 0x04u);
+    ppc_fp_available_inline(cpu, 0x8009F470);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[2]  = mem_read32(cpu, src + 0x08u);   /* psq_l f2, 0x8(r5)  */
         m[3]  = mem_read32(cpu, src + 0x0Cu);
+    ppc_fp_available_inline(cpu, 0x8009F474);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[4]  = mem_read32(cpu, src + 0x10u);   /* psq_l f3, 0x10(r5) */
         m[5]  = mem_read32(cpu, src + 0x14u);
+    ppc_fp_available_inline(cpu, 0x8009F478);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[6]  = mem_read32(cpu, src + 0x18u);   /* psq_l f4, 0x18(r5) */
         m[7]  = mem_read32(cpu, src + 0x1Cu);
+    ppc_fp_available_inline(cpu, 0x8009F47C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[8]  = mem_read32(cpu, src + 0x20u);   /* psq_l f5, 0x20(r5) */
         m[9]  = mem_read32(cpu, src + 0x24u);
+    ppc_fp_available_inline(cpu, 0x8009F480);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         m[10] = mem_read32(cpu, src + 0x28u);   /* psq_l f6, 0x28(r5) */
         m[11] = mem_read32(cpu, src + 0x2Cu);
 
         /* Then the six psq_st, each word through the paired-single store rule. */
+    ppc_fp_available_inline(cpu, 0x8009F484);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 w = 0u; w < 12u; w++)
             mem_write32(cpu, dst + w * 4u, tls_psq_st_f32(m[w]));
     }

@@ -49,6 +49,7 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
     if (skip != 0u) /* cmpwi r4, 0 ; bnelr */
         return table;
 
+    ppc_fp_available_inline(cpu, 0x800B3F48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const u32 f0 = mem_read32(cpu, TLS_LBL_80880F4C); /* lfs f0, lbl_80880F4C */
 
     u32 p = table; /* addi r3, r3, 0x4 per outer iteration */
@@ -63,6 +64,7 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
                 for (u32 b = 0; b < blocks; b++) {
                     for (u32 k = 0; k < 8u; k++) {
                         const u32 base = mem_read32(cpu, p + 0x14u); /* reloaded per store */
+    ppc_fp_available_inline(cpu, 0x800B3FB8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                         mem_write32(cpu, base + (written + k) * 4u, f0);
                     }
                     written += 8u;
@@ -70,6 +72,7 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
             }
             while (written < (u32)n) {        /* cmpw r6, r5 ; bge -> done */
                 const u32 base = mem_read32(cpu, p + 0x14u);
+    ppc_fp_available_inline(cpu, 0x800B4034);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 mem_write32(cpu, base + written * 4u, f0);
                 written++;
             }

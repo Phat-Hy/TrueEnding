@@ -29,7 +29,12 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import port_split_bl as P
 
 GUARD = re.compile(r'ppc_fp_available_inline\(ctx, 0x([0-9A-Fa-f]{8})u\)')
-BODY = re.compile(r'u32 tls_native_fn_([0-9A-Fa-f]{8})\(CPUState\* cpu[^)]*\)\s*\{')
+# 5c.46 AP-EP: the return type is NOT always `u32`. `memcpy`-style rows return u32, but a `void`
+# body (0x80079ECC, 0x8008CD1C, 0x80091C10, 0x80099F74, 0x800B3978, 0x800B543C, 0x801F04FC,
+# 0x80618290) and a `f32` one (0x8023329C) are just as enabled, and the old `u32` literal could not
+# see their guards at all - it reported them as `have = none`, i.e. the same reading as a row with NO
+# body, which is why nine rows kept reading MISSING after their guards were inserted.
+BODY = re.compile(r'^(\w+) tls_native_fn_([0-9A-Fa-f]{8})\(CPUState\* cpu[^)]*\)\s*\{', re.M)
 
 
 def chunk_guards():
@@ -47,7 +52,7 @@ def body_guards():
     for f in files:
         text = f.read_text(encoding='utf-8', errors='replace')
         for m in BODY.finditer(text):
-            pc = int(m.group(1), 16)
+            pc = int(m.group(2), 16)
             depth, i = 0, m.end() - 1
             while i < len(text):
                 c = text[i]
@@ -86,7 +91,13 @@ def main():
             if piece is not None:
                 members, _e, _c, _y, bad = P.region_of(chunks, pc)
                 if not bad:
-                    expect = len({a for a, _m, _o in members} & cg)
+                    # 5c.46 AP-EP: the site count is the ROW'S PIECE, not the whole region. A row
+                    # that is one piece of a larger region cannot render a sibling piece's
+                    # instruction, and 0x800C82FC is the measured case: 162 sites inside its piece
+                    # [0x800C82FC,0x800C86D0), NINE more in sibling pieces it does not contain, so
+                    # the region-wide count made a complete body read PARTIAL forever.
+                    expect = len({a for a, _m, _o in members
+                                  if a < piece['end']} & cg)
         have = bg.get(pc)
         if expect == 0:
             n_nofp += 1

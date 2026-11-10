@@ -83,11 +83,14 @@ u32 tls_native_fn_800BFAC8(CPUState* cpu, u32 target, u32 fog, u32 vec) {
     cpu->gpr[3] = frame + 8u;                       /* addi r3, r1, 8 */
 
     /* lfs f0, lbl_80881088 (r2-relative) then stfs f0, 0x20(r1); then six (lfs, stfs) pairs. */
+    ppc_fp_available_inline(cpu, 0x800BFAD0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     f64 f0 = tls_fog_f32_of(mem_read32(cpu, cpu->gpr[2] - 29976u));
     tls_fog_set_f0(cpu, f0);
+    ppc_fp_available_inline(cpu, 0x800BFAF4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, frame + 32u, tls_fog_f32_bits(f0));
 
     static const u32 kSrc[6] = { 396u, 404u, 416u, 420u, 436u, 440u };   /* 0x18C,0x194,0x1A0,.. */
+    ppc_fp_available_inline(cpu, 0x800BFAF8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     for (u32 i = 0; i < 6u; i++) {
         f0 = tls_fog_f32_of(mem_read32(cpu, fog + kSrc[i]));
         tls_fog_set_f0(cpu, f0);

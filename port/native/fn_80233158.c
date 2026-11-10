@@ -34,9 +34,13 @@ u32 tls_native_fn_80233158(CPUState* cpu, u32 self, u32 id, u32 sub_id, u32 src)
     while (node != 0u) { /* cmpwi r3, 0 ; bne (test at the bottom, same thing) */
         if (mem_read32(cpu, node + 0x24u) == id /* cmplw: unsigned */
             && ((s32)mem_read32(cpu, node + 0x28u) == (s32)sub_id || (s32)sub_id == -2)) {
+    ppc_fp_available_inline(cpu, 0x80233180);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xACu, mem_read32(cpu, src + 0x0u));
+    ppc_fp_available_inline(cpu, 0x80233188);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xB0u, mem_read32(cpu, src + 0x4u));
+    ppc_fp_available_inline(cpu, 0x80233190);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xB4u, mem_read32(cpu, src + 0x8u));
+    ppc_fp_available_inline(cpu, 0x80233198);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xB8u, mem_read32(cpu, src + 0xCu));
         }
         node = mem_read32(cpu, node + 0x4u);

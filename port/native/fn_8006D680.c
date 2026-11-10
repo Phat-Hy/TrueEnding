@@ -53,11 +53,13 @@
 u32 tls_native_fn_8006D680(CPUState* cpu, u32 self, u32 key, u32 slot_value, u32 ctx, f32 blend) {
     f32 threshold;
     {
+    ppc_fp_available_inline(cpu, 0x8006D688);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const u32 bits = mem_read32(cpu, TLS_LBL_80880A44);
         memcpy(&threshold, &bits, sizeof(threshold));
     }
 
     /* fcmpo / cror eq,lt,eq / bne: <= is false for a NaN blend, exactly like the cror. */
+    ppc_fp_available_inline(cpu, 0x8006D694);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     s32 layer = (blend <= threshold) ? 1 : 0;
     u32 off = (u32)layer * 0x70u; /* mulli r9, r12, 0x70 ; -0x70 per layer */
     u32 found = 0u;               /* li r11, 0 */

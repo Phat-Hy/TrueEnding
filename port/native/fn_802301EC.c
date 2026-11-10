@@ -34,9 +34,13 @@ u32 tls_native_fn_802301EC(CPUState* cpu) {
     cpu->gpr[0] = cpu->lr;   /* mflr r0 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)308, cpu->gpr[0]);   /* stw r0,308(r1) */
     cpu->gpr[11] = cpu->gpr[1] + 272u;   /* addi r11,r1,272 */
+    ppc_fp_available_inline(cpu, 0x802301FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)288, cpu->fpr[31]);   /* stfd f31,288(r1) */
+    ppc_fp_available_inline(cpu, 0x80230200);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)296, false, 0u, false, 0x80230200u);   /* psq_st f31, 296(r1), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x80230204);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)272, cpu->fpr[30]);   /* stfd f30,272(r1) */
+    ppc_fp_available_inline(cpu, 0x80230208);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 30u, cpu->gpr[1] + (u32)(s32)280, false, 0u, false, 0x80230208u);   /* psq_st f30, 280(r1), 0, 0 */
     cpu->lr = 0x80230210u;
     return 0x80695EACu;

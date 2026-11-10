@@ -13,15 +13,20 @@
 #include "cpu/cpu.h"
 
 void tls_native_fn_80079ECC(CPUState* cpu, u32 self) {
+    ppc_fp_available_inline(cpu, 0x80079ECC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const u32 f = mem_read32(cpu, 0x80880B40u); /* .sdata2 float, raw bits */
 
     mem_write32(cpu, self + 0x0u, 0u);
     mem_write32(cpu, self + 0x4u, 0u);
+    ppc_fp_available_inline(cpu, 0x80079EDC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, self + 0x14u, f);
     mem_write32(cpu, self + 0x8u, 0u);
+    ppc_fp_available_inline(cpu, 0x80079EE4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, self + 0x18u, f);
     mem_write32(cpu, self + 0xCu, 0u);
+    ppc_fp_available_inline(cpu, 0x80079EEC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, self + 0x1Cu, f);
     mem_write32(cpu, self + 0x10u, 0u);
+    ppc_fp_available_inline(cpu, 0x80079EF4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, self + 0x20u, f);
 }

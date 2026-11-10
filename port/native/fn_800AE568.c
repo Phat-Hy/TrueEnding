@@ -107,16 +107,27 @@ u32 tls_native_fn_800AE568(CPUState* cpu) {
      * all ten with `lfd`, so omitting them would hand the caller whatever was in the frame. The
      * `psq_st` beside each one is NOT reproduced: its reload is overwritten by the `lfd`, which is
      * the same call fn_8009B9E8/atn_Model_loadNodeMatrices made (AP-CW §4b). */
+    ppc_fp_available_inline(cpu, 0x800AE578);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 352u, tls_f64_bits(cpu->fpr[31]));   /* stfd f31,352(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE57C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 336u, tls_f64_bits(cpu->fpr[30]));   /* stfd f30,336(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE584);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 320u, tls_f64_bits(cpu->fpr[29]));   /* stfd f29,320(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE58C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 304u, tls_f64_bits(cpu->fpr[28]));   /* stfd f28,304(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE594);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 288u, tls_f64_bits(cpu->fpr[27]));   /* stfd f27,288(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE59C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 272u, tls_f64_bits(cpu->fpr[26]));   /* stfd f26,272(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE5A4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 256u, tls_f64_bits(cpu->fpr[25]));   /* stfd f25,256(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE5AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 240u, tls_f64_bits(cpu->fpr[24]));   /* stfd f24,240(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE5B4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 224u, tls_f64_bits(cpu->fpr[23]));   /* stfd f23,224(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE5BC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 208u, tls_f64_bits(cpu->fpr[22]));   /* stfd f22,208(r1) */
+    ppc_fp_available_inline(cpu, 0x800AE5C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->lr = 0x800AE5CCu;
     return 0x80695EA4u;                                 /* bl _savegpr_25 */
 }

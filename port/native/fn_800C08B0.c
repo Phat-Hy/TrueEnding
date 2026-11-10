@@ -96,6 +96,7 @@ u32 tls_native_fn_800C08B0(CPUState* cpu, u32 self) {
 
     /* lfs f1, lbl_80881088 - read through r2 exactly as the chunk does (r2 = 0x808885A0 in the
      * guest, so the address is 0x80881088), and mirrored into ps1 like every generated `lfs`. */
+    ppc_fp_available_inline(cpu, 0x800C08D0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f64 c = tls_fn800C08B0_f32_of(mem_read32(cpu, cpu->gpr[2] - 29976u));
     cpu->fpr[1] = c;
     cpu->ps1[1] = c;
@@ -105,12 +106,15 @@ u32 tls_native_fn_800C08B0(CPUState* cpu, u32 self) {
     mem_write32(cpu, frame + 8u, 0u);
 
     /* fmr f2, f1 - the generated `fmr` copies fpr only (no ps1), and that is what the callee sees. */
+    ppc_fp_available_inline(cpu, 0x800C08DC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = cpu->fpr[1];
 
+    ppc_fp_available_inline(cpu, 0x800C08E0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f64 f4 = tls_fn800C08B0_f32_of(mem_read32(cpu, self + 464u));
     cpu->fpr[4] = f4;
     cpu->ps1[4] = f4;
 
+    ppc_fp_available_inline(cpu, 0x800C08E4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f64 f3 = tls_fn800C08B0_f32_of(mem_read32(cpu, self + 460u));
     cpu->fpr[3] = f3;
     cpu->ps1[3] = f3;

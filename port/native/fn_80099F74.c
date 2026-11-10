@@ -88,7 +88,9 @@ void tls_native_fn_80099F74(CPUState* cpu, u32 rec, u32 base, u32 dst, u32 count
     do {
         const u32 ia = mem_read32(cpu, rec + 0x4u);
         const u32 ib = mem_read32(cpu, rec + 0xCu);
+    ppc_fp_available_inline(cpu, 0x80099F84);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const f64 f0 = (f64)tls_f32_of(mem_read32(cpu, rec + 0x8u));   /* lfs f0 */
+    ppc_fp_available_inline(cpu, 0x80099F88);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const f64 f1 = (f64)tls_f32_of(mem_read32(cpu, rec + 0x10u));  /* lfs f1 */
         const u32 a_ea = base + ia * 0x30u;   /* mulli r7, r7, 0x30 ; psq_lux r7, r4 */
         const u32 b_ea = base + ib * 0x30u;   /* mulli r8, r8, 0x30 ; psq_lux r8, r4 */
@@ -98,20 +100,25 @@ void tls_native_fn_80099F74(CPUState* cpu, u32 rec, u32 base, u32 dst, u32 count
         u32 store[12];
 
         /* All six psq_l of A, then all six of B - loads before any store. */
+    ppc_fp_available_inline(cpu, 0x80099F94);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 k = 0; k < 12u; k++)
             aw[k] = mem_read32(cpu, a_ea + k * 4u);
+    ppc_fp_available_inline(cpu, 0x80099FAC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 k = 0; k < 12u; k++)
             bw[k] = mem_read32(cpu, b_ea + k * 4u);
 
         /* ps_muls0: double product of the exact f32 values, then the pair is rounded to f32. */
+    ppc_fp_available_inline(cpu, 0x80099FC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 k = 0; k < 12u; k++)
             prod[k] = (f64)(f32)((f64)tls_f32_of(aw[k]) * f0);
 
         /* ps_madds0: single-precision-semantics FMA (cpu.c single_fma_value), rounded to f32. */
+    ppc_fp_available_inline(cpu, 0x80099FDC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 k = 0; k < 12u; k++)
             store[k] = tls_psq_st_word((f32)tls_single_fma(cpu, (f64)tls_f32_of(bw[k]), f1, prod[k]));
 
         /* psq_stu x6: 48 bytes, ascending. */
+    ppc_fp_available_inline(cpu, 0x80099FF4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         for (u32 k = 0; k < 12u; k++)
             mem_write32(cpu, out + k * 4u, store[k]);
 

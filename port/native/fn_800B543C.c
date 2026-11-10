@@ -84,8 +84,11 @@ void tls_native_fn_800B543C(CPUState* cpu, u32 self, u32 value_base, u32 index_b
         return;
 
     /* f1 = (f32)(s32)(r6-r4), f0 = (f32)(s32)(r7-r5), fdivs. */
+    ppc_fp_available_inline(cpu, 0x800B5464);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 numer = tls_s32_idiom(cpu, value_end - value_base);
+    ppc_fp_available_inline(cpu, 0x800B548C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 denom = tls_s32_idiom(cpu, index_end - index_base);
+    ppc_fp_available_inline(cpu, 0x800B5494);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 step = numer / denom;
 
     u32 lo = index_base + bias;         /* add r9, r5, r9 */
@@ -96,7 +99,9 @@ void tls_native_fn_800B543C(CPUState* cpu, u32 self, u32 value_base, u32 index_b
     for (u32 i = lo; (s32)i < (s32)hi; i++) {
         if (i > 0x1Fu) /* cmplwi r11, 0x1f ; bgt -> next */
             continue;
+    ppc_fp_available_inline(cpu, 0x800B54AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const f32 offset = step * tls_s32_idiom(cpu, i - index_base); /* fsubs ; fmuls */
+    ppc_fp_available_inline(cpu, 0x800B54E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const u32 value = value_base + tls_fctiwz(offset);            /* fctiwz ; add r9, r4, r0 */
         const u32 table = mem_read32(cpu, self + 0x28u);              /* lwz r6/r0, 0x28(r3) */
         if (half == 0u)                                               /* cmpi r8, 0 ; beq */

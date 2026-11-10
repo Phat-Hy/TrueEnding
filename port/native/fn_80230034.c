@@ -35,7 +35,9 @@ u32 tls_native_fn_80230034(CPUState* cpu) {
     cpu->gpr[0] = cpu->lr;   /* mflr r0 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)116, cpu->gpr[0]);   /* stw r0,116(r1) */
     cpu->gpr[11] = cpu->gpr[1] + 96u;   /* addi r11,r1,96 */
+    ppc_fp_available_inline(cpu, 0x80230044);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)96, cpu->fpr[31]);   /* stfd f31,96(r1) */
+    ppc_fp_available_inline(cpu, 0x80230048);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)104, false, 0u, false, 0x80230048u);   /* psq_st f31, 104(r1), 0, 0 */
     cpu->lr = 0x80230050u;
     return 0x80695E9Cu;

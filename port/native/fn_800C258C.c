@@ -67,27 +67,44 @@ u32 tls_native_fn_800C258C(CPUState* cpu, u32 self, u32 point) {
     if (mem_read32(cpu, self + 0xCCu) == 0u)            /* lwz r0, 0xcc(r3) ; cmpwi ; beq */
         return 0u;                                      /* li r3, 0x0 */
 
+    ppc_fp_available_inline(cpu, 0x800C259C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 s = tls_f32_from_bits(mem_read32(cpu, 0x808810E8u));   /* lfs f2, lbl_808810E8 */
+    ppc_fp_available_inline(cpu, 0x800C25A0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 w = tls_f32_from_bits(mem_read32(cpu, self + 0xDCu));  /* lfs f0, 0xdc(r3) */
+    ppc_fp_available_inline(cpu, 0x800C25A4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 h = tls_f32_from_bits(mem_read32(cpu, self + 0xE0u));  /* lfs f1, 0xe0(r3) */
+    ppc_fp_available_inline(cpu, 0x800C25AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 x = tls_f32_from_bits(mem_read32(cpu, self + 0xD4u));  /* lfs f0, 0xd4(r3) */
+    ppc_fp_available_inline(cpu, 0x800C25B4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 px = tls_f32_from_bits(mem_read32(cpu, point + 0u));   /* lfs f2, 0x0(r4) */
+    ppc_fp_available_inline(cpu, 0x800C25B8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 y = tls_f32_from_bits(mem_read32(cpu, self + 0xD8u));  /* lfs f1, 0xd8(r3) */
+    ppc_fp_available_inline(cpu, 0x800C25C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 py = tls_f32_from_bits(mem_read32(cpu, point + 8u));   /* lfs f1, 0x8(r4) */
 
+    ppc_fp_available_inline(cpu, 0x800C25A8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 f4 = tls_fmuls(w, s);                     /* fmuls f4, f0, f2 */
+    ppc_fp_available_inline(cpu, 0x800C25B0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 f3 = tls_fmuls(h, s);                     /* fmuls f3, f1, f2 */
+    ppc_fp_available_inline(cpu, 0x800C25BC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 lowx = tls_fsubs(x, f4);                  /* fsubs f6, f0, f4 */
+    ppc_fp_available_inline(cpu, 0x800C25C0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 lowy = tls_fsubs(y, f3);                  /* fsubs f5, f1, f3 */
 
+    ppc_fp_available_inline(cpu, 0x800C25C8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     if (!(px >= lowx))                                  /* fcmpo + cror eq,gt,eq ; bne */
         return 0u;
+    ppc_fp_available_inline(cpu, 0x800C25EC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 f0 = tls_fadds(lowx, w);                  /* lfs f0,0xdc(r3) ; fadds f0, f6, f0 */
+    ppc_fp_available_inline(cpu, 0x800C25F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     if (!(px <= f0))                                    /* fcmpo + cror eq,lt,eq ; bne */
         return 0u;
+    ppc_fp_available_inline(cpu, 0x800C2600);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     if (!(py >= lowy))                                  /* fcmpo + cror eq,gt,eq ; bne */
         return 0u;
+    ppc_fp_available_inline(cpu, 0x800C260C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const f32 f0b = tls_fadds(lowy, h);                 /* lfs f0,0xe0(r3) ; fadds f0, f5, f0 */
+    ppc_fp_available_inline(cpu, 0x800C2614);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     if (!(py <= f0b))                                   /* fcmpo + cror eq,lt,eq ; bne */
         return 0u;
 

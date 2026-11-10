@@ -53,7 +53,9 @@ u32 tls_native_fn_8071C420(CPUState* cpu, u32 a, u32 b, f32 f1) {
     mem_write32(cpu, frame, entry_sp);                  /* stwu r1,-32(r1) */
     cpu->gpr[1] = frame;
     mem_write32(cpu, frame + 36u, cpu->lr);             /* stw r0,36(r1) */
+    ppc_fp_available_inline(cpu, 0x8071C42C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write64(cpu, frame + 24u, tls_f64_bits(cpu->fpr[31]));   /* stfd f31,24(r1) */
+    ppc_fp_available_inline(cpu, 0x8071C430);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = (f64)f1;                             /* fmr f31,f1 */
     mem_write32(cpu, frame + 20u, cpu->gpr[31]);        /* stw r31,20(r1) */
     cpu->gpr[31] = b;                                   /* or r31,r4,r4 */

@@ -17,25 +17,41 @@
 void tls_native_fn_80618290(CPUState* cpu, u32 src, u32 which) {
     const u32 gx = mem_read32(cpu, 0x80888718u); /* __GXData: a guest pointer in .sdata2 */
 
+    ppc_fp_available_inline(cpu, 0x80618298);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     u32 v = mem_read32(cpu, src + 0x0u);
     mem_write32(cpu, gx + 0x528u, which);
+    ppc_fp_available_inline(cpu, 0x806182A0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const u32 f14 = mem_read32(cpu, src + 0x14u);
+    ppc_fp_available_inline(cpu, 0x806182A4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, gx + 0x52Cu, v);
+    ppc_fp_available_inline(cpu, 0x806182A8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     v = mem_read32(cpu, src + 0x28u);
+    ppc_fp_available_inline(cpu, 0x806182AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, gx + 0x534u, f14);
+    ppc_fp_available_inline(cpu, 0x806182B0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const u32 f2c = mem_read32(cpu, src + 0x2Cu);
+    ppc_fp_available_inline(cpu, 0x806182B4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, gx + 0x53Cu, v);
+    ppc_fp_available_inline(cpu, 0x806182B8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     mem_write32(cpu, gx + 0x540u, f2c);
 
     if (which == 1u) {
+    ppc_fp_available_inline(cpu, 0x806182C0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         v = mem_read32(cpu, src + 0x0Cu);
+    ppc_fp_available_inline(cpu, 0x806182C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         mem_write32(cpu, gx + 0x530u, v);
+    ppc_fp_available_inline(cpu, 0x806182C8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         v = mem_read32(cpu, src + 0x1Cu);
+    ppc_fp_available_inline(cpu, 0x806182CC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         mem_write32(cpu, gx + 0x538u, v);
     } else {
+    ppc_fp_available_inline(cpu, 0x806182D4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         v = mem_read32(cpu, src + 0x8u);
+    ppc_fp_available_inline(cpu, 0x806182D8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         mem_write32(cpu, gx + 0x530u, v);
+    ppc_fp_available_inline(cpu, 0x806182DC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         v = mem_read32(cpu, src + 0x18u);
+    ppc_fp_available_inline(cpu, 0x806182E0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         mem_write32(cpu, gx + 0x538u, v);
     }
 

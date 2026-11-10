@@ -58,13 +58,21 @@ u32 tls_native_fn_800D5F68(CPUState* cpu) {
     cpu->gpr[0] = cpu->lr;   /* mflr r0 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)1172, cpu->gpr[0]);   /* stw r0,1172(r1) */
     cpu->gpr[11] = cpu->gpr[1] + 1104u;   /* addi r11,r1,1104 */
+    ppc_fp_available_inline(cpu, 0x800D5F78);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)1152, cpu->fpr[31]);   /* stfd f31,1152(r1) */
+    ppc_fp_available_inline(cpu, 0x800D5F7C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)1160, false, 0u, false, 0x800D5F7Cu);   /* psq_st f31, 1160(r1), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800D5F80);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)1136, cpu->fpr[30]);   /* stfd f30,1136(r1) */
+    ppc_fp_available_inline(cpu, 0x800D5F84);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 30u, cpu->gpr[1] + (u32)(s32)1144, false, 0u, false, 0x800D5F84u);   /* psq_st f30, 1144(r1), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800D5F88);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)1120, cpu->fpr[29]);   /* stfd f29,1120(r1) */
+    ppc_fp_available_inline(cpu, 0x800D5F8C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 29u, cpu->gpr[1] + (u32)(s32)1128, false, 0u, false, 0x800D5F8Cu);   /* psq_st f29, 1128(r1), 0, 0 */
+    ppc_fp_available_inline(cpu, 0x800D5F90);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)1104, cpu->fpr[28]);   /* stfd f28,1104(r1) */
+    ppc_fp_available_inline(cpu, 0x800D5F94);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 28u, cpu->gpr[1] + (u32)(s32)1112, false, 0u, false, 0x800D5F94u);   /* psq_st f28, 1112(r1), 0, 0 */
     cpu->lr = 0x800D5F9Cu;
     return 0x80695EA8u;

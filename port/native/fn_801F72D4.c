@@ -34,7 +34,9 @@ u32 tls_native_fn_801F72D4(CPUState* cpu) {
     cpu->gpr[6] = 1u;   /* li r6,1 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)84, cpu->gpr[0]);   /* stw r0,84(r1) */
     cpu->gpr[0] = 0u;   /* li r0,0 */
+    ppc_fp_available_inline(cpu, 0x801F72E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)64, cpu->fpr[31]);   /* stfd f31,64(r1) */
+    ppc_fp_available_inline(cpu, 0x801F72EC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_store_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)72, false, 0u, false, 0x801F72ECu);   /* psq_st f31, 72(r1), 0, 0 */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)60, cpu->gpr[31]);   /* stw r31,60(r1) */
     cpu->gpr[31] = cpu->gpr[5];   /* or r31, r5, r5 */
@@ -44,6 +46,7 @@ u32 tls_native_fn_801F72D4(CPUState* cpu) {
     cpu->gpr[29] = cpu->gpr[3];   /* or r29, r3, r3 */
     cpu->gpr[3] = cpu->gpr[30];   /* or r3, r30, r30 */
     mem_write8(cpu, cpu->gpr[1] + (u32)(s32)32, (u8)cpu->gpr[6]);   /* stb r6,32(r1) */
+    ppc_fp_available_inline(cpu, 0x801F7310);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = (f64)tls_ldf32(cpu, cpu->gpr[5] + (u32)(s32)0);   /* lfs f31,0(r5) */
     cpu->ps1[31] = cpu->fpr[31];   /* lfs writes the paired-single half too */
     mem_write8(cpu, cpu->gpr[1] + (u32)(s32)33, (u8)cpu->gpr[0]);   /* stb r0,33(r1) */

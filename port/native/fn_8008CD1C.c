@@ -49,10 +49,12 @@ void tls_native_fn_8008CD1C(CPUState* cpu, u32 dst, u32 src) {
     u32 snapshot[12];
 
     /* All six psq_l first (the assembly's order - the snapshot survives an overlapping copy). */
+    ppc_fp_available_inline(cpu, 0x8008CD1C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     for (u32 i = 0; i < 12u; i++)
         snapshot[i] = mem_read32(cpu, src + i * 4u);
 
     /* Then all six psq_st, each lane through the paired-single store rule. */
+    ppc_fp_available_inline(cpu, 0x8008CD34);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     for (u32 i = 0; i < 12u; i++)
         mem_write32(cpu, dst + i * 4u, tls_psq_st_f32(snapshot[i]));
 }
