@@ -1,9 +1,9 @@
-/* Port of atn_Model_updateMatrices (0x80091684, game_compass.c) - 22 of its pieces, EMITTED by tools/port_emit_pieces.py from
+/* Port of atn_Model_updateMatrices (0x80091684, game_compass.c) - 23 of its pieces, EMITTED by tools/port_emit_pieces.py from
  * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the
  * translator's fixed table, which for the arithmetic/paired-single families calls THE SAME CORE
  * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /
  * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.
- * 1 pieces are REFUSED rather than approximated. A piece that contains a branch is emitted as a
+ * 0 pieces are REFUSED rather than approximated. A piece that contains a branch is emitted as a
  * REGION (5c.46 AP-DH): the whole instruction set every path reaches, rendered as C control flow,
  * with each exit the body's own hand-over - so one row covers a piece that can end at any one of
  * several calls, or at a call on one path and its own return on another.
@@ -18,6 +18,7 @@
 // PORT-ROW: 0x800916B4  tls_native_fn_800916B4  pc  none   # piece 2 (returns cpu->lr)
 // PORT-ROW: 0x800916EC  tls_native_fn_800916EC  pc  none  0x8008E2D4	0x800916F0   # piece 3
 // PORT-ROW: 0x800916F0  tls_native_fn_800916F0  pc  none   # piece 4 (returns cpu->lr)
+// PORT-ROW: 0x8009170C  tls_native_fn_8009170C  pc  none  0x8008EECC	0x80091738   # piece 5
 // PORT-ROW: 0x80091738  tls_native_fn_80091738  pc  none  0x80476130	0x80091744   # piece 6
 // PORT-ROW: 0x80091744  tls_native_fn_80091744  pc  none  0x805ED220	0x80091760   # piece 7
 // PORT-ROW: 0x80091760  tls_native_fn_80091760  pc  none  yield:0x80090834   # piece 8 (returns cpu->lr)
@@ -50,6 +51,8 @@ static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, size
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
 static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+static f64 tls_ps_from_bits(u32 bits) { u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result; if (exp > 0 && exp < 255) {  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } else if (exp == 0 && frac != 0) {  exp = 1023 - 126;  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29); } else {  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } f64 value; memcpy(&value, &result, sizeof(value)); return value; }
+static u32 tls_ps_to_bits(f64 value) { u64 bits; memcpy(&bits, &value, sizeof(bits)); u32 exp = (u32)((bits >> 52) & 0x7FFu); if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); if (exp >= 874) {  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result; } return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }
 
 u32 tls_native_fn_80091684(CPUState* cpu) {
     { u32 ea = cpu->gpr[1] + (u32)(s32)-240; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -240(r1) */
@@ -156,6 +159,23 @@ label_80091704:;
 label_80091708:;
     cpu->lr = 0x8009170Cu;   /* continuation of the call at 80091708 */
     return 0x80089ACCu;
+}
+
+u32 tls_native_fn_8009170C(CPUState* cpu) {
+    cpu->gpr[5] = (u32)((s32)cpu->gpr[3] * 48);   /* mulli r5, r3, 48 */
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[30] + (u32)(s32)8);   /* lwz r3,8(r30) */
+    cpu->gpr[4] = 6144u;   /* li r4,6144 */
+    cpu->gpr[29] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)56);   /* lwz r29,56(r3) */
+    cpu->gpr[3] = cpu->gpr[31] + 48u;   /* addi r3,r31,48 */
+    { u64 res = (u64)(u32)6144u + (u64)(~cpu->gpr[5]) + 1u;
+      cpu->gpr[0] = (u32)res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(res >> 32) & 1u) << 29); }   /* subfic r0, r5, 6144 */
+    cpu->gpr[4] = cpu->gpr[4] | ~cpu->gpr[5];   /* orc r4, r4, r5 */
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 31) & 0x7FFFFFFFu;   /* rlwinm r0, r0, 31, 1, 31 */
+    cpu->gpr[0] = cpu->gpr[4] - cpu->gpr[0];   /* subf r0, r0, r4 */
+    cpu->gpr[25] = tls_rotl32(cpu->gpr[0], 1) & 0x00000001u;   /* rlwinm r25, r0, 1, 31, 31 */
+    cpu->lr = 0x80091738u;
+    return 0x8008EECCu;
 }
 
 u32 tls_native_fn_80091738(CPUState* cpu) {
@@ -887,7 +907,7 @@ label_80091A28:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x800909B0u, &tls_cyc);   /* in-block call 0x800909B0 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A2Cu))
         return 0x80091A2Cu;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A2C:;
@@ -916,7 +936,7 @@ label_80091A50:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x80090C58u, &tls_cyc);   /* in-block call 0x80090C58 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A54u))
         return 0x80091A54u;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A54:;
@@ -945,7 +965,7 @@ label_80091A78:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x800910D4u, &tls_cyc);   /* in-block call 0x800910D4 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A7Cu))
         return 0x80091A7Cu;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A7C:;
@@ -1097,7 +1117,7 @@ label_80091A28:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x800909B0u, &tls_cyc);   /* in-block call 0x800909B0 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A2Cu))
         return 0x80091A2Cu;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A2C:;
@@ -1126,7 +1146,7 @@ label_80091A50:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x80090C58u, &tls_cyc);   /* in-block call 0x80090C58 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A54u))
         return 0x80091A54u;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A54:;
@@ -1155,7 +1175,7 @@ label_80091A78:;
     { s64 tls_cyc = 0;
       u32 tls_y = tls_native_guest_call_yield(cpu, 0x800910D4u, &tls_cyc);   /* in-block call 0x800910D4 */
       cpu->downcount -= tls_cyc;
-      if (tls_y) return tls_y;   /* the callee SUSPENDED: hand it over */ }
+      if (tls_y) return tls_y;   /* the callee SUSPENDED or LEFT its chunk: hand the pc it ended at over */ }
     if (tls_native_call_continuation(cpu, 0x80091A7Cu))
         return 0x80091A7Cu;   /* the callee RETURNED and the chunk's return_dispatch test ends the dispatch at the continuation */
 label_80091A7C:;

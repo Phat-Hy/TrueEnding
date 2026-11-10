@@ -216,7 +216,7 @@ CR_MNEMS = ('cror', 'crorc', 'crxor', 'crand', 'crandc', 'creqv', 'crnand', 'crn
 CMP_MNEMS = ('cmpwi', 'cmpw', 'cmplwi', 'cmplw', 'cmpi', 'cmp', 'cmpli', 'cmpl')
 # The record forms the integer table below must set CR0 for (the chunk does; a later `bc` reads it).
 REC0 = ('srawi.', 'sraw.', 'neg.', 'extsb.', 'extsh.', 'add.', 'subf.', 'and.', 'or.', 'xor.',
-        'cntlzw.', 'mullw.', 'addic.')
+        'cntlzw.', 'mullw.', 'addic.', 'adde.', 'subfe.')
 
 
 def _cr0_lines(expr, shift=28):
@@ -1205,33 +1205,65 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             body.append('    cpu->gqr[%d] = cpu->gpr[%d];   /* %s */' % (n, r, kind))
         else:
             body.append('    cpu->gpr[%d] = cpu->gqr[%d];   /* %s */' % (r, n, kind))
-    elif kind in ('subfic', 'subfc', 'subfe'):
-        # The chunk's shapes: subfic = imm + ~rA + 1, subfc = rB + ~rA + 1, subfe = rB + ~rA + CA,
-        # each storing CA into xer bit 29. subfe is the one an `addze`/multi-word sequence needs.
-        if kind == 'subfic':
+    elif kind.rstrip('.') in ('subfic', 'subfc', 'subfe', 'addc', 'adde', 'subfze'):
+        # 5c.46 AP-EQ: THE CARRY FAMILY IS ONE ARM, NOT THREE MNEMONICS PLUS A REFUSAL LIST.
+        # The chunk's shapes, copied from `build/recomp/generated/chunks`:
+        #   addc   rD,rA,rB : wide = gpr[A] + gpr[B]                       (no carry in)
+        #   adde   rD,rA,rB : wide = gpr[A] + gpr[B] + CA
+        #   subfc  rD,rA,rB : wide = gpr[B] + ~gpr[A] + 1
+        #   subfe  rD,rA,rB : wide = ~gpr[A] + gpr[B] + CA
+        #   subfze rD,rA    : wide = ~gpr[A] + CA                          (no rB: `subfze r29,r29`)
+        #   subfic rD,rA,IMM: wide = IMM + ~gpr[A] + 1
+        # each storing the result into gpr[D] and the CARRY OUT into xer bit 29 - which is the bit a
+        # following `addze`/`subfe`/`adde` READS, so a body that drops it silently breaks the next
+        # multi-word add in the same block. `addc` (127 sites in the chunk) and `adde` (177) were
+        # simply absent from the table: `gx_beginQuadBatch` (0.995 %) refused its last three pieces on
+        # `adde` alone, and `subfze` (15 sites) was absent too. The record forms (`adde.` 6 sites,
+        # `subfe.` 4) set CR0 as well, so the dot is stripped to select the operation and the chunk's
+        # CR0 sentence is appended once, after the base form - the same shape AP-ED gave the ALU row.
+        rec = kind.endswith('.')
+        base = kind.rstrip('.')
+        if base == 'subfic':
             m = re.match(r'r(\d+), r(\d+), ' + IMM + '$', ops)
+            if not m: raise Refuse(ops)
             d, a, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
             body.append('    { u64 res = (u64)(u32)%du + (u64)(~cpu->gpr[%d]) + 1u;'
                         % (v & 0xFFFFFFFF, a))
             body.append('      cpu->gpr[%d] = (u32)res;' % d)
+        elif base == 'subfze':
+            m = re.match(r'r(\d+), r(\d+)$', ops)
+            if not m: raise Refuse(ops)
+            d, a = int(m.group(1)), int(m.group(2))
+            body.append('    { u32 a = ~cpu->gpr[%d];' % a)
+            body.append('      u32 carry = (cpu->xer >> 29) & 1u;')
+            body.append('      u64 wide = (u64)a + carry;')
+            body.append('      cpu->gpr[%d] = (u32)wide;' % d)
         else:
             m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
+            if not m: raise Refuse(ops)
             d, a, b = (int(x) for x in m.groups())
-            body.append('    { u32 a = ~cpu->gpr[%d]; u32 b = cpu->gpr[%d];' % (a, b))
-            if kind == 'subfc':
-                body.append('      u64 wide = (u64)b + (u64)a + 1u;')
+            if base in ('addc', 'adde'):
+                body.append('    { u32 a = cpu->gpr[%d]; u32 b = cpu->gpr[%d];' % (a, b))
             else:
+                body.append('    { u32 a = ~cpu->gpr[%d]; u32 b = cpu->gpr[%d];' % (a, b))
+            if base == 'addc':
+                body.append('      u64 wide = (u64)a + (u64)b;')
+            elif base == 'subfc':
+                body.append('      u64 wide = (u64)b + (u64)a + 1u;')
+            else:                       # adde, subfe
                 body.append('      u32 carry = (cpu->xer >> 29) & 1u;')
                 body.append('      u64 wide = (u64)a + (u64)b + carry;')
             body.append('      cpu->gpr[%d] = (u32)wide;' % d)
         # 5c.46 AP-DM: THE CA SENTENCE NAMES THE WIDE VARIABLE THE BRANCH ABOVE DECLARED. `subfic`
-        # declares `res`, `subfc`/`subfe` declare `wide` - and this line said `res` for all three, so
-        # every `subfc`/`subfe` body failed to compile. Nothing had emitted one until this batch
+        # declares `res`, every other form declares `wide` - and this line said `res` for all of them,
+        # so every `subfc`/`subfe` body failed to compile. Nothing had emitted one until that batch
         # (fn_800A0A68), which is why the table's own defect survived: the emitter is only as tested
         # as the instructions the queue's rows actually contain.
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | '
                     '(((u32)(%s >> 32) & 1u) << 29); }   /* %s %s */'
-                    % ('res' if kind == 'subfic' else 'wide', kind, ops))
+                    % ('res' if base == 'subfic' else 'wide', kind, ops))
+        if rec:
+            body.extend(_cr0_lines('cpu->gpr[%d]' % d))
     elif kind == 'addze':
         m = re.match(r'r(\d+), r(\d+)$', ops)
         d, a = int(m.group(1)), int(m.group(2))

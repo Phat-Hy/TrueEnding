@@ -1,9 +1,9 @@
-/* Port of atn_Model_drawMeshNode (0x8009D58C, game_reticle.c) - 6 of its pieces, EMITTED by tools/port_emit_pieces.py from
+/* Port of atn_Model_drawMeshNode (0x8009D58C, game_reticle.c) - 9 of its pieces, EMITTED by tools/port_emit_pieces.py from
  * `port_split_bl.py --plan --asm` (5c.46 AP-DB). Every instruction is rendered through the
  * translator's fixed table, which for the arithmetic/paired-single families calls THE SAME CORE
  * HELPER THE RECOMPILED CHUNK CALLS (ppc_psq_load_inline / ppc_fadds / ppc_fcmp / ppc_fma /
  * ppc_fres / ppc_fctiw ...), so a body cannot disagree with the reference about a semantics.
- * 3 pieces are REFUSED rather than approximated. A piece that contains a branch is emitted as a
+ * 0 pieces are REFUSED rather than approximated. A piece that contains a branch is emitted as a
  * REGION (5c.46 AP-DH): the whole instruction set every path reaches, rendered as C control flow,
  * with each exit the body's own hand-over - so one row covers a piece that can end at any one of
  * several calls, or at a call on one path and its own return on another.
@@ -18,6 +18,9 @@
 // PORT-ROW: 0x8009D62C  tls_native_fn_8009D62C  pc  none   # piece 2 (returns cpu->lr)
 // PORT-ROW: 0x8009D8C0  tls_native_fn_8009D8C0  pc  none   # piece 3 (returns cpu->lr)
 // PORT-ROW: 0x8009D930  tls_native_fn_8009D930  pc  none  0x800BC438	0x8009D9B0   # piece 4
+// PORT-ROW: 0x8009D9B0  tls_native_fn_8009D9B0  pc  none   # piece 5 (returns cpu->lr)
+// PORT-ROW: 0x8009DA18  tls_native_fn_8009DA18  pc  none   # piece 6 (returns cpu->lr)
+// PORT-ROW: 0x8009DA40  tls_native_fn_8009DA40  pc  none   # piece 7 (returns cpu->lr)
 // PORT-ROW: 0x8009DCD0  tls_native_fn_8009DCD0  pc  none  ret:212   # piece 8 (returns the caller's lr from r1+212 - 4 columns?)
 #include <string.h>
 #include <math.h>
@@ -34,6 +37,8 @@ static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, size
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
 static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+static f64 tls_ps_from_bits(u32 bits) { u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result; if (exp > 0 && exp < 255) {  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } else if (exp == 0 && frac != 0) {  exp = 1023 - 126;  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29); } else {  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } f64 value; memcpy(&value, &result, sizeof(value)); return value; }
+static u32 tls_ps_to_bits(f64 value) { u64 bits; memcpy(&bits, &value, sizeof(bits)); u32 exp = (u32)((bits >> 52) & 0x7FFu); if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); if (exp >= 874) {  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result; } return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }
 
 u32 tls_native_fn_8009D58C(CPUState* cpu) {
     { u32 ea = cpu->gpr[1] + (u32)(s32)-208; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -208(r1) */
@@ -686,15 +691,19 @@ label_8009D8E8:;
 label_8009D8EC:;
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)148);   /* lwz r0,148(r24) */
 label_8009D8F0:;
+    ppc_fp_available_inline(cpu, 0x8009D8F0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)0);   /* lfs f3,0(r6) */
     cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
 label_8009D8F4:;
+    ppc_fp_available_inline(cpu, 0x8009D8F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)4);   /* lfs f2,4(r6) */
     cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
 label_8009D8F8:;
+    ppc_fp_available_inline(cpu, 0x8009D8F8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)8);   /* lfs f1,8(r6) */
     cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_8009D8FC:;
+    ppc_fp_available_inline(cpu, 0x8009D8FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)12);   /* lfs f0,12(r6) */
     cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_8009D900:;
@@ -712,12 +721,16 @@ label_8009D914:;
 label_8009D918:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r1) */
 label_8009D91C:;
+    ppc_fp_available_inline(cpu, 0x8009D91C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)56, (f32)cpu->fpr[3]);   /* stfs f3,56(r1) */
 label_8009D920:;
+    ppc_fp_available_inline(cpu, 0x8009D920);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)60, (f32)cpu->fpr[2]);   /* stfs f2,60(r1) */
 label_8009D924:;
+    ppc_fp_available_inline(cpu, 0x8009D924);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)64, (f32)cpu->fpr[1]);   /* stfs f1,64(r1) */
 label_8009D928:;
+    ppc_fp_available_inline(cpu, 0x8009D928);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)68, (f32)cpu->fpr[0]);   /* stfs f0,68(r1) */
 label_8009D92C:;
     cpu->lr = 0x8009D930u;   /* continuation of the call at 8009D92C */
@@ -725,8 +738,10 @@ label_8009D92C:;
 label_8009DCC0:;
     cpu->gpr[11] = cpu->gpr[1] + 192u;   /* addi r11,r1,192 */
 label_8009DCC4:;
+    ppc_fp_available_inline(cpu, 0x8009DCC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)200, false, 0u, false, 0x8009DCC4u);   /* psq_l f31, 200(r1), 0, 0 */
 label_8009DCC8:;
+    ppc_fp_available_inline(cpu, 0x8009DCC8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)192);   /* lfd f31,192(r1) */
 label_8009DCCC:;
     cpu->lr = 0x8009DCD0u;   /* continuation of the call at 8009DCCC */
@@ -1286,15 +1301,19 @@ label_8009D8E8:;
 label_8009D8EC:;
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)148);   /* lwz r0,148(r24) */
 label_8009D8F0:;
+    ppc_fp_available_inline(cpu, 0x8009D8F0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)0);   /* lfs f3,0(r6) */
     cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
 label_8009D8F4:;
+    ppc_fp_available_inline(cpu, 0x8009D8F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)4);   /* lfs f2,4(r6) */
     cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
 label_8009D8F8:;
+    ppc_fp_available_inline(cpu, 0x8009D8F8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)8);   /* lfs f1,8(r6) */
     cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_8009D8FC:;
+    ppc_fp_available_inline(cpu, 0x8009D8FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)12);   /* lfs f0,12(r6) */
     cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_8009D900:;
@@ -1312,12 +1331,16 @@ label_8009D914:;
 label_8009D918:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r1) */
 label_8009D91C:;
+    ppc_fp_available_inline(cpu, 0x8009D91C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)56, (f32)cpu->fpr[3]);   /* stfs f3,56(r1) */
 label_8009D920:;
+    ppc_fp_available_inline(cpu, 0x8009D920);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)60, (f32)cpu->fpr[2]);   /* stfs f2,60(r1) */
 label_8009D924:;
+    ppc_fp_available_inline(cpu, 0x8009D924);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)64, (f32)cpu->fpr[1]);   /* stfs f1,64(r1) */
 label_8009D928:;
+    ppc_fp_available_inline(cpu, 0x8009D928);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)68, (f32)cpu->fpr[0]);   /* stfs f0,68(r1) */
 label_8009D92C:;
     cpu->lr = 0x8009D930u;   /* continuation of the call at 8009D92C */
@@ -1325,8 +1348,10 @@ label_8009D92C:;
 label_8009DCC0:;
     cpu->gpr[11] = cpu->gpr[1] + 192u;   /* addi r11,r1,192 */
 label_8009DCC4:;
+    ppc_fp_available_inline(cpu, 0x8009DCC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)200, false, 0u, false, 0x8009DCC4u);   /* psq_l f31, 200(r1), 0, 0 */
 label_8009DCC8:;
+    ppc_fp_available_inline(cpu, 0x8009DCC8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)192);   /* lfd f31,192(r1) */
 label_8009DCCC:;
     cpu->lr = 0x8009DCD0u;   /* continuation of the call at 8009DCCC */
@@ -1365,15 +1390,19 @@ label_8009D8E8:;
 label_8009D8EC:;
     cpu->gpr[0] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)148);   /* lwz r0,148(r24) */
 label_8009D8F0:;
+    ppc_fp_available_inline(cpu, 0x8009D8F0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)0);   /* lfs f3,0(r6) */
     cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
 label_8009D8F4:;
+    ppc_fp_available_inline(cpu, 0x8009D8F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)4);   /* lfs f2,4(r6) */
     cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
 label_8009D8F8:;
+    ppc_fp_available_inline(cpu, 0x8009D8F8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)8);   /* lfs f1,8(r6) */
     cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
 label_8009D8FC:;
+    ppc_fp_available_inline(cpu, 0x8009D8FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[6] + (u32)(s32)12);   /* lfs f0,12(r6) */
     cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
 label_8009D900:;
@@ -1391,12 +1420,16 @@ label_8009D914:;
 label_8009D918:;
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r1) */
 label_8009D91C:;
+    ppc_fp_available_inline(cpu, 0x8009D91C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)56, (f32)cpu->fpr[3]);   /* stfs f3,56(r1) */
 label_8009D920:;
+    ppc_fp_available_inline(cpu, 0x8009D920);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)60, (f32)cpu->fpr[2]);   /* stfs f2,60(r1) */
 label_8009D924:;
+    ppc_fp_available_inline(cpu, 0x8009D924);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)64, (f32)cpu->fpr[1]);   /* stfs f1,64(r1) */
 label_8009D928:;
+    ppc_fp_available_inline(cpu, 0x8009D928);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)68, (f32)cpu->fpr[0]);   /* stfs f0,68(r1) */
 label_8009D92C:;
     cpu->lr = 0x8009D930u;   /* continuation of the call at 8009D92C */
@@ -1408,12 +1441,16 @@ u32 tls_native_fn_8009D930(CPUState* cpu) {
     cpu->gpr[8] = 0u;   /* li r8,0 */
     cpu->gpr[9] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)20);   /* lwz r9,20(r24) */
     cpu->gpr[7] = cpu->gpr[13] + 4294934876u;   /* addi r7,r13,-32420 */
+    ppc_fp_available_inline(cpu, 0x8009D940);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)56);   /* lfs f3,56(r1) */
     cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
+    ppc_fp_available_inline(cpu, 0x8009D944);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)60);   /* lfs f2,60(r1) */
     cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
+    ppc_fp_available_inline(cpu, 0x8009D948);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)64);   /* lfs f1,64(r1) */
     cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
+    ppc_fp_available_inline(cpu, 0x8009D94C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)68);   /* lfs f0,68(r1) */
     cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
     cpu->gpr[6] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)40);   /* lwz r6,40(r1) */
@@ -1429,9 +1466,13 @@ u32 tls_native_fn_8009D930(CPUState* cpu) {
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)92, cpu->gpr[9]);   /* stw r9,92(r1) */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)100, cpu->gpr[31]);   /* stw r31,100(r1) */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)104, cpu->gpr[8]);   /* stw r8,104(r1) */
+    ppc_fp_available_inline(cpu, 0x8009D984);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)108, (f32)cpu->fpr[3]);   /* stfs f3,108(r1) */
+    ppc_fp_available_inline(cpu, 0x8009D988);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)112, (f32)cpu->fpr[2]);   /* stfs f2,112(r1) */
+    ppc_fp_available_inline(cpu, 0x8009D98C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)116, (f32)cpu->fpr[1]);   /* stfs f1,116(r1) */
+    ppc_fp_available_inline(cpu, 0x8009D990);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)120, (f32)cpu->fpr[0]);   /* stfs f0,120(r1) */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)124, cpu->gpr[30]);   /* stw r30,124(r1) */
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)128, cpu->gpr[7]);   /* stw r7,128(r1) */
@@ -1441,6 +1482,1536 @@ u32 tls_native_fn_8009D930(CPUState* cpu) {
     mem_write32(cpu, cpu->gpr[1] + (u32)(s32)144, cpu->gpr[0]);   /* stw r0,144(r1) */
     cpu->lr = 0x8009D9B0u;
     return 0x800BC438u;
+}
+
+u32 tls_native_fn_8009D9B0(CPUState* cpu) {
+    goto label_8009D9B0;   /* the region is a graph: enter at the row's pc */
+label_8009D9B0:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[25] + (u32)(s32)0);   /* lwz r0,0(r25) */
+label_8009D9B4:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)12);   /* lwz r4,12(r24) */
+label_8009D9B8:;
+    cpu->gpr[3] = tls_rotl32(cpu->gpr[0], 2) & 0xFFFFFFFCu;   /* rlwinm r3, r0, 2, 0, 29 */
+label_8009D9BC:;
+    cpu->gpr[0] = mem_read8(cpu, cpu->gpr[13] + (u32)(s32)-26384);   /* lbz r0,-26384(r13) */
+label_8009D9C0:;
+    cpu->gpr[3] = cpu->gpr[4] + cpu->gpr[3];   /* add r3, r4, r3 */
+label_8009D9C4:;
+    ppc_fp_available_inline(cpu, 0x8009D9C4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = (f64)tls_ldf32(cpu, cpu->gpr[2] + (u32)(s32)-31064);   /* lfs f31,-31064(r2) */
+    cpu->ps1[31] = cpu->fpr[31];   /* lfs writes the paired-single half too */
+label_8009D9C8:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)80);   /* lwz r3,80(r3) */
+label_8009D9CC:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009D9D0:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)128, cpu->gpr[3]);   /* stw r3,128(r1) */
+label_8009D9D4:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA1C;   /* 12, 2, 0x8009DA1C */
+label_8009D9D8:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r4,-26380(r13) */
+label_8009D9DC:;
+    cpu->gpr[3] = cpu->gpr[1] + 24u;   /* addi r3,r1,24 */
+label_8009D9E0:;
+    ppc_fp_available_inline(cpu, 0x8009D9E0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[24] + (u32)(s32)56);   /* lfs f0,56(r24) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009D9E4:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)12);   /* lwz r4,12(r4) */
+label_8009D9E8:;
+    ppc_fp_available_inline(cpu, 0x8009D9E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[2] = (f64)tls_ldf32(cpu, cpu->gpr[24] + (u32)(s32)52);   /* lfs f2,52(r24) */
+    cpu->ps1[2] = cpu->fpr[2];   /* lfs writes the paired-single half too */
+label_8009D9EC:;
+    ppc_fp_available_inline(cpu, 0x8009D9EC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[4] = (f64)tls_ldf32(cpu, cpu->gpr[4] + (u32)(s32)132);   /* lfs f4,132(r4) */
+    cpu->ps1[4] = cpu->fpr[4];   /* lfs writes the paired-single half too */
+label_8009D9F0:;
+    ppc_fp_available_inline(cpu, 0x8009D9F0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[3] = (f64)tls_ldf32(cpu, cpu->gpr[4] + (u32)(s32)128);   /* lfs f3,128(r4) */
+    cpu->ps1[3] = cpu->fpr[3];   /* lfs writes the paired-single half too */
+label_8009D9F4:;
+    ppc_fp_available_inline(cpu, 0x8009D9F4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_fsubs(cpu, 4u, 4u, 0u);   /* fsubs f4, f4, f0 */
+label_8009D9F8:;
+    ppc_fp_available_inline(cpu, 0x8009D9F8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[1] = (f64)tls_ldf32(cpu, cpu->gpr[4] + (u32)(s32)124);   /* lfs f1,124(r4) */
+    cpu->ps1[1] = cpu->fpr[1];   /* lfs writes the paired-single half too */
+label_8009D9FC:;
+    ppc_fp_available_inline(cpu, 0x8009D9FC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[24] + (u32)(s32)48);   /* lfs f0,48(r24) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DA00:;
+    ppc_fp_available_inline(cpu, 0x8009DA00);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_fsubs(cpu, 2u, 3u, 2u);   /* fsubs f2, f3, f2 */
+label_8009DA04:;
+    ppc_fp_available_inline(cpu, 0x8009DA04);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_fsubs(cpu, 0u, 1u, 0u);   /* fsubs f0, f1, f0 */
+label_8009DA08:;
+    ppc_fp_available_inline(cpu, 0x8009DA08);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)28, (f32)cpu->fpr[2]);   /* stfs f2,28(r1) */
+label_8009DA0C:;
+    ppc_fp_available_inline(cpu, 0x8009DA0C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)24, (f32)cpu->fpr[0]);   /* stfs f0,24(r1) */
+label_8009DA10:;
+    ppc_fp_available_inline(cpu, 0x8009DA10);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[1] + (u32)(s32)32, (f32)cpu->fpr[4]);   /* stfs f4,32(r1) */
+label_8009DA14:;
+    cpu->lr = 0x8009DA18u;   /* continuation of the call at 8009DA14 */
+    return 0x805F9940u;
+label_8009DA1C:;
+    cpu->gpr[0] = cpu->gpr[26] & 0x00000004u;   /* rlwinm. r0,r26,0,29,29 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DA20:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA44;   /* 12, 2, 0x8009DA44 */
+label_8009DA24:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)92);   /* lwz r3,92(r24) */
+label_8009DA28:;
+    { s32 val_a = (s32)(cpu->gpr[3]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r3, 0 */
+label_8009DA2C:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA34;   /* 12, 2, 0x8009DA34 */
+label_8009DA30:;
+    goto label_8009DA40;   /* b 0x8009DA40 */
+label_8009DA34:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)132);   /* lwz r3,132(r24) */
+label_8009DA38:;
+    cpu->gpr[4] = cpu->gpr[24] + 48u;   /* addi r4,r24,48 */
+label_8009DA3C:;
+    cpu->lr = 0x8009DA40u;   /* continuation of the call at 8009DA3C */
+    return 0x800C258Cu;
+label_8009DA40:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)104, cpu->gpr[3]);   /* stw r3,104(r1) */
+label_8009DA44:;
+    cpu->gpr[6] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r6,-26380(r13) */
+label_8009DA48:;
+    cpu->gpr[5] = 0u;   /* li r5,0 */
+label_8009DA4C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)2388);   /* lwz r0,2388(r6) */
+label_8009DA50:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA54:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA80;   /* 12, 2, 0x8009DA80 */
+label_8009DA58:;
+    cpu->gpr[4] = cpu->gpr[6] + 0x00010000u;   /* addis r4,r6,1 */
+label_8009DA5C:;
+    cpu->gpr[3] = 4096u;   /* li r3,4096 */
+label_8009DA60:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DA64:;
+    cpu->gpr[0] = cpu->gpr[4] + 4294963200u;   /* addi r0,r4,-4096 */
+label_8009DA68:;
+    cpu->gpr[3] = cpu->gpr[4] | ~cpu->gpr[3];   /* orc r3, r4, r3 */
+label_8009DA6C:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 31) & 0x7FFFFFFFu;   /* rlwinm r0, r0, 31, 1, 31 */
+label_8009DA70:;
+    cpu->gpr[0] = cpu->gpr[3] - cpu->gpr[0];   /* subf r0, r0, r3 */
+label_8009DA74:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 1) & 0x00000001u;   /* rlwinm. r0, r0, 1, 31, 31 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DA78:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DA80;   /* 4, 2, 0x8009DA80 */
+label_8009DA7C:;
+    cpu->gpr[5] = 1u;   /* li r5,1 */
+label_8009DA80:;
+    { s32 val_a = (s32)(cpu->gpr[5]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r5, 0 */
+label_8009DA84:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBA8;   /* 12, 2, 0x8009DBA8 */
+label_8009DA88:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26392);   /* lwz r3,-26392(r13) */
+label_8009DA8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)920);   /* lwz r0,920(r3) */
+label_8009DA90:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA94:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DAA4;   /* 4, 2, 0x8009DAA4 */
+label_8009DA98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)760);   /* lwz r0,760(r6) */
+label_8009DA9C:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(8u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 8 */
+label_8009DAA0:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DBA8;   /* 4, 2, 0x8009DBA8 */
+label_8009DAA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DAA8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DAAC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DAB0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAB4:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DAB8:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DABC:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)16, cpu->gpr[5]);   /* stw r5,16(r1) */
+label_8009DAC0:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DAC4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)20, cpu->gpr[4]);   /* stw r4,20(r1) */
+label_8009DACC:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DAD8;   /* 12, 2, 0x8009DAD8 */
+label_8009DAD0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DAD4:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DAD8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DADC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAE0:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DAE4:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DAE8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DAEC:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DAF0:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DAF4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAF8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DB94;   /* 12, 2, 0x8009DB94 */
+label_8009DAFC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DB00:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DB04:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DB08:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DB0C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DB10:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DB14:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DB18:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DB1C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DB20:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DB24:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DB28:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DB2C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DB30:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DB34:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DB38:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DB3C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DB40:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DB44:;
+    ppc_fp_available_inline(cpu, 0x8009DB44);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB48:;
+    ppc_fp_available_inline(cpu, 0x8009DB48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DB4C:;
+    ppc_fp_available_inline(cpu, 0x8009DB4C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB50:;
+    ppc_fp_available_inline(cpu, 0x8009DB50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DB54:;
+    ppc_fp_available_inline(cpu, 0x8009DB54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB58:;
+    ppc_fp_available_inline(cpu, 0x8009DB58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DB5C:;
+    ppc_fp_available_inline(cpu, 0x8009DB5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB60:;
+    ppc_fp_available_inline(cpu, 0x8009DB60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DB64:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DB68:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DB6C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DB70:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DB74:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DB78:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DB7C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DB80:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DB84:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DB88:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DB8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DB90:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DB94:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DB98:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DB9C:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DBA0:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DBA4:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DBA8:;
+    { s32 val_a = (s32)(cpu->gpr[29]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r29, 0 */
+label_8009DBAC:;
+    if ((cpu->cr & 0x40000000u) == 0u) goto label_8009DCB4;   /* 4, 1, 0x8009DCB4 */
+label_8009DBB0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DBB4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DBB8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DBBC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBC0:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DBC4:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DBC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->gpr[5]);   /* stw r5,8(r1) */
+label_8009DBCC:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DBD0:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DBD4:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[4]);   /* stw r4,12(r1) */
+label_8009DBD8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBE4;   /* 12, 2, 0x8009DBE4 */
+label_8009DBDC:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DBE0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DBE4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DBE8:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBEC:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DBF0:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DBF4:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DBF8:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DBFC:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DC00:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DC04:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DCA0;   /* 12, 2, 0x8009DCA0 */
+label_8009DC08:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DC0C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DC10:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DC14:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DC18:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DC1C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DC20:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DC24:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DC28:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DC2C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DC30:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DC34:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DC38:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DC3C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DC40:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DC44:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DC48:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DC4C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DC50:;
+    ppc_fp_available_inline(cpu, 0x8009DC50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC54:;
+    ppc_fp_available_inline(cpu, 0x8009DC54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DC58:;
+    ppc_fp_available_inline(cpu, 0x8009DC58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC5C:;
+    ppc_fp_available_inline(cpu, 0x8009DC5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DC60:;
+    ppc_fp_available_inline(cpu, 0x8009DC60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC64:;
+    ppc_fp_available_inline(cpu, 0x8009DC64);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DC68:;
+    ppc_fp_available_inline(cpu, 0x8009DC68);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC6C:;
+    ppc_fp_available_inline(cpu, 0x8009DC6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DC70:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DC74:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DC78:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DC7C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DC80:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DC84:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DC88:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DC8C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DC90:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DC94:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DC98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DC9C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DCA0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DCA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DCA8:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DCAC:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DCB0:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DCB4:;
+    ppc_fp_available_inline(cpu, 0x8009DCB4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[1] = cpu->fpr[31];   /* fmr f1, f31 */
+label_8009DCB8:;
+    cpu->gpr[3] = cpu->gpr[1] + 72u;   /* addi r3,r1,72 */
+label_8009DCBC:;
+    cpu->lr = 0x8009DCC0u;   /* the chunk's bl */
+    goto label_8009DE60;   /* INLINED: the callee cannot return, so its code is in this region */
+label_8009DCC0:;
+    cpu->gpr[11] = cpu->gpr[1] + 192u;   /* addi r11,r1,192 */
+label_8009DCC4:;
+    ppc_fp_available_inline(cpu, 0x8009DCC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)200, false, 0u, false, 0x8009DCC4u);   /* psq_l f31, 200(r1), 0, 0 */
+label_8009DCC8:;
+    ppc_fp_available_inline(cpu, 0x8009DCC8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)192);   /* lfd f31,192(r1) */
+label_8009DCCC:;
+    cpu->lr = 0x8009DCD0u;   /* continuation of the call at 8009DCCC */
+    return 0x80695EECu;
+label_8009DE60:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)-96; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -96(r1) */
+label_8009DE64:;
+    cpu->gpr[0] = cpu->lr;   /* mflr r0 */
+label_8009DE68:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)100, cpu->gpr[0]);   /* stw r0,100(r1) */
+label_8009DE6C:;
+    ppc_fp_available_inline(cpu, 0x8009DE6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)88, cpu->fpr[31]);   /* stfd f31,88(r1) */
+label_8009DE70:;
+    ppc_fp_available_inline(cpu, 0x8009DE70);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = cpu->fpr[1];   /* fmr f31, f1 */
+label_8009DE74:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)48; for (u32 k = 22u; k < 32u; k++) mem_write32(cpu, ea + 4u * (k - 22u), cpu->gpr[k]); }   /* stmw r22, 48(r1) */
+label_8009DE78:;
+    cpu->gpr[23] = cpu->gpr[3];   /* or r23, r3, r3 */
+label_8009DE7C:;
+    cpu->gpr[29] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)8);   /* lwz r29,8(r3) */
+label_8009DE80:;
+    cpu->gpr[25] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)16);   /* lwz r25,16(r3) */
+label_8009DE84:;
+    cpu->gpr[30] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)4);   /* lwz r30,4(r3) */
+label_8009DE88:;
+    cpu->gpr[28] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)12);   /* lwz r28,12(r3) */
+label_8009DE8C:;
+    cpu->gpr[4] = cpu->gpr[25];   /* or r4, r25, r25 */
+label_8009DE90:;
+    cpu->gpr[27] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)24);   /* lwz r27,24(r3) */
+label_8009DE94:;
+    cpu->gpr[26] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)28);   /* lwz r26,28(r3) */
+label_8009DE98:;
+    cpu->gpr[24] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)20);   /* lwz r24,20(r3) */
+label_8009DE9C:;
+    cpu->gpr[31] = mem_read32(cpu, cpu->gpr[29] + (u32)(s32)8);   /* lwz r31,8(r29) */
+label_8009DEA0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DEA4:;
+    cpu->lr = 0x8009DEA8u;   /* continuation of the call at 8009DEA4 */
+    return 0x800BDB40u;
+}
+
+u32 tls_native_fn_8009DA18(CPUState* cpu) {
+    goto label_8009DA18;   /* the region is a graph: enter at the row's pc */
+label_8009DA18:;
+    ppc_fp_available_inline(cpu, 0x8009DA18);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = cpu->fpr[1];   /* fmr f31, f1 */
+label_8009DA1C:;
+    cpu->gpr[0] = cpu->gpr[26] & 0x00000004u;   /* rlwinm. r0,r26,0,29,29 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DA20:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA44;   /* 12, 2, 0x8009DA44 */
+label_8009DA24:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)92);   /* lwz r3,92(r24) */
+label_8009DA28:;
+    { s32 val_a = (s32)(cpu->gpr[3]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r3, 0 */
+label_8009DA2C:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA34;   /* 12, 2, 0x8009DA34 */
+label_8009DA30:;
+    goto label_8009DA40;   /* b 0x8009DA40 */
+label_8009DA34:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[24] + (u32)(s32)132);   /* lwz r3,132(r24) */
+label_8009DA38:;
+    cpu->gpr[4] = cpu->gpr[24] + 48u;   /* addi r4,r24,48 */
+label_8009DA3C:;
+    cpu->lr = 0x8009DA40u;   /* continuation of the call at 8009DA3C */
+    return 0x800C258Cu;
+label_8009DA40:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)104, cpu->gpr[3]);   /* stw r3,104(r1) */
+label_8009DA44:;
+    cpu->gpr[6] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r6,-26380(r13) */
+label_8009DA48:;
+    cpu->gpr[5] = 0u;   /* li r5,0 */
+label_8009DA4C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)2388);   /* lwz r0,2388(r6) */
+label_8009DA50:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA54:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA80;   /* 12, 2, 0x8009DA80 */
+label_8009DA58:;
+    cpu->gpr[4] = cpu->gpr[6] + 0x00010000u;   /* addis r4,r6,1 */
+label_8009DA5C:;
+    cpu->gpr[3] = 4096u;   /* li r3,4096 */
+label_8009DA60:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DA64:;
+    cpu->gpr[0] = cpu->gpr[4] + 4294963200u;   /* addi r0,r4,-4096 */
+label_8009DA68:;
+    cpu->gpr[3] = cpu->gpr[4] | ~cpu->gpr[3];   /* orc r3, r4, r3 */
+label_8009DA6C:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 31) & 0x7FFFFFFFu;   /* rlwinm r0, r0, 31, 1, 31 */
+label_8009DA70:;
+    cpu->gpr[0] = cpu->gpr[3] - cpu->gpr[0];   /* subf r0, r0, r3 */
+label_8009DA74:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 1) & 0x00000001u;   /* rlwinm. r0, r0, 1, 31, 31 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DA78:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DA80;   /* 4, 2, 0x8009DA80 */
+label_8009DA7C:;
+    cpu->gpr[5] = 1u;   /* li r5,1 */
+label_8009DA80:;
+    { s32 val_a = (s32)(cpu->gpr[5]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r5, 0 */
+label_8009DA84:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBA8;   /* 12, 2, 0x8009DBA8 */
+label_8009DA88:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26392);   /* lwz r3,-26392(r13) */
+label_8009DA8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)920);   /* lwz r0,920(r3) */
+label_8009DA90:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA94:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DAA4;   /* 4, 2, 0x8009DAA4 */
+label_8009DA98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)760);   /* lwz r0,760(r6) */
+label_8009DA9C:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(8u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 8 */
+label_8009DAA0:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DBA8;   /* 4, 2, 0x8009DBA8 */
+label_8009DAA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DAA8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DAAC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DAB0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAB4:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DAB8:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DABC:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)16, cpu->gpr[5]);   /* stw r5,16(r1) */
+label_8009DAC0:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DAC4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)20, cpu->gpr[4]);   /* stw r4,20(r1) */
+label_8009DACC:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DAD8;   /* 12, 2, 0x8009DAD8 */
+label_8009DAD0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DAD4:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DAD8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DADC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAE0:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DAE4:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DAE8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DAEC:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DAF0:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DAF4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAF8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DB94;   /* 12, 2, 0x8009DB94 */
+label_8009DAFC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DB00:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DB04:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DB08:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DB0C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DB10:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DB14:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DB18:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DB1C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DB20:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DB24:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DB28:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DB2C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DB30:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DB34:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DB38:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DB3C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DB40:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DB44:;
+    ppc_fp_available_inline(cpu, 0x8009DB44);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB48:;
+    ppc_fp_available_inline(cpu, 0x8009DB48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DB4C:;
+    ppc_fp_available_inline(cpu, 0x8009DB4C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB50:;
+    ppc_fp_available_inline(cpu, 0x8009DB50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DB54:;
+    ppc_fp_available_inline(cpu, 0x8009DB54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB58:;
+    ppc_fp_available_inline(cpu, 0x8009DB58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DB5C:;
+    ppc_fp_available_inline(cpu, 0x8009DB5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB60:;
+    ppc_fp_available_inline(cpu, 0x8009DB60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DB64:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DB68:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DB6C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DB70:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DB74:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DB78:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DB7C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DB80:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DB84:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DB88:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DB8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DB90:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DB94:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DB98:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DB9C:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DBA0:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DBA4:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DBA8:;
+    { s32 val_a = (s32)(cpu->gpr[29]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r29, 0 */
+label_8009DBAC:;
+    if ((cpu->cr & 0x40000000u) == 0u) goto label_8009DCB4;   /* 4, 1, 0x8009DCB4 */
+label_8009DBB0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DBB4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DBB8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DBBC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBC0:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DBC4:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DBC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->gpr[5]);   /* stw r5,8(r1) */
+label_8009DBCC:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DBD0:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DBD4:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[4]);   /* stw r4,12(r1) */
+label_8009DBD8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBE4;   /* 12, 2, 0x8009DBE4 */
+label_8009DBDC:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DBE0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DBE4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DBE8:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBEC:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DBF0:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DBF4:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DBF8:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DBFC:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DC00:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DC04:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DCA0;   /* 12, 2, 0x8009DCA0 */
+label_8009DC08:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DC0C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DC10:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DC14:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DC18:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DC1C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DC20:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DC24:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DC28:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DC2C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DC30:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DC34:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DC38:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DC3C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DC40:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DC44:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DC48:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DC4C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DC50:;
+    ppc_fp_available_inline(cpu, 0x8009DC50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC54:;
+    ppc_fp_available_inline(cpu, 0x8009DC54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DC58:;
+    ppc_fp_available_inline(cpu, 0x8009DC58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC5C:;
+    ppc_fp_available_inline(cpu, 0x8009DC5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DC60:;
+    ppc_fp_available_inline(cpu, 0x8009DC60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC64:;
+    ppc_fp_available_inline(cpu, 0x8009DC64);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DC68:;
+    ppc_fp_available_inline(cpu, 0x8009DC68);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC6C:;
+    ppc_fp_available_inline(cpu, 0x8009DC6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DC70:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DC74:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DC78:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DC7C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DC80:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DC84:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DC88:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DC8C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DC90:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DC94:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DC98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DC9C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DCA0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DCA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DCA8:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DCAC:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DCB0:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DCB4:;
+    ppc_fp_available_inline(cpu, 0x8009DCB4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[1] = cpu->fpr[31];   /* fmr f1, f31 */
+label_8009DCB8:;
+    cpu->gpr[3] = cpu->gpr[1] + 72u;   /* addi r3,r1,72 */
+label_8009DCBC:;
+    cpu->lr = 0x8009DCC0u;   /* the chunk's bl */
+    goto label_8009DE60;   /* INLINED: the callee cannot return, so its code is in this region */
+label_8009DCC0:;
+    cpu->gpr[11] = cpu->gpr[1] + 192u;   /* addi r11,r1,192 */
+label_8009DCC4:;
+    ppc_fp_available_inline(cpu, 0x8009DCC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)200, false, 0u, false, 0x8009DCC4u);   /* psq_l f31, 200(r1), 0, 0 */
+label_8009DCC8:;
+    ppc_fp_available_inline(cpu, 0x8009DCC8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)192);   /* lfd f31,192(r1) */
+label_8009DCCC:;
+    cpu->lr = 0x8009DCD0u;   /* continuation of the call at 8009DCCC */
+    return 0x80695EECu;
+label_8009DE60:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)-96; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -96(r1) */
+label_8009DE64:;
+    cpu->gpr[0] = cpu->lr;   /* mflr r0 */
+label_8009DE68:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)100, cpu->gpr[0]);   /* stw r0,100(r1) */
+label_8009DE6C:;
+    ppc_fp_available_inline(cpu, 0x8009DE6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)88, cpu->fpr[31]);   /* stfd f31,88(r1) */
+label_8009DE70:;
+    ppc_fp_available_inline(cpu, 0x8009DE70);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = cpu->fpr[1];   /* fmr f31, f1 */
+label_8009DE74:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)48; for (u32 k = 22u; k < 32u; k++) mem_write32(cpu, ea + 4u * (k - 22u), cpu->gpr[k]); }   /* stmw r22, 48(r1) */
+label_8009DE78:;
+    cpu->gpr[23] = cpu->gpr[3];   /* or r23, r3, r3 */
+label_8009DE7C:;
+    cpu->gpr[29] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)8);   /* lwz r29,8(r3) */
+label_8009DE80:;
+    cpu->gpr[25] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)16);   /* lwz r25,16(r3) */
+label_8009DE84:;
+    cpu->gpr[30] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)4);   /* lwz r30,4(r3) */
+label_8009DE88:;
+    cpu->gpr[28] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)12);   /* lwz r28,12(r3) */
+label_8009DE8C:;
+    cpu->gpr[4] = cpu->gpr[25];   /* or r4, r25, r25 */
+label_8009DE90:;
+    cpu->gpr[27] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)24);   /* lwz r27,24(r3) */
+label_8009DE94:;
+    cpu->gpr[26] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)28);   /* lwz r26,28(r3) */
+label_8009DE98:;
+    cpu->gpr[24] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)20);   /* lwz r24,20(r3) */
+label_8009DE9C:;
+    cpu->gpr[31] = mem_read32(cpu, cpu->gpr[29] + (u32)(s32)8);   /* lwz r31,8(r29) */
+label_8009DEA0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DEA4:;
+    cpu->lr = 0x8009DEA8u;   /* continuation of the call at 8009DEA4 */
+    return 0x800BDB40u;
+}
+
+u32 tls_native_fn_8009DA40(CPUState* cpu) {
+    goto label_8009DA40;   /* the region is a graph: enter at the row's pc */
+label_8009DA40:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)104, cpu->gpr[3]);   /* stw r3,104(r1) */
+label_8009DA44:;
+    cpu->gpr[6] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r6,-26380(r13) */
+label_8009DA48:;
+    cpu->gpr[5] = 0u;   /* li r5,0 */
+label_8009DA4C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)2388);   /* lwz r0,2388(r6) */
+label_8009DA50:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA54:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DA80;   /* 12, 2, 0x8009DA80 */
+label_8009DA58:;
+    cpu->gpr[4] = cpu->gpr[6] + 0x00010000u;   /* addis r4,r6,1 */
+label_8009DA5C:;
+    cpu->gpr[3] = 4096u;   /* li r3,4096 */
+label_8009DA60:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DA64:;
+    cpu->gpr[0] = cpu->gpr[4] + 4294963200u;   /* addi r0,r4,-4096 */
+label_8009DA68:;
+    cpu->gpr[3] = cpu->gpr[4] | ~cpu->gpr[3];   /* orc r3, r4, r3 */
+label_8009DA6C:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 31) & 0x7FFFFFFFu;   /* rlwinm r0, r0, 31, 1, 31 */
+label_8009DA70:;
+    cpu->gpr[0] = cpu->gpr[3] - cpu->gpr[0];   /* subf r0, r0, r3 */
+label_8009DA74:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 1) & 0x00000001u;   /* rlwinm. r0, r0, 1, 31, 31 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[0]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DA78:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DA80;   /* 4, 2, 0x8009DA80 */
+label_8009DA7C:;
+    cpu->gpr[5] = 1u;   /* li r5,1 */
+label_8009DA80:;
+    { s32 val_a = (s32)(cpu->gpr[5]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r5, 0 */
+label_8009DA84:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBA8;   /* 12, 2, 0x8009DBA8 */
+label_8009DA88:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26392);   /* lwz r3,-26392(r13) */
+label_8009DA8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)920);   /* lwz r0,920(r3) */
+label_8009DA90:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 0 */
+label_8009DA94:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DAA4;   /* 4, 2, 0x8009DAA4 */
+label_8009DA98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[6] + (u32)(s32)760);   /* lwz r0,760(r6) */
+label_8009DA9C:;
+    { s32 val_a = (s32)(cpu->gpr[0]); s32 val_b = (s32)(8u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r0, 8 */
+label_8009DAA0:;
+    if ((cpu->cr & 0x20000000u) == 0u) goto label_8009DBA8;   /* 4, 2, 0x8009DBA8 */
+label_8009DAA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DAA8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DAAC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DAB0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAB4:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DAB8:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DABC:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)16, cpu->gpr[5]);   /* stw r5,16(r1) */
+label_8009DAC0:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DAC4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)20, cpu->gpr[4]);   /* stw r4,20(r1) */
+label_8009DACC:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DAD8;   /* 12, 2, 0x8009DAD8 */
+label_8009DAD0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DAD4:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DAD8:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DADC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DAE0:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DAE4:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DAE8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DAEC:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DAF0:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DAF4:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DAF8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DB94;   /* 12, 2, 0x8009DB94 */
+label_8009DAFC:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DB00:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DB04:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DB08:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DB0C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DB10:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DB14:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DB18:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DB1C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DB20:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DB24:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DB28:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DB2C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DB30:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DB34:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DB38:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DB3C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DB40:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DB44:;
+    ppc_fp_available_inline(cpu, 0x8009DB44);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB48:;
+    ppc_fp_available_inline(cpu, 0x8009DB48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DB4C:;
+    ppc_fp_available_inline(cpu, 0x8009DB4C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB50:;
+    ppc_fp_available_inline(cpu, 0x8009DB50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DB54:;
+    ppc_fp_available_inline(cpu, 0x8009DB54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB58:;
+    ppc_fp_available_inline(cpu, 0x8009DB58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DB5C:;
+    ppc_fp_available_inline(cpu, 0x8009DB5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DB60:;
+    ppc_fp_available_inline(cpu, 0x8009DB60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DB64:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DB68:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DB6C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DB70:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DB74:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DB78:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DB7C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DB80:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DB84:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DB88:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DB8C:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DB90:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DB94:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DB98:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DB9C:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DBA0:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DBA4:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DBA8:;
+    { s32 val_a = (s32)(cpu->gpr[29]); s32 val_b = (s32)(0u); u32 cr_bits = 0;
+      if (val_a < val_b)  cr_bits |= 0x8u;
+      if (val_a > val_b)  cr_bits |= 0x4u;
+      if (val_a == val_b) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }   /* cmpwi r29, 0 */
+label_8009DBAC:;
+    if ((cpu->cr & 0x40000000u) == 0u) goto label_8009DCB4;   /* 4, 1, 0x8009DCB4 */
+label_8009DBB0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DBB4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r5,72(r1) */
+label_8009DBB8:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r0,2392(r3) */
+label_8009DBBC:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBC0:;
+    cpu->gpr[4] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r4,-30372(r4) */
+label_8009DBC4:;
+    cpu->gpr[0] = tls_rotl32(cpu->gpr[0], 3) & 0xFFFFFFF8u;   /* rlwinm r0, r0, 3, 0, 28 */
+label_8009DBC8:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)8, cpu->gpr[5]);   /* stw r5,8(r1) */
+label_8009DBCC:;
+    cpu->gpr[0] = cpu->gpr[3] + cpu->gpr[0];   /* add r0, r3, r0 */
+label_8009DBD0:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)2396u;
+      cpu->gpr[6] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r6, r0, 2396 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[6]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DBD4:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)12, cpu->gpr[4]);   /* stw r4,12(r1) */
+label_8009DBD8:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DBE4;   /* 12, 2, 0x8009DBE4 */
+label_8009DBDC:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)0, cpu->gpr[5]);   /* stw r5,0(r6) */
+label_8009DBE0:;
+    mem_write32(cpu, cpu->gpr[6] + (u32)(s32)4, cpu->gpr[4]);   /* stw r4,4(r6) */
+label_8009DBE4:;
+    cpu->gpr[5] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)2392);   /* lwz r5,2392(r3) */
+label_8009DBE8:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DBEC:;
+    cpu->gpr[0] = cpu->gpr[5] + 1u;   /* addi r0,r5,1 */
+label_8009DBF0:;
+    mem_write32(cpu, cpu->gpr[3] + (u32)(s32)2392, cpu->gpr[0]);   /* stw r0,2392(r3) */
+label_8009DBF4:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r0,-30372(r4) */
+label_8009DBF8:;
+    cpu->gpr[0] = (u32)((s32)cpu->gpr[0] * 76);   /* mulli r0, r0, 76 */
+label_8009DBFC:;
+    cpu->gpr[0] = cpu->gpr[4] + cpu->gpr[0];   /* add r0, r4, r0 */
+label_8009DC00:;
+    { u64 tls_res = (u64)cpu->gpr[0] + (u64)(u32)(s32)-30368u;
+      cpu->gpr[4] = (u32)tls_res;
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((u32)(tls_res >> 32) & 1u) << 29); }   /* addic. r4, r0, -30368 */
+    { u32 cr_bits = 0; s32 cr_value = (s32)(cpu->gpr[4]);
+      if (cr_value < 0)  cr_bits |= 0x8u;
+      if (cr_value > 0)  cr_bits |= 0x4u;
+      if (cr_value == 0) cr_bits |= 0x2u;
+      cr_bits |= (cpu->xer >> 31) & 1u;
+      cpu->cr = (cpu->cr & 0x0FFFFFFFu) | (cr_bits << 28u); }
+label_8009DC04:;
+    if ((cpu->cr & 0x20000000u) != 0u) goto label_8009DCA0;   /* 12, 2, 0x8009DCA0 */
+label_8009DC08:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)72);   /* lwz r0,72(r1) */
+label_8009DC0C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)0, cpu->gpr[0]);   /* stw r0,0(r4) */
+label_8009DC10:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)76);   /* lwz r0,76(r1) */
+label_8009DC14:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)4, cpu->gpr[0]);   /* stw r0,4(r4) */
+label_8009DC18:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)80);   /* lwz r0,80(r1) */
+label_8009DC1C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)8, cpu->gpr[0]);   /* stw r0,8(r4) */
+label_8009DC20:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)84);   /* lwz r0,84(r1) */
+label_8009DC24:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)12, cpu->gpr[0]);   /* stw r0,12(r4) */
+label_8009DC28:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)88);   /* lwz r0,88(r1) */
+label_8009DC2C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)16, cpu->gpr[0]);   /* stw r0,16(r4) */
+label_8009DC30:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)92);   /* lwz r0,92(r1) */
+label_8009DC34:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)20, cpu->gpr[0]);   /* stw r0,20(r4) */
+label_8009DC38:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)96);   /* lwz r0,96(r1) */
+label_8009DC3C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)24, cpu->gpr[0]);   /* stw r0,24(r4) */
+label_8009DC40:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)100);   /* lwz r0,100(r1) */
+label_8009DC44:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)28, cpu->gpr[0]);   /* stw r0,28(r4) */
+label_8009DC48:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)104);   /* lwz r0,104(r1) */
+label_8009DC4C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)32, cpu->gpr[0]);   /* stw r0,32(r4) */
+label_8009DC50:;
+    ppc_fp_available_inline(cpu, 0x8009DC50);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)108);   /* lfs f0,108(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC54:;
+    ppc_fp_available_inline(cpu, 0x8009DC54);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)36, (f32)cpu->fpr[0]);   /* stfs f0,36(r4) */
+label_8009DC58:;
+    ppc_fp_available_inline(cpu, 0x8009DC58);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)112);   /* lfs f0,112(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC5C:;
+    ppc_fp_available_inline(cpu, 0x8009DC5C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)40, (f32)cpu->fpr[0]);   /* stfs f0,40(r4) */
+label_8009DC60:;
+    ppc_fp_available_inline(cpu, 0x8009DC60);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)116);   /* lfs f0,116(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC64:;
+    ppc_fp_available_inline(cpu, 0x8009DC64);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)44, (f32)cpu->fpr[0]);   /* stfs f0,44(r4) */
+label_8009DC68:;
+    ppc_fp_available_inline(cpu, 0x8009DC68);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[0] = (f64)tls_ldf32(cpu, cpu->gpr[1] + (u32)(s32)120);   /* lfs f0,120(r1) */
+    cpu->ps1[0] = cpu->fpr[0];   /* lfs writes the paired-single half too */
+label_8009DC6C:;
+    ppc_fp_available_inline(cpu, 0x8009DC6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf32(cpu, cpu->gpr[4] + (u32)(s32)48, (f32)cpu->fpr[0]);   /* stfs f0,48(r4) */
+label_8009DC70:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)124);   /* lwz r0,124(r1) */
+label_8009DC74:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)52, cpu->gpr[0]);   /* stw r0,52(r4) */
+label_8009DC78:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)128);   /* lwz r0,128(r1) */
+label_8009DC7C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)56, cpu->gpr[0]);   /* stw r0,56(r4) */
+label_8009DC80:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)132);   /* lwz r0,132(r1) */
+label_8009DC84:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)60, cpu->gpr[0]);   /* stw r0,60(r4) */
+label_8009DC88:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)136);   /* lwz r0,136(r1) */
+label_8009DC8C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)64, cpu->gpr[0]);   /* stw r0,64(r4) */
+label_8009DC90:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)140);   /* lwz r0,140(r1) */
+label_8009DC94:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)68, cpu->gpr[0]);   /* stw r0,68(r4) */
+label_8009DC98:;
+    cpu->gpr[0] = mem_read32(cpu, cpu->gpr[1] + (u32)(s32)144);   /* lwz r0,144(r1) */
+label_8009DC9C:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)72, cpu->gpr[0]);   /* stw r0,72(r4) */
+label_8009DCA0:;
+    cpu->gpr[4] = cpu->gpr[3] + 0x00010000u;   /* addis r4,r3,1 */
+label_8009DCA4:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[4] + (u32)(s32)-30372);   /* lwz r3,-30372(r4) */
+label_8009DCA8:;
+    cpu->gpr[0] = cpu->gpr[3] + 1u;   /* addi r0,r3,1 */
+label_8009DCAC:;
+    mem_write32(cpu, cpu->gpr[4] + (u32)(s32)-30372, cpu->gpr[0]);   /* stw r0,-30372(r4) */
+label_8009DCB0:;
+    goto label_8009DCC0;   /* b 0x8009DCC0 */
+label_8009DCB4:;
+    ppc_fp_available_inline(cpu, 0x8009DCB4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[1] = cpu->fpr[31];   /* fmr f1, f31 */
+label_8009DCB8:;
+    cpu->gpr[3] = cpu->gpr[1] + 72u;   /* addi r3,r1,72 */
+label_8009DCBC:;
+    cpu->lr = 0x8009DCC0u;   /* the chunk's bl */
+    goto label_8009DE60;   /* INLINED: the callee cannot return, so its code is in this region */
+label_8009DCC0:;
+    cpu->gpr[11] = cpu->gpr[1] + 192u;   /* addi r11,r1,192 */
+label_8009DCC4:;
+    ppc_fp_available_inline(cpu, 0x8009DCC4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    ppc_psq_load_inline(cpu, 31u, cpu->gpr[1] + (u32)(s32)200, false, 0u, false, 0x8009DCC4u);   /* psq_l f31, 200(r1), 0, 0 */
+label_8009DCC8:;
+    ppc_fp_available_inline(cpu, 0x8009DCC8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = tls_ldf64(cpu, cpu->gpr[1] + (u32)(s32)192);   /* lfd f31,192(r1) */
+label_8009DCCC:;
+    cpu->lr = 0x8009DCD0u;   /* continuation of the call at 8009DCCC */
+    return 0x80695EECu;
+label_8009DE60:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)-96; mem_write32(cpu, ea, cpu->gpr[1]); cpu->gpr[1] = ea; }   /* stwu r1, -96(r1) */
+label_8009DE64:;
+    cpu->gpr[0] = cpu->lr;   /* mflr r0 */
+label_8009DE68:;
+    mem_write32(cpu, cpu->gpr[1] + (u32)(s32)100, cpu->gpr[0]);   /* stw r0,100(r1) */
+label_8009DE6C:;
+    ppc_fp_available_inline(cpu, 0x8009DE6C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_stf64(cpu, cpu->gpr[1] + (u32)(s32)88, cpu->fpr[31]);   /* stfd f31,88(r1) */
+label_8009DE70:;
+    ppc_fp_available_inline(cpu, 0x8009DE70);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    cpu->fpr[31] = cpu->fpr[1];   /* fmr f31, f1 */
+label_8009DE74:;
+    { u32 ea = cpu->gpr[1] + (u32)(s32)48; for (u32 k = 22u; k < 32u; k++) mem_write32(cpu, ea + 4u * (k - 22u), cpu->gpr[k]); }   /* stmw r22, 48(r1) */
+label_8009DE78:;
+    cpu->gpr[23] = cpu->gpr[3];   /* or r23, r3, r3 */
+label_8009DE7C:;
+    cpu->gpr[29] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)8);   /* lwz r29,8(r3) */
+label_8009DE80:;
+    cpu->gpr[25] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)16);   /* lwz r25,16(r3) */
+label_8009DE84:;
+    cpu->gpr[30] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)4);   /* lwz r30,4(r3) */
+label_8009DE88:;
+    cpu->gpr[28] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)12);   /* lwz r28,12(r3) */
+label_8009DE8C:;
+    cpu->gpr[4] = cpu->gpr[25];   /* or r4, r25, r25 */
+label_8009DE90:;
+    cpu->gpr[27] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)24);   /* lwz r27,24(r3) */
+label_8009DE94:;
+    cpu->gpr[26] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)28);   /* lwz r26,28(r3) */
+label_8009DE98:;
+    cpu->gpr[24] = mem_read32(cpu, cpu->gpr[3] + (u32)(s32)20);   /* lwz r24,20(r3) */
+label_8009DE9C:;
+    cpu->gpr[31] = mem_read32(cpu, cpu->gpr[29] + (u32)(s32)8);   /* lwz r31,8(r29) */
+label_8009DEA0:;
+    cpu->gpr[3] = mem_read32(cpu, cpu->gpr[13] + (u32)(s32)-26380);   /* lwz r3,-26380(r13) */
+label_8009DEA4:;
+    cpu->lr = 0x8009DEA8u;   /* continuation of the call at 8009DEA4 */
+    return 0x800BDB40u;
 }
 
 u32 tls_native_fn_8009DCD0(CPUState* cpu) {

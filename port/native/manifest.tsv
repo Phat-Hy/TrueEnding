@@ -3513,3 +3513,52 @@
 # ---- fn_8004CF3C (0x8004CF3C, fn_8004CF3C.c): 2 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x8004CF3C	tls_native_fn_8004CF3C	pc	none	yield:0x8004CFA4	# piece 0 (returns cpu->lr)
 0x8004D09C	tls_native_fn_8004D09C	pc	none	ret:84,yield:0x8004CFA4	# piece 1 (returns the caller's lr from r1+84 - 4 columns?)
+# ---- gx_beginQuadBatch (0x80074EC8, game_sequence.c): 26 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8007557C	tls_native_fn_8007557C	pc	none	yield:0x800742C8,yield:0x800748D8,yield:0x80074B24	# piece 20 (returns cpu->lr)
+0x80075860	tls_native_fn_80075860	pc	none	# piece 21 (returns cpu->lr)
+0x80075BEC	tls_native_fn_80075BEC	pc	none	# piece 22 (returns cpu->lr)
+# ---- atn_Model_loadTexMatrices (0x8009BB9C, game_reticle.c): 13 of its pieces, EMITTED from the plan (0 refused), 8 new row(s).
+0x8009BBF0	tls_native_fn_8009BBF0	pc	none	yield:0x8009BC20,yield:0x8009BC5C	# piece 1 (returns cpu->lr)
+#0x8009BD28	tls_native_fn_8009BD28	pc	none	0x8068AD58	0x8009BD34	# piece 2   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b80_aq_partial.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009BD34	tls_native_fn_8009BD34	pc	none	0x800D5C84	0x8009BD54	# piece 3   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b80_aq_partial.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8009BD54	tls_native_fn_8009BD54	pc	none	yield:0x8009BC20,yield:0x8009BC5C	# piece 4 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b80_aq_partial.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8009BDD8	tls_native_fn_8009BDD8	pc	none	yield:0x8009BC20,yield:0x8009BC5C	# piece 5 (returns cpu->lr)
+0x8009BDEC	tls_native_fn_8009BDEC	pc	none	yield:0x8009BC20,yield:0x8009BC5C	# piece 6 (returns cpu->lr)
+0x8009BE58	tls_native_fn_8009BE58	pc	none	# piece 7 (returns cpu->lr)
+0x8009BECC	tls_native_fn_8009BECC	pc	none	yield:0x8009BC20,yield:0x8009BC5C	# piece 11 (returns cpu->lr)
+# ---- atn_Model_updateMatrices (0x80091684, game_compass.c): 23 of its pieces, EMITTED from the plan (0 refused), 1 new row(s).
+0x8009170C	tls_native_fn_8009170C	pc	none	0x8008EECC	0x80091738	# piece 5
+# ---- atn_Model_setupMeshMaterial (0x8009BF3C, game_reticle.c): 28 of its pieces, EMITTED from the plan (0 refused), 14 new row(s).
+0x8009BF3C	tls_native_fn_8009BF3C	pc	none	# piece 0 (returns cpu->lr)
+0x8009BF9C	tls_native_fn_8009BF9C	pc	none	# piece 1 (returns cpu->lr)
+0x8009BFA8	tls_native_fn_8009BFA8	pc	none	# piece 2 (returns cpu->lr)
+0x8009BFCC	tls_native_fn_8009BFCC	pc	none	0x80615C40	0x8009C0D0	# piece 3
+0x8009C0D0	tls_native_fn_8009C0D0	pc	none	# piece 4 (returns cpu->lr)
+0x8009C0F0	tls_native_fn_8009C0F0	pc	none	# piece 5 (returns cpu->lr)
+0x8009C194	tls_native_fn_8009C194	pc	none	# piece 8 (returns cpu->lr)
+0x8009C1C0	tls_native_fn_8009C1C0	pc	none	ret:228	# piece 10 (returns the caller's lr from r1+228 - 4 columns?)
+0x8009C268	tls_native_fn_8009C268	pc	none	0x80615C40	0x8009C36C	# piece 16
+0x8009C36C	tls_native_fn_8009C36C	pc	none	# piece 17 (returns cpu->lr)
+0x8009C38C	tls_native_fn_8009C38C	pc	none	# piece 18 (returns cpu->lr)
+0x8009C430	tls_native_fn_8009C430	pc	none	selfdc	# piece 21 (returns cpu->lr)
+0x8009C45C	tls_native_fn_8009C45C	pc	none	selfdc	# piece 23 (returns cpu->lr)
+0x8009C4B0	tls_native_fn_8009C4B0	pc	none	# piece 25 (returns cpu->lr)
+# ---- gx_applyRenderState (0x800761A8, game_sequence.c): 11 of its pieces, EMITTED from the plan (0 refused), 8 new row(s).
+0x800761A8	tls_native_fn_800761A8	pc	none	yield:0x800761D8	# piece 0 (returns cpu->lr)
+0x80076258	tls_native_fn_80076258	pc	none	ret:36,yield:0x800761D8	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+0x8007627C	tls_native_fn_8007627C	pc	none	ret:36,yield:0x800761D8	# piece 4 (returns the caller's lr from r1+36 - 4 columns?)
+0x800762D0	tls_native_fn_800762D0	pc	none	ret:36,yield:0x800761D8	# piece 5 (returns the caller's lr from r1+36 - 4 columns?)
+0x800762E8	tls_native_fn_800762E8	pc	none	ret:36,yield:0x800761D8	# piece 6 (returns the caller's lr from r1+36 - 4 columns?)
+0x80076328	tls_native_fn_80076328	pc	none	ret:36,yield:0x800761D8	# piece 7 (returns the caller's lr from r1+36 - 4 columns?)
+0x80076344	tls_native_fn_80076344	pc	none	ret:36,yield:0x800761D8	# piece 8 (returns the caller's lr from r1+36 - 4 columns?)
+0x8007638C	tls_native_fn_8007638C	pc	none	ret:36,yield:0x800761D8	# piece 10 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- fn_8009A490 (0x8009A490, game_focus.c): 3 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8009A490	tls_native_fn_8009A490	pc	none	yield:0x8009A4B8	# piece 0 (returns cpu->lr)
+0x8009A4D8	tls_native_fn_8009A4D8	pc	none	ret:36,yield:0x8009A4B8	# piece 2 (returns the caller's lr from r1+36 - 4 columns?)
+# ---- reticle_updateTargetNodes (0x8009DCE0, game_reticle.c): 4 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
+0x8009DCE0	tls_native_fn_8009DCE0	pc	none	yield:0x8009DD08,yield:0x8009DD2C	# piece 0 (returns cpu->lr)
+0x8009DE38	tls_native_fn_8009DE38	pc	none	ret:68,yield:0x8009DD08,yield:0x8009DD2C	# piece 3 (returns the caller's lr from r1+68 - 4 columns?)
+# ---- atn_Model_drawMeshNode (0x8009D58C, game_reticle.c): 9 of its pieces, EMITTED from the plan (0 refused), 3 new row(s).
+0x8009D9B0	tls_native_fn_8009D9B0	pc	none	# piece 5 (returns cpu->lr)
+0x8009DA18	tls_native_fn_8009DA18	pc	none	# piece 6 (returns cpu->lr)
+0x8009DA40	tls_native_fn_8009DA40	pc	none	# piece 7 (returns cpu->lr)
