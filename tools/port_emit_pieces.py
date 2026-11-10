@@ -599,7 +599,8 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         body.append('      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && '
                     '((value << (32u - %du)) != 0)) ? 0x20000000u : 0u); }   /* srawi %s */'
                     % (sh, ops))
-    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu', 'sthu', 'stfdu'):
+    elif kind in ('stw', 'stb', 'sth', 'stfs', 'stfd', 'stwu', 'stwux', 'stbu', 'sthu', 'stfdu',
+                   'stfsu', 'stfsux'):
         # 5c.46 AP-DI: THE UPDATE FORM WRITES rA, NOT THE INDEX REGISTER. `stwux rS, rA, rB` stores at
         # rA + rB and then sets rA = the address; the table used to assign it to rB (the third operand),
         # which is a silent register corruption that no r3/pc check can see. It cost 534 stores of a
@@ -622,13 +623,15 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             s, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
             ea, upd = ea_of(base, off), reg(base)
-        elif kind in ('stbu', 'sthu', 'stfdu'):
+        elif kind in ('stbu', 'sthu', 'stfdu', 'stfsu'):
             # 5c.46 AP-EE: `stfdu` is the FLOAT-DOUBLE form and it was the second refusal `memcpy`
             # revealed once the `bc 13` decode landed. The chunk at 0x800064D8 is the whole rule:
             #     u32 ea = ctx->gpr[12] + (u32)(s32)(-32);
             #     mem_write64(ctx, ea, dolrecomp_f64_to_bits(ctx->fpr[4]));
             #     tls_store_note(...); ctx->gpr[12] = ea;      <- the UPDATE, on rA
             # i.e. exactly `stfd` + the rA update of `stwu` (AP-DI's rule, not a new one).
+            # 5c.46 AP-EQ (BATCH 3): `stfsu` is the single form (`stfs` + the same update), which
+            # `fn_80236B84` and `msg_drawText` are refused on.
             m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
             if not m:
                 raise Refuse(ops)
@@ -636,9 +639,15 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
             if base == 'r0':
                 raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no address, no update
             ea, upd = ea_of(base, off), reg(base)
-        elif kind == 'stwux':
-            m = re.match(r'r(\d+), r(\d+), r(\d+)$', ops)
-            s, a, b = (int(x) for x in m.groups())
+        elif kind in ('stwux', 'stfsux'):
+            # 5c.46 AP-EQ (BATCH 3): the INDEXED update forms - `stfsux f0, r6, r19` is
+            # `ea = gpr[A] + gpr[B]; store; gpr[A] = ea`, the chunk's own shape.
+            m = re.match(r'([rf])(\d+), r(\d+), r(\d+)$', ops)
+            if not m:
+                raise Refuse(ops)
+            c, s, a, b = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+            if a == 0:
+                raise Refuse('%s with rA = 0' % kind)
             ea, upd = 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b), a
         else:
             m = re.match(r'([rf])(\d+), ' + IMM + r'\((r\d+)\)$', ops)
@@ -658,6 +667,10 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                 body.append('    { u32 ea = %s; tls_stf64(cpu, ea, cpu->fpr[%d]);'
                             ' cpu->gpr[%d] = ea; }   /* stfdu f%d,%d(%s) */'
                             % (ea, s, upd, s, off, base))
+            elif kind in ('stfsu', 'stfsux'):
+                body.append('    { u32 ea = %s; tls_stf32(cpu, ea, (f32)cpu->fpr[%d]);'
+                            ' cpu->gpr[%d] = ea; }   /* %s %s */'
+                            % (ea, s, upd, kind, ops))
             else:
                 body.append('    { u32 ea = %s; mem_write32(cpu, ea, cpu->gpr[%d]); cpu->gpr[%d] = ea; }'
                             '   /* %s %s */' % (ea, s, upd, kind, ops))
@@ -1284,7 +1297,8 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                     '   /* %s %s */' % (d, d, (~mask) & 0xFFFFFFFF, mask, kind, ops))
         if kind.endswith('.'):
             body += _cr0_lines('cpu->gpr[%d]' % d)
-    elif kind in ('lwzu', 'lbzu', 'lhzu'):
+    elif kind in ('lwzu', 'lbzu', 'lhzu', 'lfsu', 'lfdu', 'lfsux', 'lfdux',
+                   'lwzux', 'lbzux', 'lhzux'):
         # 5c.46 AP-CF: `lbzu` is `lwzu`'s byte form and was the ONE refusal on `memcmp` (0.594 % of
         # sampled dispatches) and `CXUncompressLZ` (2.839 %). The chunk's own rendering, copied:
         #     u32 ea = ctx->gpr[A] + (u32)(s32)(d);
@@ -1294,22 +1308,70 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
         # 5c.46 AP-CH: `lhzu` is the halfword form (`// 800DD9B4: lhzu r0, 2(r31)` ->
         # `gpr[0] = mem_read16(ctx, ea); gpr[31] = ea;`) and was the one refusal on `wcsncpy` 0.166 %
         # and `wcslen` 0.128 %, i.e. the wide-string pair.
-        m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
-        if not m:
-            raise Refuse(ops)
-        d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
-        if base == 'r0':
-            raise Refuse('%s with rA = 0' % kind)     # reserved by the ISA: no address, no update
-        ea = ea_of(base, off)
-        if kind == 'lwzu':
+        # 5c.46 AP-EQ (BATCH 3): the FLOAT update forms join the same rule - `lfsu` 13 chunk sites,
+        # `lfsux` 8, `lfdu` 2 - because `fn_8009E1E4`/`atn_HUD_projectWorldPoints` are refused on them.
+        # The chunk's `lfsu`/`lfsux` shape (verbatim below) also writes `ps1[D]`, exactly like `lfs`
+        # (AP-DM's rule), and `lfdu` writes the double only. An indexed form with rA = 0 is reserved
+        # by the ISA (no address, no update) and is refused.
+        indexed = kind.endswith('ux')
+        if kind in ('lfsu', 'lfdu'):
+            m = re.match(r'f(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+            if not m:
+                raise Refuse(ops)
+            d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            if base == 'r0':
+                raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no address, no update
+            ea, upd = ea_of(base, off), reg(base)
+        elif indexed:
+            # 5c.46 AP-EQ: every indexed update form is `<c><D>, rA, rB` - `lfsux f0, r6, r30` and
+            # `lwzux r4, r8, r0` alike. The first version of this arm matched only the FLOAT form, so
+            # an integer `lwzux` (208 chunk sites) fell through to `Refuse(ops)` and reported the
+            # operands as a mnemonic ("r4, r8, r0") - the double gap caught by its own second price.
+            m = re.match(r'([fr])(\d+), r(\d+), r(\d+)$', ops)
+            if not m:
+                raise Refuse(ops)
+            d, a, b = int(m.group(2)), int(m.group(3)), int(m.group(4))
+            if a == 0:
+                raise Refuse('%s with rA = 0' % kind)
+            ea, upd = 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b), a
+        else:
+            m = re.match(r'r(\d+), ' + IMM + r'\((r\d+)\)$', ops)
+            if not m:
+                raise Refuse(ops)
+            d, off, base = int(m.group(1)), int(m.group(2)), m.group(3)
+            if base == 'r0':
+                raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no address, no update
+            ea, upd = ea_of(base, off), reg(base)
+        if kind in ('lfsu', 'lfsux'):
+            body.append('    { u32 ea = %s; f64 value = (f64)tls_ldf32(cpu, ea);'
+                        ' cpu->fpr[%d] = value; cpu->ps1[%d] = value; cpu->gpr[%d] = ea; }'
+                        '   /* %s %s */' % (ea, d, d, upd, kind, ops))
+        elif kind in ('lfdu', 'lfdux'):
+            body.append('    { u32 ea = %s; cpu->fpr[%d] = tls_ldf64(cpu, ea); cpu->gpr[%d] = ea; }'
+                        '   /* %s %s */' % (ea, d, upd, kind, ops))
+        elif kind in ('lwzu', 'lwzux'):
             body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read32(cpu, ea); cpu->gpr[%d] = ea; }'
-                        '   /* lwzu %s */' % (ea, d, reg(base), ops))
-        elif kind == 'lhzu':
+                        '   /* %s %s */' % (ea, d, upd, kind, ops))
+        elif kind in ('lhzu', 'lhzux'):
             body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read16(cpu, ea); cpu->gpr[%d] = ea; }'
-                        '   /* lhzu %s */' % (ea, d, reg(base), ops))
+                        '   /* %s %s */' % (ea, d, upd, kind, ops))
         else:
             body.append('    { u32 ea = %s; cpu->gpr[%d] = mem_read8(cpu, ea); cpu->gpr[%d] = ea; }'
-                        '   /* lbzu %s */' % (ea, d, reg(base), ops))
+                        '   /* %s %s */' % (ea, d, upd, kind, ops))
+    elif kind == 'fsel':
+        # 5c.46 AP-EQ (BATCH 3): `fsel fD, fA, fB, fC` - 149 chunk sites, absent from the table, and
+        # the one refusal on `fn_800B5528`. The chunk's own text, verbatim:
+        #     // 800590EC: fsel f7, f5, f3, f1
+        #     ctx->fpr[7] = (ctx->fpr[5] >= 0.0) ? ctx->fpr[3] : ctx->fpr[1];
+        # so it is a C ternary on the DOUBLE fpr, writing fpr[D] only (no ps1 half, unlike `lfs`),
+        # and a NaN `fA` takes the `fC` arm because `>=` is false for NaN - which is the chunk's
+        # behaviour even though the ISA's text says a NaN selects `fB`; the CHUNK is the reference.
+        m = re.match(r'f(\d+), f(\d+), f(\d+), f(\d+)$', ops)
+        if not m:
+            raise Refuse(ops)
+        d, a, b, c = (int(x) for x in m.groups())
+        body.append('    cpu->fpr[%d] = (cpu->fpr[%d] >= 0.0) ? cpu->fpr[%d] : cpu->fpr[%d];'
+                    '   /* fsel %s */' % (d, a, b, c, ops))
     elif kind == 'mfmsr':
         # 5c.46 AP-CF: `mfmsr rD` is `ctx->gpr[D] = ctx->msr;` in the chunk, verbatim. It was the one
         # refusal on fn_805ED2C0 (0.527 % of sampled dispatches), and the register comparison covers
