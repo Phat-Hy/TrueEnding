@@ -358,10 +358,16 @@ static int s_native_aborts;
 static int s_native_reports;
 static int s_native_mem_reports;
 static u32 s_native_mem_calls;       /* calls whose stores were compared */
-static u32 s_native_mem_stores;      /* stores journaled on both sides */
-static u32 s_native_mem_bytes;       /* bytes compared */
-static u32 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
-static u32 s_native_mem_stack;       /* bytes skipped because they are the callee's own frame */
+/* 5c.46 AP-ES: THE BYTE COUNTERS ARE 64-BIT BECAUSE A GATE COMPARES MORE THAN 4 GiB. A u32
+ * "byte(s) compared" wraps at 4 294 967 296: the b89/b90-state gate compared ~4.298 GB and printed
+ * "3 005 060 byte(s) compared, 0 differing" - a figure that reads EXACTLY like an inert store arm
+ * (the trap AP-ED names for the FIFO: "a run whose stream(s) compared is 0 has proved the arm
+ * INERT"). The arm was not inert; the counter had wrapped. Print 64-bit so the evidence line can
+ * never be misread that way. */
+static u64 s_native_mem_stores;      /* stores journaled on both sides */
+static u64 s_native_mem_bytes;       /* bytes compared */
+static u64 s_native_mem_bad;         /* differing bytes (all of them, not the printed cap) */
+static u64 s_native_mem_stack;       /* bytes skipped because they are the callee's own frame */
 static u32 s_native_nonram;          /* calls the original wrote MMIO on */
 static u32 s_native_nonram_reports;  /* how many of those the log has named (cap 16, AP-DG) */
 static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was clobbered (AP-CR) */
@@ -371,8 +377,8 @@ static u32 s_native_lr_bad;          /* whole-function rows whose ctx->lr was cl
  * `calls` is 0 has proved the arm is inert, which is as much a measurement as one that fired. */
 static u32 s_native_fifo_stores;
 static u32 s_native_fifo_calls;
-static u32 s_native_fifo_bytes;
-static u32 s_native_fifo_bad;
+static u64 s_native_fifo_bytes;
+static u64 s_native_fifo_bad;
 static u32 s_native_fifo_lenskew;
 static u32 s_native_fifo_reports;
 static u32 s_native_overcharge_pc[12];   /* 5c.46 AP-DH: rows whose oracle ran > 64 blocks once */
@@ -1211,20 +1217,22 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
  * asked for. `0 mismatch(es)` over N stored bytes is what "accepted on its stores" means. */
 void tls_native_mem_summary(void) {
     if (!s_native_mem_calls && !getenv("TLS_NATIVE_CHECK")) return;
-    printf("[NativeMem] %u call(s) stored, %u store(s) journaled (original + native), %u byte(s) "
-           "compared, %u differing byte(s), %u byte(s) in the callee's own stack frame (skipped), "
+    printf("[NativeMem] %u call(s) stored, %llu store(s) journaled (original + native), %llu byte(s) "
+           "compared, %llu differing byte(s), %llu byte(s) in the callee's own stack frame (skipped), "
            "%u call(s) whose original wrote non-RAM memory\n",
-           s_native_mem_calls, s_native_mem_stores, s_native_mem_bytes, s_native_mem_bad,
-           s_native_mem_stack, s_native_nonram);
+           s_native_mem_calls, (unsigned long long)s_native_mem_stores,
+           (unsigned long long)s_native_mem_bytes, (unsigned long long)s_native_mem_bad,
+           (unsigned long long)s_native_mem_stack, s_native_nonram);
     /* 5c.46 AP-ED: the GX FIFO half of the same evidence. `stores` is the count the write-gather-pipe
      * defer captured instead of refusing (it used to be a NON-RAM-STORE, i.e. a held row), `calls` is
      * how many probe+body pairs actually had GX traffic, and `differing` is the acceptance number. A
      * run whose `stream(s) compared` is 0 is the inert-arm measurement, not a pass. */
-    printf("[NativeFifo] %u write-gather-pipe store(s) deferred, %u stream(s) compared over %u "
-           "byte(s), %u differing, %u length skew(s), %u capture(s) taken / %u byte(s) total; "
+    printf("[NativeFifo] %u write-gather-pipe store(s) deferred, %u stream(s) compared over %llu "
+           "byte(s), %llu differing, %u length skew(s), %u capture(s) taken / %llu byte(s) total; "
            "%u pipe store(s) reached the external hook while a capture was armed\n",
-           s_native_fifo_stores, s_native_fifo_calls, s_native_fifo_bytes, s_native_fifo_bad,
-           s_native_fifo_lenskew, gx_fifo_defer_streams(), gx_fifo_defer_total_bytes(),
+           s_native_fifo_stores, s_native_fifo_calls, (unsigned long long)s_native_fifo_bytes,
+           (unsigned long long)s_native_fifo_bad,
+           s_native_fifo_lenskew, gx_fifo_defer_streams(), (unsigned long long)gx_fifo_defer_total_bytes(),
            gx_fifo_defer_store_calls_total());
     fflush(stdout);
 }

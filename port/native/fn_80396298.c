@@ -31,6 +31,8 @@ static void tls_stf64(CPUState* cpu, u32 ea, f64 v) { u64 b; memcpy(&b, &v, size
 static u64 tls_f64_bits(f64 v) { u64 b; memcpy(&b, &v, sizeof(b)); return b; }
 static f64 tls_f64_from_bits(u64 b) { f64 v; memcpy(&v, &b, sizeof(v)); return v; }
 static u32 tls_rotl32(u32 x, u32 n) { n &= 31u; return n ? ((x << n) | (x >> (32u - n))) : x; }
+static f64 tls_ps_from_bits(u32 bits) { u64 x = bits; u64 exp = (x >> 23) & 0xFFu; u64 frac = x & 0x007FFFFFu; u64 result; if (exp > 0 && exp < 255) {  u64 y = !(exp >> 7); u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } else if (exp == 0 && frac != 0) {  exp = 1023 - 126;  do { frac <<= 1; exp -= 1; } while ((frac & 0x00800000u) == 0);  result = ((x & 0x80000000u) << 32) | (exp << 52) | ((frac & 0x007FFFFFu) << 29); } else {  u64 y = exp >> 7; u64 z = (y << 61) | (y << 60) | (y << 59);  result = ((x & 0xC0000000u) << 32) | z | ((x & 0x3FFFFFFFu) << 29); } f64 value; memcpy(&value, &result, sizeof(value)); return value; }
+static u32 tls_ps_to_bits(f64 value) { u64 bits; memcpy(&bits, &value, sizeof(bits)); u32 exp = (u32)((bits >> 52) & 0x7FFu); if (exp > 896 || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)  return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); if (exp >= 874) {  u32 result = (u32)(0x80000000u | ((bits & 0x000FFFFFFFFFFFFFull) >> 21));  result >>= 905 - exp; result |= (u32)((bits >> 32) & 0x80000000u); return result; } return (u32)(((bits >> 32) & 0xC0000000u) | ((bits >> 29) & 0x3FFFFFFFu)); }
 
 u32 tls_native_fn_80396298(CPUState* cpu) {
     goto label_80396298;   /* the region is a graph: enter at the row's pc */
@@ -228,8 +230,7 @@ label_8039637C:;
 label_80396380:;
     { u32 value = cpu->gpr[3];
       cpu->gpr[3] = (u32)((s32)value >> 12u);
-      cpu->xer = (cpu->xer & ~0x20000000u) |
-             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && ((value << (32u - 12u)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_80396384:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396388:;
@@ -664,8 +665,7 @@ label_80396574:;
 label_80396578:;
     { u32 value = cpu->gpr[3];
       cpu->gpr[3] = (u32)((s32)value >> 12u);
-      cpu->xer = (cpu->xer & ~0x20000000u) |
-             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && ((value << (32u - 12u)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_8039657C:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396580:;
@@ -860,8 +860,7 @@ label_8039637C:;
 label_80396380:;
     { u32 value = cpu->gpr[3];
       cpu->gpr[3] = (u32)((s32)value >> 12u);
-      cpu->xer = (cpu->xer & ~0x20000000u) |
-             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && ((value << (32u - 12u)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_80396384:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396388:;
@@ -1296,8 +1295,7 @@ label_80396574:;
 label_80396578:;
     { u32 value = cpu->gpr[3];
       cpu->gpr[3] = (u32)((s32)value >> 12u);
-      cpu->xer = (cpu->xer & ~0x20000000u) |
-             (((value & 0x80000000u) && ((value << (32u - 12)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
+      cpu->xer = (cpu->xer & ~0x20000000u) | (((value & 0x80000000u) && ((value << (32u - 12u)) != 0)) ? 0x20000000u : 0u); }   /* srawi r3, r3, 12 */
 label_8039657C:;
     cpu->gpr[4] = tls_rotl32(cpu->gpr[3], 1) & 0x00000001u;   /* rlwinm r4, r3, 1, 31, 31 */
 label_80396580:;
