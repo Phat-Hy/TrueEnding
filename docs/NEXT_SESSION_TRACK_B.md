@@ -7,14 +7,6 @@
 
 
 > **§5c.46 AP-EQ (BATCHES 2 AND 3): THE PARTIAL BOARD IS WORKED — 2 208 rows, EVERY PIECE MIGRATED 24.39 % -> 28.86 % in one session (55.01 % -> 59.52 % without the idle loop), charge delta 0 at BOTH landings and the frame block total BIT-IDENTICAL each time.** Batch 2 (`atn_Model_loadNodeMatrices`, 1.328 %) needed a MECHANISM: nine hand-written bodies plus four pieces they cannot take, so the four were emitted BESIDE them into `port/native/fn_8009B9E8_b.c` by the new `docs/apdz_tools/append_pieces.py` (derived from the emitter's own output, the hand-written file byte-untouched) — all four dispatch, 3 271 977 calls, all `yield:` rows so charge **+0**. Batch 3 took seven functions that COMPLETE from appendable rows only (the new `docs/apdz_tools/partial_gap.py` splits a partial gap into **1 190 appendable / 219 held**), and needed **four table entries of one shape**: `fsel` (149 chunk sites), `stfsu`/`stfsux`, `lfsu`/`lfsux`/`lfdu`/`lfdux`, and `lwzux`/`lbzux`/`lhzux` (208/13/2) — every one the rA-update rule AP-DI already owned. 31 rows written, **17 dispatched, 14 held** (the ENTRY-PIECE pattern) before the landing gate. Binary **`5B3D90BF…`**. **The lesson: THE EMITTER'S TABLE IS ONLY AS TESTED AS THE INSTRUCTIONS THE QUEUE CONTAINS** — `fsel`, `lwzux` and `stfsux` each blocked a hot function by itself, unrendered for eleven sessions; and **price twice**, because the first version of the update arm was silently incomplete in two independent ways and the second `price_fns.py` run named both.
->
-> (dd) **A BATCH CAN BE INSTRUMENT-CLEAN AND STILL ABORT THE GUEST** — AP-ER: 0 differing bytes, 0 wrong registers,
-> 0 `[NativeCheck]` lines, **20 `abort()` calls** and a white-out popup; the per-call counters compare the body to the
-> ORACLE, and the abort happens in code neither of them is watching. (ee) **THE FRAME A `ret:<off>` PIECE READS IS NOT
-> COMPARED** — a callee's own stack-frame stores are skipped by design (379 MB at the b84 gate), so a `ret:` row's
-> correctness rests on frame slots nothing checks. (ff) **BISECT WITH THE GUEST'S OWN SIGNAL WHEN THE INSTRUMENTS ARE
-> SILENT** — the `abort()` counter (2 000 frames, ~2.5 min) and the `Seq:` handover (600 frames, ~1 min, **CHARGE
-> ON**; charge off is clean on the same rows) are cheaper than a gate and decisive.
 
 > **§5c.46 AP-EQ: THE CHEAP COMPLETIONS — the board `port_progress.py` was hiding is the gap between "some piece migrated" and "every piece migrated", and **38 rows bought 2.28 points of it**.** The new `docs/apdz_tools/partial_price.py` joins the planner's piece list, the manifest and the gate's dispatch census: **175 functions hold 15.95 % of sampled dispatches with 0 < rows < pieces**, and their top nine were **127 rows for 6.7 %** — against **1.6 %** for the ENTIRE rowless remainder (the 55.969 % headline is 51.510 % `SelectThread` + 2.839 % entry-unreachable `CXUncompressLZ`). **Eight of the nine were free**: their files still say "14 pieces are REFUSED ... AP-CT 4 says the manifest cannot express yet" while the REGION form now renders all 28 — AP-ED's shape on HOT functions. The one real gap was **`adde`**, absent from the table next to `addc` (127 chunk sites) / `subfze` (15) / `adde.` (6) / `subfe.` (4); the whole CA carry family is now one arm with the chunk's shapes. **41 rows written, 3 held** (0 dispatch in 3 520 frames), **2 187 enabled rows**. Gate **PASS attempt 1** at the unchanged references, `ledger_diff.py` **38 appeared / 0 disappeared / 0 pre-existing changed**, charge **−7 916** and ALL of it one row's RETURN credit (`0x8009C1C0 probe=228212 blocks=-7916`), **frame block total 37 884 706 -> 37 884 706 with 0 differing sampled frames**, `[NativeMem]` **3 862 371 694** bytes / 0 differing, `[NativePiece]` **192 264 221** calls **0/0/0/0**, `[NativeCheck]` 0, no leak, no undispatched row. **every piece migrated 24.39 % -> 26.67 %** (50.30 % -> 55.01 % without idle). Binary **`B9E91960…`**. **New tools: `partial_price.py` (the SOME/EVERY gap, ranked) and `reemit_row_check.py` (per-ROW equivalence, because `reemit_drift.py` is DIFF by construction when a batch ADDS pieces — 74 of 78 reproduce, the 4 that do not change a comment or add a no-op `goto label;`).**
 
@@ -117,6 +109,14 @@
 > was silently incomplete in two independent ways (the outer store arm did not name `stfsu`/`stfsux`, and the indexed
 > branch matched only the float form, so an integer `lwzux` reported its operands as a mnemonic: `"r4, r8, r0"`), and
 > only the second `price_fns.py` run named both.
+>
+> (dd) **A BATCH CAN BE INSTRUMENT-CLEAN AND STILL ABORT THE GUEST** — AP-ER: 0 differing bytes, 0 wrong registers,
+> 0 `[NativeCheck]` lines, **20 `abort()` calls** and a white-out popup; the per-call counters compare the body to the
+> ORACLE, and the abort happens in code neither of them is watching. (ee) **THE FRAME A `ret:<off>` PIECE READS IS NOT
+> COMPARED** — a callee's own stack-frame stores are skipped by design (379 MB at the b84 gate), so a `ret:` row's
+> correctness rests on frame slots nothing checks. (ff) **BISECT WITH THE GUEST'S OWN SIGNAL WHEN THE INSTRUMENTS ARE
+> SILENT** — the `abort()` counter (2 000 frames, ~2.5 min) and the `Seq:` handover (600 frames, ~1 min, **CHARGE
+> ON**; charge off is clean on the same rows) are cheaper than a gate and decisive.
 > (v) **A GUARD PLACED BY MATCHING TEXT CAN LAND INSIDE A BRACE-LESS `if`/`for` AND SILENTLY MAKE THE STATEMENT
 > UNCONDITIONAL** — AP-EP: `0x8023329C` writes `if (r6arg != 0u)` then `f0 = tls_fmuls(f0, f2);` with NO braces, so
 > a guard inserted in front of that statement makes it run on both arms. A hand-written body must be placed from an
