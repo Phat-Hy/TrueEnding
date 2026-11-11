@@ -217,11 +217,13 @@ are in `docs/PHASE1_PLATFORM_MODEL.md`; the one command is `python tools/port_pl
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next44 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next47 -Frames 900
 TLS_* is scrubbed by the script; take logs_ap/HOST.lock, delete it after, ONE tls_runner at a time
 (Get-Process first). Accepted reference: frame 180 reads 321000 blks, frame 300 CPU low-teens ms and Gfx
-high-teens, shadow clean. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 20.05 at frame 300, exit 0,
-wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-EV's `base_next43` is the newest control: 321 000 blks at frames 180 AND 300, exit 0, shadow 0 page(s) differ — but CPU 15.63 / Gfx 20.28 ms at frame 300 and wall 36.6 s, i.e. ABOVE the band, and the host stayed slow all session (the 900-frame filter took 79.8 s against 38 s and both gates 10.1 min). Read the block counts and the shadow as the readings that did not move, and do not treat a slow host as a defect.** AP-EU's `base_next42` (post-landing): 321 000 blks at frame 180, CPU 11.84 / Gfx 15.26 ms at frame 300, exit 0, shadow 0 page(s) differ; AP-ET's `base_next41`: 321 000 blks, CPU 12.85 / Gfx 16.50 ms, wall 32.0 s, shadow clean (AP-ES's `base_next40` re-run: 12.92 / 16.40, 31.2 s — the same band).** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
+high-teens, shadow clean. **AP-EZ's `base_next46` is the newest control: exit 0, wall 31.0 s, 321 000 blks at
+frames 180 AND 300, CPU 12.60 / Gfx 17.03 ms at frame 300, shadow 0 page(s) differ -> clean — IN BAND.** AP-EY's
+`base_next45` read 321 000 at both frames, CPU 12.12 / Gfx 19.25 ms, 30.1 s. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 20.05 at frame 300, exit 0,
+wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-EV's `base_next43`: 321 000 blks at frames 180 AND 300, exit 0, shadow 0 page(s) differ — but CPU 15.63 / Gfx 20.28 ms at frame 300 and wall 36.6 s, i.e. ABOVE the band, and the host stayed slow all session (the 900-frame filter took 79.8 s against 38 s and both gates 10.1 min). Read the block counts and the shadow as the readings that did not move, and do not treat a slow host as a defect.** AP-EU's `base_next42` (post-landing): 321 000 blks at frame 180, CPU 11.84 / Gfx 15.26 ms at frame 300, exit 0, shadow 0 page(s) differ; AP-ET's `base_next41`: 321 000 blks, CPU 12.85 / Gfx 16.50 ms, wall 32.0 s, shadow clean (AP-ES's `base_next40` re-run: 12.92 / 16.40, 31.2 s — the same band).** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
 not the RENDER/STALL tag. A loaded host fakes everything, including the gate: AP-EK's gate was 2/2 deterministic
 and a third attempt host-moved; AP-EL's reproduction gate was 3/3 identical on a quiet host. Run nothing else
 while a gate is in flight. **The control run is UNCHARGED (the script scrubs `TLS_*`), so the AP-EN charge
