@@ -31,16 +31,19 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import port_endian_typed      # 5c.46 AP-EY: pass 2, the typed-pointer-variable class
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'port' / 'generated' / 'c_only'
 
-PUN = re.compile(r'\*\s*\(\s*(u8|u16|u32|u64|s8|s16|s32|s64|f32|f64)\s*\*\s*\)')
+PUN = re.compile(r'\*\s*\(\s*(?:const\s+)?(u8|u16|u32|u64|s8|s16|s32|s64|f32|f64)\s*\*\s*\)')
 ACCESSOR = {
     'u32': ('tls_be32_ld', 'tls_be32_st'), 'u16': ('tls_be16_ld', 'tls_be16_st'),
     'u64': ('tls_be64_ld', 'tls_be64_st'), 'f32': ('tls_bef32_ld', 'tls_bef32_st'),
     'f64': ('tls_bef64_ld', 'tls_bef64_st'),
-    's32': ('tls_be32_ld', 'tls_be32_st'), 's16': ('tls_be16_ld', 'tls_be16_st'),
-}   # s32/s16 are the unsigned accessor plus a cast at the use site: same bits, same swap
+    's32': ('tls_bes32_ld', 'tls_bes32_st'), 's16': ('tls_bes16_ld', 'tls_bes16_st'),
+}   # signed types get SIGNED accessors: same bits, same swap, and a comparison sign-extends
 BYTE = ('u8', 's8')
 PREFIX = 'tls_be'    # every type this file rewrites is rewritten into this namespace
 
@@ -174,8 +177,10 @@ def scan():
     sites = 0
     by_type = collections.Counter()
     by_unit = collections.Counter()
+    typed = []
     for path in sorted(SRC.glob('*.c')):
-        text = strip_comments(path.read_text(encoding='utf-8', errors='replace'))
+        raw = path.read_text(encoding='utf-8', errors='replace')
+        text = strip_comments(raw)
         n = len(PUN.findall(text))
         if n:
             units += 1
@@ -183,12 +188,15 @@ def scan():
             sites += n
             for m in PUN.finditer(text):
                 by_type[m.group(1)] += 1
+        typed.append((path.name, port_endian_typed.census(raw)))
     print('endianness retrofit: %d unit(s), %d pointer pun site(s)' % (units, sites))
     print('  by type: ' + ', '.join('%s %d' % kv for kv in by_type.most_common()))
     byte = sum(v for k, v in by_type.items() if k in BYTE)
     print('  byte accesses that need NO rewrite: %d ; sites a transform must handle: %d'
           % (byte, sites - byte))
     print('  worst units: ' + ', '.join('%s %d' % (k, v) for k, v in by_unit.most_common(5)))
+    print()
+    port_endian_typed.report(typed)
     return 0
 
 
@@ -199,13 +207,23 @@ def write(out_dir):
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     totals = {'rewritten': 0, 'refused': 0, 'byte': 0, 'reads': 0, 'writes': 0}
+    census1 = {'rewritten': 0, 'refused': 0, 'byte': 0}
     changed = 0
     refused = []
+    typed_units = []
     for path in sorted(SRC.glob('*.c')):
         text = path.read_text(encoding='utf-8', errors='replace')
         new, st = rewrite_unit(text)
+        # 5c.46 AP-EY: PASS 2 runs on pass 1's output - the typed-pointer VARIABLE class (see
+        # tools/port_endian_typed.py). Its sites are disjoint from pass 1's (cast-and-deref), so the
+        # order only matters for the readability of the result, and pass 1 first is what makes a
+        # nested site (`tls_be32_st(v, *(u32 *)q)`) come out with both idioms rewritten.
+        new, typed = port_endian_typed.rewrite(new)
+        typed_units.append((path.name, typed))
         for k in totals:
             totals[k] += st[k]
+        for k in census1:
+            census1[k] += st[k]
         if st['rewritten']:
             changed += 1
         if st['refused']:
@@ -214,13 +232,20 @@ def write(out_dir):
                 REFUSED_WHY.append((path.name, why))
         (out / path.name).write_text(new, encoding='utf-8', newline='\n')
     print('wrote %s: %d of %d unit(s) rewritten' % (out, changed, len(list(SRC.glob('*.c')))))
-    print('  sites rewritten %d (reads %d, writes %d), byte accesses left alone %d, REFUSED %d'
+    print('  pass 1 (cast-and-deref idiom): sites rewritten %d (reads %d, writes %d), '
+          'byte accesses left alone %d, REFUSED %d'
           % (totals['rewritten'], totals['reads'], totals['writes'], totals['byte'], totals['refused']))
+    print('    rewritten %d + refused %d + byte %d == %d%s'
+          % (census1['rewritten'], census1['refused'], census1['byte'],
+             sum(census1.values()),
+             '' if census1['rewritten'] + census1['refused'] + census1['byte']
+             == sum(census1.values()) else '   *** DOES NOT ADD UP ***'))
     if refused:
         print('  units with refusals: ' + ', '.join('%s %d' % r for r in refused[:10]))
     for name, why in REFUSED_WHY[:12]:
         print('    %-26s %s' % (name, why))
-    # the self-check the docstring promises: every census site is one of rewritten/refused/byte
+    print()
+    port_endian_typed.report(typed_units)
     return 0
 
 

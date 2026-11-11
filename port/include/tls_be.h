@@ -57,6 +57,15 @@ static inline void tls_be64_st(void* p, u64 v) {
     u8* b = (u8*)p;
     for (int i = 0; i < 8; i++) b[i] = (u8)(v >> (56 - 8 * i));
 }
+/* SIGNED loads return the SIGNED type, not the unsigned one: `*(s32 *)p` is a signed value and a
+ * comparison on it must sign-extend. Returning u32 and letting the caller cast is bit-exact for a
+ * store and WRONG for `if (*p < 0)` (always false), which is the kind of defect that compiles and
+ * passes a smoke test. Same bits, same swap, correct type. */
+static inline s16 tls_bes16_ld(const void* p) { return (s16)tls_be16_ld(p); }
+static inline void tls_bes16_st(void* p, s16 v) { tls_be16_st(p, (u16)v); }
+static inline s32 tls_bes32_ld(const void* p) { return (s32)tls_be32_ld(p); }
+static inline void tls_bes32_st(void* p, s32 v) { tls_be32_st(p, (u32)v); }
+
 /* A float is its bits: the swap is on the WORD, and the value never goes through an FPU
  * conversion (which would round a signalling NaN - exactly what the chunk-level `f32` helpers
  * avoid). */
