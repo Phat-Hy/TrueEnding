@@ -279,13 +279,20 @@ residual of 79 sites.** `docs/PHASE1_ENDIAN_DESIGN.md`, `tools/port_endian.py`, 
 `tools/port_build.py --be`. The census: **291 units / 1 017 pun sites, of which 73 are byte accesses (no
 byte order), so 944 real — and 603 are WRITES**, which is why it had to be a statement transformer. **934 are
 rewritten (367 reads / 567 writes, 277 units), the transformed tree compiles 990/990 (zero regressions), and
-the build's own scanner reads 31 units / 75 puns on the result.** What is LEFT, in order: (a) `tls_guest_ptr`
-for the **10 absolute-address puns** (`*(u32 *)0x80003118`; 3 in a compiled unit, 7 in excluded runtime units);
-(b) a type-tracking pass for **126 typed-guest-pointer deref sites in 18 units (76 in compiled units)** — the
-class the cast-and-deref transform cannot see; (c) **the LINK itself** (990 objects + the platform layer + a
-`main` that boots MEM1/MEM2, the DVD image and the GX FIFO hook) — the actual Phase 1 milestone, which needs
-the host marshalling call sites and is the bigger half of the remaining work. Do not re-derive the mechanism:
-the word-swapped-image and regenerate-src options are rejected with numbers in §2 of the design doc.
+the build's own scanner reads 31 units / 75 puns on the result.** **The LINK is measured as well** (§9): 578
+distinct undefined symbols = **331 `lbl_*` guest DATA + 153 `fn_*` guest CODE + 94 others** (41 game functions,
+23 `OS*` from the 8 excluded units, 11 intrinsics, 10 game statics, 8 `PPC*` helpers the runner already has, 1
+platform). And **the 331 data symbols are NOT 331 rewrites**: this host maps the guest at its REAL address —
+`VirtualAlloc((void*)0x80000000, 64 MiB)` MAPPED and `-Wl,--defsym,lbl_test=0x8087FEB8` lands a symbol inside it,
+read/writable (`build/guest_map_test.c`, run) — so the data layer is **one generated linker script**, and the 10
+absolute-address refusals in the transform are **CORRECT as they stand** (with MEM1 at its real address,
+`*(u32 *)0x80003118` is right; "#fixing" it would be the bug). What is LEFT, in order: (a) the type-tracking pass
+for **126 typed-guest-pointer deref sites in 18 units (76 in compiled units)** — the only endianness work left in
+compiled units; (b) the generated `--defsym` data script (331 lines); (c) **the missing-function layer — 153 `fn_*`
++ 41 game + 23 `OS*` + 10 statics — the BIGGEST concrete item** (8 of them are the excluded runtime units; the rest
+are units the tree does not contain); (d) the **link + `main`** (map the regions at their guest addresses, load the
+image, wire the FIFO hook), then the first frame. Do not re-derive the mechanism: the word-swapped-image and
+regenerate-src options are rejected with numbers in §2, and the mapping is proven in §8.
 
 **3b. The `blocked` TAIL — still a BAD trade against item 1.** 243 functions / 0.413 % / ~2 379 rows
 (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, check that the row's own path

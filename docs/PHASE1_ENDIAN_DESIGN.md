@@ -135,7 +135,7 @@ alone; 10 refused.**
 
 | class | size | what it needs |
 |---|---|---|
-| **absolute-address puns** (`*(u32 *)0x80003118`) | **10 sites** (3 in `OSMemory.c`, 7 in excluded runtime units) | `tls_guest_ptr(u32 guest_addr) -> void *` — **a Phase-1 memory-model hook**, not a byte-order question: the runner's MEM1/MEM2 mapping has to be exposed to the decompiled tree |
+| **absolute-address puns** (`*(u32 *)0x80003118`) | **10 sites** (3 in `OSMemory.c`, 7 in excluded runtime units) | **SOLVED BY THE MAPPING, not by an accessor** — see §8: with MEM1/MEM2 mapped at their guest addresses these sites are already correct, and **the transform's refusal is the right answer** (rewriting them would be the bug) |
 | **typed guest-pointer VARIABLES** (`u32 *q = (u32 *)p;` then `*q` / `q[i]`) | **126 dereference sites in 18 units** (50 of them in the excluded `msl_c.c`, so **76 in compiled units**) | a second pass that tracks the declared type of a pointer variable and rewrites its derefs the same way. The transform sees the *cast-and-deref* idiom only; this class is invisible to it, measured rather than assumed |
 | **byte accesses** | 73 sites | nothing — correct by construction |
 | **struct copies / `memcpy` on guest buffers** | not counted, not needed | byte-exact in either byte order |
@@ -157,12 +157,71 @@ python tools/port_build.py --src port/generated/c_only_be --out build/port_be --
 is a flag, so the untransformed tree still builds exactly as before (`--src port/generated/c_only`
 without `--be` is the current 990/990 probe).
 
-## 8. Next steps, in order, when this becomes the session's target
+## 8. THE DATA LAYER: PUT THE GUEST AT ITS REAL ADDRESS (measured, and it changes the residual)
 
-1. `tls_guest_ptr` (10 sites, and it is the hook every future absolute access needs).
-2. The typed-pointer pass (76 sites in 17 units) — a type-tracking rewrite of `T *v = (T *)…` and its
-   derefs, refusing on any escape (passed to a function, stored in a struct).
-3. The **link**: the tree compiles to objects but does not link yet, and that is the actual Phase 1
-   milestone — 990 objects + the platform layer + a `main` that boots MEM1/MEM2, the DVD image and the
-   GX FIFO hook. The endianness retrofit is a prerequisite for *correctness* after the link, not for
-   the link itself; the link should be attempted once (1) and (2) are in, or knowingly before.
+The link census (§9) is dominated by **331 undefined `lbl_*` symbols** — the guest's static data. There
+are three ways to resolve a `lbl_8087FEB8` in a decompiled tree, and the cheapest one is the one this
+host allows:
+
+1. **A macro layer**: `#define lbl_X (*(u32 *)(guest_base + (X - 0x80000000)))` — wrong for every site
+   that needs a different type or takes the address.
+2. **A pointer table** filled at boot: `void *lbl_8087FEB8` — needs every reference rewritten from
+   `lbl_8087FEB8[0]` to `((u8 *)lbl_8087FEB8)[0]`, i.e. 331 sites plus every derived expression.
+3. **Map the guest at its real address and let the linker script define the symbols.** Then `lbl_8087FEB8`
+   IS a host pointer to 0x8087FEB8, every expression in the tree keeps its shape, and — the part that
+   matters for §6 — **`*(u32 *)0x80003118` becomes correct too, with no accessor at all**.
+
+**Measured on this host** (`build/guest_map_test.c`, compiled and run):
+
+```
+MEM1 at 0x80000000: MAPPED
+lbl_test address  : 000000008087feb8
+write/read through lbl_test: 41 48 00 00 (inside MEM1)
+RESULT: the guest can live at its real address on this host
+```
+
+`VirtualAlloc((void*)0x80000000, 64 MiB, MEM_RESERVE|MEM_COMMIT)` succeeds on Win64 and
+`-Wl,--defsym,lbl_test=0x8087FEB8` produces a symbol that lands inside it and is read/writable. So the
+331 `lbl_*` symbols are a **generated linker script** (one `--defsym` line per referenced symbol, from
+the tree's own reference list), not 331 rewrites — and **the 10 absolute-address refusals are correct
+as they stand**.
+
+Caveat, stated because it decides the boot design: this binds the port to a **fixed-address** memory
+model, which is exactly what a static recompilation wants and what the current runner does not do (it
+mallocs). It also means the endianness accessors operate on pointers that are guest addresses — no
+translation, one fewer moving part.
+
+## 9. THE LINK, MEASURED (what is actually missing)
+
+`build/link_objs.rsp` (990 objects, the transformed tree) linked with no `main`:
+
+```
+undefined reference occurrences: 722 ; distinct symbols: 578
+  331  lbl_*   guest DATA (see §8 — a generated linker script)
+  153  fn_*    guest CODE no compiled unit defines
+   94  everything else:
+        41  game functions (dialog_renderWindow, bloom_processPasses, msg_formatTextWithAlignment, …)
+        23  OS* runtime (from the 8 excluded units: OSContext/OSError/OSAlarm/__init_hardware/memcpy/memset/msl_c/msl_cpp)
+        11  compiler/libc intrinsics
+        10  game statics (DCEnable, ICEnable, ICFlashInvalidate, NANDInit, IOS_Close, …)
+         8  PPC* helpers (PPCMfl2cr, PPCMtl2cr, … — the cpu/ layer the runner already has)
+         1  platform layer
+```
+
+So Phase 1's remaining work is **three named layers, not a mystery**: (a) the data layer of §8 (one
+generated script, 331 symbols); (b) **153 guest functions + 41 game functions + 23 OS + 10 statics** that
+no unit in `port/generated/c_only` defines — the excluded runtime units and the functions whose units
+are missing from the tree; (c) a `main` that maps the four regions, loads the DOL/ISO image into MEM1 and
+wires the GX FIFO hook. **The endianness retrofit is done for 92 % of the idiom sites and the data
+layer is proven on this host; neither is the link's blocker. The 153 missing functions are.**
+
+## 10. Next steps, in order, when this becomes the session's target
+
+1. **The typed-pointer pass** (76 sites in 17 units) — a type-tracking rewrite of `T *v = (T *)…` and its
+   derefs, refusing on any escape (passed to a function, stored in a struct). This is the only
+   endianness work left in compiled units.
+2. **The generated data script** (§8): one `--defsym` per `lbl_*` the tree references.
+3. **The missing-function layer** (§9): 153 `fn_*` + 41 game + 23 OS + 10 statics — the excluded units
+   are 8 of them; the rest are units the tree does not contain, and that is the biggest concrete item.
+4. **The link + `main`**: 990 objects + (1..3) + a boot harness (map MEM1/MEM2/registers at their guest
+   addresses, load the image, wire the FIFO hook), then the first frame.
