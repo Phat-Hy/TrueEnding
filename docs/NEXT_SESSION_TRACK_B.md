@@ -81,22 +81,24 @@ INDEPENDENT bodies ranked by share, not an unlock.
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next50 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next51 -Frames 900
 ```
 
 `TLS_*` is scrubbed by the script; take `logs_ap/HOST.lock`, delete it after, ONE `tls_runner` at a
 time (`Get-Process` first). **Accepted reference**: frame 180 AND frame 300 both read **321 000 blks**,
-frame 300 CPU low-teens / Gfx high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–32 s. AP-FG's
-control (`base_next50`) read exactly that: **321 000 at both frames**, CPU 14.84 / 12.12 ms, Gfx 0.35 /
-18.88 ms, 2 555.0 MB of dirty-page copies over 716 frames, shadow **0 page(s) differ**, exit 0,
-30.6 s — IN BAND. **A slow host is NOT a defect: the block counts and
+frame 300 CPU low-teens / Gfx high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–32 s. **Five
+consecutive controls have read exactly that** (`base_next45` … `base_next50`); the newest, AP-FG's
+`base_next50`, read **321 000 at both frames**, CPU 14.84 / 12.12 ms, Gfx 0.35 / 18.88 ms, 2 555.0 MB of
+dirty-page copies over 716 frames, shadow **0 page(s) differ**, exit 0, 30.6 s — IN BAND. AP-FH and AP-FI
+did not re-run it (no runner byte moved, so the reference stands); the tree it describes is unchanged to
+the hash. **A slow host is NOT a defect: the block counts and
 the shadow are the readings that do not move.** A 900-frame run cannot read the handover or vtx2100:
 **READ THE FRAME ROWS**, not the RENDER/STALL tag.
 
 ## Then verify the inherit, and stop if any disagrees
 
 ```powershell
-git log --oneline -3                         # HEAD = the AP-FG commit; fdcdfaca (AP-FF), 4749d012 above it
+git log --oneline -4                         # HEAD 7eea7907 (the brief); 1ea8c845 AP-FI, 16589b95 AP-FH, dfa16593 AP-FG
 python tools/port_split_bl.py --check-rows   # 0 of 2259
 python tools/port_reconcile_rows.py          # clean (2887 rows defined)
 Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… on both
