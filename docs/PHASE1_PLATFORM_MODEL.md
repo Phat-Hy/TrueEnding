@@ -306,3 +306,160 @@ the asm's own arithmetic.
 transcribed bodies and were **never in the 228**. Defining them moves no link number downward and would
 have been invisible in the "resolved 37 / still-missing 191" identity if the tool had not printed
 "NEWLY undefined: 0" as its own line.
+
+---
+
+## 12. AP-EZ (2) — THE IMAGE LOADS, THE DATA LAYER IS PROVEN AGAINST IT, AND THE LAST TWO DATA SYMBOLS ARE DERIVED
+
+Phase 1 item (c)'s platform third landed in §1-§11. This second half does the part of item (d) that does
+not need the code layer, and it removes the last two unresolved DATA symbols. One command each:
+`python tools/port_image.py` and `python tools/port_platform.py`.
+
+```
+=== boot harness test (AP-EZ 2) ===   (41 passed, 0 failed)
+=== platform layer smoke test (AP-EZ) ===   (91 passed, 0 failed)
+link: 249 undefined reference occurrence(s), 189 distinct
+  CALLED (needs CODE): 188   A 184 / B 1 / C 2 / D 1
+  REFERENCE-ONLY (DATA): 0
+baseline 228 = RESOLVED 39 + still-missing 189     NEWLY undefined: 0
+```
+
+### 12.1 `_stack_addr` / `_stack_end` were never unknowable — the linker script is in the tree
+
+`tools/port_defsym.py` refused them as "LINKER-SCRIPT symbols of the original CW build, i.e. a BOOT
+PARAMETER, named instead of invented". Correct about the source, wrong about the availability:
+
+```
+asm/ldscript.lcf
+    _stack_end     = _f_sbss2 + SIZEOF(.sbss2);            /* the end of the static image */
+    _stack_addr    = (_stack_end + 0x10000 + 0x7) & ~0x7;   /* + the 64 KiB main stack    */
+    _db_stack_addr = (_stack_addr + 0x2000);                /* + the  8 KiB dbg stack     */
+    __ArenaLo      = (_db_stack_addr + 0x1f) & ~0x1f;
+    __ArenaHi      = 0x81700000;
+```
+
+`.sbss2` is the last section of the `GROUP`, and in a DOL the end of the static image is
+`bssAddress + bssSize` — a field the header states. So both symbols are **derived**, and the derivation
+reproduces the accepted reference's own numbers to the digit:
+
+| number | derived here | `logs_ap/gate_b101_penult_ship.log` |
+|---|---|---|
+| BSS start | **0x807C66C0** | `BSS: 0x807C66C0 - 0x808893B0` |
+| `_stack_end` | **0x808893B0** | `stackEnd=0x808893B0` |
+| `_stack_addr` | **0x808993B0** | `stackBase=0x808993B0` |
+
+They are emitted as `--defsym` lines (`build/image_defsym.rsp`, from `tools/port_image.py`), which is the
+same discipline as the other 352 data placements: **a value derived from the image, with its source
+quoted** — not an invented constant and not a refusal. `__ArenaLo` = **0x8089B3C0** and the runner's own
+formula (`static_end + 0x10000 + 0x2000`, rounded up to 0x20) gives the same number, which is a second
+derivation agreeing.
+
+**The link, after: `228 = RESOLVED 39 + still-missing 189`, 0 reference-only DATA left.** The only things
+between this and a running binary are **188 CODE symbols and `WinMain`**.
+
+### 12.2 WHICH IMAGE, MEASURED — and it is not the one the repo's own notes point at
+
+| image | bss | static end | verdict |
+|---|---|---|---|
+| **`orig/main.dol`** (retail, 8 178 976 B) | 0x807C66C0 + 0xC2CF0 | **0x808893B0** | **the load source** — matches the gate log exactly |
+| `build/SLSEXJ/main.dol` / `main.elf` (the decomp's REBUILD) | 0x807B46C0 + 0xC2A14 | 0x808770D4 | **73 460 B smaller; NOT the load source** |
+
+The rebuild's ELF is still the only place the decomp's own NAMES resolve (46 087 symtab entries), so it
+is used for name→address — with a cross-check: 26 of the 26 names it resolves land on a **retail** chunk
+label, which is what makes the rebuild's *code* addresses usable. Its LINKER-SCRIPT symbols must not be
+used: `_stack_end` 0x808770D4 and `__OSErrorTable` 0x807B92B0 there are the rebuild's, and taking them
+would put the retail stack **inside the retail image's tail** and the error table 73 KB low.
+
+### 12.3 The DOL header is STANDARD, and a note in this repo says otherwise
+
+Two wrong field orders were tried before the header was dumped word by word. It is the standard
+COLUMN-MAJOR GameCube layout:
+
+```
+0x0000 textOffset[7]   0x001C dataOffset[11]
+0x0048 textAddress[7]  0x0064 dataAddress[11]
+0x0090 textSize[7]     0x00AC dataSize[11]
+0x00D8 bssAddress      0x00DC bssSize        0x00E0 entryPoint
+```
+
+`tools/dol_peek.py`'s docstring records "the DOL in this tree has a non-standard section header
+(textSize[0] reads as 0x8086E140)" and therefore reads the ELF instead. **0x080 is `dataAddress[6]`** —
+that value is a mis-parse, not a defect in the file. With the standard order the retail DOL parses to 10
+sections, all in MEM1, entry **0x80004050**, 8 178 720 bytes of image — and the tool's own check is that
+the sections are inside a mapped region and inside the file.
+
+### 12.4 The loader's one non-obvious rule: zero `.bss` FIRST, then copy
+
+`asm/ldscript.lcf`'s `GROUP` is `.data .bss .sdata .sbss .sdata2 .sbss2`, so **`.bss` is in the MIDDLE**
+and two sections live *inside* the bss range (retail: `data6` at 0x8087D6C0, `data7` at 0x808805A0, both
+inside 0x807C66C0..0x808893B0). A loader that copies and then zeroes destroys them. `boot_test.c` checks
+**both halves**: a section inside the bss range is non-zero after the load, and an address that is only
+`.bss` is zero.
+
+### 12.5 The 41 boot vectors, and what they are not
+
+MEM1 and MEM2 mapped at their guest addresses; 10 sections in MEM1 / 0 in MEM2 / 0 outside; the entry
+point's first word is a real PowerPC instruction; the three gate-log numbers; the bss order (both halves);
+`__ArenaLo` and `__ArenaHi`; **10 sampled data symbols land in a section or in .bss — and the 3 that are in
+a section have their word compared against the WORD IN THE IMAGE FILE** (`__GXData`, `__OSFpscrEnableBits`,
+`_dtors`: 3 compared, 0 mismatch); `__OSErrorTable` is **17 NULL handlers** after the load; the boot info
+block reads back (243 MHz, 60.75 MHz, `__OSCurrentThread` NULL, arena = the derived values on both
+`0x80000030` and `0x8000310C`); and `OSGetStackPointer()` returns `_stack_addr`.
+
+**What they are NOT**: this does not run a single guest instruction. It is the precondition, measured —
+the data layer's addresses land on the image's own bytes, which is the one claim `port_defsym.py` could
+not check.
+
+### 12.6 The clock is now the GUEST's, and the difference from the runner is named
+
+`tls_platform_timebase_hz()` has three sources in order: a PINNED value; `OS_BUS_CLOCK / 4` read from the
+boot info block (**243 000 000 / 4 = 60 750 000**, the retail Wi value, which is what the decompiled
+`OS_TIMER_CLOCK` macro divides by); and 60 000 000 as the last resort before MEM1 exists. The runner
+advances `cpu->timebase` by **1 000 000 per 1/60 s frame**, i.e. a 60 MHz SCHEDULE — **1.25 % slower than
+the guest's own clock arithmetic**, and that difference is now a stated property of the two models rather
+than an accident. `boot_test.c` asserts the derivation reaches the OS layer.
+
+### 12.7 The code layer, PRICED — `python tools/port_code_price.py`
+
+```
+the 189 CODE symbols that are all that is left
+  identity: 189 = 184 with a chunk label (of which 3 ALSO have a runner port body) + 5 with NEITHER
+  NEITHER: IOS_Close, IOS_Ioctl, WinMain, dvd_prepareDriveReset, net_listRemoveNode
+  measured runtime share: 2.028 % in total ; 0.815 % of it is already in a runner port body
+  26 symbol(s) take their address from the DECOMP REBUILD's symtab: 26 land on a RETAIL chunk label
+```
+
+Ranked by MEASURED share, the top of the queue is small and self-contained:
+
+| symbol | share % | PPC bytes | source |
+|---|---|---|---|
+| `fn_805ED2C0` | 0.513 | 204 | `OSCache.c` (has a runner port body) |
+| `atn_HUD_projectWorldPoints` | 0.342 | 476 | `game_hud.c` |
+| `PSMTXMultVec` | 0.331 | 84 | `mtx.c` |
+| `fn_800D6898` | 0.290 | 272 | `game_depth.c` (has a body) |
+| `PSVECMag` | 0.165 | 68 | `vec.c` |
+| `PSVECDotProduct` | 0.073 | 32 | `vec.c` |
+| `PSMTXQuat` | 0.050 | 164 | `mtx.c` |
+| `town_updateInteractionPoints` | 0.032 | 828 | `game_town.c` |
+
+The whole 189 is **2.028 %** of measured runtime, and **184 of them have an instruction-level rendering on
+disk** (one `label_<addr>:` per instruction across 459 DolRecomp chunk files) plus their PowerPC body in
+`src/` — so every one of the 188 CODE symbols is transliterable from two independent readings of the same
+function.
+
+### 12.8 What the code layer needs first, named rather than discovered later
+
+1. **`frsqrte` HAS NO HOST EQUIVALENT AND THE PROJECT HAS ONE MODEL OF IT** — `ppc_frsqrte` in
+   `tools/DolRecomp/src/cpu/cpu.c:1326`, and it takes a `CPUState*` because it writes FP exception state.
+   The first vector function the work list reaches (`PSVECMag`) uses it. The decision the next session
+   must make: reuse that model behind a small local register type, or implement the approximation — and
+   say which, because the two differ in the last bits.
+2. **THE RETAIL `_SDA_BASE_` / `_SDA2_BASE_` ARE STILL UNKNOWN.** Neither is in `build/symbols.map`, and
+   the rebuild's ELF has them at 0x80873390 / 0x80876280 *for its own layout*. Any transliterated body
+   that reads `r2`/`r13`-relative data needs the retail values, which are derivable the same way
+   `_stack_addr` was (from the retail `.sdata`/`.sdata2` extents) but not yet done.
+3. **THE TREE'S PROTOTYPES FOR THESE ARE `extern void f(void);`** — argument lists were lost when the
+   bodies were removed, so the port must supply its own correct prototypes in a header (the same lesson as
+   `__fabs`: a missing prototype changes the codegen).
+4. **TWO OF THE FIVE "NEITHER" ARE PLATFORM, NOT GAME CODE** — `IOS_Close` and `IOS_Ioctl` are the Starlet
+   IPC interface, i.e. the same class as the 23 `OS*` this session landed, not decompilation.
