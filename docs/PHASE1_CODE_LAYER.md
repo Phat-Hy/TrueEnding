@@ -427,3 +427,144 @@ declaration's spelling.
 were silent: the tool's identity added up while two declarations were invisible. This is AP-EY's
 lesson (eee) a third time — a census is a regex, and the only instrument for a hole is a second
 derivation.
+
+---
+
+## 10. AP-FC: the queue is a GRAPH — measured, and it is FLATTER and SHALLOWER than the brief said
+
+`tools/port_code_price.py` ranks the missing symbols by measured runtime share. That is the right
+ranking for "which is worth most" and the wrong one for "what can be written next", and the brief
+has said so in words since AP-EZ ("the queue is a dependency graph near its top, not a flat list").
+**`tools/port_boot_order.py` measures it instead of asserting it**, from two independent readings:
+the chunks' per-instruction rendering (459 files, 504 MB — `bl`/`bla` are call edges, a tail `b` is
+a same-depth jump) and the two symbol tables (`build/symbols.map`, 39 941 entries **with sizes**;
+`build/SLSEXJ/main.elf`'s symtab, 43 636, for the names the map does not carry).
+
+```
+python tools/port_boot_order.py
+symbols: map 39941, ELF symtab 43636
+missing CODE symbols: 177
+retail text: 127320 call site address(es), 55551 tail-jump address(es), 11644 distinct call target(s)
+missing resolved to an address: 172 (map 153 / ELF 19) ; unresolved 5
+  unresolved: IOS_Close, IOS_Ioctl, WinMain, dvd_prepareDriveReset, net_listRemoveNode
+```
+
+**`unresolved 5` is an independent confirmation of the price tool's `177 = 172 + 5 with NEITHER`**:
+the same five names, derived from a different table by a different rule.
+
+### 10.1 The missing set is almost entirely MUTUALLY INDEPENDENT
+
+```
+  READY   (no callee among the missing) : 155 symbol(s), 1.309 % of measured runtime
+  BLOCKED (>= 1 missing callee)        :  17 symbol(s), 0.058 % of measured runtime
+  callee edges inside the missing set  :  17
+```
+
+**155 of the 172 are ready now, and all 17 blocked ones are ONE CHAIN OF DEPTH 2**:
+`town_updateInteractionPoints` (828 B, 0.032 %, READY) -> `dtor_80084684` (120 B, 0.012 %)
+-> **16 symbols** that all call the destructor's guard. So the graph has exactly **one internal
+fan-in point**, two functions deep, and landing those two unlocks sixteen. The brief's "dependency
+graph near its top" is therefore true only in the weak sense that a body's callees must exist:
+**the missing bodies do not chain into each other; they chain into the TREE**, whose other symbols
+the link already resolves (`NEWLY undefined: 0` is the proof). That converts item (c) from "a graph
+to walk" into "155 independent transliterations, ranked by share, plus a two-function unlock".
+
+**And that number is a CORRECTION.** The tool's first run said `16 blocked, every one by
+`dtor_80084684``, because `town_updateInteractionPoints` had an ELF-derived address and the
+destructor's call to it therefore resolved to nothing. Section 10.4 is how that was found and fixed.
+
+### 10.2 A STATIC CALL GRAPH CANNOT ORDER THE BOOT — and that is a measurement, not a failure
+
+```
+boot order (BFS from 0x80004050): 198 address(es) reachable
+  of the missing: 4 are on the entry path, 168 are not
+  layer 3: DCEnable, ICEnable, ICFlashInvalidate, mem_getAllocSize
+```
+
+The walk dies after **198 functions**, because the boot path leaves the static call graph almost
+immediately: threads, callbacks and dispatch tables are function POINTERS, which a `bl`/`b` scan
+cannot follow (the project's own indirect census is 7 281 900 indirect calls over 1 723
+(site,target) pairs). So **item (d) cannot be ordered by static reachability** — a runtime
+instrument, or simply running the port until it stops, is the only thing that will order it.
+
+Two things it does say, and both are actionable:
+
+* **The four symbols on the entry path are the four smallest in the queue.** `DCEnable` (20 B),
+  `ICEnable` (20 B), `ICFlashInvalidate` (16 B) and `mem_getAllocSize` (420 B) — the three HID0
+  bodies are 4-5 instructions each, and a boot needs them. AP-FB refused them for a measured reason
+  worth restating: **the chunks model `mfhid0`/`mthid0` as `ppc_fallback_instruction`, a NO-OP that
+  ends the block**, so the reference's `DCEnable` writes nothing and the hardware's writes HID0. The
+  port must decide which side it is on (it is the hardware's), and that decision is why they are not
+  landed yet rather than laziness.
+* **85 of the 172 addresses are never a static call target at all** (`atn_HUD_projectWorldPoints`,
+  `dialog_renderWindow`, `event_processScriptAction`, `atn_Model_findBoneIndex`, …). That is a map
+  of how much of this game runs through function pointers — and it is the second derivation that
+  validates the **87 that ARE called** (a name→address table is only as good as the set that agrees
+  with an independent reading).
+
+### 10.3 Traps measured this session
+
+**(a) A BFS KEYED BY ADDRESS FOLLOWS NOTHING.** The first version keyed edges by the address of
+their `bl` and started at the entry, so it reached **2 addresses out of 172** — because it only
+followed a call whose instruction sat exactly at the frontier address. The edges must be folded onto
+the FUNCTION that contains them (`sym_at()` over a merged start table), and the walk must be over
+functions. A reachability result this small is an instrument defect until proven otherwise.
+
+**(b) A BIG-ENDIAN ELF READ LITTLE-ENDIAN GIVES A PLAUSIBLE NUMBER.** `build/SLSEXJ/main.elf` is a
+PowerPC ELF (`EI_DATA == 2`); reading `e_shoff` little-endian produced **1 884 135 176** from a
+10 MB file and the first symbol-table pass read **0** symbols. Check `EI_DATA` before `struct`.
+
+**(c) `build/symbols.map` IS `addr size name` — THREE FIELDS.** A four-field reader silently returns
+**0 of 39 941** symbols and the tool then reports `map 0 / ELF 43636` without failing, which reads
+like a missing table rather than a parse hole. Print both counts and compare them against what the
+other tools report.
+
+### 10.4 THE ADDRESS PROVENANCE, AND WHY `build/SLSEXJ/main.elf` IS NOT AN ADDRESS TABLE
+
+`tools/port_bytes.py` derives a symbol's retail address by MATCHING ITS BYTES: the function's bytes
+come out of the ELF through its own `PT_LOAD` segments, and the search is over
+`build/guest_image.mem1` (the flat 64 MiB MEM1 `port_image.py` already produces). Two facts came out
+of it that matter more than the counts:
+
+```
+python tools/port_bytes.py
+address provenance: name 149 / map 4 / ELF 19  (total 172)
+byte derivation   : AGREE 6 / RETARGET 4 / AMBIGUOUS 0 / NOT-FOUND 152 / too small to match 10
+RETARGETED: atn_LoadHandle_getName   ELF 0x80472868 -> retail 0x80473F18
+            atn_Model_findBoneIndex  ELF 0x80091190 -> retail 0x80092814
+            bloom_processPasses      ELF 0x800D2920 -> retail 0x800D3FA4
+            shockwave_freeEmitter    ELF 0x804728D8 -> retail 0x80473F88
+```
+
+1. **THE ELF'S ADDRESSES ARE NOT THE RETAIL ONES.** Four of the ten symbols whose bytes could be
+   matched came back RETARGETED: the rebuild's address is another function's slot. That is the same
+   trap section 2's SDA cross-check covers for two symbols, measured here per symbol.
+2. **FIVE OF THE 172 HAVE NO ADDRESS AT ALL** (`IOS_Close`, `IOS_Ioctl`, `WinMain`,
+   `dvd_prepareDriveReset`, `net_listRemoveNode`) - the same five the price tool calls
+   "5 with NEITHER", from a different table by a different rule.
+
+**AND ONE MORE PROOF NEEDS NO BYTES AT ALL: THE DECOMP SOURCE'S OWN CALL ORDER.**
+`dtor_80084684`'s asm calls `fn_80082970`, then `__register_global_object`, then
+`town_updateInteractionPoints`; the retail text at its body has `bl` targets `0x80082970`,
+`0x80695420`, `0x80083AD4` **in that order**. So `town_updateInteractionPoints` is **0x80083AD4**
+and the ELF's 0x80082450 is wrong - which is exactly why the first graph reported the destructor as
+READY. `port_boot_order.py --addr town_updateInteractionPoints=0x80083AD4` takes the correction, and
+the tool now prints `WARNING: 18 address(es) come from the DECOMP REBUILD symtab and are UNVERIFIED`
+on every run. **A name that carries no address and a rebuild's symtab are both claims; the retail
+text is the evidence.**
+
+What that leaves, stated so it is not mistaken for a finished state: the graph's status is measured
+for **153 name/map-addressed symbols** and **UNVERIFIED for 18**. The 18 are not a corner - they are
+game functions with real share - so the next step on this instrument is a byte/call-order derivation
+for all of them, not another table.
+
+The recipe, two commands, in order:
+
+```
+python tools/port_bytes.py --write build/retail_addr.tsv     # the corrections (RETARGETs) are recorded
+python tools/port_boot_order.py --addr town_updateInteractionPoints=0x80083AD4
+```
+
+which prints `missing resolved to an address: 172 (elf 14 / elf->tsv 4 / map 4 / name 149 /
+override->tsv 1)` and the WARNING above - i.e. every address states where it came from.
+
