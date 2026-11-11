@@ -179,6 +179,9 @@ def scan():
     by_type = collections.Counter()
     by_unit = collections.Counter()
     typed = []
+    ptr3 = {'rewritten': 0, 'refused': 0, 'reads': 0, 'writes': 0}
+    ptr3_units = 0
+    census1 = {'rewritten': 0, 'refused': 0, 'byte': 0}
     for path in sorted(SRC.glob('*.c')):
         raw = path.read_text(encoding='utf-8', errors='replace')
         text = strip_comments(raw)
@@ -189,15 +192,28 @@ def scan():
             sites += n
             for m in PUN.finditer(text):
                 by_type[m.group(1)] += 1
+        _, st = rewrite_unit(raw)                 # dry run: the pass-1 identity, nothing written
+        for k in census1:
+            census1[k] += st[k]
         typed.append((path.name, port_endian_typed.census(raw)))
+        p3 = port_endian_ptr.census(raw)
+        for k in ptr3:
+            ptr3[k] += p3[k]
+        if p3['rewritten']:
+            ptr3_units += 1
     print('endianness retrofit: %d unit(s), %d pointer pun site(s)' % (units, sites))
     print('  by type: ' + ', '.join('%s %d' % kv for kv in by_type.most_common()))
     byte = sum(v for k, v in by_type.items() if k in BYTE)
     print('  byte accesses that need NO rewrite: %d ; sites a transform must handle: %d'
           % (byte, sites - byte))
     print('  worst units: ' + ', '.join('%s %d' % (k, v) for k, v in by_unit.most_common(5)))
+    print('  pass 1 (cast-and-deref idiom): rewritten %d + refused %d + byte %d == %d%s'
+          % (census1['rewritten'], census1['refused'], census1['byte'], sum(census1.values()),
+             '' if census1['rewritten'] + census1['refused'] + census1['byte'] == sum(census1.values())
+             else '   *** DOES NOT ADD UP ***'))
     print()
     port_endian_typed.report(typed)
+    port_endian_ptr.report(ptr3, ptr3_units)
     return 0
 
 
