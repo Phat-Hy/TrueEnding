@@ -1,5 +1,16 @@
 # PHASE 1'S LINK TARGET — THE ENDIANNESS RETROFIT, DESIGNED AND PROTOTYPED
 
+> **AP-EY UPDATES THIS DOCUMENT IN FOUR PLACES, and §11 is the current state.** (1) **The census in §1
+> was 123 sites short**: pass 1's pun regex did not accept a `const` qualifier, so `*(const u32 *)…`
+> sites were never counted, rewritten OR refused — and the identity `934 + 10 + 73 == 1017` was
+> satisfied the whole time. The census is **1 140 sites in 303 units** and the identity is
+> **`1051 + 10 + 79 == 1140`**. (2) **Pass 2 exists** (`tools/port_endian_typed.py`): the typed
+> guest-pointer VARIABLE class, **74 sites = 51 rewritten + 13 refused + 10 byte**, run by the same
+> `port_endian.py --out` command. (3) **The residual in §6 is DONE for the typed-pointer class and
+> re-priced for a class nobody counted**: **296 guest-pointer puns** (`*(T **)`, 191 reads / 103
+> writes) — see §11.5. (4) **The data layer in §8 is COMPLETE**: **350 symbols**, the link is
+> **228 distinct** (225 CODE + 2 boot parameters + `WinMain`). §10's ordering is superseded by §11.6.
+
 > 5c.46 **AP-EX**. `src/` is read-only by project rule, so this cannot be an edit to the decompiled
 > files. It is a **build-side source transform over the generated copy** plus a **guest-memory access
 > contract**, and both exist and are measured: `tools/port_endian.py`, `port/include/tls_be.h`,
@@ -249,3 +260,155 @@ layer is proven on this host; neither is the link's blocker. The 153 missing fun
    are 8 of them; the rest are units the tree does not contain, and that is the biggest concrete item.
 4. **The link + `main`**: 990 objects + (1..3) + a boot harness (map MEM1/MEM2/registers at their guest
    addresses, load the image, wire the FIFO hook), then the first frame.
+
+## 11. AP-EY — PASS 2, THE CENSUS CORRECTION, THE COMPLETE DATA LAYER, AND THE CLASS NOBODY COUNTED
+
+### 11.1 The census was short by 123 sites (and the identity could not tell)
+
+Pass 1's `PUN` regex was `\*\s*\(\s*(u8|u16|…)\s*\*\s*\)`. It has no `const`, so a site like
+`*count = *(const u32 *)((const u8 *)fifo + 0x14);` — a real read in `GXFifo.c`, a function the tree's
+own callers reach — was **never counted, never rewritten and never refused**, while the identity printed
+`934 + 10 + 73 == 1017` and was *satisfied*. Accepting the qualifier:
+
+| reading | AP-EX | AP-EY |
+|---|---|---|
+| units with a pun | 291 | **303** |
+| pun sites (census) | 1 017 | **1 140** |
+| — byte accesses (no rewrite) | 73 | **79** |
+| — sites a transform must handle | 944 | **1 061** |
+| rewritten | 934 (367 read / 567 write, 277 units) | **1 051 (484 read / 567 write, 292 units)** |
+| refused (absolute addresses) | 10 | **10** |
+| identity | 934 + 10 + 73 == 1 017 ✓ | **1 051 + 10 + 79 == 1 140 ✓** |
+
+**An identity proves the transform handled what it SAW; it cannot prove it saw everything.** The 123
+sites were found by enumerating the shape by hand in a scratch scan — a second derivation — which is the
+only instrument that catches a hole in the first one. The same exercise caught pass 2's own version of
+it (§11.2).
+
+### 11.2 Pass 2: typed guest-pointer VARIABLES (`tools/port_endian_typed.py`)
+
+The class is a variable introduced with a guest pointer type — a parameter of that type, or a local
+declared with one — that is then dereferenced in its own function. **Resolved per FUNCTION, not per
+unit**: two functions in one file reuse `p` for different types, so a unit-wide symbol table both
+over-counts (another function's uses) and misses (a local shadowing a parameter).
+
+| source shape | rewritten to |
+|---|---|
+| `*v` (read) | `tls_be32_ld(v)` |
+| `*v = X;` | `tls_be32_st(v, X);` |
+| `*v op= X;` | `tls_be32_st(v, tls_be32_ld(v) op (X));` |
+| `(*v)++` | `tls_be32_st(v, tls_be32_ld(v) + 1);` |
+| `v[i]` (read) | `tls_be32_ld(v + (i))` |
+| `v[i] = X;` | `tls_be32_st(v + (i), X);` |
+| `u8 *` / `s8 *` | **BYTE** — no byte order, no rewrite |
+
+**Refused (and printed with the site):** an ESCAPE (`&v`, a cast of `v` to another pointer type, `v` as a
+call argument, `v` returned, a HOST allocation behind a guest-typed pointer); a pointer-to-pointer
+declarator; a name declared twice in one function; a deref under `++`/`--` where the POINTER is what is
+incremented (`*v++` — one parenthesis from `(*v)++`); a WRITE site that is not the leftmost operand of a
+plain statement; a nested site. A **rebind** (`v = <guest expr>`) is *not* an escape: the declaration's
+type governs every deref, and the tree rebinds constantly.
+
+**The order bug worth remembering**: the deref shape is read off the character **before** the name, so a
+classifier that tests the `=` **after** the name first classifies `*a = x` as a rebind of `a` — the first
+version did exactly that and silently dropped **every store site in the tree** (`AXAux.c` went 6 -> 0
+sites with the identity still satisfied).
+
+**The census, measured:** **74 deref sites over 56 variables** in 19 units —
+**51 rewritten + 13 refused + 10 byte == 74**. Zero refusals are in a compiled unit: all 13 are in the
+two excluded CRT units (`msl_c.c`'s wide-string helpers, `OSError.c`'s panic printer). AP-EX priced the
+class at "76 sites in 17 units / 126 total", from a scan that counted every *use* of a typed pointer
+variable rather than the deref sites; this is the same class measured properly, not a different one.
+
+### 11.3 Verification: the pass rate, a fixed point, and 18 vectors
+
+1. **Compilation**: `python tools/port_build.py --src port/generated/c_only_be --out build/port_be --be
+   --endian-scan` reads **990/990 (100 %), 8 excluded** — so **1 102 rewrites in 292 units cost zero
+   compile regressions**.
+2. **A FIXED POINT, which is the cheap proof of completeness for a statement transform**: re-running
+   pass 2 over its own output finds **0** further rewrite sites — only the **13 refusals and 10 byte
+   sites it declined** (`{rewritten: 0, byte: 10, refused: 13, census: 23}`). A pass rate says the
+   output compiles; the fixed point says the input was covered.
+3. **The contract is unit-tested at 18 vectors** (`build/be_test2.c`, compiled and run): the six AP-EX
+   ones plus the **signed class**, which exists because `tls_be16_ld` returns `u32` and therefore
+   `if (*(s16 *)p < 0)` rewritten as `if (tls_be16_ld(p) < 0)` is **always false**. `tls_bes16_*` /
+   `tls_bes32_*` return the signed type, sign-extend on load and cast on store: `bes16 0xFFFF == -1`,
+   `bes16 < 0` TRUE, `be16 (unsigned) 0xFFFF` still 0xFFFF, `bes32 0xFFFFFFFF == -1`,
+   `bes16 0x8000 == -32768`, `bes16 0xFFFE == -2`, store `-1 -> FF FF`, store `-3 -> FF FF FF FD`,
+   `bes32` round-trip -3.
+
+### 11.4 The data layer is COMPLETE: 350 symbols, `578 = 350 + 225 + 3`
+
+`python tools/port_defsym.py --from build/link_undefined.txt --out build/guest_data.ld
+--rsp build/defsym_args.rsp --map build/symbols.map`:
+
+```
+guest data layer: 350 symbol(s) -> build\guest_data.ld
+  census 578 = placed 350 + CODE (called: needs a definition, NOT an address) 225 + unresolved 3
+  placed from the NAME 342 (lbl_* 331, <name>_<ADDR> 11) + from the MAP 8
+  suffix cross-check against the map: 11 agree, 0 CONFLICT
+  in MEM1: 350 ; in MEM2: 0 ; outside any mapped region: 0
+  UNRESOLVED (3): WinMain, _stack_addr, _stack_end
+```
+
+* **11 `<name>_<ADDR>`** are the decomp's own convention for a static it did not map to `lbl_`:
+  `Scb_807CB600`, `IpcBufferHi_8087FC68`, `IpcBufferLo_8087E7A0`, `IpcNumUnIssuedReqs_80880114`,
+  the four `Stm*` IPC fields, `s_homeDir_807EB280`, `s_libState_80880120`,
+  `PlayRecordCallback_805F7050`. **Each is cross-checked against `build/symbols.map` by base name:
+  11 agree, 0 conflict** — so the convention is *validated*, not trusted.
+* **8 come from the symbol map** (39 941 symbols of the shipped image): `__GXData` 0x80888718,
+  `gTRKState` 0x80831F90, `gTRKCPUState` 0x80832038, `__OSFpscrEnableBits` 0x8087E770,
+  `__OSExpireSetExpiredFlag` 0x8087FCBC, `__DVDThreadQueue` 0x8087FCD8,
+  `__global_destructor_chain` 0x808803DC, `_dtors` 0x8072D440.
+* **2 are BOOT PARAMETERS and are reported as such**: `_stack_addr` / `_stack_end` are linker-script
+  symbols of the original CW build (the guest stack region). Placing them at an invented address would
+  be a guess wearing a placement's clothes, so the tool refuses and names them. `WinMain` is the entry,
+  not data.
+
+**THE TRAP IN THIS LAYER.** `symbols.map` also answers *where* for CODE, and the first `--map` run
+placed **540** symbols — it gave addresses to **198 of the 225 CALLED** ones, which would have "fixed"
+the link at **38 undefined** by pointing 198 call sites at the guest's **uncompiled** code: a binary
+that links, boots, and jumps into whatever the ISO has at 0x80016FB4. **Classify by USAGE first** — a
+symbol that is called is never given an address — and print the classification as an identity.
+
+**The link, re-measured**: **371 occurrences / 228 distinct, 0 `lbl_*` left** = **225 CALLED**
+(153 `fn_*` + 35 named game functions + 23 `OS*` + 8 `PPC*` + 6 `__*`) **+ 2 data + 1 absent**.
+
+### 11.5 A class nobody counted: 296 GUEST-POINTER puns (`*(T **)`)
+
+A guest pointer is **4 bytes**. The tree reads and writes them through `*(T **)p`, which is a **HOST**
+pointer — **8 bytes** on x86-64 — so a read takes the next guest word with it and **a write corrupts
+it**:
+
+```
+guest-POINTER pun sites `*(T**)`: 296 in 101 unit(s)
+  by pointee type: void 282, u8 12, u32 1, char 1
+  reads 191 / writes 103
+  in EXCLUDED units: 0 ; in COMPILED units: 296
+  worst units: game_property.c 64, game_util_md5.c 20, game_drv_gx_transform.c 15,
+               game_camp_quest_log.c 12, game_net_sdk_036.c 7, game_net_spectate_hud.c 7
+```
+
+It is invisible to **both** transform censuses (pass 1 needs exactly one `*`; pass 2 only sees named
+variables) **and** to the build's pun scanner — three instruments sharing two blind spots is not three
+measurements. The mechanism is named and cheap: `tls_beptr_ld(const void *) -> void *` (read a
+big-endian u32, widen) and `tls_beptr_st(void *, const void *)` (narrow, store 4 bytes), **correct only
+under the fixed-address model of §8** (a 32-bit guest address is a valid host pointer because MEM1 is
+mapped at 0x80000000). It also turns 103 8-byte writes into 4-byte ones, i.e. it is a memory-model
+change as well as a byte-order one — which is why it is **measured here and not rewritten this session**.
+
+### 11.6 The work list, now (supersedes §10)
+
+1. ~~The typed-pointer pass~~ — **DONE (AP-EY)**: 51 rewritten, 13 refused, 10 byte, `74` accounted,
+   990/990, fixed point 0.
+2. ~~The generated data script~~ — **DONE (AP-EY)**: 350 symbols, suffix cross-checked, 2 boot parameters
+   named, link 247 -> 228.
+3. **The guest-pointer pun class** (§11.5): 296 sites, 191 reads / 103 writes, mechanism named
+   (`tls_beptr_ld/st`), census identity already measured. **This is the last endianness-class item.**
+4. **The 225 CALLED symbols**, in three different kinds of work: **23 `OS*`** = the 8 excluded units,
+   i.e. the port's **platform layer** (a design decision, not a link fix); **153 `fn_*`** = functions
+   whose units the tree does not contain (**decompilation**); **8 `PPC*` + 6 `__*`** = 3-line shims whose
+   *values* (MSR, HID0/2, L2CR) are the boot harness's model, not constants to invent; **35 named game
+   functions** = the same as the `fn_*` case, with names.
+5. **The link + `main`**: map MEM1/MEM2 at their guest addresses, define `_stack_addr`/`_stack_end`,
+   load the image, wire the GX FIFO hook, then the first frame.

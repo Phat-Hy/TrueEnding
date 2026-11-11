@@ -1,10 +1,11 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
+> **§5c.46 AP-EY (newest): PHASE 1'S ITEMS (a) AND (b) ARE DONE — pass 2 of the endianness retrofit is landed, PASS 1's census was 123 SITES SHORT, the guest DATA layer is COMPLETE, and a 296-site class that no instrument counted is now measured.** The numbers to inherit: the retrofit is **1 051 + 51 = 1 102 rewrites** over a census of **1 140 + 74 sites** with the two identities **`1051 + 10 + 79 == 1140`** (pass 1, cast-and-deref) and **`51 + 13 + 10 == 74`** (pass 2, typed guest-pointer VARIABLES), the transformed tree compiles **990/990 (100 %, 8 excluded)** — zero regressions — and a **fixed-point check** re-runs pass 2 on its own output and finds **0** further sites (only what it refused). **PASS 1'S CENSUS WAS SHORT BY 123**: its pun regex had no `const`, so `*(const u32 *)…` was never counted, never rewritten and never refused while the identity was satisfied — accepting the qualifier moved 1 017 → **1 140** and 934 → **1 051**. **The data layer is complete**: `tools/port_defsym.py --map build/symbols.map` places **350** symbols (331 `lbl_*` + **11 `<name>_<ADDR>`** cross-checked against the map **11 agree / 0 conflict** + **8 from the map**), the tool's identity is **`census 578 = placed 350 + CODE 225 + unresolved 3`**, and the link reads **228 distinct = 225 CALLED + 2 data + `WinMain`** (was 247). The 2 leftovers are `_stack_addr`/`_stack_end` — **linker-script/boot parameters, named and not invented**. **Two traps, both measured**: a symbol map answers "where is it" for CODE too, and the first `--map` run placed **198 of the 225 CALLED** symbols — a link that "succeeds" at 38 undefined by pointing 198 calls into the guest's **uncompiled** code (the tool now classifies by USAGE first); and an accessor that returns the unsigned type makes `if (*(s16 *)p < 0)` **always false** (the new signed `tls_bes16/bes32_ld/st` fix it, 18 vectors pass). **AND THE NEW CLASS: 296 GUEST-POINTER puns** (`*(T **)`, **191 reads / 103 writes**, 101 units, 292 of them `void **`) — a guest pointer is 4 bytes, the tree reads and writes them as 8-byte HOST pointers, so a write corrupts the next guest word; invisible to **both** censuses and to the build's pun scanner; mechanism named (`tls_beptr_ld/st`, needs the §8 fixed-address model), **measured, not rewritten** — **that is the next Phase 1 job**, and it is the last endianness-class item. **The runner is untouched**: no row, no manifest, no counter, no gate — `build/recomp/tls_runner.exe` is still `A305A6E7…`.
+
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EX** first if Phase 1 is the target (the endianness retrofit, designed and prototyped:
-> `docs/PHASE1_ENDIAN_DESIGN.md`), then **AP-EW** (the whole 335-row hold class re-measured on the current tree: 0 of 319 installed
-> rows dispatch, the ledger bit-identical, and the two instrument lessons), then **AP-EV** (the appendable
-> tail is FINISHED, the emitter's indexed-`psq` defect, the DISPATCHABILITY rule), then **AP-EU**, then AP-ET.
+> §5c.46 **AP-EY** first (the two Phase 1 layers above, and the four instrument lessons: a census is a
+> regex; a second derivation is what catches a hole; a symbol map will satisfy a CALL SITE with an
+> address; an unsigned accessor turns a signed test into a constant), then **AP-EX** (the endianness retrofit designed and prototyped: `docs/PHASE1_ENDIAN_DESIGN.md`), then **AP-EW** (the whole 335-row hold class re-measured on the current tree: 0 of 319 installed rows dispatch, the ledger bit-identical, and the two instrument lessons), then **AP-EV** (the appendable tail is FINISHED, the emitter's indexed-`psq` defect, the DISPATCHABILITY rule), then **AP-EU**, then AP-ET.
 
 > **§5c.46 AP-EW: THE HOLD CLASS IS RE-MEASURED — 0 OF 319 INSTALLED HOLDS DISPATCH, THE LEDGER COMES BACK BIT-IDENTICAL, AND THE TREE RESTORES TO THE SHIPPED BINARY BY HASH.** Every `HELD` note is a measurement at a timeline and the manifest has moved **1 080 rows** since the oldest, so all 335 commented rows were installed and measured in two sets. **The 113 `UNPROVEN` rows**: gate **PASS attempt 1** (`gate_b102_unprov_all.log`, 2 372 enabled), `ledger_diff.py` `(2259, 220301745, 45240597) -> (2259, 220301745, 45240597)`, 0 appeared/disappeared/changed, charge +0, frame block total 37 884 706 with 0 differing — **2 259 pcs probed, not 2 372**, so not one dispatched; the AP-DO verdict is RE-MEASURED, not stale. **The 206 dispatch holds**: gate `gate_b103_held_retest.log` **PASS attempt 1**, ledger 2 258 pcs (2 259 minus `0x80074FA4`, which the experiment had wrongly held — restored), **0 of 206 dispatched**, and the rebuild is **`A305A6E7…` — the shipped binary to the byte**, so `gate_b101_penult_ship.log` still describes the tree and the manifest diff is comment lines only. **Two instrument lessons.** (1) **"HELD, measured" IS TWO NOTES**: 206 dispatch holds (safe to install) vs 4 HOLDS FOR CAUSE — installing `0x801F43E8` put a known-broken body back and the armed filter named it in 80 s (**974 disagreeing calls, `first=fpr1`, 1 348 differing bytes**); `hold_retest.py` now installs only the dispatch signature. (2) **A STATIC EXPLANATION OF A HOLD NEEDS A CONTROL ON THE ACCEPTED SET**: `hold_cause.py` reads **CONTENT 185 / CONTINUATION 80 / PREDECESSOR 17 / SUBSUMED 53** on the commented rows, and the SAME classifier on the 2 259 ENABLED rows (every one dispatches) returns **CONTINUATION 287 / SUBSUMED 75 / PREDECESSOR 73** — those flags cover **362 rows that all dispatch**, so they are screening hints, NOT causes, and they were deliberately not written into the manifest. The one case worked by hand: **`gx_beginQuadBatch`'s last piece `0x80075D64` is a single `b 0x80075D74`** and every instruction in its range is already inside two native region bodies — the piece adds no semantics, no row can ever land there, and the 0.995 % function is as native as a row count can express. **New tools: `docs/apdz_tools/hold_retest.py`, `docs/apdz_tools/hold_cause.py`.** No rows landed, no counter moved.
 
@@ -274,35 +275,28 @@ on|off` installs/holds all 113 at once; `docs/apdz_tools/unproven_report.py <log
 gate is priced (`tools/invariant.ps1` hardcodes `--frames 3520`; add `-Frames`, keep the input after 3 500).
 **210 held/other rows now (56 of them from AP-EV)**, and 26 of the 219 held partial pieces are `font_renderString`'s — content or predecessor questions, not table ones.
 
-**3. PHASE 1'S LINK TARGET IS NO LONGER A DESIGN QUESTION (AP-EX) — it is a transform, a contract and a
-residual of 79 sites.** `docs/PHASE1_ENDIAN_DESIGN.md`, `tools/port_endian.py`, `port/include/tls_be.h`,
-`tools/port_build.py --be`. The census: **291 units / 1 017 pun sites, of which 73 are byte accesses (no
-byte order), so 944 real — and 603 are WRITES**, which is why it had to be a statement transformer. **934 are
-rewritten (367 reads / 567 writes, 277 units), the transformed tree compiles 990/990 (zero regressions), and
-the build's own scanner reads 31 units / 75 puns on the result.** **The LINK is measured as well** (§9): 578
-distinct undefined symbols = **331 `lbl_*` guest DATA + 153 `fn_*` guest CODE + 94 others** (41 game functions,
-23 `OS*` from the 8 excluded units, 11 intrinsics, 10 game statics, 8 `PPC*` helpers the runner already has, 1
-platform). And **the 331 data symbols are NOT 331 rewrites**: this host maps the guest at its REAL address —
-`VirtualAlloc((void*)0x80000000, 64 MiB)` MAPPED and `-Wl,--defsym,lbl_test=0x8087FEB8` lands a symbol inside it,
-read/writable (`build/guest_map_test.c`, run) — so the data layer is **one generated linker script**, and the 10
-absolute-address refusals in the transform are **CORRECT as they stand** (with MEM1 at its real address,
-`*(u32 *)0x80003118` is right; "#fixing" it would be the bug). **And the data layer is IMPLEMENTED and re-measured**: `tools/port_defsym.py` generates the script (331 `PROVIDE` lines) and the same link with it reads **247 distinct** (was 578) with **0 `lbl_*` left**; `tools/port_link_split.py` then splits the 247 by USAGE (the name cannot tell data from a callback) into **225 CALLED (need CODE) / 21 reference-only data / 1 `WinMain` (the boot entry)**. So the link's blockers are the **225 missing code symbols** and a boot `main`, not byte order. What is LEFT, in order: (a) the type-tracking pass
-for **126 typed-guest-pointer deref sites in 18 units (76 in compiled units)** — the only endianness work left in
-compiled units; (b) the generated `--defsym` data script (331 lines); (c) **the missing-function layer — 153 `fn_*`
-+ 41 game + 23 `OS*` + 10 statics — the BIGGEST concrete item** (8 of them are the excluded runtime units; the rest
-are units the tree does not contain); (d) the **link + `main`** (map the regions at their guest addresses, load the
-image, wire the FIFO hook), then the first frame. Do not re-derive the mechanism: the word-swapped-image and
-regenerate-src options are rejected with numbers in §2, and the mapping is proven in §8. **Tools for it exist now**: `tools/port_endian.py` (the transform), `tools/port_defsym.py` (the data script
-from `build/link_undefined.txt`), `tools/port_link_split.py` (the CODE/DATA split by how the tree uses each symbol),
-and the link probe is two commands - `gcc -o out.exe @build/link_objs.rsp @build/defsym_args.rsp`, both response
-files regenerable (objects from `port_build.py --be`; defsyms from `port_defsym.py` plus a one-line conversion).
+**3. PHASE 1'S ENDIANNESS LAYERS ARE DONE AND THE DATA LAYER IS COMPLETE (AP-EY) — what is left is ONE endianness class (296 sites, measured and named) and the 225 CODE symbols.** `docs/PHASE1_ENDIAN_DESIGN.md` §11 is the current state; §1's census table there carries a correction banner.
+
+**3a. The two landed layers, with their identities.** `python tools/port_endian.py --out port/generated/c_only_be` runs **BOTH passes** and prints both accountings:
+- **pass 1 (cast-and-deref idiom)**: `1051 + 10 + 79 == 1140` — 1 051 rewritten (484 reads / 567 writes, 292 units), 10 REFUSED (all absolute addresses, correctly), 79 byte sites untouched. **The census was 1 017 until AP-EY, and the identity was satisfied the whole time while 123 `const`-qualified sites were invisible** (the regex had no `const`); accepting it moved the census to 1 140 and the rewrites to 1 051 at the same 990/990.
+- **pass 2 (typed guest-pointer VARIABLES, `tools/port_endian_typed.py`)**: `51 + 13 + 10 == 74` — 74 deref sites over 56 variables in 19 units, resolved **per FUNCTION**; 13 refusals, **all in the two excluded CRT units**; the class's escapes (`&v`, a cast, a call argument, a host allocation), pointer-to-pointer declarators, `*v++`, non-leftmost writes and nested sites are REFUSED and printed with their site.
+- **Verification**: `python tools/port_build.py --src port/generated/c_only_be --out build/port_be --be --endian-scan` reads **990/990 (100 %), 8 excluded** (zero regressions from 1 102 rewrites); the **fixed-point check** (re-run pass 2 on its own output) reads **0** further sites; the contract test is **18 vectors** (`build/be_test2.c`) and now covers the SIGNED accessors, because `tls_be16_ld` returns `u32` and `if (*(s16 *)p < 0)` would otherwise be **always false**.
+
+**3b. The DATA layer is COMPLETE — 350 symbols, and the link is 228 distinct.** `python tools/port_defsym.py --from build/link_undefined.txt --out build/guest_data.ld --rsp build/defsym_args.rsp --map build/symbols.map` prints **`census 578 = placed 350 + CODE 225 + unresolved 3`**, with **331 `lbl_*` + 11 `<name>_<ADDR>` + 8 from the map**; the 11 suffix addresses are **cross-checked against the map (11 agree / 0 conflict)** and all 350 land in MEM1. The 2 that are NOT placed are `_stack_addr`/`_stack_end` — **linker-script symbols of the original CW build, i.e. boot parameters**, named instead of invented. `gcc -o build/link_probe.exe @build/link_objs.rsp @build/defsym_args.rsp` then reads **371 occurrences / 228 distinct, 0 `lbl_*`** = **225 CALLED** (153 `fn_*` + 35 named game functions + 23 `OS*` + 8 `PPC*` + 6 `__*`) **+ 2 data + `WinMain`**. **The trap: a symbol map answers "where is it" for CODE too** — placing a CALLED symbol makes the link succeed and jump into the guest's uncompiled code (the first `--map` run placed 198 of the 225 and would have "fixed" the link at 38 undefined).
+
+**3c. What is LEFT, in order.**
+1. **The guest-pointer pun class: 296 sites** (`*(T **)`, **191 reads / 103 writes**, 101 units, 282 `void **`) — a guest pointer is 4 bytes and the tree reads/writes them as 8-byte HOST pointers, so **a write corrupts the next guest word**. Invisible to both censuses AND to the build's pun scanner. The mechanism is named (`tls_beptr_ld` reading a big-endian u32 and widening, `tls_beptr_st` narrowing and storing 4 bytes) but **it needs the §8 fixed-address model and turns 103 8-byte writes into 4-byte ones**, so it is a memory-model change as well as a byte-order one: it was MEASURED and not rewritten. **Give it the same discipline** (`rewritten + refused + byte == census` on 296, and 990/990 still compiling).
+2. **The 225 CALLED symbols**, and they are three different jobs: **23 `OS*`** are exactly what the **8 excluded units** implement → the port's **platform layer** (a design decision); **153 `fn_*` + 35 named game functions** → units the tree does not contain (**decompilation**, not porting); **8 `PPC*` + 6 `__*`** → 3-line shims whose *values* (MSR, HID0/2, L2CR) are the boot harness's model, not constants to invent.
+3. **The link + `main`**: map MEM1/MEM2 at their guest addresses, define `_stack_addr`/`_stack_end`, load the image, wire the GX FIFO hook, then the first frame.
+
+Do not re-derive the mechanism: the word-swapped-image and regenerate-src options are rejected with numbers in §2, and the self-address mapping is proven in §8. **Tools**: `tools/port_endian.py` (both passes), `tools/port_endian_typed.py` (pass 2), `tools/port_defsym.py` (`--map` / `--rsp`), `tools/port_link_split.py` (the CODE/DATA split by USAGE), and the link probe is `gcc -o out.exe @build/link_objs.rsp @build/defsym_args.rsp`.
 
 **3b. The `blocked` TAIL — still a BAD trade against item 1.** 243 functions / 0.413 % / ~2 379 rows
 (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, check that the row's own path
 reaches its tail pieces (AP-EJ).
 
-**4. Phase 1's link target — a BUILD-side endianness retrofit, not a compile problem (AP-DZ4 §3).** 990 of 990
-units compile (100 %, 8 excluded); the retrofit is **288 units / 996 pointer puns** / 0 bitfield decls / 0 `be*`
+**4. SUPERSEDED BY 3a/3b/3c ABOVE (AP-EY) — "Phase 1's link target, a BUILD-side endianness retrofit" is now landed, twice.** 990 of 990
+units compile (100 %, 8 excluded); AP-DZ4's pre-transform reading was **288 units / 996 pointer puns** / 0 bitfield decls / 0 `be*`
 calls. `src/` is read-only, so this must be a build-time transform or a generated copy; that design question is the task.
 
 **CLOSED — do not re-open: the FP-guard class (AP-EP).** A row reading **PARTIAL** in `fp_guard_audit.py` is a
@@ -418,6 +412,16 @@ Two text-pass fixers exist: `tools/port_fix_lfs_ps1.py` (`ps1` half of `lfs`) an
 tag — `Select-String -Path DEEPSEEK_HARNESS_HANDOVER.md -Pattern 'AP-[A-Z]{2}\b'` — and pick one that does not
 appear. **`AP-EE` … `AP-EW`, `AP-EQ` (with `(BATCH 1..3)`) and `AP-EX` are used; `AP-EY` is free.** A second batch of the
 same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
+
+**AP-EY added the endianness pass 2 and completed the data layer**: `tools/port_endian_typed.py` (the
+typed guest-pointer VARIABLE class — `*v` / `v[i]` — run automatically by `port_endian.py --out`, with its own
+`rewritten + refused + byte == census` and a per-site refusal list), the SIGNED accessors `tls_bes16/bes32_ld/st`
+in `port/include/tls_be.h` (an accessor that returns the unsigned type makes `if (*(s16 *)p < 0)` always false),
+`build/be_test2.c` (18 vectors, compiled and run) and **`tools/port_defsym.py --map <symbols.map> --rsp <file>`**
+(the data layer — **it refuses to place a CALLED symbol**, because a symbol map answers "where is it" for CODE
+too). Two habits came with them: **run a transform on its own output** (0 further sites is the cheap completeness
+proof) and **cross-check a name's embedded address against the symbol map** (11 agree / 0 conflict is a validation,
+not a trust).
 
 **AP-EX added the endianness tooling**: `tools/port_endian.py` (`--scan` / `--out <dir>`, the retrofit
 transform), `port/include/tls_be.h` (the guest-memory access contract), `tools/port_build.py --be`
@@ -571,6 +575,25 @@ byte accesses, which have no byte order) and **603 of them are WRITES**, so a ma
 do it at all; measure the lvalue/rvalue split before choosing the mechanism. **(ddd) A RETROFIT'S PROOF IS
 THE PASS RATE IT PRESERVES** - 934 rewrites in 277 files with **990/990 still compiling** is the only evidence
 that a mechanical source transform is faithful, because the untransformed tree also compiles and also runs.
+**(eee) A TRANSFORM'S CENSUS IS A REGEX, AND A REGEX WITH A HOLE IS A SILENT MISS** - AP-EY: pass 1's `PUN` had
+no `const`, so `*(const u32 *)…` sites were never counted, never rewritten and never refused **while the identity
+`934 + 10 + 73 == 1017` was satisfied**; accepting the qualifier took the census to **1 140** and the rewrites to
+**1 051**. An identity proves the transform handled what it SAW - never that it saw everything. **A SECOND
+DERIVATION IS THE ONLY INSTRUMENT FOR THAT** (enumerate the shape by hand in a scratch scan and compare); it also
+caught pass 2's own miss (`const u16* table;` dropped because the declaration detector required the statement to
+begin at the type). And the same hole is in **every tool that shares the regex** - the build's pun scanner reads 75
+on the transformed tree for exactly the same two reasons. **(fff) A STATEMENT TRANSFORM'S COMPLETENESS HAS A CHEAP
+PROOF: RUN IT ON ITS OWN OUTPUT** - 0 further rewrite sites (plus the refusals and byte sites it declined) says the
+rewrite is total over the census; a pass rate only says the output compiles. **(ggg) A SYMBOL MAP ANSWERS "WHERE IS
+IT" FOR CODE TOO, AND PLACING A CALLED SYMBOL MAKES THE LINK SUCCEED AND JUMP INTO NOTHING** - AP-EY's first
+`--map` run placed **198 of the 225 CALLED** symbols, i.e. a link that "succeeds" at 38 undefined by pointing 198
+call sites at the guest's UNCOMPILED code. **Classify by USAGE before you place anything**, and print the
+classification as an identity. **(hhh) AN ACCESSOR THAT RETURNS THE UNSIGNED TYPE TURNS A SIGNED COMPARISON INTO A
+CONSTANT** - `tls_be16_ld` is `u32`, so `if (*(s16 *)p < 0)` reads as `if (0xFFFFu < 0)`: always false, and no
+warning. **(iii) A GUEST POINTER IS 4 BYTES AND A HOST POINTER IS 8** - `*(T **)p` in this tree is **296 sites
+(191 reads / 103 writes)** whose write form **corrupts the next guest word**, and it is invisible to both
+endianness censuses and to the build's pun scanner; fixing it is a memory-model change (`tls_beptr_ld/st` under the
+fixed-address mapping), so measure it before you rewrite it.
 
 ## Definition of done for the session
 
