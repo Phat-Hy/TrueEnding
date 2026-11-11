@@ -98,6 +98,15 @@
 #define TLS_G_LBL_807C9AA0 0x807C9AA0u   /* the audio-mix state block         */
 #define TLS_G_LBL_807C2710 0x807C2710u   /* the net-SDK 025 block             */
 
+/* AP-FJ: the LOCKED L1 SCRATCHPAD the locked-cache enable writes, and the state block the two
+ * model-side observations are published into. The address is the PLATFORM's
+ * (TLS_GUEST_LOCKED_BASE) and `code_test.c` asserts the two constants agree - this file cannot
+ * include tls_platform.h, because `oracle_ref.c` is built against cpu.c alone. */
+#define TLS_CASE_LOCKED      0xE0000000u
+#define TLS_CASE_LOCKED_SIZE 0x10000u          /* 64 KiB: the runner's g_locked_cache      */
+#define TLS_CASE_MODEL       (TLS_CASE_SCRATCH + 0xC000u)  /* 4 words: HID2, MSR, valid, tags */
+#define TLS_CASE_LOCKED_BLOCKS 512u
+
 enum tls_case_fn {
     /* AP-FA: the five GEKKO paired-single bodies */
     TLS_CASE_DOT = 0,
@@ -131,7 +140,10 @@ enum tls_case_fn {
     /* AP-FH: the closure's 140-byte tail - the address-taken sixth body and its two callees */
     TLS_CASE_DESTROY = 23,       /* dungeon_destroyContext         (retail 0x80082BE0)     */
     TLS_CASE_RELEASE = 24,       /* fn_80084E78 -> fn_8022ADB8     (game_field.c)          */
-    TLS_CASE_KINDS = 25
+    /* AP-FJ: the boot path's last layer-3 symbol, and the queue's head by share */
+    TLS_CASE_MEMGET = 25,        /* mem_getAllocSize               (retail 0x80084C24)     */
+    TLS_CASE_LCENABLE = 26,      /* fn_805ED2C0                    (retail 0x805ED2C0)     */
+    TLS_CASE_KINDS = 27
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -420,6 +432,61 @@ static void tls_case_arena_pair(unsigned int index, unsigned int* m1lo, unsigned
     }
 }
 
+/* =============================================================================================
+ * AP-FJ: THE LOCKED-CACHE CASE'S PARAMETERS, and the one combination the generator REFUSES to emit.
+ *
+ * `fn_805ED2C0` is an all-or-nothing body: it sets MSR[ME], ORs `0x100F0000` into HID2 (LCE |
+ * DCHEE | three more), and runs 512 `dcbz_l`. On the FIRST call every one of the 512 blocks misses
+ * (the tag array is empty), so nothing can HIT and no machine check is possible whatever MSR says.
+ * On a SECOND call every block hits, HID2[DCHERR] is set, and if MSR[EE] is ALSO set the model takes
+ * a machine check - which this layer renders as a NAMED FATAL. So:
+ *
+ *   - `calls` is 1 or 2, by ordinal;
+ *   - `msr` carries MSR[EE] on HALF the ordinals;
+ *   - `hid2` carries a pre-existing bit on a third of them (PSE, or DCHERR itself);
+ *   - **MSR[EE] and a second call are never emitted together unless DCHERR is ALREADY set** (which
+ *     makes `first_hit_error` false and the check unreachable). That is not a silent omission: the
+ *     pair IS the named fatal, `code_test.c` proves the fatal fires, and the comparison must not
+ *     stop the process to compare a line.
+ *
+ * Both sides derive these values from the SAME functions, so the parameters cannot drift between the
+ * oracle and the port - the AP-FG arena-pair rule, applied to model state instead of memory.
+ * ============================================================================================= */
+static unsigned int tls_case_lc_calls(unsigned int index) {
+    return 1u + ((index / (unsigned int)TLS_CASE_KINDS) % 2u);
+}
+
+static unsigned int tls_case_lc_hid2(unsigned int index) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    switch ((m / 2u) % 3u) {
+    case 0u:  return 0u;                    /* a cold HID2                         */
+    case 1u:  return 0x20000000u;           /* PSE: an unrelated bit must survive  */
+    default:  return 0x00800000u;           /* DCHERR already set: no FIRST error  */
+    }
+}
+
+static unsigned int tls_case_lc_msr(unsigned int index) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    unsigned int ee = ((m / 3u) % 2u) ? 0x00008000u : 0u;   /* MSR[EE] */
+    unsigned int calls = tls_case_lc_calls(index);
+    /* the refusal above: EE + a HIT (a second call) + no prior DCHERR is the machine check */
+    if (ee != 0u && calls > 1u && (tls_case_lc_hid2(index) & 0x00800000u) == 0u)
+        return 0u;
+    return ee;
+}
+
+/* THE TAG ARRAY'S DIGEST, with each side's own accessors passed in: the loop is shared, so the two
+ * models cannot disagree about how the state is READ (only about what it IS). */
+static unsigned int tls_case_lc_digest(int (*valid)(int), unsigned int (*tag)(int)) {
+    unsigned int h = 2166136261u, i;
+    for (i = 0; i < TLS_CASE_LOCKED_BLOCKS; ++i) {
+        unsigned int w = valid((int)i) ? (0x80000000u | tag((int)i)) : 0u;
+        h ^= w;
+        h *= 16777619u;
+    }
+    return h;
+}
+
 /* A 32-bit FNV-1a over `words` guest words - the only way to compare a 460-byte context or a
  * 0x1c8-byte allocator payload without printing 115 words per case. Every kind that uses it ALSO
  * prints the specific words that matter, so a differing digest is still diagnosable. */
@@ -528,6 +595,15 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
              * or null - it is the payload `fn_80084E78` walks. */
             store(TLS_CASE_DUNGEON + 0x14u,
                   ((m >> 5) & 1u) ? TLS_CASE_DUNGEON_CHAIN : 0u);
+        }
+        /* AP-FJ: the locked-cache enable. The scratchpad is POISONED across its whole 64 KiB,
+         * because the body zeroes only its first 16 KiB (512 x 32 B) - a body that zeroed the whole
+         * region, or that wrote at the wrong base, is a differing word and a differing digest. The
+         * MODEL state (HID2/MSR/tags) is not memory and is seeded by each arm below, from the
+         * shared `tls_case_lc_*` functions. */
+        if (fn == TLS_CASE_LCENABLE) {
+            for (i = 0; i < (int)(TLS_CASE_LOCKED_SIZE / 4u); ++i)
+                store(TLS_CASE_LOCKED + 4u * (unsigned int)i, 0xA5A5A5A5u);
         }
         tls_case_calls_reset();
         return;
@@ -677,7 +753,34 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
          * differing digest, plus `n`/`lost` for the guest-call log - and NOT the log itself, whose
          * 5 registers per entry would not fit a line. `lbl_807C709C` is 0x1cc bytes = 115 words. */
         unsigned int k;
-        if (fn == TLS_CASE_DTOR) {
+        if (fn == TLS_CASE_MEMGET) {
+            /* AP-FJ: the singleton constructor's SECOND COPY (retail 0x80084C24). The compared
+             * payload is the context it builds - a digest over 0x1cc bytes - plus the one-shot
+             * flag, the destructor-chain node it registers, and the dispatch log. */
+            n += __builtin_sprintf(line + n, " fl=%02X chain=%08X/%08X/%08X",
+                                   (read(TLS_G_LBL_8087EF08) >> 24) & 0xFFu,
+                                   read(TLS_G_LBL_807C7090),
+                                   read(TLS_G_LBL_807C7090 + 0x4u),
+                                   read(TLS_G_LBL_807C7090 + 0x8u));
+            n += __builtin_sprintf(line + n, " c4=%08X c40=%08X c1b0=%08X",
+                                   read(TLS_G_LBL_807C709C + 0x4u),
+                                   read(TLS_G_LBL_807C709C + 0x40u),
+                                   read(TLS_G_LBL_807C709C + 0x1b0u));
+            n += __builtin_sprintf(line + n, " dig=%08X",
+                                   tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read));
+        } else if (fn == TLS_CASE_LCENABLE) {
+            /* AP-FJ: this body's observable is MODEL state plus the scratchpad it zeroes. The four
+             * model words are written by each arm below (HID2, MSR, the valid count, the tag
+             * digest); the four memory words are the region's first two, one PAST what the body
+             * zeroes, and a digest of the 16 KiB it must have cleared. */
+            n += __builtin_sprintf(line + n, " msr=%08X hid2=%08X lcv=%u lct=%08X",
+                                   read(TLS_CASE_MODEL + 0x0u), read(TLS_CASE_MODEL + 0x4u),
+                                   read(TLS_CASE_MODEL + 0x8u), read(TLS_CASE_MODEL + 0xcu));
+            n += __builtin_sprintf(line + n, " lc0=%08X lc1=%08X lcpast=%08X dig=%08X",
+                                   read(TLS_CASE_LOCKED), read(TLS_CASE_LOCKED + 0x4u),
+                                   read(TLS_CASE_LOCKED + 0x4000u),
+                                   tls_case_digest(TLS_CASE_LOCKED, 0x4000u / 4u, read));
+        } else if (fn == TLS_CASE_DTOR) {
             n += __builtin_sprintf(line + n, " flag=%02X c3c=%08X ccc=%08X c1b0=%08X",
                                    (read(TLS_G_LBL_8087EF08) >> 24) & 0xFFu,
                                    read(TLS_G_LBL_807C709C + 0x3cu),

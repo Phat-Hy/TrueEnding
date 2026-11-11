@@ -51,6 +51,8 @@
 #include "tls_platform.h"        /* PPCMfhid0 / PPCMthid0 / PPCSync / PPCIsync, and the reason they
                                   * are the layer's own dependencies rather than the census's */
 #include "tls_guest_api.h"       /* the ONE prototype table */
+#include "tls_be.h"              /* AP-FJ: the scratchpad the dcbz_l model zeroes lives at a guest
+                                  * address, so the test reads it big-endian */
 
 /* ---------------------------------------------------------------------------------------------
  * void DCEnable(void)   -- 20 PPC bytes, 5 instructions, retail 0x805ED140
@@ -109,4 +111,87 @@ void ICFlashInvalidate(void) {
     u32 r3 = PPCMfhid0();            /* mfhid0 r3                @0x805ED290 */
     r3 |= 0x0800u;                   /* ori r3, r3, 0x0800       @0x805ED294 */
     PPCMthid0(r3);                   /* mthid0 r3                @0x805ED298 */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FJ (BATCH 8): `fn_805ED2C0` - THE LOCKED-CACHE ENABLE, AND THE DECISION THAT WAS OWED
+ * SINCE AP-FB.
+ *
+ * It has been REFUSED for four sessions with a one-line reason: "1 024 + 512 cache instructions over
+ * the locked L1 scratchpad plus five SPR writes; `ppc_dcbz_l` maintains `locked_cache_valid/tag`,
+ * sets `HID2[DCHERR]` on a second hit and can take a MACHINE CHECK". This batch pays it, and the
+ * measurement that made it a DECISION rather than a body is what the RUNNER does with each
+ * instruction - read out of the emitter's own output, not argued:
+ *
+ *   0x805ED2DC  dcbst     -> `ppc_fallback_instruction(ctx, 0x7C00186Cu, ...); return;`
+ *                             i.e. recomp/replacements.c's handler, xo 54: `pc += 4` and NOTHING else
+ *   0x805ED32C  mtdbat3l  -> the same fallback (an unknown SPR write: `pc += 4`, no state)
+ *   0x805ED334  mtdbat3u  -> the same fallback
+ *   0x805ED34C  dcbz_l    -> `ppc_dcbz_l(ctx, ea, 0x805ED34Cu)` - the REAL model (cpu.c:1027)
+ *   0x805ED2E8  mfhid2    -> `ctx->gpr[4] = ctx->hid2;`
+ *   0x805ED2F0  mthid2    -> `ctx->hid2 = ctx->gpr[4];`
+ *   0x805ED2C0  mfmsr/mtmsr -> `ctx->msr` read and written
+ *
+ * So the accepted reference's `fn_805ED2C0` is: MSR[ME] set, 1 024 hint instructions that do nothing,
+ * HID2 |= 0x100F0000, TWO BAT writes that do nothing, `isync`, and **512 `dcbz_l` that are modelled
+ * exactly** - each one maintaining the 512-entry locked-cache tag array and zeroing 32 bytes of the
+ * scratchpad at 0xE0000000. That is a body with ONE real part, and the port owes it.
+ *
+ * THE THREE PIECES, and where each one lives:
+ *   1. the loop's hints (`dcbt`/`dcbst`) are `tls_platform_cache_touch` / `_block_store` - EMPTY
+ *      calls, for the same reason `PPCSync`/`PPCIsync` are (a real call is a compiler barrier and
+ *      the hardware hint has nothing to do on a coherent host), and because the RUNNER does not
+ *      model `dcbst` either;
+ *   2. the BAT writes are `tls_platform_set_dbat3l/3u` - modelled registers (2 words) rather than
+ *      no-ops, because "the runner skips it" is a fact about the runner, not a reason to throw the
+ *      guest's write away; nothing reads them yet and that is named where they are defined;
+ *   3. the `dcbz_l` is `tls_platform_lc_dcbz_l` - cpu.c's `ppc_dcbz_l` transcribed, with the
+ *      MACHINE CHECK a NAMED FATAL (tls_platform.h part 6), which the retail path cannot reach
+ *      because `fn_805ED390` disables interrupts first.
+ *
+ * THE BODY'S OWN ASYMMETRY, recorded because a re-derivation normalises it: the first loop resets
+ * `r3` by `lis` AFTER the HID2 write (there are twelve `nop`s in between), and the second loop
+ * re-loads 0xE0000000 with its OWN `lis` rather than using the DBAT value still in r3. The `addi`
+ * runs 512 times for 512 `dcbz_l` (the `bdnz` tests after it), so r3 ends at 0xE0004000.
+ * ============================================================================================= */
+void fn_805ED2C0(void) {
+    u32 r3;
+    u32 r4;
+    u32 r5;
+    u32 r6;
+    u32 ctr;
+
+    r5 = PPCMfmsr();                     /* mfmsr r5                   @0x805ED2C0 */
+    r5 |= TLS_MSR_ME;                    /* ori r5, r5, 0x1000         @0x805ED2C4 */
+    PPCMtmsr(r5);                        /* mtmsr r5                   @0x805ED2C8 */
+
+    r3 = 0x80000000u;                    /* lis r3, 0x8000             @0x805ED2CC */
+    ctr = 1024u;                         /* li r4, 1024 ; mtctr r4     @0x805ED2D0 */
+    do {
+        tls_platform_cache_touch(r3);    /* dcbt 0, r3                 @0x805ED2D8 */
+        tls_platform_cache_block_store(r3); /* dcbst 0, r3             @0x805ED2DC */
+        r3 += 32u;                       /* addi r3, r3, 32            @0x805ED2E0 */
+    } while (--ctr != 0u);               /* bc 16, 0, touch_loop       @0x805ED2E4 */
+
+    r4 = PPCMfhid2();                    /* mfhid2 r4                  @0x805ED2E8 */
+    r4 |= 0x100F0000u;                   /* oris r4, r4, 0x100F (LCE | DCHEE | 3 more) @0x805ED2EC */
+    PPCMthid2(r4);                       /* mthid2 r4                  @0x805ED2F0 */
+    /* twelve `nop`s @0x805ED2F4-0x805ED320: the locked cache needs the HID2 write to settle before
+     * the BAT is used. Nothing to emit - a nop is not a statement. */
+
+    r3 = 0xE0000000u;                    /* lis r3, 0xE000             @0x805ED324 */
+    r3 |= 0x0002u;                       /* ori r3, r3, 0x0002         @0x805ED328 */
+    tls_platform_set_dbat3l(r3);         /* mtdbat3l r3                @0x805ED32C */
+    r3 |= 0x01FEu;                       /* ori r3, r3, 0x01FE         @0x805ED330 */
+    tls_platform_set_dbat3u(r3);         /* mtdbat3u r3                @0x805ED334 */
+    PPCIsync();                          /* isync                      @0x805ED338 */
+
+    r3 = 0xE0000000u;                    /* lis r3, 0xE000             @0x805ED33C */
+    ctr = 512u;                          /* li r6, 512 ; mtctr r6      @0x805ED340 */
+    r6 = 0u;                             /* li r6, 0                   @0x805ED348 */
+    do {
+        tls_platform_lc_dcbz_l(r6 + r3, 0x805ED34Cu);   /* dcbz_l r6, r3  @0x805ED34C */
+        r3 += 32u;                       /* addi r3, r3, 32            @0x805ED350 */
+    } while (--ctr != 0u);               /* bc 16, 0, zero_loop        @0x805ED354 */
+    /* twelve `nop`s @0x805ED358-0x805ED384, then blr @0x805ED388. */
 }

@@ -1464,3 +1464,226 @@ writer), `PPCSync`, `PPCIsync` — in `port/platform/tls_platform_ppc.c`, plus t
 `port/code/cache.c` and the `test_hid0_trio()` instrument. **Introduced as a mechanism:** the first
 DECISION in the code layer that resolves to "this body gets no case kind", which is a shape the next
 no-op-reference body should reuse rather than re-litigate.
+---
+
+## 17. AP-FJ (BATCH 8): THE BOOT PATH'S LAYER 3 CLOSES — and the queue's head by share comes with it
+
+Two bodies, **624 PPC bytes between them**, and the two things the last three briefs kept naming as
+owed: the boot path's last symbol, and the **0.513 % head** that had been REFUSED since AP-FB.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 13/13 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 327 passed, 0 failed ===
+    link: 223 undefined reference occurrence(s), 167 distinct
+      CALLED (needs CODE): 166   A 162 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 61 + still-missing 167
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0      (27 kinds, was 25)
+python tools/port_code_proto.py   -> 31 implemented = 31 defined + 0 ; 22 call sites = 18 + 4 refused
+python tools/port_boot_order.py   -> 167 missing, READY 159 / BLOCKED 3, share 0.778 %
+                                     of the missing: **0 are on the entry path**
+python tools/port_defsym.py       -> census 603 = placed 376 + CODE 224 + unresolved 3  (449C4E26)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+python tools/port_chain.py mem_getAllocSize -> 0 bodies to write
+python tools/port_chain.py fn_805ED2C0      -> 0 bodies to write
+```
+
+**The boot path has no missing symbol left.** `port_boot_order.py` printed a `layer 3` line at AP-FI
+(`mem_getAllocSize` alone); it prints **none** now, and "of the missing: 0 are on the entry path"
+is the same number said the other way. **No runner byte moved** (`A305A6E7…` / `21DD1C9A…`), so no
+gate is owed.
+
+| body | PPC bytes | share | retail | what it is |
+|---|---|---|---|---|
+| `mem_getAllocSize` | 420 | 0.004 % | **0x80084C24** | the field-context singleton's constructor, SECOND COPY (inlined, then the dispatch) |
+| `fn_805ED2C0` | 204 | **0.513 %** | 0x805ED2C0 | the locked-cache enable: MSR[ME], 1 024 hints, HID2, DBAT3, 512 `dcbz_l` |
+
+### 17.1 THE NAME LIES AND THE BODY DOES NOT — `mem_getAllocSize`
+
+The decomp calls retail `0x80084C24` `mem_getAllocSize`, and 174 units in the tree declare
+`extern void mem_getAllocSize(void);`. The body is **not** a size query: it is the field-context
+singleton's constructor, and it is `fn_80082970`'s body **written out inline** - the same two zero-fill
+loops, the same vtable stores, the same five `field_initContext` calls, the same `fn_80082CAC` - then
+`__register_global_object`, the one-shot flag, and the dispatch:
+
+```
+python tools/port_retail.py 0x80084C24 420 --follow
+  bl 0x80084E50 x5   -> field_initContext (the tree names it fn_80084E50)
+  bl 0x80082CAC      -> fn_80082CAC
+  bl 0x80695420      -> __register_global_object
+  bl 0x80083AD4      -> town_updateInteractionPoints   (AP-FC's own derivation of that address)
+```
+
+So the retail carries the constructor TWICE: out of line (`fn_80082970`, reached by
+`dtor_80084684`) and inlined here. The port keeps both as transliterations rather than calling one
+from the other, and **the test compares them**, which is the only instrument that can see a
+duplicated body: `code_test.c`'s `test_mem_get_alloc_size()` runs both on a zeroed singleton and
+compares **all 0x1cc bytes** (after resetting the guest-call stub, because the two `bctrl`s hand out
+pointer values that depend on the call count).
+
+**And the ONE real call site in the tree settled the prototype.** `port_code_proto.py` reads
+`declarations: (void) 174 inert / compatible 1` - 174 units declare it `(void)` and never call it,
+and `game_battle.c:230` calls it **with one argument**:
+
+```
+call game_battle.c:230  mem_getAllocSize(tls_beptr_ld(((u8 *)p + 0xc)));  -> compatible (1 argument)
+```
+
+so the body's r3 is real (`or r30, r3, r3` at 0x80084C38, handed to the dispatch as r4) and the
+one-slot prototype is the tree's own call, not a choice. **A name is a claim; the body and the call
+sites are the evidence.**
+
+### 17.2 THE HEAD BY SHARE, AND WHAT THE REFERENCE ACTUALLY MODELS — `fn_805ED2C0`
+
+Refused since AP-FB with one sentence ("1 024 + 512 cache instructions over the locked L1 scratchpad
+plus five SPR writes ... `ppc_dcbz_l` ... can take a MACHINE CHECK"). The measurement that turns it
+into a body is **per instruction**, read out of the runner's own rendering
+(`chunk_0378_text1_805EC1C0.c`) rather than argued:
+
+| retail | the runner's rendering | what it means for the port |
+|---|---|---|
+| `mfmsr`/`ori`/`mtmsr` | `ctx->msr` read and written | modelling, not a transliteration |
+| `dcbt` | `(void)ctx;` | a hint, nothing |
+| `dcbst` | `ppc_fallback_instruction(...)` -> `pc += 4` | **the reference skips it** |
+| `mfhid2`/`oris 0x100F`/`mthid2` | `ctx->hid2` | real state |
+| `mtdbat3l`/`mtdbat3u` | the same fallback | **the reference skips them** |
+| `dcbz_l` | **`ppc_dcbz_l(ctx, ea, cia)`** | **the real model: 512 tags, DCHERR, machine check, 32 bytes zeroed** |
+
+So the body has ONE real part and the port owes it. `tls_platform_lc_dcbz_l()` is `cpu.c:1027`'s
+`ppc_dcbz_l` transcribed: 512 tag/valid entries, `HID2[DCHERR]` on a HIT, the machine-check condition
+(`first_hit_error && DCHEE && MSR[EE] && MSR[ME]`), and the eager 32-byte zero **of main memory** -
+the runner's own choice, kept because the runner is the accepted reference (on hardware the block
+goes to the locked cache and main memory is untouched until eviction; a port that modelled the
+write-back would read different bytes with no eviction model to converge).
+
+### 17.3 THE TWO DECISIONS: the scratchpad is MAPPED, and the machine check is a NAMED FATAL
+
+**The region.** `0xE0000000 + 64 KiB` is now mapped at its guest address by
+`tls_boot_map_regions()`, because the runner maps exactly that range to a dedicated buffer
+(`g_locked_cache`, `cpu.h`; `resolve_guest_pointer` in `recomp/replacements.c`) and its `dcbz_l`
+writes through `mem_write32`. A model buffer nobody could read at the guest address would make the
+same shape untestable; the mapped region is also the precondition item (d) needs. It is NOT part of
+MEM1 or MEM2, so the data layer's "all 376 placements in MEM1" rule is untouched.
+
+**The machine check.** Where `ppc_dcbz_l` calls `ppc_take_exception(PPC_EXC_MACHINE_CHECK)`, this
+layer calls `tls_platform_halt()` with a named reason - part 1 of the platform model (no exception
+delivery) applied rather than re-decided, the same as `OSLoadContext`'s `rfi`. **The retail path
+cannot reach it**: `fn_805ED390` is `OSDisableInterrupts(); fn_805ED2C0(); OSRestoreInterrupts()`, and
+the check needs `MSR[EE]`. `test_locked_cache()` proves the fatal FIRES (`setjmp`/`longjmp`, the
+`platform_test.c` pattern) instead of leaving it as a comment.
+
+**A superset that no compared observable sees, and it is named.** `mtdbat3l`/`mtdbat3u` are modelled
+as two registers (`tls_platform_set_dbat3l/3u`) although the runner skips them: "the reference does
+not model it" is a fact about the reference, not a licence to discard the guest's write. Nothing
+reads the pair yet - there is no `mfdbat3` and no BAT translation in this layer - and that gap is
+written where the setters are defined.
+
+### 17.4 THE PROOF: one case kind each, one shared digest, and the check only the test can make
+
+`code_cases.h` grew **two kinds** (25 `TLS_CASE_MEMGET`, 26 `TLS_CASE_LCENABLE`) and
+`TLS_CASE_KINDS` went 25 -> 27.
+
+* **MEMGET** reuses the closed closure's seeding (the singleton, the vtables, the item tables, the
+  flag byte cold on odd ordinals) and compares a **digest of the 0x1cc-byte context** plus the flag,
+  the chain node's three words, and the dispatch log.
+* **LCENABLE** has no guest-memory payload at all except the scratchpad, so its compared line is
+  **model state plus memory**: HID2, MSR, the valid count and a tag digest on one side, and the
+  region's first two words, a word PAST the 512th block, and a digest of the 16 KiB on the other.
+  The tag digest loop is SHARED (`tls_case_lc_digest`) with each side's own accessors passed in, so
+  the two models cannot disagree about how the state is read - only about what it is.
+* The case parameters (`calls` 1 or 2, `msr`, `hid2`) come from three shared functions, and
+  **`MSR[EE]` + a second call + no prior `DCHERR` is never emitted**: that triple IS the named fatal,
+  and a comparison cannot pay a process exit to compare a line. `test_locked_cache()` pays it once.
+* The oracle needed a hook the harness did not have: `s_cpu.external_read/external_write` answer the
+  0xE0000000 range out of a 64 KiB buffer, exactly as the executor wires `g_locked_cache`. Without
+  it, cpu.c's `ppc_dcbz_l` would zero nothing (an unmapped `mem_write32` warns and returns) and the
+  comparison would be against a model that cannot write.
+
+**2 048 cases, 0 differing, on the first run of both kinds.**
+
+### 17.5 Traps measured this session
+
+**(a) A DECOMPILED NAME CAN LIE ABOUT THE BODY, AND THE BODY IS THE SPECIFICATION** (§17.1). The same
+lesson as AP-FF's RETARGETs from the other side: there the ADDRESS was wrong for a name, here the
+NAME is wrong for a body. The instrument is `port_retail.py` plus the tree's own call sites.
+
+**(b) THE REFERENCE MODELS HALF AN INSTRUCTION SET, SO "THE REFERENCE HANDLES IT" IS A CLAIM PER
+INSTRUCTION** (§17.2). `dcbz_l` is modelled exactly; `dcbst`, `mtdbat3l` and `mtdbat3u` are the
+instruction fallback, which only advances the pc. A body priced as "the reference does nothing here"
+would have thrown away 512 modelled cache operations.
+
+**(c) A `*/` INSIDE A COMMENT'S PROSE ENDS THE COMMENT.** The first draft of the new oracle comment
+contained `mem_read*/mem_write*` and the file did not compile: the `*/` closed the block 40 lines
+early. It is the same class as AP-FF's "a census is a regex" - a text transform meeting a character
+it treats as syntax.
+
+**(d) A POISONED POINTER FIELD IS A HANG, NOT A FAILURE.** The first warm-path test wrote `0xA5` over
+the whole field context; the body correctly skips the rebuild, and `town_updateInteractionPoints`
+then read `+0x1b0` as a mutex pointer and `OSLockMutex(0xA5A5A5A5)` slept for ever (found with
+`gdb` attach + `thread apply all bt`: `OSSleepThread <- OSLockMutex <- town_updateInteractionPoints
+<- mem_getAllocSize <- main`). AP-FH's trap (c) - "a test that poisons a word a body reads through is
+poison in the wrong place" - one level out: the sentinel belongs in the words the body WRITES, and a
+hang in a harness is worse than a failure.
+
+**(e) A FIXTURE TABLE RE-POINTS WHEN THE KIND COUNT CHANGES - and this time the EMITTER was paid
+before the failure was read.** The suite failed 20 fixtures with "N word(s) recorded, the kind prints
+M" (AP-FB trap (a), seventh occurrence); re-emitting restored all 48. The kind of a fixture index is
+`index % TLS_CASE_KINDS`, so every index moves when `KINDS` does - including the ones that still land
+on the same kind.
+
+### 17.6 What was refused, what was not placed, and what the layer introduced
+
+**Refused:** the host's `dcbst`/`dcbt` semantics (hints; empty calls, for the same reason `PPCSync` is
+one), the machine-check ARM in the comparison (a named fatal, proven once by the test instead), and
+`mem_getAllocSize`'s 174 `(void)` declarations (inert; the one real call site agrees with the body).
+
+**Not placed:** nothing. `NEWLY undefined: 0`, and **no data symbols** - both bodies read only
+symbols the data layer already had (`lbl_8087EF08`, `lbl_807C709C`, `lbl_807C7090`, the two vtables,
+the two item tables), so the census did not move: **`603 = 376 + 224 + 3`**, fixed point
+`449C4E26…`.
+
+**Introduced and supplied:** the locked-cache model (`tls_platform_lc_dcbz_l` + the tag accessors +
+`tls_platform_lc_reset`), the two hint calls, the DBAT3 pair, the scratchpad mapping, and one case
+hook (`s_cpu.external_read/external_write`) in the oracle.
+
+**Introduced as a mechanism:** a compared field that is NOT guest memory. The other 27 kinds read
+words a body wrote; LCENABLE's subject is a model register, so the two programs publish their state
+into four guest words before the report, and the digest that condenses the 512 tags is one shared
+loop. The next body whose output is a register rather than a store has the shape now.
+
+### 17.7 A FOUR-SESSION-OLD REFUSAL WAS FALSE — `fn_800D6898` is ONE body, not a chain
+
+The brief has carried `fn_800D6898` (0.290 %, the #2 body by share) as **REFUSED** since AP-FB with the
+sentence "its three callees are not among the 177 and are **not native-callable** —
+`fn_80616400`/`fn_80616430`/`fn_806163B0` are inside `src/`'s `asm` blocks". Re-price it, one command
+each:
+
+```
+python tools/port_retail.py 0x800D6898 272 --follow
+  callees, resolved: 0x80616400 fn_80616400 / 0x80616430 fn_80616430 / 0x806163B0 fn_806163B0
+grep -n 'fn_806163B0|fn_80616400|fn_80616430' src/GXTexture.c
+  25: void *fn_80616400(const void *obj);     94: void *fn_80616400(const void *obj)  { ... }
+  28: u32   fn_80616430(const void *obj);    109: u32   fn_80616430(const void *obj)  { ... }
+  22: u32   fn_806163B0(const void *p);       69: u32   fn_806163B0(const void *p)    { ... }
+nm build/port_be/GXTexture.o
+  000000000000004e T fn_806163B0     0000000000000076 T fn_80616400     00000000000000a9 T fn_80616430
+```
+
+**All three are C bodies in `src/GXTexture.c`, a COMPILED unit, and all three are already DEFINED in the
+990 tree's own object** (`GXTexture.c` is not in `port/exclude.txt`). The retail's sizes agree
+(`symbols.map`: 0x806163B0 = 12 B, 0x80616400 = 8 B, 0x80616430 = 12 B), so they are three tiny
+accessors the port BORROWS, exactly as it borrows `OSArena.c`'s four getters (§14.1). So the closure is
+**1 body / 272 PPC bytes** and the refusal was a claim about `asm` blocks that are C.
+
+That is the project's own rule arriving at its own note — **"a REFUSED header note is a standing defect
+— re-price it"** - and it moves `fn_800D6898` from "second refusal" to **the cheapest remaining body of
+weight: 0.290 % for one body and one case kind**, ahead of the 25-body head. Its `port_chain.py` line
+even prints the three as "OUTSIDE `src`'s asm bodies ... check the link's undefined list before pricing
+them as work", which is the tool telling the reader exactly this and the brief not listening.
+
+**Not landed in AP-FJ**: it is a body of its own with its own case kind and its own two readings, and
+this batch's subject was the two decisions above. It is the next session's first job, with a price that
+is now 1/25th of the head's.

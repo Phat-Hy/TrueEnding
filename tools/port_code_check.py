@@ -215,16 +215,18 @@ def emit_fixture_table(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
             # 18-22 AP-FG's five closure kinds: their lines MIX named words and digests (`flag=`,
             #    `c3c=`, `chain=`, `dig=`, `n=`), so they are not a contiguous word list either.
+            # 25 TLS_CASE_MEMGET (AP-FJ) and 26 TLS_CASE_LCENABLE (AP-FJ) are the same shape: named
+            #    words, a digest and a call log. Their proof is the 2 048-case comparison plus
+            #    `code_test.c`'s `test_mem_get_alloc_size()` / `test_locked_cache()`.
             #    AP-FF's trap (c) is why they are SKIPPED rather than recorded with whatever
             #    8-character tokens happen to appear - a fixture that claims to cover a kind it
-            #    cannot describe is worse than no fixture. Their proof is the 2 048-case comparison
-            #    plus `code_test.c`'s own `test_dungeon_closure()`.
+            #    cannot describe is worse than no fixture.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

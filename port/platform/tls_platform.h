@@ -88,6 +88,64 @@ extern "C" {
 
 #define TLS_PLATFORM_DEFAULT_TIMEBASE_HZ    60000000u    /* = the runner's 1e6 ticks / 1/60 s */
 
+/* =============================================================================================
+ * 6. THE LOCKED L1 SCRATCHPAD (AP-FJ) - the one memory-mapped region outside MEM1/MEM2, and the
+ *    one instruction whose model is NOT a no-op.
+ *
+ * `fn_805ED2C0` (`src/OSCache.c`) is the game's LCEnable: it sets MSR[ME], walks 64 KiB of
+ * MEM1 with `dcbt`/`dcbst` (hints, no-op on a coherent host), sets HID2 = LCE | DCHEE | three
+ * more bits (`oris r4,r4,0x100F`), writes DBAT3, and then runs **512 `dcbz_l`** over
+ * 0xE0000000..0xE0004000. The RUNNER models that last part exactly: `tools/DolRecomp`'s emitter
+ * turns `dcbz_l` into `ppc_dcbz_l()` (`cpu.c:1027`), which maintains 512 tag/valid entries, sets
+ * HID2[DCHERR] on a HIT, can TAKE A MACHINE CHECK, and zeroes the 32-byte block through
+ * `mem_write32` - and `recomp/replacements.c`/`cpu.h` map 0xE0000000 to a dedicated 64 KiB
+ * `g_locked_cache` buffer. This block is that model, with one deliberate difference (below).
+ *
+ * THE REGION IS MAPPED AT ITS GUEST ADDRESS (64 KiB at 0xE0000000), by `tls_boot_map_regions`,
+ * because the runner treats it as real memory and a transliterated `dcbz_l` must write somewhere
+ * a later guest load would see. It is NOT part of MEM1: the address falls outside both planes, so
+ * the data layer's fixed-address rule (all 376 placements inside MEM1) is untouched.
+ *
+ * THE DELIBERATE DIFFERENCE: THE MACHINE CHECK IS A NAMED FATAL. Part 1 of this model has no PPC
+ * exception delivery, so where `ppc_dcbz_l` calls `ppc_take_exception(PPC_EXC_MACHINE_CHECK)`,
+ * this layer calls `tls_platform_halt()` with the reason - the same decision `OSLoadContext`'s
+ * `rfi` and an ENABLED FP exception already take. **The retail path cannot reach it**: `fn_805ED2C0`
+ * is called with interrupts disabled (`fn_805ED390` is `OSDisableInterrupts(); fn_805ED2C0();
+ * OSRestoreInterrupts()`), and the check requires MSR[EE] - measured in the code layer's test.
+ * ============================================================================================= */
+#define TLS_GUEST_LOCKED_BASE      0xE0000000u   /* the locked L1 data cache scratchpad          */
+#define TLS_GUEST_LOCKED_SIZE      0x10000u      /* 64 KiB - the runner's `g_locked_cache`       */
+#define TLS_LOCKED_CACHE_BLOCKS    512u          /* 512 x 32 B = 16 KiB is what LCEnable zeroes */
+#define TLS_HID2_LCE              0x10000000u    /* HID2[0]  locked cache enable                 */
+#define TLS_HID2_DCHERR           0x00800000u    /* HID2[7]  a dcbz_l HIT happened               */
+#define TLS_HID2_DCHEE            0x00080000u    /* HID2[12] ... and it may raise the error      */
+#define TLS_MSR_PR                0x00004000u    /* MSR[17]  problem state                       */
+#define TLS_MSR_ME                0x00001000u    /* MSR[19]  machine-check enable                */
+#define TLS_MSR_EE                0x00008000u    /* MSR[15]  external interrupt enable           */
+
+void tls_platform_lc_reset(void);                 /* tags/valid clear; the region is NOT zeroed   */
+void tls_platform_lc_dcbz_l(u32 ea, u32 cia);     /* one `dcbz_l` - cpu.c's ppc_dcbz_l, transcribed */
+u32  tls_platform_lc_valid_count(void);
+int  tls_platform_lc_valid(int slot);
+u32  tls_platform_lc_tag(int slot);
+
+/* AP-FJ: the rest of `fn_805ED2C0`, each piece named rather than inlined, because each one is a
+ * PLACE THE RUNNER AND THIS LAYER DIFFER IN KIND:
+ *   - `dcbt`/`dcbst` are hints. The runner's model of `dcbt` is nothing and of `dcbst` is the
+ *     instruction fallback (`pc += 4`), so on both sides they are no-ops; here they are EMPTY CALLS
+ *     for the same reason `PPCSync`/`PPCIsync` are (a real call is a compiler barrier, and the loop
+ *     must not be deleted as dead code - it is 1 024 iterations of the guest's own time).
+ *   - `mtdbat3l`/`mtdbat3u` ARE MODELLED AS REGISTERS, although the runner's fallback skips them:
+ *     "the reference does not model it" is a fact about the reference, not a licence to discard the
+ *     guest's write. Nothing reads the pair yet, and that is the named gap - there is no `mfdbat3`
+ *     and no BAT translation in this layer. */
+void tls_platform_cache_touch(u32 ea);            /* dcbt  */
+void tls_platform_cache_block_store(u32 ea);      /* dcbst */
+void tls_platform_set_dbat3l(u32 v);
+void tls_platform_set_dbat3u(u32 v);
+u32  tls_platform_dbat3l(void);
+u32  tls_platform_dbat3u(void);
+
 /* ---- 5. the modelled SPR set (all zero at reset; only the guest writes them) ---------------- */
 u32  tls_platform_msr(void);
 void tls_platform_set_msr(u32 v);

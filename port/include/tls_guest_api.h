@@ -264,6 +264,26 @@ void DCEnable(void);
 void ICEnable(void);
 void ICFlashInvalidate(void);
 
+/* =============================================================================================
+ * 5c.46 AP-FJ (BATCH 8): TWO PROTOTYPES, AND BOTH OF THEM ARE THE BODY'S RATHER THAN THE TREE'S.
+ *
+ * `fn_805ED2C0(void)` - the locked-cache enable. 204 PPC bytes, retail 0x805ED2C0, the queue's HEAD
+ * BY SHARE (0.513 %). Its one call site in `src/` is `fn_805ED390`, which is itself an `asm` body, so
+ * the tree declares it in `src/OSCache.c` and never calls it from a compiled unit - a `(void)` shape
+ * on both sides, and 0 case-site pressure.
+ *
+ * `mem_getAllocSize(void *arg)` - THE NAME IS THE TREE'S AND IT IS WRONG: the body at retail
+ * 0x80084C24 is the field-context singleton's constructor, and it reads r3 (it hands it to
+ * `town_updateInteractionPoints` as the arena-owned address - AP-FD's second-slot finding). Hundreds
+ * of units declare `extern void mem_getAllocSize(void);` and used to call it from `asm` bodies that
+ * `port_split.py` removed, so those declarations are INERT (nothing calls it in the 990) and the
+ * one-slot prototype here is the body's, exactly as `dungeon_destroyContext`'s two-slot shape is
+ * (AP-FH). The declarations are read by `tools/port_code_proto.py` as `(void) N inert`, not as
+ * incompatibilities - measured this batch, because `N` is in the hundreds.
+ * ============================================================================================= */
+void fn_805ED2C0(void);
+void mem_getAllocSize(void *arg);
+
 /* ---- the arena pair the two bodies call: the TREE's own bodies in src/OSArena.c ----------------
  * NOT declared here, deliberately. `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree
  * already defines all four getters and `port/code/dungeon.c` reaches them through `tls_platform.h`

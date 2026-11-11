@@ -14,6 +14,7 @@
  * the transcription needs", and it is stated rather than discovered.
  * ============================================================================================= */
 #include "tls_platform.h"
+#include "tls_be.h"          /* AP-FJ: tls_be32_st, for the scratchpad the dcbz_l model zeroes */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,116 @@ void tls_platform_set_decrementer(u32 v) { s_dec = v; }
  * FP, which OSSetCurrentContext raises and lowers (src/OSContext.c). Nothing else in the register
  * is modelled: the port has no translation, protection or endianness (MSR[LE]) state to represent,
  * and every guest read of it is a test of exactly those two bits. */
+/* =============================================================================================
+ * 5c.46 AP-FJ: THE LOCKED L1 SCRATCHPAD - `ppc_dcbz_l` transcribed, and the ONE place in this layer
+ * where a cache instruction is not a no-op.
+ *
+ * `fn_805ED2C0` (`src/OSCache.c`, retail 0x805ED2C0) ends with 512 `dcbz_l` over
+ * 0xE0000000..0xE0004000. In the runner the emitter turns that instruction into
+ * `ppc_dcbz_l(cpu, ea, cia)` (`tools/DolRecomp/src/cpu/cpu.c:1027`), whose model is:
+ *
+ *     if MSR[PR]                  -> program exception (PRIV)
+ *     if HID2[LCE] == 0           -> program exception (ILLEGAL)
+ *     block = ea & ~31 ; slot = (block >> 5) & 511
+ *     hit   = valid[slot] && tag[slot] == block
+ *     first = hit && !HID2[DCHERR]
+ *     if (hit) { HID2 |= DCHERR ; if (first && HID2[DCHEE] && MSR[EE] && MSR[ME]) MACHINE CHECK }
+ *     else     { valid[slot] = 1 ; tag[slot] = block }
+ *     zero the 32 bytes at `block`
+ *
+ * THE THREE DECISIONS, each stated because each is a place a "reasonable" reimplementation differs:
+ *
+ * 1. THE EAGER ZERO OF MAIN MEMORY IS KEPT. On hardware `dcbz_l` allocates the block in the LOCKED
+ *    cache and main memory is untouched until a later eviction; the runner zeroes the mapped
+ *    scratchpad bytes immediately, and the port does the same because THE RUNNER IS THE ACCEPTED
+ *    REFERENCE. A port that modelled the write-back instead would read different bytes at
+ *    0xE0000000 for a while, and this layer has no eviction model to make it converge.
+ * 2. THE MACHINE CHECK IS A NAMED FATAL, not an exception (tls_platform.h, part 6). The retail path
+ *    cannot take it: `fn_805ED390` disables interrupts before calling, and the check needs MSR[EE].
+ * 3. THE PRIVILEGE AND LCE CHECKS ARE NAMED FATALS TOO, for the same reason - on hardware both are
+ *    program exceptions and this layer has none. Neither is reachable from the port's own bodies:
+ *    `fn_805ED2C0` sets HID2[LCE] itself, three instructions before the first `dcbz_l`.
+ *
+ * The region is 64 KiB (the runner's `g_locked_cache`) and the tag array covers its first 16 KiB,
+ * which is all 512 slots `(block >> 5) & 511` can address.
+ * ============================================================================================= */
+static u32 s_lc_tag[TLS_LOCKED_CACHE_BLOCKS];
+static u8  s_lc_valid[TLS_LOCKED_CACHE_BLOCKS];
+
+void tls_platform_lc_reset(void) {
+    unsigned i;
+    for (i = 0; i < TLS_LOCKED_CACHE_BLOCKS; ++i) {
+        s_lc_tag[i] = 0u;
+        s_lc_valid[i] = 0u;
+    }
+}
+
+u32 tls_platform_lc_valid_count(void) {
+    u32 n = 0u, i;
+    for (i = 0; i < TLS_LOCKED_CACHE_BLOCKS; ++i)
+        if (s_lc_valid[i])
+            ++n;
+    return n;
+}
+
+int tls_platform_lc_valid(int slot) {
+    if (slot < 0 || (u32)slot >= TLS_LOCKED_CACHE_BLOCKS) return 0;
+    return s_lc_valid[slot] ? 1 : 0;
+}
+
+u32 tls_platform_lc_tag(int slot) {
+    if (slot < 0 || (u32)slot >= TLS_LOCKED_CACHE_BLOCKS) return 0u;
+    return s_lc_tag[slot];
+}
+
+void tls_platform_lc_dcbz_l(u32 ea, u32 cia) {
+    u32 block = ea & ~31u;
+    u32 slot = (block >> 5) & (TLS_LOCKED_CACHE_BLOCKS - 1u);
+    int hit, first_hit_error;
+    u32 i;
+
+    (void)cia;                            /* the model's exception carries it; the halts do not */
+    if (s_msr & TLS_MSR_PR)
+        tls_platform_halt("dcbz_l: MSR[PR] is set - a privileged instruction in problem state, "
+                          "and this layer has no program exception");
+    if ((s_hid2 & TLS_HID2_LCE) == 0u)
+        tls_platform_halt("dcbz_l: HID2[LCE] is clear - an illegal instruction on the guest, and "
+                          "this layer has no program exception");
+
+    hit = s_lc_valid[slot] && s_lc_tag[slot] == block;
+    first_hit_error = hit && (s_hid2 & TLS_HID2_DCHERR) == 0u;
+    if (hit) {
+        s_hid2 |= TLS_HID2_DCHERR;
+        if (first_hit_error && (s_hid2 & TLS_HID2_DCHEE) && (s_msr & TLS_MSR_EE) &&
+            (s_msr & TLS_MSR_ME))
+            tls_platform_halt("dcbz_l: a HIT on an already-locked block with HID2[DCHEE] and "
+                              "MSR[EE]|MSR[ME] - the machine check this layer has no model for");
+    } else {
+        s_lc_valid[slot] = 1u;
+        s_lc_tag[slot] = block;
+    }
+
+    /* the 32 bytes the instruction zeroes - in the mapped scratchpad, at the guest's own address */
+    for (i = 0; i < 32u; i += 4u)
+        tls_be32_st((void*)(uintptr_t)(block + i), 0u);
+}
+
+/* ---- AP-FJ: the hints and the BAT pair `fn_805ED2C0` touches -------------------------------- */
+/* Both are hints with nothing to do on a coherent host, and both are EMPTY CALLS rather than macros
+ * so the compiler cannot delete the guest's 1 024-iteration loop and cannot reorder across them. */
+void tls_platform_cache_touch(u32 ea)       { (void)ea; }
+void tls_platform_cache_block_store(u32 ea) { (void)ea; }
+
+/* DBAT3: modelled registers, written by the guest and read by nothing yet. The runner SKIPS these
+ * two instructions (recomp/replacements.c's fallback), so modelling them is a superset of the
+ * reference that no compared observable can see; the getters exist for the test. */
+static u32 s_dbat3l;
+static u32 s_dbat3u;
+void tls_platform_set_dbat3l(u32 v) { s_dbat3l = v; }
+void tls_platform_set_dbat3u(u32 v) { s_dbat3u = v; }
+u32  tls_platform_dbat3l(void)      { return s_dbat3l; }
+u32  tls_platform_dbat3u(void)      { return s_dbat3u; }
+
 u32 PPCMfmsr(void) { return tls_platform_msr(); }
 
 void PPCMtmsr(u32 val) { tls_platform_set_msr(val); }

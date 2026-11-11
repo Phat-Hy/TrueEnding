@@ -750,3 +750,134 @@ void dtor_80084684(void* argp) {
     town_updateInteractionPoints((void*)(uintptr_t)ctx,
                                  (void*)(uintptr_t)r30);   /* bl fn_80083AD4 @0x800846E0 */
 }
+/* =============================================================================================
+ * 5c.46 AP-FJ (BATCH 8): `mem_getAllocSize` - 420 PPC bytes, 105 instructions, retail 0x80084C24.
+ *
+ * THE NAME IS WRONG AND THE BODY IS NOT, and that is the first thing this body teaches. Hundreds of
+ * units in `src/` declare `extern void mem_getAllocSize(void);` and call it with a block pointer in
+ * r3, which reads like the Metrowerks CRT's allocation-size query. The body on disk - and the retail
+ * text at the address the decomp gives that name, checked instruction for instruction with
+ * `tools/port_retail.py 0x80084C24 420` - is the FIELD-CONTEXT SINGLETON'S CONSTRUCTOR, and it is
+ * the SAME constructor `dtor_80084684` reaches through `fn_80082970`, only INLINED:
+ *
+ *   if ((s8)lbl_8087EF08 == 0) {                 lbz / extsb. / bc 4,2 -> bne
+ *       ... 0x1cc bytes of singleton setup, character for character fn_80082970's body ...
+ *       lbl_807C709C + 0x1b0 = 0                 the mutex pointer
+ *       fn_80082CAC(&lbl_807C709C)               the arena slicer
+ *       __register_global_object(&lbl_807C709C, dungeon_destroyContext, &lbl_807C7090);
+ *       *(u8*)lbl_8087EF08 = 1;                  stb, one BYTE
+ *   }
+ *   town_updateInteractionPoints(&lbl_807C709C, r3);   bl 0x80083AD4
+ *
+ * The retail's callees, named by `port_retail.py`: `bl 0x80084E50` five times (= `field_initContext`,
+ * whose body the tree names `fn_80084E50`), `bl 0x80082CAC`, `bl 0x80695420`
+ * (`__register_global_object`), `bl 0x80083AD4` (= `town_updateInteractionPoints`, AP-FC's own
+ * derivation of that address). So this body is a SECOND COPY of the constructor, and the copy is
+ * the point: the port already has `fn_80082970`, and the test compares the two implementations'
+ * output word for word (`code_test.c`'s `test_mem_get_alloc_size`).
+ *
+ * THE INLINED COPY IS WRITTEN OUT, NOT CALLED. `fn_80082970(ctx)` would produce the same stores,
+ * and would be the one-line "simplification" that makes this body stop being a transliteration: the
+ * retail does not call anything here, and the two copies are independent evidence about each other.
+ *
+ * TWO THINGS A RE-DERIVATION GETS WRONG:
+ *   - the zero-fill loops' count is `((end + 15) - start) >> 4`, i.e. 7 and 5, and each loop is
+ *     guarded by `cmplw` + `bge` so a wrapped self pointer skips rather than runs 2^28 times;
+ *   - the flag write is `stb` (a BYTE), and the flag READ is `lbz` + `extsb.` (a SIGNED byte), so
+ *     0x80 reads as nonzero and skips the constructor. Writing a big-endian WORD here would put
+ *     the byte at +3 and the next call would rebuild the singleton - AP-FG's trap (KK).
+ * ============================================================================================= */
+void mem_getAllocSize(void* argp) {
+    u32 r30 = (u32)(uintptr_t)argp;                  /* or   r30, r3, r3            @0x80084C38 */
+    u8* ctx = (u8*)&lbl_807C709C;                    /* lis r8 ; addi r31, r8, 0x709C @0x80084C48 */
+    u32 r31 = (u32)(uintptr_t)ctx;
+    u32 r3, r4, r5, r6, r7, r8, r9, r0;
+    int i;
+
+    if ((s8)lbl_8087EF08 != 0)                       /* lbz ; extsb. ; bc 4,2       @0x80084C3C */
+        goto l_dispatch;
+
+    r8 = (u32)(uintptr_t)&lbl_807C709C;              /* lis r8, lbl_807C709C@ha     @0x80084C48 */
+    r5 = (u32)(uintptr_t)&lbl_80778598;              /* lis/addi lbl_80778598@ha/@l @0x80084C4C/64
+                                                      * (the two halves collapse: the symbol IS the
+                                                      * address in this port) */
+    r7 = 0u;                                         /* li   r7, 0                  @0x80084C54 */
+    r9 = r31 + 0x58u;                                /* addi r9, r31, 88            @0x80084C58 */
+    r3 = r31 + 0xc8u;                                /* addi r3, r31, 200           @0x80084C60 */
+    r4 = (u32)(uintptr_t)&lbl_80732048;              /* lis/addi lbl_80732048@ha/@l @0x80084C5C/68 */
+    r6 = 0x20u;                                      /* li   r6, 32                 @0x80084C6C */
+    r0 = 8u;                                         /* li   r0, 8                  @0x80084C70 */
+
+    tls_be32_st(ctx + 0x0u, r7);                     /* stw r7, 0x709C(r8)          @0x80084C78 */
+    tls_be32_st(ctx + 0x4u, r6);                     /* stw r6, 4(r31)              @0x80084C7C */
+    tls_be32_st(ctx + 0x38u, r5);                    /* stw r5, 56(r31)             @0x80084C80 */
+    tls_be32_st(ctx + 0x3cu, r7);                    /* stw r7, 60(r31)             @0x80084C84 */
+    tls_be32_st(ctx + 0x40u, r4);                    /* stw r4, 64(r31)             @0x80084C88 */
+    tls_be32_st(ctx + 0x44u, r0);                    /* stw r0, 68(r31)             @0x80084C8C */
+    tls_be32_st(ctx + 0x50u, r7);                    /* stw r7, 80(r31)             @0x80084C90 */
+    tls_be32_st(ctx + 0x54u, r7);                    /* stw r7, 84(r31)             @0x80084C94 */
+    tls_be32_st(ctx + 0x48u, r7);                    /* stw r7, 72(r31)             @0x80084C98 */
+    tls_be32_st(ctx + 0x4cu, r7);                    /* stw r7, 76(r31)             @0x80084C9C */
+
+    /* cmplw r9, r3 ; bc 4,0 -> bge 0x80084CD0 ; count = ((r3 + 15) - r9) >> 4 = 7 */
+    if (r9 < r3) {
+        r0 = r3 + 15u;                               /* addi r0, r3, 15             @0x80084CA4 */
+        r0 = r0 - r9;                                /* subf r0, r9, r0             @0x80084CA8 */
+        r0 = r0 >> 4;                                /* rlwinm r0, r0, 28, 4, 31    @0x80084CAC */
+        for (i = 0; i < (int)r0; ++i) {              /* mtctr r0 ; bge ; bdnz       @0x80084CB0 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x8u), r7);    /* stw r7, 8(r9)   @0x80084CB8 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0xcu), r7);    /* stw r7, 12(r9)  @0x80084CBC */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x0u), r7);    /* stw r7, 0(r9)   @0x80084CC0 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x4u), r7);    /* stw r7, 4(r9)   @0x80084CC4 */
+            r9 += 0x10u;                                     /* addi r9, r9, 16 @0x80084CC8 */
+        }
+    }
+
+    r7 = r31 + 0xe8u;                                /* addi r7, r31, 232           @0x80084CD0 */
+    r3 = r31 + 0x138u;                               /* addi r3, r31, 312           @0x80084CD4 */
+    r6 = (u32)(uintptr_t)&lbl_80778560;              /* lis/addi lbl_80778560@ha/@l @0x80084CD8/E8 */
+    r4 = (u32)(uintptr_t)&lbl_80732088;              /* lis/addi lbl_80732088@ha/@l @0x80084CDC/EC */
+    r5 = 0u;                                         /* li   r5, 0                  @0x80084CE0 */
+    r0 = 6u;                                         /* li   r0, 6                  @0x80084CE4 */
+
+    tls_be32_st(ctx + 0xc8u, r6);                    /* stw r6, 200(r31)            @0x80084CF4 */
+    tls_be32_st(ctx + 0xccu, r5);                    /* stw r5, 204(r31)            @0x80084CF8 */
+    tls_be32_st(ctx + 0xd0u, r4);                    /* stw r4, 208(r31)            @0x80084CFC */
+    tls_be32_st(ctx + 0xd4u, r0);                    /* stw r0, 212(r31)            @0x80084D00 */
+    tls_be32_st(ctx + 0xe0u, r5);                    /* stw r5, 224(r31)            @0x80084D04 */
+    tls_be32_st(ctx + 0xe4u, r5);                    /* stw r5, 228(r31)            @0x80084D08 */
+    tls_be32_st(ctx + 0xd8u, r5);                    /* stw r5, 216(r31)            @0x80084D0C */
+    tls_be32_st(ctx + 0xdcu, r5);                    /* stw r5, 220(r31)            @0x80084D10 */
+
+    /* cmplw r7, r3 ; bc 4,0 -> bge 0x80084D44 ; count = ((r3 + 15) - r7) >> 4 = 5 */
+    if (r7 < r3) {
+        r0 = r3 + 15u;                               /* addi r0, r3, 15             @0x80084D18 */
+        r0 = r0 - r7;                                /* subf r0, r7, r0             @0x80084D1C */
+        r0 = r0 >> 4;                                /* rlwinm r0, r0, 28, 4, 31    @0x80084D20 */
+        for (i = 0; i < (int)r0; ++i) {
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x8u), r5);    /* stw r5, 8(r7)   @0x80084D30 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0xcu), r5);    /* stw r5, 12(r7)  @0x80084D34 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x0u), r5);    /* stw r5, 0(r7)   @0x80084D38 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x4u), r5);    /* stw r5, 4(r7)   @0x80084D3C */
+            r7 += 0x10u;                                     /* addi r7, r7, 16 @0x80084D40 */
+        }
+    }
+
+    field_initContext((void*)(uintptr_t)(r31 + 0x138u));   /* addi r3,r31,312 ; bl @0x80084D44 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x150u));   /* addi r3,r31,336 ; bl @0x80084D4C */
+    field_initContext((void*)(uintptr_t)(r31 + 0x168u));   /* addi r3,r31,360 ; bl @0x80084D54 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x180u));   /* addi r3,r31,384 ; bl @0x80084D5C */
+    field_initContext((void*)(uintptr_t)(r31 + 0x198u));   /* addi r3,r31,408 ; bl @0x80084D64 */
+    tls_be32_st(ctx + 0x1b0u, 0u);                   /* li r0,0 ; stw r0, 432(r31)  @0x80084D70 */
+    fn_80082CAC((void*)(uintptr_t)r31);              /* or r3,r31 ; bl fn_80082CAC  @0x80084D78 */
+
+    (void)r8;
+    tls_register_global_object((void*)(uintptr_t)r31,
+                               (void*)(uintptr_t)TLS_ADDR_DESTROY_CONTEXT,
+                               (u8*)&lbl_807C7090);          /* bl __register_global_object @0x80084D94 */
+    *(u8*)&lbl_8087EF08 = 1u;                        /* li r0,1 ; stb r0, -26552(r13) @0x80084D9C */
+
+l_dispatch:
+    town_updateInteractionPoints((void*)(uintptr_t)ctx,
+                                 (void*)(uintptr_t)r30);   /* lis/or r4,r30 ; bl 0x80083AD4 */
+}

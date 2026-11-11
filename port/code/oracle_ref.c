@@ -35,6 +35,43 @@ unsigned int g_runner_current_frame = 0u;
 static CPUState s_cpu;
 static u8 s_ram[64u * 1024u * 1024u];
 
+/* AP-FJ: THE LOCKED L1 SCRATCHPAD, as the RUNNER models it. `cpu.h`'s `g_locked_cache` is a
+ * dedicated 64 KiB buffer that the guest memory accessors reach through the executor's own external
+ * hooks (recomp/replacements.c), and `cpu.c`'s `ppc_dcbz_l` writes the 32-byte block by calling
+ * `mem_write32` - so the oracle's model of `dcbz_l` NEEDS the same hook, or its zeroing goes
+ * nowhere and the comparison would be against a model that cannot write.
+ *
+ * The hook is installed for the whole program and only answers the 0xE0000000 range; every other
+ * unmapped address keeps cpu.c's own behaviour (which, in a 2 048-case run over mapped MEM1, is
+ * never reached). */
+static u8 s_o_locked[0x10000];
+
+static u64 o_external_read(CPUState* c, u32 ea, u8 size) {
+    u64 v = 0;
+    u8 i;
+    u32 off = ea - 0xE0000000u;
+    (void)c;
+    if (off >= sizeof(s_o_locked))
+        return 0;
+    for (i = 0; i < size; ++i)
+        v = (v << 8) | s_o_locked[off + i];
+    return v;
+}
+
+static void o_external_write(CPUState* c, u32 ea, u64 value, u8 size) {
+    u32 off = ea - 0xE0000000u;
+    u8 i;
+    (void)c;
+    if (off >= sizeof(s_o_locked) || (u32)size > sizeof(s_o_locked) - off)
+        return;
+    for (i = 0; i < size; ++i)
+        s_o_locked[off + i] = (u8)(value >> (8u * (u32)(size - 1u - i)));
+}
+
+/* the tag-array accessors the SHARED digest loop reads (the port passes its own) */
+static int o_lc_valid(int slot) { return s_cpu.locked_cache_valid[slot] ? 1 : 0; }
+static unsigned int o_lc_tag(int slot) { return s_cpu.locked_cache_tag[slot]; }
+
 /* AP-FG: the case index the shared arena-pair function is derived from, and the destructor chain's
  * head as this side models it. Both are per-case state, reset in the loop. */
 static int s_o_case_index;
@@ -54,6 +91,9 @@ static void cpu_setup(void) {
     s_cpu.hid2 = PPC_HID2_PSE | PPC_HID2_LSQE;
     s_cpu.fpscr = 0u;
     s_cpu.msr = 0x00002000u;    /* MSR[FP]: the guest has the FPU on by the time these run */
+    /* AP-FJ: the scratchpad, exactly as the executor wires it (recomp/replacements.c) */
+    s_cpu.external_read = o_external_read;
+    s_cpu.external_write = o_external_write;
 }
 
 /* `lfs`: both halves, extended from the f32 bit pattern (the chunk's own rendering). */
@@ -991,6 +1031,138 @@ static void o_dungeon_destroyContext(CPUState* c, u32 self, u32 flag) {
     c->gpr[3] = self;
 }
 
+/* =============================================================================================
+ * AP-FJ: THE TWO BODIES, EACH RENDERED FROM ITS RETAIL TEXT WITH THE RETAIL REGISTER NUMBERS.
+ * ============================================================================================= */
+
+/* ---- void mem_getAllocSize(void* arg) - 420 PPC bytes, retail 0x80084C24 ----------------------
+ * The singleton's constructor, SECOND COPY: `fn_80082970`'s body written out inline, then the
+ * registration and the dispatch. The two counts are derived the retail's way (`(end + 15 - start)
+ * >> 4`) rather than hardcoded, because the `cmplw`/`bge` guard is part of the instruction stream. */
+static void o_mem_getAllocSize(CPUState* c, u32 arg) {
+    u32 self = 0x807C709Cu;
+    u32 r3, r4, r5, r6, r7, r8, r9, r0;
+    int i;
+
+    c->gpr[30] = arg;                                   /* or   r30, r3, r3    @0x80084C38 */
+    if ((s8)mem_read8(c, 0x8087EF08u) != 0)             /* lbz ; extsb. ; bne  @0x80084C3C */
+        goto l_dispatch;
+
+    r8 = 0x807C0000u;                                   /* lis r8, lbl_807C709C@ha @0x80084C48 */
+    r5 = 0x80778598u;                                   /* lis/addi lbl_80778598   @0x80084C4C */
+    r7 = 0u;
+    r9 = self + 0x58u;
+    r3 = self + 0xc8u;
+    r4 = 0x80732048u;                                   /* lis/addi lbl_80732048   @0x80084C5C */
+    r6 = 0x20u;
+    r0 = 8u;
+    mem_write32(c, self + 0x0u, r7);                    /* stw r7, 28828(r8)   @0x80084C78 */
+    mem_write32(c, self + 0x4u, r6);
+    mem_write32(c, self + 0x38u, r5);
+    mem_write32(c, self + 0x3cu, r7);
+    mem_write32(c, self + 0x40u, r4);
+    mem_write32(c, self + 0x44u, r0);
+    mem_write32(c, self + 0x50u, r7);
+    mem_write32(c, self + 0x54u, r7);
+    mem_write32(c, self + 0x48u, r7);
+    mem_write32(c, self + 0x4cu, r7);
+    if (r9 < r3) {                                      /* cmplw r9,r3 ; bge  @0x80084C74 */
+        u32 n = ((r3 + 15u) - r9) >> 4;                 /* addi/subf/rlwinm   @0x80084CA4 */
+        for (i = 0; i < (int)n; ++i) {
+            mem_write32(c, r9 + 0x8u, r7);
+            mem_write32(c, r9 + 0xcu, r7);
+            mem_write32(c, r9 + 0x0u, r7);
+            mem_write32(c, r9 + 0x4u, r7);
+            r9 += 0x10u;
+        }
+    }
+    r7 = self + 0xe8u;                                  /* addi r7, r31, 232   @0x80084CD0 */
+    r3 = self + 0x138u;                                 /* addi r3, r31, 312   @0x80084CD4 */
+    r6 = 0x80778560u;                                   /* lis/addi lbl_80778560   @0x80084CD8 */
+    r4 = 0x80732088u;                                   /* lis/addi lbl_80732088   @0x80084CDC */
+    r5 = 0u;
+    r0 = 6u;
+    mem_write32(c, self + 0xc8u, r6);
+    mem_write32(c, self + 0xccu, r5);
+    mem_write32(c, self + 0xd0u, r4);
+    mem_write32(c, self + 0xd4u, r0);
+    mem_write32(c, self + 0xe0u, r5);
+    mem_write32(c, self + 0xe4u, r5);
+    mem_write32(c, self + 0xd8u, r5);
+    mem_write32(c, self + 0xdcu, r5);
+    if (r7 < r3) {                                      /* cmplw r7,r3 ; bge  @0x80084CF0 */
+        u32 n = ((r3 + 15u) - r7) >> 4;
+        for (i = 0; i < (int)n; ++i) {
+            mem_write32(c, r7 + 0x8u, r5);
+            mem_write32(c, r7 + 0xcu, r5);
+            mem_write32(c, r7 + 0x0u, r5);
+            mem_write32(c, r7 + 0x4u, r5);
+            r7 += 0x10u;
+        }
+    }
+    o_field_initContext(c, self + 0x138u);              /* bl 0x80084E50 x5  @0x80084D48 */
+    o_field_initContext(c, self + 0x150u);
+    o_field_initContext(c, self + 0x168u);
+    o_field_initContext(c, self + 0x180u);
+    o_field_initContext(c, self + 0x198u);
+    mem_write32(c, self + 0x1b0u, 0u);                  /* stw r0, 432(r31)  @0x80084D70 */
+    o_fn_80082CAC(c, self);                             /* bl 0x80082CAC     @0x80084D78 */
+    /* __register_global_object(&lbl_807C709C, dungeon_destroyContext, &lbl_807C7090) @0x80084D94,
+     * with the guest's 12-byte node (three 4-byte pointers) - AP-FG's host-pointer finding. */
+    mem_write32(c, 0x807C7090u, s_o_chain_head);
+    mem_write32(c, 0x807C7094u, 0x80082BE0u);
+    mem_write32(c, 0x807C7098u, self);
+    s_o_chain_head = 0x807C7090u;
+    mem_write8(c, 0x8087EF08u, 1u);                     /* li r0,1 ; stb     @0x80084D9C */
+
+l_dispatch:
+    o_town_updateInteractionPoints(c, self, c->gpr[30]); /* bl 0x80083AD4    @0x80084DAC */
+}
+
+/* ---- void fn_805ED2C0(void) - 204 PPC bytes, retail 0x805ED2C0 -------------------------------
+ * Each instruction as the RUNNER renders it: `dcbt` emits nothing, `dcbst`/`mtdbat3l`/`mtdbat3u`
+ * are the instruction fallback (pc advance, no state), and `dcbz_l` is `ppc_dcbz_l` - the real
+ * model, which is the part that matters. */
+static void o_fn_805ED2C0(CPUState* c) {
+    u32 r3, r4, r5, r6, ctr;
+
+    r5 = c->msr;                                        /* mfmsr r5            @0x805ED2C0 */
+    c->gpr[5] = r5 | 0x1000u;                           /* ori r5,r5,0x1000    @0x805ED2C4 */
+    c->msr = c->gpr[5];                                 /* mtmsr r5            @0x805ED2C8 */
+    c->gpr[3] = 0x80000000u;                            /* lis r3, 0x8000      @0x805ED2CC */
+    c->gpr[4] = 1024u;                                  /* li r4,1024          @0x805ED2D0 */
+    c->ctr = c->gpr[4];                                 /* mtctr r4            @0x805ED2D4 */
+    for (;;) {
+        /* dcbt 0,r3 : the chunk emits `(void)ctx;`. dcbst 0,r3 : the fallback advances pc.  */
+        c->gpr[3] = c->gpr[3] + 32u;                    /* addi r3,r3,32       @0x805ED2E0 */
+        c->ctr--;                                       /* bc 16,0             @0x805ED2E4 */
+        if (c->ctr == 0u)
+            break;
+    }
+    r4 = c->hid2;                                       /* mfhid2 r4           @0x805ED2E8 */
+    c->gpr[4] = r4 | 0x100F0000u;                       /* oris r4,r4,0x100F   @0x805ED2EC */
+    c->hid2 = c->gpr[4];                                /* mthid2 r4           @0x805ED2F0 */
+    /* twelve nops, then the two BAT writes the runner's fallback skips, then isync */
+    c->gpr[3] = 0xE0000000u;                            /* lis r3, 0xE000      @0x805ED324 */
+    c->gpr[3] = c->gpr[3] | 0x0002u;                    /* ori                 @0x805ED328 */
+    /* mtdbat3l r3 -> fallback */
+    c->gpr[3] = c->gpr[3] | 0x01FEu;                    /* ori                 @0x805ED330 */
+    /* mtdbat3u r3 -> fallback */
+    ppc_memory_fence();                                 /* isync               @0x805ED338 */
+    c->gpr[3] = 0xE0000000u;                            /* lis r3, 0xE000      @0x805ED33C */
+    r6 = 512u;                                          /* li r6,512           @0x805ED340 */
+    c->ctr = r6;                                        /* mtctr r6            @0x805ED344 */
+    c->gpr[6] = 0u;                                     /* li r6,0             @0x805ED348 */
+    for (;;) {
+        u32 ea = c->gpr[6] + c->gpr[3];
+        ppc_dcbz_l(c, ea, 0x805ED34Cu);                 /* dcbz_l r6,r3        @0x805ED34C */
+        c->gpr[3] = c->gpr[3] + 32u;                    /* addi r3,r3,32       @0x805ED350 */
+        c->ctr--;                                       /* bc 16,0             @0x805ED354 */
+        if (c->ctr == 0u)
+            break;
+    }
+}
+
 int main(void) {
     unsigned int index;
 
@@ -1076,6 +1248,40 @@ int main(void) {
                 u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x1ffu, 0x400u, 0x1000u };
                 ret = o_fn_8022AB18(&s_cpu, TLS_CASE_DUNGEON_MEM + (m % 8u), sizes[m % 6u]);
             }
+        } else if (fn == TLS_CASE_MEMGET) {
+            /* AP-FJ: the constructor's second copy. `arg` is the arena-owned address the retail
+             * keeps in r30 and hands to the dispatch; the case uses the scratch context address so
+             * a wrong register is a differing call log. */
+            o_mem_getAllocSize(&s_cpu, TLS_CASE_DUNGEON);
+            ret = 0u;
+        } else if (fn == TLS_CASE_LCENABLE) {
+            /* AP-FJ: the locked-cache enable. The MODEL state is seeded from the shared
+             * `tls_case_lc_*` functions and published into four guest words, because the digest
+             * loop has to be the same code on both sides. */
+            u32 msr = tls_case_lc_msr(index);
+            u32 hid2 = tls_case_lc_hid2(index);
+            u32 calls = tls_case_lc_calls(index);
+            u32 k;
+            int i;
+            unsigned int valid = 0u;
+            for (i = 0; i < 512; ++i) {
+                s_cpu.locked_cache_valid[i] = false;
+                s_cpu.locked_cache_tag[i] = 0u;
+            }
+            s_cpu.msr = msr;
+            s_cpu.hid2 = hid2;
+            for (k = 0; k < calls; ++k)
+                o_fn_805ED2C0(&s_cpu);
+            for (i = 0; i < 512; ++i)
+                if (s_cpu.locked_cache_valid[i])
+                    ++valid;
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x0u, s_cpu.msr);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x4u, s_cpu.hid2);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x8u, valid);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0xcu, tls_case_lc_digest(o_lc_valid, o_lc_tag));
+            s_cpu.msr = 0x00002000u;
+            s_cpu.hid2 = PPC_HID2_PSE | PPC_HID2_LSQE;
+            ret = 0u;
         } else if (fn >= TLS_CASE_DESTROY) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven

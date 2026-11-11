@@ -27,6 +27,8 @@
 #include "tls_ps.h"
 #include "code_cases.h"
 
+#include <setjmp.h>   /* AP-FJ: the halt handler's longjmp, the same pattern platform_test.c uses */
+
 static int s_pass, s_fail;
 
 /* stdout is fully buffered when a harness captures it, so a test that CRASHES would print
@@ -181,15 +183,11 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FH: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
-     * --emit-fixtures`, because the case generator now has 25 kinds rather than 23 and every
-     * index >= 23 maps to a different function. AP-FB trap (a) a SIXTH time.
-     * 48 fixtures over 16 kinds. `TLS_CASE_TOWN` (a call log), `TLS_CASE_SHOCK_FREE` (three
-     * words at unrelated addresses), AP-FGs five closure kinds and AP-FHs two (named words
-     * plus digests) print lines that are not contiguous word lists, so the emitter SKIPS them
-     * (AP-FF trap c) and they are proven by the 2 048-case comparison plus test_dungeon_closure. */
-    /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from build/code_check/oracle.out.
-     * Do not hand-edit: re-emit after any change to the case generator. */
+    /* 5c.46 AP-FJ: RE-EMITTED (not hand-edited), because the case generator now has 27 kinds
+     * rather than 25 and every index >= 25 maps to a different function - AP-FB trap (a) a
+     * SEVENTH time, and the reason the emitter exists. 48 fixtures over 16 kinds.
+     * Kinds 25/26 (AP-FJ) are on the emitter's skip list for the same reason as 12/17/18-24:
+     * their lines mix named words, digests and a call log. */
     { 0, 1, { 0x007FFFFF } },
     { 1, 1, { 0x450DE7D0 } },
     { 2, 1, { 0x4244A665 } },
@@ -206,39 +204,40 @@ static const fixture s_fixture[] = {
     { 14, 1, { 0x00000000 } },
     { 15, 1, { 0xFFFFFFFF } },
     { 16, 1, { 0x81703006 } },
-    { 25, 1, { 0x42928BC6 } },
-    { 26, 1, { 0x455BE0F2 } },
-    { 27, 1, { 0x424430CB } },
-    { 28, 4, { 0x00000000, 0xC02A1D20, 0xC2F666A6, 0x448717DE } },
-    { 29, 13, { 0x00000000, 0x3F7DCFA3, 0xBE059EFE, 0xBA244B22, 0x00000000, 0xBB4C5AC6, 0xBCE969D7, 0x3F7FE513, 0x00000000, 0xBE05959E, 0xBF7DB4CF, 0xBCEAC05B, 0x00000000 } },
-    { 30, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 31, 2, { 0x00000000, 0x765ABC6F } },
-    { 32, 2, { 0x00000001, 0x007FFFFF } },
-    { 33, 1, { 0x00000000 } },
-    { 34, 1, { 0xC00DF740 } },
-    { 35, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 36, 1, { 0xC008A7E1 } },
-    { 38, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 39, 1, { 0x8AAD2BD0 } },
-    { 40, 1, { 0xFFFFFFFF } },
-    { 41, 1, { 0x00000000 } },
-    { 50, 1, { 0xC491F76B } },
-    { 51, 1, { 0x44C08CC5 } },
-    { 52, 1, { 0x420F8744 } },
-    { 53, 4, { 0x00000000, 0xC2CA00CA, 0x4475F0B3, 0x448E3CDF } },
-    { 54, 13, { 0x00000000, 0x3F7CBB02, 0xBDF79893, 0xBDD47A93, 0x00000000, 0xBDDE36CB, 0xBF7CB23D, 0x3DF13404, 0x00000000, 0xBDEEE5B7, 0xBDD7116D, 0xBF7CD3B9, 0x00000000 } },
-    { 55, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 56, 2, { 0x00000000, 0xC2CF9EB8 } },
-    { 57, 2, { 0xC005CAEF, 0x400C7B82 } },
-    { 58, 1, { 0x40084BCD } },
-    { 59, 1, { 0x00000000 } },
-    { 60, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 61, 1, { 0x40091908 } },
-    { 63, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 64, 1, { 0x810B14B0 } },
-    { 65, 1, { 0x00000002 } },
-    { 66, 1, { 0x81703006 } },
+    { 27, 1, { 0xC5186A73 } },
+    { 28, 1, { 0x449A4ABA } },
+    { 29, 1, { 0x42073415 } },
+    { 30, 4, { 0x00000000, 0x4299BC34, 0xC489D426, 0x4519E730 } },
+    { 31, 13, { 0x00000000, 0x3E8BAB34, 0xBF23035C, 0xBF389FA5, 0x00000000, 0xBF3718C4, 0x3EBBF9A4, 0xBF183E33, 0x00000000, 0x3F24B9EE, 0x3F2D93C7, 0xBEB5E733, 0x00000000 } },
+    { 32, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 33, 2, { 0x00000000, 0x3BCBAFD1 } },
+    { 34, 2, { 0x4202885E, 0xC2035425 } },
+    { 35, 1, { 0x00000000 } },
+    { 36, 1, { 0x4004980A } },
+    { 37, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 38, 1, { 0x00000000 } },
+    { 40, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 41, 1, { 0xA527FD06 } },
+    { 42, 1, { 0xFFFFFFFF } },
+    { 43, 1, { 0x00000000 } },
+    { 54, 1, { 0x405B09E0 } },
+    { 55, 1, { 0x415CBAAC } },
+    { 56, 1, { 0x7FC00001 } },
+    { 57, 4, { 0x00000000, 0x4121924A, 0xC48ACA62, 0x449496AE } },
+    { 58, 13, { 0x00000000, 0x3EC3F64C, 0xBF21BBE0, 0x3F2C9009, 0x00000000, 0x3F36A618, 0xBE85D584, 0xBF266CFE, 0x00000000, 0x3F164010, 0x3F3AD0ED, 0x3EB38FCE, 0x00000000 } },
+    { 59, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 60, 2, { 0x00000000, 0x4BED857C } },
+    { 61, 2, { 0xC008C0E3, 0xC20630E6 } },
+    { 62, 1, { 0x42021A31 } },
+    { 63, 1, { 0x00000000 } },
+    { 64, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 65, 1, { 0x4000CFFC } },
+    { 67, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 68, 1, { 0xBEC2CB56 } },
+    { 69, 1, { 0x00000002 } },
+    { 70, 1, { 0x81703006 } },
     /* 16 kind(s) covered */
+
 };
 
 
@@ -958,6 +957,187 @@ static void test_hid0_trio(void) {
     PPCMthid0(0u);
 }
 
+/* =============================================================================================
+ * AP-FJ (BATCH 8): TWO TESTS, ONE FOR EACH DECISION THE BATCH MADE.
+ *
+ * 1. `test_mem_get_alloc_size()` - the singleton constructor's SECOND COPY. The comparison proves it
+ *    against the oracle; what only this test can prove is that the two copies in the port agree:
+ *    `mem_getAllocSize` (which inlines the setup) and `fn_80082970` (which is the out-of-line one
+ *    `dtor_80084684` calls) must produce the SAME 0x1cc bytes. If a later edit fixes one copy and
+ *    not the other, this fails and the 2 048-case comparison passes - the cross-copy check is the
+ *    instrument for a duplicated body.
+ *
+ * 2. `test_locked_cache()` - `fn_805ED2C0`'s real part. 512 tags, 16 KiB zeroed, HID2[DCHERR] on a
+ *    second call, and the machine check that the comparison deliberately never emits. The halt
+ *    handler longjmps (the platform test's own pattern) so the arm can be proven to FIRE rather
+ *    than being a comment.
+ * ============================================================================================= */
+static jmp_buf s_halt_jmp;
+static char   s_halt_reason[160];
+static int    s_halt_count;
+
+static int has_text(const char* hay, const char* needle) {
+    const char* h;
+    const char* n;
+    for (h = hay; *h; ++h) {
+        for (n = needle; *n && h[n - needle] == *n; ++n)
+            ;
+        if (*n == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void test_halt(const char* why) {
+    unsigned i = 0;
+    ++s_halt_count;
+    if (why) {
+        while (why[i] && i < sizeof(s_halt_reason) - 1) {
+            s_halt_reason[i] = why[i];
+            ++i;
+        }
+    }
+    s_halt_reason[i] = 0;
+    longjmp(s_halt_jmp, 1);
+}
+
+static void put_word(u32 addr, u32 v) { tls_be32_st((void*)(uintptr_t)addr, v); }
+static u32  get_word(u32 addr)        { return tls_be32_ld((const void*)(uintptr_t)addr); }
+
+static void test_mem_get_alloc_size(void) {
+    static unsigned char snap[TLS_G_CTX_SIZE];
+    unsigned char* ctx = (unsigned char*)(uintptr_t)TLS_G_LBL_807C709C;
+    int i, same;
+
+    ok((u32)(uintptr_t)ctx == 0x807C709Cu, "the singleton is at 0x807C709C");
+
+    /* ---- the COLD path, on a zeroed singleton: every store the body makes is observable ------ */
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+    put_word(TLS_G_LBL_807C7090 + 0u, 0xA5A5A5A5u);
+    put_word(TLS_G_LBL_807C7090 + 4u, 0xA5A5A5A5u);
+    put_word(TLS_G_LBL_807C7090 + 8u, 0xA5A5A5A5u);
+    tls_case_calls_reset();
+    mem_getAllocSize((void*)(uintptr_t)TLS_CASE_DUNGEON);
+
+    ok(*(u8*)&lbl_8087EF08 == 1u, "mem_getAllocSize sets the one-shot flag (lbz/extsb test, stb write)");
+    ok(get_word(TLS_G_LBL_807C709C + 0x00u) == 0u, "the singleton's +0x00 is cleared");
+    ok(get_word(TLS_G_LBL_807C709C + 0x04u) == 0x20u, "the singleton's +0x04 is the 0x20 item limit");
+    ok(get_word(TLS_G_LBL_807C709C + 0x38u) == TLS_G_LBL_80778598, "+0x38 holds the first sub-container's vtable");
+    ok(get_word(TLS_G_LBL_807C709C + 0x40u) == TLS_G_LBL_80732048, "+0x40 holds the 8-entry item table");
+    ok(get_word(TLS_G_LBL_807C709C + 0x44u) == 8u, "+0x44 holds the 8-entry count");
+    ok(get_word(TLS_G_LBL_807C709C + 0x1b0u) == 0u, "+0x1b0 (the mutex pointer) is cleared");
+    ok(get_word(TLS_G_LBL_807C7090 + 4u) == 0x80082BE0u,
+       "the chain node's destructor field is the GUEST address 0x80082BE0, not a host pointer");
+    ok(get_word(TLS_G_LBL_807C7090 + 8u) == TLS_G_LBL_807C709C,
+       "the chain node's object field is the singleton");
+    ok(s_call_n > 0u, "the dispatch ran (the body always calls town_updateInteractionPoints)");
+
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) snap[i] = ctx[i];
+
+    /* ---- THE CROSS-COPY CHECK: `fn_80082970` must build the same 0x1cc bytes ----------------- */
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+    tls_case_calls_reset();                 /* the same two allocation slices, so the same pointers */
+    fn_80082970((void*)(uintptr_t)TLS_G_LBL_807C709C);
+    same = 1;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i)
+        if (ctx[i] != snap[i])
+            same = 0;
+    ok(same, "mem_getAllocSize's INLINED setup and fn_80082970 build the SAME 0x1cc bytes");
+
+    /* ---- the WARM path: the flag is set, so the body must NOT rebuild anything ----------------
+     * The dispatch dereferences the seven region pointers and the mutex pointer, so those stay
+     * VALID (planted exactly as the case generator plants them, with +0x1b0 = 0 - a poisoned mutex
+     * pointer is a real hang: the first draft of this test set the whole context to 0xA5, the warm
+     * path skipped the rebuild, and `OSLockMutex(0xA5A5A5A5)` slept on a wild queue for ever).
+     * The sentinel therefore lives in the two words the constructor alone writes. */
+    *(u8*)&lbl_8087EF08 = 1u;
+    for (i = 0; i < 7; ++i)
+        put_word(TLS_G_LBL_807C709C + tls_case_region_off[i],
+                 (i % 3 == 0) ? TLS_G_LBL_80778598
+                              : ((i % 3 == 1) ? TLS_G_LBL_80778560 : TLS_G_LBL_807785D8));
+    put_word(TLS_G_LBL_807C709C + 0x1b0u, 0u);
+    put_word(TLS_G_LBL_807C709C + 0x0u, 0xDEADBEEFu);
+    put_word(TLS_G_LBL_807C709C + 0x4u, 0xDEADBEEFu);
+    tls_case_calls_reset();
+    mem_getAllocSize((void*)(uintptr_t)TLS_CASE_DUNGEON);
+    ok(get_word(TLS_G_LBL_807C709C + 0x00u) == 0xDEADBEEFu, "the WARM path does not rebuild +0x00");
+    ok(get_word(TLS_G_LBL_807C709C + 0x04u) == 0xDEADBEEFu, "the WARM path does not rebuild +0x04");
+    ok(s_call_n > 0u, "the WARM path still dispatches");
+
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+}
+
+static void test_locked_cache(void) {
+    u32 i;
+    u32 msr0;
+
+    ok(TLS_CASE_LOCKED == TLS_GUEST_LOCKED_BASE,
+       "the case generator's scratchpad address IS the platform's (0xE0000000)");
+
+    tls_platform_lc_reset();
+    PPCMthid2(0u);
+    PPCMtmsr(0u);
+    for (i = 0; i < TLS_GUEST_LOCKED_SIZE / 4u; ++i)
+        put_word(TLS_GUEST_LOCKED_BASE + 4u * i, 0x5A5A5A5Au);
+
+    fn_805ED2C0();
+
+    ok((tls_platform_msr() & TLS_MSR_ME) != 0u, "fn_805ED2C0 sets MSR[19] ME");
+    ok((tls_platform_hid2() & TLS_HID2_LCE) != 0u, "HID2[0] LCE is set");
+    ok((tls_platform_hid2() & TLS_HID2_DCHEE) != 0u, "HID2[12] DCHEE is set (the `oris r4,r4,0x100F`)");
+    ok((tls_platform_hid2() & TLS_HID2_DCHERR) == 0u, "a FIRST call cannot set DCHERR (every block misses)");
+    ok(tls_platform_lc_valid_count() == 512u, "all 512 locked-cache tags are valid after one call");
+    ok(tls_platform_lc_tag(0) == 0xE0000000u, "tag[0] is the first block, 0xE0000000");
+    ok(tls_platform_lc_tag(511) == 0xE0003FE0u, "tag[511] is 0xE0003FE0 - 512 x 32 bytes, not 64 KiB");
+    ok(get_word(TLS_GUEST_LOCKED_BASE + 0x0u) == 0u, "the first 32-byte block is zeroed");
+    ok(get_word(TLS_GUEST_LOCKED_BASE + 0x4u) == 0u, "and its second word");
+    ok(get_word(TLS_GUEST_LOCKED_BASE + 0x3FFCu) == 0u, "the LAST block's last word is zeroed");
+    ok(get_word(TLS_GUEST_LOCKED_BASE + 0x4000u) == 0x5A5A5A5Au,
+       "the word PAST the 512th block is untouched - the body clears 16 KiB, not 64");
+    ok(tls_platform_dbat3l() == 0xE0000002u, "mtdbat3l stores 0xE0000002");
+    ok(tls_platform_dbat3u() == 0xE00001FEu, "mtdbat3u stores 0xE00001FE (a 128 KiB range)");
+
+    /* ---- a SECOND call, interrupts disabled: every block HITS, DCHERR sets, nothing fires ----- */
+    msr0 = tls_platform_msr();
+    PPCMtmsr(msr0 & ~TLS_MSR_EE);
+    s_halt_count = 0;
+    tls_platform_set_halt(test_halt);
+    if (setjmp(s_halt_jmp) == 0) {
+        fn_805ED2C0();
+        ok(1, "a second call with MSR[EE] clear does not halt");
+    } else {
+        ok(0, "a second call with MSR[EE] clear must not halt (a named fatal fired)");
+    }
+    ok((tls_platform_hid2() & TLS_HID2_DCHERR) != 0u, "the second call's first HIT sets HID2[DCHERR]");
+    ok(tls_platform_lc_valid_count() == 512u, "the tag array did not grow");
+
+    /* ---- THE MACHINE CHECK, PROVEN TO FIRE: EE set, tags already valid, DCHERR clear ---------- */
+    tls_platform_lc_reset();
+    PPCMthid2(0u);
+    PPCMtmsr(TLS_MSR_EE);                   /* the state the retail never runs in */
+    s_halt_count = 0;
+    s_halt_reason[0] = 0;
+    if (setjmp(s_halt_jmp) == 0) {
+        fn_805ED2C0();                      /* first call: no hits, so no check - legal */
+        ok((tls_platform_hid2() & TLS_HID2_DCHERR) == 0u, "the first call still cannot hit");
+        fn_805ED2C0();                      /* second call: hits + EE + ME -> machine check */
+        ok(0, "the machine check must fire on a second call with MSR[EE] set");
+    } else {
+        ok(s_halt_count == 1, "the machine check fires exactly once");
+        ok(has_text(s_halt_reason, "machine check"), "and it is a NAMED fatal, not a silent return");
+    }
+    tls_platform_set_halt((void (*)(const char*))0);
+
+    /* leave the model as it was found */
+    tls_platform_lc_reset();
+    PPCMthid2(0u);
+    PPCMtmsr(0u);
+    for (i = 0; i < TLS_GUEST_LOCKED_SIZE / 4u; ++i)
+        put_word(TLS_GUEST_LOCKED_BASE + 4u * i, 0u);
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -976,7 +1156,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FI) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FJ) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1020,6 +1200,11 @@ int main(void) {
     tls_flush();
     /* AP-FI */
     test_hid0_trio();
+    tls_flush();
+    /* AP-FJ */
+    test_mem_get_alloc_size();
+    tls_flush();
+    test_locked_cache();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

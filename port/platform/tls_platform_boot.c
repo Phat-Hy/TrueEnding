@@ -49,6 +49,16 @@ int tls_boot_map_regions(void) {
         set_error("MEM2 could not be mapped", "VirtualAlloc at 0x90000000 failed");
         return 0;
     }
+    /* AP-FJ: the locked L1 scratchpad, at its guest address. The runner maps this range to a
+     * dedicated 64 KiB buffer (`g_locked_cache`, cpu.h; `resolve_guest_pointer` in
+     * recomp/replacements.c), so a transliterated `dcbz_l` (tls_platform_ppc.c) writes into real
+     * memory that a later guest load at 0xE0000000 sees. It is NOT part of MEM1 or MEM2, and the
+     * data layer's "all placements inside MEM1" rule is unaffected. */
+    if (!tls_host_map_guest(TLS_GUEST_LOCKED_BASE, (u64)TLS_GUEST_LOCKED_SIZE)) {
+        set_error("the locked L1 scratchpad could not be mapped", "VirtualAlloc at 0xE0000000 failed");
+        return 0;
+    }
+    tls_platform_lc_reset();
     s_state.region_mapped = 1;
     return 1;
 }

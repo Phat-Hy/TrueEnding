@@ -186,6 +186,29 @@ int main(void) {
                                               (void*)(uintptr_t)flags[m % 3u]);
             break;
         }
+        /* ---- AP-FJ: the boot path's last layer-3 symbol, and the queue's head by share --------- */
+        case TLS_CASE_MEMGET:
+            mem_getAllocSize((void*)(uintptr_t)TLS_CASE_DUNGEON);
+            break;
+        case TLS_CASE_LCENABLE: {
+            u32 msr = tls_case_lc_msr(index);
+            u32 hid2 = tls_case_lc_hid2(index);
+            u32 calls = tls_case_lc_calls(index);
+            u32 k;
+            tls_platform_lc_reset();
+            PPCMtmsr(msr);
+            PPCMthid2(hid2);
+            for (k = 0; k < calls; ++k)
+                fn_805ED2C0();
+            store_word(TLS_CASE_MODEL + 0x0u, PPCMfmsr());
+            store_word(TLS_CASE_MODEL + 0x4u, PPCMfhid2());
+            store_word(TLS_CASE_MODEL + 0x8u, tls_platform_lc_valid_count());
+            store_word(TLS_CASE_MODEL + 0xcu,
+                       tls_case_lc_digest(tls_platform_lc_valid, tls_platform_lc_tag));
+            PPCMtmsr(0x00002000u);
+            PPCMthid2(0x20000000u);          /* PSE | ... : the oracle's cpu_setup baseline */
+            break;
+        }
         default:
             break;
         }
