@@ -30,6 +30,10 @@ static u32 s_dec;
 u32  tls_platform_msr(void)            { return s_msr; }
 void tls_platform_set_msr(u32 v)       { s_msr = v; }
 u32  tls_platform_hid0(void)           { return s_hid0; }
+/* 5c.46 AP-FI: the writer. `s_hid0` reads 0 at reset, which is what makes a cache-enable routine
+ * conclude "the caches are off" and turn them on - the correct reading for a port whose memory is
+ * coherent and whose caches are the host's. */
+void tls_platform_set_hid0(u32 v)      { s_hid0 = v; }
 u32  tls_platform_hid2(void)           { return s_hid2; }
 void tls_platform_set_hid2(u32 v)      { s_hid2 = v; }
 u32  tls_platform_l2cr(void)           { return s_l2cr; }
@@ -51,11 +55,21 @@ void PPCMtmsr(u32 val) { tls_platform_set_msr(val); }
 
 u32 PPCMfhid0(void) { return tls_platform_hid0(); }
 
-/* NOTE: there is no `PPCMthid0` in the census and none here. Its three callers
- * (`DCEnable`/`ICEnable`/`ICFlashInvalidate`, `src/OSCache.c`) are asm bodies removed from a
- * COMPILED unit - AP-EZ's provenance group A - so they are that group's work, and each one holds
- * its own `mfspr HID0 / ori / mtspr HID0` pair. Landing them adds a writer for `s_hid0`; leaving
- * `s_hid0` at 0 makes the caches read as OFF, which is the correct reading for a coherent host. */
+/* ==== 5c.46 AP-FI: THE HID0 TRIO'S THREE INTRINSICS ==========================================
+ * `DCEnable` / `ICEnable` / `ICFlashInvalidate` (`src/OSCache.c`, retail 0x805ED140 / 0x805ED2A0 /
+ * 0x805ED290) each hold their own `mfspr HID0 ... mtspr HID0` pair, and the MWCC builtins they
+ * spell are `PPCMthid0`, `PPCSync` and `PPCIsync`. The tree declares the six accessors it uses at
+ * the top of `src/OSCache.c` and NOT these three, and a census over `src/` finds zero uses of the
+ * names - so this is the layer's own dependency, not the census's (AP-EZ lesson (ppp)).
+ *
+ * THE BARRIERS ARE EMPTY FUNCTIONS, AND THAT IS A STATEMENT RATHER THAN AN OMISSION. `sync` orders
+ * memory accesses and `isync` discards prefetched instructions; on a coherent host neither has
+ * anything to do, but the COMPILER must still not move the `PPCMfhid0()` read across the
+ * `PPCMthid0()` write. A real (non-inlined) call is that barrier; a macro or an empty inline body
+ * would not be. */
+void PPCMthid0(u32 v) { tls_platform_set_hid0(v); }
+void PPCSync(void) { }
+void PPCIsync(void) { }
 
 u32 PPCMfhid2(void) { return tls_platform_hid2(); }
 void PPCMthid2(u32 v) { tls_platform_set_hid2(v); }

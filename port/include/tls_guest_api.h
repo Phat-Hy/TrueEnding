@@ -247,6 +247,23 @@ void *fn_80084E78(void *ctx, void *flag);
 u32   fn_8022ADB8(void *arena);
 void  dungeon_destroyContext(void *self, void *flag);
 
+/* =============================================================================================
+ * 5c.46 AP-FI (BATCH 7): THE HID0 TRIO - a DECISION with an instrument instead of a comparison.
+ *
+ * `DCEnable` (20 B), `ICEnable` (20 B), `ICFlashInvalidate` (16 B): **56 PPC bytes**, on the BOOT
+ * PATH at layer 3, and refused since AP-FC because the chunks render `mfhid0`/`mthid0` as
+ * `ppc_fallback_instruction` - **which returns from the block**, so the reference's `DCEnable` is
+ * `ppc_memory_fence(); return;` and never even executes the `ori` between them.
+ *
+ * So the port takes the HARDWARE's side and these three get **no case kind**: the comparison's rule
+ * is "the port agrees with the reference model", and here agreement would mean writing nothing. The
+ * proof is `port/code/code_test.c`'s `test_hid0_trio()`, which states each body's effect on the
+ * modelled register, the three bit positions, and idempotence. `port/code/cache.c` holds that
+ * argument in full. */
+void DCEnable(void);
+void ICEnable(void);
+void ICFlashInvalidate(void);
+
 /* ---- the arena pair the two bodies call: the TREE's own bodies in src/OSArena.c ----------------
  * NOT declared here, deliberately. `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree
  * already defines all four getters and `port/code/dungeon.c` reaches them through `tls_platform.h`

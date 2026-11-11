@@ -1346,3 +1346,121 @@ byte-identical).
 `TLS_CASE_RELEASE`) and the re-emitted fixture table (25 kinds, 48 fixtures, `AP-FB` trap (a) a sixth
 time). And **the closure is closed**: the next batch is 164 independent READY bodies, and the head is
 still `fn_805ED2C0` (0.513 %, REFUSED with its locked-cache / machine-check decision owed).
+
+---
+
+## 16. AP-FI (BATCH 7): THE HID0 TRIO — a DECISION, and the first batch whose reference is a no-op
+
+`DCEnable` (20 B), `ICEnable` (20 B) and `ICFlashInvalidate` (16 B) are **56 PPC bytes**, they are on
+the **boot path at layer 3** (`__OSCacheInit` calls them), and they have been REFUSED since AP-FC with
+one sentence: "the chunks render `mfhid0`/`mthid0` as `ppc_fallback_instruction`, a NO-OP, so the
+reference writes nothing while the hardware writes HID0; the port must decide which side it is on."
+
+This batch decides, and the measurement makes the decision sharper than the sentence did.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 13/13 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 292 passed, 0 failed ===
+    link: 226 undefined reference occurrence(s), 169 distinct
+      CALLED (needs CODE): 168   A 164 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0    absent 1
+    baseline 228 = RESOLVED 59 + still-missing 169
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0     (unchanged: no new kind)
+python tools/port_code_proto.py   -> 29 implemented = 29 defined + 0 ; 20 call sites = 16 + 4 refused ; 0 incompatibles
+python tools/port_build.py --be   -> 990/990, 8 excluded
+python tools/port_boot_order.py   -> 169 missing, READY 161 / BLOCKED 3
+                                    layer 3: ONE symbol left - mem_getAllocSize (0.004 %)
+python tools/port_defsym.py       -> census 603 = placed 376 + CODE 224 + unresolved 3 (unchanged)
+```
+
+**`189 = 20 implemented + 169`**, and **`228 = RESOLVED 59 + still-missing 169`** — this batch MOVES
+the identity, unlike AP-FH: all three are in the census because `__OSCacheInit` (a C body in a
+compiled unit) calls them. **The boot path's layer 3 is now a single symbol**, `mem_getAllocSize`.
+
+### 16.1 The measurement: the reference does not merely skip the SPR write, it RETURNS
+
+```
+chunk_0378_text1_805EC1C0.c, label_805ED140:
+    // 805ED140: sync          -> ppc_memory_fence();
+    // 805ED144: mfhid0   r3   -> ppc_fallback_instruction(ctx, 0x7C70FAA6u, 0x805ED144u); return;
+    // 805ED148: ori     r3, r3, 0x4000
+    // 805ED14C: mthid0  r3   -> ppc_fallback_instruction(ctx, 0x7C70FBA6u, 0x805ED14Cu); return;
+```
+
+`ppc_fallback_instruction` **returns from the block**. So the reference's `DCEnable` is
+`ppc_memory_fence(); (fallback); return;` — it never executes the `ori` either, and `gpr[3]` is
+unchanged when it returns. **The reference is not a model of these three functions; it is a model of
+the disassembler giving up twice.**
+
+### 16.2 The decision: the port is on the hardware's side, and the comparison is the WRONG INSTRUMENT
+
+The port writes HID0. That is the only reading under which these functions do anything, and it is what
+makes `s_hid0` a real register rather than a constant 0 — the platform model's own note already says
+so ("a cache-enable routine that reads HID0 == 0 concludes the cache is off and enables it, which is
+the correct conclusion for a port whose memory is coherent and whose caches are the host's").
+
+**And that is why these three get NO case kind.** The comparison's rule is "the port agrees with the
+reference model"; here the reference is `return;`, so agreement would mean the port ALSO writes
+nothing — **agreement is the defect**. An oracle arm would have to model the hardware instead of the
+reference, and then the comparison would assert nothing about either. Their proof is
+`port/code/code_test.c`'s `test_hid0_trio()`: nine checks that state the INTENT — each body's exact
+bit, the read-modify-write, and idempotence:
+
+| body | retail | instruction | HID0 bit |
+|---|---|---|---|
+| `DCEnable` | 0x805ED140 | `ori r3, r3, 0x4000` | **HID0[17] DCE** |
+| `ICEnable` | 0x805ED2A0 | `ori r3, r3, 0x8000` | **HID0[16] ICE** |
+| `ICFlashInvalidate` | 0x805ED290 | `ori r3, r3, 0x0800` | **HID0[20] ICFI** |
+
+**A body whose reference is a no-op cannot be proven by a comparison against that reference. It needs
+a statement of intent, and the statement is now a test rather than a paragraph.**
+
+### 16.3 The barrier asymmetry is the body's, and a re-derivation smooths it away
+
+`DCEnable` begins with `sync`, `ICEnable` with `isync`, and `ICFlashInvalidate` has **none at all** —
+and in `ICEnable` the barrier is BEFORE the `mfspr`, not after it. That is exactly the class of
+difference a "reasonable" rewrite normalises, so it is recorded here and in the bodies' comments.
+
+### 16.4 Traps measured this session
+
+**(a) A REFERENCE THAT NO-OPS IS NOT A MODEL, AND AGREEMENT WITH IT IS THE DEFECT** (§16.1–16.2). This
+is the first batch in the code layer where the correct action is to NOT add a case kind. The
+comparison's identity (`differing: 0`) is a claim about a MODEL, and a model that returns from the
+block has nothing to say about a function whose whole content is a register write.
+
+**(b) A ZERO-ARGUMENT PROTOTYPE ACCEPTS A ZERO-ARGUMENT CALL WITH NO DECLARATION AT ALL.**
+`tools/port_split.py` removed the `asm` bodies from the compiled units, so `src/OSCache.c` CALLS
+`DCEnable()`/`ICEnable()` and `src/OSReset.c` calls `ICFlashInvalidate()` **with no declaration in
+sight** — legal in the original TU (the definition was further down the same file) and CORRECT C for a
+0-argument function. `port_code_proto.py` tested `unit is None` FIRST and refused all three as "the
+unit has no visible prototype", i.e. **it counted three correct call sites as defects**. AP-FB trap (d)
+said "classify by SLOT COUNT, not by the declaration's spelling"; this is the case where there is no
+declaration to spell anything. The zero-slot test now runs first: `20 = compatible 16 + refused 4`, and
+the four that remain are the four decompiled argument-less call sites.
+
+**(c) A LAYER MUST COUNT ITS OWN DEPENDENCIES SEPARATELY FROM THE CENSUS'S — a second time.** The
+three bodies spell `mfspr HID0`/`mtspr HID0`/`sync`/`isync` as RAW instructions, because `src/OSCache.c`
+declares the six `PPC*` accessors it uses and NOT `PPCMthid0`, `PPCSync` or `PPCIsync`. A census over
+`src/` finds **zero** uses of those three names, so they are the layer's own dependency (AP-EZ lesson
+(ppp)): supplying them moves no link number and would have been invisible in
+`228 = RESOLVED 59 + 169` without printing the resolved set. `PPCMthid0` is the WRITER for the `s_hid0`
+the model already read; `PPCSync`/`PPCIsync` are empty functions **because** a barrier on a coherent
+host is a compiler barrier, and a non-inlined call is that barrier while a macro would not be.
+
+### 16.5 What was refused, what was not placed, and what the layer introduced
+
+**Refused:** the 2 048-case comparison as the instrument for these three (§16.2) — the decision, with
+its measurement. Nothing else.
+
+**Not placed:** nothing. `NEWLY undefined: 0`, and **no data symbols**: the trio reads and writes a
+model register, so the data layer did not move and the fixed point stayed `603 = 376 + 224 + 3`
+(`449C4E26…`).
+
+**Introduced and supplied:** **three intrinsics the census never contained** — `PPCMthid0` (the HID0
+writer), `PPCSync`, `PPCIsync` — in `port/platform/tls_platform_ppc.c`, plus the bodies in
+`port/code/cache.c` and the `test_hid0_trio()` instrument. **Introduced as a mechanism:** the first
+DECISION in the code layer that resolves to "this body gets no case kind", which is a shape the next
+no-op-reference body should reuse rather than re-litigate.

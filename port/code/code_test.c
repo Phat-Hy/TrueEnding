@@ -906,6 +906,58 @@ static void test_dungeon_closure(void) {
     ok(tls_be32_ld((u8*)0x807C7098u) == 0x807C709Cu, "destroy with flag 1: ... with the singleton");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FI: THE HID0 TRIO - the instrument that replaces a comparison, and why one was needed.
+ *
+ * `DCEnable` / `ICEnable` / `ICFlashInvalidate` cannot be proven by `port_code_check.py`: the
+ * reference renders `mfhid0`/`mthid0` as `ppc_fallback_instruction`, which RETURNS from the block
+ * (`chunk_0378`, `label_805ED140`), so the reference's `DCEnable` is `ppc_memory_fence(); return;`
+ * and never executes the `ori` between the two SPR instructions. "The port agrees with the reference"
+ * would therefore mean "the port writes nothing", i.e. agreement IS the defect.
+ *
+ * So this test states the INTENT instead, from the retail text's own immediates:
+ *     DCEnable          ori r3, r3, 0x4000   HID0[17] DCE
+ *     ICEnable          ori r3, r3, 0x8000   HID0[16] ICE
+ *     ICFlashInvalidate ori r3, r3, 0x0800   HID0[20] ICFI
+ * and it checks the three properties a re-derivation can get wrong: each body sets EXACTLY its bit,
+ * the write is a READ-MODIFY-WRITE (an unrelated bit survives), and each body is idempotent.
+ * ============================================================================================= */
+static void test_hid0_trio(void) {
+    PPCMthid0(0u);
+    ok(PPCMfhid0() == 0u, "HID0 reads 0 after the model is reset");
+
+    /* each body from a ZERO register sets exactly one bit */
+    DCEnable();
+    ok(PPCMfhid0() == 0x00004000u, "DCEnable sets HID0[17] DCE and nothing else");
+    PPCMthid0(0u);
+    ICEnable();
+    ok(PPCMfhid0() == 0x00008000u, "ICEnable sets HID0[16] ICE and nothing else");
+    PPCMthid0(0u);
+    ICFlashInvalidate();
+    ok(PPCMfhid0() == 0x00000800u, "ICFlashInvalidate sets HID0[20] ICFI and nothing else");
+
+    /* THE WRITE IS A READ-MODIFY-WRITE: a bit the guest set survives all three. A port that stored a
+     * constant would fail here, and that is the whole difference between `ori` after `mfspr` and a
+     * store. 0x00000400 is DCFI, which none of the three touches. */
+    PPCMthid0(0x00000400u);
+    DCEnable();
+    ok(PPCMfhid0() == 0x00004400u, "DCEnable preserves an unrelated HID0 bit (read-modify-write)");
+    ICEnable();
+    ok(PPCMfhid0() == 0x0000C400u, "ICEnable adds ICE to it");
+    ICFlashInvalidate();
+    ok(PPCMfhid0() == 0x0000CC00u, "ICFlashInvalidate adds ICFI to it");
+
+    /* the state __OSCacheInit leaves behind: all three bits, nothing else */
+    ok(PPCMfhid0() == 0x0000CC00u, "the trio's combined effect is DCE | ICE | ICFI = 0x0000CC00");
+
+    /* idempotence: each body is `ori` on its own read, so a second pass is a no-op */
+    DCEnable();
+    ICEnable();
+    ICFlashInvalidate();
+    ok(PPCMfhid0() == 0x0000CC00u, "the trio is idempotent");
+    PPCMthid0(0u);
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -924,7 +976,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD / AP-FE / AP-FF / AP-FG / AP-FH) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FI) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -965,6 +1017,9 @@ int main(void) {
     test_string_hash();
     tls_flush();
     test_cocoon_trio();
+    tls_flush();
+    /* AP-FI */
+    test_hid0_trio();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

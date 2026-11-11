@@ -92,6 +92,7 @@ extern "C" {
 u32  tls_platform_msr(void);
 void tls_platform_set_msr(u32 v);
 u32  tls_platform_hid0(void);
+void tls_platform_set_hid0(u32 v);          /* 5c.46 AP-FI: the writer for the HID0 model */
 u32  tls_platform_hid2(void);
 void tls_platform_set_hid2(u32 v);
 u32  tls_platform_l2cr(void);
@@ -125,6 +126,18 @@ OSTime tls_platform_raw_time(void);        /* OSGetTime without OSGetTime's symb
 u32  PPCMfmsr(void);
 void PPCMtmsr(u32 v);
 u32  PPCMfhid0(void);
+/* 5c.46 AP-FI: THE THREE HID0 INTRINSICS THE CACHE-ENABLE TRIO NEEDS, and the reason they are
+ * here rather than in `port/code/cache.c`. `src/OSCache.c` declares six `PPC*` accessors at its top
+ * and NOT `PPCMthid0`, `PPCSync` or `PPCIsync` - the three bodies spell those as the raw `mfspr
+ * HID0` / `sync` / `isync` instructions because MWCC supplied them as builtins. The census over
+ * `src/` finds **zero** uses of the three names, so they are the layer's OWN dependency (AP-EZ
+ * lesson (ppp)): supplying them moves no link number and would have been invisible without printing
+ * them. `PPCMthid0` is the WRITER for the `s_hid0` the model already reads; `PPCSync`/`PPCIsync`
+ * are barriers, and on a coherent host a barrier is a COMPILER barrier - they are empty functions
+ * rather than macros so the compiler cannot reorder across them. */
+void PPCMthid0(u32 v);
+void PPCSync(void);
+void PPCIsync(void);
 u32  PPCMfhid2(void);
 void PPCMthid2(u32 v);
 u32  PPCMfl2cr(void);

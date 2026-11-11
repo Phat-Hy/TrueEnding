@@ -243,17 +243,27 @@ def main():
             print('    RETURN-TYPE %s declares %s %s(...) - a host pointer for a 4-byte guest '
                   'value (AP-EY pass 3 in a declaration); the port returns u32' % (fn, got, name))
         for fn, line, text, nargs, unit in cs:
-            if unit is None:
+            if arg_slots(args) == 0 and nargs == 0:
+                # 5c.46 AP-FI: A ZERO-ARGUMENT PROTOTYPE ACCEPTS A ZERO-ARGUMENT CALL EVEN WHEN
+                # THE UNIT DECLARES NOTHING AT ALL. `tools/port_split.py` removed the `asm` bodies
+                # from the compiled units, so `src/OSCache.c` CALLS `DCEnable()`/`ICEnable()` and
+                # `src/OSReset.c` calls `ICFlashInvalidate()` with no declaration in sight - which
+                # was legal in the original TU (the definition was further down the same file) and
+                # is CORRECT C for a 0-argument function. The old order tested `unit is None`
+                # first and refused all three as "the unit has no visible prototype", i.e. it
+                # counted three correct call sites as defects. AP-FB trap (d) said "classify by
+                # SLOT COUNT, not by the declaration's spelling"; this is the case where there is
+                # no declaration to spell anything at all.
+                print('    call %s:%d  %s   -> compatible (0 argument(s), the prototype takes none)'
+                      % (fn, line, text))
+                compat += 1
+            elif unit is None:
                 print('    call %s:%d  %s   -> REFUSED: the unit has no visible prototype' % (fn, line, text))
                 refused += 1
             elif nargs == arg_slots(args):
                 print('    call %s:%d  %s   -> compatible (%d argument(s), declaration %s)'
                       % (fn, line, text, nargs, unit[0]))
                 compat += 1
-            elif unit[0] == 'void' and unit[1] == 0 and nargs == 0:
-                print('    call %s:%d  %s   -> REFUSED: the decompiled call site passes NO '
-                      'arguments (a wrapper defect, not a port defect)' % (fn, line, text))
-                refused += 1
             else:
                 print('    call %s:%d  %s   -> REFUSED: %d argument(s) for a %d-parameter signature'
                       % (fn, line, text, nargs, arg_slots(args)))
