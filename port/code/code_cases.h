@@ -84,6 +84,13 @@
 #define TLS_G_LBL_807C7090  0x807C7090u     /* the 12-byte destructor-chain node                    */
 #define TLS_G_LBL_8087EF08  0x8087EF08u     /* the one-shot flag byte                               */
 #define TLS_G_CTX_SIZE      0x1ccu
+/* AP-FH: the free-list a field context's arena payload carries at +0x1b8, and the ONE place
+ * `fn_8022ADB8` reads. The walk starts at `payload + 0x1b8` and follows `*(x + 8)`, so a terminating
+ * chain is a word at `payload + 0x1c0` that is 0 (one step) or a node whose own +8 is 0 (two steps).
+ * The case plants BOTH, because a walk that reads the wrong offset would run away into the poison
+ * and fault - which is a loud failure rather than a silent pass. */
+#define TLS_CASE_DUNGEON_CHAIN (TLS_CASE_SCRATCH + 0xa000u)   /* 0x1d0 bytes: +0x1b8, +0x1c0 */
+#define TLS_CASE_DUNGEON_NODE2 (TLS_CASE_SCRATCH + 0xa400u)   /* a second link: +8 = 0      */
 
 /* the guest GLOBALS the integer class touches - the decomp's own lbl_<ADDR> names, so these are
  * the same addresses `tools/port_defsym.py` places and the port takes by symbol. */
@@ -121,7 +128,10 @@ enum tls_case_fn {
     TLS_CASE_ARENAS = 20,        /* fn_80082CAC                    (game_dungeon.c)        */
     TLS_CASE_ARENABLOCK = 21,    /* fn_80084EE8 -> fn_8022AB18     (game_field.c)          */
     TLS_CASE_TEXALLOC = 22,      /* fn_8022AB18                    (game_res_texture.c)    */
-    TLS_CASE_KINDS = 23
+    /* AP-FH: the closure's 140-byte tail - the address-taken sixth body and its two callees */
+    TLS_CASE_DESTROY = 23,       /* dungeon_destroyContext         (retail 0x80082BE0)     */
+    TLS_CASE_RELEASE = 24,       /* fn_80084E78 -> fn_8022ADB8     (game_field.c)          */
+    TLS_CASE_KINDS = 25
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -498,6 +508,27 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_DUNGEON_MEM + 4u * (unsigned int)i, 0xA5A5A5A5u);
         /* kind 22 takes the cache header's INITIALISATION path on even ordinals */
         store(0x807C80B0u + 4u, (m & 1u) ? 0x1000u : 0u);
+        /* AP-FH: the free-list tail `fn_8022ADB8` walks. `payload + 0x1c0` is the FIRST link: 0 ends
+         * the walk in one step, and a node whose own `+8` is 0 ends it in two. Both are planted,
+         * alternating by ordinal, and the words around them are ZERO rather than poisoned because the
+         * walk reads through them - a walk that read the wrong offset would run into the poison and
+         * fault, which is a loud failure rather than a silent pass. */
+        for (i = 0; i < 0x1d0 / 4; ++i) store(TLS_CASE_DUNGEON_CHAIN + 4u * (unsigned int)i, 0u);
+        for (i = 0; i < 4; ++i) store(TLS_CASE_DUNGEON_NODE2 + 4u * (unsigned int)i, 0u);
+        store(TLS_CASE_DUNGEON_CHAIN + 0x1c0u, (m & 1u) ? TLS_CASE_DUNGEON_NODE2 : 0u);
+        /* AP-FH: the arena payloads `dungeon_destroyContext` releases through `fn_80084E78` - the
+         * singleton's five field contexts, at each one's `+0x14`. Half of them point at the chain and
+         * half are null, so both branches of the release are covered in one case. */
+        if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
+            static const unsigned int foff[5] = { 0x138u, 0x150u, 0x168u, 0x180u, 0x198u };
+            for (i = 0; i < 5; ++i)
+                store(TLS_G_LBL_807C709C + foff[i] + 0x14u,
+                      ((m >> (unsigned int)i) & 1u) ? TLS_CASE_DUNGEON_CHAIN : 0u);
+            /* RELEASE runs on the zeroed scratch context, so its own `+0x14` must be a valid chain
+             * or null - it is the payload `fn_80084E78` walks. */
+            store(TLS_CASE_DUNGEON + 0x14u,
+                  ((m >> 5) & 1u) ? TLS_CASE_DUNGEON_CHAIN : 0u);
+        }
         tls_case_calls_reset();
         return;
     }
@@ -648,7 +679,7 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         unsigned int k;
         if (fn == TLS_CASE_DTOR) {
             n += __builtin_sprintf(line + n, " flag=%02X c3c=%08X ccc=%08X c1b0=%08X",
-                                   read(TLS_G_LBL_8087EF08) & 0xFFu,
+                                   (read(TLS_G_LBL_8087EF08) >> 24) & 0xFFu,
                                    read(TLS_G_LBL_807C709C + 0x3cu),
                                    read(TLS_G_LBL_807C709C + 0xccu),
                                    read(TLS_G_LBL_807C709C + 0x1b0u));
@@ -656,6 +687,23 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
                                    read(TLS_G_LBL_807C7090),
                                    read(TLS_G_LBL_807C7090 + 0x4u),
                                    read(TLS_G_LBL_807C7090 + 0x8u));
+            n += __builtin_sprintf(line + n, " dig=%08X",
+                                   tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read));
+        } else if (fn == TLS_CASE_DESTROY) {
+            /* AP-FH: the release path's five arena payloads, the flag, and a digest of the singleton
+             * (which `fn_80084E78` rewrites: it puts `&lbl_807785D8` back at each block's +0). */
+            n += __builtin_sprintf(line + n, " fl=%02X c14c=%08X c164=%08X c17c=%08X c194=%08X c1ac=%08X",
+                                   (read(TLS_G_LBL_8087EF08) >> 24) & 0xFFu,
+                                   read(TLS_G_LBL_807C709C + 0x14cu),
+                                   read(TLS_G_LBL_807C709C + 0x164u),
+                                   read(TLS_G_LBL_807C709C + 0x17cu),
+                                   read(TLS_G_LBL_807C709C + 0x194u),
+                                   read(TLS_G_LBL_807C709C + 0x1acu));
+            n += __builtin_sprintf(line + n, " dig=%08X",
+                                   tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read));
+        } else if (fn == TLS_CASE_RELEASE) {
+            n += __builtin_sprintf(line + n, " b0=%08X b14=%08X",
+                                   read(TLS_CASE_DUNGEON), read(TLS_CASE_DUNGEON + 0x14u));
             n += __builtin_sprintf(line + n, " dig=%08X",
                                    tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read));
         } else if (fn == TLS_CASE_CTXINIT || fn == TLS_CASE_ARENAS) {

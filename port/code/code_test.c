@@ -181,14 +181,13 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FG: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
-     * --emit-fixtures`, because the case generator now has 23 kinds rather than 18 and every
-     * index >= 18 maps to a different function. AP-FB trap (a) a FIFTH time: A FIXTURE TABLE IS
-     * ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT.
+    /* 5c.46 AP-FH: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
+     * --emit-fixtures`, because the case generator now has 25 kinds rather than 23 and every
+     * index >= 23 maps to a different function. AP-FB trap (a) a SIXTH time.
      * 48 fixtures over 16 kinds. `TLS_CASE_TOWN` (a call log), `TLS_CASE_SHOCK_FREE` (three
-     * words at unrelated addresses) and AP-FG's five closure kinds (named words plus digests)
-     * print lines that are not contiguous word lists, so the emitter SKIPS them (AP-FF trap c)
-     * and they are proven by the 2 048-case comparison plus `test_dungeon_closure()` below. */
+     * words at unrelated addresses), AP-FGs five closure kinds and AP-FHs two (named words
+     * plus digests) print lines that are not contiguous word lists, so the emitter SKIPS them
+     * (AP-FF trap c) and they are proven by the 2 048-case comparison plus test_dungeon_closure. */
     /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from build/code_check/oracle.out.
      * Do not hand-edit: re-emit after any change to the case generator. */
     { 0, 1, { 0x007FFFFF } },
@@ -207,38 +206,38 @@ static const fixture s_fixture[] = {
     { 14, 1, { 0x00000000 } },
     { 15, 1, { 0xFFFFFFFF } },
     { 16, 1, { 0x81703006 } },
-    { 23, 1, { 0xC30BBC90 } },
-    { 24, 1, { 0x3F800000 } },
-    { 25, 1, { 0x4206D5E2 } },
-    { 26, 4, { 0x00000000, 0x430E49E0, 0x43572274, 0x435A7B7F } },
-    { 27, 13, { 0x00000000, 0x3EC5E651, 0xBF1C77F6, 0x3F30CFE4, 0x00000000, 0xBF30A0AC, 0x3E9C5326, 0x3F280410, 0x00000000, 0xBF1CAD43, 0xBF3AEF08, 0xBE9B7D0A, 0x00000000 } },
-    { 28, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 29, 2, { 0x00000000, 0xB2A5C90D } },
-    { 30, 2, { 0x4000BCBA, 0x4004A4D1 } },
-    { 31, 1, { 0x00000000 } },
-    { 32, 1, { 0x7F800000 } },
-    { 33, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 34, 1, { 0x00000000 } },
-    { 36, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 37, 1, { 0x902B6662 } },
-    { 38, 1, { 0xFFFFFFFF } },
-    { 39, 1, { 0x00000000 } },
-    { 46, 1, { 0x42ABC18D } },
-    { 47, 1, { 0x4508DEEE } },
-    { 48, 1, { 0x7FC00000 } },
-    { 49, 4, { 0x00000000, 0x42DF24F0, 0xC310AAE5, 0x451739D8 } },
-    { 50, 13, { 0x00000000, 0xBE9C354D, 0x3F27FAFF, 0x3F30AFE2, 0x00000000, 0xBF3BC2DD, 0x3E99CA4A, 0xBF1C1AF8, 0x00000000, 0xBF1B8103, 0xBF313770, 0x3EC77CC8, 0x00000000 } },
-    { 51, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 52, 2, { 0x00000000, 0x7DA9B7F4 } },
-    { 53, 2, { 0x4008C4CB, 0xC00CD3AE } },
-    { 54, 1, { 0x40054CF9 } },
-    { 55, 1, { 0x00000000 } },
-    { 56, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 57, 1, { 0x40006A04 } },
-    { 59, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 60, 1, { 0x2CFAE0A0 } },
-    { 61, 1, { 0x00000002 } },
-    { 62, 1, { 0x81703006 } },
+    { 25, 1, { 0x42928BC6 } },
+    { 26, 1, { 0x455BE0F2 } },
+    { 27, 1, { 0x424430CB } },
+    { 28, 4, { 0x00000000, 0xC02A1D20, 0xC2F666A6, 0x448717DE } },
+    { 29, 13, { 0x00000000, 0x3F7DCFA3, 0xBE059EFE, 0xBA244B22, 0x00000000, 0xBB4C5AC6, 0xBCE969D7, 0x3F7FE513, 0x00000000, 0xBE05959E, 0xBF7DB4CF, 0xBCEAC05B, 0x00000000 } },
+    { 30, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 31, 2, { 0x00000000, 0x765ABC6F } },
+    { 32, 2, { 0x00000001, 0x007FFFFF } },
+    { 33, 1, { 0x00000000 } },
+    { 34, 1, { 0xC00DF740 } },
+    { 35, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 36, 1, { 0xC008A7E1 } },
+    { 38, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 39, 1, { 0x8AAD2BD0 } },
+    { 40, 1, { 0xFFFFFFFF } },
+    { 41, 1, { 0x00000000 } },
+    { 50, 1, { 0xC491F76B } },
+    { 51, 1, { 0x44C08CC5 } },
+    { 52, 1, { 0x420F8744 } },
+    { 53, 4, { 0x00000000, 0xC2CA00CA, 0x4475F0B3, 0x448E3CDF } },
+    { 54, 13, { 0x00000000, 0x3F7CBB02, 0xBDF79893, 0xBDD47A93, 0x00000000, 0xBDDE36CB, 0xBF7CB23D, 0x3DF13404, 0x00000000, 0xBDEEE5B7, 0xBDD7116D, 0xBF7CD3B9, 0x00000000 } },
+    { 55, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 56, 2, { 0x00000000, 0xC2CF9EB8 } },
+    { 57, 2, { 0xC005CAEF, 0x400C7B82 } },
+    { 58, 1, { 0x40084BCD } },
+    { 59, 1, { 0x00000000 } },
+    { 60, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 61, 1, { 0x40091908 } },
+    { 63, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 64, 1, { 0x810B14B0 } },
+    { 65, 1, { 0x00000002 } },
+    { 66, 1, { 0x81703006 } },
     /* 16 kind(s) covered */
 };
 
@@ -845,6 +844,66 @@ static void test_dungeon_closure(void) {
        "the 12-byte node ENDS exactly where the 0x1cc-byte context begins - 12 bytes, not 24");
     ok(tls_be32_ld((u8*)(uintptr_t)ctx) == 0u,
        "and the context's own first word is still 0: a host-pointer chain would have written it");
+
+    /* =========================================================================================
+     * AP-FH: THE CLOSURE'S 140-BYTE TAIL - `fn_8022ADB8`, `fn_80084E78`, `dungeon_destroyContext`.
+     * ========================================================================================= */
+
+    /* fn_8022ADB8: the free-list walk starts at `payload + 0x1b8` and follows `*(x + 8)` to a null.
+     * Both chain lengths are measured, because a walk that read `+0x1b8` instead of `+0x1c0` would
+     * still terminate on a zero-filled payload and be silently wrong. */
+    store_word(TLS_CASE_DUNGEON_CHAIN + 0x1B8u + 8u, TLS_CASE_DUNGEON_NODE2);
+    store_word(TLS_CASE_DUNGEON_NODE2 + 8u, 0u);
+    store_word(TLS_CASE_DUNGEON_NODE2, 0x11111111u);
+    ok(fn_8022ADB8((void*)(uintptr_t)TLS_CASE_DUNGEON_CHAIN) == 0u,
+       "fn_8022ADB8 returns 0 over a TWO-node chain");
+    store_word(TLS_CASE_DUNGEON_CHAIN + 0x1B8u + 8u, 0u);
+    ok(fn_8022ADB8((void*)(uintptr_t)TLS_CASE_DUNGEON_CHAIN) == 0u,
+       "fn_8022ADB8 returns 0 over a ONE-node chain");
+
+    /* fn_80084E78: the three flag classes and the null context. */
+    {
+        const u32 blk = TLS_CASE_SCRATCH + 0xc000u;    /* clear of every other case block */
+        for (i = 0; i < 8u; ++i) store_word(blk + 4u * i, 0xA5A5A5A5u);
+        store_word(blk + 0x14u, 0u);                   /* no payload: the chain walk must not run */
+        ok((u32)(uintptr_t)fn_80084E78((void*)(uintptr_t)blk, (void*)(uintptr_t)0xFFFFFFFFu) == blk,
+           "fn_80084E78 returns its context");
+        ok(tls_be32_ld((u8*)(uintptr_t)blk) == 0x807785D8u,
+           "fn_80084E78 puts the field-context vtable back at +0");
+        ok(tls_be32_ld((u8*)(uintptr_t)(blk + 0x4u)) == 0xA5A5A5A5u,
+           "... and with a null payload at +0x14 it writes nothing else");
+        ok((u32)(uintptr_t)fn_80084E78(0, (void*)(uintptr_t)0u) == 0u,
+           "fn_80084E78(NULL) returns 0 and does not fault");
+        store_word(blk + 0x14u, TLS_CASE_DUNGEON_CHAIN);   /* a real chain: the walk runs */
+        store_word(TLS_CASE_DUNGEON_CHAIN + 0x1C0u, 0u);
+        ok((u32)(uintptr_t)fn_80084E78((void*)(uintptr_t)blk, (void*)0) == blk,
+           "fn_80084E78 with a payload and flag 0 returns the context (the chain walk terminates)");
+    }
+
+    /* dungeon_destroyContext: the two flag classes, the null self, the five releases and the
+     * re-registration. The RELEASE ORDER is 0x198, 0x180, 0x168, 0x150, 0x138 - DESCENDING, the
+     * reverse of the order `fn_80082CAC` hands them out - and it is stated in the body's own
+     * comment because it is not observable from these words (every block gets the same value). */
+    store_word(0x8087EF08u, 0x00000000u);              /* cold: the constructor has not run */
+    for (i = 0; i < 5u; ++i) {
+        store_word(ctx + 0x138u + 0x18u * i, 0xAAAAAAAAu);      /* a stale vtable    */
+        store_word(ctx + 0x138u + 0x18u * i + 0x14u, 0u);       /* a null arena      */
+    }
+    dungeon_destroyContext((void*)(uintptr_t)ctx, (void*)0);
+    for (i = 0; i < 5u; ++i)
+        ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x138u + 0x18u * i)) == 0x807785D8u,
+           "destroy with flag 0: the five field contexts get their vtable back");
+    ok(tls_be32_ld((u8*)0x8087EF08u) == 0x00000000u,
+       "destroy with flag 0: the constructor did NOT run (the flag byte is still 0)");
+    store_word(0x807C7090u, 0xA5A5A5A5u);
+    store_word(0x807C7094u, 0xA5A5A5A5u);
+    store_word(0x807C7098u, 0xA5A5A5A5u);
+    dungeon_destroyContext((void*)(uintptr_t)ctx, (void*)(uintptr_t)1u);
+    ok(tls_be32_ld((u8*)0x8087EF08u) == 0x01000000u,
+       "destroy with flag 1: the constructor ran and set the one-shot byte");
+    ok(tls_be32_ld((u8*)0x807C7094u) == 0x80082BE0u,
+       "destroy with flag 1: it re-registered the SAME guest address, 0x80082BE0");
+    ok(tls_be32_ld((u8*)0x807C7098u) == 0x807C709Cu, "destroy with flag 1: ... with the singleton");
 }
 
 int main(void) {
@@ -865,7 +924,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD / AP-FE / AP-FF / AP-FG) ===\n");
+    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD / AP-FE / AP-FF / AP-FG / AP-FH) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;

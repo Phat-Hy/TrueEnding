@@ -233,12 +233,19 @@ void  fn_80082CAC(void *self);
 /* The block allocator. Returns the payload (`ptr`-aligned), or 0 for a size <= 0x1f8. */
 void *fn_8022AB18(void *ptr, u32 size, u32 arg3);
 
-/* ---- the ADDRESS-TAKEN sixth body, defined as a named fatal (see port/code/dungeon.c) --------
- * Retail 0x80082BE0, derived from the `lis`/`addi` pair in `dtor_80084684` and present in NO symbol
- * table - so the retail text is its only source. `(void)` because that is how the tree declares it:
- * `__register_global_object` takes its address and `__destroy_global_chain` calls it with two
- * arguments, which is a CRT exit path the port does not have. */
-void  dungeon_destroyContext(void);
+/* ---- the ADDRESS-TAKEN sixth body and its two callees, LANDED IN AP-FH -----------------------
+ * Retail 0x80082BE0 / 0x80084E78 / 0x8022ADB8 — **344 PPC bytes**, and `dungeon_destroyContext` is
+ * present in NO symbol table, so the retail text (via the `lis`/`addi` pair in `dtor_80084684`) is
+ * its only source. AP-FG refused them with a measured price of 2 bodies / 140 B for the callees;
+ * this batch pays it.
+ *
+ * The two-argument shape is the BODY's, not the tree's `(void)` declaration: `dungeon_destroyContext`
+ * reads r4 as a SIGNED flag (`cmpwi r31,0 ; ble`), and `__destroy_global_chain` calls it through
+ * `(void (*)(void*, short))` with -1. The `(void)` declarations in the tree are INERT (nothing
+ * calls it by name), which is why the census stays clean. */
+void *fn_80084E78(void *ctx, void *flag);
+u32   fn_8022ADB8(void *arena);
+void  dungeon_destroyContext(void *self, void *flag);
 
 /* ---- the arena pair the two bodies call: the TREE's own bodies in src/OSArena.c ----------------
  * NOT declared here, deliberately. `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree

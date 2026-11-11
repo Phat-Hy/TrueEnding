@@ -173,6 +173,19 @@ int main(void) {
                                               sizes[m % 6u], 3u);
             break;
         }
+        /* ---- AP-FH: the closure's 140-byte tail ---------------------------------------------- */
+        case TLS_CASE_DESTROY: {
+            u32 m = index / (unsigned int)TLS_CASE_KINDS;
+            dungeon_destroyContext((void*)(uintptr_t)TLS_G_LBL_807C709C, (void*)(uintptr_t)((m & 1u) ? 1u : 0u));
+            break;
+        }
+        case TLS_CASE_RELEASE: {
+            u32 m = index / (unsigned int)TLS_CASE_KINDS;
+            u32 flags[3] = { 0xFFFFFFFFu, 0u, 1u };
+            ret = (u32)(uintptr_t)fn_80084E78((void*)(uintptr_t)TLS_CASE_DUNGEON,
+                                              (void*)(uintptr_t)flags[m % 3u]);
+            break;
+        }
         default:
             break;
         }

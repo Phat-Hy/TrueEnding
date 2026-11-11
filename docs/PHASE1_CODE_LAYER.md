@@ -1242,3 +1242,107 @@ from the name, 9 from the map, 12 suffix cross-checks agree) and two consecutive
 `port/defsym_extra.txt` (the tracked fixed point, §14.6b), the `<name>@ha/@l` closure edge
 (§14.4), and the three parser fixes (`port_code_proto.py`'s header and definition regexes,
 `port_defsym.py`'s comment stripping).
+
+---
+
+## 15. AP-FH (BATCH 6): THE CLOSURE'S 140-BYTE TAIL — and the closure is now CLOSED, with nothing refused inside it
+
+AP-FG landed the 2 744 bytes the brief asked for and then measured the closure's SIXTH body at
+**2 bodies / 140 PPC bytes**, refusing it with a number. This batch pays it, and the three bodies
+together are **344 PPC bytes** — the whole remaining closure:
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 12/12 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 283 passed, 0 failed ===
+    link: 229 undefined reference occurrence(s), 172 distinct
+      CALLED (needs CODE): 171   A 167 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0    absent 1
+    baseline 228 = RESOLVED 56 + still-missing 172
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0     (25 kinds, was 23)
+python tools/port_code_proto.py   -> 26 implemented = 26 defined + 0 ; 17 call sites = 13 + 4 refused ; 0 incompatibles
+python tools/port_build.py --be   -> 990/990, 8 excluded
+python tools/port_boot_order.py   -> READY 164 / BLOCKED 3                    (unchanged)
+python tools/port_defsym.py       -> census 603 = placed 376 + CODE 224 + unresolved 3, fixed point 449C4E26
+python tools/port_chain.py dtor_80084684           -> 0 bodies to write
+python tools/port_chain.py dungeon_destroyContext  -> 0 bodies to write
+```
+
+| body | PPC bytes | instructions | retail | what it is |
+|---|---|---|---|---|
+| `dungeon_destroyContext` | 204 | 51 | **0x80082BE0** | the singleton's chain destructor; five releases, then the guard-and-dispatch |
+| `fn_80084E78` | 112 | 28 | 0x80084E78 | release ONE field context: vtable reset, free-list tail, optional recursion |
+| `fn_8022ADB8` | 28 | 7 | 0x8022ADB8 | walk the free-list tail at `payload + 0x1b8` to its end, return 0 |
+
+**NOTHING MOVED IN THE IDENTITY, AND THAT IS THE POINT.** `228 = RESOLVED 56 + still-missing 172`,
+`READY 164 / BLOCKED 3`, `NEWLY undefined: 0` — because none of the three is in the census: they are
+reachable only through an ADDRESS (`dungeon_destroyContext` is registered with
+`__register_global_object` and called by `__destroy_global_chain`; its two callees are only called by
+it). The only numbers that moved are the ones that CAN see them: `port_code_proto.py` **24 -> 26**
+implemented, the code-layer vectors **267 -> 283**, and `port_chain.py` reading **0 bodies to write**
+for a closure that read "2 bodies / 140 B" an hour earlier. **A batch that lands three bodies and
+moves no identity line is a batch whose bodies the link cannot see — and the closure pricer is the
+instrument for exactly that.**
+
+### 15.1 The `flag` parameter is SIGNED, and `-1` means "do not recurse"
+
+`fn_80084E78(ctx, flag)` and `dungeon_destroyContext(self, flag)` both test their second argument with
+`cmpwi rNN, 0` and a SIGNED branch (`bgt` / `ble`). `dungeon_destroyContext` releases the five field
+contexts with `li r4, -1`, so the `ble` skips the recursion into `dtor_80084684`; a caller passing `0`
+also skips it, and a caller passing a positive value does the guard-and-dispatch. `(s32)` is part of
+the transliteration, and the case generator drives all three classes (`-1`, `0`, `+1`) for
+`fn_80084E78` and both classes for `dungeon_destroyContext`.
+
+### 15.2 The release order is DESCENDING, and it is the reverse of the granting order
+
+`fn_80082CAC` (AP-FG) hands the five field contexts their arenas at `+0x138, +0x150, +0x168, +0x180,
++0x198` — ASCENDING. `dungeon_destroyContext` releases them `+0x198, +0x180, +0x168, +0x150, +0x138` —
+DESCENDING. The order is not observable in the context's words (every block ends up with the same
+vtable), so it is written down in the body's own comment and here, from the retail text, rather than
+being left to be "re-derived" by whoever writes the next teardown.
+
+### 15.3 Traps measured this session
+
+**(a) A MODELLED CALL MUST PRESERVE THE CALLEE-SAVED SET.** The oracle keeps ONE `CPUState`, so a
+body that assigns `c->gpr[30]`/`c->gpr[31]` — which these bodies do, because the retail uses r30/r31
+for exactly this — silently changes its CALLER's registers too. The first run read as
+`dungeon_destroyContext` never taking its positive-flag branch: `fn_80084E78` set `gpr[31]` to the
+`-1` it was passed, and the caller's own `cmpwi r31, 0` then saw `-1`. **The retail's prologue and
+epilogue (`stw r31, 12(r1)` / `lwz r31, 12(r1)`) ARE the model of the ABI**, and the oracle has to
+reproduce them; a transcription with explicit register numbers is only faithful if it also models
+what the hardware preserves across a call. Two of the 67 differing cases were this, and the other 65
+were the same cause seen through the digest.
+
+**(b) A BYTE READ OUT OF A WORD NEEDS THE RIGHT SHIFT — the READ side of AP-FG's trap (KK).**
+AP-FG learned not to WRITE the boot flag as a big-endian word's low byte; the report then read it with
+`& 0xFFu` and printed `fl=00` for ever, on both sides, so the field could never fail. It is now
+`(read(...) >> 24) & 0xFFu`. A comparison field that is constant on both sides is not a comparison.
+
+**(c) A TEST THAT POISONS A WORD A BODY READS THROUGH IS POISON IN THE WRONG PLACE.**
+`code_test.c` poisoned a scratch block with `0xA5A5A5A5` and then called `fn_80084E78` on it — whose
+`+0x14` is an ADDRESS it walks to. The walk followed 0xA5A5A5A5 into unmapped memory and the harness
+died with no output at all (the second time this project has lost the whole output to a crash inside
+the first test). The word a body READS THROUGH must be seeded with a valid value or zero; poison
+belongs only in the words a body WRITES.
+
+**(d) THE SIXTH BODY COST 344 BYTES, NOT 140.** `port_chain.py`'s `<name>@ha/@l` rule prices the
+closure's CALLEES (140 B). The registrable body itself is 204 B more, and it is the one whose address
+is stored — so a closure price must be read as "the callees", and the root's own size added by hand.
+
+### 15.4 What was refused, what was not placed, and what the layer introduced
+
+**Refused: nothing.** The closure has no refused member left. `dungeon_destroyContext` is a real body
+now, not a named fatal, and `fn_8022AB18`'s `abort` remains the only unreachable arm in the five
+bodies above it.
+
+**Not placed: nothing.** `NEWLY undefined: 0`, and the data layer did not move — AP-FG had already
+placed the twelve symbols these bodies read, which is why this batch introduced **no data symbols at
+all** and the fixed point stayed at `603 = 376 + 224 + 3` (`449C4E26…`, three consecutive runs
+byte-identical).
+
+**Introduced as a mechanism:** nothing new — the two case kinds (23 `TLS_CASE_DESTROY`, 24
+`TLS_CASE_RELEASE`) and the re-emitted fixture table (25 kinds, 48 fixtures, `AP-FB` trap (a) a sixth
+time). And **the closure is closed**: the next batch is 164 independent READY bodies, and the head is
+still `fn_805ED2C0` (0.513 %, REFUSED with its locked-cache / machine-check decision owed).

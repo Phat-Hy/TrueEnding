@@ -185,19 +185,113 @@ static void* tls_register_global_object(void* object, void* destructor, u8* chai
 #define TLS_ADDR_DESTROY_CONTEXT 0x80082BE0u
 
 /* ---------------------------------------------------------------------------------------------
- * void dungeon_destroyContext(void)   -- 0xCC bytes at RETAIL 0x80082BE0, ADDRESS-TAKEN only.
+ * u32 fn_8022ADB8(void* arena)   -- 28 PPC bytes, 7 instructions, src/game_res_texture.c:234
+ *                                   retail 0x8022ADB8
  *
- * REFUSED as a transliteration this batch, with its price in the header: it, `fn_80084E78` and
- * `fn_8022ADB8` are 0xCC + ~0x100 + 0x30 bytes of further work that is in neither the 173 nor this
- * closure, and it can only run from `exit()`'s walk of `__global_destructor_chain`, which the port
- * does not have. A NAMED FATAL rather than an empty body, so a future boot that does walk the chain
- * says this body's name instead of silently skipping a teardown.
+ *   addi r3, r3, 0x1b8          r3 = arena + 0x1b8
+ *   b    -> cmpwi r3, 0
+ *   loop: lwz r3, 0x8(r3)       follow the +8 link
+ *         cmpwi r3, 0 ; bne loop
+ *   li r3, 0 ; blr
+ *
+ * A FREE-LIST WALK: `fn_8022AB18`'s payload carries a chain head at +0x1b8, and this walks it to
+ * its end and returns 0. Note the chain is followed from `payload + 0x1b8` itself, not from the word
+ * stored there - the first link is `*(payload + 0x1c0)`, which `fn_8022AB18`'s `memset` leaves at
+ * zero. That is why the walk on a freshly allocated block terminates after one step, and why the
+ * case generator's poisoned payloads cannot make it run away.
  * ------------------------------------------------------------------------------------------- */
-void dungeon_destroyContext(void) {
-    tls_platform_halt("dungeon_destroyContext (retail 0x80082BE0): the field-context singleton's "
-                      "chain destructor is NOT transliterated - it needs fn_80084E78 and "
-                      "fn_8022ADB8, and only __destroy_global_chain (a CRT exit path this port "
-                      "does not run) can reach it");
+u32 fn_8022ADB8(void* arenap) {
+    u32 r3 = (u32)(uintptr_t)arenap + 0x1b8u;          /* addi r3, r3, 0x1b8   @0x8022ADB8 */
+    while (r3 != 0u) {                                 /* cmpwi r3, 0 ; bne    @0x8022ADC4 */
+        r3 = tls_be32_ld((const u8*)(uintptr_t)(r3 + 0x8u));   /* lwz r3, 0x8(r3) @0x8022ADC0 */
+    }
+    return 0u;                                         /* li r3, 0             @0x8022ADCC */
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * void* fn_80084E78(void* ctx, void* flag)   -- 112 PPC bytes, 28 instructions
+ *                                               src/game_field.c:1023, retail 0x80084E78
+ *
+ * RELEASE ONE FIELD CONTEXT: reset its vtable, free its arena's chain, and - only when `flag` is
+ * POSITIVE - recurse into `dtor_80084684`:
+ *
+ *   if (ctx == 0) return 0;                    cmpwi r3,0 ; beq
+ *   r0 = ctx[+0x14]                            lwz r0, 0x14(r3)      the arena payload
+ *   ctx[+0x0] = &lbl_807785D8                  stw r4, 0(r3)         the vtable reset
+ *   if (r0 != 0) fn_8022ADB8(r0)               bl 0x8022ADB8
+ *   if ((s32)flag > 0) dtor_80084684(ctx)      cmpwi r31,0 ; blt -> skip
+ *   return ctx                                 mr r3, r30
+ *
+ * **THE SIGN OF `flag` IS THE WHOLE API.** `dungeon_destroyContext` passes `li r4, -1`, i.e. a
+ * SIGNED -1, so the `ble` skips the recursion; a caller passing 0 or a positive value gets different
+ * behaviour. `(s32)` is therefore part of the transliteration and not a style choice.
+ * ------------------------------------------------------------------------------------------- */
+void* fn_80084E78(void* ctxp, void* flagp) {
+    u8* r30 = (u8*)ctxp;                               /* or   r30, r3, r3     @0x80084E94 */
+    u32 r31 = (u32)(uintptr_t)flagp;                   /* or   r31, r4, r4     @0x80084E8C */
+    u32 r0;
+
+    if (r30 == 0u)                                     /* cmpwi r3, 0 ; beq    @0x80084E98 */
+        return (void*)0;
+    r0 = tls_be32_ld(r30 + 0x14u);                      /* lwz r0, 0x14(r3)    @0x80084E9C */
+    tls_be32_st(r30 + 0x0u, (u32)(uintptr_t)&lbl_807785D8);   /* stw r4, 0(r3) @0x80084EA8 */
+    if (r0 != 0u)                                      /* cmpwi r0, 0 ; beq   @0x80084EB0 */
+        fn_8022ADB8((void*)(uintptr_t)r0);             /* bl fn_8022ADB8      @0x80084EB8 */
+    if ((s32)r31 > 0)                                  /* cmpwi r31,0 ; bgt   @0x80084EC0 */
+        dtor_80084684((void*)(uintptr_t)r30);          /* bl dtor_80084684    @0x80084EC8 */
+    return (void*)(uintptr_t)r30;                      /* mr r3, r30          @0x80084ECC */
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * void dungeon_destroyContext(void* self, void* flag)  -- 204 PPC bytes, 51 instructions
+ *                                    RETAIL 0x80082BE0, src/game_dungeon.c:1052
+ *
+ * The field-context singleton's CHAIN DESTRUCTOR, registered by `__register_global_object` in
+ * `dtor_80084684`/`dungeon_destroyContext` itself and run by `__destroy_global_chain` at exit:
+ *
+ *   if (self == 0) return;                                       cmpwi r3,0 ; beq
+ *   fn_80084E78(self + 0x198, -1);                               the five field contexts,
+ *   fn_80084E78(self + 0x180, -1);                               in DESCENDING offset order
+ *   fn_80084E78(self + 0x168, -1);                               (0x198, 0x180, 0x168, 0x150, 0x138)
+ *   fn_80084E78(self + 0x150, -1);
+ *   fn_80084E78(self + 0x138, -1);
+ *   if ((s32)flag <= 0) return;                                  cmpwi r31,0 ; ble
+ *   if ((s8)lbl_8087EF08 == 0) { re-run the constructor, re-register, set the flag }
+ *   town_updateInteractionPoints(&lbl_807C709C, self);
+ *
+ * IT IS `dtor_80084684` PLUS THE FIVE RELEASES, and the difference is worth stating because the two
+ * are otherwise identical: `dtor_80084684` never releases the field contexts, and this one releases
+ * them and only then (with a positive flag) does the guard-and-dispatch the destructor does. The
+ * release order is DESCENDING here, where `fn_80082CAC` hands them out ASCENDING - a re-derivation
+ * that assumed one order for both would be silently wrong in one of them.
+ *
+ * LANDED IN AP-FH. AP-FG left it a named fatal with its price measured at 2 bodies / 140 bytes; the
+ * three bodies together are 344 PPC bytes, and the price was right.
+ * ------------------------------------------------------------------------------------------- */
+void dungeon_destroyContext(void* selfp, void* flagp) {
+    u8* r30 = (u8*)selfp;                              /* or   r30, r3, r3     @0x80082BFC */
+    u32 r31 = (u32)(uintptr_t)flagp;                   /* or   r31, r4, r4     @0x80082BF4 */
+    u8* flag = (u8*)&lbl_8087EF08;
+    u8* ctx = (u8*)&lbl_807C709C;
+
+    if (r30 == 0u)                                     /* cmpwi r3, 0 ; beq    @0x80082C00 */
+        return;
+    fn_80084E78(r30 + 0x198u, (void*)(uintptr_t)0xFFFFFFFFu);   /* li r4,-1 ; bl @0x80082C0C */
+    fn_80084E78(r30 + 0x180u, (void*)(uintptr_t)0xFFFFFFFFu);   /* @0x80082C18 */
+    fn_80084E78(r30 + 0x168u, (void*)(uintptr_t)0xFFFFFFFFu);   /* @0x80082C24 */
+    fn_80084E78(r30 + 0x150u, (void*)(uintptr_t)0xFFFFFFFFu);   /* @0x80082C30 */
+    fn_80084E78(r30 + 0x138u, (void*)(uintptr_t)0xFFFFFFFFu);   /* @0x80082C3C */
+    if ((s32)r31 <= 0)                                 /* cmpwi r31,0 ; ble    @0x80082C44 */
+        return;
+    if ((s8)(*flag) == 0) {                            /* lbz ; extsb. ; bne   @0x80082C50 */
+        fn_80082970((void*)(uintptr_t)ctx);            /* bl fn_80082970       @0x80082C5C */
+        tls_register_global_object((void*)(uintptr_t)ctx,
+                                   (void*)(uintptr_t)TLS_ADDR_DESTROY_CONTEXT,
+                                   (u8*)&lbl_807C7090);          /* bl @0x80082C74 */
+        *flag = 1u;                                    /* li r0,1 ; stb        @0x80082C7C */
+    }
+    town_updateInteractionPoints((void*)(uintptr_t)ctx,
+                                 (void*)(uintptr_t)r30);   /* bl fn_80083AD4   @0x80082C8C */
 }
 
 /* ---------------------------------------------------------------------------------------------

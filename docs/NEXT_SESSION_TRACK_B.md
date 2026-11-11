@@ -4,7 +4,9 @@
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
 > refusals and every trap — is `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46.
 
-> **§5c.46 AP-FG (BATCH 5, NEWEST): THE DESTRUCTOR'S CLOSURE LANDS — `dtor_80084684` (120 B), `fn_80082970` (344 B), `fn_80082CAC` (1 536 B), `fn_80084EE8` (72 B), `fn_8022AB18` (672 B): 1 336 instructions, 2 744 PPC bytes, the queue's single fan-in point emptied.** `228 = RESOLVED 56 + still-missing 172` (`189 = 17 + 172`), **`READY 164 / BLOCKED 3`** (was 152 / 16 — the fan-in MOVED to `fn_80716420`), vectors **91 + 49 + 267**, units **5/5 + 12/12**, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`, data layer **603 = 376 + 224 + 3**. **No runner byte moved, so no gate is owed** (`A305A6E7…` / `21DD1C9A…` / 0 of 2 259 rows / reconcile 2 887); control run IN BAND (exit 0, 30.6 s, frame 180 AND 300 both 321 000 blks, shadow 0 pages differ). **Six things no existing instrument could see:** (a) **THE `bc` SENSE BIT IS `0x08`, NOT THE LOW BIT** — `bc 12,2` = beq, `bc 4,1` = ble, `bc 4,5` = ble cr1, `bc 16,0` = bdnz; under the LSB reading SEVEN of `fn_80082CAC`'s twelve branches invert, and the instrument that settles it is the emitter's own source (`dolir_builder.c`'s `branch_condition` uses `(bo >> 3) & 1`); (b) **A FIXED POINT IN A GITIGNORED ARTIFACT HAS A SIZE, NOT AN IDENTITY** — rebuilding `defsym_args.rsp` from the link lists alone gave `591 = 364 + 224 + 3`, the SAME total, while the 12 symbols AP-FA/FB/FD/FE introduced had been silently replaced by the 12 AP-FG introduced; only the link's `NEWLY undefined (12)` line could see it. Fix: `port/defsym_extra.txt`, a TRACKED list; census now **603 = 376 + 224 + 3**, fixed point `A41DA26E…`; (c) **A BOOT FLAG WRITTEN AS A BIG-ENDIAN WORD PUTS THE BYTE AT `+3`** (measured: `flag=01` reference vs `flag=00` port); (d) the allocator's tightest block (`0x1f9`) makes its own sentinel overwrite its free header; (e) the ARENA MODEL is neither transcription nor a boot-info read — `src/OSArena.c` compiles in the 990, so the getters are the TREE's and the port owes only the VALUES (`tls_boot_apply_arena()`), with **ZERO `bl OSSetMEM2Arena*` sites in `src/`** so the retail MEM2 span is 1 and the LARGE arm is unreachable BY ARITHMETIC; (f) **AN ADDRESS-TAKEN CALLEE IS INVISIBLE TO A CALL-BASED CLOSURE** — the sixth body `dungeon_destroyContext` (with `fn_80084E78` + `fn_8022ADB8`) is priced at **2 bodies / 140 B** by the new `<name>@ha/@l` rule and is the next session's first job; the brief's own 5-body / 2 744 B price was LOW by a factor of 19, the reverse of AP-FD's 3.5x. Also `__register_global_object` is a HOST-pointer struct (24 B) through a 12-byte guest block ADJACENT to the context, so it is transcribed with 4-byte guest pointers. Model: `docs/PHASE1_CODE_LAYER.md` §14.
+> **§5c.46 AP-FH (BATCH 6, NEWEST): THE CLOSURE'S 140-BYTE TAIL LANDS — `dungeon_destroyContext` (204 B), `fn_80084E78` (112 B), `fn_8022ADB8` (28 B): 344 PPC bytes, and the destructor's closure is now CLOSED with NOTHING refused inside it.** `228 = RESOLVED 56 + still-missing 172` (`189 = 17 + 172`), **`READY 164 / BLOCKED 3`**, vectors **91 + 49 + 283**, units **5/5 + 12/12**, `990/990`, proto **26 = 26 + 0**, **0 incompatibles**, `NEWLY undefined: 0`, data layer **603 = 376 + 224 + 3** (fixed point `449C4E26…`), `port_chain.py dtor_80084684` -> **0 bodies to write**. **No runner byte moved, so no gate is owed.** **THE IDENTITY DID NOT MOVE, AND THAT IS THE FINDING**: none of the three bodies is in the census (`dungeon_destroyContext` is reachable only through an ADDRESS — registered by `__register_global_object`, run by `__destroy_global_chain` — and its callees only through it), so the only numbers that can see them are the instruments that should: proto **24 -> 26**, vectors **267 -> 283**, and the closure pricer reading **0**. **A batch that lands three bodies and moves no identity line is a batch the link cannot see — the closure pricer is the instrument for exactly that.** Traps: (a) **A MODELLED CALL MUST PRESERVE THE CALLEE-SAVED SET** — the oracle keeps ONE `CPUState`, so a body assigning `gpr[30]`/`gpr[31]` (as these do, because the retail uses r30/r31) changes its CALLER's registers; the first run read as `dungeon_destroyContext` never taking its positive-flag branch because the callee set `gpr[31]` to the −1 it was passed. The retail's `stw r31,12(r1)`/`lwz r31,12(r1)` IS the model of the ABI. (b) **THE READ SIDE of AP-FG's byte trap** — the report read the flag with `& 0xFF` and printed `fl=00` for ever on BOTH sides; now `>> 24`. (c) **A TEST THAT POISONS A WORD A BODY READS THROUGH** is poison in the wrong place (the scratch block's `+0x14` is an address `fn_80084E78` walks to; the walk followed `0xA5A5A5A5` into unmapped memory and the harness died with NO output — the second time this project has lost the whole output to a crash in the first test). (d) the sixth body cost **344** bytes, not 140: the pricer prices the CALLEES, and the registrable root's own 204 bytes are added by hand. Also: the `flag` parameter is SIGNED (−1 = do not recurse), and the release order is **DESCENDING** (0x198 -> 0x138), the reverse of `fn_80082CAC`'s granting order. Model: `docs/PHASE1_CODE_LAYER.md` §15.
+
+> **§5c.46 AP-FG (BATCH 5, previous): THE DESTRUCTOR'S CLOSURE LANDS — `dtor_80084684` (120 B), `fn_80082970` (344 B), `fn_80082CAC` (1 536 B), `fn_80084EE8` (72 B), `fn_8022AB18` (672 B): 1 336 instructions, 2 744 PPC bytes, the queue's single fan-in point emptied.** `228 = RESOLVED 56 + still-missing 172` (`189 = 17 + 172`), **`READY 164 / BLOCKED 3`** (was 152 / 16 — the fan-in MOVED to `fn_80716420`), vectors **91 + 49 + 267**, units **5/5 + 12/12**, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`, data layer **603 = 376 + 224 + 3**. **No runner byte moved, so no gate is owed** (`A305A6E7…` / `21DD1C9A…` / 0 of 2 259 rows / reconcile 2 887); control run IN BAND (exit 0, 30.6 s, frame 180 AND 300 both 321 000 blks, shadow 0 pages differ). **Six things no existing instrument could see:** (a) **THE `bc` SENSE BIT IS `0x08`, NOT THE LOW BIT** — `bc 12,2` = beq, `bc 4,1` = ble, `bc 4,5` = ble cr1, `bc 16,0` = bdnz; under the LSB reading SEVEN of `fn_80082CAC`'s twelve branches invert, and the instrument that settles it is the emitter's own source (`dolir_builder.c`'s `branch_condition` uses `(bo >> 3) & 1`); (b) **A FIXED POINT IN A GITIGNORED ARTIFACT HAS A SIZE, NOT AN IDENTITY** — rebuilding `defsym_args.rsp` from the link lists alone gave `591 = 364 + 224 + 3`, the SAME total, while the 12 symbols AP-FA/FB/FD/FE introduced had been silently replaced by the 12 AP-FG introduced; only the link's `NEWLY undefined (12)` line could see it. Fix: `port/defsym_extra.txt`, a TRACKED list; census now **603 = 376 + 224 + 3**, fixed point `A41DA26E…`; (c) **A BOOT FLAG WRITTEN AS A BIG-ENDIAN WORD PUTS THE BYTE AT `+3`** (measured: `flag=01` reference vs `flag=00` port); (d) the allocator's tightest block (`0x1f9`) makes its own sentinel overwrite its free header; (e) the ARENA MODEL is neither transcription nor a boot-info read — `src/OSArena.c` compiles in the 990, so the getters are the TREE's and the port owes only the VALUES (`tls_boot_apply_arena()`), with **ZERO `bl OSSetMEM2Arena*` sites in `src/`** so the retail MEM2 span is 1 and the LARGE arm is unreachable BY ARITHMETIC; (f) **AN ADDRESS-TAKEN CALLEE IS INVISIBLE TO A CALL-BASED CLOSURE** — the sixth body `dungeon_destroyContext` (with `fn_80084E78` + `fn_8022ADB8`) is priced at **2 bodies / 140 B** by the new `<name>@ha/@l` rule and is the next session's first job; the brief's own 5-body / 2 744 B price was LOW by a factor of 19, the reverse of AP-FD's 3.5x. Also `__register_global_object` is a HOST-pointer struct (24 B) through a 12-byte guest block ADJACENT to the context, so it is transcribed with 4-byte guest pointers. Model: `docs/PHASE1_CODE_LAYER.md` §14.
 
 > **§5c.46 AP-FF (BATCH 4, previous): THE CHEAPEST CLOSED CLOSURE IN THE QUEUE LANDS — `atn_LoadHandle_getName` (28 B), `shockwave_freeEmitter` (68 B) and its reference-counted destructor `fn_804730E4` (32 B): 128 PPC bytes, three bodies, ZERO symbols outside them, and the cocoon-shockwave unit's queue entries are complete.** `228 = RESOLVED 55 + still-missing 173` (`189 = 16 + 173`), **`READY 152 / BLOCKED 16`**, vectors **91 + 49 + 167**, units **5/5 + 11/11**, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`, data layer **591 = 364 + 224 + 3** (`lbl_8087F518` was ALREADY placed, so nothing new had to be supplied). **No runner byte moved, so no gate is owed.** Both retail addresses are RETARGETED ones (`0x80473F18` / `0x80473F88`) and both bodies match the `asm` blocks instruction for instruction; **a fourth SDA cross-check came free** (`lwz r3, -25000(r13)` in the retail IS `lbl_8087F518` = `_SDA_BASE_` − 25000). **The four traps were all in the CASE GENERATOR, not in the bodies**: (a) **A FIXED KIND MAKES `index & 1` A CONSTANT** (the no-payload half never ran — the sub-index must be `index / TLS_CASE_KINDS`); (b) **A GENERIC `(BASE, COUNT)` REGION CANNOT EXPRESS THREE UNRELATED ADDRESSES** — the free path's observables are at `obj+4`, `payload+0x4c` and `manager+0x3edc`, and the first arm printed one meaningful word and two STALE ones from a neighbouring kind, which agreed on both sides and so PASSED while comparing the wrong thing; (c) **AN EMITTED FIXTURE CANNOT COVER A KIND THE TEST CANNOT DESCRIBE** (the emitter now skips the town call log and this kind by name); (d) **A SCRIPT THAT RE-INSERTS IS NOT IDEMPOTENT** (it duplicated a 4 891-character block). Model: `docs/PHASE1_CODE_LAYER.md` §13.
 
@@ -23,9 +25,10 @@ silent census holes), §10 is AP-FC (the queue as a measured graph, the address-
 three traps that cost a full re-derivation), §11 is AP-FD (the guest indirect call, the destructor's
 closure priced at 3.5x, the prototype-arity correction), §12 is AP-FE (the shared dependency layer,
 the CRT substitution policy, the `clrlslwi` ambiguity), §13 is AP-FF (the cheapest closed closure,
-four harness traps) and §14 is AP-FG (the destructor's closure, the arena model, the `bc` sense bit,
-the fixed point's identity, and a sixth body no instrument could see) — then `docs/PHASE1_PLATFORM_MODEL.md` §1–§8 and §12, then
-`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-FG**, AP-FF, AP-FE, AP-FD, AP-FC, AP-FB, AP-FA, AP-EZ (2/2),
+four harness traps), §14 is AP-FG (the destructor's closure, the arena model, the `bc` sense bit,
+the fixed point's identity, and a sixth body no instrument could see) and §15 is AP-FH (the closure's
+tail, the callee-saved-register model, and a batch that moves no identity line) — then `docs/PHASE1_PLATFORM_MODEL.md` §1–§8 and §12, then
+`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-FH**, AP-FG, AP-FF, AP-FE, AP-FD, AP-FC, AP-FB, AP-FA, AP-EZ (2/2),
 AP-EZ (1/2), AP-EY, AP-EX, AP-EW and AP-EV.
 
 ## The one-sentence state
@@ -38,29 +41,30 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved four batches since AP-FC without touching it**: the code layer is now
+**And Phase 1 has moved five batches since AP-FC without touching it**: the code layer is now
 **`228 = RESOLVED 56 + still-missing 172`** (`189 = 17 implemented + 172`), **`READY 164 / BLOCKED 3`**,
-**91 + 49 + 267** vectors, **5/5 + 12/12** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`.
-The 16 symbols that waited on `dtor_80084684` are READY; the queue's remaining fan-in is `fn_80716420`
-(3 symbols, 0.000 %), so the next batch is 164 INDEPENDENT bodies ranked by share, not an unlock.
+**91 + 49 + 283** vectors, **5/5 + 12/12** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`.
+**THE DESTRUCTOR'S CLOSURE IS CLOSED WITH NOTHING REFUSED INSIDE IT**, the 16 symbols that waited on it are
+READY, and the queue's remaining fan-in is `fn_80716420` (3 symbols, 0.000 %) — so the next batch is 164
+INDEPENDENT bodies ranked by share, not an unlock.
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
 | runner | **2 259** enabled manifest rows (**335** commented: 113 `UNPROVEN`, 210 `HELD`), `port_split_bl.py --check-rows` **0 of 2 259**, reconcile clean (**2 887** rows defined), binary **`A305A6E731EE612E204EC48E9D67F31D88AA8E9A393D3F23E28CFA97C63648B6`**, manifests **`21DD1C9AED54B2BB80532B96C5DB04D10C74D308BF71C2A3C1B9F00D8BC515C7`** on both, 537 `port/native/fn_*.c` body files |
-| gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FG rebuilt nothing the runner links |
-| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 12/12`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`267 passed, 0 failed`** · `link: 172 distinct` · `CALLED 171 = A 167 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` · **`228 = RESOLVED 56 + still-missing 172`** · `NEWLY undefined: 0` |
-| code layer | `port/code/`: `tls_ppc_fp.c` (the FP model), `vec.c`, `mtx.c`, `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c` (**5 bodies**), `town.c` (`town_updateInteractionPoints` + `field_initContext`), `strings.c` (`str_findChar` + `atn_Model_findBoneIndex`), **`dungeon.c`** (`dtor_80084684`, `fn_80082970`, `fn_80082CAC`, `fn_80084EE8`, `fn_8022AB18`, the transcribed `__register_global_object` and the `dungeon_destroyContext` named fatal), **`tls_guest_call.c`** (the guest indirect call, now `tls_guest_call5` too), `code_test.c` (267 vectors), `code_cases.h` (**23 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, **`tls_guest_call.h`** (five-register shape), `tls_guest_api.h` (the ONE prototype table — **22 prototypes + 23 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare) |
+| gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FH rebuilt nothing the runner links |
+| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 12/12`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`283 passed, 0 failed`** · `link: 172 distinct` · `CALLED 171 = A 167 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` · **`228 = RESOLVED 56 + still-missing 172`** · `NEWLY undefined: 0` |
+| code layer | `port/code/`: `tls_ppc_fp.c` (the FP model), `vec.c`, `mtx.c`, `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c` (**5 bodies**), `town.c` (`town_updateInteractionPoints` + `field_initContext`), `strings.c` (`str_findChar` + `atn_Model_findBoneIndex`), **`dungeon.c`** (`dtor_80084684`, `fn_80082970`, `fn_80082CAC`, `fn_80084EE8`, `fn_8022AB18`, **`dungeon_destroyContext`, `fn_80084E78`, `fn_8022ADB8`**, and the transcribed `__register_global_object`), **`tls_guest_call.c`** (the guest indirect call, now `tls_guest_call5` too), `code_test.c` (283 vectors), `code_cases.h` (**25 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, **`tls_guest_call.h`** (five-register shape), `tls_guest_api.h` (the ONE prototype table — **25 prototypes + 23 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare) |
 | the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
-| the prototypes | `python tools/port_code_proto.py` → **24 implemented = 24 defined + 0** · call sites **17 = compatible 13 + refused 4 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`'s `extern void *atn_LoadHandle_getData(const void *)` — a host pointer for a 4-byte guest value). The 4 refusals are argument-less decompiled call sites: `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173` |
-| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --out build/guest_data.ld --rsp build/defsym_args.rsp --map build/symbols.map` → **`census 603 = placed 376 + CODE 224 + unresolved 3`**, **367 from the name (355 `lbl_*` + 12 `<name>_<ADDR>`) + 9 from the map**, **12 suffix cross-checks: 12 agree / 0 conflict**, all 376 in MEM1. Two consecutive runs are byte-identical (`A41DA26E…`). **`port/defsym_extra.txt` is TRACKED and must stay complete**: the fixed point lives in `build/` (gitignored), and rebuilding from the link lists alone LOSES every symbol the port introduced while the total stays the same (AP-FG trap (b)) |
+| the prototypes | `python tools/port_code_proto.py` → **26 implemented = 26 defined + 0** · call sites **17 = compatible 13 + refused 4 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`'s `extern void *atn_LoadHandle_getData(const void *)` — a host pointer for a 4-byte guest value). The 4 refusals are argument-less decompiled call sites: `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173` |
+| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --out build/guest_data.ld --rsp build/defsym_args.rsp --map build/symbols.map` → **`census 603 = placed 376 + CODE 224 + unresolved 3`**, **367 from the name (355 `lbl_*` + 12 `<name>_<ADDR>`) + 9 from the map**, **12 suffix cross-checks: 12 agree / 0 conflict**, all 376 in MEM1. Three consecutive runs are byte-identical (`449C4E26…`). **`port/defsym_extra.txt` is TRACKED and must stay complete**: the fixed point lives in `build/` (gitignored), and rebuilding from the link lists alone LOSES every symbol the port introduced while the total stays the same (AP-FG trap (b)) |
 | the queue as a graph | `python tools/port_boot_order.py` → **172 missing**, **READY 164 (1.295 %) / BLOCKED 3 (0.000 %)**, and the fan-in has MOVED to **`fn_80716420`** (`fn_80716750`, `fn_80716840`, `fn_80716950`). 5 unresolved: `IOS_Close`, `IOS_Ioctl`, `WinMain`, `dvd_prepareDriveReset`, `net_listRemoveNode` |
-| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies in `src/`, with the symbols it CANNOT price printed separately. It follows `bl`, tail `b` **AND `<name>@ha`/`@l` ADDRESS-TAKEN edges** (AP-FG). `dtor_80084684` now reads **0 bodies to write**; `dungeon_destroyContext` reads **2 bodies / 140 B** (`fn_80084E78` 112 + `fn_8022ADB8` 28) |
+| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies in `src/`, with the symbols it CANNOT price printed separately. It follows `bl`, tail `b` **AND `<name>@ha`/`@l` ADDRESS-TAKEN edges** (AP-FG). **both `dtor_80084684` and `dungeon_destroyContext` read 0 bodies to write** — the closure is CLOSED |
 | the retail reader | `python tools/port_retail.py <addr> <bytes> [--follow]` → a function's retail instruction stream with its `bl`/`b` targets named. **This is the SECOND READING the method requires**; do not hand-write that scan again |
 | address provenance | `python tools/port_bytes.py` → of the 170 addressed symbols, `name 149 / map 4 / elf->tsv 3 / ELF 14`, and **18 of the ELF-derived addresses are UNVERIFIED** (the tool prints the WARNING). 4 RETARGETs are recorded: `atn_Model_findBoneIndex` 0x80092814, `bloom_processPasses` 0x800D3FA4, `atn_LoadHandle_getName` 0x80473F18, `shockwave_freeEmitter` 0x80473F88 |
 | code layer, priced | `python tools/port_code_price.py` → **172 = 167 with a chunk label + 5 with NEITHER**, total measured share **1.295 %**, of which 0.803 % is already in a runner port body. Top: `fn_805ED2C0` 0.513 %/204 B, `atn_HUD_projectWorldPoints` 0.342 %/476 B, `fn_800D6898` 0.290 %/272 B |
-| cheapest closures | **`dungeon_destroyContext` 2 bodies / 140 B (NEXT)** · `ICFlashInvalidate`/`DCEnable`/`ICEnable` 1 body each (16–20 B — a MODEL decision) · `fn_805ED2C0` 1/204 (REFUSED) · `fn_800D6898` 1/272 + 3 (REFUSED) · `bloom_processPasses` 2/1 460 · `mem_getAllocSize` 4/2 700 + 6 · `atn_HUD_projectWorldPoints` **25 bodies / 11 312 B** · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies** |
+| cheapest closures | `ICFlashInvalidate`/`DCEnable`/`ICEnable` 1 body each (16–20 B — a MODEL decision, **the next cheap decision**) · `fn_805ED2C0` 1/204 (REFUSED) · `fn_800D6898` 1/272 + 3 (REFUSED) · `bloom_processPasses` 2/1 460 · `mem_getAllocSize` 4/2 700 + 6 · `atn_HUD_projectWorldPoints` **25 bodies / 11 312 B** · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies** |
 | image | `orig/main.dol` is the load source (retail, 8 178 976 B, entry 0x80004050, 10 sections, bss 0x807C66C0 + 0xC2CF0 = 0x808893B0). `build/SLSEXJ/main.elf` is the decomp's REBUILD and is **NOT the load source and NOT an address table** |
 | derived boot values | `_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, `_db_stack_addr` 0x8089B3B0, `__ArenaLo` 0x8089B3C0, `__ArenaHi` 0x81700000, `_SDA_BASE_` 0x808856C0 (r13), `_SDA2_BASE_` 0x808885A0 (r2) |
 | endianness | `port_endian.py --scan` → `1051 + 10 + 79 == 1140` (pass 1), `51 + 13 + 10 == 74` (pass 2), `296 = 193 + 103 + 0` (pass 3); `port_build.py --be --endian-scan` → **990/990, 8 excluded** |
@@ -94,11 +98,11 @@ Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… o
 Get-FileHash build\recomp\tls_runner.exe     # A305A6E7… = logs_ap\exe_batch72.sha256
 python tools/port_endian.py --scan           # 1140 / 74 / 296 and THREE identities that add up
 python tools/port_image.py                   # the retail DOL census, the stack derivation, the SDA pair
-python tools/port_platform.py                # 5/5 + 12/12, 91 + 49 + 267, link 172, identity 228 = 56 + 172
+python tools/port_platform.py                # 5/5 + 12/12, 91 + 49 + 283, link 172, identity 228 = 56 + 172
 python tools/port_code_check.py              # cases compared: 2048 ; differing: 0
-python tools/port_code_proto.py              # 24 = 24 + 0 ; call sites 17 = 13 + 4 refused ; 0 incompatibles
+python tools/port_code_proto.py              # 26 = 26 + 0 ; call sites 17 = 13 + 4 refused ; 0 incompatibles
 python tools/port_chain.py dtor_80084684     # 0 bodies to write (the closure is closed)
-python tools/port_chain.py dungeon_destroyContext   # 2 bodies / 140 B -- the next job
+python tools/port_chain.py dungeon_destroyContext   # 0 bodies to write
 python tools/port_boot_order.py              # 164 READY / 3 BLOCKED
 python tools/port_code_price.py              # the ranked 172
 python tools/port_build.py --src port/generated/c_only_be --out build\port_be --be --endian-scan   # 990/990, 8 excluded
@@ -112,40 +116,35 @@ the full gate, and the next free exe_batch number is **73**.
 
 ## Next work, in order
 
-**0. THE 140-BYTE TAIL OF THE CLOSURE — `dungeon_destroyContext` + `fn_80084E78` + `fn_8022ADB8`.**
-The batch that owned all 16 BLOCKED symbols has LANDED (AP-FG, 5 bodies / 2 744 PPC bytes), and the
-price in the last brief was LOW: the closure has a SIXTH body, invisible to `port_chain.py` until it
-learned to follow `<name>@ha`/`@l` ADDRESS-TAKEN edges, because nothing `bl`s it — `dtor_80084684`
-builds its ADDRESS and hands it to `__register_global_object`:
+**0. THE CLOSURE IS CLOSED — THERE IS NOTHING LEFT TO UNLOCK. 164 READY BODIES, RANKED BY SHARE.**
+`port_chain.py dtor_80084684` and `port_chain.py dungeon_destroyContext` both read **0 bodies to write**,
+and the queue's only fan-in (`fn_80716420`, 3 symbols, 0.000 %) is not worth writing for. So the choice
+is now purely "what buys the most timeline", and `port_code_price.py` answers it:
 
-```
-python tools/port_chain.py dungeon_destroyContext
-  d1  fn_80084E78   112 B  game_field.c        TO WRITE
-  d2  fn_8022ADB8    28 B  game_res_texture.c  TO WRITE
-  total PPC bytes in the closure: 140
-```
+| body | share | PPC bytes | bodies in its closure | status |
+|---|---|---|---|---|
+| `fn_805ED2C0` | **0.513 %** | 204 | 1 | **REFUSED** — locked cache + machine check; the decision is owed (item 3) |
+| `atn_HUD_projectWorldPoints` | 0.342 % | 476 | **25 / 11 312 B** | ready, expensive |
+| `fn_800D6898` | 0.290 % | 272 | 4 (+3 outside) | **REFUSED** — its callees are `asm` bodies not native-callable |
+| `fn_80209960` | 0.026 % | 2 560 | 7 / 5 696 B | ready |
+| `fn_802150F0` | 0.015 % | 4 944 | 6 | ready |
 
-**140 bytes is the cheapest thing in the whole queue**, and it is the ONLY reason the port's
-`dungeon_destroyContext` is a named fatal instead of a body. Nothing can call it yet — it runs only
-from `exit()`'s walk of `__global_destructor_chain`, which the port does not have — so it is not
-urgent; it is just cheap. Two decisions it needs: whether the port grows a `__destroy_global_chain`
-at all, and if so whether the chain's `destructor` field (a guest address, 0x80082BE0) resolves
-through `tls_guest_call` (it must — a 32-bit field cannot hold a 64-bit host pointer).
+**The cheap end is leaves; the SHARE is in 25+ body batches.** Two cheap decisions are also on the
+table and both are worth more than another leaf: **the HID0 trio** (item 2) and **`fn_805ED2C0`'s
+machine-check model** (item 3) — 0.513 % is 40 % of the whole remaining timeline and it is ONE body.
 
-**0b. THE 164 READY BODIES, RANKED BY SHARE — this is the queue now.** The fan-in point has MOVED to
-`fn_80716420` (3 symbols, 0.000 %), so nothing is blocked behind anything worth writing. The head by
-share is still `fn_805ED2C0` (0.513 %, REFUSED, decision owed — item 3), then
-`atn_HUD_projectWorldPoints` (0.342 %, **25 bodies / 11 312 B**), `fn_800D6898` (0.290 %, REFUSED),
-`fn_80209960` (0.026 %, 2 560 B), `fn_802150F0` (0.015 %, 4 944 B). **The cheap end is leaves; the
-share is in the 25+ body batches.** `python tools/port_code_price.py` and `port_chain.py` together
-are how you choose: price the closure, not the function (AP-FE's lesson, one level further).
+**0b. THE 23 ``lbl_*`` DATA SYMBOLS ARE THE ONLY DATA THE LAYER INTRODUCED THAT IS STILL UNPLACED-SENSITIVE.**
+`port/defsym_extra.txt` is TRACKED and must stay complete: the data layer is a fixed point that lives in
+`build/` (gitignored), and rebuilding from the link lists alone loses every symbol the port introduced
+while the TOTAL stays the same (AP-FG trap (b), `591 = 364 + 224 + 3` either way). The current census is
+**603 = 376 + 224 + 3** and three consecutive runs are byte-identical at `449C4E26…`.
 
-**0c. THE THREE THINGS AP-FG DECIDED, so they are not re-decided:** the ARENA MODEL is a boot
-parameter published by `tls_boot_apply_arena()` and the getters are the TREE's own `src/OSArena.c`
-bodies (§14.1); `abort` is a named fatal (§14.2) and in `fn_8022AB18` it is unreachable; and
-`__register_global_object` is transcribed with 4-byte guest pointers because the tree's version is a
-HOST-pointer `DestructorChain` (24 B) written through a 12-byte guest block that is ADJACENT to the
-field-context singleton (§14.5).
+**0c. THE DECISIONS AP-FG/AP-FH TOOK, so they are not re-taken:** the ARENA MODEL is a boot parameter
+published by `tls_boot_apply_arena()` and the getters are the TREE's own `src/OSArena.c` bodies (§14.1);
+`abort` is a named fatal (§14.2) and in `fn_8022AB18` it is unreachable; `__register_global_object` is
+transcribed with 4-byte guest pointers because the tree's version is a HOST-pointer `DestructorChain`
+(24 B) written through a 12-byte guest block ADJACENT to the singleton (§14.5); and the closure is CLOSED
+(§15).
 
 **1. THE MECHANISM IS PROVEN END TO END FOUR TIMES — REPEAT IT, AND DO NOT RE-DERIVE IT.** Eight
 steps, all on disk:
@@ -310,7 +309,8 @@ it must state **what it refused, what it did not place, and what it introduced a
 one data symbol and the guest-call mechanism, AP-FE supplied one data symbol and proved the image's
 CRC table IS the polynomial's, AP-FF supplied nothing because the data layer already had the symbol,
 AP-FG supplied TWELVE data symbols and had to rebuild the fixed point from a tracked list because its
-own uild/ artifact was gitignored).
+own `build/` artifact was gitignored, AP-FH supplied NOTHING and moved no identity line at all
+- which is what a batch the link cannot see looks like).
 `python tools/port_platform.py` must read **5/5 AND N/N** units compiling, **N passed 0 failed on ALL
 THREE test sets**, the link's distinct count with its provenance split, and
 **baseline = RESOLVED + still-missing** with `NEWLY undefined` as its own line;
@@ -324,5 +324,5 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-FG` are used; **`AP-FH` is free**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-FH` are used; **`AP-FI` is free**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.

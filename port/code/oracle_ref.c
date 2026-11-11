@@ -914,6 +914,83 @@ static void o_dtor_80084684(CPUState* c, u32 arg) {
     o_town_updateInteractionPoints(c, 0x807C709Cu, arg); /* bl fn_80083AD4       @0x800846E4 */
 }
 
+/* =============================================================================================
+ * AP-FH: THE CLOSURE'S 140-BYTE TAIL, MODELLED with the retail register numbers.
+ * `fn_8022ADB8` (28 B), `fn_80084E78` (112 B) and `dungeon_destroyContext` (204 B, retail
+ * 0x80082BE0 - an address in no symbol table, derived from the `lis`/`addi` pair in `dtor_80084684`).
+ * ============================================================================================= */
+
+/* ---- u32 fn_8022ADB8(void* arena) ------------------------------------------------------------- */
+static u32 o_fn_8022ADB8(CPUState* c, u32 arena) {
+    u32 r3 = arena + 0x1b8u;                            /* addi r3, r3, 0x1b8   @0x8022ADB8 */
+    while (r3 != 0u) {                                  /* cmpwi r3, 0 ; bne    @0x8022ADC4 */
+        r3 = mem_read32(c, r3 + 0x8u);                  /* lwz r3, 0x8(r3)      @0x8022ADC0 */
+    }
+    c->gpr[3] = 0u;                                     /* li r3, 0             @0x8022ADCC */
+    return 0u;
+}
+
+/* ---- void* fn_80084E78(void* ctx, void* flag) --------------------------------------------------
+ * TWO CALLEE-SAVED REGISTERS HAVE TO BE MODELLED HERE, AND THAT IS NOT A DETAIL. The retail's
+ * prologue is `stw r31, 12(r1)` / `stw r30, 8(r1)` and its epilogue restores both, because the PPC
+ * EABI makes r30/r31 NON-VOLATILE. This side keeps ONE `CPUState`, so a body that assigns
+ * `c->gpr[30]` (as this one does) silently changes its CALLER's r30 as well - which is exactly why
+ * the first run of AP-FH read as `dungeon_destroyContext` never taking its positive-flag branch:
+ * the callee set `gpr[31]` to the -1 it was passed, and the caller's own `cmpwi r31, 0` then saw -1.
+ * The model therefore restores what the hardware's callee-saved set restores. */
+static u32 o_fn_80084E78(CPUState* c, u32 ctx, u32 flag) {
+    u32 r0, saved30 = ctx;
+    c->gpr[30] = ctx;                                   /* or   r30, r3, r3     @0x80084E94 */
+    c->gpr[31] = flag;                                  /* or   r31, r4, r4     @0x80084E8C */
+    if (ctx == 0u) {                                    /* cmpwi r3, 0 ; beq    @0x80084E98 */
+        c->gpr[3] = saved30;
+        return c->gpr[3];
+    }
+    r0 = mem_read32(c, ctx + 0x14u);                    /* lwz r0, 0x14(r3)     @0x80084E9C */
+    mem_write32(c, ctx + 0x0u, 0x807785D8u);            /* stw r4, 0(r3)        @0x80084EA8 */
+    if (r0 != 0u)                                       /* cmpwi r0, 0 ; beq    @0x80084EB0 */
+        o_fn_8022ADB8(c, r0);                           /* bl fn_8022ADB8       @0x80084EB8 */
+    if ((s32)flag > 0)                                  /* cmpwi r31,0 ; bgt    @0x80084EC0 */
+        o_dtor_80084684(c, saved30);                    /* bl dtor_80084684     @0x80084EC8 */
+    c->gpr[30] = saved30;                               /* lwz r30, 8(r1)       @0x80084ED4 */
+    c->gpr[31] = flag;                                  /* lwz r31, 12(r1)      @0x80084ED0 */
+    c->gpr[3] = saved30;                                /* mr r3, r30           @0x80084ECC */
+    return c->gpr[3];
+}
+
+/* ---- void dungeon_destroyContext(void* self, void* flag) ---------------------------------------
+ * The five releases each clobber `gpr[30]`/`gpr[31]` with their own registers; the retail keeps its
+ * copies on the stack, so the model keeps them in C locals and puts them back after the calls. */
+static void o_dungeon_destroyContext(CPUState* c, u32 self, u32 flag) {
+    c->gpr[30] = self;                                  /* or   r30, r3, r3     @0x80082BFC */
+    c->gpr[31] = flag;                                  /* or   r31, r4, r4     @0x80082BF4 */
+    if (self == 0u) {                                   /* cmpwi r3, 0 ; beq    @0x80082C00 */
+        c->gpr[3] = self;
+        return;
+    }
+    o_fn_80084E78(c, self + 0x198u, 0xFFFFFFFFu);       /* @0x80082C0C */
+    o_fn_80084E78(c, self + 0x180u, 0xFFFFFFFFu);       /* @0x80082C18 */
+    o_fn_80084E78(c, self + 0x168u, 0xFFFFFFFFu);       /* @0x80082C24 */
+    o_fn_80084E78(c, self + 0x150u, 0xFFFFFFFFu);       /* @0x80082C30 */
+    o_fn_80084E78(c, self + 0x138u, 0xFFFFFFFFu);       /* @0x80082C3C */
+    c->gpr[30] = self;                                  /* the callee-saved set survives a call */
+    c->gpr[31] = flag;
+    if ((s32)c->gpr[31] <= 0) {                         /* cmpwi r31,0 ; ble    @0x80082C44 */
+        c->gpr[3] = self;
+        return;
+    }
+    if ((s8)mem_read8(c, 0x8087EF08u) == 0) {           /* lbz ; extsb. ; bne   @0x80082C50 */
+        o_fn_80082970(c, 0x807C709Cu);                  /* @0x80082C5C */
+        mem_write32(c, 0x807C7090u, s_o_chain_head);    /* __register_global_object, 4-byte  */
+        mem_write32(c, 0x807C7094u, 0x80082BE0u);
+        mem_write32(c, 0x807C7098u, 0x807C709Cu);
+        s_o_chain_head = 0x807C7090u;
+        mem_write8(c, 0x8087EF08u, 1u);                 /* @0x80082C7C */
+    }
+    o_town_updateInteractionPoints(c, 0x807C709Cu, self);   /* @0x80082C8C */
+    c->gpr[3] = self;
+}
+
 int main(void) {
     unsigned int index;
 
@@ -978,7 +1055,7 @@ int main(void) {
         } else if (fn == TLS_CASE_SHOCK_FREE) {
             o_shockwave_freeEmitter(&s_cpu, TLS_CASE_OBJ);
             ret = 0u;
-        } else if (fn >= TLS_CASE_DTOR) {
+        } else if (fn >= TLS_CASE_DTOR && fn < TLS_CASE_DESTROY) {
             /* ---- AP-FG: the destructor's closure ------------------------------------------ */
             if (fn == TLS_CASE_DTOR) {
                 o_dtor_80084684(&s_cpu, TLS_CASE_DUNGEON);   /* the singleton is hardcoded */
@@ -998,6 +1075,18 @@ int main(void) {
                 u32 m = index / (unsigned int)TLS_CASE_KINDS;
                 u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x1ffu, 0x400u, 0x1000u };
                 ret = o_fn_8022AB18(&s_cpu, TLS_CASE_DUNGEON_MEM + (m % 8u), sizes[m % 6u]);
+            }
+        } else if (fn >= TLS_CASE_DESTROY) {
+            /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
+             * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
+             * directly with all three flag classes (-1, 0, +1). */
+            u32 m = index / (unsigned int)TLS_CASE_KINDS;
+            if (fn == TLS_CASE_DESTROY) {
+                o_dungeon_destroyContext(&s_cpu, TLS_G_LBL_807C709C, (m & 1u) ? 1u : 0u);
+                ret = 0u;
+            } else {
+                u32 flags[3] = { 0xFFFFFFFFu, 0u, 1u };
+                ret = o_fn_80084E78(&s_cpu, TLS_CASE_DUNGEON, flags[m % 3u]);
             }
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
