@@ -79,4 +79,15 @@ static inline void write_be32(void* p, u32 v) {
     b[0] = (u8)(v >> 24); b[1] = (u8)(v >> 16); b[2] = (u8)(v >> 8); b[3] = (u8)v;
 }
 
+/* ---- compiler intrinsics the decompiler relied on (5c.46 AP-EZ) -------------------------------- *
+ * The matching build got these from MWCC as BUILTINS: no unit in the 990 declares or defines them,
+ * and the decompiled call sites are `f32 f(f32 v) { return __fabs(v); }`. Under C's
+ * implicit-declaration rule gcc assumes `int __fabs()`, so the double return is read out of EAX as
+ * an INTEGER - measured: `cvtss2sd %xmm0,%xmm0 ; call __fabs ; cvtsi2ss %eax,%xmm0` - which
+ * compiles 990/990 and is silently wrong. Declaring them here is the same layer as the byte-order
+ * contract: a BUILD declaration, never an edit to a decompiled unit. The definitions are in
+ * port/platform/tls_platform_ppc.c. */
+f64 __fabs(f64 v);
+u32 __cntlzw(u32 v);
+
 #endif /* TLS_PORT_TYPES_H */

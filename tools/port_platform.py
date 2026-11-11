@@ -1,0 +1,264 @@
+"""AP-EZ: build the platform layer, run its smoke test, and re-measure the Phase 1 link.
+
+Phase 1's link is short exactly `N` undefined symbols (AP-EY measured 228 distinct). The platform
+layer supplies the ones that are the PORT'S job rather than a missing decompiled unit, and this tool
+is the measurement, in the same discipline AP-EX/AP-EY used for the endianness retrofit:
+
+  1. COMPILE every `port/platform/*.c` with the same flags the transformed tree uses
+     (`port_build.py`), so the layer cannot be "clean" under a different contract;
+  2. RUN `port/platform/platform_test.c`, which maps MEM1 at its guest address - the layer's
+     part-4 model requires it - and checks the behaviours the model claims, including the two the
+     layer must NOT have (an alarm that fires, an `rfi`);
+  3. LINK the 990 transformed objects + the platform objects + the generated data script, and print
+     the identity `census = resolved + still-missing`, with the resolved set split by PROVENANCE
+     (this is AP-EZ's correction: 193 of the 225 CALLED symbols have their PowerPC body on disk,
+     removed as `asm` from a COMPILED unit, so they are transliterations and not decompilation).
+
+Usage:
+    python tools/port_platform.py                # compile + test + link + identity
+    python tools/port_platform.py --compile-only
+    python tools/port_platform.py --no-test
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import port_symusage    # AP-EZ: ONE definition of CALLED vs referenced (a prototype is not a call)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CC = os.path.join(ROOT, 'tools', 'w64devkit', 'bin', 'gcc.exe')
+PLATFORM_SRC = os.path.join(ROOT, 'port', 'platform')
+PLATFORM_OBJ = os.path.join(ROOT, 'build', 'platform')
+TREE_OBJ = os.path.join(ROOT, 'build', 'port_be')
+DEFSYM_RSP = os.path.join(ROOT, 'build', 'defsym_args.rsp')
+UNDEF = os.path.join(ROOT, 'build', 'link_undefined_platform.txt')
+EXE = os.path.join(ROOT, 'build', 'link_probe_platform.exe')
+TEST_EXE = os.path.join(ROOT, 'build', 'platform_test.exe')
+
+CFLAGS = ['-std=gnu11', '-O1', '-fno-strict-aliasing',
+          '-I', os.path.join(ROOT, 'include'),
+          '-I', os.path.join(ROOT, 'port', 'include'),
+          '-include', os.path.join(ROOT, 'port', 'include', 'tls_port_types.h'),
+          '-include', os.path.join(ROOT, 'port', 'include', 'tls_be.h'),
+          '-Wno-unknown-pragmas', '-Wno-implicit-function-declaration',
+          '-Wno-int-conversion', '-Wno-incompatible-pointer-types', '-w']
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, errors='replace', **kw)
+
+
+TEST_SRC = 'platform_test.c'
+
+
+def layer_sources():
+    """The layer's own units. `platform_test.c` is deliberately NOT one of them: it defines six
+    one-line stand-ins for the guest thread/time layer (src/OSThread.c, src/OSTime.c) so the test
+    can run without the 990 objects, and those names would collide when the layer is linked
+    against the tree."""
+    return sorted(f for f in os.listdir(PLATFORM_SRC)
+                  if f.endswith('.c') and f != TEST_SRC)
+
+
+def compile_layer():
+    os.makedirs(PLATFORM_OBJ, exist_ok=True)
+    srcs = layer_sources()
+    if not srcs:
+        print('no sources in port/platform')
+        return None
+    ok, bad = [], []
+    for fn in srcs:
+        obj = os.path.join(PLATFORM_OBJ, fn[:-2] + '.o')
+        p = run([CC] + CFLAGS + ['-c', os.path.join(PLATFORM_SRC, fn), '-o', obj])
+        if p.returncode == 0:
+            ok.append((fn, obj))
+        else:
+            bad.append((fn, (p.stderr or '').strip().split('\n')[:6]))
+    print('platform layer: %d/%d unit(s) compile' % (len(ok), len(ok) + len(bad)))
+    for fn, err in bad:
+        print('  FAIL %s' % fn)
+        for line in err:
+            print('       %s' % line)
+    return ok if not bad else None
+
+
+def build_and_run_test(objs):
+    src = os.path.join(PLATFORM_SRC, TEST_SRC)
+    if not os.path.exists(src):
+        print('no port/platform/platform_test.c - the layer is unverified')
+        return False
+    test_obj = os.path.join(PLATFORM_OBJ, 'platform_test.o')
+    p = run([CC] + CFLAGS + ['-c', src, '-o', test_obj])
+    if p.returncode != 0:
+        print('platform_test: COMPILE FAIL')
+        print('\n'.join((p.stderr or '').strip().split('\n')[:20]))
+        return False
+    plat = [o for _, o in objs] + [test_obj]
+    p = run([CC] + CFLAGS + plat + ['-o', TEST_EXE,
+             '-Wl,--defsym,__OSErrorTable=0x807CB2B0',
+             '-Wl,--defsym,WaitingQueue_807D1030=0x807D1030',
+             '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770'])
+    if p.returncode != 0:
+        print('platform_test: LINK FAIL')
+        print('\n'.join((p.stderr or '').strip().split('\n')[:20]))
+        return False
+    t = run([TEST_EXE])
+    out = (t.stdout or '') + (t.stderr or '')
+    print(out.rstrip())
+    return t.returncode == 0
+
+
+def link_identity(objs):
+    if not os.path.exists(DEFSYM_RSP):
+        print('missing %s - run tools/port_defsym.py first' % DEFSYM_RSP)
+        return 2
+    tree = [os.path.join(TREE_OBJ, f) for f in sorted(os.listdir(TREE_OBJ)) if f.endswith('.o')]
+    if not tree:
+        print('missing objects in %s - run tools/port_build.py --be first' % TREE_OBJ)
+        return 2
+    plat = [o for _, o in objs]
+    rsp = os.path.join(ROOT, 'build', 'platform_link_objs.rsp')
+    with open(rsp, 'w', encoding='utf-8', newline='\n') as f:
+        for o in tree + plat:
+            f.write('"%s"\n' % o)
+    p = run([CC, '-o', EXE, '@' + rsp, '@' + DEFSYM_RSP, '-Wl,--noinhibit-exec'])
+    text = (p.stderr or '') + (p.stdout or '')
+    refs = []
+    for m in re.finditer(r"undefined reference to [`'\"]([^`'\"\s]+)", text):
+        refs.append(m.group(1))
+    with open(UNDEF, 'w', encoding='utf-8', newline='\n') as f:
+        for n in sorted(set(refs)):
+            f.write(n + '\n')
+    if not refs:
+        print('LINK CLEAN - 0 undefined references')
+        return 0
+    distinct = sorted(set(refs))
+    # classify by provenance: is the symbol's PowerPC body on disk in a COMPILED unit?
+    inv = {}
+    inv_path = os.path.join(ROOT, 'port', 'generated', 'asm_inventory.tsv')
+    if os.path.exists(inv_path):
+        for line in open(inv_path, encoding='utf-8'):
+            p2 = line.split('\t')
+            if len(p2) >= 6 and p2[1] != 'name':
+                inv.setdefault(p2[1], []).append(p2[0])
+    excluded = set()
+    ex_path = os.path.join(ROOT, 'port', 'exclude.txt')
+    if os.path.exists(ex_path):
+        for line in open(ex_path, encoding='utf-8'):
+            line = line.split('#', 1)[0].strip()
+            if line:
+                excluded.add(line)
+    tree_text = '\n'.join(open(os.path.join(ROOT, 'port', 'generated', 'c_only_be', f),
+                               encoding='utf-8', errors='replace').read()
+                          for f in sorted(os.listdir(os.path.join(ROOT, 'port', 'generated', 'c_only_be')))
+                          if f.endswith('.c'))
+    usage = port_symusage.Usage(tree_text)
+    called_set, referenced_set, absent_set = usage.classify(distinct)
+    called_set = set(called_set)
+    data = [n for n in distinct if n not in called_set and n in set(referenced_set)]
+    absent = [n for n in distinct if n in set(absent_set)]
+    code_a, code_b, code_c, code_d = [], [], [], []
+    for n in distinct:
+        if n not in called_set:
+            continue
+        body = inv.get(n)
+        if body and body[0] not in excluded:
+            code_a.append(n)                       # transliteration available in src/
+        elif body:
+            code_c.append(n)                       # asm body in an EXCLUDED unit
+        else:
+            src_hit = None
+            sd = os.path.join(ROOT, 'src')
+            for f in sorted(os.listdir(sd)):
+                if not f.endswith('.c'):
+                    continue
+                t = open(os.path.join(sd, f), encoding='utf-8', errors='replace').read()
+                if re.search(r'^[A-Za-z_][\w \*]*?\b' + re.escape(n) + r'\s*\([^;{]*\)\s*\{', t, re.M):
+                    src_hit = f
+                    break
+            if src_hit and src_hit in excluded:
+                code_b.append(n)                   # C body in an EXCLUDED unit
+            elif src_hit:
+                code_a.append(n)
+            else:
+                code_d.append(n)                   # no body anywhere
+    print('link: %d undefined reference occurrence(s), %d distinct' % (len(refs), len(distinct)))
+    print('  CALLED (needs CODE): %d' % (len(code_a) + len(code_b) + len(code_c) + len(code_d)))
+    print('    A: asm body in src/ from a COMPILED unit (transliteration) : %d' % len(code_a))
+    print('    B: C body in an EXCLUDED unit (transcription)               : %d' % len(code_b))
+    print('    C: asm body in an EXCLUDED unit (transcription)             : %d' % len(code_c))
+    print('    D: NO body anywhere (SDK contract / intrinsic / shim)       : %d' % len(code_d))
+    print('  REFERENCE-ONLY (DATA): %d' % len(data))
+    print('  absent entirely      : %d' % len(absent))
+    with open(os.path.join(ROOT, 'build', 'link_platform_split.tsv'), 'w',
+              encoding='utf-8', newline='\n') as f:
+        f.write('symbol\tclass\n')
+        for n in sorted(distinct):
+            cls = ('A' if n in code_a else 'B' if n in code_b else 'C' if n in code_c
+                   else 'D' if n in code_d else 'DATA')
+            f.write('%s\t%s\n' % (n, cls))
+    print('  -> %s' % UNDEF)
+    print('  -> %s' % os.path.join(ROOT, 'build', 'link_platform_split.tsv'))
+    return 0
+
+
+def baseline_identity(baseline):
+    """The identity the session is judged on: `baseline = resolved + still-missing`, with the resolved
+    set listed and any NEWLY undefined symbol named. A resolved symbol that is not from the baseline,
+    or a symbol that vanished from the census without being defined, is the kind of silent movement
+    this project's identities exist to catch."""
+    if not os.path.exists(baseline):
+        print('no baseline list at %s' % baseline)
+        return
+    old = [l.strip() for l in open(baseline, encoding='utf-8').read().splitlines() if l.strip()]
+    new_path = UNDEF
+    if not os.path.exists(new_path):
+        print('no post-platform list; run the link first')
+        return
+    new = [l.strip() for l in open(new_path, encoding='utf-8').read().splitlines() if l.strip()]
+    os_, ns = set(old), set(new)
+    resolved = sorted(os_ - ns)
+    added = sorted(ns - os_)
+    print('baseline %d = RESOLVED %d + still-missing %d%s'
+          % (len(old), len(resolved), len(os_ & ns),
+             '' if len(resolved) + len(os_ & ns) == len(old) else '   *** DOES NOT ADD UP ***'))
+    print('  resolved (%d): %s' % (len(resolved), ', '.join(resolved)))
+    if added:
+        print('  NEWLY undefined (%d) - the layer introduced these: %s' % (len(added), ', '.join(added)))
+    else:
+        print('  NEWLY undefined: 0')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--compile-only', action='store_true')
+    ap.add_argument('--no-test', action='store_true')
+    ap.add_argument('--no-link', action='store_true')
+    ap.add_argument('--baseline', default=os.path.join(ROOT, 'build', 'link_undefined4.txt'),
+                    help='the link\'s undefined list BEFORE the platform layer (AP-EY: 228 distinct)')
+    a = ap.parse_args()
+    if not os.path.exists(CC):
+        print('compiler not found: %s' % CC)
+        return 2
+    objs = compile_layer()
+    if objs is None:
+        return 2
+    if a.compile_only:
+        return 0
+    ok_test = True
+    if not a.no_test:
+        print('')
+        ok_test = build_and_run_test(objs)
+    if not a.no_link:
+        print('')
+        link_identity(objs)
+        print('')
+        baseline_identity(a.baseline)
+    return 0 if ok_test else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

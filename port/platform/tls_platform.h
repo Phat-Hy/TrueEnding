@@ -1,0 +1,210 @@
+#ifndef TLS_PLATFORM_H
+#define TLS_PLATFORM_H
+
+/* =============================================================================================
+ * 5c.46 AP-EZ: THE PLATFORM LAYER - THE MODEL, WRITTEN DOWN BEFORE THE CODE.
+ *
+ * Why this file exists. The Phase 1 link of the whole decompiled tree is short exactly 224 CODE
+ * symbols (AP-EY measured `census 578 = placed 350 + CODE 225 + unresolved 3`, and one of those
+ * 225 - `__OSErrorTable` - is actually DATA declared by a bad prototype; see docs/AP-EZ). Of the
+ * 224, 36 are the port's PLATFORM SURFACE: 23 `OS*`, 8 `PPC*` and 5 `__*`. They are the symbols
+ * the 8 units in `port/exclude.txt` used to implement, and the exclusion list is a CLAIM ("nothing
+ * in the file is game code") - this layer is what makes that claim true by supplying the interface
+ * those units supplied.  Nothing here is runner code: the runner provides the same interfaces
+ * through `recomp/replacements.c`, and this layer deliberately reproduces THE RUNNER'S MODEL where
+ * the runner has one, because the runner is the accepted reference.
+ *
+ * THE MODEL, in five parts. Each part says what it does AND what it deliberately does not do,
+ * because a platform layer that quietly omits something is the same instrument defect this project
+ * keeps finding in its transforms: an identity satisfied while the shape was invisible.
+ *
+ * 1. NO PPC EXCEPTION MODEL (the decision the exclusion list already argued). There is no
+ *    decrementer exception, no external-interrupt dispatch, and no `rfi`. Consequences, named:
+ *      - `OSSetAlarm` registers, orders and cancels an alarm in the guest's own `AlarmQueue`, and
+ *        the alarm NEVER FIRES. Any subsystem that blocks on an alarm never wakes. This is the one
+ *        deliberately missing behaviour in the layer, and the transcription is otherwise the
+ *        decompiled body (`src/OSAlarm.c`), which is C except `DecrementerExceptionHandler`.
+ *      - `OSLoadContext` cannot exist: it is `rfi`. It is a named fatal, not a stub that returns.
+ *      - `OSSaveContext` is a RECORD, not a swap: the port has no guest register file to save.
+ * 2. INTERRUPTS ARE A REAL MSR[EE], READ AND WRITTEN. The decompiled bodies (`src/OSInterrupt.c`)
+ *    read MSR[EE] with `mfmsr`, clear/set it with `mtmsr`, and return the previous value with
+ *    `extrwi r3, r3, 1, 16` - so the model is a single modelled MSR whose bit 15 (0x8000) is the
+ *    enable, and all three functions return the PREVIOUS level exactly as the asm did. Nothing is
+ *    ever delivered, so the flag is unobservable in a run - but nesting is now modelled correctly,
+ *    which the runner's pass-through is not (it returns 1 unconditionally). Measured: the two
+ *    agree on every return value a balanced guest can observe.
+ * 3. TIME IS A CLOCK, AND THE CLOCK IS A BOOT PARAMETER. `OSGetTime` is `mftbu/mftb` on the guest;
+ *    here it is a 64-bit tick count from a monotonic host clock scaled by the guest's timer clock.
+ *    Default 60 000 000 Hz, which is EXACTLY the runner's model (`cpu->timebase += 1000000` per
+ *    1/60 s in `recomp/host_runner.c`, i.e. OS_BUS_CLOCK 240 MHz / 4). A `virtual` source is
+ *    available for the deterministic case (the boot harness advances it per frame with the same
+ *    1 000 000), because a real clock trades determinism for the ability to make a
+ *    `while (OSGetTime() - start < ticks)` loop terminate - the trade is stated, not hidden.
+ * 4. THE GUEST'S OS STATE STAYS AT THE GUEST'S ADDRESSES. `OSSetCurrentContext`,
+ *    `OSGetCurrentContext` and `OSClearContext` in the SDK read and write absolute words at
+ *    0x800000C0 / 0x800000D4 / 0x800000D8, and the system-time bias lives at 0x800030D8
+ *    (`src/OSContext.c`, `src/OSTime.c`). Those addresses are required to be MEM1, which is the
+ *    same §8 fixed-address model the 350-symbol data layer already requires - so the layer does
+ *    not introduce a new memory-model assumption, it CONSUMES the one that exists. Consequence:
+ *    the platform layer must not be RUN before MEM1 is mapped. `port/platform/platform_test.c`
+ *    maps it, and that is the proof.
+ * 5. THE SPR SHIMS MODEL STATE, AND START AT ZERO. `PPCMfmsr/PPCMtmsr`, `PPCMfhid0`,
+ *    `PPCMfhid2/PPCMthid2`, `PPCMfl2cr/PPCMtl2cr` are 2-3 lines over modelled registers that begin
+ *    at 0 and are written only by the guest. Nothing is invented: a cache-enable routine that reads
+ *    HID0 = 0 concludes the cache is off and enables it, which is the correct conclusion for a port
+ *    whose memory is coherent and whose caches are the host's. `PPCMtdec`/`PPCMffpscr`/`PPCMtfpscr`
+ *    are the same kind of shim and exist because the TRANSCRIBED bodies (`SetTimer`,
+ *    `OSSetErrorHandler`) call them - they were never in the census, and the layer defines them.
+ *
+ * WHAT THIS LAYER DOES NOT DO, stated so it is not discovered later:
+ *   - it does not compile any excluded unit, and it does not edit `src/`;
+ *   - it does not implement `_stack_addr`/`_stack_end`/`_SDA_BASE_`/`_SDA2_BASE_`: those are CW
+ *     linker-script symbols, i.e. BOOT PARAMETERS, and they are exposed as settable values here
+ *     with `tls_platform_set_guest_stack()` / `tls_platform_set_guest_sda()`. Zero means "unset",
+ *     and every consumer degrades to a null/zero result rather than a plausible wrong one;
+ *   - it does not implement `WinMain`, map MEM1, load the image, or take a frame. That is Phase 1
+ *     item (d), and it is the only thing between this layer and a running binary.
+ * ============================================================================================= */
+
+#include "tls_platform_host.h"        /* FIRST: the one host-header file, before the SDK set */
+#include "tls_port_types.h"
+#include "revolution/os.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ---- 4. the guest absolute addresses the decompiled OS keeps its state at ------------------- */
+#define TLS_GUEST_MEM1_BASE                 0x80000000u
+#define TLS_GUEST_MEM2_BASE                 0x90000000u
+#define TLS_GUEST_MEM1_SIZE                 (64u * 1024u * 1024u)
+#define TLS_GUEST_MEM2_SIZE                 (64u * 1024u * 1024u)
+#define TLS_GUEST_OS_CURRENT_CONTEXT_MIRROR 0x800000C0u  /* OSClearContext/OSSetCurrentContext */
+#define TLS_GUEST_OS_CURRENT_CONTEXT        0x800000D4u  /* OSGetCurrentContext              */
+#define TLS_GUEST_OS_FPU_CONTEXT            0x800000D8u  /* the FPU-switched-out context     */
+#define TLS_GUEST_OS_ACTIVE_THREAD_QUEUE    0x800000DCu  /* __OSActiveThreadQueue            */
+#define TLS_GUEST_OS_START_TIME             0x800030D8u  /* __OSStartTime (system-time bias)  */
+#define TLS_GUEST_BOOTINFO_BUS_CLOCK        0x800000F8u  /* OS_BUS_CLOCK                     */
+
+#define TLS_PLATFORM_DEFAULT_TIMEBASE_HZ    60000000u    /* = the runner's 1e6 ticks / 1/60 s */
+
+/* ---- 5. the modelled SPR set (all zero at reset; only the guest writes them) ---------------- */
+u32  tls_platform_msr(void);
+void tls_platform_set_msr(u32 v);
+u32  tls_platform_hid0(void);
+u32  tls_platform_hid2(void);
+void tls_platform_set_hid2(u32 v);
+u32  tls_platform_l2cr(void);
+void tls_platform_set_l2cr(u32 v);
+u32  tls_platform_fpscr(void);
+void tls_platform_set_fpscr(u32 v);
+u32  tls_platform_decrementer(void);
+void tls_platform_set_decrementer(u32 v);
+
+/* ---- 2. the interrupt model ---------------------------------------------------------------- */
+BOOL tls_platform_interrupts_enabled(void);
+int  tls_platform_interrupt_depth(void);   /* diagnostic: how deep the guest nested disables */
+
+/* ---- 3. the time model -------------------------------------------------------------------- */
+enum tls_platform_time_source {
+    TLS_TIME_REAL = 0,      /* a monotonic host clock scaled by `hz` (the default) */
+    TLS_TIME_VIRTUAL = 1    /* advanced only by tls_platform_advance() - deterministic       */
+};
+void   tls_platform_set_time(enum tls_platform_time_source src, u32 hz);
+u32    tls_platform_timebase_hz(void);
+void   tls_platform_advance(u64 ticks);    /* virtual source: the boot harness's frame schedule */
+void   tls_platform_set_virtual_time(u64 ticks);
+OSTime tls_platform_raw_time(void);        /* OSGetTime without OSGetTime's symbol name       */
+
+/* ---- the 8 PPC SPR accessors: DECLARED HERE FOR THE SAME REASON `__fabs` IS DECLARED IN
+ * tls_port_types.h. The decompiled units declare them one at a time (src/OSCache.c, src/GXInit.c),
+ * but a call site with no visible prototype gets C's implicit `int` declaration, and the first draft
+ * of this layer's own smoke test read `PPCMfl2cr()` as `0xffffffff80000000` instead of
+ * `0x80000000` because of exactly that. The declarations are the contract; the definitions are in
+ * tls_platform_ppc.c. ---------------------------------------------------------------------- */
+u32  PPCMfmsr(void);
+void PPCMtmsr(u32 v);
+u32  PPCMfhid0(void);
+u32  PPCMfhid2(void);
+void PPCMthid2(u32 v);
+u32  PPCMfl2cr(void);
+void PPCMtl2cr(u32 v);
+
+/* ---- boot parameters the CW linker script supplied (zero = unset, never invented) ---------- */
+void tls_platform_set_guest_stack(u32 addr /*base/top*/, u32 end /*limit*/);
+u32  tls_platform_guest_stack_addr(void);
+u32  tls_platform_guest_stack_end(void);
+void tls_platform_set_guest_sda(u32 sda_base, u32 sda2_base);
+u32  tls_platform_guest_r1(void);           /* the modelled guest stack pointer (OSGetStackPointer) */
+u32  tls_platform_guest_r2(void);           /* _SDA2_BASE_                                     */
+u32  tls_platform_guest_r13(void);          /* _SDA_BASE_                                      */
+
+/* ---- the one deliberate absence, and the halt path ----------------------------------------- */
+/* OSPanic is transcribed from src/OSError.c, whose last statement is PPCHalt(). The accepted
+ * runner instead PRINTS AND RETURNS (recomp/replacements.c, case 0x805EE160) because the guest
+ * reaches CRT abort() 20 times in the accepted 3 520-frame gate and the run must survive; measured,
+ * those 20 are `abort()` at LR=0x8022B834, a different symbol, and the accepted gate prints ZERO
+ * `[TLS OSPanic]` lines - so the runner's choice is unobservable there and this layer keeps the
+ * SDK behaviour by default. `TLS_PLATFORM_PANIC=return` reproduces the runner for a parity run. */
+void tls_platform_halt(const char* why) __attribute__((noreturn));
+int  tls_platform_panic_returns(void);      /* 1 when TLS_PLATFORM_PANIC=return */
+/* The boot harness owns what "halt" means (item (d)); the default prints and exits. */
+void tls_platform_set_halt(void (*fn)(const char* why));
+
+/* ---- the alarm queue, exposed for the smoke test and for the boot harness -------------------- */
+/* Nothing in this layer walks the queue on a timer: there is no decrementer exception. The
+ * accessors exist so a test can prove the ORDERING the decompiled InsertAlarm produces, and so a
+ * boot harness can decide what to do about a subsystem that is waiting on an alarm that cannot
+ * fire. */
+OSAlarm* tls_platform_alarm_head(void);
+OSAlarm* tls_platform_alarm_tail(void);
+int      tls_platform_alarm_count(void);
+
+/* ---- the SPR accessors the transcribed bodies need (never in the census; see the header) ---- */
+void PPCMtdec(u32 val);
+u32  PPCMffpscr(void);
+void PPCMtfpscr(u32 v);
+
+/* ---- guest DATA the layer reads but does not define (placed by tools/port_defsym.py) --------- */
+/* `__OSFpscrEnableBits` is one of the 8 symbols placed from the image's own symbol map
+ * (0x8087E770); `__OSErrorTable` is 17 pointers at 0x807CB2B0, i.e. DATA, and defining it here would
+ * be the §8 fixed-address model's error rather than its use. */
+extern u32 __OSFpscrEnableBits;
+extern OSErrorHandler __OSErrorTable[OS_ERROR_MAX];
+
+/* ---- the SDK mutex API (no revolution header declares it; the asm bodies are in src/OSMemory.c) */
+void OSInitMutex(OSMutex* mutex);
+void OSLockMutex(OSMutex* mutex);
+void OSUnlockMutex(OSMutex* mutex);
+s32  __OSGetEffectivePriority(OSThread* thread);   /* src/OSThread.c, compiled */
+
+/* ---- the PPCHalt the transcribed OSPanic ends with (defined in tls_platform_ppc.c) ---------- */
+void PPCHalt(void);
+
+/* ---- the named guard for part 4, so an unmapped MEM1 is a message and not a fault ----------- */
+void tls_platform_require_mem1(const char* who);
+
+/* ---- two byte helpers, because a TU that includes revolution/os.h cannot include <string.h>
+ * (include/types.h declares memcpy/memset with a u32 count and MinGW's header uses size_t). ----- */
+void tls_platform_zero(void* p, unsigned n);
+void tls_platform_copy(void* dst, const void* src, unsigned n);
+
+/* ---- A GUEST POINTER IS 4 BYTES (AP-EY's pass-3 lesson, measured inside this layer) ----------
+ * The decompiled OS keeps its current-context pointer at 0x800000D4 and its FPU-context pointer at
+ * 0x800000D8, and the natural way to write that is `*(OSContext**)0x800000D8` - which on x86-64
+ * reads and writes EIGHT bytes and takes 0x800000DC (the active-thread-queue head) with it. The
+ * first smoke-test run of this layer failed two vectors on exactly that, which is AP-EY's
+ * `*(T **)p` class (296 sites, 193 reads / 103 writes) reappearing in new code. Every guest word
+ * below is 4 bytes, and these two helpers are the only way this layer touches one. */
+static inline u32 tls_guest_ld32(u32 addr) { return *(volatile u32*)(uintptr_t)addr; }
+static inline void tls_guest_st32(u32 addr, u32 v) { *(volatile u32*)(uintptr_t)addr = v; }
+static inline void* tls_guest_ptr(u32 addr) { return (void*)(uintptr_t)addr; }
+
+/* ---- guest DATA the DVD layer writes (name carries the address: 0x807D1030) ----------------- */
+extern u32 WaitingQueue_807D1030[];
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* TLS_PLATFORM_H */
