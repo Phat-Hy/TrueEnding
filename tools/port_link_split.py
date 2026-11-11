@@ -11,6 +11,9 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import port_symusage    # AP-EZ: ONE definition of CALLED vs referenced (a prototype is not a call)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'port' / 'generated' / 'c_only_be'
 
@@ -21,21 +24,8 @@ def main():
         return 2
     names = [l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').splitlines()
              if l.strip()]
-    text = []
-    for p in sorted(SRC.glob('*.c')):
-        text.append(p.read_text(encoding='utf-8', errors='replace'))
-    blob = '\n'.join(text)
-    called, referenced, neither = [], [], []
-    for n in names:
-        esc = re.escape(n)
-        is_called = re.search(r'\b' + esc + r'\s*\(', blob) is not None
-        is_used = re.search(r'\b' + esc + r'\b', blob) is not None
-        if is_called:
-            called.append(n)
-        elif is_used:
-            referenced.append(n)
-        else:
-            neither.append(n)
+    blob = port_symusage.load_tree(SRC)
+    called, referenced, neither = port_symusage.classify(names, blob)
     print('undefined symbols: %d' % len(names))
     print('  CALLED as a function (needs CODE): %d' % len(called))
     print('  only REFERENCED (data: place at its address): %d' % len(referenced))
