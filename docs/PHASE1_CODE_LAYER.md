@@ -1982,3 +1982,145 @@ data symbol, two instrument fixes (`--write-fixtures`; the comment-blind prototy
 structural fix (the closed report interval) - against **0.958 %** of the accepted timeline, which is
 **1.96x the entire remaining 166-symbol queue's 0.488 %**.
 
+---
+
+## 20. AP-FM (BATCH 11): THE ARRAY WALKER - 116 bytes for 0.480 %, and TWO OF THE BATCH'S OWN INSTRUMENTS WERE WRONG BEFORE THE BODY WAS
+
+`fn_8009A490` is the best bytes-per-share body left in the whole project: **0.480 % of the accepted
+timeline in 116 PPC bytes**, which is 3.7x the ratio of the closure's root and 4x the ratio of the
+next leaf. It is the second leaf of `atn_HUD_projectWorldPoints`'s closure taken by **`port_chain.py`
+rather than by the share ranking** - it is called only from `asm` bodies, so it is not in the link's
+undefined set and `port_code_price.py` cannot see it at all (AP-FL's lesson, now applied twice).
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 16/16 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 371 passed, 0 failed ===
+    link: 221 undefined reference occurrence(s), 166 distinct
+      CALLED (needs CODE): 165   A 161 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 62 + still-missing 166
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0      (32 kinds, was 31)
+python tools/port_code_proto.py   -> 36 implemented = 36 defined + 0 ; 24 call sites = 18 + 6 refused
+python tools/port_boot_order.py   -> 166 missing, READY 158 / BLOCKED 3, share 0.488 %  (UNCHANGED)
+python tools/port_defsym.py       -> census 604 = 377 + 224 + 3   (3FEC3EE3..., two runs byte-identical)
+python tools/port_chain.py fn_8009A490                -> 0 bodies to write
+python tools/port_chain.py atn_HUD_projectWorldPoints -> 18 bodies / 8 644 B   (was 19 / 8 760)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**No runner byte moved** (`A305A6E7...` / `21DD1C9A...`), so no gate is owed.
+
+| body | PPC bytes | share | retail | what it is |
+|---|---|---|---|---|
+| `fn_8009A490` | 116 | **0.480 %** | 0x8009A490 | 29 instructions: `out[i] = parent * (B[i] * A[i])`, two `bl PSMTXConcat` per iteration |
+
+**THE IDENTITY DOES NOT MOVE, AND THE CLOSURE PRICE DOES** - the same shape as AP-FL, one body
+deep: `228 = RESOLVED 62 + 166`, `READY 158 / BLOCKED 3` and the share are byte-identical to AP-FL
+because the body is reachable only through `asm` call sites; the numbers that CAN see it are
+`port_chain.py` (**19 / 8 760 -> 18 / 8 644**, exactly the 116 bytes), `port_code_proto.py`
+(**35 -> 36** implemented) and the tracked test (**361 -> 371** vectors).
+
+### 20.1 The five slots come from the instruction stream PLUS the one caller
+
+The tree declares `extern void fn_8009A490(void);` in 30 units and never calls it from C, so - as
+with AP-FL's `atn_Matrix_concat` - the declaration says nothing about the slots. They are read out of
+the body (`or r27, r3, r3` .. `or r29, r7, r7`) and out of the one retail caller,
+`src/game_compass.c:543`, inside `atn_Model_updateMatrices`:
+
+```
+    addi r3, r31, 0x30 / bl area_getAreaId
+    mr   r6, r3                       <- the COUNT is an AREA ID
+    mr   r4, r24 / mr r5, r28
+    addi r7, r26, 0x60                <- ONE parent matrix
+    lis  r3, 0xe000                   <- 0xE0000000, the LOCKED L1 SCRATCHPAD
+    bl   fn_8009A490
+```
+
+so the body is `out[i] = parent * (B[i] * A[i])` for i < count, with `out` advanced per matrix,
+`a`/`b` advanced per matrix, and the parent FIXED. The two properties a re-derivation gets wrong are
+both in that line: the FIRST `bl PSMTXConcat` is `(r3, r4, r5) = (r30, r31, r27)`, i.e. **B before
+A**, and the second is `(r29, r27, r27)`, i.e. **the parent on the LEFT of the product it just
+wrote**. `test_focus_matrices()` states both as hand-computed numbers: with
+`parent = R + t(100,200,300)`, `a0 = 2I + t(10,20,30)`, `b0 = I + t(1,2,3)` the translation column of
+`out[0]` is **(122, 189, 333)**, while the swapped source order reads (124, 188, 336) and the
+right-side parent reads (211, 422, 633).
+
+### 20.2 THE LOOP IS TEST-FIRST, AND THE COUNT IS NOT CLAMPED
+
+`b 0x8009A4E8` jumps PAST the body to `cmpwi r28, 0`, so **count 0 writes nothing** - and a do-while,
+the natural C spelling of a loop whose counter is decremented at the bottom, writes one matrix too
+many. That is why the destination is compared as a THREE-matrix array (36 words) with the whole array
+poisoned: the two interesting extremes (`count 0` = nothing written, `count 3` = all of it) and every
+state between them are visible as words, not as an absence.
+
+**`cmpwi`/`bne` on a count of `0xFF......` does not clamp it.** The retail's only caller passes an
+area id, so a negative r6 never happens - but nothing in the body stops it, and the port keeps the
+body. That is the same class as AP-FK's signed modulus: a property of the instruction stream that no
+"reasonable input" reveals. `tls_case_focus_count()` drives 0..3 and deliberately NOT a negative,
+because a negative count is not a failing case, it is a 4-billion-iteration walk into whatever
+follows the destination.
+
+### 20.3 THE COMPARISON: 36 WORDS, AND WHY THE WINDOW CANNOT BE ONE MATRIX
+
+The body writes `count` matrices; the compared region is THREE. Two consequences, both deliberate:
+
+* a matrix the body does not write stays `0xA5A5A5A5` on BOTH sides, so "one matrix too few" and
+  "one matrix too many" are differing words rather than a shorter line;
+* the line is 36 words, which is **more than a fixture row holds** (`fixture.bits[16]`, one of them
+  the return), so `TLS_CASE_FOCUSMV` is on the fixture emitter's skip list with that reason written
+  at the skip, and its bit-exact proof is the tracked test's `test_focus_matrices()`. That is AP-FF
+  trap (c) applied in advance rather than discovered: a fixture that claims to cover a kind it
+  cannot describe is worse than no fixture.
+
+**The emitted line was read before the comparison was believed** (AP-FF (c), AP-FK (b), AP-FL's
+write arm): `0031` (count 0) is thirty-six `A5A5A5A5`; `0063` (count 1) is twelve words and
+twenty-four poison; `0095` (count 2) is twenty-four and twelve; `0127` (count 3) is thirty-six
+written; `0159` is count 0 again. The four shapes are four different lengths of written prefix, which
+is exactly what the count is supposed to control.
+
+### 20.4 Traps measured this session
+
+**(YY) A NEW TEST'S FIRST FAILURE IS MORE OFTEN THE TEST - THIRD AND FOURTH OCCURRENCES, AND BOTH
+IN ONE BATCH.** (i) The expectation composed `ref_mtx_concat(as[k], bs[k])` (A * B) where the body
+computes **B * A** - the very register-order question the body was landed for - so six checks failed
+while the body was right; the tell was that the body's own translation triple `(122, 189, 333)`
+matched the hand computation while `words_differ` disagreed, i.e. READ THE VALUES, not the verdict.
+(ii) `focus_poisoned()` counted the words that were **NOT** poison, which inverted all four of its
+checks: "writes every word" read `36 != 0` and "count 0 writes nothing" read `36 != 36`... and the
+printed count `36` next to a fully-written array is what identified it. A predicate that answers the
+other question is a new sub-shape of AP-XX, and it is cheap: the instrument was one line.
+AP-FK section 18.3 and AP-FL section 19.6 are the same letter; this batch is why it is worth writing
+down twice.
+
+**(ZZ) THE THIRD OPEN ORDINAL RANGE WAS IN THE ORACLE'S DRIVER.** AP-FL closed the report arm's
+interval (`DTOR .. TEXALLOC`) and fixed the write arm's ordering; AP-FM found the driver's
+`else if (fn >= TLS_CASE_DESTROY)` - which would have run `fn_80084E78` for ordinal 31 - and closed
+it to the pair (`DESTROY`, `RELEASE`). Its final `else` used to run `PSVECMag` for **any** kind
+without an arm, so a kind whose probe arm was also missing could agree `ret == 0` on both sides; it
+now prints `ORACLE: no arm for kind N` and exits 2. **All three ordinal ranges in the harness are now
+closed**, which is the structural fix rather than the exception list AP-FK used.
+
+**(AAA) A `bc` SENSE BIT APPEARS IN THE BODY AND WAS DECODED FROM THE EMITTER, NOT FROM THE
+MNEMONIC.** The loop's exit is rendered `bc 4, 2, 0x8009A4B8`, which reads like `ble`; `BO` bit 3 is
+the sense bit (AP-FG trap (a)), so it is `bne`, which is what the `src` block says. The emitter's own
+`branch_condition` (`cr_ok = ((bo >> 3) & 1) ? set : !set`) settles it.
+
+### 20.5 What was refused, what was not placed, and what the layer introduced
+
+**Refused (measured):** driving a NEGATIVE count (a 4-billion-iteration walk, not a case - the
+comparison cannot pay a timeout for it), and a fixture row for this kind (36 words > 15; the tracked
+test carries it instead). `fn_8009A504` (128 B, 0.059 %), the per-index sibling in the same unit, is
+**not refused but priced**: it is the same shape with an index indirection, and it is worth a
+fraction of this batch.
+
+**Not placed: nothing.** `NEWLY undefined: 0`, and **no data symbols** - the body reads no global, so
+the data layer did not move: **`604 = 377 + 224 + 3`**, fixed point `3FEC3EE3...`, two consecutive
+runs byte-identical.
+
+**Introduced and supplied: `port/code/focus.c`** (the body), one prototype in `tls_guest_api.h`, the
+case kind, the 36-word compared window, and `test_focus_matrices()` as a third reading. **Introduced
+as a mechanism:** nothing new - `--write-fixtures` (AP-FL) paid for itself on the first run, and the
+batch's two instrument fixes are the closed driver range and the loud default.

@@ -233,7 +233,21 @@ int main(void) {
             atn_Matrix_concat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_M2,
                               (const void*)(uintptr_t)TLS_CASE_M);
             break;
+        /* ---- AP-FM: the head's closure's best bytes-per-share leaf ---------------------------- */
+        case TLS_CASE_FOCUSMV:
+            /* the walker: three source matrices each, ONE fixed parent, and a count of 0..3 from the
+             * shared generator. The destination is poisoned whole by `tls_case_write`, so a matrix
+             * the body does not write is a differing word and not a leftover. */
+            fn_8009A490((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        tls_case_focus_count(index),
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+            break;
         default:
+            /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
+             * so the omission is a differing word rather than a pass - and the oracle fails loudly
+             * for its own half (`ORACLE: no arm for kind ...`). */
             break;
         }
         tls_case_report(index, load_word, ret);

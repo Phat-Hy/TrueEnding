@@ -40,6 +40,21 @@
 #define TLS_CASE_OBJ   (TLS_CASE_SCRATCH + 0x400u)   /* AP-FB: an object (12 words)      */
 #define TLS_CASE_OBJ2  (TLS_CASE_SCRATCH + 0x500u)   /* AP-FB: the LoadHandle payload    */
 
+/* 5c.46 AP-FM: `fn_8009A490`'s five slots. The DESTINATION is an ARRAY of THREE matrices (0x90
+ * bytes) and it is poisoned whole, because the body writes exactly `count` of them and the count is
+ * a case input (0..3): a matrix the body does not write has to be a differing word, not a leftover.
+ * The two source arrays are three matrices each, so the per-iteration `addi ..., 0x30` advance is
+ * observable; the PARENT is ONE matrix and must NOT advance (a body that advanced it too would
+ * multiply element 0 of the parent into all three outputs, which the compared array shows).
+ * Disjoint from every block this file already places - they top out at 0xC000 (the locked cache's
+ * four model words), and this batch's four blocks sit at 0xE000..0xE3FF. */
+#define TLS_CASE_FOCUS_OUT (TLS_CASE_SCRATCH + 0xE000u)   /* 3 x Mtx, the compared region */
+#define TLS_CASE_FOCUS_A   (TLS_CASE_SCRATCH + 0xE100u)   /* 3 x Mtx, advanced            */
+#define TLS_CASE_FOCUS_B   (TLS_CASE_SCRATCH + 0xE200u)   /* 3 x Mtx, advanced            */
+#define TLS_CASE_FOCUS_P   (TLS_CASE_SCRATCH + 0xE300u)   /* 1 x Mtx, FIXED               */
+#define TLS_CASE_FOCUS_MTXS 3u
+#define TLS_CASE_FOCUS_WORDS (TLS_CASE_FOCUS_MTXS * 12u)  /* 36 compared words            */
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -169,7 +184,9 @@ enum tls_case_fn {
     TLS_CASE_MTXCONCAT = 28,     /* PSMTXConcat                    (retail 0x805F89F0)     */
     TLS_CASE_MCOPY = 29,         /* atn_Matrix_copy                (retail 0x8008CD1C)     */
     TLS_CASE_MCONCAT = 30,       /* atn_Matrix_concat              (retail 0x8008CD50)     */
-    TLS_CASE_KINDS = 31
+    /* AP-FM: the head's closure's best bytes-per-share leaf - the array walker over PSMTXConcat */
+    TLS_CASE_FOCUSMV = 31,       /* fn_8009A490                    (retail 0x8009A490)     */
+    TLS_CASE_KINDS = 32
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -221,6 +238,32 @@ static unsigned int tls_case_vtxhook_value(unsigned int index) {
  * compared difference rather than an untested path). */
 static void tls_case_matrix_b(unsigned int index, unsigned int w[TLS_CASE_WORDS]) {
     tls_case_words(index * 3u + 1u, w);
+}
+
+/* 5c.46 AP-FM: `fn_8009A490`'s COUNT, 0..3. It is the case's ORDINAL (`index / KINDS`), never
+ * `index & 1` - for a fixed kind `index = 31 + 32m`, so `index & 1` is always 1 and the low half of
+ * the range would never run (AP-FF trap (a), measured there as "the no-payload half never ran").
+ *
+ * ZERO IS THE IMPORTANT ONE: the body's loop is TEST-FIRST (`b` past the body to `cmpwi r28, 0`), so
+ * a count of 0 writes NOTHING. A do-while - the "natural" C spelling of a loop whose counter is
+ * decremented at the bottom - writes one matrix too many, and because the destination is poisoned
+ * whole the extra matrix is a differing word instead of a silent no-op. */
+static unsigned int tls_case_focus_count(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % (TLS_CASE_FOCUS_MTXS + 1u);
+}
+
+/* AP-FM: element k of a source array (k < 3) for side 0 (array A) or 1 (array B), and the parent.
+ * The six operand indices are `index*7 + 2k + side` = 0..5 and the parent's is `index*7 + 6`, so the
+ * seven blocks are seven DIFFERENT LCG streams - distinct from each other and from the two AP-FL
+ * matrices (`index` and `index * 3 + 1`). A shared stream would let a case compare a product of two
+ * blocks that hold the same words, which is the shape that agrees on both sides for the wrong
+ * reason. */
+static void tls_case_focus_matrix(unsigned int index, unsigned int k, unsigned int side,
+                                  unsigned int w[TLS_CASE_WORDS]) {
+    tls_case_words(index * 7u + 2u * k + side, w);
+}
+static void tls_case_focus_parent(unsigned int index, unsigned int w[TLS_CASE_WORDS]) {
+    tls_case_words(index * 7u + 6u, w);
 }
 
 /* =============================================================================================
@@ -615,6 +658,30 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_MTX2 + 4u * (unsigned int)i, 0xA5A5A5A5u ^ wb[i]);
         return;
     }
+    if (fn == TLS_CASE_FOCUSMV) {
+        /* AP-FM: three source matrices per array, one parent, and a 36-word POISONED destination.
+         *
+         * THIS ARM MUST SIT ABOVE `if (fn >= TLS_CASE_DTOR)` BELOW, and the reason is the measured
+         * one from the arm above: ordinal 31 IS >= DTOR, so an arm placed below the range runs the
+         * closure's seeding and `return`s with the operands never written - and then both sides
+         * read the previous case's leftovers and AGREE. The poison is what makes a matrix the body
+         * does not write (count 0, or the matrices past the count) a differing word rather than a
+         * stale one, and there are two ways to leave one unwritten. */
+        unsigned int wf[TLS_CASE_WORDS];
+        int k;
+        for (k = 0; k < (int)TLS_CASE_FOCUS_MTXS; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focus_matrix(index, (unsigned int)k, 0u, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_A + off + 4u * (unsigned int)i, wf[i]);
+            tls_case_focus_matrix(index, (unsigned int)k, 1u, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+        }
+        tls_case_focus_parent(index, wf);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_P + 4u * (unsigned int)i, wf[i]);
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -983,6 +1050,15 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     else if (fn == TLS_CASE_MTXCONCAT)  { addr = TLS_CASE_MTX;         count = 12; }
     else if (fn == TLS_CASE_MCOPY)      { addr = TLS_CASE_MTX2;        count = 12; }
     else if (fn == TLS_CASE_MCONCAT)    { addr = TLS_CASE_MTX;         count = 12; }
+    /* AP-FM: the walker's destination is THREE matrices, not one, because the body writes exactly
+     * `count` of them (0..3) and the count is part of what is being proven. That makes the line 36
+     * words - more than a fixture row holds (`fixture.bits[16]`, one of them the return) - so this
+     * kind is on the fixture emitter's skip list and its bit-exact proof is
+     * `code_test.c`'s `test_focus_matrices()`, which computes the product from the operands.
+     * The unreached matrices are NOT omitted from the line: they stay poisoned on both sides, which
+     * is what makes "one matrix too few" and "one matrix too many" differing words. */
+    else if (fn == TLS_CASE_FOCUSMV)    { addr = TLS_CASE_FOCUS_OUT;
+                                          count = (int)TLS_CASE_FOCUS_WORDS; }
 
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));

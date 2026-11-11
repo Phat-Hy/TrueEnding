@@ -223,7 +223,7 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -235,6 +235,12 @@ def fixture_table_lines(per_kind=3):
             #    AP-FF's trap (c) is why they are SKIPPED rather than recorded with whatever
             #    8-character tokens happen to appear - a fixture that claims to cover a kind it
             #    cannot describe is worse than no fixture.
+            # 31 TLS_CASE_FOCUSMV (AP-FM) is a contiguous word list but it is THIRTY-SIX words long,
+            #    and a fixture row holds sixteen (`fixture.bits[16]`, one of them the return) - the
+            #    window cannot shrink either: it is three matrices because the body writes `count`
+            #    of them and the unreached ones stay poisoned, which is what makes "one matrix too
+            #    few/many" a differing word. Its bit-exact proof is `code_test.c`'s
+            #    `test_focus_matrices()`, which computes the product from the operands by hand.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

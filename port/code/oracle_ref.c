@@ -316,8 +316,50 @@ static void o_atn_Matrix_concat(CPUState* c, u32 ab, u32 b, u32 a) {
     o_PSMTXConcat(c, c->gpr[3], c->gpr[4], c->gpr[5]);   /* b PSMTXConcat */
 }
 
+/* ---- void fn_8009A490(void* dst, const void* a, const void* b, u32 count, const void* parent) --
+ * 29 instructions, retail 0x8009A490, 116 PPC bytes. Note what the argument slots ARE in this
+ * order: the SECOND source array is PSMTXConcat's first matrix (`or r3, r30, r30` after
+ * `or r30, r5, r5`), so the product is `B * A` and then `parent * (B * A)`.
+ *
+ * THE PROLOGUE IS MODELLED, NOT SKIPPED. `stmw r27, 12(r1)` / `lmw r27, 12(r1)` are the ABI's
+ * promise that r27..r31 come back, and a model that assigns `c->gpr[27..31]` without restoring them
+ * is AP-FH trap (a) exactly (there a modelled callee's `r31` changed its caller's `cmpwi r31, 0`).
+ * The guest FRAME (r1) is not reconstructed - this layer has no guest stack (AP-FD refusal #3) - so
+ * the five save slots are C locals, which is what `stmw`/`lmw` mean for this body.
+ *
+ * The loop is TEST-FIRST (`b 0x8009A4E8` before the body), and `bc 4, 2` is `bne` because the `bc`
+ * sense bit is BO bit 3, not the low bit (AP-FG trap (a)).                             */
+static void o_fn_8009A490(CPUState* c, u32 dst, u32 a, u32 b, u32 count, u32 parent) {
+    u32 save[5];                                        /* stmw r27, 12(r1) */
+
+    save[0] = c->gpr[27];
+    save[1] = c->gpr[28];
+    save[2] = c->gpr[29];
+    save[3] = c->gpr[30];
+    save[4] = c->gpr[31];
+    c->gpr[27] = dst;                                   /* or   r27, r3, r3    */
+    c->gpr[31] = a;                                     /* or   r31, r4, r4    */
+    c->gpr[30] = b;                                     /* or   r30, r5, r5    */
+    c->gpr[28] = count;                                 /* or   r28, r6, r6    */
+    c->gpr[29] = parent;                                /* or   r29, r7, r7    */
+    while (c->gpr[28] != 0u) {                          /* cmpwi r28, 0 ; bne  */
+        o_PSMTXConcat(c, c->gpr[30], c->gpr[31], c->gpr[27]);   /* bl 0x805F89F0 */
+        o_PSMTXConcat(c, c->gpr[29], c->gpr[27], c->gpr[27]);   /* bl 0x805F89F0 */
+        c->gpr[27] += 0x30u;                            /* addi r27, r27, 48   */
+        c->gpr[28] -= 1u;                               /* addi r28, r28, -1   */
+        c->gpr[31] += 0x30u;                            /* addi r31, r31, 48   */
+        c->gpr[30] += 0x30u;                            /* addi r30, r30, 48   */
+    }
+    c->gpr[27] = save[0];                               /* lmw r27, 12(r1)     */
+    c->gpr[28] = save[1];
+    c->gpr[29] = save[2];
+    c->gpr[30] = save[3];
+    c->gpr[31] = save[4];
+}
+
 /* ---- the driver ------------------------------------------------------------------------------ */
 static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
+
 
 static u32 bits_of_f32(float v) {
     u32 bits;
@@ -1445,10 +1487,22 @@ int main(void) {
         } else if (fn == TLS_CASE_MCONCAT) {
             o_atn_Matrix_concat(&s_cpu, TLS_CASE_MTX, TLS_CASE_M2, TLS_CASE_M);
             ret = 0u;
-        } else if (fn >= TLS_CASE_DESTROY) {
+        } else if (fn == TLS_CASE_FOCUSMV) {
+            /* AP-FM: the array walker over the three matrix leaves. The COUNT comes from the shared
+             * generator, so the two sides cannot disagree about how many matrices they walk, and
+             * count 0 is the case that proves the loop is test-first. */
+            o_fn_8009A490(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
+                          tls_case_focus_count(index), TLS_CASE_FOCUS_P);
+            ret = 0u;
+        } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
-             * directly with all three flag classes (-1, 0, +1). */
+             * directly with all three flag classes (-1, 0, +1).
+             *
+             * AP-FM: THIS WAS `fn >= TLS_CASE_DESTROY`, AN OPEN RANGE, i.e. AP-FK trap (b) waiting
+             * for the next kind - and AP-FM's kind is above it. It is now the CLOSED pair
+             * (`DESTROY`, `RELEASE`), the same structural fix AP-FL made to the report arm's
+             * interval: a kind added above cannot inherit this arm's body by existing. */
             u32 m = index / (unsigned int)TLS_CASE_KINDS;
             if (fn == TLS_CASE_DESTROY) {
                 o_dungeon_destroyContext(&s_cpu, TLS_G_LBL_807C709C, (m & 1u) ? 1u : 0u);
@@ -1457,7 +1511,7 @@ int main(void) {
                 u32 flags[3] = { 0xFFFFFFFFu, 0u, 1u };
                 ret = o_fn_80084E78(&s_cpu, TLS_CASE_DUNGEON, flags[m % 3u]);
             }
-        } else {
+        } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
             if (fn == TLS_CASE_DOT)
@@ -1466,6 +1520,16 @@ int main(void) {
                 ret = bits_of_f32(o_PSVECSquareMag(&s_cpu));
             else
                 ret = bits_of_f32(o_PSVECMag(&s_cpu));
+        } else {
+            /* A KIND WITH NO ARM IS A HARNESS HOLE, NOT A CASE. The old last branch was
+             * `else` -> PSVECMag, so ANY kind without an arm above ran the vector magnitude - and
+             * if the probe ran nothing at all, `ret` agreed (0 == 0) whenever the compared region
+             * was not poisoned. Fail LOUDLY instead: the comparison cannot see this class on its
+             * own (AP-FF trap (c), AP-FK trap (b), AP-FL's write arm - the third occurrence is why
+             * this arm exists rather than another comment). */
+            __builtin_printf("ORACLE: no arm for kind %d at index %u - a kind that is not listed\n"
+                             "        here would run ANOTHER body's code in its place\n", fn, index);
+            return 2;
         }
         tls_case_report(index, load_word, ret);
     }

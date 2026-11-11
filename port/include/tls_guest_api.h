@@ -83,6 +83,20 @@ void PSMTXConcat(const void *a, const void *b, void *ab);
 void atn_Matrix_copy(void *dst, const void *src);
 void atn_Matrix_concat(void *ab, const void *b, const void *a);
 
+/* ---- focus.c ------------------------------------------------------------------------------- */
+/* 5c.46 AP-FM: `game_focus.c`'s matrix-array walker. The tree declares it `(void)` in 30 units
+ * and NEVER calls it from C, so - exactly like the three names above - the five slots come from the
+ * instruction stream plus the ONE caller (`src/game_compass.c:543`), which is the whole evidence:
+ *   r3 = the DESTINATION array (the caller passes `lis r3, 0xe000`, i.e. 0xE0000000, the locked L1
+ *        scratchpad this layer maps - see the platform layer's part 6);
+ *   r4 = source array A, r5 = source array B (both advance by one Mtx per iteration);
+ *   r6 = the COUNT (`mr r6, r3` after `bl area_getAreaId`, so the retail's count is an AREA ID);
+ *   r7 = ONE parent matrix that does NOT advance.
+ * The body is `out[i] = parent * (B[i] * A[i])`, and the ORDER is the instruction stream's: the
+ * first `bl PSMTXConcat` is (r30, r31, r27) = (B, A, out). `port_code_proto.py` reads zero call
+ * sites for it, which is why the evidence lives here. */
+void fn_8009A490(void *dst, const void *a, const void *b, u32 count, const void *parent);
+
 /* =============================================================================================
  * 5c.46 AP-FB (BATCH 1): THE INTEGER / POINTER CLASS. The five above are GEKKO paired-single
  * math; these seven are the OTHER shape the remaining queue is made of - a leaf that touches a
