@@ -829,7 +829,17 @@ def _emit(pc, kind, ops, body, callee, cont, ins_list, ibset=frozenset(), last=F
                 raise Refuse('%s with rA = 0' % kind)   # reserved by the ISA: no update register
             ea = 'cpu->gpr[%d]' % b if a == 0 else 'cpu->gpr[%d] + cpu->gpr[%d]' % (a, b)
             indexed = 'true'
-            upd = a
+            # 5c.46 AP-EV: AN INDEXED psq FORM IS NOT AN UPDATE FORM. This read `upd = a` for every
+            # `*x` kind, so `psq_lx` (180 sites in this binary) and `psq_stx` (176) - the two
+            # NON-updating indexed forms - wrote `rA = EA`. The chunk does not: `psq_lx f31, r1, r0, 0, 0`
+            # renders as `ea = gpr[1] + gpr[0]; ppc_psq_load_inline(...)` with no `gpr[1] = ea`, and the
+            # ISA's update forms are `psq_lu`/`psq_stu` (D-form, 217/161 sites, handled below) and
+            # `psq_lux` (X-form, 5 sites, `ux`). Nothing caught it until `fn_8022DD1C`'s re-emit because
+            # every body emitted since AP-CG happened to contain only the D-form: the first file with a
+            # psq_stx/psq_lx site was this one, and the 900-frame `native_regs.ps1` filter named it as
+            # `0x8022F9D4 ... first=gpr1` on 1 call - the frame pointer walked up 3912, 3896, 3880, ...
+            # instead of staying put. The update is `ux` only.
+            upd = a if kind.endswith('ux') else None
         else:
             m = re.match(r'f(\d+), ' + IMM + r'\((r\d+)\), (\d+), (\d+)$', ops)
             if not m: raise Refuse(ops)
