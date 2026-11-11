@@ -64,6 +64,13 @@ typedef struct tls_boot_state {
     u32  db_stack_addr;
     u32  arena_lo;
     u32  arena_hi;
+    /* AP-FA item (b): the SDA pair, derived the same way. The two FILE-BACKED sections inside the
+     * bss range are `.sdata` and `.sdata2` (retail 0x8087D6C0 / 0x808805A0) and the bases are
+     * those addresses + 0x8000 - see tls_platform_boot.c for the two cross-checks. */
+    u32  sdata_addr;
+    u32  sdata2_addr;
+    u32  sda_base;                          /* _SDA_BASE_  -> r13 */
+    u32  sda2_base;                         /* _SDA2_BASE_ -> r2  */
     u32  timebase_hz;                       /* OS_BUS_CLOCK / 4, read out of the boot info block   */
     char image_path[260];
 } tls_boot_state;

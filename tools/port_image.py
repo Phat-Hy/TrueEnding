@@ -107,6 +107,69 @@ def read_elf(path):
     return data, e_entry, segs
 
 
+def read_elf_sections_and_symbols(path):
+    """AP-FA item (b): the rebuild's SECTION ADDRESSES and its `_SDA_BASE_`/`_SDA2_BASE_` values.
+    Used ONLY to validate the +0x8000 convention on the rebuild's own layout - never as the retail
+    values (its layout is 73 460 B smaller; see the header of this tool)."""
+    data = open(path, 'rb').read()
+    if data[:4] != b'\x7fELF' or data[4] != 1 or data[5] != 2:
+        return {}, {}
+    e_shoff, = struct.unpack_from('>I', data, 0x20)
+    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from('>HHH', data, 0x2E)
+    secs = []
+    for i in range(e_shnum):
+        off = e_shoff + i * e_shentsize
+        f = struct.unpack_from('>10I', data, off)
+        secs.append(f)
+    stroff = secs[e_shstrndx][4]
+
+    def sname(off):
+        end = data.index(b'\0', stroff + off)
+        return data[stroff + off:end].decode('latin-1')
+
+    sections = {}
+    for f in secs:
+        sections[sname(f[0])] = (f[3], f[5])       # (addr, size)
+    symbols = {}
+    symtab = next((f for f in secs if f[1] == 2), None)   # SHT_SYMTAB
+    if symtab:
+        offset, size, link, entsize = symtab[4], symtab[5], symtab[6], symtab[9]
+        strtab = secs[link]
+        strdata = data[strtab[4]:strtab[4] + strtab[5]]
+        for i in range(size // entsize):
+            st_name, st_value = struct.unpack_from('>II', data, offset + i * entsize)
+            end = strdata.index(b'\0', st_name)
+            symbols[strdata[st_name:end].decode('latin-1')] = st_value
+    return sections, symbols
+
+
+def sda_displacements(chunk_dir):
+    """Every `r2`/`r13` displacement in the retail code, read from the chunks' own disassembly
+    comments. A SECOND DERIVATION of the SDA pair: with the right base every one of these
+    accesses must land inside its section, and the lowest `r13` access must be exactly the first
+    byte of `.sdata`."""
+    import re
+    pat = re.compile(r'// [0-9A-F]{8}: \S+\s+[^,]+, (-?\d+)\((r13|r2)\)')
+    lo = {'r13': 0, 'r2': 0}
+    hi = {'r13': -10 ** 9, 'r2': -10 ** 9}
+    n = {'r13': 0, 'r2': 0}
+    if not os.path.isdir(chunk_dir):
+        return None
+    for fn in sorted(os.listdir(chunk_dir)):
+        if not fn.endswith('.c'):
+            continue
+        for line in open(os.path.join(chunk_dir, fn), encoding='utf-8', errors='replace'):
+            m = pat.search(line)
+            if not m:
+                continue
+            d = int(m.group(1))
+            r = m.group(2)
+            n[r] += 1
+            lo[r] = min(lo[r], d)
+            hi[r] = max(hi[r], d)
+    return {'n': n, 'lo': lo, 'hi': hi}
+
+
 def region_of(addr):
     if MEM1_BASE <= addr < MEM1_BASE + MEM1_SIZE:
         return 'MEM1'
@@ -179,6 +242,76 @@ def main():
              ', '.join('%s@0x%08X' % (s[0], s[1]) for s in covered) if covered else 'none'))
     print('  -> the loader must ZERO THE COMPLEMENT of those sections, not the whole range')
 
+    ok = True
+
+    # ---- item (b): THE SDA PAIR, from the same script and the same image -----------------------
+    # `asm/ldscript.lcf` orders the group `.data .bss .sdata .sbss .sdata2 .sbss2`, so the two
+    # FILE-BACKED sections inside the bss range are `.sdata` and `.sdata2`, in address order. The
+    # SDA bases are those addresses + 0x8000 (the EABI convention, validated below on the rebuild),
+    # and the pair is CROSS-CHECKED against the retail code's own r2/r13 displacements.
+    above = sorted(covered, key=lambda s: s[1])
+    sda_base = sda2_base = 0
+    if len(above) >= 2:
+        sdata_addr, sdata2_addr = above[0][1], above[1][1]
+        sda_base, sda2_base = sdata_addr + 0x8000, sdata2_addr + 0x8000
+        print('\nthe SDA pair (item (b)), derived the way _stack_addr was:')
+        print('  .sdata         = 0x%08X   (the first file-backed section above .bss)' % sdata_addr)
+        print('  .sdata2        = 0x%08X   (the second)' % sdata2_addr)
+        print('  _SDA_BASE_     = 0x%08X   (.sdata  + 0x8000 -> r13)' % sda_base)
+        print('  _SDA2_BASE_    = 0x%08X   (.sdata2 + 0x8000 -> r2 )' % sda2_base)
+        align_ok = (sdata_addr % 0x10 == 0) and (sdata2_addr % 0x20 == 0)
+        print('  section alignment: .sdata %s 0x10, .sdata2 %s 0x20 -> %s'
+              % ('aligned to' if sdata_addr % 0x10 == 0 else 'NOT aligned to',
+                 'aligned to' if sdata2_addr % 0x20 == 0 else 'NOT aligned to',
+                 'ok' if align_ok else 'MISALIGNED'))
+        ok = ok and align_ok
+
+        # CROSS-CHECK 1: the convention, on the DECOMP'S REBUILD (whose own section addresses and
+        # SDA symbols are both readable). If +0x8000 is not its rule, this derivation is wrong.
+        if os.path.exists(a.elf):
+            esec, esym = read_elf_sections_and_symbols(a.elf)
+            if '.sdata' in esec and '_SDA_BASE_' in esym and '.sdata2' in esec and '_SDA2_BASE_' in esym:
+                d1 = esym['_SDA_BASE_'] - esec['.sdata'][0]
+                d2 = esym['_SDA2_BASE_'] - esec['.sdata2'][0]
+                print('  cross-check 1 (the convention, on the REBUILD\'s own layout): .sdata 0x%08X'
+                      ' -> _SDA_BASE_ 0x%08X (+0x%X) ; .sdata2 0x%08X -> _SDA2_BASE_ 0x%08X (+0x%X) -> %s'
+                      % (esec['.sdata'][0], esym['_SDA_BASE_'], d1, esec['.sdata2'][0],
+                         esym['_SDA2_BASE_'], d2, 'AGREE on +0x8000'
+                         if d1 == 0x8000 and d2 == 0x8000 else 'DISAGREE'))
+                ok = ok and (d1 == 0x8000 and d2 == 0x8000)
+
+        # CROSS-CHECK 2: the RESULT, against every r2/r13 displacement in the retail code. This is a
+        # second derivation, not a corroboration: the base is pinned by containment, and by the
+        # lowest r13 access landing exactly on .sdata's first byte.
+        dis = sda_displacements(os.path.join('build', 'recomp', 'generated', 'chunks'))
+        if dis and dis['n']['r13'] and dis['n']['r2']:
+            print('  cross-check 2 (the result, against the retail code\'s OWN displacements):')
+            print('    r13: %d access(es), displacement %d..%d -> 0x%08X..0x%08X   [.sdata 0x%08X.., '
+                  '.sbss ends 0x%08X]'
+                  % (dis['n']['r13'], dis['lo']['r13'], dis['hi']['r13'],
+                     sda_base + dis['lo']['r13'], sda_base + dis['hi']['r13'], sdata_addr,
+                     sdata2_addr))
+            print('    r2 : %d access(es), displacement %d..%d -> 0x%08X..0x%08X   [.sdata2 0x%08X..'
+                  ', .sbss2 ends 0x%08X]'
+                  % (dis['n']['r2'], dis['lo']['r2'], dis['hi']['r2'],
+                     sda2_base + dis['lo']['r2'], sda2_base + dis['hi']['r2'], sdata2_addr,
+                     static_end))
+            sda_lo = sda_base + dis['lo']['r13']
+            sda_hi = sda_base + dis['hi']['r13']
+            sda2_lo = sda2_base + dis['lo']['r2']
+            sda2_hi = sda2_base + dis['hi']['r2']
+            in_sda = sdata_addr <= sda_lo and sda_hi < sdata2_addr
+            in_sda2 = sdata2_addr <= sda2_lo and sda2_hi < static_end
+            print('    containment: r13 %s ; r2 %s ; lowest r13 access is .sdata\'s first byte: %s'
+                  % ('INSIDE .sdata/.sbss' if in_sda else 'OUTSIDE',
+                     'INSIDE .sdata2/.sbss2' if in_sda2 else 'OUTSIDE',
+                     'YES' if sda_lo == sdata_addr else 'NO (0x%08X)' % sda_lo))
+            ok = ok and in_sda and in_sda2 and sda_lo == sdata_addr
+    else:
+        print('\nthe SDA pair: NOT DERIVED (%d file-backed section(s) above .bss)' % len(above))
+        ok = False
+
+
     # ---- the two symbols, DERIVED from the image and the linker script -----------------------
     stack_addr, db_stack_addr, arena_lo, arena_hi = derive(static_end)
     print('\nasm/ldscript.lcf evaluated against the measured static end:')
@@ -230,7 +363,11 @@ def main():
         f.write('-Wl,--defsym,_db_stack_addr=0x%08X\n' % db_stack_addr)
         f.write('-Wl,--defsym,__ArenaLo=0x%08X\n' % arena_lo)
         f.write('-Wl,--defsym,__ArenaHi=0x%08X\n' % arena_hi)
-    print('defsym -> %s (5 line(s); _stack_addr/_stack_end are DERIVED, not refused)' % a.defsym_out)
+        if sda_base and sda2_base:
+            f.write('-Wl,--defsym,_SDA_BASE_=0x%08X\n' % sda_base)
+            f.write('-Wl,--defsym,_SDA2_BASE_=0x%08X\n' % sda2_base)
+    print('defsym -> %s (%d line(s); _stack_addr/_stack_end and the SDA pair are DERIVED, not '
+          'refused)' % (a.defsym_out, 7 if (sda_base and sda2_base) else 5))
     print('\nENTRY 0x%08X' % entry)
     return 0 if ok else 1
 

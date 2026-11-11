@@ -217,6 +217,30 @@ int main(void) {
     check_eq("tls_platform_guest_stack_end() == the measured static end",
              (unsigned long long)tls_platform_guest_stack_end(), (unsigned long long)st.static_end);
 
+    /* ---- 8. THE SDA PAIR (AP-FA item (b)) --------------------------------------------- */
+    /* derived from the two file-backed sections inside the bss range + the EABI's 0x8000, and
+     * cross-checked against the retail code's own r2/r13 displacements in tools/port_image.py */
+    check_eq(".sdata is the first file-backed section above .bss", (unsigned long long)st.sdata_addr,
+             0x8087D6C0ull);
+    check_eq(".sdata2 is the second", (unsigned long long)st.sdata2_addr, 0x808805A0ull);
+    check_eq("_SDA_BASE_ = .sdata + 0x8000", (unsigned long long)st.sda_base, 0x808856C0ull);
+    check_eq("_SDA2_BASE_ = .sdata2 + 0x8000", (unsigned long long)st.sda2_base, 0x808885A0ull);
+    check_eq("tls_platform_guest_r13() is _SDA_BASE_", (unsigned long long)tls_platform_guest_r13(),
+             0x808856C0ull);
+    check_eq("tls_platform_guest_r2() is _SDA2_BASE_", (unsigned long long)tls_platform_guest_r2(),
+             0x808885A0ull);
+    /* the point of the pair: a code sequence's `lfs f1, -80(r2)` (0x805F919C in the retail image,
+     * inside PSMTXQuat) must reach the 1.0 constant the decomp tree names lbl_80888550 */
+    if (st.sda2_base) {
+        u32 ea = st.sda2_base - 80u;
+        u32 word = tls_be32_ld((void*)(uintptr_t)ea);   /* guest DATA: big-endian bytes */
+        check_eq("r2 - 80 reaches 0x80888550 (the 1.0 constant)", (unsigned long long)ea, 0x80888550ull);
+        check_eq("and the word there is 0x3F800000 (big-endian 1.0)", (unsigned long long)word,
+                 0x3F800000ull);
+    } else {
+        check_eq("the SDA pair is set after a load", 0ull, 1ull);
+    }
+
     printf("\n=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

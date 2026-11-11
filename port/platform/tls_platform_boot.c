@@ -185,9 +185,43 @@ int tls_boot_load(const char* path, tls_boot_state* out) {
     out->arena_lo = (out->db_stack_addr + 0x1f) & ~0x1fu;
     out->arena_hi = 0x81700000u;                                       /* the script's own constant */
 
+    /* ---- 4b. THE SDA PAIR (AP-FA item (b)): _SDA_BASE_ / _SDA2_BASE_ ----------------------
+     * The linker script orders the group `.data .bss .sdata .sbss .sdata2 .sbss2`, and a DOL
+     * carries no section NAMES - but the two FILE-BACKED sections that live inside the bss range
+     * are `.sdata` and `.sdata2`, in address order (retail 0x8087D6C0 and 0x808805A0). The SDA
+     * bases are those two addresses + 0x8000, the EABI small-data-area convention. Two
+     * independent checks, both printed by `tools/port_image.py`:
+     *   1. THE CONVENTION is validated on the decomp's REBUILD, whose own layout we can read:
+     *      `.sdata` 0x8086B390 -> `_SDA_BASE_` 0x80873390 and `.sdata2` 0x8086E280 ->
+     *      `_SDA2_BASE_` 0x80876280, i.e. exactly +0x8000 in both cases.
+     *   2. THE RESULT is cross-checked against the RETAIL CODE's own displacements: all 41 875
+     *      `r2`-relative accesses in the retail text land inside .sdata2 with
+     *      _SDA2_BASE_ = 0x808885A0, and all 25 115 `r13`-relative ones inside .sdata/.sbss with
+     *      _SDA_BASE_ = 0x808856C0 - the lowest `r13` access being EXACTLY .sdata's first byte.
+     * If the two sections are not both present the pair stays 0 (unset), never a guess. */
+    {
+        u32 inside[4];
+        u32 count = 0;
+        for (i = 0; i < sec && count < 4u; ++i) {
+            u32 a = out->sections[i].addr;
+            if (out->sections[i].size && a >= bss_addr && a < bss_addr + bss_size) {
+                u32 j = count;
+                while (j > 0 && inside[j - 1] > a) { inside[j] = inside[j - 1]; --j; }
+                inside[j] = a;
+                ++count;
+            }
+        }
+        if (count >= 2u) {
+            out->sdata_addr = inside[0];
+            out->sdata2_addr = inside[1];
+            out->sda_base = inside[0] + 0x8000u;
+            out->sda2_base = inside[1] + 0x8000u;
+        }
+    }
+
     /* hand them to the platform layer's boot parameters (part 4 of tls_platform.h) */
     tls_platform_set_guest_stack(out->stack_addr, out->stack_end);
-    tls_platform_set_guest_sda(0u, 0u);   /* _SDA_BASE_/_SDA2_BASE_ are not in the image's map either */
+    tls_platform_set_guest_sda(out->sda_base, out->sda2_base);
 
     tls_boot_write_bootinfo(out, 0u);
 

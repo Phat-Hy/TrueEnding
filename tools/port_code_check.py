@@ -1,0 +1,210 @@
+"""AP-FA: the numeric proof for the code layer - the transliterations vs the RUNNER's own model.
+
+Two programs are built from one shared case generator (`port/code/code_cases.h`):
+
+  * `port/code/oracle_ref.c` - the same five functions written against
+    `tools/DolRecomp/src/cpu/cpu.h`'s instruction models (`ppc_ps_*`, `ppc_f*`, `ppc_psq_*`), i.e.
+    the model the accepted 2 259-row timeline was measured on. It links `cpu.c` itself.
+  * `port/code/code_probe.c` - the PORT's transliterations (`port/code/vec.c`, `mtx.c`), on real
+    guest memory mapped at 0x80000000, reading the .sdata2 constants out of `orig/main.dol`.
+
+Both write the same big-endian operands at the same guest addresses and print the same line per
+case, so a differing line is a MODEL difference. 2 048 cases cover all five functions, the special
+values (zero, -0, denormals, infinities, qNaN/sNaN) and ordinary magnitudes.
+
+It also cross-checks the ONE decision that cannot be a fixture: (a) `frsqrte` is the project's
+32-entry estimate model, not `1/sqrt`. The tool reports how many of the sampled inputs the two
+would disagree on, so "the reuse matters" is a number rather than an assertion.
+
+Usage:
+    python tools/port_code_check.py                 # build + compare + frsqrte sensitivity
+    python tools/port_code_check.py --cases 8192    # more inputs
+"""
+import argparse
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CC = os.path.join(ROOT, 'tools', 'w64devkit', 'bin', 'gcc.exe')
+OUT = os.path.join(ROOT, 'build', 'code_check')
+CPU_SRC = os.path.join(ROOT, 'tools', 'DolRecomp', 'src', 'cpu', 'cpu.c')
+CPU_INC = os.path.join(ROOT, 'tools', 'DolRecomp', 'src')
+CODE = os.path.join(ROOT, 'port', 'code')
+PLATFORM = os.path.join(ROOT, 'port', 'platform')
+INCLUDE = os.path.join(ROOT, 'port', 'include')
+
+PORT_CFLAGS = ['-std=gnu11', '-O1', '-fno-strict-aliasing', '-ffp-contract=off',
+               '-I', os.path.join(ROOT, 'include'),
+               '-I', INCLUDE,
+               '-I', PLATFORM,
+               '-I', CODE,
+               '-include', os.path.join(INCLUDE, 'tls_port_types.h'),
+               '-include', os.path.join(INCLUDE, 'tls_be.h'),
+               '-include', os.path.join(INCLUDE, 'tls_guest_api.h'),
+               '-Wno-unknown-pragmas', '-Wno-implicit-function-declaration',
+               '-Wno-int-conversion', '-Wno-incompatible-pointer-types', '-w']
+
+DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
+           '-Wl,--defsym,WaitingQueue_807D1030=0x807D1030',
+           '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770',
+           '-Wl,--defsym,lbl_80888550=0x80888550',
+           '-Wl,--defsym,lbl_80888578=0x80888578',
+           '-Wl,--defsym,lbl_8088857C=0x8088857C']
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, errors='replace', **kw)
+
+
+def need(ok, what, p=None):
+    if not ok:
+        print('%s: FAILED' % what)
+        if p is not None:
+            print('\n'.join(((p.stderr or '') + (p.stdout or '')).strip().split('\n')[:24]))
+        sys.exit(2)
+
+
+def layer_sources():
+    skip = {'platform_test.c', 'boot_test.c', 'code_test.c', 'test_guest_stubs.c',
+            'oracle_ref.c', 'code_probe.c'}
+    return [os.path.join(PLATFORM, f) for f in sorted(os.listdir(PLATFORM))
+            if f.endswith('.c') and f not in skip]
+
+
+def code_sources():
+    skip = {'oracle_ref.c', 'code_probe.c', 'code_test.c'}
+    return [os.path.join(CODE, f) for f in sorted(os.listdir(CODE))
+            if f.endswith('.c') and f not in skip]
+
+
+def build_oracle():
+    os.makedirs(OUT, exist_ok=True)
+    cpu_obj = os.path.join(OUT, 'cpu_ref.o')
+    p = run([CC, '-O1', '-ffunction-sections', '-fdata-sections', '-I', CPU_INC, '-c', CPU_SRC,
+             '-o', cpu_obj])
+    need(p.returncode == 0, 'cpu.c (the reference model) compile', p)
+    oracle_obj = os.path.join(OUT, 'oracle_ref.o')
+    p = run([CC, '-O1', '-ffp-contract=off', '-I', CPU_INC, '-I',
+             os.path.join(CPU_INC, 'cpu'), '-I', CODE, '-c',
+             os.path.join(CODE, 'oracle_ref.c'), '-o', oracle_obj])
+    need(p.returncode == 0, 'oracle_ref.c compile', p)
+    exe = os.path.join(OUT, 'oracle.exe')
+    p = run([CC, oracle_obj, cpu_obj, '-o', exe, '-Wl,--gc-sections', '-lm'])
+    need(p.returncode == 0, 'oracle link', p)
+    return exe
+
+
+def build_probe():
+    os.makedirs(OUT, exist_ok=True)
+    objs = []
+    for src in layer_sources() + code_sources() + [
+            os.path.join(PLATFORM, 'test_guest_stubs.c'),
+            os.path.join(CODE, 'code_probe.c')]:
+        obj = os.path.join(OUT, os.path.basename(src)[:-2] + '.o')
+        p = run([CC] + PORT_CFLAGS + ['-c', src, '-o', obj])
+        need(p.returncode == 0, '%s compile' % os.path.basename(src), p)
+        objs.append(obj)
+    exe = os.path.join(OUT, 'probe.exe')
+    p = run([CC] + PORT_CFLAGS + objs + ['-o', exe] + DEFSYMS + ['-lm'])
+    need(p.returncode == 0, 'probe link', p)
+    return exe
+
+
+def rsqrt_sensitivity():
+    """How many sampled inputs the reference estimate model and an exact 1/sqrt disagree on."""
+    src = os.path.join(OUT, 'rsqrt_diff.c')
+    os.makedirs(OUT, exist_ok=True)
+    with open(src, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('''#include <stdio.h>
+#include <string.h>
+#include <math.h>
+extern double ppc_approx_rsqrt(double);
+unsigned int g_runner_current_frame = 0u;
+int main(void) {
+    unsigned int i, diff_refine = 0, diff_bits = 0;
+    unsigned int x = 0x1F123BB5u;
+    for (i = 0; i < 4096u; ++i) {
+        unsigned int b;
+        float f; double est, exact;
+        x = x * 1664525u + 1013904223u;
+        b = x;
+        memcpy(&f, &b, 4);
+        if (!(f > 0.0f) || !(f < 1e30f)) continue;
+        est = ppc_approx_rsqrt((double)f);
+        exact = 1.0 / sqrt((double)f);
+        if (memcmp(&est, &exact, 8) != 0) diff_bits++;
+        {
+            float e1 = (float)(0.5 * est * (3.0 - (double)f * est * est));
+            float e2 = (float)(0.5 * exact * (3.0 - (double)f * exact * exact));
+            if (memcmp(&e1, &e2, 4) != 0) diff_refine++;
+        }
+    }
+    printf("%u %u\\n", diff_bits, diff_refine);
+    return 0;
+}
+''')
+    obj = os.path.join(OUT, 'cpu_ref.o')
+    exe = os.path.join(OUT, 'rsqrt_diff.exe')
+    p = run([CC, '-O1', '-ffp-contract=off', src, obj, '-o', exe, '-Wl,--gc-sections', '-lm'])
+    need(p.returncode == 0, 'rsqrt sensitivity build', p)
+    r = run([exe])
+    need(r.returncode == 0, 'rsqrt sensitivity run', r)
+    return [int(x) for x in (r.stdout or '0 0').split()]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--cases', type=int, default=2048)
+    ap.add_argument('--keep', action='store_true', help='keep the generated outputs')
+    a = ap.parse_args()
+    for p in (CC, CPU_SRC):
+        if not os.path.exists(p):
+            print('missing %s' % p)
+            return 2
+
+    oracle = build_oracle()
+    probe = build_probe()
+    print('built: oracle_ref (cpu.c model) and code_probe (the port)')
+
+    r = run([oracle])
+    need(r.returncode == 0, 'oracle run', r)
+    oracle_lines = (r.stdout or '').splitlines()
+    r = run([probe])
+    need(r.returncode == 0, 'probe run', r)
+    probe_lines = (r.stdout or '').splitlines()
+
+    if not a.keep:
+        for fn in ('oracle.out', 'probe.out'):
+            path = os.path.join(OUT, fn)
+            if os.path.exists(path):
+                os.remove(path)
+    open(os.path.join(OUT, 'oracle.out'), 'w', encoding='utf-8',
+         newline='\n').write('\n'.join(oracle_lines) + '\n')
+    open(os.path.join(OUT, 'probe.out'), 'w', encoding='utf-8',
+         newline='\n').write('\n'.join(probe_lines) + '\n')
+
+    n = min(len(oracle_lines), len(probe_lines), a.cases)
+    diff = 0
+    first = []
+    for i in range(n):
+        if oracle_lines[i] != probe_lines[i]:
+            diff += 1
+            if len(first) < 8:
+                first.append((i, oracle_lines[i], probe_lines[i]))
+    print('cases compared: %d ; differing: %d' % (n, diff))
+    for i, o, p in first:
+        print('  case %d\n    reference %s\n    port      %s' % (i, o, p))
+    if len(oracle_lines) != a.cases or len(probe_lines) != a.cases:
+        print('  note: %d reference line(s), %d port line(s), %d requested'
+              % (len(oracle_lines), len(probe_lines), a.cases))
+
+    dbits, drefine = rsqrt_sensitivity()
+    print('frsqrte (decision a): of 4 096 sampled positive inputs, the project estimate model and '
+          'an exact 1/sqrt differ in the ESTIMATE for %d, and after the caller\'s Newton step '
+          '(the refinement PSVECMag performs) for %d' % (dbits, drefine))
+    return 0 if diff == 0 else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -32,6 +32,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CC = os.path.join(ROOT, 'tools', 'w64devkit', 'bin', 'gcc.exe')
 PLATFORM_SRC = os.path.join(ROOT, 'port', 'platform')
 PLATFORM_OBJ = os.path.join(ROOT, 'build', 'platform')
+CODE_SRC = os.path.join(ROOT, 'port', 'code')
+CODE_OBJ = os.path.join(ROOT, 'build', 'code')
 TREE_OBJ = os.path.join(ROOT, 'build', 'port_be')
 DEFSYM_RSP = os.path.join(ROOT, 'build', 'defsym_args.rsp')
 IMAGE_RSP = os.path.join(ROOT, 'build', 'image_defsym.rsp')
@@ -40,10 +42,18 @@ EXE = os.path.join(ROOT, 'build', 'link_probe_platform.exe')
 TEST_EXE = os.path.join(ROOT, 'build', 'platform_test.exe')
 
 CFLAGS = ['-std=gnu11', '-O1', '-fno-strict-aliasing',
+          '-ffp-contract=off',        # AP-FA: the FP model states every rounding explicitly
           '-I', os.path.join(ROOT, 'include'),
           '-I', os.path.join(ROOT, 'port', 'include'),
+          '-I', PLATFORM_SRC,
+          '-I', CODE_SRC,
           '-include', os.path.join(ROOT, 'port', 'include', 'tls_port_types.h'),
           '-include', os.path.join(ROOT, 'port', 'include', 'tls_be.h'),
+          # AP-FA, decision (c): the ONE canonical guest prototype table. It is force-included
+          # into the PORT's units only - the tree's own `extern void f(void);` declarations are
+          # inert (they never call) and rewriting 230 of them to satisfy a force-include would be
+          # churn in order to say nothing; `tools/port_code_proto.py` checks the tree instead.
+          '-include', os.path.join(ROOT, 'port', 'include', 'tls_guest_api.h'),
           '-Wno-unknown-pragmas', '-Wno-implicit-function-declaration',
           '-Wno-int-conversion', '-Wno-incompatible-pointer-types', '-w']
 
@@ -54,6 +64,7 @@ def run(cmd, **kw):
 
 TEST_SRCS = ['platform_test.c', 'boot_test.c']
 TEST_SUPPORT = ['test_guest_stubs.c']
+CODE_TEST_SRCS = ['code_test.c']
 
 
 def layer_sources():
@@ -65,21 +76,26 @@ def layer_sources():
                   if f.endswith('.c') and f not in TEST_SRCS and f not in TEST_SUPPORT)
 
 
-def compile_layer():
-    os.makedirs(PLATFORM_OBJ, exist_ok=True)
-    srcs = layer_sources()
-    if not srcs:
-        print('no sources in port/platform')
-        return None
+def code_sources():
+    """AP-FA: the code layer's transliterations. `oracle_ref.c` and `code_probe.c` are the
+    verification harnesses (`tools/port_code_check.py`), and `code_test.c` is the tracked test -
+    none of them is part of the layer that links against the tree."""
+    skip = {'oracle_ref.c', 'code_probe.c', 'code_test.c'}
+    return sorted(f for f in os.listdir(CODE_SRC)
+                  if f.endswith('.c') and f not in skip)
+
+
+def compile_units(src_dir, obj_dir, files, label):
+    os.makedirs(obj_dir, exist_ok=True)
     ok, bad = [], []
-    for fn in srcs:
-        obj = os.path.join(PLATFORM_OBJ, fn[:-2] + '.o')
-        p = run([CC] + CFLAGS + ['-c', os.path.join(PLATFORM_SRC, fn), '-o', obj])
+    for fn in files:
+        obj = os.path.join(obj_dir, fn[:-2] + '.o')
+        p = run([CC] + CFLAGS + ['-c', os.path.join(src_dir, fn), '-o', obj])
         if p.returncode == 0:
             ok.append((fn, obj))
         else:
             bad.append((fn, (p.stderr or '').strip().split('\n')[:6]))
-    print('platform layer: %d/%d unit(s) compile' % (len(ok), len(ok) + len(bad)))
+    print('%s: %d/%d unit(s) compile' % (label, len(ok), len(ok) + len(bad)))
     for fn, err in bad:
         print('  FAIL %s' % fn)
         for line in err:
@@ -87,12 +103,22 @@ def compile_layer():
     return ok if not bad else None
 
 
-def build_and_run_one_test(name, objs, defsyms):
-    src = os.path.join(PLATFORM_SRC, name)
+def compile_layer():
+    return compile_units(PLATFORM_SRC, PLATFORM_OBJ, layer_sources(), 'platform layer')
+
+
+def compile_code():
+    return compile_units(CODE_SRC, CODE_OBJ, code_sources(), 'code layer')
+
+
+def build_and_run_one_test(name, objs, defsyms, src_dir=PLATFORM_SRC, obj_dir=PLATFORM_OBJ,
+                           extra_objs=()):
+    src = os.path.join(src_dir, name)
     if not os.path.exists(src):
-        print('no port/platform/%s - that half of the layer is unverified' % name)
+        print('no %s - that half of the layer is unverified' % os.path.join(
+            os.path.basename(src_dir), name))
         return False
-    test_obj = os.path.join(PLATFORM_OBJ, name[:-2] + '.o')
+    test_obj = os.path.join(obj_dir, name[:-2] + '.o')
     support_objs = []
     for s in TEST_SUPPORT:
         so = os.path.join(PLATFORM_OBJ, s[:-2] + '.o')
@@ -108,7 +134,7 @@ def build_and_run_one_test(name, objs, defsyms):
         print('\n'.join((p.stderr or '').strip().split('\n')[:20]))
         return False
     exe = os.path.join(ROOT, 'build', name[:-2] + '.exe')
-    plat = [o for _, o in objs] + support_objs + [test_obj]
+    plat = [o for _, o in objs] + support_objs + list(extra_objs) + [test_obj]
     p = run([CC] + CFLAGS + plat + ['-o', exe] + defsyms)
     if p.returncode != 0:
         print('%s: LINK FAIL' % name)
@@ -120,19 +146,28 @@ def build_and_run_one_test(name, objs, defsyms):
     return t.returncode == 0
 
 
-def build_and_run_test(objs):
-    ok = True
-    for name in TEST_SRCS:
-        ok = build_and_run_one_test(name, objs, [
-            '-Wl,--defsym,__OSErrorTable=0x807CB2B0',
+def build_and_run_test(objs, code_objs=()):
+    # AP-FA: the code layer's transliterations read three .sdata2 constants through their symbols;
+    # the test build has no data script, so they are placed explicitly here (their ADDRESSES are
+    # what the image says; the VALUES come from orig/main.dol, which code_test.c loads).
+    syms = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
             '-Wl,--defsym,WaitingQueue_807D1030=0x807D1030',
             '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770',
-        ]) and ok
+            '-Wl,--defsym,lbl_80888550=0x80888550',
+            '-Wl,--defsym,lbl_80888578=0x80888578',
+            '-Wl,--defsym,lbl_8088857C=0x8088857C']
+    ok = True
+    for name in TEST_SRCS:
+        ok = build_and_run_one_test(name, objs, syms) and ok
+        print('')
+    code_list = [o for _, o in code_objs]
+    for name in CODE_TEST_SRCS:
+        ok = build_and_run_one_test(name, objs, syms, CODE_SRC, CODE_OBJ, code_list) and ok
         print('')
     return ok
 
 
-def link_identity(objs):
+def link_identity(objs, code_objs=()):
     if not os.path.exists(DEFSYM_RSP):
         print('missing %s - run tools/port_defsym.py first' % DEFSYM_RSP)
         return 2
@@ -140,7 +175,7 @@ def link_identity(objs):
     if not tree:
         print('missing objects in %s - run tools/port_build.py --be first' % TREE_OBJ)
         return 2
-    plat = [o for _, o in objs]
+    plat = [o for _, o in objs] + [o for _, o in code_objs]
     rsp = os.path.join(ROOT, 'build', 'platform_link_objs.rsp')
     with open(rsp, 'w', encoding='utf-8', newline='\n') as f:
         for o in tree + plat:
@@ -271,15 +306,18 @@ def main():
     objs = compile_layer()
     if objs is None:
         return 2
+    code_objs = compile_code()
+    if code_objs is None:
+        return 2
     if a.compile_only:
         return 0
     ok_test = True
     if not a.no_test:
         print('')
-        ok_test = build_and_run_test(objs)
+        ok_test = build_and_run_test(objs, code_objs)
     if not a.no_link:
         print('')
-        link_identity(objs)
+        link_identity(objs, code_objs)
         print('')
         baseline_identity(a.baseline)
     return 0 if ok_test else 1

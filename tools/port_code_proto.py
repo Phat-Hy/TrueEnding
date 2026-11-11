@@ -1,0 +1,204 @@
+"""AP-FA: decision (c) - the guest prototypes, checked against the tree instead of assumed.
+
+The tree's prototypes for the functions the code layer implements are `extern void f(void);` -
+`tools/port_split.py` generated them from the NAME when it removed the PowerPC `asm` body, so
+every argument list is gone. That is the `__fabs` shape (AP-EZ lesson (lll)): a signature the
+compiler cannot check, which compiles and changes the codegen the moment a body exists.
+
+The canonical signature lives in `port/include/tls_guest_api.h` (ONE place, force-included into
+the port's own units). This tool answers the other half of the question - whether the TREE agrees
+where it matters - and it does it by CENSUS, because the two halves are very different in size:
+
+  * a `(void)` declaration in a unit that never calls the symbol is INERT: it can be neither
+    checked nor broken, and rewriting it would be churn in order to say nothing;
+  * a CALL SITE is where a wrong signature changes behaviour, so every call site is classified
+    against the declaring unit's own prototype text;
+  * a call site that passes NO arguments to a multi-argument function is a DECOMPILATION DEFECT
+    (`vec3_dot() { PSVECDotProduct(); }`) and is REFUSED rather than repaired - inventing the
+    arguments would be a guess wearing a repair's clothes.
+
+The identity the tool enforces and prints:
+
+    implemented = <N> symbol(s)
+    declarations: (void) <v> inert / compatible <c> / INCOMPATIBLE <i>
+    call sites:   <n> = compatible <c> + refused <r> + unclassified <u>
+    defined in port/code: <N>/<N>
+
+A symbol in the header with no definition is a header that promises something the layer does not
+supply, and it fails the run.
+
+Usage:
+    python tools/port_code_proto.py            # census + identity, exit 1 on a real problem
+    python tools/port_code_proto.py --all      # also list every (void) declaration unit
+"""
+import argparse
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HEADER = os.path.join(ROOT, 'port', 'include', 'tls_guest_api.h')
+TREE = os.path.join(ROOT, 'port', 'generated', 'c_only_be')
+CODE = os.path.join(ROOT, 'port', 'code')
+
+PROTO = re.compile(r'^(f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\(([^;]*)\)\s*;\s*$')
+
+
+def header_prototypes():
+    """The canonical signatures. The header is the table: a second copy would drift."""
+    protos = []
+    for line in open(HEADER, encoding='utf-8'):
+        m = PROTO.match(line.strip())
+        if m:
+            ret, name, args = m.group(1), m.group(2), ' '.join(m.group(3).split())
+            protos.append((ret, name, args))
+    return protos
+
+
+def defined_symbols():
+    """Which of them port/code actually defines (a definition ends in `{`, at column 0)."""
+    text = ''
+    for fn in sorted(os.listdir(CODE)):
+        if fn.endswith('.c'):
+            text += open(os.path.join(CODE, fn), encoding='utf-8', errors='replace').read() + '\n'
+    found = set()
+    for m in re.finditer(r'^(?:f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{', text, re.M):
+        found.add(m.group(1))
+    return found
+
+
+def norm_args(text):
+    """A prototype's argument list, normalised enough to compare (`const f32* a` == `const f32 *a`)."""
+    t = ' '.join(text.split())
+    t = re.sub(r'\s*\*\s*', '*', t)
+    t = re.sub(r'\s*,\s*', ',', t)
+    return t
+
+
+def arg_slots(text):
+    text = text.strip()
+    if not text or text == 'void':
+        return 0
+    depth = 0
+    slots = 1
+    for ch in text:
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            slots += 1
+    return slots
+
+
+def decl_in(line):
+    # `extern void PSVECMag(void);` in 230 units AND `void PSVECMag(void);` (the tree's own forward
+    # declaration, no `extern`) in vec.c/mtx.c - both are DECLARATIONS, not calls, and the second
+    # shape is why the first version of this tool counted a declaration as an unprototyped call.
+    return re.match(r'^\s*(?:extern\s+)?(f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\(([^;]*)\)\s*;\s*$',
+                    line)
+
+
+def scan(params):
+    rets = {name: (ret, norm_args(args)) for ret, name, args in header_prototypes()}
+    names = list(rets)
+    decl = {n: {'void': [], 'match': [], 'mismatch': []} for n in names}
+    calls = {n: [] for n in names}
+    for fn in sorted(os.listdir(TREE)):
+        if not fn.endswith('.c'):
+            continue
+        lines = open(os.path.join(TREE, fn), encoding='utf-8', errors='replace').read().split('\n')
+        unit_decl = {}
+        for i, line in enumerate(lines, 1):
+            m = decl_in(line)
+            if m and m.group(2) in rets:
+                name = m.group(2)
+                got = norm_args(m.group(3))
+                if got == 'void':
+                    decl[name]['void'].append(fn)
+                    unit_decl[name] = ('void', 0)
+                elif got == rets[name][1]:
+                    decl[name]['match'].append(fn)
+                    unit_decl[name] = ('match', arg_slots(got))
+                else:
+                    decl[name]['mismatch'].append((fn, got))
+                    unit_decl[name] = ('mismatch', arg_slots(got))
+                continue
+            for name in names:
+                if re.search(r'\b' + name + r'\s*\(', line):
+                    inner = line[line.index(name) + len(name):]
+                    inner = inner[inner.index('(') + 1:]
+                    # the argument text up to the matching close paren (one line: the tree writes
+                    # every call on one line)
+                    depth, take = 1, []
+                    for ch in inner:
+                        if ch == '(':
+                            depth += 1
+                        elif ch == ')':
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        take.append(ch)
+                    calls[name].append((fn, i, line.strip(), arg_slots(''.join(take)),
+                                        unit_decl.get(name)))
+    return rets, decl, calls
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--all', action='store_true', help='list every inert declaration unit')
+    a = ap.parse_args()
+
+    protos = header_prototypes()
+    if not protos:
+        print('no prototypes found in %s - the header is the table' % HEADER)
+        return 2
+    rets, decl, calls = scan(protos)
+    defined = defined_symbols()
+
+    print('implemented %d symbol(s), canonical signature in port/include/tls_guest_api.h' % len(protos))
+    total_calls = compat = refused = unclassified = 0
+    problems = 0
+    for ret, name, args in protos:
+        d = decl[name]
+        cs = calls[name]
+        total_calls += len(cs)
+        print('\n%-16s %s %s(%s)' % (name, ret, name, args))
+        print('  declarations: (void) %d inert / compatible %d / INCOMPATIBLE %d'
+              % (len(d['void']), len(d['match']), len(d['mismatch'])))
+        for fn, got in d['mismatch']:
+            print('    INCOMPATIBLE %s declares %s(%s)' % (fn, name, got))
+            problems += 1
+        for fn, line, text, nargs, unit in cs:
+            if unit is None:
+                print('    call %s:%d  %s   -> REFUSED: the unit has no visible prototype' % (fn, line, text))
+                refused += 1
+            elif unit[0] == 'void' and unit[1] == 0 and nargs == 0:
+                print('    call %s:%d  %s   -> REFUSED: the decompiled call site passes NO '
+                      'arguments (a wrapper defect, not a port defect)' % (fn, line, text))
+                refused += 1
+            elif nargs == arg_slots(args):
+                print('    call %s:%d  %s   -> compatible (%d argument(s), declaration %s)'
+                      % (fn, line, text, nargs, unit[0]))
+                compat += 1
+            else:
+                print('    call %s:%d  %s   -> REFUSED: %d argument(s) for a %d-parameter signature'
+                      % (fn, line, text, nargs, arg_slots(args)))
+                refused += 1
+        if name not in defined:
+            print('    NOT DEFINED in port/code - the header promises what the layer does not supply')
+            problems += 1
+        if a.all and d['void']:
+            print('    inert (void) declarations in: %s' % ', '.join(sorted(d['void'])))
+
+    print('\nidentity: %d implemented = %d defined in port/code + %d not'
+          % (len(protos), len(defined & set(rets)), len(protos) - len(defined & set(rets))))
+    print('call sites: %d = compatible %d + refused %d + unclassified %d'
+          % (total_calls, compat, refused, unclassified))
+    print('incompatible declarations: %d ; header symbols without a definition: %d'
+          % (problems - (len(protos) - len(defined & set(rets))), len(protos) - len(defined & set(rets))))
+    return 0 if problems == 0 else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -99,6 +99,21 @@ def main():
                 seen.add(n)
                 names.append(n)
     sym = read_map(mapfile) if (mapfile and mapfile.exists()) else {}
+    # AP-FA: THE DATA LAYER IS CUMULATIVE, because the census is built from the LINK's undefined
+    # lists and a symbol the PORT introduced drops out of those lists the moment it is placed. That
+    # is a fixed-point trap, not a convenience: re-running this tool from the lists alone UNPLACED
+    # `WaitingQueue_807D1030` (the platform layer's own dependency), and the next link reported it
+    # as newly undefined — the same symbol appearing and disappearing depending on the run order.
+    # So the previous script is a fourth source: every name it already places stays in the census,
+    # and its ADDRESS is recomputed from the name/map exactly as before (so nothing is inherited on
+    # trust). `--forget` asks for the pure list-derived census instead.
+    if out.exists() and '--forget' not in sys.argv:
+        import re as _re
+        for line in out.read_text(encoding='utf-8').splitlines():
+            m = _re.match(r'PROVIDE\((\w+) = 0x([0-9A-Fa-f]+)\);', line.strip())
+            if m and m.group(1) not in seen:
+                seen.add(m.group(1))
+                names.append(m.group(1))
     tree = read_tree(here / 'port' / 'generated' / 'c_only_be')
     usage = port_symusage.Usage(tree)
     called_set, referenced_set, absent_set = usage.classify(names)
