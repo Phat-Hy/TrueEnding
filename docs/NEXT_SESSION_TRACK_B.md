@@ -194,7 +194,7 @@ pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next41 -Frames 900
 TLS_* is scrubbed by the script; take logs_ap/HOST.lock, delete it after, ONE tls_runner at a time
 (Get-Process first). Accepted reference: frame 180 reads 321000 blks, frame 300 CPU low-teens ms and Gfx
 high-teens, shadow clean. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 20.05 at frame 300, exit 0,
-wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-ET's `base_next41` is the newest accepted control: 321 000 blks at frame 180, CPU 12.85 / Gfx 16.50 ms at frame 300, exit 0, wall 32.0 s, shadow 0 page(s) differ (AP-ES's `base_next40` re-run: 12.92 / 16.40, 31.2 s — the same band).** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
+wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-EU's `base_next42` (post-landing) is the newest accepted control: 321 000 blks at frame 180, CPU 11.84 / Gfx 15.26 ms at frame 300, exit 0, shadow 0 page(s) differ; AP-ET's `base_next41`: 321 000 blks, CPU 12.85 / Gfx 16.50 ms, wall 32.0 s, shadow clean (AP-ES's `base_next40` re-run: 12.92 / 16.40, 31.2 s — the same band).** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
 not the RENDER/STALL tag. A loaded host fakes everything, including the gate: AP-EK's gate was 2/2 deterministic
 and a third attempt host-moved; AP-EL's reproduction gate was 3/3 identical on a quiet host. Run nothing else
 while a gate is in flight. **The control run is UNCHARGED (the script scrubs `TLS_*`), so the AP-EN charge
