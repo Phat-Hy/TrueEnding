@@ -1,8 +1,10 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> Older banners (AP-FC … AP-EV and everything before) are in this file's history:
+> Older banners (AP-FC and everything before) are in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46.
+> refusals and every trap — is `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AT THE END OF THAT FILE**.
+> **ITS FRONT PAGE IS STALE**: `NEXT SESSION — START HERE` still leads with **AP-EY**, eleven banners
+> behind the newest (**AP-FI**). Read the §5c.46 block from the END, newest last, or read this file.
 
 > **§5c.46 AP-FI (BATCH 7, NEWEST): THE HID0 TRIO LANDS — AND IT IS A DECISION, not a transliteration: `DCEnable` (20 B), `ICEnable` (20 B), `ICFlashInvalidate` (16 B), **56 PPC bytes**, and **THE FIRST BATCH WHOSE REFERENCE IS A NO-OP**.** `228 = RESOLVED 59 + still-missing 169` (`189 = 20 + 169`), **`READY 161 / BLOCKED 3`**, vectors **91 + 49 + 292**, units **5/5 + 13/13**, `990/990`, proto **29 = 29 + 0**, **`20 call sites = 16 compatible + 4 refused`**, `NEWLY undefined: 0`, data layer **603 = 376 + 224 + 3** unchanged. **`port_boot_order.py`'s layer 3 is now ONE symbol: `mem_getAllocSize`** — the three cache enables `__OSCacheInit` calls first are native. **No runner byte moved, so no gate is owed.** **THE MEASUREMENT THAT MADE IT A DECISION**: `chunk_0378`'s `label_805ED140` renders `mfhid0` as `ppc_fallback_instruction(...); return;` — which RETURNS from the block — so the reference's `DCEnable` is `fence(); return;` and never executes the `ori r3, r3, 0x4000` either: **the reference is a model of the disassembler giving up twice, not of the function.** The port takes the HARDWARE's side (HID0 is a real modelled register, written by a real `PPCMthid0`) and these three get **NO case kind**: the comparison's rule is "the port agrees with the reference", and here **AGREEMENT IS THE DEFECT** — so `differing: 0` staying UNCHANGED is the confirmation rather than a gap. The proof is the new `test_hid0_trio()`: DCE = HID0[17] 0x4000, ICE = HID0[16] 0x8000, ICFI = HID0[20] 0x0800, each EXACTLY its bit, as a READ-MODIFY-WRITE (an unrelated bit survives), and idempotently. Traps: (a) **A REFERENCE THAT NO-OPS IS NOT A MODEL** — the first batch where the right action is to NOT add a case kind; (b) **A ZERO-ARGUMENT PROTOTYPE ACCEPTS A ZERO-ARGUMENT CALL WITH NO DECLARATION AT ALL** — `port_split.py` removed the `asm` bodies, so `OSCache.c` calls `DCEnable()`/`ICEnable()` and `OSReset.c` calls `ICFlashInvalidate()` with no declaration in sight, which is CORRECT C for a 0-argument function, and `port_code_proto.py` counted all three as defects until the zero-slot test was moved first; (c) **A LAYER MUST COUNT ITS OWN DEPENDENCIES SEPARATELY FROM THE CENSUS'S, a second time** — the bodies spell `mfspr HID0`/`mtspr HID0`/`sync`/`isync` as RAW instructions because `src/OSCache.c` declares the six `PPC*` accessors it uses and NOT `PPCMthid0`/`PPCSync`/`PPCIsync`, and a census over `src/` finds ZERO uses of those names, so the layer supplied all three invisibly in `228 = 59 + 169`. Model: `docs/PHASE1_CODE_LAYER.md` §16.
 
@@ -28,9 +30,9 @@ three traps that cost a full re-derivation), §11 is AP-FD (the guest indirect c
 closure priced at 3.5x, the prototype-arity correction), §12 is AP-FE (the shared dependency layer,
 the CRT substitution policy, the `clrlslwi` ambiguity), §13 is AP-FF (the cheapest closed closure,
 four harness traps), §14 is AP-FG (the destructor's closure, the arena model, the `bc` sense bit,
-the fixed point's identity, and a sixth body no instrument could see) and §15 is AP-FH (the closure's
-tail, the callee-saved-register model, and a batch that moves no identity line),
-and §16 is AP-FI (the HID0 trio, a reference that is a no-op, and a batch that refuses to add a case kind) — then `docs/PHASE1_PLATFORM_MODEL.md` §1–§8 and §12, then
+the fixed point's identity, and a sixth body no instrument could see), §15 is AP-FH (the closure's
+tail, the callee-saved-register model, and a batch that moves no identity line) and §16 is AP-FI (the
+HID0 trio, a reference that is a no-op, and a batch that refuses to add a case kind) — then `docs/PHASE1_PLATFORM_MODEL.md` §1–§8 and §12, then
 `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-FI**, AP-FH, AP-FG, AP-FF, AP-FE, AP-FD, AP-FC, AP-FB, AP-FA, AP-EZ (2/2),
 AP-EZ (1/2), AP-EY, AP-EX, AP-EW and AP-EV.
 
