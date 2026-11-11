@@ -33,6 +33,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import port_endian_typed      # 5c.46 AP-EY: pass 2, the typed-pointer-variable class
+import port_endian_ptr        # 5c.46 AP-EY (3/3): pass 3, the guest-POINTER pun class `*(T **)`
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'port' / 'generated' / 'c_only'
@@ -201,6 +202,7 @@ def scan():
 
 
 REFUSED_WHY = []
+PTR3_WHY = []
 
 
 def write(out_dir):
@@ -208,6 +210,8 @@ def write(out_dir):
     out.mkdir(parents=True, exist_ok=True)
     totals = {'rewritten': 0, 'refused': 0, 'byte': 0, 'reads': 0, 'writes': 0}
     census1 = {'rewritten': 0, 'refused': 0, 'byte': 0}
+    ptr3_totals = {'rewritten': 0, 'refused': 0, 'reads': 0, 'writes': 0}
+    ptr3_units = 0
     changed = 0
     refused = []
     typed_units = []
@@ -219,7 +223,20 @@ def write(out_dir):
         # order only matters for the readability of the result, and pass 1 first is what makes a
         # nested site (`tls_be32_st(v, *(u32 *)q)`) come out with both idioms rewritten.
         new, typed = port_endian_typed.rewrite(new)
+        # 5c.46 AP-EY (3/3): PASS 3 - the guest-POINTER pun `*(T **)E`, which is INVISIBLE to BOTH
+        # passes above (pass 1's regex needs exactly one `*`; pass 2 only sees named variables). A
+        # guest pointer is 4 bytes and the tree reads/writes them as 8-byte host pointers: 296 sites,
+        # 193 reads / 103 writes. It runs LAST because either pass can leave a `*(T **)` operand
+        # inside a rewritten expression (`tls_beptr_ld((tls_beptr_ld(...) + 8))`).
+        new, ptr3 = port_endian_ptr.rewrite(new)
         typed_units.append((path.name, typed))
+        for k in ('rewritten', 'refused', 'reads', 'writes'):
+            ptr3_totals[k] += ptr3[k]
+        if ptr3['refused']:
+            for why in ptr3['refused_why']:
+                PTR3_WHY.append((path.name, why))
+        if ptr3['rewritten']:
+            ptr3_units += 1
         for k in totals:
             totals[k] += st[k]
         for k in census1:
@@ -246,6 +263,9 @@ def write(out_dir):
         print('    %-26s %s' % (name, why))
     print()
     port_endian_typed.report(typed_units)
+    port_endian_ptr.report(ptr3_totals, ptr3_units)
+    for name, why in PTR3_WHY[:10]:
+        print('      %-26s %s' % (name, why))
     return 0
 
 
