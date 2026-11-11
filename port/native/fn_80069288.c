@@ -35,6 +35,7 @@
  */
 // PORT-ROW: 0x80069288  tls_native_fn_80069288  pc  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include "tls_native_decls.h"          /* tls_native_guest_call */
 
 u32 tls_native_fn_80069288(CPUState* cpu, u32 src, u32 dst) {
@@ -63,37 +64,45 @@ u32 tls_native_fn_80069288(CPUState* cpu, u32 src, u32 dst) {
     for (u32 iter = 0; iter < 15u; iter++) {
         r7 = mem_read8(cpu, frame + 12u);                /* lbz r7,12(r1) */
         r5 = mem_read8(cpu, r9 + 0u);                    /* lbz r5,0(r9) */
-        if (r5 < r7) r7 = r5;                            /* cmplw; bc 4,0 -> min R */
+        tls_cr0_u32(cpu, r5, r7);                       /* cmplw r5, r7 */
+        if (r5 < r7) r7 = r5;
         r6 = mem_read8(cpu, frame + 13u);                /* lbz r6,13(r1) */
         r5 = mem_read8(cpu, r9 + 1u);                    /* lbz r5,1(r9) */
         mem_write8(cpu, frame + 12u, (u8)r7);            /* stb r7,12(r1) */
-        if (r5 < r6) r6 = r5;                            /* min G */
+        tls_cr0_u32(cpu, r5, r6);                       /* cmplw r5, r6 */
+        if (r5 < r6) r6 = r5;
         r7 = mem_read8(cpu, frame + 14u);                /* lbz r7,14(r1) */
         r5 = mem_read8(cpu, r9 + 2u);                    /* lbz r5,2(r9) */
         mem_write8(cpu, frame + 13u, (u8)r6);            /* stb r6,13(r1) */
-        if (r5 < r7) r7 = r5;                            /* min B */
+        tls_cr0_u32(cpu, r5, r7);                       /* cmplw r5, r7 */
+        if (r5 < r7) r7 = r5;
         r8 = mem_read8(cpu, frame + 8u);                 /* lbz r8,8(r1) */
         r5 = mem_read8(cpu, r9 + 0u);                    /* lbz r5,0(r9) */
         mem_write8(cpu, frame + 14u, (u8)r7);            /* stb r7,14(r1) */
-        if (r5 > r8) r8 = r5;                            /* cmplw; bc 4,1 -> max R */
+        tls_cr0_u32(cpu, r5, r8);                       /* cmplw r5, r8 */
+        if (r5 > r8) r8 = r5;
         r6 = mem_read8(cpu, frame + 9u);                 /* lbz r6,9(r1) */
         r5 = mem_read8(cpu, r9 + 1u);                    /* lbz r5,1(r9) */
         mem_write8(cpu, frame + 8u, (u8)r8);             /* stb r8,8(r1) */
-        if (r5 > r6) r6 = r5;                            /* max G */
+        tls_cr0_u32(cpu, r5, r6);                       /* cmplw r5, r6 */
+        if (r5 > r6) r6 = r5;
         r7 = mem_read8(cpu, frame + 10u);                /* lbz r7,10(r1) */
         r5 = mem_read8(cpu, r9 + 2u);                    /* lbz r5,2(r9) */
         mem_write8(cpu, frame + 9u, (u8)r6);             /* stb r6,9(r1) */
-        if (r5 > r7) r7 = r5;                            /* max B */
+        tls_cr0_u32(cpu, r5, r7);                       /* cmplw r5, r7 */
+        if (r5 > r7) r7 = r5;
 
         /* 0x80069354: r0 |= (r0 != 0) || (alpha < 0x7F) */
         const u32 r0_old = r0;
         mem_write8(cpu, frame + 10u, (u8)r7);            /* stb r7,10(r1) */
         r0 = 0u;                                         /* li r0,0 */
+        tls_cr0_s32(cpu, (s32)r0_old, 0);               /* cmpwi r0, 0 */
         if (r0_old != 0u) {
             r0 = 1u;                                     /* bc 4,2 -> li r0,1 */
         } else {
             r5 = mem_read8(cpu, r9 + 3u);                /* lbz r5,3(r9) */
-            if (r5 < 0x7Fu) r0 = 1u;                     /* cmplwi r5,0x7F; bc 4,0 */
+            tls_cr0_u32(cpu, r5, 0x7Fu);                /* cmplwi r5, 0x7F */
+            if (r5 < 0x7Fu) r0 = 1u;
         }
         r9 += 4u;                                        /* addi r9,r9,4 */
     }
@@ -108,7 +117,8 @@ u32 tls_native_fn_80069288(CPUState* cpu, u32 src, u32 dst) {
 
     u32 r11 = pack_min;                                  /* or r11,r8,r8 */
     u32 r12 = pack_max;
-    if (pack_min > pack_max) {                           /* cmplw r8,r12; bc 4,1 */
+    tls_cr0_u32(cpu, pack_min, pack_max);             /* cmplw r8, r12 */
+    if (pack_min > pack_max) {
         r11 = pack_max;                                  /* or r11,r12,r12 */
         r12 = pack_min;                                  /* or r12,r8,r8 */
         /* Exchange the two staged triples: the c0 triple and the c1 triple go with the packs. */
@@ -126,6 +136,7 @@ u32 tls_native_fn_80069288(CPUState* cpu, u32 src, u32 dst) {
         mem_write8(cpu, frame + 10u, (u8)e);             /* stb r10,10(r1) */
     } else {
         /* 0x800693F4: the two packs agree in their low half -> take the alpha encoder. */
+        tls_cr0_u32(cpu, pack_min & 0xFFFFu, pack_max & 0xFFFFu);   /* cmplw r6, r5 */
         if ((pack_min & 0xFFFFu) == (pack_max & 0xFFFFu)) r0 = 1u;
     }
 
@@ -140,6 +151,7 @@ u32 tls_native_fn_80069288(CPUState* cpu, u32 src, u32 dst) {
     cpu->gpr[11] = r11;
     cpu->gpr[12] = r12;
 
+    tls_cr0_s32(cpu, (s32)r0, 0);                       /* cmpwi r0, 0 */
     if (r0 != 0u) {
         /* 80069428: bl 0x80069060 - in the SAME chunk: the original's block ran it here. */
         tls_native_guest_call(cpu, 0x80069060u);

@@ -40,6 +40,7 @@
  */
 // PORT-ROW: 0x804707D4  tls_native_fn_804707D4  void  u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* The original's align-up: pad = (base + p) & 3, and if pad != 0, p += 4 - pad. */
 static u32 tls_align_ptr(u32 base, u32 p) {
@@ -49,25 +50,38 @@ static u32 tls_align_ptr(u32 base, u32 p) {
     return base + p;
 }
 
+/* 5c.46 AP-ET: the guest's alignment step is `add r0,r6,r4 ; rlwinm. r0,r0,0,30,31`, a
+ * RECORD form: its result is `(base + p) & 3` and CR0 comes from that result vs 0. Both
+ * call sites in the body are that same instruction, so one wrapper writes both. */
+static u32 tls_align_ptr_cr(CPUState* cpu, u32 base, u32 p) {
+    tls_cr0_s32(cpu, (s32)((base + p) & 3u), 0);   /* rlwinm. r0, r0, 0, 30, 31 */
+    return tls_align_ptr(base, p);
+}
+
 void tls_native_fn_804707D4(CPUState* cpu, u32 aligner, u32 unused_r4, u32 self) {
     u32 p = mem_read32(cpu, self + 0x10u);
     u32 aligned = 0u;
-    if (p != 0u)                                              /* cmpwi r4, 0 ; bne */
-        aligned = tls_align_ptr(mem_read32(cpu, aligner), p); /* lwz r6, 0(r3) */
+    tls_cr0_s32(cpu, (s32)p, 0);                              /* cmpwi r4, 0 ; bne */
+    if (p != 0u)
+        aligned = tls_align_ptr_cr(cpu, mem_read32(cpu, aligner), p); /* lwz r6, 0(r3) */
 
     const u32 flags = mem_read32(cpu, self + 0x18u); /* lwz r8, 0x18(r5) */
 
     mem_write32(cpu, self + 0x10u, aligned); /* stw r7, 0x10(r5) */
     s32 n = 0;                               /* li r9, 0 */
-    if ((flags & 1u) != 0u)                  /* slw 1,0 ; and. */
+    tls_cr0_s32(cpu, (s32)(flags & 1u), 0); /* slw 1,0 ; and. */
+    if ((flags & 1u) != 0u)
         n = 3;
     mem_write32(cpu, self + 0x1Cu, self + 0x20u); /* stw r6, 0x1c(r5) */
-    if ((flags & 2u) != 0u)                       /* slw 1,1 ; and. */
+    tls_cr0_s32(cpu, (s32)(flags & 2u), 0);     /* slw 1,1 ; and. */
+    if ((flags & 2u) != 0u)
         n += 3;
-    if ((flags & 4u) != 0u) /* slw 1,2 ; and. */
+    tls_cr0_s32(cpu, (s32)(flags & 4u), 0);   /* slw 1,2 ; and. */
+    if ((flags & 4u) != 0u)
         n += 3;
 
-    if (n <= 0) /* cmpwi r9, 0 ; blelr */
+    tls_cr0_s32(cpu, n, 0);   /* cmpwi r9, 0 ; blelr */
+    if (n <= 0)
         return;
 
     u32 off = 0u; /* li r4, 0 ; addi r4, r4, 0xc */
@@ -76,8 +90,9 @@ void tls_native_fn_804707D4(CPUState* cpu, u32 aligner, u32 unused_r4, u32 self)
         const u32 sub = base + off;
         const u32 q = mem_read32(cpu, sub + 0x8u);
         u32 out = 0u; /* li r0, 0 */
+        tls_cr0_s32(cpu, (s32)q, 0);              /* cmpwi r6, 0 */
         if (q != 0u)
-            out = tls_align_ptr(mem_read32(cpu, aligner), q); /* lwz r7, 0(r3) */
+            out = tls_align_ptr_cr(cpu, mem_read32(cpu, aligner), q); /* lwz r7, 0(r3) */
         mem_write32(cpu, sub + 0x8u, out);
         off += 0xCu;
     } while (--n != 0);

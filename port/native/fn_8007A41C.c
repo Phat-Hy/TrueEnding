@@ -18,6 +18,7 @@
 // PORT-ROW: 0x8007A430  tls_native_fn_8007A430  pc  u32,u32  0x80695EF8  0x8007A4BC
 // PORT-ROW: 0x8007A4BC  tls_native_fn_8007A4BC  pc  none
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include "tls_native_decls.h"
 #include <string.h>
 
@@ -50,7 +51,8 @@ u32 tls_native_fn_8007A430(CPUState* cpu, u32 obj, u32 arg4) {
 
     u32 count = 4u;                                     /* li r30,4 */
     const u32 raw = mem_read32(cpu, arg4 + 0x4u);
-    if (raw != 4u)                                      /* cmplwi r0,0x4; beq keeps 4 */
+    tls_cr0_u32(cpu, raw, 4u);                         /* cmplwi r0,0x4; beq keeps 4 */
+    if (raw != 4u)
         count = raw;
 
     const u32 f1_bits = mem_read32(cpu, sdabase + (u32)(s32)(-31324));   /* lfs f1 */
@@ -76,7 +78,9 @@ u32 tls_native_fn_8007A430(CPUState* cpu, u32 obj, u32 arg4) {
         cpu->gpr[4] = rec;                               /* add r4,r0,r31 */
         cpu->gpr[29] = i;
         cpu->gpr[31] = off;
-        if (mem_read32(cpu, rec + 0x4u) == 0u) {         /* cmpwi r0,0; beq next */
+        const u32 q0 = mem_read32(cpu, rec + 0x4u);
+        tls_cr0_s32(cpu, (s32)q0, 0);                     /* cmpwi r0,0 */
+        if (q0 == 0u) {
             cpu->gpr[29] = i + 1u;                       /* the increments still run */
             cpu->gpr[31] = off + 68u;
             continue;

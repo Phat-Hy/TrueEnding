@@ -61,6 +61,7 @@
 // PORT-ROW: 0x8007A380  tls_native_fn_8007A380  pc  u32,u32  0x80695EF8  0x8007A40C
 // PORT-ROW: 0x8007A40C  tls_native_fn_8007A40C  pc  none
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 /* tls_native_guest_call (recomp/tls_native_decls.h, generated from this manifest). */
 #include "tls_native_decls.h"
 #include <string.h>
@@ -102,6 +103,7 @@ u32 tls_native_fn_8007A380(CPUState* cpu, u32 obj, u32 arg4) {
     /* count = 4, unless arg4->field_4 says otherwise (cmplwi r0,0x4 / beq keeps the 4). */
     u32 count = 4u;
     const u32 raw = mem_read32(cpu, arg4 + 0x4u);
+    tls_cr0_u32(cpu, raw, 4u);                       /* cmplwi r0, 0x4 */
     if (raw != 4u)
         count = raw;
 
@@ -140,7 +142,9 @@ u32 tls_native_fn_8007A380(CPUState* cpu, u32 obj, u32 arg4) {
         cpu->gpr[4] = rec;                          /* add r4,r0,r31 */
         cpu->gpr[29] = i;
         cpu->gpr[31] = off;
-        skip = (mem_read32(cpu, rec + 0x4u) == 0u);
+        const u32 q0 = mem_read32(cpu, rec + 0x4u);
+        tls_cr0_s32(cpu, (s32)q0, 0);               /* cmpwi r0, 0 */
+        skip = (q0 == 0u);
         if (skip) {
             cpu->gpr[29] = i + 1u;                  /* the increments still run */
             cpu->gpr[31] = off + 68u;

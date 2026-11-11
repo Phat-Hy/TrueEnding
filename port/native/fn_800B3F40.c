@@ -41,12 +41,14 @@
  */
 // PORT-ROW: 0x800B3F40  tls_native_fn_800B3F40  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* The float constant's address in the guest image (.sdata2). */
 #define TLS_LBL_80880F4C 0x80880F4Cu
 
 u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
-    if (skip != 0u) /* cmpwi r4, 0 ; bnelr */
+    tls_cr0_s32(cpu, (s32)skip, 0);   /* cmpwi r4, 0 ; bnelr */
+    if (skip != 0u)
         return table;
 
     ppc_fp_available_inline(cpu, 0x800B3F48);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
@@ -58,8 +60,10 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
         const s32 n = (s32)(half * half);     /* mullw r5, r5, r5 */
         u32 written = 0u;                     /* li r6, 0 */
 
-        if (n > 0) {                          /* cmpwi cr1, r5, 0 ; ble -> next array */
-            if (n > 8) {                      /* cmpwi r5, 8 ; ble -> scalar tail */
+        tls_crn_s32(cpu, 1, n, 0);            /* cmpwi cr1, r5, 0 ; ble -> next array */
+        if (n > 0) {
+            tls_cr0_s32(cpu, n, 8);            /* cmpwi r5, 8 ; ble -> scalar tail */
+            if (n > 8) {
                 const u32 blocks = ((u32)n - 1u) >> 3u; /* addi r0,r7,7 ; srwi r0,r0,3 = ctr */
                 for (u32 b = 0; b < blocks; b++) {
                     for (u32 k = 0; k < 8u; k++) {
@@ -70,7 +74,10 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
                     written += 8u;
                 }
             }
-            while (written < (u32)n) {        /* cmpw r6, r5 ; bge -> done */
+            for (;;) {
+                tls_cr0_s32(cpu, (s32)written, (s32)(u32)n);   /* cmpw r6, r5 */
+                if (!(written < (u32)n))
+                    break;
                 const u32 base = mem_read32(cpu, p + 0x14u);
     ppc_fp_available_inline(cpu, 0x800B4034);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
                 mem_write32(cpu, base + written * 4u, f0);
@@ -78,6 +85,7 @@ u32 tls_native_fn_800B3F40(CPUState* cpu, u32 table, u32 skip) {
             }
         }
         p += 4u;
+        tls_cr0_s32(cpu, (s32)(i + 1u), 5);   /* cmpwi r4, 5, AFTER `addi r4,r4,1` */
     }
     return p; /* r3 after five `addi r3, r3, 0x4` */
 }

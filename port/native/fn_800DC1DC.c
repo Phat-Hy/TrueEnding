@@ -37,10 +37,19 @@
  */
 // PORT-ROW: 0x800DC1DC  tls_native_fn_800DC1DC  s32  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* The original's signed/unsigned-clean digit test: (c - '0') wrapped at 16 bits <= 9. */
 static int tls_is_digit(u16 c) {
     return ((u32)((u32)c - 0x30u) & 0xFFFFu) <= 9u;
+}
+
+/* 5c.46 AP-ET: both digit sites are the same masked compare (`addis r5,1 ; addi
+ * r0,-48 ; rlwinm r0,0,16,31 ; cmplwi r0,9`), so one wrapper writes CR at both. */
+static int tls_is_digit_cr(CPUState* cpu, u16 c) {
+    const u32 d = ((u32)c - 0x30u) & 0xFFFFu;
+    tls_cr0_u32(cpu, d, 9u);
+    return tls_is_digit(c);
 }
 
 s32 tls_native_fn_800DC1DC(CPUState* cpu, u32 s) {
@@ -49,19 +58,37 @@ s32 tls_native_fn_800DC1DC(CPUState* cpu, u32 s) {
     u32 acc;
     u32 sign;
 
-    if (s == 0u)                                   /* cmpwi r3, 0x0; bne */
+    tls_cr0_s32(cpu, (s32)s, 0);                  /* cmpwi r3, 0x0; bne */
+    if (s == 0u)
         return 0;
 
-    while (mem_read16(cpu, s) == 0x20u)            /* cmplwi r5, 0x20; beq */
+    for (;;) {                                     /* cmplwi r5, 0x20; beq */
+        const u16 ch = mem_read16(cpu, s);
+        tls_cr0_u32(cpu, ch, 0x20u);
+        if (ch != 0x20u)
+            break;
         s += 2u;                                   /* addi r3, r3, 0x2 */
+    }
 
     c0 = mem_read16(cpu, s);                       /* lhz r5, 0x0(r3) */
-    if (!tls_is_digit((u16)c0) && c0 != 0x2Du && c0 != 0x2Eu)
-        return 0;                                  /* li r3, 0x0 */
+    {
+        int ok = tls_is_digit_cr(cpu, (u16)c0);   /* cmplwi r0, 9 */
+        if (!ok) {
+            tls_cr0_u32(cpu, c0, 0x2Du);          /* cmplwi r5, 0x2D */
+            ok = (c0 == 0x2Du);
+        }
+        if (!ok) {
+            tls_cr0_u32(cpu, c0, 0x2Eu);          /* cmplwi r5, 0x2E */
+            ok = (c0 == 0x2Eu);
+        }
+        if (!ok)
+            return 0;                              /* li r3, 0x0 */
+    }
 
     sign = 1u;                                     /* li r8, 0x1 */
     i    = 0u;                                     /* li r6, 0x0 */
-    if (c0 == 0x2Du) {                             /* cmplwi r5, 0x2d */
+    tls_cr0_u32(cpu, c0, 0x2Du);                   /* cmplwi r5, 0x2d */
+    if (c0 == 0x2Du) {
         sign = 0xFFFFFFFFu;                        /* li r8, -0x1 */
         i    = 1u;                                 /* li r6, 0x1  */
     }
@@ -70,7 +97,7 @@ s32 tls_native_fn_800DC1DC(CPUState* cpu, u32 s) {
     acc = 0u;                                      /* li r7, 0x0 */
     for (;;) {
         const u16 c = mem_read16(cpu, s + i);      /* lbl_13C: lhzx r5, r3, r4 */
-        if (!tls_is_digit(c))                      /* clrlwi; cmplwi 9; ble */
+        if (!tls_is_digit_cr(cpu, c))               /* addis/addi/rlwinm; cmplwi 9 */
             break;
         acc = acc * 10u;                           /* mulli r7, r7, 0xa */
         {

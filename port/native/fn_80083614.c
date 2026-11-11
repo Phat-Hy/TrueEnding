@@ -49,13 +49,19 @@
  */
 // PORT-ROW: 0x80083614  tls_native_fn_80083614  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80083614(CPUState* cpu, u32 self, u32 size) {
     /* Class-table scan: 8-byte rows, first word ascending, so this is "first class that fits". */
     const u32 base = mem_read32(cpu, self + 0x8u);
     u32 row = base;
-    while (mem_read32(cpu, row) < size)
+    for (;;) {
+        const u32 cls = mem_read32(cpu, row);
+        tls_cr0_u32(cpu, cls, size);            /* cmplw r0, r4 */
+        if (!(cls < size))
+            break;
         row += 8u;
+    }
 
     /* The class index is a signed division by 8, truncated toward zero (srawi + addze). */
     const u32 class_index = (u32)((s32)(row - base) / 8);
@@ -67,14 +73,21 @@ u32 tls_native_fn_80083614(CPUState* cpu, u32 self, u32 size) {
     const u32 end_ea = mem_read32(cpu, self + last * 16u + 0x10u) +
                        mem_read32(cpu, base + last * 8u + 4u) * 4u;
 
-    while (word_ea != end_ea) {
+    for (;;) {
+        tls_cr0_u32(cpu, word_ea, end_ea);      /* cmplw r7, r6 */
+        if (word_ea == end_ea)
+            break;
         const u32 w = mem_read32(cpu, word_ea);
         /* 0xFFFFFFFF is not "full" by the bit scan - it is tested before it (addis 0x1/cmplwi). */
+        tls_cr0_u32(cpu, w + 0x10000u, 0xFFFFu);   /* addis r4,r8,1 ; cmplwi r4,0xFFFF */
         if (w != 0xFFFFFFFFu) {
             /* First CLEAR bit: the scan skips a set bit (r10 == (r10 & w)) and takes the rest. */
             u32 bit = 0u;
             u32 mask = 1u;
-            while ((w & mask) != 0u) {
+            for (;;) {
+                tls_cr0_u32(cpu, mask, mask & w);   /* cmplw r10, r4 */
+                if (!((w & mask) != 0u))
+                    break;
                 bit++;
                 mask <<= 1u;
             }
@@ -95,6 +108,7 @@ u32 tls_native_fn_80083614(CPUState* cpu, u32 self, u32 size) {
             u32 cur = table;
             for (;;) {
                 const u32 words = mem_read32(cpu, cur + 4u);
+                tls_cr0_u32(cpu, remain, words);   /* cmplw r8, r0 */
                 if (remain < words)
                     break;
                 remain -= words;
@@ -112,6 +126,7 @@ u32 tls_native_fn_80083614(CPUState* cpu, u32 self, u32 size) {
             mem_write32(cpu, desc + 0x18u, next_live);
 
             const u32 hi = mem_read32(cpu, desc + 0x1Cu);
+            tls_cr0_s32(cpu, (s32)hi, (s32)next_live);   /* cmpw r9, r0 */
             const u32 new_hi = ((s32)hi > (s32)next_live) ? hi : next_live;
             const u32 block = blocks + slot;                 /* add r3, r6, r5 */
             const u32 offset = remain * (stride << 5u);      /* mullw r4, r8, (r4 << 5) */

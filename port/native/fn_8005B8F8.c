@@ -42,6 +42,7 @@
  */
 // PORT-ROW: 0x8005B8F8  tls_native_fn_8005B8F8  u32  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* The runner's slw: a shift count of 32 or more produces 0 (emitter.c: PPC_OP_SLW). */
 static u32 tls_slw(u32 value, u32 sh) {
@@ -65,14 +66,19 @@ u32 tls_native_fn_8005B8F8(CPUState* cpu, u32 ctx) {
         const u32 len   = mem_read32(cpu, ctx + 0x08u);        /* lwz r0, 0x8(r3) */
         const u32 text  = mem_read32(cpu, ctx + 0x04u);        /* lwz r4, 0x4(r3) */
 
-        if (!(pos < len))                                      /* cmplw r5, r0; blt */
+        tls_cr0_u32(cpu, pos, len);                           /* cmplw r5, r0; blt */
+        if (!(pos < len))
             break;
 
+        tls_cr0_s32(cpu, (s32)in_quotes, 0);                  /* cmpwi r6, 0 */
         if (in_quotes != 0u) {
             /* lwz r4,0x4(r3); slwi r0,r5,1; lhzux r0, r4, r0 -> r4 = &text[pos] */
             const u16 c = mem_read16(cpu, text + pos * 2u);
-            if (c == 0x22u) {                                  /* cmplwi r0, 0x22   */
-                if (mem_read16(cpu, text + pos * 2u + 2u) == 0x22u) {
+            tls_cr0_u32(cpu, c, 0x22u);                       /* cmplwi r0, 0x22   */
+            if (c == 0x22u) {
+                const u16 c2 = mem_read16(cpu, text + pos * 2u + 2u);
+                tls_cr0_u32(cpu, c2, 0x22u);               /* cmplwi r0, 0x22   */
+                if (c2 == 0x22u) {
                     /* doubled quote: skip one extra unit (the store below adds the second) */
                     mem_write32(cpu, ctx + 0x0Cu,
                                 mem_read32(cpu, ctx + 0x0Cu) + 1u);
@@ -82,9 +88,10 @@ u32 tls_native_fn_8005B8F8(CPUState* cpu, u32 ctx) {
             }
         } else {
             const u16 c = mem_read16(cpu, text + pos * 2u);    /* lhzx r0, r4, r0   */
-            if (c == 0x22u) {                                  /* cmplwi r0, 0x22   */
+            tls_cr0_u32(cpu, c, 0x22u);                       /* cmplwi r0, 0x22   */
+            if (c == 0x22u) {
                 in_quotes = 1u;                                /* li r6, 0x1        */
-            } else if (c == 0x0Du) {                           /* cmplwi r0, 0xd    */
+            } else if ((tls_cr0_u32(cpu, c, 0x0Du), (c == 0x0Du))) {   /* cmplwi r0, 0xd */
                 const u32 cur = mem_read32(cpu, ctx + 0x0Cu);  /* lwz r5, 0xc(r3)   */
                 const u32 newpos = cur + 2u;                   /* addi r0, r5, 0x2  */
                 mem_write32(cpu, ctx + 0x0Cu, newpos);         /* stw r0, 0xc(r3)   */

@@ -61,6 +61,7 @@
  */
 // PORT-ROW: 0x8005B5F8  tls_native_fn_8005B5F8  u32  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* cntlzw as the instruction defines it: count leading zeros of a 32-bit word, 32 for zero. */
 static u32 tls_cntlzw32(u32 v) {
@@ -85,21 +86,27 @@ u32 tls_native_fn_8005B5F8(CPUState* cpu, u32 self) {
     for (;;) {
         const u32 r5 = mem_read32(cpu, self + 0x0Cu);   /* lwz r5, 0xc(r3) */
         const u32 lim = mem_read32(cpu, self + 0x08u);  /* lwz r0, 0x8(r3) */
-        if (!(r5 < lim))                                /* cmplw r5, r0; blt */
+        tls_cr0_u32(cpu, r5, lim);                     /* cmplw r5, r0; blt */
+        if (!(r5 < lim))
             return 0u;                                  /* li r3, 0x0 */
 
+        tls_cr0_s32(cpu, (s32)in_quotes, 0);           /* cmpwi r6, 0 */
         if (in_quotes != 0u) {
             const u32 str = mem_read32(cpu, self + 0x04u);
             const u32 p = str + r5;                     /* add r4, r0, r5 */
             const u32 c = mem_read8(cpu, str + r5);     /* lbzx r5, r5, r0 */
+            tls_cr0_s32(cpu, (s32)c, 34);                /* cmpwi r5, 34 */
             if (c == 0x22u) {
-                if (mem_read8(cpu, p + 1u) == 0x22u) {  /* lbz r0, 0x1(r4) */
+                const u32 c2 = mem_read8(cpu, p + 1u);   /* lbz r0, 0x1(r4) */
+                tls_cr0_s32(cpu, (s32)c2, 34);            /* cmpwi r0, 34 */
+                if (c2 == 0x22u) {
                     const u32 cur = mem_read32(cpu, self + 0x0Cu);
                     mem_write32(cpu, self + 0x0Cu, cur + 1u);
                 } else {
                     in_quotes = 0u;                     /* li r6, 0x0 */
                 }
-            } else if (((c + 0x80u) & 0xFFu) <= 0x1Fu) {
+            } else if ((tls_cr0_u32(cpu, (c + 0x80u) & 0xFFu, 0x1Fu),   /* cmplwi r0, 0x1F */
+                         ((c + 0x80u) & 0xFFu) <= 0x1Fu)) {
                 const u32 cur = mem_read32(cpu, self + 0x0Cu);
                 mem_write32(cpu, self + 0x0Cu, cur + 1u);
             }
@@ -107,15 +114,17 @@ u32 tls_native_fn_8005B5F8(CPUState* cpu, u32 self) {
             const u32 str = mem_read32(cpu, self + 0x04u);
             const u32 c = mem_read8(cpu, str + r5);     /* lbzx r4, r4, r5 */
             const s32 s = (s32)(s8)c;                   /* extsb r0, r4 */
+            tls_cr0_s32(cpu, s, 34);                      /* cmpwi r0, 34 */
             if (s == 0x22) {
                 in_quotes = 1u;                         /* li r6, 0x1 */
-            } else if (s == 0x0D) {
+            } else if ((tls_cr0_s32(cpu, s, 0x0D), (s == 0x0D))) {   /* cmpwi r0, 13 */
                 const u32 r5b = mem_read32(cpu, self + 0x0Cu);
                 const u32 r4b = mem_read32(cpu, self + 0x08u);
                 const u32 n = r5b + 2u;                 /* addi r0, r5, 0x2 */
                 mem_write32(cpu, self + 0x0Cu, n);
                 return tls_hi_bit_of_a(r4b, n);
-            } else if (((c + 0x80u) & 0xFFu) <= 0x1Fu) {
+            } else if ((tls_cr0_u32(cpu, (c + 0x80u) & 0xFFu, 0x1Fu),   /* cmplwi r0, 0x1F */
+                         ((c + 0x80u) & 0xFFu) <= 0x1Fu)) {
                 const u32 cur = mem_read32(cpu, self + 0x0Cu);
                 mem_write32(cpu, self + 0x0Cu, cur + 1u);
             }

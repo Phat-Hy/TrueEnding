@@ -1,0 +1,107 @@
+"""The lazy-CR0 insertion plan, batch 6 (5c.46 AP-ET, the class's tail): the PARTIAL pair
+(0x8007A380/0x8007A430), 0x800B3978 (outer test + inner guard), 0x804707D4 (three `and.` record forms,
+two `rlwinm.` alignment results, and three plain tests) and 0x800B3F40 (a `cmpwi cr1`, a `cmpwi r4,5`
+loop test that sits AFTER the body, and two compiler-vectorisation compares left unfixed with the
+reason: their CR0 is overwritten by the scalar tail and by the outer test before the piece exits, so it
+is never the value handed over).
+"""
+PLAN = [
+    # ---- 0x8007A380 / 0x8007A430: the two compares the hand-written fold left out; the loop test's
+    #      write is already there (after the loop, which is where the guest's last `cmpw` value lives).
+    dict(pc=0x8007A380, file='port/native/fn_8007A36C.c', include='#include "tls_native_cr.h"',
+         include_after='#include "cpu/cpu.h"',
+         edits=[dict(line=105, expect='    if (raw != 4u)',
+                     text=['    tls_cr0_u32(cpu, raw, 4u);                       /* cmplwi r0, 0x4 */',
+                           '    if (raw != 4u)']),
+                dict(line=143, expect='        skip = (mem_read32(cpu, rec + 0x4u) == 0u);',
+                     text=['        const u32 q0 = mem_read32(cpu, rec + 0x4u);',
+                           '        tls_cr0_s32(cpu, (s32)q0, 0);               /* cmpwi r0, 0 */',
+                           '        skip = (q0 == 0u);'])]),
+
+    dict(pc=0x8007A430, file='port/native/fn_8007A41C.c', include='#include "tls_native_cr.h"',
+         include_after='#include "cpu/cpu.h"',
+         edits=[dict(line=53, expect='    if (raw != 4u)                                      /* cmplwi r0,0x4; beq keeps 4 */',
+                     text=['    tls_cr0_u32(cpu, raw, 4u);                         /* cmplwi r0,0x4; beq keeps 4 */',
+                           '    if (raw != 4u)']),
+                dict(line=79,
+                     expect='        if (mem_read32(cpu, rec + 0x4u) == 0u) {         /* cmpwi r0,0; beq next */',
+                     text=['        const u32 q0 = mem_read32(cpu, rec + 0x4u);',
+                           '        tls_cr0_s32(cpu, (s32)q0, 0);                     /* cmpwi r0,0 */',
+                           '        if (q0 == 0u) {'])]),
+
+    # ---- 0x800B3978: the outer test (`cmpw r30,r31`, entered by a `b` to it) and the inner guard
+    #      (`cmpwi r12,0` on half_w, once per outer pass; the inner loop itself is a `bdnz`).
+    dict(pc=0x800B3978, file='port/native/fn_800B3978.c', include='#include "tls_native_cr.h"',
+         include_after='#include "cpu/cpu.h"',
+         edits=[dict(line=63,
+                     expect='    for (s32 y = 0; y < half_h; y++) {                         /* cmpw r30, r31; blt */',
+                     text=['    for (s32 y = 0; ; y++) {                                   /* cmpw r30, r31; blt */',
+                           '        tls_cr0_s32(cpu, y, half_h);',
+                           '        if (!(y < half_h))',
+                           '            break;']),
+                dict(line=68,
+                     expect='        for (s32 i = 0; i < half_w; i++) {                     /* mtctr r12; bdnz    */',
+                     text=['        tls_cr0_s32(cpu, half_w, 0);                            /* cmpwi r12, 0 */',
+                           '        for (s32 i = 0; i < half_w; i++) {                     /* mtctr r12; bdnz    */'])]),
+
+    # ---- 0x804707D4: `and.` record forms test `flags & mask`; the two `rlwinm.` sites are the
+    #      alignment helper's `(base+p) & 3`, so one wrapper writes them both.
+    dict(pc=0x804707D4, file='port/native/fn_804707D4.c', include='#include "tls_native_cr.h"',
+         include_after='#include "cpu/cpu.h"',
+         edits=[dict(line=50, expect='}',
+                     text=['}',
+                           '',
+                           '/* 5c.46 AP-ET: the guest\'s alignment step is `add r0,r6,r4 ; rlwinm. r0,r0,0,30,31`, a',
+                           ' * RECORD form: its result is `(base + p) & 3` and CR0 comes from that result vs 0. Both',
+                           ' * call sites in the body are that same instruction, so one wrapper writes both. */',
+                           'static u32 tls_align_ptr_cr(CPUState* cpu, u32 base, u32 p) {',
+                           '    tls_cr0_s32(cpu, (s32)((base + p) & 3u), 0);   /* rlwinm. r0, r0, 0, 30, 31 */',
+                           '    return tls_align_ptr(base, p);',
+                           '}']),
+                dict(line=55, expect='    if (p != 0u)                                              /* cmpwi r4, 0 ; bne */',
+                     text=['    tls_cr0_s32(cpu, (s32)p, 0);                              /* cmpwi r4, 0 ; bne */',
+                           '    if (p != 0u)']),
+                dict(line=56,
+                     expect='        aligned = tls_align_ptr(mem_read32(cpu, aligner), p); /* lwz r6, 0(r3) */',
+                     text=['        aligned = tls_align_ptr_cr(cpu, mem_read32(cpu, aligner), p); /* lwz r6, 0(r3) */']),
+                dict(line=62, expect='    if ((flags & 1u) != 0u)                  /* slw 1,0 ; and. */',
+                     text=['    tls_cr0_s32(cpu, (s32)(flags & 1u), 0); /* slw 1,0 ; and. */',
+                           '    if ((flags & 1u) != 0u)']),
+                dict(line=65, expect='    if ((flags & 2u) != 0u)                       /* slw 1,1 ; and. */',
+                     text=['    tls_cr0_s32(cpu, (s32)(flags & 2u), 0);     /* slw 1,1 ; and. */',
+                           '    if ((flags & 2u) != 0u)']),
+                dict(line=67, expect='    if ((flags & 4u) != 0u) /* slw 1,2 ; and. */',
+                     text=['    tls_cr0_s32(cpu, (s32)(flags & 4u), 0);   /* slw 1,2 ; and. */',
+                           '    if ((flags & 4u) != 0u)']),
+                dict(line=70, expect='    if (n <= 0) /* cmpwi r9, 0 ; blelr */',
+                     text=['    tls_cr0_s32(cpu, n, 0);   /* cmpwi r9, 0 ; blelr */',
+                           '    if (n <= 0)']),
+                dict(line=79, expect='        if (q != 0u)',
+                     text=['        tls_cr0_s32(cpu, (s32)q, 0);              /* cmpwi r6, 0 */',
+                           '        if (q != 0u)']),
+                dict(line=80,
+                     expect='            out = tls_align_ptr(mem_read32(cpu, aligner), q); /* lwz r7, 0(r3) */',
+                     text=['            out = tls_align_ptr_cr(cpu, mem_read32(cpu, aligner), q); /* lwz r7, 0(r3) */'])]),
+
+    # ---- 0x800B3F40: skip test, `cmpwi cr1` (field 1!), the n>8 test, the scalar-tail loop test, and
+    #      the outer test, which the guest evaluates AFTER `addi r4,r4,1` - so it goes at the body's end.
+    dict(pc=0x800B3F40, file='port/native/fn_800B3F40.c', include='#include "tls_native_cr.h"',
+         include_after='#include "cpu/cpu.h"',
+         edits=[dict(line=49, expect='    if (skip != 0u) /* cmpwi r4, 0 ; bnelr */',
+                     text=['    tls_cr0_s32(cpu, (s32)skip, 0);   /* cmpwi r4, 0 ; bnelr */',
+                           '    if (skip != 0u)']),
+                dict(line=61, expect='        if (n > 0) {                          /* cmpwi cr1, r5, 0 ; ble -> next array */',
+                     text=['        tls_crn_s32(cpu, 1, n, 0);            /* cmpwi cr1, r5, 0 ; ble -> next array */',
+                           '        if (n > 0) {']),
+                dict(line=62, expect='            if (n > 8) {                      /* cmpwi r5, 8 ; ble -> scalar tail */',
+                     text=['            tls_cr0_s32(cpu, n, 8);            /* cmpwi r5, 8 ; ble -> scalar tail */',
+                           '            if (n > 8) {']),
+                dict(line=73, expect='            while (written < (u32)n) {        /* cmpw r6, r5 ; bge -> done */',
+                     text=['            for (;;) {',
+                           '                tls_cr0_s32(cpu, (s32)written, (s32)(u32)n);   /* cmpw r6, r5 */',
+                           '                if (!(written < (u32)n))',
+                           '                    break;']),
+                dict(line=80, expect='        p += 4u;',
+                     text=['        p += 4u;',
+                           '        tls_cr0_s32(cpu, (s32)(i + 1u), 5);   /* cmpwi r4, 5, AFTER `addi r4,r4,1` */'])]),
+]

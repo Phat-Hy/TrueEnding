@@ -2,28 +2,28 @@
 
 ## NEXT SESSION — START HERE
 
-> **§5c.46 AP-ET: THE LAZY-CR0 CLASS IS WORKED — 36 of its 46 MISSING rows are LANDED at 2 218 rows, the
-> AUDIT'S OWN INSTRUMENT DEFECT is fixed (it priced 11 already-fixed rows as MISSING because it counted only
-> IN-BODY `cpu->cr` writes, not the static helpers AP-DT/AP-DU/AP-DV had put them in), and the session built
-> the instrument that was missing: **`TLS_NATIVE_LEAFREGS=1` compares CR ON THE LEAF-ROW PATH**, where
-> `[NativePiece]`'s register comparison never looked (it lives in `tls_native_verify_piece`, which the chassis
-> only calls for `pc` rows). That instrument then **CAUGHT TWO OF THE BATCH'S OWN WRITES AS WRONG** —
-> `0x80695AD0` (three BRANCHLESS `cmpwi` written conditionally, 1 417 of 27 115 calls, CR7 EQ vs LT) and
-> `0x80072914` (a selector ladder that did not STOP at the match, 52 661 of 52 661) — both corrected, after
-> which the leaf measurement reads **24 336 568 leaf calls over 1 572 rows with 0 disagreements on every row
-> the batch touched**, and **59 908 disagreements confined to the 7 rows the batch did NOT reach**
-> (`0x8005B5F8` 22 445, `0x80083614` 20 080, `0x800DC1DC` 8 915, `0x8006D680` 5 894, `0x8005B8F8` 1 472,
-> `0x800B3F40` 715, `0x800E0D70` 387 — the remaining class, re-priced and named). Gate **PASS attempt 1**
-> (`gate_b94_apet_ship.log`, the pre-correction binary's `gate_b93_apet_cr0.log` also PASS): **2 218 rows**,
-> `ledger_diff.py` **charge delta 0, 0 appeared / 0 disappeared / 0 PRE-EXISTING CHANGED**, **frame block
-> total 37 884 706 with 0 differing sampled frames**, `[NativeMem]` **4 297 972 356 / 0 differing**,
-> `[NativePiece]` **204 550 965 calls 0/0/0/0** with the YES line, `[NativeFifo]` unchanged, `[NativeCheck]`
-> 0, no leak, no undispatched row, `--check-rows` 0 of 2 218, 36 fixed rows dispatch **9 304 740** times in the
-> gate (min `0x80069060` 57, max `0x80695AD0` 1 151 063). Binary **`1F296CA9…`**
-> (`logs_ap/exe_batch68.sha256`). **THE GATE CANNOT SEE THIS FIX** (its ambient CR matches, exactly AP-EP's
-> shape) — the leaf-CR instrument is the measurement and the gate is the attribution proof. **10 MISSING + 2
-> PARTIAL rows remain (+3 helper-fold PARTIAL, which are folds, not defects), every one with its sites and its
-> measured disagreement count.**
+> **§5c.46 AP-ET: THE LAZY-CR0 CLASS IS CLOSED — 0 MISSING, 448 OK, 4 PARTIAL (all four are helper folds). 36 of
+> its 46 MISSING rows landed in the first pass, the other 10 in six more plans, and the AUDIT'S OWN INSTRUMENT
+> DEFECT was fixed first (it priced 11 already-fixed rows as MISSING because it counted only IN-BODY `cpu->cr`
+> writes, not the static helpers AP-DT/AP-DU/AP-DV had put them in). The session also built the instrument that
+> was missing: **`TLS_NATIVE_LEAFREGS=1` compares CR ON THE LEAF-ROW PATH**, where `[NativePiece]`'s register
+> comparison never looked (it lives in `tls_native_verify_piece`, which the chassis only calls for `pc` rows).
+> That instrument **CAUGHT TWO OF THE BATCH'S OWN WRITES AS WRONG** — `0x80695AD0` (three BRANCHLESS `cmpwi`
+> written conditionally, 1 417 of 27 115 calls, CR7 EQ vs LT) and `0x80072914` (a selector ladder that did not
+> STOP at the match, 52 661 of 52 661) — and, after both were corrected and the remaining 10 rows worked, reads
+> **24 336 568 leaf calls over 1 572 rows with 0 disagreement(s) on 0 row(s)**, with the piece path at
+> **23 518 332 calls 0/0/0/0** on the same run. Gate **PASS attempt 1** twice (`gate_b94_apet_ship.log`, then
+> `gate_b95_apet_cr0class.log` for the closed class; `gate_b93_apet_cr0.log` is the pre-correction binary and
+> also PASS): **2 218 rows**, `ledger_diff.py` **charge delta 0, 0 appeared / 0 disappeared / 0 PRE-EXISTING
+> CHANGED**, **frame block total 37 884 706 with 0 differing sampled frames**, `[NativeMem]` **4 297 972 356 / 0
+> differing**, `[NativePiece]` **204 550 965 calls 0/0/0/0** with the YES line, `[NativeFifo]` unchanged,
+> `[NativeCheck]` 0, no leak, no undispatched row, `--check-rows` 0 of 2 218. The class's landed rows dispatch
+> **10 191 222** times in one gate (smallest `0x80069060` at **57** calls, largest `0x80695AD0` at
+> **1 151 063**), and **none is held**. Binary **`B1B07AAC…`**
+> (`logs_ap/exe_batch69.sha256`). **THE GATE CANNOT SEE THIS FIX** (its ambient CR matches, exactly AP-EP's
+> shape) — the leaf-CR instrument is the measurement and the gate is the attribution proof. The remaining 4
+> PARTIAL rows are FOLDS (`tls_cr0_*` called once per loop pass, or three vectoriser compares whose CR0 the
+> scalar tail overwrites before the piece exits) and the leaf counter reads 0 for each.
 
 
 > **§5c.46 AP-ES: AP-ER's REFUTED BATCH IS FINISHED — 10 of its 18 rows are LANDED at 2 218 rows, and BOTH blind spots are answered. The `abort()` counter that condemned `0x8005B734` WAS A CONSTANT, not an instrument: the ACCEPTED gate (`gate_b84_aq3_2208.log`) prints the SAME 20 `[TLS WARNING] abort() called from LR=0x8022B834` calls, and so does every gate of this session — including one with all 18 rows HELD. And the unidentified "second defect" is NAMED and FIXED: `0x80490EA0` (`fn_80490EA0`, a 24-byte hand-written body: `lwz r0,0x88(r3) ; rlwinm r0,r0,1,31,31 ; cmplwi r0,1 ; bclr 12,2 ; b hud_updateTargetReticle`) renders the compare and NEVER WROTE CR0 — it read 0 register disagreements in the accepted gate only because the ambient CR0 happened to match, and 10 966 / 18 841 disagreements with `first=cr` on the two runs that diverged (`Seq: Game` at 1 080 and 540). It now writes CR0 in the emitter's own `cmplwi` shape.** Gate **PASS attempt 1 THREE TIMES** at the unchanged references (`gate_b90_apes_cr0.log`, `gate_b91_apes_ship.log`, `gate_b92_apes_ship2.log`): **2 218 rows**, `ledger_diff.py` **10 appeared / 0 disappeared / 0 pre-existing changed**, charge **−4 398 = ONE row's RETURN credit** (`0x8009C828`) and **the frame block total 37 884 706 with 0 differing sampled frames**, `[NativeMem]` **4 297 972 356 B / 0 differing / 3 010 111 230 B skipped in the callee frame**, `[NativePiece]` **204 550 965** calls **0/0/0/0** with the armed **YES** line, `[NativeCheck]` 0, no leak, no undispatched row, `--check-rows` 0 of 2 218. **8 rows held with their measurement**: `0x8005B734` as **UNPROVEN** (the abort held it on was refuted; its `ret:20` piece reads the callee frame the store comparison excludes) and the 7 entry-piece rows with **0 dispatch in a 3 520-frame gate** (`0x800BEDA8`, `0x80396298`, `0x8046FBB0`, `0x8009C688`, `0x8009C6F8`, `0x800A0610`, `0x800C24E4`). Every piece **28.86 % -> 29.11 %** (59.52 % -> 60.03 % without idle). **A SECOND INSTRUMENT DEFECT WAS FOUND AND FIXED: `[NativeMem]`'s byte counters were `u32` and WRAPPED AT 4 GiB** — the first post-fix gate printed *"3 005 060 byte(s) compared"* while it had compared **4.298 GB**, a reading indistinguishable from an inert arm (the AP-ED trap); they are `u64` now. Binary **`A6956F14…`** (`logs_ap/exe_batch67.sha256`). **New instrument `docs/apdz_tools/cr0_audit.py` prices the same class over EVERY row: 60 enabled rows render a `cmp*`/record form and write no (or too few) `cpu->cr` - 58 MISSING and 2 PARTIAL against 392 OK and 1 766 with no CR0 site; none of the 60 is in this batch — that is next session's cheap class, measured the way AP-EP measured the FP guard.**
@@ -21109,5 +21109,37 @@ regex. (nn) **`price_fns.py` READING 0 REFUSALS DOES NOT MEAN THE BATCH CAN RE-E
 functions priced clean, and `port_emit_batch.py` refuses a hand-written body by design (AP-DG), so the
 cheap path was the plan tool. (oo) **A LEAF ROW HAS NO `pc` AND NO CR COMPARISON** — the class that AP-ES
 found on a `pc` row could not have been found on any of these 36 by the instrument that found it.
+
+**9. THE CLASS IS CLOSED (same session, six more plans).** The 10 MISSING rows the first pass left were worked
+in `cr0_insert_plan6.py` … `plan11.py` — **15 more rows, every one measured clean** — and the audit now reads
+**1 766 no-site / 448 OK / 0 MISSING / 4 PARTIAL (all four helper folds) / 0 unusable**. The leaf instrument's
+reading is the closure's evidence:
+
+```
+[NativeLeafCR] CR compared on every leaf-return call: YES (TLS_NATIVE_LEAFREGS=1) -
+               24 336 568 call(s) over 1 572 row(s), 0 disagreement(s) on 0 row(s)
+[NativePiece]  23 518 332 piece row call(s) 0/0/0/0   (the piece path, which is what covers the one `pc` row)
+```
+
+Gate **PASS attempt 1** (`gate_b95_apet_cr0class.log`) at the unchanged references, and the ledger is again
+**unchanged to the digit**: charge **45 240 619 → 45 240 619 (+0)**, **0 APPEARED / 0 DISAPPEARED / 0
+pre-existing CHANGED**, frame block total **37 884 706 with 0 differing sampled frames**, `[NativeMem]` 4 297 972 356
+/ 0 differing, `[NativeFifo]` 27 655 053 streams / 1 259 363 038 B / 0 differing, `[NativeCheck]` 0, no leak, no
+undispatched row, `--check-rows` 0 of 2 218. Binary **`B1B07AAC…`** (`logs_ap/exe_batch69.sha256`). The 12 rows
+this pass fixed dispatch **886 482** times in the gate (`0x8007A380` 372 702, `0x80083614` 130 254, `0x8007A430`
+116 434, `0x8005B5F8` 65 680, `0x80069288` 64 859, `0x8006D680` 54 417, `0x800DC1DC` 28 835, `0x804707D4` 22 823,
+`0x8005B8F8` 18 917, `0x800E0D70` 6 262, `0x800B3978` 2 980, `0x800B3F40` 2 319) — so the class's landed rows
+dispatch **10 191 222** times in one gate and none is held. **What the second pass learned:** (pp) **THE
+HANDOVER'S REMAINING-ROW LIST WAS SHORTER THAN THE TRUTH IT PRICED** — four of the ten rows the first pass left
+had 0 leaf-CR disagreements only because their ambient CR matched (AP-ES (hh)), so the *text* counter was the only
+thing pointing at them, exactly as AP-ET's §6 says; the leaf counter and the site list are both needed. (qq) **A
+`while` LOOP WHOSE TEST IS THE COMPARE MUST BE RESTRUCTURED, AND A `bdnz` LOOP MUST NOT BE** — the scanners' three
+loops and the tag scanner's three all evaluate `pos < len` at the head (so `for (;;) { write; if (!(t)) break; }`),
+while `fn_800B3978`'s inner loop is a `mtctr`/`bdnz` with only a one-shot guard compare before it. (rr) **A
+COMPILER-VECTORISED LOOP'S COMPARES ARE GUEST INSTRUCTIONS BUT NOT THE VALUE HANDED OVER** — `0x800B3F40`'s
+`cmpw r5,r0` / `cmpwi r10,0` / `cmpwi r7,0` are the vectoriser's limit guards, and the scalar tail's `cmpw r6,r5`
+plus the outer `cmpwi r4,5` overwrite CR0 before the piece exits; they are left unwritten and recorded as a
+PARTIAL with that reason, which the leaf counter confirms is correct (0 disagreements).
+
 
 

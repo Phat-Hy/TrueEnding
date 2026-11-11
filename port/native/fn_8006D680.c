@@ -45,6 +45,7 @@
  */
 // PORT-ROW: 0x8006D680  tls_native_fn_8006D680  u32  u32,u32,u32,u32,f32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include <string.h>
 
 /* Guest float in .sdata2 (lfs f0, lbl_80880A44) - a threshold on the caller's blend factor. */
@@ -66,28 +67,37 @@ u32 tls_native_fn_8006D680(CPUState* cpu, u32 self, u32 key, u32 slot_value, u32
 
     mem_write32(cpu, ctx + 0xCu, slot_value); /* stw r5, 0xc(r6) */
 
-    while (layer >= 0) { /* lbl_148C: cmpwi r12, 0 ; bge */
+    for (;;) {           /* lbl_148C: cmpwi r12, 0 ; bge */
+        tls_cr0_s32(cpu, layer, 0);
+        if (!(layer >= 0))
+            break;
         u32 i = 0u;      /* r31 */
         u32 o = 0u;      /* r10 */
         u32 ctr = 4u;    /* mtctr r0, r0 == 4 */
         do {
-            if (i >= 1u) /* cmplwi r31, 0x1 ; blt */
+            tls_cr0_u32(cpu, i, 1u);              /* cmplwi r31, 0x1 ; blt */
+            if (i >= 1u)
                 mem_write32(cpu, ctx + 0xCu, 1u);
 
             const u32 slot = mem_read32(cpu, ctx + 0xCu); /* reloaded, it may have been rewritten */
             const u32 row = self + slot * 0xE0u + off + o;
             const u32 tbl = mem_read32(cpu, row + 0xA98u);
 
-            if (tbl == 0u) /* beq lbl_147C: aborts the whole search, not just this element */
+            tls_cr0_s32(cpu, (s32)tbl, 0);         /* cmpwi r30, 0 */
+            if (tbl == 0u)
                 break;
 
-            if (key <= (u32)mem_read16(cpu, row + 0xA82u)) {
+            const u32 hw = (u32)mem_read16(cpu, row + 0xA82u);
+            tls_cr0_u32(cpu, key, hw);           /* cmplw r4, r5 */
+            if (key <= hw) {
                 const u32 cnt = (u32)mem_read16(cpu, row + 0xA90u);
+                tls_cr0_s32(cpu, (s32)cnt, 0);   /* cmpwi r29, 0 */
                 if (cnt != 0u) {
                     s32 lo = 0, hi = (s32)cnt; /* li r7, 0 ; r29 = count */
                     for (;;) {
                         const s32 mid = (lo + hi) >> 1;               /* srawi r28, r5, 1 */
                         const u32 k = (u32)mem_read16(cpu, tbl + (u32)mid * 0xEu);
+                        tls_cr0_u32(cpu, key, k);          /* cmplw r4, r5 */
                         if (key == k) {
                             mem_write32(cpu, ctx, i);
                             found = 1u;
@@ -95,14 +105,18 @@ u32 tls_native_fn_8006D680(CPUState* cpu, u32 self, u32 key, u32 slot_value, u32
                             mem_write32(cpu, ctx + 8u, (u32)layer);
                             break;
                         }
-                        if (k < key) /* cmplw r5, r4 ; bge */
+                        tls_cr0_u32(cpu, k, key);          /* cmplw r5, r4 ; bge */
+                        if (k < key)
                             lo = mid + 1;
-                        if (k >= key) /* cmplw r5, r4 ; blt */
+                        tls_cr0_u32(cpu, k, key);          /* cmplw r5, r4 ; blt */
+                        if (k >= key)
                             hi = mid - 1;
-                        if (!(lo <= hi)) /* cmpw r7, r29 ; ble */
+                        tls_cr0_s32(cpu, lo, hi);          /* cmpw r7, r29 ; ble */
+                        if (!(lo <= hi))
                             break;
                     }
-                    if (found != 0u) /* cmpwi r11, 0 ; bne */
+                    tls_cr0_s32(cpu, (s32)found, 0);   /* cmpwi r11, 0 ; bne */
+                    if (found != 0u)
                         break;
                 }
             }
@@ -110,7 +124,8 @@ u32 tls_native_fn_8006D680(CPUState* cpu, u32 self, u32 key, u32 slot_value, u32
             i += 1u;
         } while (--ctr != 0u); /* bdnz */
 
-        if (found != 0u) /* lbl_147C */
+        tls_cr0_s32(cpu, (s32)found, 0);          /* cmpwi r11, 0 */
+        if (found != 0u)
             break;
         off -= 0x70u;
         layer -= 1;

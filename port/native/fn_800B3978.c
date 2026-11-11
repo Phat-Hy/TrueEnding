@@ -39,6 +39,7 @@
  */
 // PORT-ROW: 0x800B3978  tls_native_fn_800B3978  void  u32,u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include <string.h>
 
 static f32 tls_ld_f32(CPUState* cpu, u32 addr) {
@@ -60,11 +61,15 @@ void tls_native_fn_800B3978(CPUState* cpu, u32 dst, u32 src, u32 width, u32 heig
     u32 out = 0u;                         /* r8: dst float index             */
     u32 row = 0u;                         /* r9: source row index (0, 2, 4)  */
 
-    for (s32 y = 0; y < half_h; y++) {                         /* cmpw r30, r31; blt */
+    for (s32 y = 0; ; y++) {                                   /* cmpw r30, r31; blt */
+        tls_cr0_s32(cpu, y, half_h);
+        if (!(y < half_h))
+            break;
         const u32 row0 = src + (u32)((s32)width * (s32)row) * 4u;         /* mullw + slwi 2 */
         const u32 row1 = src + (u32)((s32)width * (s32)(row + 1u)) * 4u;
         u32 dstp = dst + out * 4u;                             /* add r29, r3, r8*4  */
 
+        tls_cr0_s32(cpu, half_w, 0);                            /* cmpwi r12, 0 */
         for (s32 i = 0; i < half_w; i++) {                     /* mtctr r12; bdnz    */
             const u32 o = (u32)i * 8u;                         /* addi r6, r6, 0x8   */
     ppc_fp_available_inline(cpu, 0x800B39E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
