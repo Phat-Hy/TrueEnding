@@ -292,6 +292,15 @@ the 176. AP-FC's "two bodies for 17 symbols" was right about the DEPENDENCE and 
 **a callee that only an `asm` body calls is invisible to a link-based graph.** Read the closure with
 `tools/port_chain.py` BEFORE writing a body — it is one command and it has already changed a plan.
 
+**0a-TER. THE CHEAPEST CLOSED CLOSURE LEFT, AND THE 176 IS NOT THE WHOLE QUEUE (AP-FD).**
+`python tools/port_chain.py atn_Model_findBoneIndex` reads **3 bodies / 644 PPC bytes** —
+`atn_Model_findBoneIndex` (156 B, 0.027 %, which also unblocks `dialog_renderWindow`) ->
+`str_findChar` (460 B, **0.152 %**) -> `strlen` (28 B, **0.679 %**). **None of the three callees is in
+the 176**: the 990 C tree never calls `strlen`/`str_findChar`, so the link never names them and
+`port_code_price.py`'s ranking (share over the LINK's missing set) cannot see them. The 176 answers
+"what does this tree need", not "what does this port need" — price a candidate's CLOSURE with
+`tools/port_chain.py` before choosing, as AP-FD did for the destructor.
+
 **0a. THE NEXT TRANSLITERATIONS — same mechanism, take them by measured share, and NOTE THAT THE
 TAIL IS NOW CHEAP AND WORTHLESS (AP-FB).** `python tools/port_code_price.py` ranks the remaining
 **177**; seven leaves were taken for **0.007 %** of runtime, and the top three of the **1.367 %** that

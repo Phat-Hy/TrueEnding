@@ -673,6 +673,17 @@ in the 176 either** (again: nothing in the 990 units calls them), so the destruc
 that were landed are the part of that closure which closes on its own; `port_chain.py
 town_updateInteractionPoints` reads **1 body**.
 
+**THE SAME INSTRUMENT FINDS A CHEAP NEXT TARGET, AND A SECOND KIND OF INVISIBLE BODY.**
+`python tools/port_chain.py atn_Model_findBoneIndex` reads **3 bodies / 644 PPC bytes** —
+`atn_Model_findBoneIndex` (156 B, 0.027 %) -> `str_findChar` (460 B, **0.152 %**) -> `strlen`
+(28 B, **0.679 %**) — and it unlocks `dialog_renderWindow`, the one symbol AP-FC's graph attributed
+to a blocker other than the destructor. **None of the three callees is in the 176**: the 990 C tree
+never calls `strlen` or `str_findChar`, so the link never names them, so the price tool's ranking
+(which ranks share over the link's missing set) cannot see that the second-cheapest closure in the
+queue contains two of the hottest `asm` bodies in the timeline. The 176 is the LINK's answer to
+"what does this tree need"; it is not the answer to "what does this port need", and the difference is
+measurable with one command.
+
 That is the same lesson as AP-FC's trap (DD) one level deeper: (DD) said a bucket naming one blocker
 is only as good as that blocker's ADDRESS; this says a bucket naming one blocker is only as good as
 that blocker's **PRESENCE IN THE LINK**, and a callee called only from `asm` is not in it.
