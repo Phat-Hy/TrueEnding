@@ -1,5 +1,8 @@
 /* =============================================================================================
  * 5c.46 AP-FA: `src/mtx.c`'s first two transliterations - PSMTXMultVec and PSMTXQuat.
+ * 5c.46 AP-FL: the third, PSMTXConcat (204 PPC bytes, 0.729 % of the timeline - the largest single
+ * leaf of `atn_HUD_projectWorldPoints`'s 22-body closure and worth more than the whole remaining
+ * 166-symbol queue put together).
  *
  * Same discipline as `vec.c`: one C statement per PowerPC instruction, in program order, with the
  * register file as C locals, and the arithmetic from `tls_ps.h` / `tls_ppc_fp.c` (transcriptions of
@@ -87,6 +90,77 @@ void PSMTXMultVec(const void* m_, const void* src_, void* dst_) {
  * reading's, not a re-derivation.
  * ------------------------------------------------------------------------------------------- */
 static tls_ps tls_bc(f32 v) { return tls_ps_make(v, v); }   /* a single-precision result: both halves */
+
+/* ---------------------------------------------------------------------------------------------
+ * void PSMTXConcat(const Mtx a, const Mtx b, Mtx ab)      retail 0x805F89F0, 51 instructions
+ *
+ * THE AFFINE PRODUCT, written as MWCC wrote it: `ab = a * b` in the Mtx layout
+ * (`f32 m[3][4]`, row-major, whose fourth column is the translation). Every one of the 24
+ * arithmetic instructions is a `ps_muls0`/`ps_madds0`/`ps_madds1`/`ps_madd` over PAIRS, so the
+ * pair boundaries - not a scalar loop - are what the numbers depend on.
+ *
+ * Two readings agree instruction for instruction, register for register:
+ *   - `src/PSMTX.c` line 43's `asm` block;
+ *   - `python tools/port_retail.py 0x805F89F0 204 --follow` (chunk_0381_text1_805F81C0.c), which
+ *     also settles the two things a re-derivation guesses wrong:
+ *     `lis r6,-32632` + `addi r6,r6,-6216` is 0x8087E7B8 (NOT 0x8078E7B8: the high half is 0x8088,
+ *     because -32632 as u16 is 32904) and the pair there is {0.0, 1.0} - the affine "1" that the
+ *     three `ps_madds1 fN, f31, fM, ...` steps multiply the translation column by.
+ *
+ * The prologue's `stwu`/`stfd`/`lfd`/`addi r1` are the ABI, not the arithmetic: this layer has no
+ * guest stack (AP-FD refusal #3), and the three saved registers are dead outside the body.
+ *
+ * THE THIRD COLUMN IS NOT A PRODUCT OF FOUR TERMS: `ps_madds1 f13, f31, f1, f13` adds
+ * `f31.ps1 * a03` to the ODD half only, because `ps_madds1` broadcasts f31's odd element = 1.0 and
+ * f31's even element is 0.0 - which is why `f31` is a PAIR and not a broadcast.
+ * ------------------------------------------------------------------------------------------- */
+void PSMTXConcat(const void* a_, const void* b_, void* ab_) {
+    const u8* a = (const u8*)a_;
+    const u8* b = (const u8*)b_;
+    u8* ab = (u8*)ab_;
+    tls_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f31;
+
+    f0 = tls_psq_load(a + 0x0, 0, 0);            /* psq_l   f0, 0(r3)     a00,a01 */
+    f6 = tls_psq_load(b + 0x0, 0, 0);            /* psq_l   f6, 0(r4)     b00,b01 */
+    f7 = tls_psq_load(b + 0x8, 0, 0);            /* psq_l   f7, 8(r4)     b02,b03 */
+    f8 = tls_psq_load(b + 0x10, 0, 0);           /* psq_l   f8, 16(r4)    b10,b11 */
+    f12 = tls_ps_muls0(f6, f0);                  /* ps_muls0 f12, f6, f0  {b00*a00, b01*a00} */
+    f2 = tls_psq_load(a + 0x10, 0, 0);           /* psq_l   f2, 16(r3)    a10,a11 */
+    f13 = tls_ps_muls0(f7, f0);                  /* ps_muls0 f13, f7, f0  {b02*a00, b03*a00} */
+    f31 = tls_psq_load(&lbl_8087E7B8, 0, 0);     /* psq_l   f31, 0(r6)    {0.0, 1.0} */
+    f14 = tls_ps_muls0(f6, f2);                  /* ps_muls0 f14, f6, f2  {b00*a10, b01*a10} */
+    f9 = tls_psq_load(b + 0x18, 0, 0);           /* psq_l   f9, 24(r4)    b12,b13 */
+    f15 = tls_ps_muls0(f7, f2);                  /* ps_muls0 f15, f7, f2  {b02*a10, b03*a10} */
+    f1 = tls_psq_load(a + 0x8, 0, 0);            /* psq_l   f1, 8(r3)     a02,a03 */
+    f12 = tls_ps_madds1(f8, f0, f12);            /* ps_madds1 f12, f8, f0, f12 */
+    f3 = tls_psq_load(a + 0x18, 0, 0);           /* psq_l   f3, 24(r3)    a12,a13 */
+    f14 = tls_ps_madds1(f8, f2, f14);            /* ps_madds1 f14, f8, f2, f14 */
+    f10 = tls_psq_load(b + 0x20, 0, 0);          /* psq_l   f10, 32(r4)   b20,b21 */
+    f13 = tls_ps_madds1(f9, f0, f13);            /* ps_madds1 f13, f9, f0, f13 */
+    f11 = tls_psq_load(b + 0x28, 0, 0);          /* psq_l   f11, 40(r4)   b22,b23 */
+    f15 = tls_ps_madds1(f9, f2, f15);            /* ps_madds1 f15, f9, f2, f15 */
+    f4 = tls_psq_load(a + 0x20, 0, 0);           /* psq_l   f4, 32(r3)    a20,a21 */
+    f5 = tls_psq_load(a + 0x28, 0, 0);           /* psq_l   f5, 40(r3)    a22,a23 */
+    f12 = tls_ps_madds0(f10, f1, f12);           /* ps_madds0 f12, f10, f1, f12 */
+    f13 = tls_ps_madds0(f11, f1, f13);           /* ps_madds0 f13, f11, f1, f13 */
+    f14 = tls_ps_madds0(f10, f3, f14);           /* ps_madds0 f14, f10, f3, f14 */
+    f15 = tls_ps_madds0(f11, f3, f15);           /* ps_madds0 f15, f11, f3, f15 */
+    tls_psq_store(ab + 0x0, f12, 0, 0);          /* psq_st  f12, 0(r5)    ab[0], ab[1] */
+    f2 = tls_ps_muls0(f6, f4);                   /* ps_muls0 f2, f6, f4 */
+    f13 = tls_ps_madds1(f31, f1, f13);           /* ps_madds1 f13, f31, f1, f13 */
+    f0 = tls_ps_muls0(f7, f4);                   /* ps_muls0 f0, f7, f4 */
+    tls_psq_store(ab + 0x10, f14, 0, 0);         /* psq_st  f14, 16(r5)   ab[4], ab[5] */
+    f15 = tls_ps_madds1(f31, f3, f15);           /* ps_madds1 f15, f31, f3, f15 */
+    tls_psq_store(ab + 0x8, f13, 0, 0);          /* psq_st  f13, 8(r5)    ab[2], ab[3] */
+    f2 = tls_ps_madds1(f8, f4, f2);              /* ps_madds1 f2, f8, f4, f2 */
+    f0 = tls_ps_madds1(f9, f4, f0);              /* ps_madds1 f0, f9, f4, f0 */
+    f2 = tls_ps_madds0(f10, f5, f2);             /* ps_madds0 f2, f10, f5, f2 */
+    tls_psq_store(ab + 0x18, f15, 0, 0);         /* psq_st  f15, 24(r5)   ab[6], ab[7] */
+    f0 = tls_ps_madds0(f11, f5, f0);             /* ps_madds0 f0, f11, f5, f0 */
+    tls_psq_store(ab + 0x20, f2, 0, 0);          /* psq_st  f2, 32(r5)    ab[8], ab[9] */
+    f0 = tls_ps_madds1(f31, f5, f0);             /* ps_madds1 f0, f31, f5, f0 */
+    tls_psq_store(ab + 0x28, f0, 0, 0);          /* psq_st  f0, 40(r5)    ab[10], ab[11] */
+}
 
 void PSMTXQuat(void* m_, const void* q_) {
     u8* m = (u8*)m_;

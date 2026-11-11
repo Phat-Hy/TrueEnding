@@ -219,6 +219,20 @@ int main(void) {
                               (void*)(uintptr_t)TLS_CASE_DEPTH_OBJ, arg);
             break;
         }
+        /* ---- AP-FL: the head's closure's three matrix leaves ---------------------------------- */
+        case TLS_CASE_MTXCONCAT:
+            PSMTXConcat((const void*)(uintptr_t)TLS_CASE_M, (const void*)(uintptr_t)TLS_CASE_M2,
+                        (void*)(uintptr_t)TLS_CASE_MTX);
+            break;
+        case TLS_CASE_MCOPY:
+            atn_Matrix_copy((void*)(uintptr_t)TLS_CASE_MTX2, (const void*)(uintptr_t)TLS_CASE_M2);
+            break;
+        case TLS_CASE_MCONCAT:
+            /* the FIRST slot is the destination - see the body's own comment: the retail rotates
+             * r3 and r5, so `atn_Matrix_concat(ab, b, a)` is `PSMTXConcat(a, b, ab)`. */
+            atn_Matrix_concat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_M2,
+                              (const void*)(uintptr_t)TLS_CASE_M);
+            break;
         default:
             break;
         }

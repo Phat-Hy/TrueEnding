@@ -55,6 +55,9 @@ extern "C" {
 extern f32 lbl_80888550;   /* 1.0  - PSMTXQuat's `lfs f1`   (0x3F800000 in orig/main.dol) */
 extern f32 lbl_80888578;   /* 0.5  - PSVECMag's `lfs f4`    (0x3F000000) */
 extern f32 lbl_8088857C;   /* 3.0  - PSVECMag's `lfs f3`    (0x40400000) */
+/* 5c.46 AP-FL: PSMTXConcat's `psq_l f31, 0(r6)` pair - {0.0, 1.0} in the image, the affine "1"
+ * the three `ps_madds1 fN, f31, fM, ...` steps broadcast from the ODD half. */
+extern f32 lbl_8087E7B8[2];
 
 /* ---- vec.c (GEKKO paired-single vector math; body: src/vec.c's `asm` block) ----------------- */
 f32  PSVECDotProduct(const void *a, const void *b);
@@ -62,8 +65,23 @@ f32  PSVECSquareMag(const void *v);
 f32  PSVECMag(const void *v);
 
 /* ---- mtx.c --------------------------------------------------------------------------------- */
+/* 5c.46 AP-FL: `PSMTXConcat` - the affine product. The tree's own `asm` block declares it
+ * `void PSMTXConcat(const void* a, const void* b, void* ab)` (`src/PSMTX.c:43`), so its arity and
+ * types are the tree's, not a choice. Its one `lfs`-class read is the PAIR at lbl_8087E7B8. */
 void PSMTXMultVec(const void *m, const void *src, void *dst);
 void PSMTXQuat(void *m, const void *q);
+void PSMTXConcat(const void *a, const void *b, void *ab);
+
+/* 5c.46 AP-FL: `game_minimap.c`'s two matrix bodies. The tree declares both `(void)` (the bodies
+ * were removed with the `asm` block, so the slot list was lost), so the port's arity here is
+ * derived from the BODIES and from the tree's own call sites:
+ *   - `atn_Matrix_copy` reads r4 and writes r3, and `src/game_audio_env_echo.c`'s call site puts the
+ *     source in r4 and the object's field in r3 -> (dst, src).
+ *   - `atn_Matrix_concat` ROTATES r3 and r5 before tail-calling PSMTXConcat, so (ab, b, a) with the
+ *     result in the FIRST slot. `port_code_proto.py` will read these as zero call sites (the names
+ *     are called only from `asm` bodies), which is why they carry their evidence here. */
+void atn_Matrix_copy(void *dst, const void *src);
+void atn_Matrix_concat(void *ab, const void *b, const void *a);
 
 /* =============================================================================================
  * 5c.46 AP-FB (BATCH 1): THE INTEGER / POINTER CLASS. The five above are GEKKO paired-single

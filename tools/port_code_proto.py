@@ -151,6 +151,31 @@ def strip_param_names(text):
     return ','.join(out)
 
 
+def strip_comments_keep_lines(text):
+    """Blank every C comment, PRESERVING the line structure, before the call census.
+
+    MEASURED DEFECT (5c.46 AP-FL): `src/PSMTX.c:14` is `/* Function 3: PSMTXConcat
+    (PSMTXConcat) */`, and the call-site scan read `PSMTXConcat (` inside that comment as a CALL
+    SITE - then refused it for "the unit has no visible prototype", because the file's real
+    declaration is `asm void PSMTXConcat(...)` and `asm` is not a type. The census therefore
+    reported a verdict about a COMMENT: `call PSMTX.c:14  /* Function 3: PSMTXConcat (PSMTXConcat)
+    */  -> REFUSED`.
+
+    This is `tools/port_chain.py`'s AP-FD trap (g) - a census over a RAW file reads prose as code -
+    one class further out: there the hole HID a definition, here it INVENTS a call site. The fix is
+    the same, with one extra condition: the replacement keeps every newline, so the `file:line`
+    every verdict quotes still points at the line the reader will open.
+
+    Why a comment-blind census is the correct one: a commented-out call is not a call (it cannot be
+    compiled), and a name in a doc-comment cannot be an argument-list defect.
+    """
+    def blank(m):
+        return re.sub(r'[^\n]', ' ', m.group(0))
+    text = re.sub(r'/\*.*?\*/', blank, text, flags=re.S)
+    text = re.sub(r'//[^\n]*', blank, text)
+    return text
+
+
 def scan(params):
     rets = {name: (ret, norm_args(args)) for ret, name, args in header_prototypes()}
     names = list(rets)
@@ -159,7 +184,8 @@ def scan(params):
     for fn in sorted(os.listdir(TREE)):
         if not fn.endswith('.c'):
             continue
-        lines = open(os.path.join(TREE, fn), encoding='utf-8', errors='replace').read().split('\n')
+        lines = strip_comments_keep_lines(
+            open(os.path.join(TREE, fn), encoding='utf-8', errors='replace').read()).split('\n')
         unit_decl = {}
         for i, line in enumerate(lines, 1):
             seen = False

@@ -81,7 +81,12 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,lbl_80778550=0x80778550',
            '-Wl,--defsym,lbl_80778558=0x80778558',
            '-Wl,--defsym,lbl_807C80B0=0x807C80B0',
-           '-Wl,--defsym,lbl_807C80C8=0x807C80C8']
+           '-Wl,--defsym,lbl_807C80C8=0x807C80C8',
+           # AP-FL: PSMTXConcat's {0.0, 1.0} pair. This list is the HARNESS's copy of the data
+           # layer - it has to be kept in step with `port/defsym_extra.txt` by hand, and the LINK is
+           # what proves the two agree (a symbol in one and not the other is an undefined reference
+           # here, or a `NEWLY undefined` line in `port_platform.py`).
+           '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8']
 
 
 def run(cmd, **kw):
@@ -184,14 +189,17 @@ int main(void) {
     return [int(x) for x in (r.stdout or '0 0').split()]
 
 
-def emit_fixture_table(per_kind=3):
-    """Print a C fixture table for `port/code/code_test.c`, read out of `oracle.out`.
+def fixture_table_lines(per_kind=3):
+    """Build the C fixture table for `port/code/code_test.c` out of `oracle.out`.
 
     AP-FB's trap (a) is the reason this exists: A FIXTURE TABLE IS ONLY VALID FOR THE CASE
     GENERATOR THAT PRODUCED IT (extending `index % 5` to `index % 12` silently re-pointed all 28
     fixtures at other functions and 20 of them failed). Hand-editing expected words is the same
-    mistake one step later, so the table is EMITTED from the oracle's own output and the only
-    edit is a paste.
+    mistake one step later, so the table is EMITTED from the oracle's own output.
+
+    AP-FL: the lines are RETURNED rather than printed, so `--write-fixtures` can apply them in
+    place. Pasting the block by hand is the step that produced AP-FF's trap (d) - a script that
+    re-inserts is not idempotent - and a paste is a script with a human in it.
 
     Kinds whose line is not a word list are skipped: `TLS_CASE_TOWN` prints a CALL LOG
     (`n=... lost=... f/r3/r4 ...`), not words, and its proof is the 2 048-case comparison plus
@@ -200,11 +208,11 @@ def emit_fixture_table(per_kind=3):
     path = os.path.join(OUT, 'oracle.out')
     if not os.path.exists(path):
         print('no %s - run the comparison first (it writes it)' % path)
-        return 2
+        return None
     seen = {}
-    print('    /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from '
-          'build/code_check/oracle.out.')
-    print('     * Do not hand-edit: re-emit after any change to the case generator. */')
+    out = ['    /* EMITTED by `python tools/port_code_check.py --write-fixtures` from '
+           'build/code_check/oracle.out.',
+           '     * Do not hand-edit: re-emit after any change to the case generator. */']
     for line in open(path, encoding='utf-8'):
         f = line.split()
         if len(f) < 3:
@@ -233,9 +241,43 @@ def emit_fixture_table(per_kind=3):
             continue
         seen[kind] = n + 1
         vals = ['0x%s' % v for v in f[2:] if len(v) == 8]
-        body = ', '.join(vals)
-        print('    { %d, %d, { %s } },' % (index, len(vals), body))
-    print('    /* %d kind(s) covered */' % len(seen))
+        out.append('    { %d, %d, { %s } },' % (index, len(vals), ', '.join(vals)))
+    out.append('    /* %d kind(s) covered */' % len(seen))
+    return out
+
+
+def write_fixture_table(lines):
+    """Replace `s_fixture[]`'s interior in `port/code/code_test.c` in place.
+
+    The markers are the declaration line and the first `};` after it, so running this twice is a
+    no-op the second time and it can never duplicate the block (AP-FF trap (d)).
+    """
+    path = os.path.join(CODE, 'code_test.c')
+    path = os.path.normpath(path)
+    text = open(path, encoding='utf-8').read()
+    head = 'static const fixture s_fixture[] = {'
+    i = text.find(head)
+    if i < 0:
+        print('write-fixtures: could not find %r in %s' % (head, path))
+        return 2
+    j = text.find('\n};\n', i)
+    if j < 0:
+        print('write-fixtures: could not find the table terminator in %s' % path)
+        return 2
+    new = text[:i + len(head)] + '\n' + '\n'.join(lines) + text[j:]
+    if new != text:
+        open(path, 'w', encoding='utf-8', newline='\n').write(new)
+        print('write-fixtures: %s rewritten' % path)
+    else:
+        print('write-fixtures: %s already current' % path)
+    return 0
+
+
+def emit_fixture_table(per_kind=3):
+    lines = fixture_table_lines(per_kind)
+    if lines is None:
+        return 2
+    print('\n'.join(lines))
     return 0
 
 
@@ -245,22 +287,32 @@ def main():
     ap.add_argument('--keep', action='store_true', help='keep the generated outputs')
     ap.add_argument('--emit-fixtures', action='store_true',
                     help='print the fixture table for port/code/code_test.c and exit')
+    ap.add_argument('--write-fixtures', action='store_true',
+                    help='rewrite `s_fixture[]` in port/code/code_test.c in place (idempotent)')
     a = ap.parse_args()
     for p in (CC, CPU_SRC):
         if not os.path.exists(p):
             print('missing %s' % p)
             return 2
 
-    oracle = build_oracle()
-    probe = build_probe()
-    print('built: oracle_ref (cpu.c model) and code_probe (the port)')
-
-    if a.emit_fixtures:
+    if a.emit_fixtures or a.write_fixtures:
+        # the fixture table is derived from the oracle's own output, so the oracle must run first
+        oracle = build_oracle()
+        print('built: oracle_ref (cpu.c model)')
         r = run([oracle])
         need(r.returncode == 0, 'oracle run', r)
         open(os.path.join(OUT, 'oracle.out'), 'w', encoding='utf-8',
              newline='\n').write('\n'.join((r.stdout or '').splitlines()) + '\n')
+        if a.write_fixtures:
+            lines = fixture_table_lines()
+            if lines is None:
+                return 2
+            return write_fixture_table(lines)
         return emit_fixture_table()
+
+    oracle = build_oracle()
+    probe = build_probe()
+    print('built: oracle_ref (cpu.c model) and code_probe (the port)')
 
     r = run([oracle])
     need(r.returncode == 0, 'oracle run', r)

@@ -182,7 +182,13 @@ def build_and_run_test(objs, code_objs=()):
             '-Wl,--defsym,lbl_80778550=0x80778550',
             '-Wl,--defsym,lbl_80778558=0x80778558',
             '-Wl,--defsym,lbl_807C80B0=0x807C80B0',
-            '-Wl,--defsym,lbl_807C80C8=0x807C80C8']
+            '-Wl,--defsym,lbl_807C80C8=0x807C80C8',
+            # AP-FL: PSMTXConcat's {0.0, 1.0} pair. THIS LIST IS ONE OF THREE COPIES -
+            # `port/defsym_extra.txt` is the tracked authority, `port_code_check.py` has the
+            # harness's - and the CODE TEST's link is the one that fails without it, which is the
+            # only reason the copies stay honest. A hole fixed in one copy is still a hole in the
+            # others (AP-EY's lesson (fff)).
+            '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

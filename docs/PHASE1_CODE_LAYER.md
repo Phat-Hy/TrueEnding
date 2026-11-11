@@ -1813,3 +1813,172 @@ case generator's scratch (0x8170B800), not a guest global - so the census did no
 BORROWED accessors - not in `tls_guest_api.h`, for `OSArena.c`'s reason), the three harness-only
 transcriptions in `port/platform/test_guest_stubs.c` (the tests have no 990 objects; the PORT links
 the tree's own), the depth case kind, and the fifteen-word compared window.
+
+---
+
+## 19. AP-FL (BATCH 10): THE HEAD'S CLOSURE'S THREE LEAVES — 272 bytes worth more than the whole remaining queue
+
+Three bodies, **272 PPC bytes**, **0.958 % of the measured timeline** - and **the entire remaining
+166-symbol queue is 0.488 %**. That is the batch's headline and it is a correction to the ranking,
+not a decoration: `port_code_price.py` ranks the LINK's undefined set, and none of these three is in
+it (they are called only from `asm` bodies, so no compiled unit ever names them). The closure
+pricer sees them; the price list cannot.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 15/15 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 361 passed, 0 failed ===
+    link: 221 undefined reference occurrence(s), 166 distinct
+      CALLED (needs CODE): 165   A 161 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 62 + still-missing 166
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0      (31 kinds, was 28)
+python tools/port_code_proto.py   -> 35 implemented = 35 defined + 0 ; 24 call sites = 18 + 6 refused
+python tools/port_boot_order.py   -> 166 missing, READY 158 / BLOCKED 3, share 0.488 %  (UNCHANGED)
+python tools/port_defsym.py       -> census 604 = placed 377 + CODE 224 + unresolved 3
+python tools/port_chain.py atn_HUD_projectWorldPoints -> 19 bodies / 8 760 B   (was 22 / 9 032)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**No runner byte moved** (`A305A6E7…` / `21DD1C9A…`), so no gate is owed.
+
+| body | PPC bytes | share | retail | what it is |
+|---|---|---|---|---|
+| `PSMTXConcat` | 204 | **0.729 %** | 0x805F89F0 | the affine product, 24 paired-single multiply-adds over two 12-word matrices |
+| `atn_Matrix_copy` | 52 | 0.143 % | 0x8008CD1C | six `psq_l` then six `psq_st` |
+| `atn_Matrix_concat` | 16 | 0.086 % | 0x8008CD50 | three `or`s and a TAIL `b PSMTXConcat` with r3/r5 rotated |
+
+### 19.1 THE ROTATION IS THE BODY
+
+`atn_Matrix_concat` is four instructions and three of them permute the arguments:
+
+```
+or r0, r3, r3      r0 = arg1
+or r3, r5, r5      r3 = arg3   <- the THIRD argument becomes PSMTXConcat's first matrix
+or r5, r0, r0      r5 = arg1   <- the FIRST argument becomes the output
+b  PSMTXConcat
+```
+
+so `atn_Matrix_concat(ab, b, a)` IS `PSMTXConcat(a, b, ab)`, and a "natural"
+`atn_Matrix_concat(a, b, ab)` compiles, links, runs and is wrong on all twelve words. **The body is
+the specification and the name is not**: the tree declares `extern void atn_Matrix_concat(void);`, so
+the only evidence for the slots is the instruction stream plus a caller. `src/game_compass.c`'s two
+call sites are the caller: `r3 = r1+0xa0` (a stack SCRATCH matrix), `r4` and `r5 = r26+0x60` the two
+operands, and then `addi r4, r1, 0xa0 / bl atn_Matrix_copy` - i.e. the result is read back out of
+**r3**, which is only true under the rotation.
+
+The same reading settles `atn_Matrix_copy`, whose body reads r4 and writes r3: the decomp's `(void)`
+declarations say nothing, and `src/game_audio_env_echo.c` builds the source in r4 and passes the
+object's field in r3, so the FIRST slot is the destination.
+
+### 19.2 `lbl_8087E7B8` IS A PAIR, AND THE `lis`/`addi` PAIR IS NOT ITS HIGH HALF
+
+`PSMTXConcat` loads one constant: `psq_l f31, 0(r6)` where `lis r6,-32632` + `addi r6,r6,-6216`.
+`-32632` is **0x8088** as a u16 (not 0x8078 - the value is negative and the high half is
+0x8088), so the address is 0x8087E7B8 and the two image words there are `0x00000000, 0x3F800000`,
+i.e. **{0.0, 1.0}**. The three `ps_madds1 fN, f31, fM, fB` steps broadcast **f31's odd element** and
+add `fM.ps1` to the odd half only - the affine "1" - so a `tls_bc(1.0f)` re-derivation (both halves
+1.0) would corrupt the even half of three of the twelve output words. The port writes
+`tls_ps_madds1(f31, ...)` with f31 loaded by `tls_psq_load(&lbl_8087E7B8, 0, 0)`, and the test
+asserts the pair's own two words.
+
+### 19.3 THE ADDRESSES ARE DERIVED FROM THE INSTRUCTION STREAM, BECAUSE THE MAP HAS NONE
+
+`build/symbols.map` carries **no** `PSMTX*` or `atn_Matrix_*` entry (it has `OSGetTime` and
+`DCZeroRange`, so this is a gap in the retail map and not a parse failure). The three functions were
+located in `chunk_0034_text1_8008C1C0.c` by their own bytes: the `b 0x805F89F0` at 0x8008CD5C is
+`atn_Matrix_concat`, the two 13-instruction copy bodies end immediately below it, and `PSMTXConcat`
+is the 51-instruction body at 0x805F89F0 that the branch targets. Both readings then agree
+instruction for instruction, and **both copies of the copy body are the same 13 instructions** -
+which is how the three addresses were pinned without a table.
+
+**`atn_Matrix_copy_2` (0x8008CCE8, 52 B) is REFUSED with its price: 0.002 % of the timeline**
+(3 213 samples against `atn_Matrix_copy`'s 200 304). It is the same 13 instructions as the body
+landed, and it is not in the head's closure - landing it would double a case kind for a third of one
+hundredth of a percent. `PSMTXConcatArray` (392 B) is **0.000 %** and refused for the same reason.
+
+### 19.4 THE TRAP: THE SEEDING ARM SAT BELOW AN ORDINAL-RANGE ARM, AND `differing: 0` DID NOT NOTICE
+
+The first run of this batch compared **stale memory on both sides and passed**:
+
+```
+0028 28 00000000 41456D7E ...        (non-zero: leftovers of the previous case's MTXQUAT)
+0029 29 00000000 00000000 ...        (twelve ZEROS: the block happened to be zero)
+```
+
+`tls_case_write`'s arms are ordered, and `if (fn >= TLS_CASE_DTOR)` **catches every ordinal above
+17** - so the new kinds (28, 29, 30) ran the destructor closure's seeding and `return`ed before
+reaching the matrix arm placed below it. The operands were never written; both programs read whatever
+the previous case left; the two lines matched; `differing: 0`. The instrument that caught it was
+**READING THE EMITTED LINES** - exactly the one AP-FF trap (c) and AP-FK trap (b) prescribe, and this
+is the same class in the WRITE arm rather than the REPORT arm. The arm now sits above the range, with
+the measurement written beside it.
+
+**The same shape was one line away in two more places, and both were fixed structurally rather than
+patched:**
+
+1. `tls_case_report`'s closure arm was `fn >= TLS_CASE_DTOR && fn != TLS_CASE_DEPTHGET` - an OPEN
+   range with an exception list, i.e. AP-FK trap (b) waiting for the next kind. It is now the CLOSED
+   interval **`fn >= TLS_CASE_DTOR && fn <= TLS_CASE_TEXALLOC`**: a kind added above `TEXALLOC`
+   cannot inherit the closure's `else` by existing.
+2. The ORACLE's driver had the same open range (`fn >= TLS_CASE_DESTROY` as its last branch), so a
+   kind added above `DESTROY` would have silently run `fn_80084E78` instead of its own body. The
+   three new kinds are matched BEFORE that branch, with the reason written there.
+
+### 19.5 THE CENSUS READ A COMMENT AS A CALL SITE
+
+`port_code_proto.py`'s first run over these three bodies read **`25 call sites = 18 + 7 refused`**,
+and the seventh was:
+
+```
+call PSMTX.c:14  /* Function 3: PSMTXConcat (PSMTXConcat) */   -> REFUSED: the unit has no visible prototype
+```
+
+- a **comment**. `src/PSMTX.c`'s real declaration is `asm void PSMTXConcat(...)`, and `asm` is not a
+type, so the unit has no parsed prototype; but the verdict was about prose. The scanner now blanks
+every comment **while preserving the newline structure** (so every `file:line` a verdict quotes still
+points where a reader would look), and the census is back to **`24 = 18 compatible + 6 refused`**.
+This is `port_chain.py`'s AP-FD trap (g) - a census over a raw file reads prose as code - in its
+other direction: there the hole HID a definition, here it INVENTED a call site.
+
+### 19.6 THE TEST'S OWN EXPECTATION WAS WRONG - THE SECOND BATCH RUNNING
+
+`test_matrix_leaves()` checks the translation column of `a * b` at word offsets 3, 7 and 11. The
+first version asserted `33.0` at offset **28**, which is word **7** - the middle term, 22. The body
+was right and the check failed, exactly as AP-FK §18.3 records for `cmplwi`. It is worth writing
+down twice because the shape recurs: **a new test's first failure is more often the test than the
+body, and the way to tell is to compute the expectation by hand from the operands, not from the
+implementation.**
+
+### 19.7 What was refused, what was not placed, and what the layer introduced
+
+**Refused (measured):** `atn_Matrix_copy_2` (**52 B / 0.002 %**) and `PSMTXConcatArray`
+(**392 B / 0.000 %**) - both implementable from the bodies already landed and both worth less than
+the noise; the thirteen `ps_madds1`-free "simplifications" of `PSMTXConcat` (any of them changes the
+affine term); and repairing the tree's `(void)` declarations for the three symbols (12+13+4
+inert declarations, and `asm` prototypes that no transform may edit - `src/` is read-only).
+
+**Not placed:** nothing. `NEWLY undefined: 0` after the data layer ran.
+
+**Introduced and supplied: ONE data symbol** - `lbl_8087E7B8` (the {0.0, 1.0} pair), `lbl_<ADDR>` so
+the data layer places it by name. The first link after the bodies landed printed it as its own
+`NEWLY undefined (1)` line; the data layer then read **`census 604 = placed 377 + 224 + 3`** (was
+603 = 376 + 224 + 3; **356 `lbl_*` + 12 `<name>_<ADDR>` = 368 from the name, 9 from the map, 12
+suffix cross-checks agree, all 377 inside MEM1**) and two consecutive runs produced a
+**byte-identical** `build/defsym_args.rsp` (`3FEC3EE3…`). AP-FG's trap (b) applies in full:
+`port/defsym_extra.txt` gained the entry, because the fixed point lives in a **gitignored**
+`build/`, and a symbol the port introduced is in neither link list.
+
+**Introduced as a mechanism: `port_code_check.py --write-fixtures`.** The fixture table was a manual
+paste every batch (AP-FF trap (d) is the paste going wrong), so the emitter now rewrites
+`s_fixture[]` in `port/code/code_test.c` in place between its own two markers, and **re-running it is
+a no-op** (measured: second run prints `already current`). The table went **51 rows / 17 kinds ->
+60 rows / 20 kinds**, and the tracked test's vectors **345 -> 361** (9 fixtures + 7 matrix checks).
+
+**And the batch's own accounting, stated as the rule requires:** 272 PPC bytes, three bodies, one
+data symbol, two instrument fixes (`--write-fixtures`; the comment-blind prototype census), one
+structural fix (the closed report interval) - against **0.958 %** of the accepted timeline, which is
+**1.96x the entire remaining 166-symbol queue's 0.488 %**.
+

@@ -31,6 +31,12 @@
 #define TLS_CASE_DST   (TLS_CASE_SCRATCH + 0x240u)   /* dst (3 words)    */
 #define TLS_CASE_Q     (TLS_CASE_SCRATCH + 0x300u)   /* quaternion       */
 #define TLS_CASE_MTX   (TLS_CASE_SCRATCH + 0x340u)   /* Mtx out (12)     */
+/* 5c.46 AP-FL: the two matrices PSMTXConcat CONCATENATES and the destination the two copy paths
+ * write. `PSMTXConcat(a, b, ab)` reads TWO 12-word operands, and `tls_case_words` fills sixteen
+ * words, so the second operand is the same generator at a derived index (`tls_case_matrix_b`).
+ * All four blocks are disjoint from each other and from TLS_CASE_OBJ at 0x400. */
+#define TLS_CASE_M2    (TLS_CASE_SCRATCH + 0x380u)   /* Mtx b (12)       */
+#define TLS_CASE_MTX2  (TLS_CASE_SCRATCH + 0x3c0u)   /* Mtx dst (12)     */
 #define TLS_CASE_OBJ   (TLS_CASE_SCRATCH + 0x400u)   /* AP-FB: an object (12 words)      */
 #define TLS_CASE_OBJ2  (TLS_CASE_SCRATCH + 0x500u)   /* AP-FB: the LoadHandle payload    */
 
@@ -159,7 +165,11 @@ enum tls_case_fn {
     TLS_CASE_LCENABLE = 26,      /* fn_805ED2C0                    (retail 0x805ED2C0)     */
     /* AP-FK: the depth-sort record lookup - the #2 body by share */
     TLS_CASE_DEPTHGET = 27,      /* fn_800D6898                    (retail 0x800D6898)     */
-    TLS_CASE_KINDS = 28
+    /* AP-FL: the head's closure's three matrix leaves (272 PPC bytes, 0.958 % of the timeline) */
+    TLS_CASE_MTXCONCAT = 28,     /* PSMTXConcat                    (retail 0x805F89F0)     */
+    TLS_CASE_MCOPY = 29,         /* atn_Matrix_copy                (retail 0x8008CD1C)     */
+    TLS_CASE_MCONCAT = 30,       /* atn_Matrix_concat              (retail 0x8008CD50)     */
+    TLS_CASE_KINDS = 31
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -202,6 +212,15 @@ static int tls_case_function(unsigned int index) { return (int)(index % (unsigne
  * deliberately not a small constant, so a store the port loses is a differing WORD and not a pass. */
 static unsigned int tls_case_vtxhook_value(unsigned int index) {
     return 0x5EED0000u ^ (index * 2654435761u);
+}
+
+/* 5c.46 AP-FL: the SECOND matrix operand. `tls_case_words` fills sixteen words and a concatenation
+ * needs two twelve-word operands, so the second one is the SAME generator at a derived index -
+ * deterministic, shared by both sides, and carrying the same special patterns (on every third
+ * case the specials table reaches matrix b, which is what makes a NaN/inf in the second operand a
+ * compared difference rather than an untested path). */
+static void tls_case_matrix_b(unsigned int index, unsigned int w[TLS_CASE_WORDS]) {
+    tls_case_words(index * 3u + 1u, w);
 }
 
 /* =============================================================================================
@@ -573,6 +592,29 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_DEPTH_OBJ + 0x1cu, flag & 1u);   /* byte at +0x1f */
         return;
     }
+    if (fn == TLS_CASE_MTXCONCAT || fn == TLS_CASE_MCOPY || fn == TLS_CASE_MCONCAT) {
+        /* AP-FL: two twelve-word operands and two poisoned destinations. The poison is what makes
+         * a store the port OMITS a differing word instead of a leftover from the previous case
+         * (AP-FB's digest rule): all twelve words of a Mtx are written by every one of these
+         * bodies, so any surviving 0xA5A5A5A5 ^ word is a missing store with a visible position.
+         *
+         * THIS ARM MUST COME BEFORE `if (fn >= TLS_CASE_DTOR)` BELOW, and it did not on the first
+         * run: ordinals 28-30 are >= DTOR, so the closure's seeding ran instead, the operands were
+         * never written, and BOTH SIDES read the previous case's leftovers - 66 cases per kind,
+         * `differing: 0`, and the MCOPY lines were twelve ZEROS because the stale block happened to
+         * be zero. The comparison cannot see this class; READING THE EMITTED LINE is the
+         * instrument (AP-FF trap (c), AP-FK trap (b), and now this one, in the WRITE arm rather
+         * than the report arm). */
+        unsigned int wb[TLS_CASE_WORDS];
+        tls_case_matrix_b(index, wb);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_M + 4u * (unsigned int)i, w[i]);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_M2 + 4u * (unsigned int)i, wb[i]);
+        for (i = 0; i < 12; ++i)
+            store(TLS_CASE_MTX + 4u * (unsigned int)i, 0xA5A5A5A5u ^ w[i]);
+        for (i = 0; i < 12; ++i)
+            store(TLS_CASE_MTX2 + 4u * (unsigned int)i, 0xA5A5A5A5u ^ wb[i]);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -815,13 +857,20 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
-    /* AP-FK: `TLS_CASE_DEPTHGET` is a contiguous word list (the return field plus the eight-entry
-     * key table), so it is NOT part of this branch even though its ordinal is above DTOR - it falls
-     * through to the generic arm below, where `kind_region_base`/`count` describe it. The first
-     * attempt at this kind had no such exclusion and printed TEXALLOC's `cache=`/`pay=` line for it;
-     * both sides agreed, so `differing: 0` did not notice (AP-FF trap (c)'s shape: a report arm that
-     * cannot describe the kind). */
-    if (fn >= TLS_CASE_DTOR && fn != TLS_CASE_DEPTHGET) {
+    /* AP-FK: `TLS_CASE_DEPTHGET` is a contiguous word list (the return field plus the fifteen-word
+     * slot window), so it is NOT part of this branch even though its ordinal is above DTOR - it
+     * falls through to the generic arm below, where `kind_region_base`/`count` describe it. The
+     * first attempt at this kind had no such exclusion and printed TEXALLOC's `cache=`/`pay=` line
+     * for it; both sides agreed, so `differing: 0` did not notice (AP-FF trap (c)'s shape: a report
+     * arm that cannot describe the kind).
+     *
+     * AP-FL: THE BOUND IS NOW A CLOSED INTERVAL ON THIS ARM'S OWN KINDS (`DTOR .. TEXALLOC`), not
+     * `>= DTOR minus a list of exceptions`. The open form is AP-FK trap (b) exactly: every kind
+     * added ABOVE DTOR inherits this arm's last `else`, prints TEXALLOC's words, and AGREES on both
+     * sides. The three AP-FL kinds are above the interval by construction, so they can only reach
+     * the generic arm - and a kind that reaches neither is a compile-time hole, because the generic
+     * arm's table below is the only place a region can come from. */
+    if (fn >= TLS_CASE_DTOR && fn <= TLS_CASE_TEXALLOC) {
         /* AP-FG: the closure's five kinds. Each prints the words a person needs to diagnose a
          * differing digest, plus `n`/`lost` for the guest-call log - and NOT the log itself, whose
          * 5 registers per entry would not fit a line. `lbl_807C709C` is 0x1cc bytes = 115 words. */
@@ -924,10 +973,16 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     else if (fn == TLS_CASE_LH_CTOR)    { addr = TLS_CASE_OBJ;         count = 2;  }
     else if (fn == TLS_CASE_FIELD_INIT) { addr = TLS_CASE_OBJ;         count = 7;  }
     else if (fn == TLS_CASE_LH_NAME)    { addr = TLS_CASE_OBJ;         count = 0;  }
-    /* AP-FK: the key table, ALWAYS the full eight words - the body writes at most one of them, and a
-     * line of constant length makes a diff a position rather than a shift. */
+    /* AP-FK: the slot window, ALWAYS the full fifteen words - the body writes ONE of them and may
+     * write it BEFORE the table (the modulus is signed), and a line of constant length makes a diff
+     * a position rather than a shift. */
     else if (fn == TLS_CASE_DEPTHGET)   { addr = TLS_CASE_DEPTH + TLS_CASE_DEPTH_WINOFF;
                                           count = (int)TLS_CASE_DEPTH_KEYS;           }
+    /* AP-FL: the head's closure's three matrix leaves. All twelve words of a Mtx are written by
+     * every one of them, so the whole matrix is the compared region. */
+    else if (fn == TLS_CASE_MTXCONCAT)  { addr = TLS_CASE_MTX;         count = 12; }
+    else if (fn == TLS_CASE_MCOPY)      { addr = TLS_CASE_MTX2;        count = 12; }
+    else if (fn == TLS_CASE_MCONCAT)    { addr = TLS_CASE_MTX;         count = 12; }
 
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));

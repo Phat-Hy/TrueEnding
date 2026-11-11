@@ -183,11 +183,8 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FK: RE-EMITTED (not hand-edited), because the case generator now has 28 kinds
-     * rather than 27 and every index >= 27 maps to a different function - AP-FB trap (a) an
-     * EIGHTH time. 51 fixtures over 17 kind(s) covered, and this table covers the depth kind (16 words: the
-     * return + the fifteen-word slot window) because it IS a contiguous word list.
-     * Kinds 12/17/18-26 are on the emitter's skip list (call logs, digests, scattered words). */
+    /* EMITTED by `python tools/port_code_check.py --write-fixtures` from build/code_check/oracle.out.
+     * Do not hand-edit: re-emit after any change to the case generator. */
     { 0, 1, { 0x007FFFFF } },
     { 1, 1, { 0x450DE7D0 } },
     { 2, 1, { 0x4244A665 } },
@@ -205,43 +202,50 @@ static const fixture s_fixture[] = {
     { 15, 1, { 0xFFFFFFFF } },
     { 16, 1, { 0x81703006 } },
     { 27, 16, { 0x8170B80C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x00000000, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 28, 1, { 0x431BA59E } },
-    { 29, 1, { 0x448ECFF0 } },
-    { 30, 1, { 0x42100EC5 } },
-    { 31, 4, { 0x00000000, 0x42256C40, 0x4496BD64, 0x4512D8A8 } },
-    { 32, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 33, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 34, 2, { 0x00000000, 0x5DB32982 } },
-    { 35, 2, { 0x41610861, 0x41AC064C } },
-    { 36, 1, { 0xC2027F97 } },
-    { 37, 1, { 0x00000000 } },
-    { 38, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
+    { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
+    { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
+    { 31, 1, { 0x4505D9A7 } },
+    { 32, 1, { 0x7F800000 } },
+    { 33, 1, { 0x42075AD7 } },
+    { 34, 4, { 0x00000000, 0x448CB452, 0xC4A643D1, 0x418154CA } },
+    { 35, 13, { 0x00000000, 0xBCB03984, 0xBE522EC9, 0x3F7A7D20, 0x00000000, 0x3F72EFFD, 0x3E9B8B17, 0x3DAD3E33, 0x00000000, 0xBEA115A3, 0x3F6E2C5D, 0x3E40C41E, 0x00000000 } },
+    { 36, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 37, 2, { 0x00000000, 0x80E99695 } },
+    { 38, 2, { 0xC005EF52, 0xC008C689 } },
     { 39, 1, { 0x00000000 } },
-    { 41, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 42, 1, { 0x571D7D2E } },
-    { 43, 1, { 0xFFFFFFFF } },
-    { 44, 1, { 0x00000000 } },
-    { 55, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 56, 1, { 0x7FC00000 } },
-    { 57, 1, { 0x415C5A22 } },
-    { 58, 1, { 0x423C8A24 } },
-    { 59, 4, { 0x00000000, 0x42D6C5F8, 0x4294BCC2, 0x42CFB704 } },
-    { 60, 13, { 0x00000000, 0x3E8A4331, 0x3F3312C3, 0xBF296150, 0x00000000, 0xBF1E638E, 0xBECD08DD, 0xBF2D0784, 0x00000000, 0xBF3CDD55, 0x3F1785A9, 0x3EA63827, 0x00000000 } },
-    { 61, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 62, 2, { 0x00000000, 0x0F8278DE } },
-    { 63, 2, { 0xC000891D, 0xC00C77D8 } },
-    { 64, 1, { 0x7FC00001 } },
-    { 65, 1, { 0x00000000 } },
-    { 66, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 67, 1, { 0x00000000 } },
-    { 69, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 70, 1, { 0x17173DA3 } },
-    { 71, 1, { 0x00000002 } },
-    { 72, 1, { 0x81703006 } },
-    { 83, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    /* 17 kind(s) covered */
-
-
+    { 40, 1, { 0xFF800000 } },
+    { 41, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 42, 1, { 0x00000000 } },
+    { 44, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 45, 1, { 0x6211E64A } },
+    { 46, 1, { 0xFFFFFFFF } },
+    { 47, 1, { 0x00000000 } },
+    { 58, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 59, 13, { 0x00000000, 0x44882437, 0xC479978A, 0x407A8AEC, 0x448D5E45, 0xC2950B03, 0x43037787, 0x408BCAA6, 0xC30DBDE9, 0x4490934B, 0x4286E849, 0x42938DE7, 0xC2CD3741 } },
+    { 60, 13, { 0x00000000, 0xC206FA4B, 0x42068B2E, 0x420658B5, 0xC2069290, 0xC009C4AF, 0x4202AA42, 0xC009E4B9, 0xC20246C4, 0xC202A353, 0xC20F5096, 0x4207CEFD, 0xC2024438 } },
+    { 61, 13, { 0x00000000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xC1853027, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x3D114400, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x41537F1B } },
+    { 62, 1, { 0x409A1F30 } },
+    { 63, 1, { 0x415708D4 } },
+    { 64, 1, { 0x7FC00000 } },
+    { 65, 4, { 0x00000000, 0x40890418, 0x4231273C, 0xC4933F1B } },
+    { 66, 13, { 0x00000000, 0x3F7C523C, 0x3DFBC695, 0x3DED40CC, 0x00000000, 0xBDDE83FE, 0x3F7C8B9A, 0xBDFAD99F, 0x00000000, 0xBE0471F4, 0x3DDD77BB, 0x3F7C55EC, 0x00000000 } },
+    { 67, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 68, 2, { 0x00000000, 0x58515304 } },
+    { 69, 2, { 0x420AECFB, 0x420BFE1E } },
+    { 70, 1, { 0x42027769 } },
+    { 71, 1, { 0x00000000 } },
+    { 72, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 73, 1, { 0x400569F4 } },
+    { 75, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 76, 1, { 0x23BA1873 } },
+    { 77, 1, { 0x00000002 } },
+    { 78, 1, { 0x81703006 } },
+    { 89, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 90, 13, { 0x00000000, 0xC4907912, 0xC30E4276, 0xC0D26BE2, 0x448119D9, 0x4489A571, 0x449B3278, 0xC487CBC5, 0xC227ED7E, 0x4481FF5C, 0x435AE558, 0xC2A2102A, 0xC48B13E3 } },
+    { 91, 13, { 0x00000000, 0x40056DAE, 0x4206D935, 0x40001910, 0x400C992F, 0x420274C2, 0xC2062D39, 0xC004F544, 0x400C7FD3, 0x420A8316, 0xC0085F7D, 0xC00C9AB8, 0xC0001EB7 } },
+    { 92, 13, { 0x00000000, 0xC294CC22, 0xC289225F, 0xC295A8B6, 0xC1F04DE7, 0x4318A0B1, 0x4475C0E4, 0x44A72535, 0xC23A4461, 0x4081720D, 0xC49D9464, 0xC4811E93, 0x41D34510 } },
+    /* 20 kind(s) covered */
 };
 
 
@@ -271,8 +275,12 @@ static unsigned int kind_region_base(int fn) {
     if (fn == TLS_CASE_NETSDK)     return TLS_CASE_OBJ;
     if (fn == TLS_CASE_LH_CTOR)    return TLS_CASE_OBJ;
     if (fn == TLS_CASE_FIELD_INIT) return TLS_CASE_OBJ;
-    /* AP-FK: the depth-sort key table, always the full eight words */
+    /* AP-FK: the depth-sort slot window, always the full fifteen words */
     if (fn == TLS_CASE_DEPTHGET)   return TLS_CASE_DEPTH + TLS_CASE_DEPTH_WINOFF;
+    /* AP-FL: the three matrix leaves write all twelve words of a Mtx */
+    if (fn == TLS_CASE_MTXCONCAT)  return TLS_CASE_MTX;
+    if (fn == TLS_CASE_MCOPY)      return TLS_CASE_MTX2;
+    if (fn == TLS_CASE_MCONCAT)    return TLS_CASE_MTX;
     return 0u;
 }
 static unsigned int kind_region_count(int fn) {
@@ -284,6 +292,9 @@ static unsigned int kind_region_count(int fn) {
     if (fn == TLS_CASE_LH_CTOR)    return 2u;
     if (fn == TLS_CASE_FIELD_INIT) return 7u;
     if (fn == TLS_CASE_DEPTHGET)   return TLS_CASE_DEPTH_KEYS;
+    if (fn == TLS_CASE_MTXCONCAT)  return 12u;
+    if (fn == TLS_CASE_MCOPY)      return 12u;
+    if (fn == TLS_CASE_MCONCAT)    return 12u;
     return 0u;
 }
 
@@ -356,6 +367,20 @@ static unsigned int run_case(unsigned int index) {
         return fn_800D6898((void*)(uintptr_t)TLS_CASE_DEPTH,
                            (void*)(uintptr_t)TLS_CASE_DEPTH_OBJ, arg);
     }
+    /* AP-FL: the head's closure's three matrix leaves. The destinations are POISONED by
+     * `tls_case_write`, so nothing has to be cleared here - and a body that omitted a store would
+     * leave `0xA5A5A5A5 ^ word` in the compared region. */
+    case TLS_CASE_MTXCONCAT:
+        PSMTXConcat((const void*)(uintptr_t)TLS_CASE_M, (const void*)(uintptr_t)TLS_CASE_M2,
+                    (void*)(uintptr_t)TLS_CASE_MTX);
+        return 0u;
+    case TLS_CASE_MCOPY:
+        atn_Matrix_copy((void*)(uintptr_t)TLS_CASE_MTX2, (const void*)(uintptr_t)TLS_CASE_M2);
+        return 0u;
+    case TLS_CASE_MCONCAT:
+        atn_Matrix_concat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_M2,
+                          (const void*)(uintptr_t)TLS_CASE_M);
+        return 0u;
     default:
         return 0u;
     }
@@ -1239,6 +1264,97 @@ static void test_depth_lookup(void) {
     tls_platform_set_halt((void (*)(const char*))0);
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FL: THE THREE MATRIX LEAVES, CHECKED AGAINST ARITHMETIC RATHER THAN AGAINST A MODEL.
+ *
+ * The 2 048-case comparison proves the port agrees with cpu.c's instruction models, and two
+ * implementations can still share a mistake about what the INSTRUCTIONS MEAN. This test states the
+ * meaning directly: `ab = a * b` in the Mtx layout (`f32 m[3][4]`, row-major, the fourth column the
+ * translation), computed by a scalar triple loop over values that are EXACTLY representable, so the
+ * 25-bit forced multiplicand, the fused madd and the f32 rounding all vanish and what is left is
+ * the LAYOUT and the ORDER.
+ *
+ * The operands are chosen so the product distinguishes every structural property:
+ *     a = identity + translation (10, 20, 30)
+ *     b = 2 * identity + translation (1, 2, 3)
+ *     a * b = 2 * identity + translation (2*1 + 10, 2*2 + 20, 2*3 + 30) = (11, 22, 33)
+ *     b * a = 2 * identity + translation (2*10 + 1, 2*20 + 2, 2*30 + 3) = (21, 42, 63)
+ * so a swapped argument pair, a transposed layout or a dropped translation term is a WRONG NUMBER
+ * rather than a coincidence. The translation column is also where `ps_madds1 fN, f31, ...` enters:
+ * 11 = 1 + 10 can only come out that way if f31's ODD element is the affine 1.0 - i.e. if the pair
+ * at lbl_8087E7B8 is a pair and not a broadcast.
+ * ============================================================================================= */
+static void ref_mtx_concat(const f32 a[12], const f32 b[12], f32 out[12]) {
+    int i, j, k;
+    for (i = 0; i < 3; ++i) {
+        for (j = 0; j < 3; ++j) {
+            f32 s = 0.0f;
+            for (k = 0; k < 3; ++k)
+                s += a[i * 4 + k] * b[k * 4 + j];
+            out[i * 4 + j] = s;
+        }
+        out[i * 4 + 3] = a[i * 4 + 0] * b[0 * 4 + 3]
+                       + a[i * 4 + 1] * b[1 * 4 + 3]
+                       + a[i * 4 + 2] * b[2 * 4 + 3]
+                       + a[i * 4 + 3];
+    }
+}
+
+static int words_differ(u32 base, const f32 want[12]) {
+    int i, bad = 0;
+    for (i = 0; i < 12; ++i)
+        if (bits_of(get_f32(base + 4u * (u32)i)) != bits_of(want[i]))
+            ++bad;
+    return bad;
+}
+
+static void test_matrix_leaves(void) {
+    static const f32 a[12] = { 1, 0, 0, 10,  0, 1, 0, 20,  0, 0, 1, 30 };
+    static const f32 b[12] = { 2, 0, 0,  1,  0, 2, 0,  2,  0, 0, 2,  3 };
+    f32 want[12];
+    int i;
+
+    /* the pair PSMTXConcat broadcasts the affine 1.0 from */
+    ok(bits_of(tls_bef32_ld(&lbl_8087E7B8[0])) == 0x00000000u &&
+       bits_of(tls_bef32_ld(&lbl_8087E7B8[1])) == 0x3F800000u,
+       "lbl_8087E7B8 is the {0.0, 1.0} pair PSMTXConcat reads as f31");
+
+    ref_mtx_concat(a, b, want);
+
+    /* ---- PSMTXConcat ------------------------------------------------------------------------ */
+    put_mtx(TLS_CASE_M, a);
+    put_mtx(TLS_CASE_M2, b);
+    for (i = 0; i < 12; ++i) put_f32(TLS_CASE_MTX + 4u * (u32)i, 0xA5A5A5A5u);
+    PSMTXConcat((const void*)(uintptr_t)TLS_CASE_M, (const void*)(uintptr_t)TLS_CASE_M2,
+                (void*)(uintptr_t)TLS_CASE_MTX);
+    ok(words_differ(TLS_CASE_MTX, want) == 0,
+       "PSMTXConcat writes all twelve words of a * b (layout, order and the affine 1.0)");
+    ok(bits_of(get_f32(TLS_CASE_MTX + 12u)) == bits_of(11.0f) &&
+       bits_of(get_f32(TLS_CASE_MTX + 28u)) == bits_of(22.0f) &&
+       bits_of(get_f32(TLS_CASE_MTX + 44u)) == bits_of(33.0f),
+       "PSMTXConcat's translation column is (11, 22, 33), i.e. a * b and not b * a");
+
+    /* ---- atn_Matrix_copy: r3 is the DESTINATION, r4 the source ------------------------------- */
+    put_mtx(TLS_CASE_M, a);
+    put_mtx(TLS_CASE_M2, b);
+    for (i = 0; i < 12; ++i) put_f32(TLS_CASE_MTX2 + 4u * (u32)i, 0xA5A5A5A5u);
+    atn_Matrix_copy((void*)(uintptr_t)TLS_CASE_MTX2, (const void*)(uintptr_t)TLS_CASE_M2);
+    ok(words_differ(TLS_CASE_MTX2, b) == 0, "atn_Matrix_copy: the FIRST argument is the destination");
+    ok(words_differ(TLS_CASE_M2, b) == 0, "atn_Matrix_copy: the SOURCE is left untouched");
+
+    /* ---- atn_Matrix_concat: the rotation, and which slot the result lands in ----------------- */
+    put_mtx(TLS_CASE_M, a);
+    put_mtx(TLS_CASE_M2, b);
+    for (i = 0; i < 12; ++i) put_f32(TLS_CASE_MTX + 4u * (u32)i, 0xA5A5A5A5u);
+    for (i = 0; i < 12; ++i) put_f32(TLS_CASE_MTX2 + 4u * (u32)i, 0xA5A5A5A5u);
+    atn_Matrix_concat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_M2,
+                      (const void*)(uintptr_t)TLS_CASE_M);
+    ok(words_differ(TLS_CASE_MTX, want) == 0,
+       "atn_Matrix_concat(ab, b, a) is PSMTXConcat(a, b, ab): the result lands in the FIRST slot");
+    ok(words_differ(TLS_CASE_M, a) == 0,
+       "atn_Matrix_concat does NOT overwrite its THIRD argument (the r3/r5 rotation)");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -1257,7 +1373,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FK) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FL) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1309,6 +1425,10 @@ int main(void) {
     tls_flush();
     /* AP-FK */
     test_depth_lookup();
+    tls_flush();
+    /* AP-FL: the head's closure's three matrix leaves, against ARITHMETIC (a scalar a * b) rather
+     * than against the model - the one instrument that can catch both sides sharing a misreading. */
+    test_matrix_leaves();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

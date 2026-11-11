@@ -47,8 +47,7 @@ lbl_8078FD70
 lbl_807785D8
 #  AP-FE: the 1 120-byte CRC-32 table str_findChar indexes
 lbl_807348A0
-#  AP-FF: nothing (lbl_8087F518 was already placed by the 990 tree's own reference)
-#  AP-FG: the destructor's closure - twelve symbols, listed on the batch's first link line
+#  AP-FF: nothing (lbl_8087F518 was already placed by the 990 tree's own reference)#  AP-FG: the destructor's closure - twelve symbols, listed on the batch's first link line
 lbl_8087EF08
 lbl_807C709C
 lbl_807C7090
@@ -61,6 +60,13 @@ lbl_80778550
 lbl_80778558
 lbl_807C80B0
 lbl_807C80C8
+#  AP-FH / AP-FI / AP-FJ / AP-FK: nothing (each placed what it read out of symbols the layer already
+#  had - AP-FH moved no census line at all, AP-FJ and AP-FK read only existing symbols).
+#  AP-FL: PSMTXConcat's `psq_l f31, 0(r6)` pair at 0x8087E7B8, {0.0, 1.0} in the image. The tree's
+#  own `src/PSMTX.c` declares it, but no COMPILED unit references it (the body is an `asm` block
+#  port_split removed), so the link names it for the first time when this batch lands - and this
+#  file is what keeps it placed if `build/` is ever wiped.
+lbl_8087E7B8
 #  the PLATFORM layer's one: `__DVDClearWaitingQueue` self-links the four DVD panic queue heads
 WaitingQueue_807D1030
 

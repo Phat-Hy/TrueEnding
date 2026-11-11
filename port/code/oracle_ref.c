@@ -231,9 +231,93 @@ static void o_PSMTXQuat(CPUState* c, u32 m, u32 q) {
     o_psq_st(c, 13, m + 0x20u, 0);
 }
 
+/* ---- void PSMTXConcat(const void* a, const void* b, void* ab) ----------------------------------
+ * 5c.46 AP-FL: the affine product written a SECOND time against cpu.c's own paired-single models,
+ * with the retail register numbers and in the retail instruction order (`src/PSMTX.c:43` and
+ * `port_retail.py 0x805F89F0 204` agree). The only read that is not a case input is `f31`, the
+ * {0.0, 1.0} pair at 0x8087E7B8; the port reads it from the image and this side is given the same
+ * two words by `main()`, so the pair is compared as well.
+ *
+ * NOTE THE THREE `ps_madds1 fN, f31, fM, ...` STEPS add the translation term to the ODD half only:
+ * `ps_madds1` broadcasts f31's odd element (1.0) and f31's even element is 0.0, so f31 must be a
+ * PAIR here and not a broadcast - in the port's `tls_ps` terms, `tls_ps_madds1(f31, ...)`, NOT
+ * `tls_bc(1.0)`.                                                              */
+static void o_PSMTXConcat(CPUState* c, u32 a, u32 b, u32 ab) {
+    o_psq_l(c, 0, a + 0x0u, 0);
+    o_psq_l(c, 6, b + 0x0u, 0);
+    o_psq_l(c, 7, b + 0x8u, 0);
+    o_psq_l(c, 8, b + 0x10u, 0);
+    ppc_ps_muls0(c, 12, 6, 0);
+    o_psq_l(c, 2, a + 0x10u, 0);
+    ppc_ps_muls0(c, 13, 7, 0);
+    o_psq_l(c, 31, 0x8087E7B8u, 0);
+    ppc_ps_muls0(c, 14, 6, 2);
+    o_psq_l(c, 9, b + 0x18u, 0);
+    ppc_ps_muls0(c, 15, 7, 2);
+    o_psq_l(c, 1, a + 0x8u, 0);
+    ppc_ps_madds1(c, 12, 8, 0, 12);
+    o_psq_l(c, 3, a + 0x18u, 0);
+    ppc_ps_madds1(c, 14, 8, 2, 14);
+    o_psq_l(c, 10, b + 0x20u, 0);
+    ppc_ps_madds1(c, 13, 9, 0, 13);
+    o_psq_l(c, 11, b + 0x28u, 0);
+    ppc_ps_madds1(c, 15, 9, 2, 15);
+    o_psq_l(c, 4, a + 0x20u, 0);
+    o_psq_l(c, 5, a + 0x28u, 0);
+    ppc_ps_madds0(c, 12, 10, 1, 12);
+    ppc_ps_madds0(c, 13, 11, 1, 13);
+    ppc_ps_madds0(c, 14, 10, 3, 14);
+    ppc_ps_madds0(c, 15, 11, 3, 15);
+    o_psq_st(c, 12, ab + 0x0u, 0);
+    ppc_ps_muls0(c, 2, 6, 4);
+    ppc_ps_madds1(c, 13, 31, 1, 13);
+    ppc_ps_muls0(c, 0, 7, 4);
+    o_psq_st(c, 14, ab + 0x10u, 0);
+    ppc_ps_madds1(c, 15, 31, 3, 15);
+    o_psq_st(c, 13, ab + 0x8u, 0);
+    ppc_ps_madds1(c, 2, 8, 4, 2);
+    ppc_ps_madds1(c, 0, 9, 4, 0);
+    ppc_ps_madds0(c, 2, 10, 5, 2);
+    o_psq_st(c, 15, ab + 0x18u, 0);
+    ppc_ps_madds0(c, 0, 11, 5, 0);
+    o_psq_st(c, 2, ab + 0x20u, 0);
+    ppc_ps_madds1(c, 0, 31, 5, 0);
+    o_psq_st(c, 0, ab + 0x28u, 0);
+}
+
+/* ---- void atn_Matrix_copy(void* dst, const void* src)  (retail 0x8008CD1C, 13 instructions) --- */
+static void o_atn_Matrix_copy(CPUState* c, u32 dst, u32 src) {
+    o_psq_l(c, 1, src + 0x0u, 0);
+    o_psq_l(c, 2, src + 0x8u, 0);
+    o_psq_l(c, 3, src + 0x10u, 0);
+    o_psq_l(c, 4, src + 0x18u, 0);
+    o_psq_l(c, 5, src + 0x20u, 0);
+    o_psq_l(c, 6, src + 0x28u, 0);
+    o_psq_st(c, 1, dst + 0x0u, 0);
+    o_psq_st(c, 2, dst + 0x8u, 0);
+    o_psq_st(c, 3, dst + 0x10u, 0);
+    o_psq_st(c, 4, dst + 0x18u, 0);
+    o_psq_st(c, 5, dst + 0x20u, 0);
+    o_psq_st(c, 6, dst + 0x28u, 0);
+}
+
+/* ---- void atn_Matrix_concat(void* ab, const void* b, const void* a)  (retail 0x8008CD50, 4) ---
+ * Three `or`s and a TAIL branch. The oracle performs the register rotation on its OWN modelled GPRs
+ * and then calls its own PSMTXConcat model with the rotated slots - so a port that "simplified" the
+ * rotation into a straight `PSMTXConcat(a, b, ab)` disagrees here on twelve words, and one that
+ * wrote the output into the third argument instead of the first disagrees on all twelve.          */
+static void o_atn_Matrix_concat(CPUState* c, u32 ab, u32 b, u32 a) {
+    c->gpr[3] = ab;
+    c->gpr[4] = b;
+    c->gpr[5] = a;
+    c->gpr[0] = c->gpr[3] | c->gpr[3];       /* or r0, r3, r3 */
+    c->gpr[3] = c->gpr[5] | c->gpr[5];       /* or r3, r5, r5 */
+    c->gpr[5] = c->gpr[0] | c->gpr[0];       /* or r5, r0, r0 */
+    o_PSMTXConcat(c, c->gpr[3], c->gpr[4], c->gpr[5]);   /* b PSMTXConcat */
+}
+
 /* ---- the driver ------------------------------------------------------------------------------ */
-static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }
-static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
+static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
 
 static u32 bits_of_f32(float v) {
     u32 bits;
@@ -1234,6 +1318,10 @@ int main(void) {
     mem_write32(&s_cpu, 0x80880C98u, 0x00000000u);   /* 0.0 - fn_800A08E0's f1 */
     mem_write32(&s_cpu, 0x80880C9Cu, 0x3F800000u);   /* 1.0 - fn_800A08E0's f0 */
     mem_write32(&s_cpu, 0x808883DCu, 0x00000000u);   /* 0.0 - fn_805B6934's fallback */
+    /* AP-FL: PSMTXConcat's `psq_l f31, 0(r6)` pair - {0.0, 1.0} at 0x8087E7B8. The port reads the
+     * image's own bytes, so this is where the two sides are given the same pair. */
+    mem_write32(&s_cpu, 0x8087E7B8u, 0x00000000u);
+    mem_write32(&s_cpu, 0x8087E7BCu, 0x3F800000u);
     /* AP-FE: the 256-entry CRC-32 table, DERIVED from the polynomial (see o_crc32_table_init) -
      * the port reads the image's copy at lbl_807348A0, so this comparison also checks the image. */
     o_crc32_table_init();
@@ -1343,6 +1431,20 @@ int main(void) {
             int hit;
             tls_case_depth_params(index, &n, &hit, &cls, &flag, &arg, &key);
             ret = o_fn_800D6898(&s_cpu, TLS_CASE_DEPTH, TLS_CASE_DEPTH_OBJ, arg);
+        } else if (fn == TLS_CASE_MTXCONCAT) {
+            /* AP-FL: the head's closure's three matrix leaves. Placed BEFORE the `fn >=
+             * TLS_CASE_DESTROY` arm on purpose: that arm is an ordinal RANGE, so a kind added
+             * above DESTROY falls into it and silently runs `fn_80084E78` instead of its own body
+             * (AP-FK trap (b) one level out - there it was the REPORT arm, here it would be the
+             * DRIVER). */
+            o_PSMTXConcat(&s_cpu, TLS_CASE_M, TLS_CASE_M2, TLS_CASE_MTX);
+            ret = 0u;
+        } else if (fn == TLS_CASE_MCOPY) {
+            o_atn_Matrix_copy(&s_cpu, TLS_CASE_MTX2, TLS_CASE_M2);
+            ret = 0u;
+        } else if (fn == TLS_CASE_MCONCAT) {
+            o_atn_Matrix_concat(&s_cpu, TLS_CASE_MTX, TLS_CASE_M2, TLS_CASE_M);
+            ret = 0u;
         } else if (fn >= TLS_CASE_DESTROY) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
