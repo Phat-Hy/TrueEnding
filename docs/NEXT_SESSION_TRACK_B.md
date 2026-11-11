@@ -1,7 +1,8 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-EW** first (the whole 335-row hold class re-measured on the current tree: 0 of 319 installed
+> §5c.46 **AP-EX** first if Phase 1 is the target (the endianness retrofit, designed and prototyped:
+> `docs/PHASE1_ENDIAN_DESIGN.md`), then **AP-EW** (the whole 335-row hold class re-measured on the current tree: 0 of 319 installed
 > rows dispatch, the ledger bit-identical, and the two instrument lessons), then **AP-EV** (the appendable
 > tail is FINISHED, the emitter's indexed-`psq` defect, the DISPATCHABILITY rule), then **AP-EU**, then AP-ET.
 
@@ -273,7 +274,20 @@ on|off` installs/holds all 113 at once; `docs/apdz_tools/unproven_report.py <log
 gate is priced (`tools/invariant.ps1` hardcodes `--frames 3520`; add `-Frames`, keep the input after 3 500).
 **210 held/other rows now (56 of them from AP-EV)**, and 26 of the 219 held partial pieces are `font_renderString`'s — content or predecessor questions, not table ones.
 
-**3. The `blocked` TAIL — still a BAD trade against item 1.** 243 functions / 0.413 % / ~2 379 rows
+**3. PHASE 1'S LINK TARGET IS NO LONGER A DESIGN QUESTION (AP-EX) — it is a transform, a contract and a
+residual of 79 sites.** `docs/PHASE1_ENDIAN_DESIGN.md`, `tools/port_endian.py`, `port/include/tls_be.h`,
+`tools/port_build.py --be`. The census: **291 units / 1 017 pun sites, of which 73 are byte accesses (no
+byte order), so 944 real — and 603 are WRITES**, which is why it had to be a statement transformer. **934 are
+rewritten (367 reads / 567 writes, 277 units), the transformed tree compiles 990/990 (zero regressions), and
+the build's own scanner reads 31 units / 75 puns on the result.** What is LEFT, in order: (a) `tls_guest_ptr`
+for the **10 absolute-address puns** (`*(u32 *)0x80003118`; 3 in a compiled unit, 7 in excluded runtime units);
+(b) a type-tracking pass for **126 typed-guest-pointer deref sites in 18 units (76 in compiled units)** — the
+class the cast-and-deref transform cannot see; (c) **the LINK itself** (990 objects + the platform layer + a
+`main` that boots MEM1/MEM2, the DVD image and the GX FIFO hook) — the actual Phase 1 milestone, which needs
+the host marshalling call sites and is the bigger half of the remaining work. Do not re-derive the mechanism:
+the word-swapped-image and regenerate-src options are rejected with numbers in §2 of the design doc.
+
+**3b. The `blocked` TAIL — still a BAD trade against item 1.** 243 functions / 0.413 % / ~2 379 rows
 (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, check that the row's own path
 reaches its tail pieces (AP-EJ).
 
@@ -392,8 +406,15 @@ Two text-pass fixers exist: `tools/port_fix_lfs_ps1.py` (`ps1` half of `lfs`) an
 
 **THE SECTION TAGS ARE A NAMESPACE AND IT IS ALREADY CROWDED.** Before writing a section, grep the file for the
 tag — `Select-String -Path DEEPSEEK_HARNESS_HANDOVER.md -Pattern 'AP-[A-Z]{2}\b'` — and pick one that does not
-appear. **`AP-EE` … `AP-EV`, `AP-EQ` (with `(BATCH 1..3)`) and `AP-EW` are used; `AP-EX` is free.** A second batch of the
+appear. **`AP-EE` … `AP-EW`, `AP-EQ` (with `(BATCH 1..3)`) and `AP-EX` are used; `AP-EY` is free.** A second batch of the
 same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
+
+**AP-EX added the endianness tooling**: `tools/port_endian.py` (`--scan` / `--out <dir>`, the retrofit
+transform), `port/include/tls_be.h` (the guest-memory access contract), `tools/port_build.py --be`
+(force-include it; `--src port/generated/c_only_be` is the transformed tree) and `build/be_test.c`-style
+vector checks. The rule that came with it: **a mechanical source transform must print
+`rewritten + refused + byte == census`** — the 69 refusals its first run had were one shape and would have
+shipped as silent byte-order bugs.
 
 **AP-EW added the hold tools**: `docs/apdz_tools/hold_retest.py` (`on` installs every DISPATCH hold, `split
 <gate log> [--write]` keeps what the gate dispatched and re-holds the rest with the new measurement; asserts the
@@ -532,6 +553,14 @@ classifier over the 2 259 ENABLED rows (every one of which dispatches) flags **3
 overruns piece boundaries and a row still dispatches when the guest reaches its pc from outside that region, so
 "another body also covers this pc" is a CO-OCCURRENCE, not a cause. Run a screen on the accepted set before
 believing it, and never write its verdict into the record as a cause.
+**(bbb) COUNT A TRANSFORM'S REFUSALS AND MAKE THEM AN IDENTITY** - AP-EX: `rewritten + refused + byte ==
+census` (934 + 10 + 73 == 1 017) turned "the transform handles the tree" into a checked claim, and the first
+run's 69 refusals were **one shape** (a bare `&symbol` operand) that would otherwise have shipped as 69 silent
+byte-order bugs. **(ccc) A SCAN'S HEADLINE IS NOT THE WORK** - 1 017 pun sites is **944** real ones (73 are
+byte accesses, which have no byte order) and **603 of them are WRITES**, so a macro/expression rewrite cannot
+do it at all; measure the lvalue/rvalue split before choosing the mechanism. **(ddd) A RETROFIT'S PROOF IS
+THE PASS RATE IT PRESERVES** - 934 rewrites in 277 files with **990/990 still compiling** is the only evidence
+that a mechanical source transform is faithful, because the untransformed tree also compiles and also runs.
 
 ## Definition of done for the session
 

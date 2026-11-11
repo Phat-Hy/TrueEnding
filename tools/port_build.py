@@ -24,6 +24,11 @@ def main():
     ap.add_argument('--src', default=os.path.join('port', 'generated', 'c_only'))
     ap.add_argument('--out', default=os.path.join('build', 'port'))
     ap.add_argument('--inc', default='include')
+    ap.add_argument('--be', action='store_true',
+                    help='5c.46 AP-EX: compile a TRANSFORMED tree (tools/port_endian.py --out) by '
+                         'force-including the guest-memory access contract. The retrofit is a build '
+                         'flag, not an edit: src/ stays read-only and the generated copy keeps no '
+                         'include of its own.')
     ap.add_argument('--endian-scan', action='store_true',
                     help='count units that COMPILE but are not endianness-portable (bitfields over '
                          'guest words, pointer punning) - the retrofit list, not a gate')
@@ -60,7 +65,10 @@ def main():
         obj = os.path.join(args.out, fn[:-2] + '.o')
         cmd = [args.cc, '-std=gnu11', '-O1', '-fno-strict-aliasing', '-c', src, '-o', obj,
                '-I', args.inc,
-               '-include', os.path.join('port', 'include', 'tls_port_types.h'),
+               '-include', os.path.join('port', 'include', 'tls_port_types.h')]
+        if args.be:
+            cmd += ['-include', os.path.join('port', 'include', 'tls_be.h')]
+        cmd += [
                '-Wno-unknown-pragmas', '-Wno-implicit-function-declaration',
                '-Wno-int-conversion', '-Wno-incompatible-pointer-types', '-w']
         p = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
