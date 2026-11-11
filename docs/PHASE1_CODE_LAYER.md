@@ -2124,3 +2124,27 @@ runs byte-identical.
 case kind, the 36-word compared window, and `test_focus_matrices()` as a third reading. **Introduced
 as a mechanism:** nothing new - `--write-fixtures` (AP-FL) paid for itself on the first run, and the
 batch's two instrument fixes are the closed driver range and the loud default.
+
+### 20.6 THE CLOSURE'S REMAINING LEAVES ARE PRICED, AND THE ONE-BODY TIER IS FINISHED
+
+`fn_8009A490` was the last leaf of this closure that was both cheap and self-contained. The
+measurement that says so is two commands, run at the end of the session because that is when the NEXT
+batch's price should exist:
+
+```
+python tools/port_chain.py atn_Lockon_updateTargetTextures  -> 3 bodies / 1 940 B  (+5 outside src)
+python tools/port_chain.py atn_Model_updateMatrices         -> 14 bodies / 6 228 B (+10 outside src)
+```
+
+The first is the cheaper of the two and is **a whole batch at AP-FG's scale, not a tail**: it owns
+`mem_alloc` (440 B) and `fn_800832AC` (872 B). And the one symbol in it that looked like a decision is
+not one - `atn_LH_Texture_destructAndFree` is `T` in `build/port_be/game_depth.o` (a C body in
+`src/game_depth.c`, the unit AP-FK borrowed its three accessors from), so it is BORROWED the way
+`OSArena.c`'s getters are, with a transcription in `test_guest_stubs.c` for the harnesses that have no
+990 objects; `abort` inside that closure is the standing named fatal of section 14.2. The second leaf
+is two or three sessions of work and now starts from four native bodies (`fn_8009A490`,
+`atn_Matrix_concat`, `atn_Matrix_copy`, `PSMTXConcat`).
+
+**That is the shape to carry forward: a closure leaf is a BATCH when its closure is one body and a
+PROJECT when it is fourteen. `port_chain.py` is the instrument that answers it, and the share ranking
+cannot.**

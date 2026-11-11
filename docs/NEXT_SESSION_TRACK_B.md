@@ -219,14 +219,19 @@ cannot see that (AP-FE's lesson, again):
 | `DCZeroRange` | 44 | 0.058 % | `OSCache.c`, d2 — **`dcbz`, whose model the runner may not have: check the chunk before deciding (the HID0 pattern)** |
 | ... 12 more (the radar/focus/town tier) | | | 0.000–0.026 % each |
 
-**The recommended next batch is `atn_Lockon_updateTargetTextures` (628 B, 0.282 %) and then
-`atn_Model_updateMatrices` (1 036 B, 0.784 %), and the SECOND one wants its own closure priced before it
-is started** — AP-FM's `fn_8009A490` was the last body in the closure that was both cheap and
-self-contained (one callee, already native). `atn_Model_updateMatrices` is the biggest leaf left and its
-body walks a model's entry table with a 20-instruction arithmetic sequence per entry, so
-`port_chain.py atn_Model_updateMatrices` is the first command of that batch, not the body.
-`atn_HUD_projectWorldPoints` itself (476 B, 0.342 %) is still the LAST of its own closure, because it is
-the root and needs the rest.
+**2b. THE NEXT TWO LEAVES ARE PRICED, AND NEITHER IS A TAIL — both are whole batches.** AP-FM priced
+them at the end of its session, which is `port_chain.py`'s job *before* a batch is chosen (AP-FC trap
+(EE): a ranking cannot see a dependency):
+
+| leaf | its own share | its CLOSURE | what it needs | verdict |
+|---|---|---|---|---|
+| `atn_Lockon_updateTargetTextures` | 0.282 % (628 B) | **3 bodies / 1 940 B** | `mem_alloc` (440 B) and `fn_800832AC` (872 B); `atn_LH_Texture_destructAndFree` is **`T` in `build/port_be/game_depth.o`**, i.e. BORROWED (the `depth.c`/`OSArena.c` pattern), and `abort` is the standing NAMED FATAL | **the next batch**, at AP-FG's scale |
+| `atn_Model_updateMatrices` | 0.784 % (1 036 B) | **14 bodies / 6 228 B** | `DCZeroRange` (44 B — a `dcbz`: check the chunk FIRST, the HID0 pattern), the `game_focus.c` tier (`fn_8009A504`, `fn_80099F74`, `fn_8009A0F8`, `fn_8009A2C0`, `fn_8009A018`), `fn_80476130`, the four `game_radar.c` bodies, `fn_800910D4`, `fn_805ED5A0`, plus 10 symbols outside `src`'s asm bodies (`area_getAreaId`, `fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`, `fn_805ED460`, `sys_getMainManager`, the `_savegpr_*`/`_restgpr_*` pair) | **two or three sessions**, and it already has `fn_8009A490`, `atn_Matrix_*` and `PSMTXConcat` native |
+
+**So `fn_8009A490` was the LAST body of this closure that was both cheap and self-contained, and the
+"one body per session" tier is FINISHED.** `atn_HUD_projectWorldPoints` itself (476 B, 0.342 %) is
+still the LAST of its own closure, because it is the root and needs the rest.
+
 The 15 symbols outside `src`'s asm bodies are the work to check FIRST (`_savegpr_*`/`_restgpr_*` are
 the 990 tree's own; `area_getAreaId`, `sys_getMainManager`, `atn_LH_Texture_destructAndFree`,
 `fn_8008D784`, `fn_8008E2D4`, `fn_805ED460`, `abort` are the ones to price — note `fn_8008E2D4`,
