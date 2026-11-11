@@ -21,6 +21,8 @@
  * disagreed about a constant, this comparison would fail.
  * ============================================================================================= */
 
+#include <stdio.h>
+#include <string.h>
 #include "cpu.h"
 #include "code_cases.h"
 
@@ -491,8 +493,120 @@ lbl_DF0:
     return;
 }
 
+/* =============================================================================================
+ * AP-FE: THE SHARED DEPENDENCY LAYER, MODELLED.
+ *
+ * `str_findChar` is a CRC-32 over a NUL-terminated string, MSB-first, polynomial 0x04C11DB7, and it
+ * reads a 256-entry table from the guest image at `lbl_807348A0`. This side therefore needs the
+ * table too - and the table's provenance is the interesting part, so it is DERIVED here from the
+ * polynomial rather than copied out of the image. That makes the comparison do two jobs at once:
+ * the port reads the IMAGE's table and this side computes the textbook one, so a wrong table, a
+ * wrong index mask or a wrong shift direction each turns a hit case into a miss. (The same table is
+ * what `code_cases.h`'s bitwise `tls_case_crc` uses to decide which element SHOULD match, so the
+ * image, this derivation and the expected id are three independent statements.)
+ *
+ * `strlen` is the HOST's, which is the substitution `port/code/strings.c` argues for and prices:
+ * the guest's is a 4-instruction byte loop at retail 0x8069533C, and both sides call the same host
+ * function, so this comparison cannot prove it - the retail text is the evidence.
+ * ============================================================================================= */
+/* The guest's `strlen` (retail 0x8069533C, 28 bytes: `li r3,-1 ; { lbzu r0,1(r4) ; addi r3,r3,1 ;
+ * cmpwi r0,0 ; bne }`). THIS SIDE MUST MODEL IT rather than call the host's, and the reason is the
+ * one asymmetry between the two programs: `port/code/code_probe.c` maps MEM1 AT ITS GUEST ADDRESSES,
+ * so a host `strlen` on 0x81702600 really reads guest bytes; this program keeps MEM1 in `s_ram` and
+ * reaches it only through `mem_read8`, so a host `strlen` on a guest address is a wild pointer - the
+ * first run of this batch died there, on case 14. The two are byte-identical loops; the port's use
+ * of the host function is the substitution `port/code/strings.c` argues for and prices. */
+static u32 o_strlen(CPUState* c, u32 s) {
+    u32 n = 0u;
+    while (mem_read8(c, s + n) != 0u)
+        ++n;
+    return n;
+}
+
+static void o_crc32_table_init(void) {
+    unsigned int i, j, c;
+    for (i = 0; i < 256u; ++i) {
+        c = i << 24;
+        for (j = 0; j < 8u; ++j)
+            c = (c & 0x80000000u) ? ((c << 1) ^ 0x04C11DB7u) : (c << 1);
+        mem_write32(&s_cpu, 0x807348A0u + 4u * i, c);
+    }
+}
+
+/* One byte of the guest's step: `rlwinm r9,r0,8,24,31 ; extsb ; xor ; rlwinm (2,22,29) ; lwzx ;
+ * rlwinm r0<<8,0,23 ; xor`. Kept as an inline so both loops below read like the retail text. */
+static u32 o_crc_step(CPUState* c, u32 crc, u32 byte) {
+    u32 idx = ((((crc >> 24) ^ (u32)(s32)(s8)(u8)byte) & 0xFFu) << 2);
+    return ((crc << 8) & 0xFFFFFF00u) ^ mem_read32(c, 0x807348A0u + idx);
+}
+
+/* ---- u32 str_findChar(const void* s) --------------------------------------------------------- */
+static u32 o_str_findChar(CPUState* c, u32 s) {
+    u32* g = c->gpr;
+    u32 len, i, crc, ctr, k;
+
+    g[31] = s;                                  /* or   r31, r3, r3   @0x800DC6C4 */
+    len = o_strlen(c, s);                       /* bl strlen          @0x800DC6D0 */
+    g[3] = len;                                 /* bl strlen          @0x800DC6D0 */
+    crc = 0xFFFFFFFFu;                          /* li   r0, -0x1      @0x800DC6D8 */
+    i = 0u;                                     /* li   r5, 0x0       @0x800DC6DC */
+    if (len == 0u)                              /* cmpwi r3, 0x0      @0x800DC6D4 */
+        goto done;
+    if (len <= 8u)                              /* cmplwi r3, 0x8     @0x800DC6E4 */
+        goto tail;
+    ctr = ((len - 8u) + 7u) >> 3;               /* addi r6,r7,7 ; srwi @0x800DC6F0 */
+    if ((s32)(len - 8u) <= 0)                   /* cmplwi r7, 0x0     @0x800DC6FC */
+        goto tail;
+    while (ctr-- != 0u) {                       /* mtctr/bdnz         @0x800DC700 */
+        for (k = 0; k < 8u; ++k)                /* 8x unrolled        @0x800DC704..814 */
+            crc = o_crc_step(c, crc, mem_read8(c, s + i + k));
+        i += 8u;                                /* addi r5, r5, 8     @0x800DC740 */
+    }
+tail:
+    if (i >= len)                               /* cmplw r5, r3       @0x800DC82C */
+        goto done;
+    ctr = len - i;                              /* subf r4, r5, r3    @0x800DC81C */
+    while (ctr-- != 0u) {                       /* mtctr/bdnz         @0x800DC828 */
+        crc = o_crc_step(c, crc, mem_read8(c, s + i));   /* lbz r3,0(r6) @0x800DC834 */
+        i += 1u;                                /* addi r6, r6, 1     @0x800DC840 */
+    }
+done:
+    return crc ^ 0xFFFFFFFFu;                   /* li r3,-1 ; xor     @0x800DC85C */
+}
+
+/* ---- s32 atn_Model_findBoneIndex(void* model, u32 bone_id, int slot) -------------------------- */
+static s32 o_atn_Model_findBoneIndex(CPUState* c, u32 model, u32 bone_id, u32 slot) {
+    u32* g = c->gpr;
+    u32 ptr, count, idx, elem, id;
+
+    g[31] = slot;                               /* or   r31, r5, r5   @0x80092824 */
+    g[30] = model;                              /* or   r30, r3, r3   @0x8009282C */
+    g[3] = o_str_findChar(c, bone_id);          /* or r3,r4,r4 ; bl   @0x80092830 */
+    g[4] = model + slot * 0x18u;                /* mulli ; add        @0x80092838 */
+    ptr = mem_read32(c, g[4] + 0x16cu);         /* lwz r5, 364(r4)    @0x80092840 */
+    if (ptr == 0u)                              /* cmpwi r5, 0x0      @0x80092844 */
+        return -1;                              /* li   r6, -0x1      @0x8009284C */
+    count = mem_read32(c, ptr + 0x44u);         /* lwz r0, 68(r5)     @0x80092854 */
+    if ((s32)count <= 0)                        /* cmpwi r0, 0x0      @0x80092864 */
+        return -1;                              /* li   r6, -0x1      @0x80092890 */
+    idx = 0u;                                   /* li   r7, 0x0       @0x8009285C */
+    for (;;) {
+        elem = mem_read32(c, mem_read32(c, ptr + 0x48u) + idx);   /* lwzx r4, r4, r7 */
+        id = mem_read32(c, elem + 0x14u);       /* lwz r0, 20(r4)     @0x80092874 */
+        if (g[3] == id)                         /* cmplw r3, r0       @0x80092878 */
+            return (s32)(idx / 4u);             /* or r3, r6, r6      @0x80092898 */
+        idx += 4u;                              /* addi r7, r7, 4     @0x80092884 */
+        if (--count == 0u)                      /* bdnz               @0x8009288C */
+            return -1;                          /* li   r6, -0x1      @0x80092890 */
+    }
+}
+
 int main(void) {
     unsigned int index;
+    /* A HARNESS THAT CAN CRASH MUST SAY HOW FAR IT GOT. When the output is a pipe it is
+     * fully buffered, so a fault anywhere loses every line - and this project has already
+     * spent time on a blank-output mystery. Unbuffered costs one write per case. */
+    setvbuf(stdout, (char*)0, _IONBF, 0);
     cpu_setup();
     /* the .sdata2 / .sdata constants at their retail addresses (the port reads them from the image) */
     mem_write32(&s_cpu, 0x80888550u, 0x3F800000u);   /* 1.0 */
@@ -501,6 +615,9 @@ int main(void) {
     mem_write32(&s_cpu, 0x80880C98u, 0x00000000u);   /* 0.0 - fn_800A08E0's f1 */
     mem_write32(&s_cpu, 0x80880C9Cu, 0x3F800000u);   /* 1.0 - fn_800A08E0's f0 */
     mem_write32(&s_cpu, 0x808883DCu, 0x00000000u);   /* 0.0 - fn_805B6934's fallback */
+    /* AP-FE: the 256-entry CRC-32 table, DERIVED from the polynomial (see o_crc32_table_init) -
+     * the port reads the image's copy at lbl_807348A0, so this comparison also checks the image. */
+    o_crc32_table_init();
 
     for (index = 0; index < 2048u; ++index) {
         unsigned int ret = 0u;
@@ -536,6 +653,11 @@ int main(void) {
         } else if (fn == TLS_CASE_FIELD_INIT) {
             o_field_initContext(&s_cpu, TLS_CASE_OBJ);
             ret = 0u;
+        } else if (fn == TLS_CASE_STRCRC) {
+            ret = o_str_findChar(&s_cpu, TLS_CASE_STR);
+        } else if (fn == TLS_CASE_BONEINDEX) {
+            ret = (u32)o_atn_Model_findBoneIndex(&s_cpu, TLS_CASE_BONE_MODEL, TLS_CASE_STR,
+                                                 tls_case_bone_slot(index));
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;

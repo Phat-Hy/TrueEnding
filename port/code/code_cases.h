@@ -48,6 +48,15 @@
 #define TLS_CASE_TOWN_MUTEX  (TLS_CASE_SCRATCH + 0x1a00u)
 #define TLS_CASE_TOWN_MAXCALL 16                          /* 7 ranges x 2 + 1 dispatch = 15 max */
 
+/* AP-FE: the string hash and the bone table. The string lives at TLS_CASE_STR; the model is an
+ * array of 0x18-byte entries at TLS_CASE_BONE_MODEL whose +0x16C (per slot) points at the list. */
+#define TLS_CASE_STR          (TLS_CASE_SCRATCH + 0x2600u)  /* up to 64 bytes + terminator */
+#define TLS_CASE_BONE_MODEL   (TLS_CASE_SCRATCH + 0x2800u)  /* >= 4 slots x 0x18 + 0x16C */
+#define TLS_CASE_BONE_LIST    (TLS_CASE_SCRATCH + 0x2a00u)  /* +0x44 count, +0x48 pointer array */
+#define TLS_CASE_BONE_PTRS    (TLS_CASE_SCRATCH + 0x2a80u)  /* count words */
+#define TLS_CASE_BONE_ELEM    (TLS_CASE_SCRATCH + 0x2b00u)  /* count x 0x18, id at +0x14 */
+#define TLS_CASE_STR_MAX      64
+
 /* the guest GLOBALS the integer class touches - the decomp's own lbl_<ADDR> names, so these are
  * the same addresses `tools/port_defsym.py` places and the port takes by symbol. */
 #define TLS_G_LBL_807CA2D8 0x807CA2D8u   /* the GX vertex-cache hook          */
@@ -72,7 +81,10 @@ enum tls_case_fn {
     /* AP-FD: the first NON-LEAF and its leaf neighbour */
     TLS_CASE_TOWN = 12,          /* town_updateInteractionPoints   (game_town.c)           */
     TLS_CASE_FIELD_INIT = 13,    /* field_initContext              (game_field.c)          */
-    TLS_CASE_KINDS = 14
+    /* AP-FE: the shared dependency layer */
+    TLS_CASE_STRCRC = 14,        /* str_findChar                   (game_sky.c)            */
+    TLS_CASE_BONEINDEX = 15,     /* atn_Model_findBoneIndex        (game_compass.c)        */
+    TLS_CASE_KINDS = 16
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -219,6 +231,76 @@ static unsigned int tls_case_town_id(unsigned int index) {
     }
 }
 
+/* =============================================================================================
+ * AP-FE: the string an AP-FE case uses, and the BITWISE CRC the expected bone ids are built from.
+ *
+ * The case generator must know a bone name's hash in order to place the element that SHOULD match -
+ * and it must not use the port's table-driven code to compute it, or the hit would be circular. So
+ * the expected id comes from the textbook BITWISE definition (shift-and-xor, polynomial 0x04C11DB7,
+ * MSB-first, init 0xFFFFFFFF, final complement) while the bodies use the IMAGE's 256-entry table.
+ * Two implementations of the same function, one of which is the table the image actually ships: a
+ * wrong table, a wrong index mask or a wrong shift direction each turn a hit case into a miss, and
+ * the compared return value is -1 instead of the index.
+ *
+ * The strings carry the two things that make this function non-trivial: lengths that cross the
+ * 8-byte chunk/tail boundary (0..40, so 0, <=8, exactly 8, 9, 16, 17, 24, 32, 40 all occur), bytes
+ * with the HIGH BIT SET (the `extsb`/`& 0xFF` interaction the retail text settled), and one family
+ * per cycle with an EMBEDDED NUL, which makes `strlen` truncate the hash to that prefix.
+ * ============================================================================================= */
+static unsigned int tls_case_string(unsigned int index, unsigned char* out) {
+    unsigned int s = 0x5EEDBEEFu ^ (index * 2654435761u);
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    unsigned int len = m % 41u;
+    unsigned int i;
+
+    if (len > (unsigned int)TLS_CASE_STR_MAX)
+        len = (unsigned int)TLS_CASE_STR_MAX;
+    for (i = 0; i < len; ++i) {
+        unsigned int b = tls_case_lcg(&s) & 0xFFu;
+        if (b == 0u)
+            b = 0xA5u;                              /* no accidental early terminator */
+        if ((m & 1u) != 0u)
+            b |= 0x80u;                             /* the sign-extension path */
+        out[i] = (unsigned char)b;
+    }
+    out[len] = 0u;
+    if ((m % 7u) == 3u && len > 2u)
+        out[len / 2u] = 0u;                         /* an embedded NUL: strlen truncates */
+    return len;
+}
+
+/* The bitwise CRC-32 the expected ids are derived from. NOT the port's implementation. */
+static unsigned int tls_case_crc(const unsigned char* s) {
+    unsigned int crc = 0xFFFFFFFFu, i, j;
+    for (i = 0; s[i] != 0u; ++i) {
+        crc ^= (unsigned int)s[i] << 24;
+        for (j = 0; j < 8u; ++j)
+            crc = (crc & 0x80000000u) ? ((crc << 1) ^ 0x04C11DB7u) : (crc << 1);
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+/* Write `buf[0..len]` (terminator included) as big-endian words, through the case's own store. */
+static void tls_case_store_string(unsigned int addr, const unsigned char* buf, unsigned int len,
+                                 void (*store)(unsigned int, unsigned int)) {
+    unsigned int k;
+    for (k = 0; k <= len; k += 4u) {
+        unsigned int w = (unsigned int)buf[k] << 24;
+        if (k + 1u <= len) w |= (unsigned int)buf[k + 1u] << 16;
+        if (k + 2u <= len) w |= (unsigned int)buf[k + 2u] << 8;
+        if (k + 3u <= len) w |= (unsigned int)buf[k + 3u];
+        store(addr + k, w);
+    }
+}
+
+/* The ids a BONEINDEX case places: the model's slot, the list's count, and the position (or
+ * absence) of the matching entry. Shared so both sides cannot disagree about which case they are
+ * running. */
+static unsigned int tls_case_bone_slot(unsigned int index) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    return (m / 8u) % 4u;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
@@ -273,6 +355,35 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         for (i = 0; i < 6; ++i)
             store(TLS_CASE_OBJ + 4u * (unsigned int)i, 0xA5A5A5A5u ^ w[i]);
         store(TLS_CASE_OBJ + 6u * 4u, 0x5A5A5A5Au);
+    } else if (fn == TLS_CASE_STRCRC) {
+        unsigned char buf[TLS_CASE_STR_MAX + 1];
+        unsigned int len = tls_case_string(index, buf);
+        tls_case_store_string(TLS_CASE_STR, buf, len, store);
+    } else if (fn == TLS_CASE_BONEINDEX) {
+        unsigned char buf[TLS_CASE_STR_MAX + 1];
+        unsigned int len = tls_case_string(index, buf);
+        unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+        unsigned int b = m % 8u;
+        unsigned int slot = tls_case_bone_slot(index);
+        unsigned int crc = tls_case_crc(buf);
+        unsigned int count, hit, k;
+
+        tls_case_store_string(TLS_CASE_STR, buf, len, store);
+        /* slot 0..3; +0x16C holds the bone-list pointer, and b == 0 makes it NULL */
+        store(TLS_CASE_BONE_MODEL + slot * 0x18u + 0x16cu,
+              (b == 0u) ? 0u : TLS_CASE_BONE_LIST);
+        store(TLS_CASE_BONE_LIST + 0x48u, TLS_CASE_BONE_PTRS);
+        store(TLS_CASE_BONE_LIST + 0x44u, 0u);
+        if (b >= 2u) {                              /* b == 0: no list ; b == 1: count 0 */
+            count = 1u + (b % 3u);
+            hit = b % (count + 1u);                 /* == count means NO element matches */
+            store(TLS_CASE_BONE_LIST + 0x44u, count);
+            for (k = 0; k < count; ++k) {
+                store(TLS_CASE_BONE_PTRS + 4u * k, TLS_CASE_BONE_ELEM + 0x18u * k);
+                store(TLS_CASE_BONE_ELEM + 0x18u * k + 0x14u,
+                      (k == hit) ? crc : (crc ^ (0x10000u + k)));
+            }
+        }
     } else {
         for (i = 0; i < 3; ++i) store(TLS_CASE_A + 4u * (unsigned int)i, w[i]);
         for (i = 0; i < 3; ++i) store(TLS_CASE_B + 4u * (unsigned int)i, w[3 + i]);

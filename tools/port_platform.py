@@ -167,7 +167,8 @@ def build_and_run_test(objs, code_objs=()):
             '-Wl,--defsym,lbl_807C2710=0x807C2710',
             '-Wl,--defsym,lbl_8078FD70=0x8078FD70',
             # AP-FD (BATCH 2): the field-context vtable `field_initContext` takes the address of.
-            '-Wl,--defsym,lbl_807785D8=0x807785D8']
+            '-Wl,--defsym,lbl_807785D8=0x807785D8',
+            '-Wl,--defsym,lbl_807348A0=0x807348A0']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

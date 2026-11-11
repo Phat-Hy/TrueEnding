@@ -139,6 +139,34 @@ void town_updateInteractionPoints(void *container, void *value);
 /* ---- game_field.c: six stores and one vtable address ---------------------------------------- */
 void field_initContext(void *context);
 
+/* =============================================================================================
+ * 5c.46 AP-FE (BATCH 3): THE QUEUE'S SHARED DEPENDENCY LAYER.
+ *
+ * `str_findChar` (460 B, 0.152 % of the timeline) is called by **397 of the 15 499 `asm` bodies**,
+ * and `strlen` - which it calls - by **523**. Neither is in the 176 the link reports, because the
+ * 990 transformed C units never call them; a ranking by measured share over the link's missing set
+ * therefore cannot see that this is the layer the rest of the queue stands on. `atn_Model_findBoneIndex`
+ * (156 B) is the body that calls it, and AP-FC's graph lists it as the one blocker of
+ * `dialog_renderWindow`.
+ *
+ * The pair is a CRC-32 (MSB-first, polynomial 0x04C11DB7) over a bone NAME and a table search for
+ * the entry that caches it. `port/code/strings.c` states the CRT substitution policy (the host's
+ * `strlen` IS the guest's, whose retail body at 0x8069533C is a 4-instruction byte loop) and the
+ * `clrlslwi` macro ambiguity the retail text resolved.
+ * --------------------------------------------------------------------------------------------- */
+
+/* ---- guest DATA: the 256-entry CRC table the string hash indexes (values from the image) ------ */
+extern u8  lbl_807348A0;
+
+/* ---- game_sky.c: u32 crc32_msbfirst(const char* s) ; returns ~crc ---------------------------- */
+u32 str_findChar(const void *s);
+
+/* ---- game_compass.c: the model's bone-table lookup; -1 when absent ---------------------------
+ * The prototype is the TREE's (`extern s32 atn_Model_findBoneIndex(void*, u32, int);` in the 990
+ * units, called at `game_manager.c:240` with three arguments), so the middle slot is `u32` even
+ * though the value is an address - it is handed straight to `str_findChar`. */
+s32 atn_Model_findBoneIndex(void *model, u32 bone_id, int slot);
+
 #ifdef __cplusplus
 }
 #endif

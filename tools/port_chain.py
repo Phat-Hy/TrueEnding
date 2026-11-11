@@ -73,8 +73,24 @@ def strip_comments(t):
     return t
 
 
+# THE HOST SUBSTITUTIONS ARE COUNTED AS NATIVE, because they are: `port/exclude.txt` replaces
+# `memcpy.c`/`memset.c`/`msl_c.c`/`msl_cpp.c` with the host C runtime, and `port/code/strings.c`
+# prices which of those are BYTE-EXACT (`strlen`: the guest's is a 4-instruction byte loop at retail
+# 0x8069533C; `memset`/`memcpy`: byte fills and copies). `abort` is deliberately NOT here - it is
+# not byte-exact (the host's kills the process silently) and its decision, a named fatal through
+# `tls_platform_halt()`, is still owed, so a closure that reaches it must still SAY so.
+HOST_SUBSTITUTED = frozenset(('strlen', 'memset', 'memcpy', 'memmove', 'strcmp', 'strcpy'))
+
+
 def implemented():
-    """The CODE symbols the port already defines (port/code/*.c + port/platform/*.c)."""
+    """The CODE symbols the port already defines (port/code/*.c + port/platform/*.c).
+
+    THE DEFINITION REGEX IS LINE-CONFINED, and that was the SECOND defect in it. It began as
+    `^[\\w \\*]*?\\b(\\w+)\\s*\\([^;{]*\\)\\s*\\{`; `[^;{]*` matches NEWLINES, so a match starting
+    inside a multi-line `#define` (this batch's `CRC_BYTE`) ran across the blank lines and swallowed
+    the next function's signature, and the census then reported `str_findChar` as TO WRITE while it
+    sat in the same file. The parameter list may not cross a line and the brace must be on the same
+    line - which is the port's own style, so nothing real is excluded."""
     have = set()
     for d in ('code', 'platform'):
         for fn in sorted(os.listdir(os.path.join(ROOT, 'port', d))):
@@ -82,9 +98,9 @@ def implemented():
                 continue
             t = strip_comments(open(os.path.join(ROOT, 'port', d, fn), encoding='utf-8',
                                     errors='replace').read())
-            for m in re.finditer(r'^[\w \*]*?\b(\w+)\s*\([^;{]*\)\s*\{', t, re.M):
+            for m in re.finditer(r'^[\w \*]*?\b(\w+)[ \t]*\([^;{}\n]*\)[ \t]*\{', t, re.M):
                 have.add(m.group(1))
-    return have
+    return have | HOST_SUBSTITUTED
 
 
 def callees(body):
@@ -139,6 +155,13 @@ def main():
         print('  d%d  %-34s %-6s %-7s %s  %s'
               % (depth_of[name], name, nbytes, share + '%' if share != '?' else '?',
                  'LANDED' if name in have else 'TO WRITE', unit))
+    # A reached symbol with NO `asm` body in `src/` is not a transliteration, and it must not be
+    # silently dropped from the price: it is either a HOST SUBSTITUTION (`strlen`, counted native
+    # above), a PLATFORM interface that still needs a decision (`abort`), or an SDK body in an
+    # EXCLUDED unit (`OSGetMEM1ArenaHi`). The destructor's closure has six of these, and the first
+    # version of this printer counted only the five `asm` bodies - which is how a 5-body price and a
+    # 7-body + 6-transcription price can both look right.
+    external = sorted(n for n in seen if n not in bodies and n not in have)
     print('  total PPC bytes in the closure: %d' % total)
     # A DEFECT FIXED THE FIRST TIME IT WAS READ: `landed` used to be built from `order`, which by
     # construction holds ONLY the bodies still to write, so the line always printed
@@ -150,6 +173,12 @@ def main():
              (' ; reached but already native: ' + ', '.join(already)) if already else ''))
     print('  the root(s): %s'
           % ', '.join('%s=%s' % (r, 'LANDED' if r in have else 'TO WRITE') for r in a.root))
+    if external:
+        print('  OUTSIDE src/\'s asm bodies (%d) - each is a platform transcription, a host'
+              ' substitution, or a DECISION:' % len(external))
+        print('    ' + ', '.join(external))
+        print('    (some are already DEFINED by the 990 transformed tree - `__register_global_object`'
+              ' is - so check the link\'s undefined list before pricing them as work)')
     if a.all:
         print('  every symbol reached (including already-landed):')
         for name in sorted(seen, key=lambda n: (depth_of[n], n)):

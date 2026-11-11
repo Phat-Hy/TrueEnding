@@ -181,17 +181,14 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FD: RE-EMITTED (not hand-edited) by
-     *     python tools/port_code_check.py --emit-fixtures
-     * from build/code_check/oracle.out, because the case generator now has 14 kinds rather than 12
-     * and every index >= 12 maps to a different function. This is AP-FB's trap (a) a second time:
-     * A FIXTURE TABLE IS ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT, so the table is
-     * EMITTED from the oracle and the only edit is a paste.
-     * 39 fixtures over 13 kinds - `TLS_CASE_TOWN` prints a CALL LOG rather than words, so its proof
-     * is the 2 048-case comparison plus `test_town_dispatch()` below, not a fixture.
-     * Every line carries the return field, including the two matrix bodies (the OLD `kind_has_ret`
-     * said it did not, and the test passed only because that field is always 0 - see the note at
-     * `kind_has_ret`). */
+    /* 5c.46 AP-FE: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
+     * --emit-fixtures`, because the case generator now has 16 kinds rather than 14 and every
+     * index >= 14 maps to a different function. AP-FB trap (a) a third time: A FIXTURE TABLE IS
+     * ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT.
+     * 45 fixtures over 15 kinds - `TLS_CASE_TOWN` prints a CALL LOG rather than words, so its
+     * proof is the comparison plus `test_town_dispatch()`. */
+    /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from build/code_check/oracle.out.
+     * Do not hand-edit: re-emit after any change to the case generator. */
     { 0, 1, { 0x007FFFFF } },
     { 1, 1, { 0x450DE7D0 } },
     { 2, 1, { 0x4244A665 } },
@@ -205,33 +202,41 @@ static const fixture s_fixture[] = {
     { 10, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
     { 11, 1, { 0x00000000 } },
     { 13, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 14, 1, { 0x428715F5 } },
-    { 15, 1, { 0x44868A79 } },
-    { 16, 1, { 0x3FB504F3 } },
-    { 17, 4, { 0x00000000, 0xC50C19FA, 0x448A254E, 0xC202A220 } },
-    { 18, 13, { 0x00000000, 0x3CCAD221, 0x3DF94231, 0xBF7E0490, 0x00000000, 0x3ABC9DA4, 0xBF7E18B7, 0xBDF94325, 0x00000000, 0xBF7FEBD8, 0x3ACFCF9C, 0xBCCABF7A, 0x00000000 } },
-    { 19, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 20, 2, { 0x00000000, 0x02B881D4 } },
-    { 21, 2, { 0xC004786B, 0x4206B2CE } },
-    { 22, 1, { 0xC20ED799 } },
-    { 23, 1, { 0x00000000 } },
-    { 24, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 25, 1, { 0xC0043624 } },
-    { 27, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 28, 1, { 0x431BA59E } },
-    { 29, 1, { 0x448ECFF0 } },
-    { 30, 1, { 0x42100EC5 } },
-    { 31, 4, { 0x00000000, 0x42256C40, 0x4496BD64, 0x4512D8A8 } },
-    { 32, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 33, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 34, 2, { 0x00000000, 0x5DB32982 } },
-    { 35, 2, { 0x41610861, 0x41AC064C } },
-    { 36, 1, { 0xC2027F97 } },
-    { 37, 1, { 0x00000000 } },
-    { 38, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 39, 1, { 0x00000000 } },
-    { 41, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 14, 1, { 0x00000000 } },
+    { 15, 1, { 0xFFFFFFFF } },
+    { 16, 1, { 0xFF800000 } },
+    { 17, 1, { 0x454D8765 } },
+    { 18, 1, { 0x423BF34B } },
+    { 19, 4, { 0x00000000, 0x44E1549A, 0x44B0D29A, 0x450B96CB } },
+    { 20, 13, { 0x00000000, 0x3F7C4A90, 0xBE002698, 0x3DEA6DD9, 0x00000000, 0x3DE174DA, 0x3F7C45AB, 0x3E04B291, 0x00000000, 0xBE041D49, 0xBDEBBE28, 0x3F7C24F2, 0x00000000 } },
+    { 21, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 22, 2, { 0x00000000, 0xC6297536 } },
+    { 23, 2, { 0x40001725, 0xC005DE40 } },
+    { 24, 1, { 0x00000001 } },
+    { 25, 1, { 0x00000000 } },
+    { 26, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 27, 1, { 0x00000000 } },
+    { 29, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 30, 1, { 0x0D432626 } },
+    { 31, 1, { 0xFFFFFFFF } },
+    { 32, 1, { 0x7FC00000 } },
+    { 33, 1, { 0x448F21DF } },
+    { 34, 1, { 0x42396095 } },
+    { 35, 4, { 0x00000000, 0x44AC8B98, 0x44AA95D4, 0x448A3AA4 } },
+    { 36, 13, { 0x00000000, 0x3DAE5579, 0xBF7D215A, 0x3DFB3A1D, 0x00000000, 0xBF7F11BF, 0xBDADDD89, 0x3BE89B3D, 0x00000000, 0x3B5E7F61, 0xBDFB8D1D, 0xBF7E0F61, 0x00000000 } },
+    { 37, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 38, 2, { 0x00000000, 0x22D11046 } },
+    { 39, 2, { 0xC00C3B55, 0xC20ED4B0 } },
+    { 40, 1, { 0x7F800000 } },
+    { 41, 1, { 0x00000000 } },
+    { 42, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 43, 1, { 0x00000000 } },
+    { 45, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 46, 1, { 0x92D7CF11 } },
+    { 47, 1, { 0x00000002 } },
+    /* 15 kind(s) covered */
 };
+
 
 static void store_word(u32 addr, u32 bits) { tls_be32_st((void*)(uintptr_t)addr, bits); }
 static u32 load_word(u32 addr) { return tls_be32_ld((void*)(uintptr_t)addr); }
@@ -320,6 +325,12 @@ static unsigned int run_case(unsigned int index) {
     case TLS_CASE_FIELD_INIT:
         field_initContext((void*)(uintptr_t)TLS_CASE_OBJ);
         return 0u;
+    /* AP-FE: the shared dependency layer. Both bodies return a value and write nothing. */
+    case TLS_CASE_STRCRC:
+        return str_findChar((const void*)(uintptr_t)TLS_CASE_STR);
+    case TLS_CASE_BONEINDEX:
+        return (u32)atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL, TLS_CASE_STR,
+                                            (int)tls_case_bone_slot(index));
     default:
         return 0u;
     }
@@ -341,6 +352,94 @@ static unsigned int run_case(unsigned int index) {
  *   - an id in no range costs 7 x 2 = 14 bound calls and no dispatch;
  *   - an id of 0 returns before any call (`cmpwi r4,0` at 0x80083ADC).
  * ============================================================================================= */
+/* =============================================================================================
+ * AP-FE: THE STRING HASH, CHECKED THREE WAYS, and the bone lookup's two outcomes.
+ *
+ * The comparison already pins the port against the model over 128 hash cases and 128 lookups. This
+ * adds the statements the comparison CANNOT make:
+ *   1. THE IMAGE'S TABLE IS THE POLYNOMIAL'S. The port reads `lbl_807348A0` out of `orig/main.dol`
+ *      and the oracle derives the same 256 words from 0x04C11DB7; this test compares them entry by
+ *      entry, so "the table in the shipped image is the CRC-32 table for that polynomial" is a
+ *      measurement rather than an assumption - and it is the one thing the two-program comparison
+ *      would only catch indirectly (a wrong table shows up as every hash differing).
+ *   2. THE TABLE-DRIVEN HASH EQUALS THE BITWISE ONE, on strings this test builds by hand: the empty
+ *      string, one byte, exactly 8 bytes (the chunk/tail boundary), 9, 17, and one with the high
+ *      bit set (the `extsb` / `& 0xFF` path). The bitwise value comes from `tls_case_crc`, which is
+ *      a third implementation and the same one the case generator uses to decide which bone matches.
+ *   3. THE LOOKUP finds an entry by NAME and returns -1 when the name is absent.
+ * ============================================================================================= */
+static u32 hash_of(const char* s) {
+    return str_findChar((const void*)(uintptr_t)TLS_CASE_STR);
+}
+
+static void test_string_hash(void) {
+    unsigned int i, c, j, bad = 0;
+    const unsigned char* tbl = (const unsigned char*)(uintptr_t)&lbl_807348A0;
+    char what[160];
+
+    ok((u32)(uintptr_t)&lbl_807348A0 == 0x807348A0u, "lbl_807348A0 is at 0x807348A0");
+    /* 1. the image's table against the polynomial */
+    for (i = 0; i < 256u; ++i) {
+        c = i << 24;
+        for (j = 0; j < 8u; ++j)
+            c = (c & 0x80000000u) ? ((c << 1) ^ 0x04C11DB7u) : (c << 1);
+        if (tls_be32_ld(tbl + 4u * i) != c)
+            ++bad;
+    }
+    __builtin_sprintf(what, "the image's lbl_807348A0 is the CRC-32 table for 0x04C11DB7 (%u differ)",
+                      bad);
+    ok(bad == 0u, what);
+
+    /* 2. the table-driven hash against the bitwise one, on hand-built strings */
+    {
+        static const unsigned int lens[6] = { 0u, 1u, 8u, 9u, 17u, 5u };
+        unsigned int k;
+        for (k = 0; k < 6u; ++k) {
+            unsigned char buf[TLS_CASE_STR_MAX + 1];
+            unsigned int len = lens[k], n;
+            for (n = 0; n < len; ++n)
+                buf[n] = (unsigned char)(0x41u + ((n * 7u + len) & 0x1Fu));
+            if (k == 5u && len > 0u)
+                buf[1] = 0xC3u;                 /* a byte with the HIGH BIT SET */
+            buf[len] = 0u;
+            tls_case_store_string(TLS_CASE_STR, buf, len, store_word);
+            __builtin_sprintf(what, "str_findChar(len %u) == the bitwise CRC-32 (%08X vs %08X)",
+                              len, hash_of(0), tls_case_crc(buf));
+            ok(hash_of(0) == tls_case_crc(buf), what);
+        }
+        /* the empty string hashes to 0: init 0xFFFFFFFF, no bytes, complement */
+        tls_case_store_string(TLS_CASE_STR, (const unsigned char*)"", 0u, store_word);
+        ok(hash_of(0) == 0u, "str_findChar("") == 0");
+    }
+
+    /* 3. the lookup: a model with one bone list of three entries, matching at index 1, then absent */
+    {
+        unsigned char buf[TLS_CASE_STR_MAX + 1];
+        const char* name = "bone_01";
+        unsigned int n;
+        for (n = 0; name[n] != 0; ++n)
+            buf[n] = (unsigned char)name[n];
+        buf[n] = 0u;
+        tls_case_store_string(TLS_CASE_STR, buf, n, store_word);
+        store_word(TLS_CASE_BONE_MODEL + 0u * 0x18u + 0x16cu, TLS_CASE_BONE_LIST);
+        store_word(TLS_CASE_BONE_LIST + 0x44u, 3u);
+        store_word(TLS_CASE_BONE_LIST + 0x48u, TLS_CASE_BONE_PTRS);
+        for (n = 0; n < 3u; ++n) {
+            store_word(TLS_CASE_BONE_PTRS + 4u * n, TLS_CASE_BONE_ELEM + 0x18u * n);
+            store_word(TLS_CASE_BONE_ELEM + 0x18u * n + 0x14u,
+                       (n == 1u) ? tls_case_crc(buf) : (tls_case_crc(buf) ^ (0x200u + n)));
+        }
+        ok(atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL, TLS_CASE_STR, 0) == 1,
+           "atn_Model_findBoneIndex finds the entry whose cached id is the name's CRC");
+        store_word(TLS_CASE_BONE_ELEM + 0x18u * 1u + 0x14u, tls_case_crc(buf) ^ 0xFFFFu);
+        ok(atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL, TLS_CASE_STR, 0) == -1,
+           "atn_Model_findBoneIndex returns -1 when no cached id matches");
+        store_word(TLS_CASE_BONE_MODEL + 0u * 0x18u + 0x16cu, 0u);
+        ok(atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL, TLS_CASE_STR, 0) == -1,
+           "atn_Model_findBoneIndex returns -1 when the slot has no bone list");
+    }
+}
+
 static void test_town_dispatch(void) {
     /* The THIRD reading: region offset -> the retail address where its block starts, taken from
      * `chunk_0031_text1_800801C0.c`'s per-instruction rendering. The order below IS the check
@@ -547,6 +646,8 @@ int main(void) {
     test_town_dispatch();
     tls_flush();
     test_town_mutex();
+    tls_flush();
+    test_string_hash();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

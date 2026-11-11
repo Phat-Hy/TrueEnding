@@ -64,7 +64,8 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,lbl_8078FD70=0x8078FD70',
            # AP-FD (BATCH 2): the one data symbol the two new bodies read - the field-context
            # vtable whose ADDRESS `field_initContext` stores at self+0x0.
-           '-Wl,--defsym,lbl_807785D8=0x807785D8']
+           '-Wl,--defsym,lbl_807785D8=0x807785D8',
+           '-Wl,--defsym,lbl_807348A0=0x807348A0']
 
 
 def run(cmd, **kw):

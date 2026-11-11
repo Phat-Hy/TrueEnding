@@ -800,3 +800,133 @@ read `NEWLY undefined: 0`, `REFERENCE-ONLY (DATA) 0`.
 
 **Introduced as a mechanism:** `port/include/tls_guest_call.h`, `port/code/tls_guest_call.c`,
 `tools/port_chain.py`, and `port_code_check.py --emit-fixtures`.
+
+
+---
+
+## 12. AP-FE: THE SHARED DEPENDENCY LAYER — and why "worth writing" is not "worth much share"
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 11/11 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 134 passed, 0 failed ===
+    link: 175 distinct
+      CALLED (needs CODE): 174   A 170 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 53 + still-missing 175
+      NEWLY undefined: 0
+python tools/port_code_check.py      -> cases compared: 2048 ; differing: 0
+python tools/port_code_proto.py      -> 16 implemented = 16 defined + 0 ; 14 call sites = 10 + 4 refused ; 0 incompatibles
+python tools/port_build.py --be      -> 990 ok / 8 excluded
+python tools/port_boot_order.py      -> READY 154 / BLOCKED 16   (was 155 / 17)
+```
+
+**`189 = 14 implemented + 175 still-missing`.** Two bodies, **616 PPC bytes**, **0.179 %** of the
+accepted timeline:
+
+| function | bytes | share | unit | what it is |
+|---|---|---|---|---|
+| `str_findChar` | 460 | 0.152 % | `game_sky.c` | CRC-32 (MSB-first, poly 0x04C11DB7) of a NUL-terminated string, table-driven from `lbl_807348A0` |
+| `atn_Model_findBoneIndex` | 156 | 0.027 % | `game_compass.c` | hash a bone NAME, find the model entry whose cached id matches, return its index or -1 |
+
+And it **unblocks `dialog_renderWindow`**, the one symbol AP-FC's graph attributed to a blocker other
+than the destructor: **`BLOCKED 16`, all of them behind `dtor_80084684`**, which is the queue's single
+internal fan-in point.
+
+### 12.1 THE MEASUREMENT THAT MADE THIS THE RIGHT PAIR: 397 / 523 / 835 callers
+
+`port_code_price.py` ranks by measured share over the LINK's undefined set, and this pair's root is
+worth 0.027 % there. Counting the callers of each symbol across the 15 499 `asm` bodies in `src/`
+answers a different question, and it is the one that decides what to do next:
+
+```
+strlen          523 asm bodies        memset       835        abort        336
+str_findChar    397 asm bodies        memcpy       (n/a)      OSGetMEM1ArenaHi  1
+```
+
+`strlen`, `memset` and `abort` are the CRT/SDK layer the REST of the queue stands on, and
+`str_findChar` is the first GAME body in it. So a body can be worth writing because 397 other bodies
+call it and be nearly invisible to a ranking by its own share — which is exactly the distinction
+`port_chain.py` (AP-FD) draws and the price tool cannot.
+
+### 12.2 The CRT substitution policy, stated where it is first needed
+
+`port/exclude.txt` already replaces `memcpy.c`/`memset.c`/`msl_c.c`/`msl_cpp.c` because "the host C
+runtime already provides" them. This batch is the first to DEPEND on that, so the policy is written
+down (`port/code/strings.c`'s header) with its price:
+
+| guest symbol | retail | the substitution | provable? |
+|---|---|---|---|
+| `strlen` | **0x8069533C**, 28 B | the host's `strlen` — the retail body is a 4-instruction byte loop (`li r3,-1 ; { lbzu r0,1(r4) ; addi r3,r3,1 ; cmpwi r0,0 ; bne }`), read with `tools/port_retail.py 0x8069533C 28` | **NO**, and named: both sides call the same host function |
+| `memset`/`memcpy` | - | the host's; byte-exact | no code needed |
+| `abort` | - | **NOT byte-exact** — the host's kills the process silently, so it goes through `tls_platform_halt()` as a named fatal when the destructor batch reaches it | - |
+
+### 12.3 A MACRO IN THE DECOMP'S ASM IS NOT AN INSTRUCTION
+
+The `src` transcription writes the CRC's table-index step as `clrlslwi r8, r8, 24, 2` — a MWCC macro
+whose meaning is nowhere in the tree. The retail instruction is `rlwinm r8, r8, 2, 22, 29`, i.e.
+**`(x << 2) & 0x3FC`**, and that mask is the whole difference between a 256-entry table index and a
+4 GiB offset — because the byte is loaded through `extsb` (SIGN-extended) and the mask is what
+discards the extension. Casting through `(s8)` and then masking with `& 0xFFu` reproduces it, and the
+case generator feeds bytes with the **high bit set** on every odd cycle so a misreading fails loudly
+instead of silently hashing garbage.
+
+### 12.4 The proof, with a THIRD derivation the comparison gets for free
+
+The port reads the 256-entry table out of `orig/main.dol`; the oracle DERIVES it from the polynomial
+0x04C11DB7. So the 2 048-case comparison does two jobs at once — the port against the model, and
+**the shipped image's table against the polynomial** — and `code_test.c` adds the same statement
+entry by entry (256 words compared, 0 differ). The expected bone ids come from a third
+implementation, `code_cases.h`'s bitwise `tls_case_crc`, which is what decides which element SHOULD
+match: a wrong table, a wrong index mask or a wrong shift direction each turn a hit into the `-1`
+the case prints.
+
+The cases cover what makes this function non-trivial: lengths **0..40** (so 0, ≤8, exactly 8, 9, 16,
+17, 24, 32, 40 all occur and both loops are exercised), **high-bit bytes**, and one family per cycle
+with an **embedded NUL** so `strlen` truncates the hash. 128 hash cases and 128 lookup cases, and the
+lookup's four outcome classes (`0`, `1`, `2`, `-1`) all occur.
+
+`code_test.c` grew to **134 checks**: the table's address, the 256-word table comparison, six hash
+cases against the bitwise value (empty, 1, 8, 9, 17, and a high-bit byte), the empty-string hash = 0,
+and the three lookup outcomes (found, no match, no list).
+
+### 12.5 Traps measured this session
+
+**(a) A HOST LIBC FUNCTION ON A GUEST POINTER ONLY WORKS WHERE MEM1 IS MAPPED.** The oracle crashed on
+case 14 — the first hash case — because it calls `strlen` on a guest address while its memory model is
+a `s_ram` buffer reached only through `mem_read8`: the address is a WILD HOST POINTER. The probe maps
+MEM1 at its guest addresses, so the same call is correct there. Two programs, one "model", two memory
+models — and the fix is to model the guest's own byte loop on the side that needs it (`o_strlen`).
+The harness now unbuffers stdout too, because a crashing harness whose output is a pipe prints
+nothing, and this project has already spent time on a blank-output mystery.
+
+**(b) A MACRO IN THE DECOMP'S ASM IS NOT AN INSTRUCTION** — §12.3.
+
+**(c) THE RANKING CANNOT SEE A DEPENDENCY** — §12.1. A share ranking prices a function; a caller
+census prices a LAYER, and the queue's next few batches are a layer.
+
+**(d) AN IMPLICIT DECLARATION OF `strlen` WOULD HAVE COMPILED.** The port's own unit needed
+`#include <string.h>`: the build flags carry `-Wno-implicit-function-declaration`, so a missing
+prototype is a silent int-returning call — the `__fabs` lesson, arriving in a file written in the
+session that documents it. The include is there with that reason beside it.
+
+### 12.6 What was refused, what was not placed, and what the layer introduced
+
+**Refused:** the destructor chain (AP-FD priced it at 5 bodies / 2 744 PPC bytes plus the platform
+transcriptions, and it OWNS the 16 remaining BLOCKED symbols — it is the next batch, not this one);
+`abort` (a decision, deferred to that batch with the policy written down); proving `strlen` (§12.2).
+
+**Not placed:** nothing new. `NEWLY undefined: 0` on the link after the data layer ran.
+
+**Introduced and supplied:** `lbl_807348A0` — **one** data symbol (the CRC table, 1 120 bytes in the
+image), `lbl_<ADDR>` so the data layer places it by name. The first link printed it as its own
+`NEWLY undefined (1)` line; `port_defsym.py` then read **`census 591 = placed 364 + CODE 224 +
+unresolved 3`** (was 590 = 363 + 224 + 3, **355 from the name / 9 from the map**, suffix cross-checks
+**12 agree / 0 conflict**) and two consecutive runs produced a **byte-identical** `defsym_args.rsp`
+(`C1D42839…`) — the data layer is still a fixed point.
+
+**Introduced as an instrument:** `tools/port_retail.py` — print a function's retail instruction stream
+with its `bl`/`b` targets named, which is the SECOND READING the method requires, as one command
+instead of an ad-hoc scan. Every body so far re-wrote that scan by hand, and two of this project's
+traps live in the re-writing.

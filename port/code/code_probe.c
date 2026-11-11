@@ -111,6 +111,14 @@ int main(void) {
         case TLS_CASE_FIELD_INIT:
             field_initContext((void*)(uintptr_t)TLS_CASE_OBJ);
             break;
+        /* ---- AP-FE: the shared dependency layer --------------------------------------------- */
+        case TLS_CASE_STRCRC:
+            ret = str_findChar((const void*)(uintptr_t)TLS_CASE_STR);
+            break;
+        case TLS_CASE_BONEINDEX:
+            ret = (u32)atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL,
+                                               TLS_CASE_STR, (int)tls_case_bone_slot(index));
+            break;
         default:
             break;
         }
