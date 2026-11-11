@@ -286,13 +286,16 @@ platform). And **the 331 data symbols are NOT 331 rewrites**: this host maps the
 `VirtualAlloc((void*)0x80000000, 64 MiB)` MAPPED and `-Wl,--defsym,lbl_test=0x8087FEB8` lands a symbol inside it,
 read/writable (`build/guest_map_test.c`, run) — so the data layer is **one generated linker script**, and the 10
 absolute-address refusals in the transform are **CORRECT as they stand** (with MEM1 at its real address,
-`*(u32 *)0x80003118` is right; "#fixing" it would be the bug). What is LEFT, in order: (a) the type-tracking pass
+`*(u32 *)0x80003118` is right; "#fixing" it would be the bug). **And the data layer is IMPLEMENTED and re-measured**: `tools/port_defsym.py` generates the script (331 `PROVIDE` lines) and the same link with it reads **247 distinct** (was 578) with **0 `lbl_*` left**; `tools/port_link_split.py` then splits the 247 by USAGE (the name cannot tell data from a callback) into **225 CALLED (need CODE) / 21 reference-only data / 1 `WinMain` (the boot entry)**. So the link's blockers are the **225 missing code symbols** and a boot `main`, not byte order. What is LEFT, in order: (a) the type-tracking pass
 for **126 typed-guest-pointer deref sites in 18 units (76 in compiled units)** — the only endianness work left in
 compiled units; (b) the generated `--defsym` data script (331 lines); (c) **the missing-function layer — 153 `fn_*`
 + 41 game + 23 `OS*` + 10 statics — the BIGGEST concrete item** (8 of them are the excluded runtime units; the rest
 are units the tree does not contain); (d) the **link + `main`** (map the regions at their guest addresses, load the
 image, wire the FIFO hook), then the first frame. Do not re-derive the mechanism: the word-swapped-image and
-regenerate-src options are rejected with numbers in §2, and the mapping is proven in §8.
+regenerate-src options are rejected with numbers in §2, and the mapping is proven in §8. **Tools for it exist now**: `tools/port_endian.py` (the transform), `tools/port_defsym.py` (the data script
+from `build/link_undefined.txt`), `tools/port_link_split.py` (the CODE/DATA split by how the tree uses each symbol),
+and the link probe is two commands - `gcc -o out.exe @build/link_objs.rsp @build/defsym_args.rsp`, both response
+files regenerable (objects from `port_build.py --be`; defsyms from `port_defsym.py` plus a one-line conversion).
 
 **3b. The `blocked` TAIL — still a BAD trade against item 1.** 243 functions / 0.413 % / ~2 379 rows
 (`docs/apdz_tools/blocked_price.py`). Emit in ~50-row slices, skip the piece monsters, check that the row's own path

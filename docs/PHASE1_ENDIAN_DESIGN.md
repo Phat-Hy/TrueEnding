@@ -208,10 +208,34 @@ undefined reference occurrences: 722 ; distinct symbols: 578
          1  platform layer
 ```
 
+**AND IT IS IMPLEMENTED AND RE-MEASURED.** `tools/port_defsym.py --from build/link_undefined.txt`
+generates the data script (`PROVIDE(lbl_XXXXXXXX = 0xXXXXXXXX)` per symbol, all 331 inside MEM1), and
+the same link with it reads:
+
+```
+undefined occurrences: 391 ; distinct symbols: 247      (was 578)
+  331  lbl_* resolved  -> 0 remaining
+  161  fn_* CODE
+   86  others (46 game functions, 23 OS*, 11 intrinsics, 8 PPC*, 6 bus/cache statics)
+```
+
+Then `tools/port_link_split.py` asks the TREE which of the 247 are code and which are data — the name
+cannot tell (`IpcBufferHi_8087FC68` is data, `PlayRecordCallback_805F7050` is a callback, `dtor_80084684`
+is a destructor, and all three carry an address) but the usage can: **a code symbol is CALLED (`name(`),
+a data symbol is only referenced**:
+
+```
+undefined symbols: 247
+  CALLED as a function (needs CODE):            225
+  only REFERENCED (data: place at its address):  21
+  not in the tree at all:                         1   (WinMain - the boot entry)
+```
+
 So Phase 1's remaining work is **three named layers, not a mystery**: (a) the data layer of §8 (one
-generated script, 331 symbols); (b) **153 guest functions + 41 game functions + 23 OS + 10 statics** that
-no unit in `port/generated/c_only` defines — the excluded runtime units and the functions whose units
-are missing from the tree; (c) a `main` that maps the four regions, loads the DOL/ISO image into MEM1 and
+generated script, 331 symbols); (b) **225 CALLED symbols** (161 `fn_*` + 46 game + 23 `OS*` + 8 `PPC*` + 11 intrinsics …) that no unit
+in `port/generated/c_only` defines — the excluded runtime units and the functions whose units are
+missing from the tree — plus **21 data symbols with non-`lbl_` names** (`__GXData`, `IpcBufferHi_8087FC68`,
+`Scb_807CB600`, …) that need placing at their addresses from the symbol map; (c) a `main` that maps the four regions, loads the DOL/ISO image into MEM1 and
 wires the GX FIFO hook. **The endianness retrofit is done for 92 % of the idiom sites and the data
 layer is proven on this host; neither is the link's blocker. The 153 missing functions are.**
 
