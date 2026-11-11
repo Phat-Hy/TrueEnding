@@ -13,11 +13,13 @@
  */
 // PORT-ROW: 0x80618290  tls_native_fn_80618290  void  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 void tls_native_fn_80618290(CPUState* cpu, u32 src, u32 which) {
     const u32 gx = mem_read32(cpu, 0x80888718u); /* __GXData: a guest pointer in .sdata2 */
 
     ppc_fp_available_inline(cpu, 0x80618298);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
+    tls_cr0_s32(cpu, (s32)which, 1);   /* cmpwi r4, 1 */
     u32 v = mem_read32(cpu, src + 0x0u);
     mem_write32(cpu, gx + 0x528u, which);
     ppc_fp_available_inline(cpu, 0x806182A0);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */

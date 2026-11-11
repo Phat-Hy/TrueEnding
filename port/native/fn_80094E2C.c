@@ -42,18 +42,22 @@
  */
 // PORT-ROW: 0x80094E2C  tls_native_fn_80094E2C  void  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 void tls_native_fn_80094E2C(CPUState* cpu, u32 self, u32 value) {
     const u32 n = mem_read32(cpu, self + 0x104u);   /* lwz r6, 0x104(r3) */
     u32 r7 = 0u;                                    /* li r7, 0x0 - elements already done */
 
-    if (n == 0u)                                    /* cmpwi r6, 0x0 ; beqlr */
+    tls_cr0_s32(cpu, (s32)n, 0);                   /* cmpwi r6, 0x0 ; beqlr */
+    if (n == 0u)
         return;
 
-    if (n > 8u) {                                   /* cmplwi r6, 0x8 ; ble */
+    tls_cr0_u32(cpu, n, 8u);                       /* cmplwi r6, 0x8 ; ble */
+    if (n > 8u) {
         const u32 r8 = n - 8u;                      /* subi r8, r6, 0x8 */
         const u32 chunks = (r8 + 7u) >> 3u;         /* addi r0,r8,7 ; srwi r0,r0,3 */
-        if (r8 > 0u) {                              /* cmplwi r8, 0x0 ; ble */
+        tls_cr0_u32(cpu, r8, 0u);                   /* cmplwi r8, 0x0 ; ble */
+        if (r8 > 0u) {
             u32 ctr = chunks;                       /* mtctr r0 */
             u32 r5 = 0u;                            /* li r5, 0x0 */
             do {
@@ -71,7 +75,8 @@ void tls_native_fn_80094E2C(CPUState* cpu, u32 self, u32 value) {
     /* lbl_...2020: the scalar tail. */
     const u32 rem = n - r7;                         /* subf r0, r7, r6 */
     u32 off = r7 * 4u;                              /* slwi r8, r7, 2 */
-    if (r7 >= n)                                    /* cmplw r7, r6 ; bgelr */
+    tls_cr0_u32(cpu, r7, n);                       /* cmplw r7, r6 ; bgelr */
+    if (r7 >= n)
         return;
     u32 ctr2 = rem;                                 /* mtctr r0 */
     do {

@@ -39,6 +39,7 @@
  */
 // PORT-ROW: 0x80091C10  tls_native_fn_80091C10  void  u32,u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* Gekko paired-single store, type float: a denormal result is written as +0 (cpu.c:
  * psq_store_value). Bit-level so the body needs no FP conversion and cannot itself raise. */
@@ -57,13 +58,18 @@ void tls_native_fn_80091C10(CPUState* cpu, u32 self, u32 other, u32 ids, u32 fil
     ppc_fp_available_inline(cpu, 0x80091C20);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
     const u32 f0    = mem_read32(cpu, 0x80880C00u);                /* lfs f0, lbl_80880C00 */
 
-    for (s32 i = 0; i < count; i++) {                              /* cmpw r11, r0; blt    */
+    for (s32 i = 0; ; i++) {                                       /* cmpw r11, r0; blt    */
+        tls_cr0_s32(cpu, i, count);
+        if (!(i < count))
+            break;
         const u32 off = (u32)i * 4u;                               /* addi r7, r7, 0x4     */
         const u32 id  = mem_read32(cpu, ids + off);                /* lwzx r0, r5, r7      */
         const u32 ent = mem_read32(cpu, tbl + off);                /* lwzx r12, r8, r7     */
 
-        if (id == 0xFFFFFFFFu) {                                   /* cmpwi r0, -0x1       */
-            if (fill == 0u)                                        /* cmpwi r6, 0; beq     */
+        tls_cr0_s32(cpu, (s32)id, -1);                               /* cmpwi r0, -0x1       */
+        if (id == 0xFFFFFFFFu) {
+            tls_cr0_s32(cpu, (s32)fill, 0);                            /* cmpwi r6, 0; beq     */
+            if (fill == 0u)
                 continue;
 
             const u32 dst = mem_read32(cpu, self + 0x3Cu)          /* lwz r8, 0x3c(r3)     */
@@ -96,7 +102,7 @@ void tls_native_fn_80091C10(CPUState* cpu, u32 self, u32 other, u32 ids, u32 fil
         }
 
         /* lbl_BB4: a negative id other than -1 yields src = 0, as the assembly computes. */
-        const u32 src = ((s32)id < 0)                          /* cmpwi r0, 0; bge     */
+        const u32 src = ((tls_cr0_s32(cpu, (s32)id, 0), (s32)id < 0))   /* cmpwi r0, 0; bge */
                       ? 0u
                       : mem_read32(cpu, other + 0x3Cu) + id * 0x30u;
 

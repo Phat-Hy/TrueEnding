@@ -56,6 +56,7 @@
  */
 // PORT-ROW: 0x80083E10  tls_native_fn_80083E10  void  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* srawi rD, rS, 5 followed by addze: (s32)x / 32 rounded toward zero. CA from srawi is 1 exactly
  * when the value is negative and any 1-bit is shifted out (ISA: "negative and any 1-bits shifted
@@ -82,7 +83,8 @@ static u32 tls_slw_one(u32 count) {
 void tls_native_fn_80083E10(CPUState* cpu, u32 self, u32 key) {
     const u32 count = mem_read32(cpu, self + 0x0Cu);   /* lwz r5, 0xc(r3) */
     s32 idx = (s32)count - 1;                          /* subic. r7, r5, 0x1 */
-    if (idx < 0)                                       /* bltlr */
+    tls_cr0_s32(cpu, idx, 0);                          /* addic. r7, r5, -1 */
+    if (idx < 0)
         return;
 
     u32 rec = self + (u32)idx * 16u;                   /* slwi r5,r7,4 ; add r5,r3,r5 */
@@ -90,7 +92,8 @@ void tls_native_fn_80083E10(CPUState* cpu, u32 self, u32 key) {
 
     do {
         const u32 f14 = mem_read32(cpu, rec + 0x14u);  /* lwz r0, 0x14(r5) */
-        if (f14 <= key) {                              /* cmplw r0,r4 ; bgt -> next record */
+        tls_cr0_u32(cpu, f14, key);                    /* cmplw r0,r4 ; bgt -> next record */
+        if (f14 <= key) {
             const u32 tbl = mem_read32(cpu, self + 0x08u);   /* lwz r6, 0x8(r3) */
             const u32 k2 = mem_read32(cpu, rec + 0x14u);     /* lwz r3, 0x14(r8) - reloaded */
             const u32 divisor = mem_read32(cpu, tbl + (u32)idx * 8u);  /* lwzx r0, r6, r0 */

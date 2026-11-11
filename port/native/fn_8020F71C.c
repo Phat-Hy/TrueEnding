@@ -21,17 +21,21 @@
  */
 // PORT-ROW: 0x8020F71C  tls_native_fn_8020F71C  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_8020F71C(CPUState* cpu, u32 self, u32 id) {
     const s32 n = (s32)mem_read32(cpu, self); /* lwz r0, 0(r3) */
-    if (n <= 0)                               /* cmpwi r0, 0 ; ble */
+    tls_cr0_s32(cpu, n, 0);                   /* cmpwi r0, 0 ; ble */
+    if (n <= 0)
         return 0u;
 
     u32 off = 0u; /* li r5, 0 ; addi r5, r5, 0x60 */
     s32 left = n;
     do {
         const u32 base = mem_read32(cpu, self + 0x4u); /* reloaded every pass */
-        if ((s32)mem_read32(cpu, base + off) == (s32)id)
+        const u32 kv = mem_read32(cpu, base + off);
+        tls_cr0_s32(cpu, (s32)id, (s32)kv);   /* cmpw r4, r0 */
+        if ((s32)kv == (s32)id)
             return base + off;
         off += 0x60u;
     } while (--left != 0);

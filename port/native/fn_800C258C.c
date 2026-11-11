@@ -51,6 +51,7 @@
  */
 // PORT-ROW: 0x800C258C  tls_native_fn_800C258C  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 static f32 tls_f32_from_bits(u32 bits) {
     union { u32 u; f32 f; } x;
@@ -64,7 +65,9 @@ static f32 tls_fsubs(f32 a, f32 b) { return (f32)((f64)a - (f64)b); }
 static f32 tls_fadds(f32 a, f32 b) { return (f32)((f64)a + (f64)b); }
 
 u32 tls_native_fn_800C258C(CPUState* cpu, u32 self, u32 point) {
-    if (mem_read32(cpu, self + 0xCCu) == 0u)            /* lwz r0, 0xcc(r3) ; cmpwi ; beq */
+    const u32 gate = mem_read32(cpu, self + 0xCCu);    /* lwz r0, 0xcc(r3) */
+    tls_cr0_s32(cpu, (s32)gate, 0);                     /* cmpwi r0, 0 ; beq */
+    if (gate == 0u)
         return 0u;                                      /* li r3, 0x0 */
 
     ppc_fp_available_inline(cpu, 0x800C259C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */

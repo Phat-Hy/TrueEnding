@@ -29,13 +29,16 @@
  */
 // PORT-ROW: 0x80056EB0  tls_native_fn_80056EB0  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80056EB0(CPUState* cpu, u32 self, u32 other) {
     const s32 a = (s32)mem_read32(cpu, self + 0x10u); /* self centre X, -1 = unset */
+    tls_cr0_s32(cpu, a, -1);                    /* cmpwi r8, -1 */
     if (a == -1)
         return 1u;
 
     const s32 x = (s32)mem_read32(cpu, other); /* other centre X, -1 = unset */
+    tls_cr0_s32(cpu, x, -1);                    /* cmpwi r7, -1 */
     if (x == -1)
         return 1u;
 
@@ -48,13 +51,17 @@ u32 tls_native_fn_80056EB0(CPUState* cpu, u32 self, u32 other) {
     const u32 half = (raw >= 0 ? (u32)raw : 0u) + mem_read32(cpu, other + 0x8u);
     const u32 ax = (u32)x, ay = (u32)y, ac = (u32)c;
 
-    if ((s32)(ax - half) > a) /* subf r0, r5, r7 ; cmpw r0, r8 ; bgt */
+    tls_cr0_s32(cpu, (s32)(ax - half), a);     /* cmpw r0, r8 */
+    if ((s32)(ax - half) > a)
         return 0u;
-    if ((s32)(ax + half) < a) /* add r0, r7, r5 ; cmpw r8, r0 ; bgt => a > x + half */
+    tls_cr0_s32(cpu, a, (s32)(ax + half));     /* cmpw r8, r0 */
+    if ((s32)(ax + half) < a)
         return 0u;
-    if ((s32)(ay - half) > ac) /* subf r0, r5, r4 ; cmpw r0, r3 ; bgt */
+    tls_cr0_s32(cpu, (s32)(ay - half), (s32)ac);   /* cmpw r0, r3 */
+    if ((s32)(ay - half) > ac)
         return 0u;
-    if ((s32)(ay + half) < ac) /* add r0, r4, r5 ; cmpw r3, r0 ; bgt => c > y + half */
+    tls_cr0_s32(cpu, (s32)ac, (s32)(ay + half));   /* cmpw r3, r0 */
+    if ((s32)(ay + half) < ac)
         return 0u;
     return 1u;
 }

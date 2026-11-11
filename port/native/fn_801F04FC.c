@@ -29,6 +29,7 @@
  */
 // PORT-ROW: 0x801F04FC  tls_native_fn_801F04FC  void  u32,u32,f32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 static u32 tls_f32_to_bits(f32 v) {
     union { f32 f; u32 u; } x;
@@ -38,7 +39,8 @@ static u32 tls_f32_to_bits(f32 v) {
 
 void tls_native_fn_801F04FC(CPUState* cpu, u32 self, u32 key, f32 arg1) {
     const s32 n = (s32)mem_read32(cpu, self + 0x04u);   /* lwz r0, 0x4(r3) */
-    if (n <= 0)                                         /* cmpwi r0, 0x0 ; blelr */
+    tls_cr0_s32(cpu, n, 0);                             /* cmpwi r0, 0x0 ; blelr */
+    if (n <= 0)
         return;
 
     u32 ctr = (u32)n;                                   /* mtctr r0 */
@@ -46,7 +48,9 @@ void tls_native_fn_801F04FC(CPUState* cpu, u32 self, u32 key, f32 arg1) {
     u32 r7 = 0u;                                        /* li r7, 0x0 - element index */
     do {
         const u32 base = mem_read32(cpu, self + 0x00u); /* lwz r6, 0x0(r3) */
-        if (mem_read32(cpu, base + r5) == key) {        /* lwzx r0, r6, r5 ; cmpw r4, r0 */
+        const u32 kv = mem_read32(cpu, base + r5);
+        tls_cr0_s32(cpu, (s32)key, (s32)kv);            /* cmpw r4, r0 */
+        if (kv == key) {
             const u32 elem = base + r7 * 8u;            /* slwi r0, r7, 3 ; add r3, r6, r0 */
     ppc_fp_available_inline(cpu, 0x801F052C);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, elem + 0x04u, tls_f32_to_bits(arg1));   /* stfs f1, 0x4(r3) */

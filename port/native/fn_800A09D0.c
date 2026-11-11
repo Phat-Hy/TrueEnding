@@ -47,6 +47,7 @@
  */
 // PORT-ROW: 0x800A09D0  tls_native_fn_800A09D0  s32  u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 /* tls_native_guest_call (recomp/tls_native_decls.h, generated from this manifest). */
 #include "tls_native_decls.h"
 
@@ -73,12 +74,16 @@ s32 tls_native_fn_800A09D0(CPUState* cpu, u32 out, u32 owner, u32 node) {
     u32 last = 0u;
     s32 result = (s32)out;
 
-    for (s32 i = 0; i < count; i++) {
+    for (s32 i = 0; ; i++) {
+        tls_cr0_s32(cpu, i, count);              /* cmpw r27, r29 */
+        if (!(i < count))
+            break;
         const u32 row = rows + (u32)i * 8u;
         /* The reference's read order: node->field_8 first, then the row. */
         const u32 node_ok = mem_read32(cpu, node + 0x8u);
         const u32 index = mem_read32(cpu, row);
 
+        tls_cr0_s32(cpu, (s32)node_ok, 0);       /* cmpwi r0, 0 */
         if (node_ok == 0u) {
             mem_write16(cpu, out + (index << 1), (u16)0xFFFFu);
             continue;
@@ -92,6 +97,7 @@ s32 tls_native_fn_800A09D0(CPUState* cpu, u32 out, u32 owner, u32 node) {
         const u32 found = cpu->gpr[3];
 
         mem_write16(cpu, out + (index << 1), (u16)found);
+        tls_cr0_s32(cpu, (s32)found, -1);        /* cmpwi r3, -1 */
         if ((s32)found != -1)
             last = found;
         result = (s32)found;

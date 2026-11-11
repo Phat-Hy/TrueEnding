@@ -39,15 +39,17 @@
  */
 // PORT-ROW: 0x80237B20  tls_native_fn_80237B20  u32  u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80237B20(CPUState* cpu, u32 list, u32 node, u32 flag) {
     const u32 head = mem_read32(cpu, list + 0x00u);      /* lwz r6, 0x0(r3) */
 
-    if (head == 0u) {                                    /* cmpwi r6, 0x0; bne */
+    tls_cr0_s32(cpu, (s32)head, 0);                    /* cmpwi r6, 0x0; bne */
+    if (head == 0u) {
         mem_write32(cpu, node + 0x00u, 0u);              /* li r0,0; stw r0,0x0(r4) */
         mem_write32(cpu, node + 0x04u, 0u);              /* stw r0, 0x4(r4) */
         mem_write32(cpu, list + 0x00u, node);            /* stw r4, 0x0(r3) */
-    } else if (flag == 0u) {                             /* cmpwi r5, 0x0; bne */
+    } else if ((tls_cr0_s32(cpu, (s32)flag, 0), flag == 0u)) {   /* cmpwi r5, 0x0; bne */
         mem_write32(cpu, list + 0x00u, node);            /* stw r4, 0x0(r3) */
         mem_write32(cpu, node + 0x00u, 0u);              /* li r0,0; stw r0,0x0(r4) */
         mem_write32(cpu, node + 0x04u, head);            /* stw r6, 0x4(r4) */
@@ -56,7 +58,8 @@ u32 tls_native_fn_80237B20(CPUState* cpu, u32 list, u32 node, u32 flag) {
         u32 tail = head;
         for (;;) {                                       /* lbl_12FC */
             const u32 next = mem_read32(cpu, tail + 0x04u);   /* lwz r0, 0x4(r6) */
-            if (next == 0u)                              /* cmpwi r0, 0x0; bne */
+            tls_cr0_s32(cpu, (s32)next, 0);             /* cmpwi r0, 0x0; bne */
+            if (next == 0u)
                 break;
             tail = next;                                 /* lbl_12F8: mr r6, r0 */
         }

@@ -13,15 +13,19 @@
  */
 // PORT-ROW: 0x800081C0  tls_native_fn_800081C0  u32  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_800081C0(CPUState* cpu, u32 id) {
     const s32 count = (s32)mem_read32(cpu, 0x8087D6C0u);
+    tls_cr0_s32(cpu, count, 0);   /* cmpwi r0, 0 */
     if (count <= 0) {
         return 0u;
     }
     for (s32 i = 0; i < count; i++) {
         const u32 entry = 0x80775208u + (u32)i * 0x28u;
-        if (mem_read32(cpu, entry) == id) {
+        const u32 v = mem_read32(cpu, entry);
+        tls_cr0_s32(cpu, (s32)id, (s32)v);   /* cmpw r3, r0 */
+        if (v == id) {
             return entry;
         }
     }

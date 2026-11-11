@@ -47,6 +47,7 @@
  */
 // PORT-ROW: 0x800B543C  tls_native_fn_800B543C  void  u32,u32,u32,u32,u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include <math.h>
 #include <string.h>
 
@@ -80,7 +81,8 @@ static f32 tls_s32_idiom(CPUState* cpu, u32 x) {
 
 void tls_native_fn_800B543C(CPUState* cpu, u32 self, u32 value_base, u32 index_base, u32 value_end,
                             u32 index_end, u32 half, u32 bias) {
-    if (index_end == index_base) /* subf. r11, r5, r7 ; beq epilogue */
+    tls_cr0_s32(cpu, (s32)(index_end - index_base), 0);   /* subf. r11, r5, r7 */
+    if (index_end == index_base)
         return;
 
     /* f1 = (f32)(s32)(r6-r4), f0 = (f32)(s32)(r7-r5), fdivs. */
@@ -94,17 +96,23 @@ void tls_native_fn_800B543C(CPUState* cpu, u32 self, u32 value_base, u32 index_b
     u32 lo = index_base + bias;         /* add r9, r5, r9 */
     if ((s32)lo < 0)                    /* srawi r0, r9, 31 ; andc r11, r9, r0 */
         lo = 0u;
-    const u32 hi = (s32)index_end < 0x20 ? index_end : 0x20u; /* cmpwi r7, 0x20 ; mr r9, r7 */
+    const u32 hi = (tls_cr0_s32(cpu, (s32)index_end, 0x20),   /* cmpwi r7, 0x20 */
+                      (s32)index_end < 0x20) ? index_end : 0x20u;
 
-    for (u32 i = lo; (s32)i < (s32)hi; i++) {
-        if (i > 0x1Fu) /* cmplwi r11, 0x1f ; bgt -> next */
+    for (u32 i = lo; ; i++) {
+        tls_cr0_s32(cpu, (s32)i, (s32)hi);    /* cmpw r11, r9 */
+        if (!((s32)i < (s32)hi))
+            break;
+        tls_cr0_u32(cpu, i, 0x1Fu);          /* cmplwi r11, 0x1f */
+        if (i > 0x1Fu)
             continue;
     ppc_fp_available_inline(cpu, 0x800B54AC);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const f32 offset = step * tls_s32_idiom(cpu, i - index_base); /* fsubs ; fmuls */
     ppc_fp_available_inline(cpu, 0x800B54E8);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
         const u32 value = value_base + tls_fctiwz(offset);            /* fctiwz ; add r9, r4, r0 */
         const u32 table = mem_read32(cpu, self + 0x28u);              /* lwz r6/r0, 0x28(r3) */
-        if (half == 0u)                                               /* cmpi r8, 0 ; beq */
+        tls_cr0_s32(cpu, (s32)half, 0);                               /* cmpi r8, 0 ; beq */
+        if (half == 0u)
             mem_write32(cpu, table + i * 8u + 4u, value);
         else
             mem_write32(cpu, table + i * 8u, value);

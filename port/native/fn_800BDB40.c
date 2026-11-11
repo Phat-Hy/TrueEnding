@@ -11,9 +11,11 @@
  */
 // PORT-ROW: 0x800BDB40  tls_native_fn_800BDB40  void  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 void tls_native_fn_800BDB40(CPUState* cpu, u32 self, u32 id) {
     mem_write32(cpu, self + 0x2FCu, id);
+    tls_cr0_s32(cpu, (s32)id, 0);   /* cmpwi r4, 0 */
     if (id != 0u) {
         return;
     }

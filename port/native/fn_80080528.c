@@ -23,16 +23,19 @@
  */
 // PORT-ROW: 0x80080528  tls_native_fn_80080528  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80080528(CPUState* cpu, u32 self, u32 key) {
     const s32 n = (s32)mem_read8(cpu, self + 0x4Au); /* lbz: unsigned load, sign-extended compare */
-    if (n <= 0)                                      /* cmpwi r0, 0 ; ble */
+    tls_cr0_s32(cpu, n, 0);                          /* cmpwi r0, 0 ; ble */
+    if (n <= 0)
         return 0u;
 
     for (s32 i = 0; i < n; i++) {
         const u32 base = mem_read32(cpu, self + 0xCu); /* reloaded every pass */
         const u32 entry = base + (u32)i * 0x18u;
         const s32 k = (s32)(s8)mem_read8(cpu, entry + 0x10u); /* lbz ; extsb */
+        tls_cr0_s32(cpu, k, (s32)key);               /* cmpw r0, r4 */
         if (k == (s32)key)
             return entry;
         if (k > (s32)key) /* cmpw ; ble -> continue, otherwise "past the key" */

@@ -8,8 +8,10 @@
  */
 // PORT-ROW: 0x8071C4B0  tls_native_fn_8071C4B0  u32  u32,s32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_8071C4B0(CPUState* cpu, u32 self, s32 idx) {
+    tls_cr0_s32(cpu, idx, 7);   /* cmpwi r4, 7 */
     if ((s32)idx > 7) {
         return 0u;
     }

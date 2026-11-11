@@ -28,12 +28,26 @@
  */
 // PORT-ROW: 0x80233158  tls_native_fn_80233158  u32  u32,u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80233158(CPUState* cpu, u32 self, u32 id, u32 sub_id, u32 src) {
     u32 node = mem_read32(cpu, self + 0xCu);
-    while (node != 0u) { /* cmpwi r3, 0 ; bne (test at the bottom, same thing) */
-        if (mem_read32(cpu, node + 0x24u) == id /* cmplw: unsigned */
-            && ((s32)mem_read32(cpu, node + 0x28u) == (s32)sub_id || (s32)sub_id == -2)) {
+    for (;;) {          /* cmpwi r3, 0 ; bne (test at the bottom, same thing) */
+        tls_cr0_s32(cpu, (s32)node, 0);
+        if (node == 0u)
+            break;
+        const u32 kk = mem_read32(cpu, node + 0x24u);
+        tls_cr0_u32(cpu, kk, id);          /* cmplw r0, r4 */
+        if (kk == id
+            ) {
+            const u32 ss = mem_read32(cpu, node + 0x28u);
+            tls_cr0_s32(cpu, (s32)ss, (s32)sub_id);   /* cmpw r0, r5 */
+            int hit = ((s32)ss == (s32)sub_id);
+            if (!hit) {
+                tls_cr0_s32(cpu, (s32)sub_id, -2);    /* cmpwi r5, -0x2 */
+                hit = ((s32)sub_id == -2);
+            }
+            if (hit) {
     ppc_fp_available_inline(cpu, 0x80233180);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xACu, mem_read32(cpu, src + 0x0u));
     ppc_fp_available_inline(cpu, 0x80233188);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
@@ -42,6 +56,7 @@ u32 tls_native_fn_80233158(CPUState* cpu, u32 self, u32 id, u32 sub_id, u32 src)
             mem_write32(cpu, node + 0xB4u, mem_read32(cpu, src + 0x8u));
     ppc_fp_available_inline(cpu, 0x80233198);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             mem_write32(cpu, node + 0xB8u, mem_read32(cpu, src + 0xCu));
+            }
         }
         node = mem_read32(cpu, node + 0x4u);
     }

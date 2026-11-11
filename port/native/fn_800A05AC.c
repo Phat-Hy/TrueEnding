@@ -34,20 +34,25 @@
  * convention every migrated function follows.
  */
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include <stdio.h>
 #include <stdlib.h>
 
 s32 tls_native_fn_800A05AC(CPUState* cpu, u32 self, u32 key, u32 start) {
     const u32 node = mem_read32(cpu, self + 8u);
+    tls_cr0_s32(cpu, (s32)node, 0);        /* cmpwi r6, 0 */
     if (node == 0u)
         return -1;
     const s32 count = (s32)mem_read32(cpu, node + 0x14u);
+    tls_cr0_s32(cpu, (s32)start, count);   /* cmpw r5, r8 */
     if ((s32)start >= count)
         return -1;
     const u32 base = mem_read32(cpu, node + 0x18u);
     for (s32 i = (s32)start; i < count; i++) {
         const u32 elem = mem_read32(cpu, base + (u32)i * 4u);
-        if (mem_read32(cpu, elem + 0x14u) == key)
+        const u32 kv = mem_read32(cpu, elem + 0x14u);
+        tls_cr0_u32(cpu, kv, key);            /* cmplw r0, r4 */
+        if (kv == key)
             return i;
     }
     return -1;

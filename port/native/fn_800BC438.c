@@ -15,6 +15,7 @@
  */
 // PORT-ROW: 0x800BC438  tls_native_fn_800BC438  void  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 void tls_native_fn_800BC438(CPUState* cpu, u32 self) {
     const u32 h = mem_read32(cpu, self + 0x8u);
@@ -22,6 +23,7 @@ void tls_native_fn_800BC438(CPUState* cpu, u32 self) {
 
     u32 word = (v & 0x3Fu) | (((h >> 4) & 0x7FFFFFu) << 6);
     mem_write32(cpu, self, word);
+    tls_cr0_s32(cpu, (s32)h, 0);   /* cmpwi r5, 0 */
     if (h == 0u) {
         return;
     }

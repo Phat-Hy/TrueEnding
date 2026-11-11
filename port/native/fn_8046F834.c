@@ -37,6 +37,7 @@
  */
 // PORT-ROW: 0x8046F834  tls_native_fn_8046F834  u32  u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_8046F834(CPUState* cpu, u32 r3_in, u32 tab, u32 key) {
     const u32 count = mem_read32(cpu, tab + 0u);      /* lwz r3, 0x0(r4)   */
@@ -45,7 +46,10 @@ u32 tls_native_fn_8046F834(CPUState* cpu, u32 r3_in, u32 tab, u32 key) {
 
     (void)r3_in;                                       /* r3 is written first */
 
-    while (lo <= hi) {                                 /* cmpw r7, r8; ble */
+    for (;;) {                                         /* cmpw r7, r8; ble */
+        tls_cr0_s32(cpu, lo, hi);
+        if (!(lo <= hi))
+            break;
         const u32 sum     = (u32)lo + (u32)hi;         /* add r3, r7, r8    */
         const u32 rounded = sum + (sum >> 31);          /* srwi r0,r3,31; add r3,r0,r3 */
         const u32 off     = (rounded << 1) & 0xFFFFFFFCu;  /* extlwi r0, r3, 30, 1 */
@@ -54,14 +58,22 @@ u32 tls_native_fn_8046F834(CPUState* cpu, u32 r3_in, u32 tab, u32 key) {
         const u32 node    = mem_read32(cpu, slot);      /* lwz r3, 0x4(r6)   */
         const u32 v       = mem_read32(cpu, node + 0x48u);   /* lwz r0, 0x48(r3) */
 
-        if (key > v) {                                  /* cmplw r5, r0; ble */
+        tls_cr0_u32(cpu, key, v);                       /* cmplw r5, r0; ble */
+        if (key > v) {
             lo = mid + 1;                               /* addi r7, r9, 0x1 */
         } else if (key < v) {                           /* bge lbl_CBC      */
             hi = mid - 1;                               /* subi r8, r9, 0x1 */
         } else {
-            if (mem_read32(cpu, node + 0x58u) != 0u &&  /* lwz r0,0x58; cmpwi 0 */
-                mem_read32(cpu, node + 0x4Cu) == 0u)    /* lwz r0,0x4c; cmpwi 0 */
-                return 0u;                              /* li r3, 0x0       */
+            const u32 q1 = mem_read32(cpu, node + 0x58u);
+            tls_cr0_s32(cpu, (s32)q1, 0);               /* cmpwi r0, 0 */
+            if (q1 != 0u) {
+                const u32 q2 = mem_read32(cpu, node + 0x4Cu);
+                tls_cr0_s32(cpu, (s32)q2, 0);           /* cmpwi r0, 0 */
+                if (q2 == 0u)
+                    return 0u;
+            }
+            /* lwz r0,0x4c; cmpwi 0 falls inside the `if (q1 != 0)` above */
+            /* li r3, 0x0 was the `return 0u` above */
             return mem_read32(cpu, slot);               /* lwz r3, 0x4(r6)  */
         }
     }

@@ -68,6 +68,7 @@
  */
 // PORT-ROW: 0x8023329C  tls_native_fn_8023329C  f32  u32,u32,u32,u32,f32,f32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 #include <math.h>
 
 /* fpr <-> bits, by value. */
@@ -99,7 +100,8 @@ f32 tls_native_fn_8023329C(CPUState* cpu, u32 r3arg, u32 r4arg, u32 r5arg, u32 r
     u32 ctr = n - 1u;                                       /* subi r0, r5, 0x1 */
     int done = 0;
 
-    if (ctr != 0u) {                                        /* cmplwi r0, 0x0 ; ble */
+    tls_cr0_u32(cpu, ctr, 0u);                             /* cmplwi r0, 0x0 ; ble */
+    if (ctr != 0u) {
         do {
     ppc_fp_available_inline(cpu, 0x802332D4);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
             const f32 f5 = tls_f32_from_bits(mem_read32(cpu, kf));       /* lfs f5, 0x0(r3) */
@@ -136,7 +138,8 @@ f32 tls_native_fn_8023329C(CPUState* cpu, u32 r3arg, u32 r4arg, u32 r5arg, u32 r
 
     /* lbl_...458: the tail operator selected by r6. */
     ppc_fp_available_inline(cpu, 0x80233334);   /* the chunk's FP guard: in this core it SETS MSR[FP] and never fails */
-    if (r6arg != 0u)                                    /* cmpwi r6, 0x0 ; beq */
+    tls_cr0_s32(cpu, (s32)r6arg, 0);                   /* cmpwi r6, 0x0 ; beq */
+    if (r6arg != 0u)
         f0 = tls_fmuls(f0, f2);                         /* fmuls f0, f0, f2 */
     else
         f0 = tls_fadds(f0, f2);                         /* fadds f0, f0, f2 */

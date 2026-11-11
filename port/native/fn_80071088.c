@@ -29,17 +29,20 @@
  */
 // PORT-ROW: 0x80071088  tls_native_fn_80071088  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* Load A's word, then B's, then compare - the original's order (lwz r5 ; lwz r0 ; cmpw). */
 static int tls_eq_u32(CPUState* cpu, u32 ea_a, u32 ea_b) {
     const u32 va = mem_read32(cpu, ea_a);
     const u32 vb = mem_read32(cpu, ea_b);
+    tls_cr0_s32(cpu, (s32)va, (s32)vb);   /* cmpw r5, r0 (every pass) */
     return va == vb;
 }
 
 static int tls_eq_u8(CPUState* cpu, u32 ea_a, u32 ea_b) {
     const u8 va = mem_read8(cpu, ea_a);
     const u8 vb = mem_read8(cpu, ea_b);
+    tls_cr0_u32(cpu, (u32)va, (u32)vb);   /* cmplw r5, r0 (lbz pair) */
     return va == vb;
 }
 

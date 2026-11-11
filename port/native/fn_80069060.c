@@ -54,6 +54,7 @@
  */
 // PORT-ROW: 0x80069060  tls_native_fn_80069060  void  u32,u32,u32,u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 void tls_native_fn_80069060(CPUState* cpu, u32 colour0, u32 colour1,
                            u32 cptr, u32 dptr, u32 texels, u32 dst) {
@@ -92,7 +93,9 @@ void tls_native_fn_80069060(CPUState* cpu, u32 colour0, u32 colour1,
     for (u32 i = 0u; i < 16u; i++) {
         const u32 pbase = texels + i * 4u;
         /* lbz r6, 0x3(r7); cmplwi r6,0x7f; bge (UNSIGNED). */
-        if (mem_read8(cpu, pbase + 3u) < 0x7Fu) {
+        const u32 a3 = mem_read8(cpu, pbase + 3u);   /* lbz r6, 0x3(r7) */
+        tls_cr0_u32(cpu, a3, 0x7Fu);                 /* cmplwi r6, 0x7F */
+        if (a3 < 0x7Fu) {
             stk[0x08 + i] = 3u;   /* stb r28(3), 0x0(r5) */
             continue;             /* b lbl_...3F8: the texel's other three bytes are never read */
         }
@@ -112,7 +115,8 @@ void tls_native_fn_80069060(CPUState* cpu, u32 colour0, u32 colour1,
 
         u32 best = 0u;      /* li r6, 0x0 */
         u32 min = dc;       /* r26 holds d_c until a better one wins */
-        if ((s32)dd < (s32)dc) {          /* cmpw r10, r26; bge -> signed less-than */
+        tls_cr0_s32(cpu, (s32)dd, (s32)dc);   /* cmpw r10, r26 */
+        if ((s32)dd < (s32)dc) {
             best = 1u;                    /* li r6, 0x1 */
             min = dd;                     /* mr r26, r10 */
         }
@@ -121,7 +125,8 @@ void tls_native_fn_80069060(CPUState* cpu, u32 colour0, u32 colour1,
         const u32 de = (u32)((s32)(p2 - (u32)stk[0x20]) * (s32)(p2 - (u32)stk[0x20])) +
                        (u32)((s32)(p0 - (u32)stk[0x1E]) * (s32)(p0 - (u32)stk[0x1E])) +
                        (u32)((s32)(p1 - (u32)stk[0x1F]) * (s32)(p1 - (u32)stk[0x1F]));
-        if ((s32)de < (s32)min)           /* cmpw r10, r26; bge */
+        tls_cr0_s32(cpu, (s32)de, (s32)min);   /* cmpw r10, r26 */
+        if ((s32)de < (s32)min)
             best = 2u;                    /* li r6, 0x2 */
 
         stk[0x08 + i] = (u8)best;         /* stb r6, 0x0(r5) */

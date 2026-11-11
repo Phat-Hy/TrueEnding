@@ -9,12 +9,17 @@
  */
 // PORT-ROW: 0x800C8278  tls_native_fn_800C8278  u32  u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_800C8278(CPUState* cpu, u32 self) {
-    if ((s32)mem_read32(cpu, self + 0xA4u) > 0) {
+    const s32 v = (s32)mem_read32(cpu, self + 0xA4u);
+    tls_cr0_s32(cpu, v, 0);                     /* cmpwi r0, 0 */
+    if (v > 0) {
         return 0u;
     }
-    if (mem_read32(cpu, self + 0x4u) != 0u) {
+    const u32 w = mem_read32(cpu, self + 0x4u);
+    tls_cr0_s32(cpu, (s32)w, 0);                /* cmpwi r0, 0 */
+    if (w != 0u) {
         return 0u;
     }
     return 1u;

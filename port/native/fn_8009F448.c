@@ -36,6 +36,7 @@
  */
 // PORT-ROW: 0x8009F448  tls_native_fn_8009F448  u32  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* Gekko paired-single store, type float: a denormal result is written as +0 (cpu.c:
  * psq_store_value). Bit-level so the body needs no FP conversion and cannot itself raise. */
@@ -52,7 +53,10 @@ u32 tls_native_fn_8009F448(CPUState* cpu, u32 r3_in, u32 bones) {
     u32 i   = 0u;                                         /* li r7, 0x0        */
     u32 off = 0u;                                         /* li r3, 0x0        */
 
-    while (i < count) {                                   /* cmplw r7, r0; blt  */
+    for (;;) {                                            /* cmplw r7, r0; blt  */
+        tls_cr0_u32(cpu, i, count);
+        if (!(i < count))
+            break;
         const u32 src = mem_read32(cpu, 0x8087EF40u) + off;  /* lwz r0, lbl_8087EF40 */
         const u32 dst = dstbase + off;                       /* add r6, r8, r3       */
         u32 m[12];

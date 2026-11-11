@@ -43,6 +43,7 @@
  */
 // PORT-ROW: 0x80072914  tls_native_fn_80072914  void  u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 /* rotlwi */
 static u32 tls_rotl32(u32 v, unsigned sh) {
@@ -104,6 +105,15 @@ static void tls_tail(CPUState* cpu, u32 self, u32 r10, u32 r7, u32 r9) {
 }
 
 void tls_native_fn_80072914(CPUState* cpu, u32 self, u32 selector) {
+    /* The selector LADDER (cmpwi r4,0 .. cmpwi r4,5, each failing test falling to
+     * the next). The switch below dispatches; these lines reproduce the compares it
+     * replaced, so the CR handed over is the last one the guest evaluated. */
+    tls_cr0_s32(cpu, (s32)selector, 0);
+    for (u32 k = 1u; k <= 5u; k++) {
+        if (selector == k - 1u)
+            break;                    /* the previous compare matched: the ladder stops */
+        tls_cr0_s32(cpu, (s32)selector, (s32)k); }
+
     switch (selector) {
     case 0u: {   /* lbl_...0B44: field1 = 4, field2 = 5 */
         u32 r10 = mem_read32(cpu, self + 0xD0u);

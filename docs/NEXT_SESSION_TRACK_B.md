@@ -1,9 +1,13 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
 > Previous brief: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. Read `DEEPSEEK_HARNESS_HANDOVER.md`
-> §5c.46 **AP-ES** first (it supersedes AP-ER's conclusion; AP-ER is kept below, corrected):
+> §5c.46 **AP-ET** first (it supersedes AP-ES's "next session's cheap class" sentence and CORRECTS the
+> class's size), then AP-ES (below it):
+
+> **§5c.46 AP-ET: THE LAZY-CR0 CLASS IS WORKED — 36 of its 46 MISSING rows are LANDED at 2 218 rows, the audit's own blind spot is fixed, and a NEW leaf-CR instrument caught two of the batch's own writes as wrong.** `cr0_audit.py` counted `cpu->cr =` only IN the row's body, so **11 already-fixed rows read MISSING** (AP-DT/AP-DU/AP-DV write through `tls_cr0_set`); the audit now walks the call closure (port bodies + `recomp/*.c` + `recomp/*.h` + `cpu/*.c`), sums over call OCCURRENCES, and reads **1 766 no-site / 403 OK / 46 MISSING / 3 PARTIAL (1 helper-only)**. All 46 are hand-written bodies, so re-emit was unavailable (`price_fns.py` reads **0 refusals, 52 of 52 pieces**, and `port_emit_batch.py` refuses a hand-written body) — the writes were placed from an **explicit plan** through the new `docs/apdz_tools/cr0_apply.py` (exact line anchors, refuses a file on any mismatch, before/after SHA-256 recorded), **4 plans + 1 corrective, 36 rows, 134 write statements**. **`TLS_NATIVE_LEAFREGS=1`** (new, `recomp/host_runner.c`) compares CR at every LEAF row's exit, which `[NativePiece]` never did (its register comparison is only called for `pc` rows) — and it **caught two of the batch's writes**: `0x80695AD0` (three BRANCHLESS `cmpwi` written conditionally, 1 417 of 27 115 calls, CR7 EQ vs LT) and `0x80072914` (a selector ladder that did not STOP at the match, 52 661 of 52 661), both corrected. The leaf measurement then reads **24 336 568 leaf calls over 1 572 rows, 0 disagreements on every row the batch touched**, and **59 908 disagreements confined to the 7 rows it did NOT reach** (`0x8005B5F8` 22 445, `0x80083614` 20 080, `0x800DC1DC` 8 915, `0x8006D680` 5 894, `0x8005B8F8` 1 472, `0x800B3F40` 715, `0x800E0D70` 387). Gate **PASS attempt 1** (`gate_b94_apet_ship.log`; `gate_b93_apet_cr0.log` is the pre-correction binary and also PASS) — **charge delta 0, 0 rows appeared/disappeared/changed, frame block total 37 884 706 with 0 differing sampled frames**, `[NativeMem]` 4 297 972 356 / 0 differing, `[NativePiece]` 204 550 965 0/0/0/0 with the YES line, `[NativeFifo]` unchanged, `[NativeCheck]` 0, no leak, no undispatched row, `--check-rows` 0 of 2 218. The 36 rows dispatch **9 304 740** times in the gate (min `0x80069060` 57, max `0x80695AD0` 1 151 063) — none held. Binary **`1F296CA9…`** (`logs_ap/exe_batch68.sha256`). **THE GATE CANNOT SEE THIS FIX** (its ambient CR matches — the leaf counter is the measurement, the gate is the attribution proof). **10 MISSING + 2 PARTIAL remain, each named with its sites and its measured disagreements.**
 
 > **§5c.46 AP-ES: AP-ER's REFUTED BATCH IS FINISHED — 10 of its 18 rows are LANDED at 2 218 rows, the `abort()` counter that condemned `0x8005B734` is REFUTED (it is a CONSTANT: the ACCEPTED gate prints the same 20 `abort() called from LR=0x8022B834`, and so does a gate with all 18 rows HELD), and the real second defect is NAMED and FIXED: `0x80490EA0` rendered `cmplwi` and never wrote CR0 — 0 register disagreements in the accepted gate BY COINCIDENCE, 10 966 / 18 841 `first=cr` on the two runs that diverged (`Seq: Game` at 1 080 and 540). Gate PASS attempt 1 THREE TIMES at the unchanged references (`gate_b92_apes_ship2.log`; `gate_b91` is counter-identical, `gate_b90` the same state before the counter fix): 2 218 rows, `ledger_diff.py` 10 appeared / 0 disappeared / 0 pre-existing changed, charge **−4 398 = ONE row's RETURN credit** (`0x8009C828`), frame block total **37 884 706 with 0 differing sampled frames**, `[NativeMem]` **4 297 972 356 B / 0 differing**, `[NativePiece]` **204 550 965 calls 0/0/0/0** with the armed YES line, `[NativeCheck]` 0, no leak, no undispatched row, `--check-rows` 0 of 2 218. **8 rows held with their measurement** (`0x8005B734` unmeasured — its `ret:20` piece reads the callee frame the store comparison excludes — and 7 entry-piece rows at 0 call(s) in 3 520 frames). Every piece **28.86 % -> 29.11 %** (59.52 % -> 60.03 % without idle). **Two instrument defects fixed: `[NativeMem]`'s byte counters were `u32` and WRAPPED AT 4 GiB** (a run that compared 4.298 GB printed "3 005 060 byte(s) compared" — exactly the inert-arm reading), and a hold note that cited a measurement which does not exist. Binary **`A6956F14…`** (`logs_ap/exe_batch67.sha256`). **New instrument `docs/apdz_tools/cr0_audit.py` prices a NEW 60-row class (58 MISSING + 2 PARTIAL of 2 218: a body that renders a `cmp*`/record form and writes no `cpu->cr`) — none of them is in this batch; that is item 0 below.**
+
 
 > **§5c.46 AP-ER: A CHEAP-COMPLETION BATCH WAS ATTEMPTED AND **REFUTED**, AND THE TWO BLIND SPOTS ARE NAMED** — 18 rows priced at **1.03 %** (five of them completing a function with ONE row each; all nine functions priced at **0 refusals** with the emitter's new `fsel`/`stfsu`-family entries) and **two of the rows break the guest while every per-call instrument reads clean**. Reverted; the shipped state is unchanged at **2 208 rows** (`5B3D90BF…`, gate `gate_b84_aq3_2208.log`). The named defect: **`0x8005B734`** (`talk_parseDialogue` piece 1, a `ret:20` + 4-yield row) makes the guest call **`abort()` 20 times** with `[NativeMem]` **0 differing**, `[NativePiece]` **0/0/0/0** and `[NativeCheck]` **0** — **the guest's own `abort()` is an instrument the `[NativeCheck]` counters do not cover**, and a 2 000-frame run with an abort counter bisected 5 rows in **3 runs of ~2.5 min**. The second defect is unidentified: with the other 17 enabled the gate moves **handover to 540** and the popup to a white-out (luma 196.98), and a **600-frame run with the CHARGE OFF is clean**, so that detector needs the gate's own charge switch. **The blind spot: the callee's own stack frame is EXCLUDED from the store comparison** (379 300 494 bytes skipped at that gate), which is exactly what a `ret:<off>` row depends on. **Next session's cheap bisect: charge ON, 600 frames, watch for `[TLS Frame N] Seq: Game` (absent = clean) — ~1 minute per candidate.**
 
@@ -136,36 +140,40 @@ from decompiled C, not a faster static-recompilation runner.
 
 ## The one-sentence state
 
-**The accepted state is 2 218 rows — gate PASS attempt 1 on a quiet host THREE TIMES
-(`logs_ap/gate_b92_apes_ship2.log`, counter-identical to `gate_b91_apes_ship.log`; `gate_b90_apes_cr0.log` is the same
-state before the byte-counter fix) at popup `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 / 29 344 B
-— with `[NativeCharge]` 45 240 619 = `[NativeLedger]` (217 527 909 calls), 4 297 972 356 bytes compared / 0 differing /
-0 non-RAM, no `[NativeLeak]` line, the register file compared on every one of the 204 550 965 piece calls with 0
-disagreements, `[NativeCheck]` 0 of every kind, 2 218 pcs probed for 2 218 rows, `[NativeFifo]` 395 329 830 pipe stores
-deferred / 27 655 053 streams over 1 259 363 038 bytes / 0 differing / 0 length skew, and the frame block total is
-**37 884 706 with 0 of 118 sampled frames differing** — AP-ES added 10 rows of coverage and moved the timeline by
-NOTHING; its charge delta is −4 398, ONE row's RETURN credit (`0x8009C828`), with 0 pre-existing rows changed. **every
-piece migrated 29.11 % / 60.03 % without the guest idle loop, some piece 40.34 % / 83.20 %.** The same session REFUTED
-AP-ER's `abort()` counter (a constant — the accepted gate prints the same 20 aborts), NAMED and FIXED the real second
-defect (`0x80490EA0` rendered `cmplwi` and never wrote CR0), fixed two instrument defects (`u32` byte counters that
-wrapped at 4 GiB, and a hold note that cited a measurement which does not exist), and priced a new 54-row class with
-`docs/apdz_tools/cr0_audit.py`.**
+**The accepted state is 2 218 rows — gate PASS attempt 1 (`logs_ap/gate_b94_apet_ship.log`; the
+pre-correction binary's `gate_b93_apet_cr0.log` is also PASS and counter-identical to AP-ES's
+`gate_b92_apes_ship2.log`) at popup `A81F3E35…`, content `54CB46BD…`, handover 1 680, save 1 348 992 /
+29 344 B — with `[NativeCharge]` 45 240 619 = `[NativeLedger]` (217 527 909 calls), 4 297 972 356 bytes
+compared / 0 differing / 0 non-RAM, no `[NativeLeak]` line, the register file compared on every one of the
+204 550 965 piece calls with 0 disagreements, `[NativeCheck]` 0 of every kind, 2 218 pcs probed for 2 218
+rows, `[NativeFifo]` 395 329 830 pipe stores deferred / 27 655 053 streams over 1 259 363 038 bytes / 0
+differing / 0 length skew, and the frame block total is **37 884 706 with 0 of 118 sampled frames
+differing** — AP-ET moved the ledger by **NOTHING** (charge delta 0, 0 rows changed) while landing **36
+rows of the lazy-CR0 class** and building the instrument that measured them: `TLS_NATIVE_LEAFREGS=1`
+compares CR at every LEAF row's exit (where `[NativePiece]`'s comparison never runs), reads **24 336 568
+leaf calls / 1 572 rows / 0 disagreements on every row the batch touched**, and leaves **59 908
+disagreements on the 7 rows it did not reach**. It also caught **two of the batch's own writes** wrong
+(`0x80695AD0`, `0x80072914`) before the gate could be told they were fine. The audit's own blind spot was
+fixed too (11 helper-written rows read MISSING). **every piece migrated 29.11 % / 60.03 % without the
+guest idle loop, some piece 40.34 % / 83.20 %.** The remaining class is **10 MISSING + 2 PARTIAL + 3 helper-fold PARTIAL**, each
+named with its sites and its measured disagreements.**
+
 
 ## State you inherit (verify, do not trust)
 
 | item | value |
 |---|---|
-| runner | **2 218** enabled manifest rows (268 commented: **113** `UNPROVEN (AP-DO)`, **155** held/other — 147 before this batch + 8 from it, each with its measurement inline), `port_split_bl.py --check-rows` clean **0 of 2 218**, binary **`A6956F1476C45ABF169633604804B90E039068A26B401902B1BEF80A31C52E80`** (`logs_ap/exe_batch67.sha256`), 550 body files (one function now spans TWO files: `fn_8009B9E8.c` + `fn_8009B9E8_b.c`), 1 009 objects (linked), 138.12 MB |
-| gate | **PASS attempt 1**, `logs_ap/gate_b92_apes_ship2.log` (AP-ES; `gate_b91_apes_ship.log` is counter-identical, `gate_b90_apes_cr0.log` is the same state before the byte-counter fix; `gate_b84_aq3_2208.log` = AP-EQ batches 2-3, `gate_b82_aq2_node.log` = batch 2 at 2 191, `gate_b81_aq_2187.log` = AP-EQ batch 1, `gate_b79_apep_fpinsert.log` = AP-EP, `gate_b78` = AP-EO — all carry the same references) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
+| runner | **2 218** enabled manifest rows (268 commented: **113** `UNPROVEN (AP-DO)`, **155** held/other — unchanged by AP-ET, which held nothing: every row it touched dispatches), `port_split_bl.py --check-rows` clean **0 of 2 218**, binary **`1F296CA992597E5EE2C1FDFDD64CB657B635DEC910556C4ACEB80CBD8F979433`** (`logs_ap/exe_batch68.sha256`), 550 body files (one function now spans TWO files: `fn_8009B9E8.c` + `fn_8009B9E8_b.c`), 1 009 objects (linked), 138.12 MB, plus the new shared header `recomp/tls_native_cr.h` (the compare shape for hand-written bodies) |
+| gate | **PASS attempt 1**, `logs_ap/gate_b94_apet_ship.log` (AP-ET, the shipped binary; `gate_b93_apet_cr0.log` is the PRE-correction binary and also PASS; `gate_b92_apes_ship2.log` = AP-ES, counter-identical to b93/b94; `gate_b91_apes_ship.log` is counter-identical to b92, `gate_b90_apes_cr0.log` is the same state before the byte-counter fix; `gate_b84_aq3_2208.log` = AP-EQ batches 2-3, `gate_b82_aq2_node.log` = batch 2 at 2 191, `gate_b81_aq_2187.log` = AP-EQ batch 1, `gate_b79_apep_fpinsert.log` = AP-EP, `gate_b78` = AP-EO — all carry the same references) — handover 1 680, popup **`A81F3E35…`** (luma 89.89, bright>250 0.0185), content **`54CB46BD…`** (luma 38.20, 0.00 %), save 1 348 992 / 29 344 B, reached Game |
 | gate log NOT to trust | **`logs_ap/gate_b63_apel_full47.log`** is the 47-row AP-EK state (content `65517FCF…`, total 37 884 577) and the bisect's nine logs (`gate_b64`…`gate_b71`) each describe a SUPERSEDED subset — none of them describes the shipped binary. `logs_ap/gate_b61_piece.log` (AP-EK's own failed gate) and `logs_ap/bisect_all_on.log` (a hand-rolled replica) are historical, and **_`gate_b72_apel_land39.log` describes the 2 147-row AP-EL state and `gate_b73_apem_d4280.log` the 2 148-row AP-EM state — both superseded by AP-EN's 2 149 (whose accounting AP-EO kept bit-identical)_**. **`gate_b76_UNCHARGED_notagate.log` is NOT A GATE AT ALL**: it is the 3/3-identical run with no `TLS_NATIVE_*` armed (popup `382D7157…` luma 89.72, content luma 116.35, every frame exactly 321 000) — the trap, kept as evidence. **`logs_ap/gate_b85_aq4_cheap.log`, `gate_b87_bisect5.log`, `gate_b88_aq4_2208.log` and `gate_b89_apes_2218.log` describe the AP-ER/AP-ES bisect states — b89 is the same 2 218-row set BEFORE the `0x80490EA0` CR0 fix (2 of its 3 attempts FAILED: popup `AB1A29D5…`, and `Seq: Game` at 1 080) and b85/b87/b88 are superseded** |
 | counters | `[NativeCharge]` **45 240 619** = `[NativeLedger]` (217 527 909 probes, 2 218 pcs), `[NativeMem]` **4 297 972 356** bytes compared / **0 differing** / 3 010 111 230 bytes skipped as the callee's own frame / **0 non-RAM calls**, `[NativePiece]` **204 550 965** calls, **0/0/0/0**, `[NativeSelftest]` PASS, `[NativeCheck]` 0, no `[NativeLeak]` line. **The byte counters are `u64` as of AP-ES — a `u32` "bytes compared" wrapped at 4 GiB and printed 3 005 060, which reads exactly like an inert arm** |
 | `[NativeFifo]` | **395 329 830** write-gather-pipe store(s) deferred, **27 655 053** stream(s) compared over **1 259 363 038** byte(s), **0 differing**, **0 length skew**; **435 055 818** capture(s) taken. **A run whose `stream(s) compared` is 0 has proved the arm INERT, not that the form works** |
-| charge | **45 240 619**. AP-ES's landing moved it by **−4 398**, and the whole delta is **ONE row's RETURN credit** (`0x8009C828 probe=445144 blocks=-4398`; the other 9 rows are `yield:` rows charged 0 by the AP-DI rule) — **0 pre-existing rows changed and the frame block total 37 884 706 with 0 of 118 sampled frames differing**. The previous movement was AP-EQ batch 1's **−7 916** (`0x8009C1C0`) |
+| charge | **45 240 619**. AP-ET's landing moved it by **0** and changed **0 rows** — `ledger_diff.py logs_ap/gate_b92_apes_ship2.log.a1 logs_ap/gate_b94_apet_ship.log.a1 --frames` prints `charge delta +0 ; per-row delta +0 ; CONSISTENT`, `0 APPEARED, 0 DISAPPEARED, 0 pre-existing CHANGED`, `block total 37 884 706 -> 37 884 706 (+0)`, `frames whose block count differs: 0`. That is AP-EP's shape: **a CR write is a guest-register fix that the timeline does not (currently) consume, so the gate is the attribution proof and the LEAF-CR counter is the measurement.** AP-ES's landing was **−4 398** (ONE row's RETURN credit, `0x8009C828 probe=445144 blocks=-4398`), AP-EQ batch 1's **−7 916** (`0x8009C1C0`) |
 | `[NativeInline]` | 2 488 470 in-block calls, 7 015 810 dispatches absorbed, **155 503** suspended without writing lr, **15 088** LEFT their chunk, **266 535** stack words repaired (b84; the AP-EO state was 2 344 373 / 6 871 713 / 15 911 / 10 583 / 122 438, so the AP-EQ rows moved it) |
-| register check | **0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apes.log`, 900 frames, 23 518 332 piece calls, charge off; the gate's own line is **0 wrong register file over 204 550 965 calls**). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`**. **Read the per-row line when a run diverges: `[NativePiece]   0x…  N call(s)  ** register file disagreed on N call(s), first=cr **` is what named AP-ES's defect** |
+| register check | **piece path: 0 rows / 0 disagreeing calls** (`logs_ap/perf/regs_apet4.log`, 900 frames, 23 518 332 piece calls, charge off; the gate's own line is **0 wrong register file over 204 550 965 calls**). `TLS_NATIVE_REGS=1` is in the gate env; the summary prints `register file compared on every call: YES (TLS_NATIVE_REGS=1) - 0 disagreements is a measurement, not an unarmed run`. **`tools/native_check.ps1` does NOT arm it — pass `-ExtraEnv "TLS_NATIVE_REGS=1"`**. **THE PIECE PATH IS NOT THE WHOLE MANIFEST**: the comparison lives in `tls_native_verify_piece`, which the chassis ONLY calls for `pc` rows — a leaf row's registers (CR included) are compared NOWHERE. **`TLS_NATIVE_LEAFREGS=1` (new in AP-ET, with `TLS_NATIVE_CHECK=1`) closes the CR half of that gap**: `pwsh -NoProfile -File tools/native_regs.ps1 -Tag leafcr_next -Frames 900 -ExtraEnv "TLS_NATIVE_LEAFREGS=1"` prints `[NativeLeafCR] CR compared on every leaf-return call: YES …` plus one line per disagreeing row. AP-ET's reading: **24 336 568 leaf calls over 1 572 rows, 0 disagreements on the 36 rows it fixed, 59 908 on the 7 it did not** |
 | pixel A/B | `tools/ppm_diff.py a.ppm b.ppm [--crop x0,y0,x1,y1]`; `docs/apdz_tools/ppm_stats.py <ppm>` prints the gate's own luma/bright statistics |
-| held rows | **155 held/other** of 268 commented (113 are `UNPROVEN (AP-DO)`): 123 before AP-EQ's batches, +3 (AP-EQ batch 1's `0x8009BD28/B34/B54`), +14 (batch 3's entry-piece holds: `0x8009F4AC`, `0x800955B0`, `0x800955FC`, `0x8009564C`, `0x8009569C`, `0x800956E4`, `0x8008E818`, `0x8008EE20`, `0x8008EE34`, `0x80236938`, `0x80236AA0`, `0x80236AE8`, `0x80236B30`, `0x800B5528`), +7 (AP-ES's entry-piece holds: `0x800BEDA8`, `0x80396298`, `0x8046FBB0`, `0x8009C688`, `0x8009C6F8`, `0x800A0610`, `0x800C24E4` — **0 call(s) in 3 520 frames**) — each held with its measurement inline in both copies |
-| latent (named) | **THE FP-GUARD CLASS IS CLOSED AS OF AP-EP** (162 rows, `fp_guard_audit.py` 0 MISSING, the 13 PARTIAL are the hand-written FOLD rows — do not re-open, do not "top up"). **NEW IN AP-ES: A LAZY-CR0 CLASS, PRICED** — `python docs/apdz_tools/cr0_audit.py` reads **1 766 rows with no CR0-writing instruction in their piece, 392 OK, 58 MISSING, 2 PARTIAL, 0 unusable** (the first version could not slice a CONTINUATION row; it now finds the owning function). The 60 render a `cmp*`/record form and write no (or too few) `cpu->cr`; `0x80490EA0` was one of them and its missing `cmplwi` CR0 write is what derailed two gate runs (0 disagreements by COINCIDENCE in the accepted gate, 10 966 / 18 841 `first=cr` on the diverged ones). **None of the 10 rows AP-ES landed is in the list.** |
+| held rows | **155 held/other** of 268 commented (113 are `UNPROVEN (AP-DO)`): 123 before AP-EQ's batches, +3 (AP-EQ batch 1's `0x8009BD28/B34/B54`), +14 (batch 3's entry-piece holds: `0x8009F4AC`, `0x800955B0`, `0x800955FC`, `0x8009564C`, `0x8009569C`, `0x800956E4`, `0x8008E818`, `0x8008EE20`, `0x8008EE34`, `0x80236938`, `0x80236AA0`, `0x80236AE8`, `0x80236B30`, `0x800B5528`), +7 (AP-ES's entry-piece holds: `0x800BEDA8`, `0x80396298`, `0x8046FBB0`, `0x8009C688`, `0x8009C6F8`, `0x800A0610`, `0x800C24E4` — **0 call(s) in 3 520 frames**) — each held with its measurement inline in both copies. **AP-ET added none** (every row it touched dispatches; the 36 dispatch **9 304 740** times in the gate, min `0x80069060` 57, max `0x80695AD0` 1 151 063) |
+| latent (named) | **THE FP-GUARD CLASS IS CLOSED AS OF AP-EP** (162 rows, `fp_guard_audit.py` 0 MISSING, the 13 PARTIAL are the hand-written FOLD rows — do not re-open, do not "top up"). **THE LAZY-CR0 CLASS IS WORKED AS OF AP-ET: 36 of its 46 MISSING rows landed; 10 MISSING + 2 PARTIAL remain and are named in item 0.** `python docs/apdz_tools/cr0_audit.py` now walks the **call closure** (port bodies + `recomp/*.c` + `recomp/*.h` + `cpu/*.c`) and sums over call OCCURRENCES, because its first form counted only in-body `cpu->cr =` writes and priced **11 already-fixed rows** (AP-DT/AP-DU/AP-DV write through `tls_cr0_set`) as MISSING. It reads **1 766 rows with no CR0-writing instruction in their piece, 403 OK, 46→10 MISSING, 5 PARTIAL (3 of them helper folds), 0 unusable**. The class's shape: a body that renders a `cmp*`/record form and writes no `cpu->cr`; `0x80490EA0` was one and its missing `cmplwi` CR0 write is what derailed two gate runs (0 disagreements by COINCIDENCE in the accepted gate, 10 966 / 18 841 `first=cr` on the diverged ones) |
 | unproven (113) | still commented `UNPROVEN (AP-DO)`; AP-DY proved run length is not the lever. They need **targeted input or a save-state** |
 | indirect (measured) | 7 281 900 indirect calls over 1 723 (site,target) pairs; migrated share **84.8 %**. **The census TOTAL does not shrink when a `dyn` row lands** — it is an lr-change instrument |
 | dispatch-weighted progress | `python tools/port_progress.py --coverage`: **every piece 29.11 %** (**60.03 %** without `SelectThread`, the idle loop at 51.5 %); **some piece 40.34 %** (**83.20 %** without idle). The 11.2-point difference is what `docs/apdz_tools/partial_price.py` ranks and `partial_gap.py` splits into appendable vs held |
@@ -175,11 +183,11 @@ wrapped at 4 GiB, and a hold note that cited a measurement which does not exist)
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next40 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next41 -Frames 900
 TLS_* is scrubbed by the script; take logs_ap/HOST.lock, delete it after, ONE tls_runner at a time
 (Get-Process first). Accepted reference: frame 180 reads 321000 blks, frame 300 CPU low-teens ms and Gfx
 high-teens, shadow clean. AP-EL's control (base_next38): 13.60 / 12.42 ms, Gfx 20.05 at frame 300, exit 0,
-wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-ES's `base_next40` (re-run) is the accepted control: 321 000 blks at frame 180, CPU 12.92 / Gfx 16.40 ms at frame 300, exit 0, wall 31.2 s, shadow 0 page(s) differ.** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
+wall 32.2 s; AP-EQ's `base_next40`: 321 000 blks at frame 180, CPU 13.41 / Gfx 18.46 ms at frame 300, exit 0, wall 31.9 s; **AP-ET's `base_next41` is the newest accepted control: 321 000 blks at frame 180, CPU 12.85 / Gfx 16.50 ms at frame 300, exit 0, wall 32.0 s, shadow 0 page(s) differ (AP-ES's `base_next40` re-run: 12.92 / 16.40, 31.2 s — the same band).** A 900-frame run cannot read the handover or vtx2100 (both past frame 1 680) — READ THE FRAME ROWS,
 not the RENDER/STALL tag. A loaded host fakes everything, including the gate: AP-EK's gate was 2/2 deterministic
 and a third attempt host-moved; AP-EL's reproduction gate was 3/3 identical on a quiet host. Run nothing else
 while a gate is in flight. **The control run is UNCHARGED (the script scrubs `TLS_*`), so the AP-EN charge
@@ -191,17 +199,34 @@ with a plausible-looking picture.
 
 ## Next work, in order
 
-**0. THE LAZY-CR0 CLASS — 60 rows (58 MISSING + 2 PARTIAL), priced by `python docs/apdz_tools/cr0_audit.py` (AP-ES).** Every one of them
-renders a `cmp*` or a trailing-`.` record form in its piece and never writes `cpu->cr`. `0x80490EA0` was one, and its
-missing `cmplwi` CR0 write derailed two gate runs while the accepted gate read **0 register disagreements** on the same
-row — the zero was a COINCIDENCE of the ambient CR0, not a measurement. The list is in the audit's output (`--json`
-writes `[pc, sites, writes]`); `0x8009F448`, `0x800C08B0`, `0x800081C0`, `0x8005B5F8`, `0x8005B8F8`, `0x80071088` (18
-sites), `0x800E0D70` (20 sites) are the first six. Procedure: for an EMITTER-written body, re-emit it (the emitter's
-`CMP_MNEMS` arm already writes CR0 with the chunk's own shape) — `reemit_row_check.py` first, as always; for a
-HAND-WRITTEN body, insert the write at the instruction's line from an explicit plan, never from a pattern match (AP-EP's
-trap). Then `cr0_audit.py` must read 0 MISSING for the rows you touched, the 900-frame armed register check must read
-ROWS 0 (it will: this class is only visible when the ambient value differs — the text counter is the measurement and the
-gate is the attribution proof, exactly AP-EP's shape), and the gate confirms nothing else moved. **The audit now covers EVERY row (its first version could not slice a CONTINUATION row and counted 1 762 of them as unusable); the `0x8007A380`/`0x8007A430` PARTIAL pair is a hand-written body writing `cpu->cr` ONCE for THREE compare sites - the fold is there but incomplete, and that is the shape to check first when you work the class.**
+**0. THE REST OF THE LAZY-CR0 CLASS — 10 MISSING + 2 PARTIAL rows (+3 helper-fold PARTIAL, which are folds, not defects) (AP-ET landed 36; `cr0_audit.py` re-prices it in one run).**
+The audit now walks the call closure and sums over call occurrences, and reads **1 766 no-site / 403 OK / 10 MISSING /
+3 PARTIAL**. Every one of the remaining rows is one of the shapes that needs an `else if` (comma-sequenced inside the
+condition), an expanded `&&`, or a loop TEST (restructured to `for (;;) { write; if (!(test)) break; … }`), which is why
+they were left. **The measurement to beat is the LEAF-CR counter, not the text counter**: each row below carries how
+many of its leaf calls the oracle disagrees with —
+
+| row | sites | leaf-CR disagreements / calls | shape |
+|---|---|---|---|
+| `0x800E0D70` | 20 | 387 / 387 | long if/else chain |
+| `0x8006D680` | 11 | 5 894 / 5 894 | do-while + class walk |
+| `0x80069288` | 11 | (0 in the 900-frame leaf set) | min/max loops, `&&` |
+| `0x8005B5F8` | 8 | 22 445 / 60 458 | `else if` chain + `&&` |
+| `0x800B3F40` | 8 | 715 / 715 | `cmpwi cr1` + nested tests |
+| `0x804707D4` | 8 | 0 (coincidence, AP-ES (hh)) | `rlwinm.` / `and.` record forms |
+| `0x800DC1DC` | 7 | 8 915 / 12 767 | `while` test + short-circuit digit tests |
+| `0x8005B8F8` | 6 | 1 472 / 13 537 | `else if` chain |
+| `0x80083614` | 6 | 20 080 / 37 579 | three loops, bit scan |
+| `0x800B3978` | 2 | 0 (coincidence) | inner-loop guard + outer test |
+| `0x8007A380` / `0x8007A430` | 3 / 3 | 0 (coincidence) | the PARTIAL pair: ONE `cpu->cr` write for THREE compare sites — a fold that is incomplete |
+
+Procedure (all of it proven in AP-ET): put the write at the instruction's line from an **explicit plan** through
+`docs/apdz_tools/cr0_apply.py` (never a pattern match — AP-EP's brace-less-`if` trap), mirroring the chunk's own
+compare; then `cr0_audit.py` must drop the row out of MISSING, **`native_regs.ps1 -ExtraEnv "TLS_NATIVE_LEAFREGS=1"`
+must read 0 disagreements for it** (that instrument is what caught AP-ET's two wrong writes), and the gate confirms
+nothing else moved. **A write placed before each `if` is wrong when the guest is BRANCHLESS** (`0x80695AD0`: three
+`cmpwi` then three `bclr`), and **a ladder must stop at the compare that matched** (`0x80072914`) — both measured. A row
+reading PARTIAL is not automatically a defect (a helper write serving a whole loop is a fold; the leaf counter settles it).
 
 **1. THE REFUTED CHEAP BATCH IS FINISHED (AP-ES) — 10 of its 18 rows are landed.** `0x8005B734` stays HELD AS
 UNPROVEN: the `abort()` counter that condemned it was a CONSTANT (the accepted gate prints the same 20 aborts at the
@@ -343,12 +368,17 @@ Two text-pass fixers exist: `tools/port_fix_lfs_ps1.py` (`ps1` half of `lfs`) an
 
 **THE SECTION TAGS ARE A NAMESPACE AND IT IS ALREADY CROWDED.** Before writing a section, grep the file for the
 tag — `Select-String -Path DEEPSEEK_HARNESS_HANDOVER.md -Pattern 'AP-[A-Z]{2}\b'` — and pick one that does not
-appear. **`AP-EE` … `AP-ER`, `AP-ES`, `AP-EQ` (with `(BATCH 1..3)`) are used; `AP-ET` is free.** A second batch of the
+appear. **`AP-EE` … `AP-ES`, `AP-EQ` (with `(BATCH 1..3)`) and `AP-ET` are used; `AP-EU` is free.** A second batch of the
 same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
 
-**New tools this session:** `docs/apdz_tools/cr0_audit.py` (the lazy-CR0 class, entry rows only for now) and
-`tools/native_seq.ps1` (a short charge-ON probe that prints the `Seq:` trace and the guest `abort()` count — it is a
-PROBE, not a gate, and AP-ES showed the abort count is a constant, so read the trace, not the count).
+**New tools AP-ET added:** `docs/apdz_tools/cr0_apply.py` (the PLAN applier — a list of `(file, 1-based line, exact
+expected text, replacement)` entries, refuses a file on any anchor mismatch, records before/after SHA-256 in
+`logs_ap/cr0_apply_record.json`; plans are `docs/apdz_tools/cr0_insert_plan.py` … `plan5.py`), `recomp/tls_native_cr.h`
+(`tls_cr0_s32` / `tls_cr0_u32` / `tls_crn_s32` — the chunk's compare shape, for hand-written bodies), and
+**`TLS_NATIVE_LEAFREGS=1`** in `recomp/host_runner.c` (CR compared at every LEAF row's exit, which the piece path never
+covered; `native_regs.ps1 -ExtraEnv "TLS_NATIVE_LEAFREGS=1"` prints `[NativeLeafCR]` summary + per-row lines).
+Still useful: `tools/native_seq.ps1` (a short charge-ON probe that prints the `Seq:` trace and the guest `abort()` count
+— a PROBE, not a gate; the abort count is a constant, so read the trace).
 
 ## Traps (all measured)
 
@@ -419,11 +449,24 @@ WRAPS AT 4 GiB AND READS EXACTLY LIKE AN INERT ARM** — 4 297 972 356 compared 
 suspiciously tiny "byte(s) compared" as a counter question first. **(jj) A BATCH CAN EXPOSE A LATENT DEFECT IN A
 PRE-EXISTING ROW** — AP-ES's batch signature was perfect (0 pre-existing rows changed, frame table bit-identical) and
 it still could not land until an old row's wrong CR0 was fixed; the batch is not always the thing that is broken.
+**(kk) AN INSTRUMENT'S SCOPE IS WHERE IT IS CALLED, NOT WHAT IT CHECKS** — AP-ET: the register comparison compares CR
+correctly and could not see 36 leaf rows, because the chassis only calls `tls_native_verify_piece` for `pc` rows; before
+trusting "0 disagreements", ask which PATH the instrument is on (and `TLS_NATIVE_LEAFREGS=1` now covers the CR half of
+the leaf path). **(ll) A BRANCHLESS GUEST SEQUENCE MUST BE WRITTEN BRANCHLESSLY, AND A LADDER MUST STOP AT THE MATCH** —
+AP-ET measured both on itself: `0x80695AD0`'s three `cmpwi` all execute before any test (writing them inside the `if`s
+left CR6/CR7 stale, 1 417 of 27 115 calls), and `0x80072914`'s six-deep `cmpwi` ladder stops at the compare that matched
+(the first version kept writing, 52 661 of 52 661 wrong); the new leaf counter caught both in one 77-second run.
+**(mm) AN AUDIT'S REGEX IS AN INSTRUMENT TOO** — `cpu->cr =` inside the body missed 11 rows whose write lives in a
+helper; the class was 46, not 58. **(nn) `price_fns.py` READING 0 REFUSALS DOES NOT MEAN THE BATCH CAN RE-EMIT** — all
+48 owning functions priced clean and `port_emit_batch.py` refuses a hand-written body by design (AP-DG), so the cheap
+path was the plan applier. **(oo) A CR FIX IS INVISIBLE TO THE GATE WHEN THE AMBIENT VALUE MATCHES** — AP-ET's landing
+moved the ledger by 0 with 0 rows changed and 0 differing frames; the counter is the measurement, the gate is the
+attribution proof (AP-EP's shape, now with a runtime counter instead of a text one).
 
 ## Definition of done for the session
 
-One of: **the lazy-CR0 class (54 rows, `cr0_audit.py`)**, **the appendable partial tail**, **the 113 unproven rows
-exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with
+One of: **the REST of the lazy-CR0 class (10 MISSING + 2 PARTIAL + 3 helper folds, `cr0_audit.py`)**, **the appendable partial tail**,
+**the 113 unproven rows exercised**, or **Phase 1's link target** — plus, for any batch: gate PASS with
 `--check-rows` clean under `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;
 TLS_NATIVE_REGS=1`, **zero `[NativeCheck]` of every kind**, no `[NativeLeak]` line, `[NativeMem] … 0 differing
 byte(s)` and 0 non-RAM calls, **`[NativeFifo]` with a NON-ZERO `stream(s) compared` and a non-zero byte count
@@ -433,7 +476,9 @@ tie-breaker for attribution vs a timeline move), `[NativePiece] … 0 wrong regi
 compared on every call: YES` line present, the references as currently recorded in `tools/invariant.ps1` (handover
 1 680, popup `A81F3E35…`, content `54CB46BD…`, save 1 348 992 / 29 344 B), a binary hash in
 `logs_ap/exe_batch<N>.sha256`, reconcile clean (`python tools/port_reconcile_rows.py`), `port_row_evidence.py
-<gate log>` reporting no undispatched enabled rows, an armed register check whose row count did not grow (it is 0),
+<gate log>` reporting no undispatched enabled rows, an armed register check whose row count did not grow (it is 0), and
+**for a CR/register class an armed `TLS_NATIVE_LEAFREGS=1` run that reads 0 disagreements on every row you touched**,
 and a control run first **with nothing else running while the gate is in flight**. If a row is held or a
 mechanism's branch is unexercised, prove it with the counter and put the measurement inline in both manifest
-copies **and in the handover**. If a row dispatches only a handful of times, say the number.
+copies **and in the handover**. If a row dispatches only a handful of times, say the number (AP-ET's smallest was
+`0x80069060` at **57**).

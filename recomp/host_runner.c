@@ -1064,6 +1064,23 @@ int tls_native_probe(CPUState* ctx, u32 pc) {
  * firing on a `pc` row, where the lr is the callee's return address by construction. */
 static int s_verify_is_piece;
 
+/* 5c.46 AP-ET: A LEAF ROW'S CR IS NOT COMPARED ANYWHERE ELSE. The register comparison lives in
+ * tls_native_verify_piece, which the chassis only calls for `pc` rows; a leaf row (u32/void/s32/f32
+ * result) goes through tls_native_verify, which compares the STORES and the RESULT REGISTER and
+ * nothing else. So the lazy-CR0 class could be fixed on 36 leaf rows and not one instrument would
+ * read it - the same shape as AP-EP's FP guard, except here a counter CAN be built: the oracle has
+ * already written the guest's CR (every chunk compare writes it), so the value is there to compare.
+ *
+ * TLS_NATIVE_LEAFREGS=1 (with TLS_NATIVE_CHECK=1, which arms the probe) compares CR at every leaf
+ * row's exit and counts it per row. CR ONLY, deliberately: the full register file on the leaf path
+ * is a much larger question (the accepted state already disagrees with itself on ps1/fpr for some
+ * rows), and this instrument exists to answer the CR one. Off by default, one getenv lookup. */
+#define TLS_LEAF_PCS 4096
+static struct { u32 pc; u32 n; u32 bad; } s_leaf_pc[TLS_LEAF_PCS];
+static u32 s_leaf_pc_n;
+static u32 s_leaf_cr_calls, s_leaf_cr_bad;
+static int s_leafregs_on = -1;
+
 /* Compare the native body's result and stores against the original's, and print the evidence.
  * `ret_kind`: 0 = integer result in r3, 1 = f32 result in fpr1, 2 = void (memory is the only
  * observable, which is exactly what the store comparison is for). */
@@ -1132,6 +1149,32 @@ void tls_native_verify(CPUState* ctx, u32 pc, u32 value, int ret_kind) {
         s_native_mem_stores += s_j_orig_n + s_j_native_n;
         if (tls_native_compare_memory(pc) == 0) {
             /* equal - the interesting half of the evidence is the summary line at exit */
+        }
+    }
+
+    /* 5c.46 AP-ET: THE LEAF ROW'S CR. Every compare in the oracle's run wrote s_probe.oracle_cr, and
+     * no instrument on this path has ever looked at it (see s_leaf_pc's comment). CR only, and only
+     * when TLS_NATIVE_LEAFREGS is armed. */
+    if (s_leafregs_on < 0) s_leafregs_on = getenv("TLS_NATIVE_LEAFREGS") ? 1 : 0;
+    if (s_leafregs_on) {
+        u32 i;
+        s_leaf_cr_calls++;
+        for (i = 0; i < s_leaf_pc_n; i++)
+            if (s_leaf_pc[i].pc == pc) { s_leaf_pc[i].n++; break; }
+        if (i == s_leaf_pc_n && s_leaf_pc_n < TLS_LEAF_PCS) {
+            s_leaf_pc[s_leaf_pc_n].pc = pc;
+            s_leaf_pc[s_leaf_pc_n].n = 1;
+            s_leaf_pc[s_leaf_pc_n].bad = 0;
+            s_leaf_pc_n++;
+        }
+        if ((u32)ctx->cr != s_probe.oracle_cr) {
+            s_leaf_cr_bad++;
+            if (i < s_leaf_pc_n && s_leaf_pc[i].bad++ == 0 && s_native_reports < 8) {
+                s_native_reports++;
+                printf("[NativeLeafCR] %08X  ** cr disagreed: native=%08X oracle=%08X **\n", pc,
+                       (u32)ctx->cr, s_probe.oracle_cr);
+                fflush(stdout);
+            }
         }
     }
 
@@ -1643,6 +1686,21 @@ static void tls_reg_class(u32 id, char* out, u32 n) {
 }
 
 void tls_native_piece_summary(void) {
+    /* 5c.46 AP-ET: the LEAF CR check's evidence, printed before the piece summary's early return so
+     * a leaf-only measurement still says it was armed. */
+    if (s_leafregs_on > 0) {
+        u32 rows_bad = 0;
+        for (u32 i = 0; i < s_leaf_pc_n; i++)
+            if (s_leaf_pc[i].bad) rows_bad++;
+        printf("[NativeLeafCR] CR compared on every leaf-return call: YES (TLS_NATIVE_LEAFREGS=1) - "
+               "%u call(s) over %u row(s), %u disagreement(s) on %u row(s)\n",
+               s_leaf_cr_calls, s_leaf_pc_n, s_leaf_cr_bad, rows_bad);
+        for (u32 i = 0; i < s_leaf_pc_n; i++)
+            if (s_leaf_pc[i].bad)
+                printf("[NativeLeafCR]   0x%08X  %u call(s)  ** cr disagreed on %u **\n",
+                       s_leaf_pc[i].pc, s_leaf_pc[i].n, s_leaf_pc[i].bad);
+        fflush(stdout);
+    }
     if (!s_native_pc_checked) return;
     printf("[NativePiece] %u piece row call(s) checked on the pc they continue at; %u wrong pc, "
            "%u wrong lr, %u wrong decrementer drain, %u wrong register file\n",

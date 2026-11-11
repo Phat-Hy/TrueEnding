@@ -26,17 +26,27 @@
  */
 // PORT-ROW: 0x80232B98  tls_native_fn_80232B98  u32  u32,u32,u32
 #include "cpu/cpu.h"
+#include "tls_native_cr.h"
 
 u32 tls_native_fn_80232B98(CPUState* cpu, u32 owner, u32 key, u32 id) {
-    if (id == 0xFFFFFFFFu)                       /* cmpwi r5, -0x1 */
+    tls_cr0_s32(cpu, (s32)id, -1);               /* cmpwi r5, -0x1 */
+    if (id == 0xFFFFFFFFu)
         return 0u;
 
     u32 node = mem_read32(cpu, owner + 0x0Cu);   /* lwz r3, 0xc(r3) */
-    while (node != 0u) {                         /* cmpwi r3, 0x0; bne */
-        if (mem_read32(cpu, node + 0x24u) == key) {          /* cmplw r0, r4  */
-            if (mem_read32(cpu, node + 0x28u) == id)         /* cmpw  r0, r5  */
+    for (;;) {                                   /* cmpwi r3, 0x0; bne */
+        tls_cr0_s32(cpu, (s32)node, 0);
+        if (node == 0u)
+            break;
+        const u32 k2 = mem_read32(cpu, node + 0x24u);
+        tls_cr0_u32(cpu, k2, key);                       /* cmplw r0, r4  */
+        if (k2 == key) {
+            const u32 i2 = mem_read32(cpu, node + 0x28u);
+            tls_cr0_s32(cpu, (s32)i2, (s32)id);          /* cmpw  r0, r5  */
+            if (i2 == id)
                 return 1u;
-            if (id == 0xFFFFFFFEu)                           /* cmpwi r5, -0x2 */
+            tls_cr0_s32(cpu, (s32)id, -2);                   /* cmpwi r5, -0x2 */
+            if (id == 0xFFFFFFFEu)
                 return 1u;
         }
         node = mem_read32(cpu, node + 0x04u);                /* lwz r3, 0x4(r3) */
