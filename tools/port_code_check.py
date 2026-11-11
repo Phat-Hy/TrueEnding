@@ -50,7 +50,18 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770',
            '-Wl,--defsym,lbl_80888550=0x80888550',
            '-Wl,--defsym,lbl_80888578=0x80888578',
-           '-Wl,--defsym,lbl_8088857C=0x8088857C']
+           '-Wl,--defsym,lbl_8088857C=0x8088857C',
+           # AP-FB (BATCH 1): the seven data symbols the integer/pointer class reads or takes the
+           # address of. They are `lbl_<ADDR>` names, so the address IS the name and the data layer
+           # places them with no derivation - these are the same values here, and the probe's
+           # agreement with the oracle is what checks that the tree's labels agree with the image.
+           '-Wl,--defsym,lbl_80880C98=0x80880C98',
+           '-Wl,--defsym,lbl_80880C9C=0x80880C9C',
+           '-Wl,--defsym,lbl_808883DC=0x808883DC',
+           '-Wl,--defsym,lbl_807CA2D8=0x807CA2D8',
+           '-Wl,--defsym,lbl_807C9AA0=0x807C9AA0',
+           '-Wl,--defsym,lbl_807C2710=0x807C2710',
+           '-Wl,--defsym,lbl_8078FD70=0x8078FD70']
 
 
 def run(cmd, **kw):

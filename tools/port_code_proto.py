@@ -95,14 +95,55 @@ def decl_in(line):
     # `extern void PSVECMag(void);` in 230 units AND `void PSVECMag(void);` (the tree's own forward
     # declaration, no `extern`) in vec.c/mtx.c - both are DECLARATIONS, not calls, and the second
     # shape is why the first version of this tool counted a declaration as an unprototyped call.
-    return re.match(r'^\s*(?:extern\s+)?(f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\(([^;]*)\)\s*;\s*$',
-                    line)
+    #
+    # 5c.46 AP-FB: TWO HOLES FOUND BY THE FIRST BATCH WHOSE SYMBOLS ARE NOT `(void)` SHAPED, and
+    # both were silent misses (AP-EY lesson (eee): a census is a regex):
+    #   * `extern void *atn_LoadHandle_getData(const void *handle);` - a POINTER return. The type
+    #     group demanded `\s+` after `void`, so the `*` made the whole declaration invisible and its
+    #     two call sites fell into "no visible prototype". The star is now part of the return type.
+    #   * `struct atn_LoadHandle; extern void atn_LoadHandle_constructor(void*);` - TWO statements
+    #     on ONE line, so the line began with `struct` and the declaration was never seen.
+    #     `decl_statements` splits on `;` and each statement is tried.
+    return re.match(r'^\s*(?:extern\s+)?((?:f32|f64|void|u32|s32|u8|s8)\s*\*?)\s*([A-Za-z_]\w*)'
+                    r'\s*\(([^;]*)\)\s*;\s*$', line)
+
+
+def decl_statements(line):
+    """Every `;`-terminated statement on a line - the tree puts two declarations on one line."""
+    if ';' not in line:
+        return []
+    return [p.strip() + ';' for p in line.split(';') if p.strip()]
+
+
+def norm_ret(text):
+    """A return type normalised the same way the arguments are (`void *` == `void*`)."""
+    return re.sub(r'\s*\*\s*', '*', ' '.join(text.split()))
+
+
+def strip_param_names(text):
+    """`const f32 *a, u32 n` -> `const f32*,u32`: a parameter's NAME is not part of the prototype, and
+    comparing the names is how `extern void fn_800A08E0(void*);` was called INCOMPATIBLE against
+    `void fn_800A08E0(void *obj)` - the same signature, spelled without a name.
+    """
+    t = norm_args(text)
+    if not t or t == 'void':
+        return ''
+    out = []
+    for slot in t.split(','):
+        slot = slot.strip()
+        m = re.match(r'^(.*?)([A-Za-z_]\w*)$', slot)
+        if m and m.group(1) and (m.group(1).rstrip().endswith('*') or
+                                 re.search(r'\b(void|f32|f64|u32|s32|u8|s8|int|char|short|long|'
+                                           r'BOOL|OSTime|float|double)\s*$', m.group(1))):
+            slot = m.group(1).strip()
+        out.append(slot)
+    return ','.join(out)
 
 
 def scan(params):
     rets = {name: (ret, norm_args(args)) for ret, name, args in header_prototypes()}
     names = list(rets)
-    decl = {n: {'void': [], 'match': [], 'mismatch': []} for n in names}
+    decl = {n: {'void': [], 'match': [], 'mismatch': [], 'retype': []} for n in names}
     calls = {n: [] for n in names}
     for fn in sorted(os.listdir(TREE)):
         if not fn.endswith('.c'):
@@ -110,19 +151,36 @@ def scan(params):
         lines = open(os.path.join(TREE, fn), encoding='utf-8', errors='replace').read().split('\n')
         unit_decl = {}
         for i, line in enumerate(lines, 1):
-            m = decl_in(line)
-            if m and m.group(2) in rets:
+            seen = False
+            for stmt in decl_statements(line):
+                m = decl_in(stmt)
+                if not (m and m.group(2) in rets):
+                    continue
                 name = m.group(2)
+                seen = True
+                ret = norm_ret(m.group(1))
                 got = norm_args(m.group(3))
+                slots = arg_slots(got)
                 if got == 'void':
                     decl[name]['void'].append(fn)
                     unit_decl[name] = ('void', 0)
-                elif got == rets[name][1]:
-                    decl[name]['match'].append(fn)
-                    unit_decl[name] = ('match', arg_slots(got))
+                elif strip_param_names(got) == strip_param_names(dict(
+                        (n, a) for _, n, a in header_prototypes())[name]):
+                    # the ARGUMENTS are the same prototype (`void*` vs `void *obj`). If the RETURN
+                    # type is not, that is its own, named bucket: the tree declares
+                    # `extern void *atn_LoadHandle_getData(const void *)` for a 4-byte guest pointer,
+                    # i.e. AP-EY's pass-3 trap in a DECLARATION, and the port's `u32` is the correct
+                    # side of it - so it is reported, not called incompatible.
+                    if ret != norm_ret(rets[name][0]):
+                        decl[name]['retype'].append((fn, ret))
+                    else:
+                        decl[name]['match'].append(fn)
+                    unit_decl[name] = ('match', slots)
                 else:
                     decl[name]['mismatch'].append((fn, got))
-                    unit_decl[name] = ('mismatch', arg_slots(got))
+                    unit_decl[name] = ('mismatch', slots)
+                break
+            if seen:
                 continue
             for name in names:
                 if re.search(r'\b' + name + r'\s*\(', line):
@@ -164,23 +222,27 @@ def main():
         cs = calls[name]
         total_calls += len(cs)
         print('\n%-16s %s %s(%s)' % (name, ret, name, args))
-        print('  declarations: (void) %d inert / compatible %d / INCOMPATIBLE %d'
-              % (len(d['void']), len(d['match']), len(d['mismatch'])))
+        print('  declarations: (void) %d inert / compatible %d / INCOMPATIBLE %d / '
+              'RETURN-TYPE %d' % (len(d['void']), len(d['match']), len(d['mismatch']),
+                                  len(d['retype'])))
         for fn, got in d['mismatch']:
             print('    INCOMPATIBLE %s declares %s(%s)' % (fn, name, got))
             problems += 1
+        for fn, got in d['retype']:
+            print('    RETURN-TYPE %s declares %s %s(...) - a host pointer for a 4-byte guest '
+                  'value (AP-EY pass 3 in a declaration); the port returns u32' % (fn, got, name))
         for fn, line, text, nargs, unit in cs:
             if unit is None:
                 print('    call %s:%d  %s   -> REFUSED: the unit has no visible prototype' % (fn, line, text))
-                refused += 1
-            elif unit[0] == 'void' and unit[1] == 0 and nargs == 0:
-                print('    call %s:%d  %s   -> REFUSED: the decompiled call site passes NO '
-                      'arguments (a wrapper defect, not a port defect)' % (fn, line, text))
                 refused += 1
             elif nargs == arg_slots(args):
                 print('    call %s:%d  %s   -> compatible (%d argument(s), declaration %s)'
                       % (fn, line, text, nargs, unit[0]))
                 compat += 1
+            elif unit[0] == 'void' and unit[1] == 0 and nargs == 0:
+                print('    call %s:%d  %s   -> REFUSED: the decompiled call site passes NO '
+                      'arguments (a wrapper defect, not a port defect)' % (fn, line, text))
+                refused += 1
             else:
                 print('    call %s:%d  %s   -> REFUSED: %d argument(s) for a %d-parameter signature'
                       % (fn, line, text, nargs, arg_slots(args)))

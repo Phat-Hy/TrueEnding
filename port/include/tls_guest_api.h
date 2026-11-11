@@ -65,6 +65,50 @@ f32  PSVECMag(const void *v);
 void PSMTXMultVec(const void *m, const void *src, void *dst);
 void PSMTXQuat(void *m, const void *q);
 
+/* =============================================================================================
+ * 5c.46 AP-FB (BATCH 1): THE INTEGER / POINTER CLASS. The five above are GEKKO paired-single
+ * math; these seven are the OTHER shape the remaining queue is made of - a leaf that touches a
+ * GLOBAL by absolute address, tests a word, and returns a word or stores one. Every one of them
+ * was taken by measured share and PRICED FOR DEPENDENCE FIRST: all seven call nothing, so none of
+ * them waits behind another of the 184 (the queue is a dependency graph, not a flat list). The
+ * queue's head by share, `fn_805ED2C0` (0.513 %), was priced and REFUSED this batch - see
+ * `docs/PHASE1_CODE_LAYER.md` section 9: it is 1 536 `dcbz_l`/`dcbst` instructions over the
+ * locked L1 scratchpad, and the reference's `ppc_dcbz_l` carries a machine-check exception that
+ * this layer has no model for.
+ *
+ * THE ADDRESSES BELOW ARE THE DECOMP'S OWN `lbl_<ADDR>` NAMES, which is why the data layer places
+ * them by name with no derivation: the name IS the address, and `tools/port_defsym.py` prints them
+ * as NEWLY undefined on the first link after these bodies land. That is the AP-FA shape (it
+ * introduced and supplied three; this batch introduces seven) and it is why the batch's data
+ * consequence is a printed line rather than an assumption.
+ * --------------------------------------------------------------------------------------------- */
+
+/* ---- guest DATA the seven bodies read or take the address of --------------------------------- */
+extern f32 lbl_80880C98;   /* 0.0 - fn_800A08E0's `lfs f1, -30984(r2)`  (== r2 - 30984) */
+extern f32 lbl_80880C9C;   /* 1.0 - fn_800A08E0's `lfs f0, -30980(r2)`  (== r2 - 30980) */
+extern f32 lbl_808883DC;   /* 0.0 - fn_805B6934's fallback `lfs f1, lbl_808883DC` */
+extern u8  lbl_807CA2D8;   /* the GX vertex-cache hook fn_805E09A0 publishes */
+extern u8  lbl_807C9AA0;   /* the audio-mix state block (fn_805B6934/58 read it by offset) */
+extern u8  lbl_807C2710;   /* the net-SDK 025 block (fn_806D4030 reads 0x68/0x6c) */
+extern u8  lbl_8078FD70;   /* the LoadHandle vtable whose ADDRESS the constructor stores */
+
+/* ---- game_gauge.c: 1 word + 10 single-precision stores, from the two .sdata2 constants -------- */
+void fn_800A08E0(void *obj);
+
+/* ---- game_drv_gx_vertex_cache.c: `*(u32 *)0x807CA2D8 = value` --------------------------------- */
+void fn_805E09A0(u32 value);
+
+/* ---- game_net_sdk_025.c: out[0] = g[0x6c] ; return g[0x68] ----------------------------------- */
+u32 fn_806D4030(void *out);
+
+/* ---- game_drv_audio_mix.c: g[0xa0] ? g[0x4c] : lbl_808883DC  /  g[0xa0] ? g[0x50] : 0 --------- */
+f32 fn_805B6934(void);
+u32 fn_805B6958(void);
+
+/* ---- game_boss_cocoon_shockwave.c: obj[0] = &vtable ; obj[4] = 0  /  obj->p ? p->[0x48] : 0 --- */
+void atn_LoadHandle_constructor(void *obj);
+u32 atn_LoadHandle_getData(const void *obj);
+
 #ifdef __cplusplus
 }
 #endif

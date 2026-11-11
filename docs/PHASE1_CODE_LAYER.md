@@ -267,3 +267,163 @@ is inherited on trust), and the proof is that two consecutive runs produce a **b
 produces is exactly `.sdata`'s first byte; the `r2` ones top out 8 bytes below `.sbss2`. Neither base
 can move by even 8 bytes without leaving its section — a range check over 66 990 real accesses is a
 much stronger statement than "the convention says +0x8000".
+
+---
+
+## 9. AP-FB (BATCH 1): the integer / pointer class — seven leaves, and what the head of the queue costs
+
+The five functions above are GEKKO paired-single math checked against `cpu.c`'s own instruction
+models. The rest of the 184 are not that shape at all: they are **leaves that touch a GLOBAL at an
+absolute address, test a word, and return or store one**. This batch proves the mechanism on that
+class and prices the head of the queue, which was the session's real question.
+
+```
+python tools/port_platform.py
+    code layer: 8/8 unit(s) compile
+    === 91 passed, 0 failed ===        (platform)   === 49 passed, 0 failed ===  (boot)
+    === 70 passed, 0 failed ===        (code layer: 7 symbols/addresses + 42 fixtures + analytic)
+    link: 177 distinct
+      CALLED (needs CODE): 176   A 172 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 51 + still-missing 177
+      NEWLY undefined: 0
+python tools/port_code_check.py
+    cases compared: 2048 ; differing: 0
+python tools/port_code_proto.py
+    identity: 12 implemented = 12 defined in port/code + 0 not
+    call sites: 12 = compatible 8 + refused 4 + unclassified 0
+    incompatible declarations: 0 ; header symbols written without a definition: 0
+```
+
+**`189 = 12 implemented + 177 still-missing`**, and the identity is **`228 = RESOLVED 51 +
+still-missing 177`** against the pre-platform baseline. The seven:
+
+| function | bytes | share | unit | call sites | what it is |
+|---|---|---|---|---|---|
+| `fn_800A08E0` | 60 | 0.001 % | `game_gauge.c` | 1 compatible | 1 word + 10 `stfs`, from two `.sdata2` constants |
+| `fn_805E09A0` | 12 | 0.000 % | `game_drv_gx_vertex_cache.c` | 1 refused | `*(u32 *)0x807CA2D8 = value` |
+| `fn_806D4030` | 24 | 0.001 % | `game_net_sdk_025.c` | 1 refused | `out[0] = g[0x6c] ; return g[0x68]` |
+| `fn_805B6934` | 36 | 0.000 % | `game_drv_audio_mix.c` | 1 compatible | `g[0xa0] ? g[0x4c] : lbl_808883DC` (f32) |
+| `fn_805B6958` | 36 | 0.000 % | `game_drv_audio_mix.c` | 1 compatible | `g[0xa0] ? g[0x50] : 0` (u32) |
+| `atn_LoadHandle_constructor` | 24 | 0.003 % | `game_boss_cocoon_shockwave.c` | 1 compatible | `obj[0] = &vtable ; obj[4] = 0` |
+| `atn_LoadHandle_getData` | 28 | 0.003 % | `game_boss_cocoon_shockwave.c` | 1 compatible | `obj->p ? p->[0x48] : 0` |
+
+**The seven are 0.007 % of measured runtime, and that is the batch's most important number.** The
+remaining share is `1.367 %`, and the top three of it are `fn_805ED2C0` 0.513 %, 
+`atn_HUD_projectWorldPoints` 0.342 %, `fn_800D6898` 0.290 % — **84 % of what is left sits in three
+functions**. So a batch of leaves is cheap per function and buys almost nothing: the queue's head is
+where the next session has to go, and it costs a MODEL, not a transliteration (below).
+
+### 9.1 The head is REFUSED, with the reason and the price
+
+**`fn_805ED2C0` (0.513 %, the head) was priced first and refused this batch.** Its body is two loops
+of 1 024 + 512 cache instructions over the locked L1 scratchpad and five SPR writes
+(`msr`, `hid2`, `dbatl3`, `dbatu3`). Two of those writes the platform already models
+(`tls_platform_msr`, `tls_platform_hid2`), and `dcbt`/`dcbst` are reference no-ops — but the
+`dcbz_l` loop is `ppc_dcbz_l` (`cpu.c:1027`), which is not a no-op: it maintains
+`locked_cache_valid[512]`/`locked_cache_tag[512]`, sets `HID2[DCHERR]` on a second hit, and **can
+take a MACHINE CHECK** (`first_hit_error && DCHEE && MSR[EE] && MSR[ME]`) — and section 4 above
+states that this layer has NO exception delivery (`port/include/tls_ps.h`: an enabled FP exception
+is a named fatal). Since `fn_805ED2C0` itself sets `MSR[ME]` (`ori r5,r5,0x1000`) and its `hid2`
+write sets `DCHEE` (`0x100F0000`), **a second call with the same locked-cache tags takes a machine
+check**, i.e. the reference's behaviour on the second call is an exception this layer cannot
+express. That is a decision to make (a locked-cache + machine-check model, or a named halt), not a
+body to type. `fn_800D6898` (0.290 %) is refused for the other reason: its three callees are not
+among the 177 and are **not native-callable** — `fn_80616400`/`fn_80616430`/`fn_806163B0` are inside
+`src/`'s `asm` blocks, so the port would need those three first (a dependency chain, exactly the
+"queue is a graph" rule).
+
+### 9.2 What the batch introduced and supplied itself: seven DATA symbols
+
+`lbl_80880C98` (0.0), `lbl_80880C9C` (1.0), `lbl_808883DC` (0.0), `lbl_807CA2D8`, `lbl_807C9AA0`,
+`lbl_807C2710`, `lbl_8078FD70` — all `lbl_<ADDR>` names, so the data layer places them by name with
+no derivation. The first link after the bodies landed printed them as its own `NEWLY undefined (7)`
+line, `port_defsym.py` then read **`census 589 = placed 362 + CODE 224 + unresolved 3`** (was 582 =
+355 + 224 + 3), and the next link read `REFERENCE-ONLY (DATA) 0` and `NEWLY undefined: 0`. Two
+consecutive runs of `port_defsym.py` produced a **byte-identical** `build/defsym_args.rsp`
+(`08508489…`), so AP-FA's fixed point still holds.
+
+**A second .sdata2 coincidence worth recording**: the chunk renders `fn_800A08E0`'s two loads as
+`-30984(r2)` and `-30980(r2)`, and `_SDA2_BASE_` (0x808885A0) minus those two displacements is
+**exactly** `lbl_80880C98` and `lbl_80880C9C`. The SDA derivation of section 2 is therefore
+cross-checked a third time, by a function this batch discovered rather than by the one it was
+derived from.
+
+### 9.3 Two census holes in the prototype tool, both silent
+
+`tools/port_code_proto.py` read **`call sites: 14`** on its first run over this batch, and two of
+those "call sites" were **declaration lines it had failed to parse**:
+
+1. **A POINTER RETURN WAS INVISIBLE.** `extern void *atn_LoadHandle_getData(const void *handle);`
+   never matched, because the type alternative required `\s+` after `void` and the `*` broke it. So
+   its two real call sites fell into "the unit has no visible prototype" and the declaration was
+   never classified. The regex now takes `\s*\*?` as part of the return type.
+2. **TWO STATEMENTS ON ONE LINE WERE INVISIBLE.** `game_depth.c:23` is
+   `struct atn_LoadHandle; extern void atn_LoadHandle_constructor(void*);` — the line begins with
+   `struct`, so the declaration was missed and the line was counted as a CALL. `decl_statements()`
+   now splits on `;`.
+
+And two classification defects, which changed real verdicts:
+
+3. **A PARAMETER'S NAME IS NOT PART OF THE PROTOTYPE.** `extern void fn_800A08E0(void*);` was
+   reported **INCOMPATIBLE** against `void fn_800A08E0(void *obj)` — the same signature, compared
+   as text. `strip_param_names()` now drops the trailing identifier of each slot.
+4. **A ZERO-ARGUMENT PROTOTYPE ACCEPTS A ZERO-ARGUMENT CALL, whatever the tree declares.**
+   `fn_805B6934`/`fn_805B6958` take no arguments, so the tree's `extern void f(void);` and its
+   `f()` call are CORRECT (the call passes 0 for 0). The old order tested the `(void)` declaration
+   first and refused them as "passes NO arguments". The slot test now runs first.
+
+The census after the fix: **12 implemented = 12 defined + 0 · 12 call sites = 8 compatible +
+4 refused + 0 unclassified · 0 incompatibles**. The four refusals are all the AP-FA shape
+(a decompiled call site with NO arguments for a 1- or 3-parameter signature:
+`game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`,
+`game_net_sdk_025.c:173`), and there is **one named RETURN-TYPE**: `game_map.c:37` declares
+`extern void *atn_LoadHandle_getData(const void *)` — a host-sized pointer where the guest returns a
+4-byte one, i.e. **AP-EY's pass-3 trap inside a DECLARATION**. The port's `u32` is the correct side;
+the declaration is named, not rewritten (`src/` is read-only).
+
+### 9.4 The proof for an integer body, stated as the instrument it is
+
+For the five FP bodies the oracle is a *different model* (`cpu.c`'s `ppc_ps_*`/`ppc_f*`). For these
+seven that instrument does not exist, because their instructions ARE loads, stores and integer
+tests: `cpu.c`'s own model of a `lwz` is `mem_read32`. So the second reading is the **chunk's
+instruction-level rendering, transcribed instruction by instruction with explicit register
+numbers**, and the evidence is: one shared model-free case generator, the same guest addresses, the
+same big-endian words, **2 048 cases, 0 differing** — plus a **digest of the memory the function
+wrote**, which is what makes an integer body checkable at all. Every case poisons the object it
+writes, so a store the port omits is a differing word and not a pass (`fn_800A08E0`'s 11 stores,
+the published global, the two LoadHandle words).
+
+The tracked test moved from 48 to **70 vectors**: 42 bit-exact fixtures re-authored from
+`build/code_check/oracle.out` (the case generator now has 12 kinds, so every old index maps to a
+different function — a fixture table is only valid for the generator that produced it), 7 checks
+that each new symbol sits at its `lbl_<ADDR>` address and that the three constants read their
+image values, plus the analytic and constant checks.
+
+### 9.5 Traps measured this session
+
+**(a) A FIXTURE TABLE IS ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT.** Extending
+`tls_case_function` from `index % 5` to `index % 12` silently re-pointed all 28 existing fixtures at
+other functions: the run read **20 failed** and every failure was a fixture whose recorded words
+belonged to a different case. Re-author from the oracle; never hand-edit the expected words.
+
+**(b) AN ADDRESS THAT IS NOT IN THE NAME IS NOT CROSS-CHECKED.** `atn_LoadHandle_constructor` has
+no `fn_<ADDR>` name, so its address comes from `build/SLSEXJ/main.elf`'s symtab (0x804727C4) — and
+`label_804727C4` in the retail chunk is `lfs f0,12(r19) / fmuls f7,f28,f1 / stfs f0,128(r1)`,
+i.e. **another function**. `port_code_price.py`'s "21 land on a retail chunk label" is a statement
+about the 21 it checked; this pair shows it is not a closure. The second reading for those two is
+the retail image, not the chunk.
+
+**(c) A `lis`/`addi` PAIR IS NOT ONE IMMEDIATE.** `-32643 << 16` is 0x807D0000, not 0x807CA2D8;
+the low half (`-23848`, `-25952`, `10000`) has to be added. Two of this batch's three "base"
+constants would have been wrong by the low half if the port had copied the high immediate.
+
+**(d) A ZERO-ARGUMENT FUNCTION MAKES A `(void)` DECLARATION CORRECT.** The census's "inert" bucket
+conflates "the unit never calls" with "the declaration is exactly right", and for a 0-argument
+function those are the same code and different claims. Classify by the SLOT COUNT, not by the
+declaration's spelling.
+
+**(e) `extern T *f(...)` AND `x; y;` ARE BOTH LEGAL C THAT A LINE-ORIENTED CENSUS MISSES.** Both
+were silent: the tool's identity added up while two declarations were invisible. This is AP-EY's
+lesson (eee) a third time — a census is a regex, and the only instrument for a hole is a second
+derivation.

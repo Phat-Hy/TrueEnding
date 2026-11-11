@@ -188,16 +188,109 @@ static u32 bits_of_f32(float v) {
     return bits;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FB (BATCH 1): the SEVEN INTEGER / POINTER LEAVES, a second time.
+ *
+ * The FP five above are checked against cpu.c's `ppc_ps_*`/`ppc_f*` models, because those are
+ * MODELLED operations with no host equivalent. These seven are not: their instructions are loads,
+ * stores and integer tests, so cpu.c's own model of them is `mem_read32`/`mem_write32` plus a C
+ * comparison - and the second reading here is therefore the CHUNK's rendering, transcribed
+ * instruction by instruction with explicit register numbers (`gpr[4] = 0x807CA2D8` for a
+ * `lis`/`addi` pair, `gpr[0] = mem_read32(...)` for a `lwz`, `mem_write32` for an `stw`). The
+ * evidence is not "two different FP models agree" but "two independent transcriptions of the same
+ * instruction list, driven by one shared case generator over the same guest memory, produce the
+ * same words" - which is the same instrument `port/native/fn_*.c` gives the runner, applied to a
+ * second implementation. It is stated this way because the claim must match the instrument.
+ *
+ * Both sides take the GLOBALS' addresses from the decomp's own `lbl_<ADDR>` names; the port takes
+ * them BY SYMBOL (so the data layer's placement is exercised) and this side writes them as
+ * literals, so a misplacement fails the comparison.
+ * ============================================================================================= */
+
+/* ---- void fn_800A08E0(void* obj) -------------------------------------------------------------- */
+static void o_fn_800A08E0(CPUState* c, u32 obj) {
+    static const u32 off[10] = { 0x04u, 0x08u, 0x0cu, 0x10u, 0x14u,
+                                 0x18u, 0x1cu, 0x20u, 0x24u, 0x28u };
+    int i;
+    o_lfs(c, 1, 0x80880C98u);                       /* lfs  f1, -30984(r2)  = 0.0 */
+    c->gpr[0] = 0u;                                 /* li   r0, 0               */
+    o_lfs(c, 0, 0x80880C9Cu);                       /* lfs  f0, -30980(r2)  = 1.0 */
+    mem_write32(c, obj + 0x00u, c->gpr[0]);         /* stw  r0, 0(r3)           */
+    for (i = 0; i < 10; ++i)                        /* stfs f1 x7, then f0 x3   */
+        mem_write32(c, obj + off[i], bits_of_f32((float)c->fpr[i < 7 ? 1 : 0]));
+}
+
+/* ---- void fn_805E09A0(u32 value) -------------------------------------------------------------- */
+static void o_fn_805E09A0(CPUState* c) {
+    c->gpr[4] = 0x807CA2D8u;                        /* lis/addi lbl_807CA2D8@ha/@l */
+    mem_write32(c, c->gpr[4] + 0x00u, c->gpr[3]);   /* stw  r3, 0(r4)              */
+}
+
+/* ---- u32 fn_806D4030(u32* out) ---------------------------------------------------------------- */
+static u32 o_fn_806D4030(CPUState* c, u32 out) {
+    c->gpr[4] = 0x807C2710u;                        /* lis/addi lbl_807C2710@ha/@l */
+    c->gpr[0] = mem_read32(c, c->gpr[4] + 0x6cu);   /* lwz  r0, 0x6c(r4)           */
+    mem_write32(c, out, c->gpr[0]);                 /* stw  r0, 0x0(r3)            */
+    c->gpr[3] = mem_read32(c, c->gpr[4] + 0x68u);   /* lwz  r3, 0x68(r4)           */
+    return c->gpr[3];
+}
+
+/* ---- f32 fn_805B6934(void) -------------------------------------------------------------------- */
+static f32 o_fn_805B6934(CPUState* c) {
+    c->gpr[3] = 0x807C9AA0u;                        /* lis/addi lbl_807C9AA0@ha/@l */
+    c->gpr[0] = mem_read32(c, c->gpr[3] + 0xa0u);   /* lwz  r0, 0xa0(r3)           */
+    if ((s32)c->gpr[0] == 0) {                      /* cmpwi r0, 0 ; beq ...       */
+        o_lfs(c, 1, 0x808883DCu);                   /* lfs  f1, lbl_808883DC       */
+        return (f32)c->fpr[1];
+    }
+    o_lfs(c, 1, c->gpr[3] + 0x4cu);                 /* lfs  f1, 0x4c(r3)           */
+    return (f32)c->fpr[1];
+}
+
+/* ---- u32 fn_805B6958(void) -------------------------------------------------------------------- */
+static u32 o_fn_805B6958(CPUState* c) {
+    c->gpr[3] = 0x807C9AA0u;                        /* lis/addi lbl_807C9AA0@ha/@l */
+    c->gpr[0] = mem_read32(c, c->gpr[3] + 0xa0u);   /* lwz  r0, 0xa0(r3)           */
+    if ((s32)c->gpr[0] == 0) {                      /* cmpwi r0, 0 ; beq ...       */
+        c->gpr[3] = 0u;                             /* li   r3, 0                  */
+        return c->gpr[3];
+    }
+    c->gpr[3] = mem_read32(c, c->gpr[3] + 0x50u);   /* lwz  r3, 0x50(r3)           */
+    return c->gpr[3];
+}
+
+/* ---- void atn_LoadHandle_constructor(void* self) ---------------------------------------------- */
+static void o_atn_LoadHandle_constructor(CPUState* c, u32 obj) {
+    c->gpr[4] = 0x8078FD70u;                        /* lis/addi lbl_8078FD70@ha/@l */
+    c->gpr[0] = 0u;                                 /* li   r0, 0x0                */
+    mem_write32(c, obj + 0x0u, c->gpr[4]);          /* stw  r4, 0x0(r3)            */
+    mem_write32(c, obj + 0x4u, c->gpr[0]);          /* stw  r0, 0x4(r3)            */
+}
+
+/* ---- u32 atn_LoadHandle_getData(const void* self) ---------------------------------------------- */
+static u32 o_atn_LoadHandle_getData(CPUState* c, u32 obj) {
+    c->gpr[3] = mem_read32(c, obj + 0x4u);          /* lwz    r3, 0x4(r3)          */
+    if ((s32)c->gpr[3] == 0) {                      /* cmpwi  r3, 0x0 ; beq ...    */
+        c->gpr[3] = 0u;                             /* li     r3, 0x0              */
+        return c->gpr[3];
+    }
+    c->gpr[3] = mem_read32(c, c->gpr[3] + 0x48u);   /* lwz    r3, 0x48(r3)         */
+    return c->gpr[3];
+}
+
 int main(void) {
     unsigned int index;
     cpu_setup();
-    /* the three .sdata2 constants at their retail addresses (the port reads them from the image) */
+    /* the .sdata2 / .sdata constants at their retail addresses (the port reads them from the image) */
     mem_write32(&s_cpu, 0x80888550u, 0x3F800000u);   /* 1.0 */
     mem_write32(&s_cpu, 0x80888578u, 0x3F000000u);   /* 0.5 */
     mem_write32(&s_cpu, 0x8088857Cu, 0x40400000u);   /* 3.0 */
+    mem_write32(&s_cpu, 0x80880C98u, 0x00000000u);   /* 0.0 - fn_800A08E0's f1 */
+    mem_write32(&s_cpu, 0x80880C9Cu, 0x3F800000u);   /* 1.0 - fn_800A08E0's f0 */
+    mem_write32(&s_cpu, 0x808883DCu, 0x00000000u);   /* 0.0 - fn_805B6934's fallback */
 
     for (index = 0; index < 2048u; ++index) {
-        float result = 0.0f;
+        unsigned int ret = 0u;
         int fn = tls_case_function(index);
         clear_fprs(&s_cpu);
         tls_case_write(index, store_word);
@@ -205,17 +298,32 @@ int main(void) {
             o_PSMTXQuat(&s_cpu, TLS_CASE_MTX, TLS_CASE_Q);
         } else if (fn == TLS_CASE_MTXMULTVEC) {
             o_PSMTXMultVec(&s_cpu, TLS_CASE_M, TLS_CASE_SRC, TLS_CASE_DST);
+        } else if (fn == TLS_CASE_GAUGE_INIT) {
+            o_fn_800A08E0(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_VTXHOOK) {
+            s_cpu.gpr[3] = tls_case_vtxhook_value(index);
+            o_fn_805E09A0(&s_cpu);
+        } else if (fn == TLS_CASE_NETSDK) {
+            ret = o_fn_806D4030(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_AUDIO_F) {
+            ret = bits_of_f32(o_fn_805B6934(&s_cpu));
+        } else if (fn == TLS_CASE_AUDIO_U) {
+            ret = o_fn_805B6958(&s_cpu);
+        } else if (fn == TLS_CASE_LH_CTOR) {
+            o_atn_LoadHandle_constructor(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_LH_GETDATA) {
+            ret = o_atn_LoadHandle_getData(&s_cpu, TLS_CASE_OBJ);
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
             if (fn == TLS_CASE_DOT)
-                result = o_PSVECDotProduct(&s_cpu);
+                ret = bits_of_f32(o_PSVECDotProduct(&s_cpu));
             else if (fn == TLS_CASE_SQUAREMAG)
-                result = o_PSVECSquareMag(&s_cpu);
+                ret = bits_of_f32(o_PSVECSquareMag(&s_cpu));
             else
-                result = o_PSVECMag(&s_cpu);
+                ret = bits_of_f32(o_PSVECMag(&s_cpu));
         }
-        tls_case_report(index, load_word, bits_of_f32, result);
+        tls_case_report(index, load_word, ret);
     }
     return 0;
 }

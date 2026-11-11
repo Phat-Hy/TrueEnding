@@ -1,5 +1,5 @@
 /* =============================================================================================
- * 5c.46 AP-FA: THE PROBE - the five transliterated functions driven from the SAME case generator
+ * 5c.46 AP-FA: THE PROBE - the transliterated functions driven from the SAME case generator
  * as `port/code/oracle_ref.c`, through the port's own model, on REAL guest memory mapped at its
  * real address.
  *
@@ -7,9 +7,14 @@
  * not the model is shared: `code_cases.h` builds the operands, both programs write them as
  * big-endian guest words, and `tls_case_report` prints the same line.
  *
- * The three .sdata2 constants are read from `orig/main.dol` - the RETAIL image - through their
- * symbols, so this program also proves the label addresses and the big-endian float read; the
- * oracle hard-codes the same three values, so a disagreement fails the comparison.
+ * The .sdata2 constants are read from `orig/main.dol` - the RETAIL image - through their symbols,
+ * so this program also proves the label addresses and the big-endian float read; the oracle
+ * hard-codes the same values, so a disagreement fails the comparison.
+ *
+ * AP-FB (BATCH 1) added the seven integer / pointer leaves. They take GUEST POINTERS, so the
+ * objects they write live in MEM1 at `TLS_CASE_OBJ` and every word is read back through
+ * `tls_be32_ld` - the AP-FA lesson (c) again: a function that takes guest pointers cannot be tested
+ * with a host array.
  * ============================================================================================= */
 
 #include "../platform/tls_platform.h"
@@ -21,12 +26,6 @@
 
 static void store_word(u32 addr, u32 bits) { tls_be32_st((void*)(uintptr_t)addr, bits); }
 static u32 load_word(u32 addr) { return tls_be32_ld((void*)(uintptr_t)addr); }
-
-static u32 bits_of_f32(float v) {
-    u32 bits;
-    __builtin_memcpy(&bits, &v, 4);
-    return bits;
-}
 
 static void report(const char* why) {
     __builtin_printf("PROBE FAILED: %s\n", why);
@@ -47,7 +46,7 @@ int main(void) {
     tls_gqr_reset();
 
     for (index = 0; index < 2048u; ++index) {
-        float result = 0.0f;
+        unsigned int ret = 0u;
         int fn = tls_case_function(index);
         tls_case_write(index, store_word);
         if (fn == TLS_CASE_MTXQUAT || fn == TLS_CASE_MTXMULTVEC) {
@@ -57,19 +56,50 @@ int main(void) {
             for (i = 0; i < 12; ++i) store_word(TLS_CASE_MTX + 4u * (unsigned int)i, 0u);
             for (i = 0; i < 3; ++i) store_word(TLS_CASE_DST + 4u * (unsigned int)i, 0u);
         }
-        if (fn == TLS_CASE_MTXQUAT)
+        switch (fn) {
+        case TLS_CASE_MTXQUAT:
             PSMTXQuat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_Q);
-        else if (fn == TLS_CASE_MTXMULTVEC)
+            break;
+        case TLS_CASE_MTXMULTVEC:
             PSMTXMultVec((const void*)(uintptr_t)TLS_CASE_M, (const void*)(uintptr_t)TLS_CASE_SRC,
                          (void*)(uintptr_t)TLS_CASE_DST);
-        else if (fn == TLS_CASE_DOT)
-            result = PSVECDotProduct((const void*)(uintptr_t)TLS_CASE_A,
-                                     (const void*)(uintptr_t)TLS_CASE_B);
-        else if (fn == TLS_CASE_SQUAREMAG)
-            result = PSVECSquareMag((const void*)(uintptr_t)TLS_CASE_A);
-        else
-            result = PSVECMag((const void*)(uintptr_t)TLS_CASE_A);
-        tls_case_report(index, load_word, bits_of_f32, result);
+            break;
+        case TLS_CASE_DOT:
+            ret = tls_case_bits_of_f32(PSVECDotProduct((const void*)(uintptr_t)TLS_CASE_A,
+                                                       (const void*)(uintptr_t)TLS_CASE_B));
+            break;
+        case TLS_CASE_SQUAREMAG:
+            ret = tls_case_bits_of_f32(PSVECSquareMag((const void*)(uintptr_t)TLS_CASE_A));
+            break;
+        case TLS_CASE_MAG:
+            ret = tls_case_bits_of_f32(PSVECMag((const void*)(uintptr_t)TLS_CASE_A));
+            break;
+        /* ---- AP-FB: the integer / pointer leaves ------------------------------------------- */
+        case TLS_CASE_GAUGE_INIT:
+            fn_800A08E0((void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        case TLS_CASE_VTXHOOK:
+            fn_805E09A0(tls_case_vtxhook_value(index));
+            break;
+        case TLS_CASE_NETSDK:
+            ret = fn_806D4030((void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        case TLS_CASE_AUDIO_F:
+            ret = tls_case_bits_of_f32(fn_805B6934());
+            break;
+        case TLS_CASE_AUDIO_U:
+            ret = fn_805B6958();
+            break;
+        case TLS_CASE_LH_CTOR:
+            atn_LoadHandle_constructor((void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        case TLS_CASE_LH_GETDATA:
+            ret = atn_LoadHandle_getData((const void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        default:
+            break;
+        }
+        tls_case_report(index, load_word, ret);
     }
     return 0;
 }
