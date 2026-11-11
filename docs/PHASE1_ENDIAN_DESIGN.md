@@ -5,11 +5,13 @@
 > sites were never counted, rewritten OR refused — and the identity `934 + 10 + 73 == 1017` was
 > satisfied the whole time. The census is **1 140 sites in 303 units** and the identity is
 > **`1051 + 10 + 79 == 1140`**. (2) **Pass 2 exists** (`tools/port_endian_typed.py`): the typed
-> guest-pointer VARIABLE class, **74 sites = 51 rewritten + 13 refused + 10 byte**, run by the same
-> `port_endian.py --out` command. (3) **The residual in §6 is DONE for the typed-pointer class and
-> re-priced for a class nobody counted**: **296 guest-pointer puns** (`*(T **)`, 191 reads / 103
-> writes) — see §11.5. (4) **The data layer in §8 is COMPLETE**: **350 symbols**, the link is
-> **228 distinct** (225 CODE + 2 boot parameters + `WinMain`). §10's ordering is superseded by §11.6.
+> guest-pointer VARIABLE class, **74 sites = 51 rewritten + 13 refused + 10 byte**. (3) **Pass 3
+> exists** (`tools/port_endian_ptr.py`): the **guest-POINTER pun** class (`*(T **)`, a 4-byte guest
+> pointer behind an 8-byte host read/write) — **296 sites: 193 rewritten reads + 103 rewritten writes
+> + 0 refused == 296**, the LAST endianness class in the tree. (4) **The data layer in §8 is COMPLETE**:
+> **350 symbols**, the link is **228 distinct** (225 CODE + 2 boot parameters + `WinMain`). All three
+> passes run from ONE command — `python tools/port_endian.py --out port/generated/c_only_be` — and the
+> tree still compiles **990/990**. §10's ordering is superseded by §11.6.
 
 > 5c.46 **AP-EX**. `src/` is read-only by project rule, so this cannot be an edit to the decompiled
 > files. It is a **build-side source transform over the generated copy** plus a **guest-memory access
@@ -374,7 +376,7 @@ symbol that is called is never given an address — and print the classification
 **The link, re-measured**: **371 occurrences / 228 distinct, 0 `lbl_*` left** = **225 CALLED**
 (153 `fn_*` + 35 named game functions + 23 `OS*` + 8 `PPC*` + 6 `__*`) **+ 2 data + 1 absent**.
 
-### 11.5 A class nobody counted: 296 GUEST-POINTER puns (`*(T **)`)
+### 11.5 The last endianness class, FOUND AND LANDED: 296 GUEST-POINTER puns (`*(T **)`)
 
 A guest pointer is **4 bytes**. The tree reads and writes them through `*(T **)p`, which is a **HOST**
 pointer — **8 bytes** on x86-64 — so a read takes the next guest word with it and **a write corrupts
@@ -389,13 +391,37 @@ guest-POINTER pun sites `*(T**)`: 296 in 101 unit(s)
                game_camp_quest_log.c 12, game_net_sdk_036.c 7, game_net_spectate_hud.c 7
 ```
 
-It is invisible to **both** transform censuses (pass 1 needs exactly one `*`; pass 2 only sees named
+It was invisible to **both** transform censuses (pass 1 needs exactly one `*`; pass 2 only sees named
 variables) **and** to the build's pun scanner — three instruments sharing two blind spots is not three
-measurements. The mechanism is named and cheap: `tls_beptr_ld(const void *) -> void *` (read a
-big-endian u32, widen) and `tls_beptr_st(void *, const void *)` (narrow, store 4 bytes), **correct only
-under the fixed-address model of §8** (a 32-bit guest address is a valid host pointer because MEM1 is
-mapped at 0x80000000). It also turns 103 8-byte writes into 4-byte ones, i.e. it is a memory-model
-change as well as a byte-order one — which is why it is **measured here and not rewritten this session**.
+measurements. **PASS 3 rewrites it** (`tools/port_endian_ptr.py`, the last stage of
+`port_endian.py --out`):
+
+| source shape | rewritten to |
+|---|---|
+| *(void **)p (read) | `tls_beptr_ld(p)` |
+| *(void **)p = v; | `tls_beptr_st(p, v);` |
+| *(void **)((u8 *)p + 0x14) | `tls_beptr_ld(((u8 *)p + 0x14))` |
+| *(void **)0x80003130 | `tls_beptr_ld((void *)0x80003130)` |
+| *(u8 **)(*(u8 **)((u8 *)p + 0x14) + 8) | `tls_beptr_ld((tls_beptr_ld(((u8 *)p + 0x14)) + 8))` (nested) |
+
+**The census and the identity**: **296 sites — 193 rewritten reads + 103 rewritten writes + 0 refused
+== 296**, in 101 units. The refusals it implements are real and cost nothing here: an unbracketable
+operand, a cast with more than two `*`, `op=`/`++`, a **host allocation on the right-hand side**
+(truncating a 64-bit host pointer to 4 bytes is a different bug), a write that is not the leftmost
+operand of a plain statement. A single-`*` cast is *not counted* — that is pass 1's class, and counting
+another pass's sites would inflate this census (its first run did exactly that: 385 "sites", 89 of them
+pass 1's).
+
+**The accessors**: `tls_beptr_ld(const void *) -> void *` reads a big-endian u32 and widens;
+`tls_beptr_st(void *, const void *)` narrows and stores **4 bytes**. Their **precondition is the memory
+model of §8** — the guest is mapped at its real address, so a 32-bit guest address IS a host pointer.
+That is stated in `tls_be.h` next to the pair, because under a malloc-based model the same rewrite would
+be wrong. The vector test now proves the two properties that matter: `beptr 0x8087FEB8` round-trips, and
+**`beptr store did NOT touch the next word`** (the bytes after the slot are checked explicitly — that is
+the defect, not the byte order).
+
+**And the fixed point**: re-running pass 3 over its own output finds **0** sites (0 rewritten, 0
+refused) — the class is fully covered.
 
 ### 11.6 The work list, now (supersedes §10)
 
@@ -403,8 +429,11 @@ change as well as a byte-order one — which is why it is **measured here and no
    990/990, fixed point 0.
 2. ~~The generated data script~~ — **DONE (AP-EY)**: 350 symbols, suffix cross-checked, 2 boot parameters
    named, link 247 -> 228.
-3. **The guest-pointer pun class** (§11.5): 296 sites, 191 reads / 103 writes, mechanism named
-   (`tls_beptr_ld/st`), census identity already measured. **This is the last endianness-class item.**
+3. ~~The guest-pointer pun class~~ — **DONE (AP-EY 3/3)**: 296 sites (193 reads / 103 writes), 0
+   refusals, fixed point 0, 990/990. **The endianness retrofit is now COMPLETE for every class it
+   names**, and the only byte-order work left is whatever a NEW class turns out to be — which now has a
+   procedure: enumerate the shape by hand, count it, make the identity an equation, and run the transform
+   on its own output.
 4. **The 225 CALLED symbols**, in three different kinds of work: **23 `OS*`** = the 8 excluded units,
    i.e. the port's **platform layer** (a design decision, not a link fix); **153 `fn_*`** = functions
    whose units the tree does not contain (**decompilation**); **8 `PPC*` + 6 `__*`** = 3-line shims whose
