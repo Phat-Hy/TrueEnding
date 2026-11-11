@@ -1163,6 +1163,62 @@ static void o_fn_805ED2C0(CPUState* c) {
     }
 }
 
+/* ---- u32 fn_800D6898(void* self, void* obj, u32 index) - 272 PPC bytes, retail 0x800D6898 -----
+ * THE SECOND READING OF THE THREE CALLEES TOO: the port calls the tree's own C bodies
+ * (`src/GXTexture.c`), so the oracle reads the same three words itself - `obj+0x14` as a guest word,
+ * `obj+0x1f` as a byte, and `((obj[0xc] & 0xFFFFFF) << 5)` as the key. The comparison therefore
+ * covers the borrowed bodies as well as this one. */
+static u32 o_fn_800D6898(CPUState* c, u32 self, u32 obj, u32 index) {
+    u32 r27 = obj, r31 = self, r28 = index;
+    u32 r30, r29, r3, r5, r6, r7, r4, r0;
+    s32 ctr;
+
+    r3 = mem_read32(c, r27 + 0x14u);                    /* bl fn_80616400       @0x800D68B8 */
+    r30 = r3;                                           /* or r30, r3, r3       @0x800D68BC */
+    r3 = (u32)mem_read8(c, r27 + 0x1fu);                /* bl fn_80616430       @0x800D68C4 */
+    r29 = r3 & 0xFFu;                                   /* rlwinm r29,r3,0,24,31 @0x800D68C8 */
+    r3 = (mem_read32(c, r27 + 0x0cu) & 0x00FFFFFFu) << 5;   /* bl fn_806163B0   @0x800D68D0 */
+    r5 = mem_read32(c, r31 + 0x8u);                     /* lwz  r5, 8(r31)      @0x800D68D4 */
+    r4 = r31;                                           /* or   r4, r31, r31    @0x800D68D8 */
+    r6 = 0xFFFFFFFFu;                                   /* li   r6, -1          @0x800D68DC */
+    r7 = 0u;                                            /* li   r7, 0           @0x800D68E0 */
+    ctr = (s32)r5;                                      /* mtctr r5             @0x800D68E4 */
+    if (ctr > 0) {                                      /* cmpwi r5,0 ; ble     @0x800D68E8 */
+        do {
+            r0 = mem_read32(c, r4 + 0x18Cu);            /* lwz r0,396(r4)       @0x800D68F0 */
+            if (r3 == r0) {                             /* cmplw r3,r0 ; bne    @0x800D68F4 */
+                r6 = r7;
+                break;
+            }
+            r4 += 4u;
+            r7 += 1u;
+            --ctr;
+        } while (ctr != 0);
+    }
+    if (r6 == 0xFFFFFFFFu) {                            /* cmpwi r6,-1 ; bne    @0x800D6910 */
+        if ((s32)r5 == 0) {
+            /* the guest traps; the oracle records the fact instead of dividing */
+            c->gpr[3] = 0u;
+            return 0u;
+        }
+        r0 = (u32)((s32)r28 / (s32)r5);                 /* divw r0, r28, r5     @0x800D6918 */
+        r0 = r0 * r5;                                   /* mullw                @0x800D691C */
+        r6 = r28 - r0;                                  /* subf                 @0x800D6920 */
+        r4 = r31 + (r6 << 2);                           /* slwi/add             @0x800D6924 */
+        mem_write32(c, r4 + 0x18Cu, r3);                /* stw r3,396(r4)       @0x800D692C */
+    }
+    r0 = r30 - 8u;                                      /* subi r0, r30, 8      @0x800D6930 */
+    r3 = 0u;                                            /* li   r3, 0           @0x800D6934 */
+    if (r0 > 2u) {                                      /* cmplwi r0,2 ; ble    @0x800D6938 */
+        if (r30 == 6u) {                                /* cmpwi r30,6 ; bne    @0x800D693C */
+            r3 = r31 + (r6 << 4) + ((r29 != 0u) ? 0x10Cu : 0x0Cu);
+        } else {
+            r3 = r31 + (r6 << 4) + ((r29 != 0u) ? 0x0Cu : 0x8Cu);
+        }
+    }
+    return r3;
+}
+
 int main(void) {
     unsigned int index;
 
@@ -1282,6 +1338,11 @@ int main(void) {
             s_cpu.msr = 0x00002000u;
             s_cpu.hid2 = PPC_HID2_PSE | PPC_HID2_LSQE;
             ret = 0u;
+        } else if (fn == TLS_CASE_DEPTHGET) {
+            u32 n, cls, flag, arg, key;
+            int hit;
+            tls_case_depth_params(index, &n, &hit, &cls, &flag, &arg, &key);
+            ret = o_fn_800D6898(&s_cpu, TLS_CASE_DEPTH, TLS_CASE_DEPTH_OBJ, arg);
         } else if (fn >= TLS_CASE_DESTROY) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven

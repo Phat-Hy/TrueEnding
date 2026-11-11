@@ -209,6 +209,16 @@ int main(void) {
             PPCMthid2(0x20000000u);          /* PSE | ... : the oracle's cpu_setup baseline */
             break;
         }
+        /* ---- AP-FK: the depth-sort record lookup --------------------------------------------- */
+        case TLS_CASE_DEPTHGET: {
+            u32 n, cls, flag, key;
+            int hit;
+            u32 arg;
+            tls_case_depth_params(index, &n, &hit, &cls, &flag, &arg, &key);
+            ret = fn_800D6898((void*)(uintptr_t)TLS_CASE_DEPTH,
+                              (void*)(uintptr_t)TLS_CASE_DEPTH_OBJ, arg);
+            break;
+        }
         default:
             break;
         }

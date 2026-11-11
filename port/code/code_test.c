@@ -183,11 +183,11 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FJ: RE-EMITTED (not hand-edited), because the case generator now has 27 kinds
-     * rather than 25 and every index >= 25 maps to a different function - AP-FB trap (a) a
-     * SEVENTH time, and the reason the emitter exists. 48 fixtures over 16 kinds.
-     * Kinds 25/26 (AP-FJ) are on the emitter's skip list for the same reason as 12/17/18-24:
-     * their lines mix named words, digests and a call log. */
+    /* 5c.46 AP-FK: RE-EMITTED (not hand-edited), because the case generator now has 28 kinds
+     * rather than 27 and every index >= 27 maps to a different function - AP-FB trap (a) an
+     * EIGHTH time. 51 fixtures over 17 kind(s) covered, and this table covers the depth kind (16 words: the
+     * return + the fifteen-word slot window) because it IS a contiguous word list.
+     * Kinds 12/17/18-26 are on the emitter's skip list (call logs, digests, scattered words). */
     { 0, 1, { 0x007FFFFF } },
     { 1, 1, { 0x450DE7D0 } },
     { 2, 1, { 0x4244A665 } },
@@ -204,39 +204,43 @@ static const fixture s_fixture[] = {
     { 14, 1, { 0x00000000 } },
     { 15, 1, { 0xFFFFFFFF } },
     { 16, 1, { 0x81703006 } },
-    { 27, 1, { 0xC5186A73 } },
-    { 28, 1, { 0x449A4ABA } },
-    { 29, 1, { 0x42073415 } },
-    { 30, 4, { 0x00000000, 0x4299BC34, 0xC489D426, 0x4519E730 } },
-    { 31, 13, { 0x00000000, 0x3E8BAB34, 0xBF23035C, 0xBF389FA5, 0x00000000, 0xBF3718C4, 0x3EBBF9A4, 0xBF183E33, 0x00000000, 0x3F24B9EE, 0x3F2D93C7, 0xBEB5E733, 0x00000000 } },
-    { 32, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 33, 2, { 0x00000000, 0x3BCBAFD1 } },
-    { 34, 2, { 0x4202885E, 0xC2035425 } },
-    { 35, 1, { 0x00000000 } },
-    { 36, 1, { 0x4004980A } },
-    { 37, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 38, 1, { 0x00000000 } },
-    { 40, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 41, 1, { 0xA527FD06 } },
-    { 42, 1, { 0xFFFFFFFF } },
-    { 43, 1, { 0x00000000 } },
-    { 54, 1, { 0x405B09E0 } },
-    { 55, 1, { 0x415CBAAC } },
-    { 56, 1, { 0x7FC00001 } },
-    { 57, 4, { 0x00000000, 0x4121924A, 0xC48ACA62, 0x449496AE } },
-    { 58, 13, { 0x00000000, 0x3EC3F64C, 0xBF21BBE0, 0x3F2C9009, 0x00000000, 0x3F36A618, 0xBE85D584, 0xBF266CFE, 0x00000000, 0x3F164010, 0x3F3AD0ED, 0x3EB38FCE, 0x00000000 } },
-    { 59, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 60, 2, { 0x00000000, 0x4BED857C } },
-    { 61, 2, { 0xC008C0E3, 0xC20630E6 } },
-    { 62, 1, { 0x42021A31 } },
-    { 63, 1, { 0x00000000 } },
-    { 64, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 65, 1, { 0x4000CFFC } },
-    { 67, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 68, 1, { 0xBEC2CB56 } },
-    { 69, 1, { 0x00000002 } },
-    { 70, 1, { 0x81703006 } },
-    /* 16 kind(s) covered */
+    { 27, 16, { 0x8170B80C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x00000000, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 28, 1, { 0x431BA59E } },
+    { 29, 1, { 0x448ECFF0 } },
+    { 30, 1, { 0x42100EC5 } },
+    { 31, 4, { 0x00000000, 0x42256C40, 0x4496BD64, 0x4512D8A8 } },
+    { 32, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 33, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 34, 2, { 0x00000000, 0x5DB32982 } },
+    { 35, 2, { 0x41610861, 0x41AC064C } },
+    { 36, 1, { 0xC2027F97 } },
+    { 37, 1, { 0x00000000 } },
+    { 38, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 39, 1, { 0x00000000 } },
+    { 41, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 42, 1, { 0x571D7D2E } },
+    { 43, 1, { 0xFFFFFFFF } },
+    { 44, 1, { 0x00000000 } },
+    { 55, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 56, 1, { 0x7FC00000 } },
+    { 57, 1, { 0x415C5A22 } },
+    { 58, 1, { 0x423C8A24 } },
+    { 59, 4, { 0x00000000, 0x42D6C5F8, 0x4294BCC2, 0x42CFB704 } },
+    { 60, 13, { 0x00000000, 0x3E8A4331, 0x3F3312C3, 0xBF296150, 0x00000000, 0xBF1E638E, 0xBECD08DD, 0xBF2D0784, 0x00000000, 0xBF3CDD55, 0x3F1785A9, 0x3EA63827, 0x00000000 } },
+    { 61, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 62, 2, { 0x00000000, 0x0F8278DE } },
+    { 63, 2, { 0xC000891D, 0xC00C77D8 } },
+    { 64, 1, { 0x7FC00001 } },
+    { 65, 1, { 0x00000000 } },
+    { 66, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 67, 1, { 0x00000000 } },
+    { 69, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 70, 1, { 0x17173DA3 } },
+    { 71, 1, { 0x00000002 } },
+    { 72, 1, { 0x81703006 } },
+    { 83, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    /* 17 kind(s) covered */
+
 
 };
 
@@ -267,6 +271,8 @@ static unsigned int kind_region_base(int fn) {
     if (fn == TLS_CASE_NETSDK)     return TLS_CASE_OBJ;
     if (fn == TLS_CASE_LH_CTOR)    return TLS_CASE_OBJ;
     if (fn == TLS_CASE_FIELD_INIT) return TLS_CASE_OBJ;
+    /* AP-FK: the depth-sort key table, always the full eight words */
+    if (fn == TLS_CASE_DEPTHGET)   return TLS_CASE_DEPTH + TLS_CASE_DEPTH_WINOFF;
     return 0u;
 }
 static unsigned int kind_region_count(int fn) {
@@ -277,6 +283,7 @@ static unsigned int kind_region_count(int fn) {
     if (fn == TLS_CASE_NETSDK)     return 1u;
     if (fn == TLS_CASE_LH_CTOR)    return 2u;
     if (fn == TLS_CASE_FIELD_INIT) return 7u;
+    if (fn == TLS_CASE_DEPTHGET)   return TLS_CASE_DEPTH_KEYS;
     return 0u;
 }
 
@@ -342,6 +349,13 @@ static unsigned int run_case(unsigned int index) {
     case TLS_CASE_SHOCK_FREE:
         shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
         return 0u;
+    case TLS_CASE_DEPTHGET: {
+        u32 n, cls, flag, key, arg;
+        int hit;
+        tls_case_depth_params(index, &n, &hit, &cls, &flag, &arg, &key);
+        return fn_800D6898((void*)(uintptr_t)TLS_CASE_DEPTH,
+                           (void*)(uintptr_t)TLS_CASE_DEPTH_OBJ, arg);
+    }
     default:
         return 0u;
     }
@@ -1138,6 +1152,93 @@ static void test_locked_cache(void) {
         put_word(TLS_GUEST_LOCKED_BASE + 4u * i, 0u);
 }
 
+/* =============================================================================================
+ * AP-FK: THE DEPTH-SORT LOOKUP - what only a targeted test can say.
+ *
+ * The comparison covers twelve shapes x 2 048/28 cases against the oracle. This states the five
+ * facts a reader should be able to see, on fields this test plants itself:
+ *   1. a HIT returns `self + 16i + off` for the class/flag in force, and writes NOTHING;
+ *   2. a MISS writes the key at `self + 0x18C + 4*(arg % n)` and returns the same shape;
+ *   3. classes 8, 9 and 10 return 0, and **class 0 does NOT** (`cmplwi` is unsigned: 0-8 wraps);
+ *   4. the class-6 arm and the other arm pick DIFFERENT offsets for the same flag;
+ *   5. a ZERO count on the miss path is the guest's division by zero - a NAMED FATAL here
+ *      (setjmp/longjmp, the platform test's pattern), not a silent 0.
+ * ============================================================================================= */
+static void test_depth_lookup(void) {
+    u8* self = (u8*)(uintptr_t)TLS_CASE_DEPTH;
+    u8* obj  = (u8*)(uintptr_t)TLS_CASE_DEPTH_OBJ;
+    u32 key = 0x0042A000u;                      /* ((w & 0xFFFFFF) << 5) of 0x2150 below */
+    u32 r;
+
+    /* key: (obj[0xc] & 0xFFFFFF) << 5 - plant the word whose low 24 bits give exactly `key` */
+    put_word(TLS_CASE_DEPTH_OBJ + 0x0cu, (key >> 5) | 0xAB000000u);
+    ok((get_word(TLS_CASE_DEPTH_OBJ + 0x0cu) & 0x00FFFFFFu) << 5 == key,
+       "the planted word yields the intended key");
+
+    /* ---- a HIT at index 2 of 4, class 6, flag 1 ------------------------------------------- */
+    put_word(TLS_CASE_DEPTH + 0x08u, 4u);
+    put_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 0u, key ^ 1u);
+    put_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 4u, key ^ 1u);
+    put_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 8u, key);
+    put_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 12u, key ^ 1u);
+    put_word(TLS_CASE_DEPTH_OBJ + 0x14u, 6u);
+    put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 1u);            /* the byte at +0x1f */
+    r = fn_800D6898(self, obj, 99u);
+    ok(r == TLS_CASE_DEPTH + 2u * 16u + 0x10Cu, "a HIT returns self + 16i + 0x10C (class 6, flag 1)");
+    ok(get_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 8u) == key, "a HIT does not disturb the table");
+
+    /* the same hit with flag 0 is the OTHER offset of the class-6 arm */
+    put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 0u);
+    r = fn_800D6898(self, obj, 99u);
+    ok(r == TLS_CASE_DEPTH + 2u * 16u + 0x0Cu, "class 6, flag 0 -> +0x0C (a different offset)");
+
+    /* a NON-6 class with flag 1 is +0x0C; with flag 0 it is +0x8C */
+    put_word(TLS_CASE_DEPTH_OBJ + 0x14u, 0x08012345u);
+    put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 1u);
+    ok(fn_800D6898(self, obj, 0u) == TLS_CASE_DEPTH + 2u * 16u + 0x0Cu, "non-6, flag 1 -> +0x0C");
+    put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 0u);
+    ok(fn_800D6898(self, obj, 0u) == TLS_CASE_DEPTH + 2u * 16u + 0x8Cu, "non-6, flag 0 -> +0x8C");
+
+    /* ---- a MISS: the key is written at (arg % n) ------------------------------------------ */
+    put_word(TLS_CASE_DEPTH + 0x08u, 4u);
+    put_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 8u, key ^ 1u);   /* un-hit the table */
+    put_word(TLS_CASE_DEPTH_OBJ + 0x14u, 6u);
+    put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 0u);
+    r = fn_800D6898(self, obj, 7u);                                       /* 7 % 4 == 3 */
+    ok(r == TLS_CASE_DEPTH + 3u * 16u + 0x0Cu, "a MISS returns the record at arg % n");
+    ok(get_word(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 12u) == key, "the MISS writes the key there");
+
+    /* ---- the class arms: 8/9/10 return 0, and 0 DOES NOT ----------------------------------- */
+    {
+        static const u32 classes[5] = { 8u, 9u, 10u, 0u, 7u };
+        int i;
+        put_word(TLS_CASE_DEPTH_OBJ + 0x1cu, 0u);          /* flag 0, so a non-6 class is +0x8C */
+        for (i = 0; i < 5; ++i) {
+            put_word(TLS_CASE_DEPTH_OBJ + 0x14u, classes[i]);
+            r = fn_800D6898(self, obj, 0u);
+            if (i < 3)
+                ok(r == 0u, "classes 8, 9 and 10 return 0 (the early return)");
+            else
+                ok(r == TLS_CASE_DEPTH + 3u * 16u + 0x8Cu,
+                   "a class BELOW 8 does NOT take the early return (cmplwi is UNSIGNED)");
+        }
+    }
+
+    /* ---- the division by zero, PROVEN TO FIRE --------------------------------------------- */
+    put_word(TLS_CASE_DEPTH + 0x08u, 0u);
+    s_halt_count = 0;
+    s_halt_reason[0] = 0;
+    tls_platform_set_halt(test_halt);
+    if (setjmp(s_halt_jmp) == 0) {
+        (void)fn_800D6898(self, obj, 1u);
+        ok(0, "a zero count on the miss path must halt (it is the guest's division by zero)");
+    } else {
+        ok(s_halt_count == 1, "a zero count on the miss path halts exactly once");
+        ok(has_text(s_halt_reason, "ZERO depth count"), "and the fatal is NAMED");
+    }
+    tls_platform_set_halt((void (*)(const char*))0);
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -1156,7 +1257,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FJ) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FK) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1205,6 +1306,9 @@ int main(void) {
     test_mem_get_alloc_size();
     tls_flush();
     test_locked_cache();
+    tls_flush();
+    /* AP-FK */
+    test_depth_lookup();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

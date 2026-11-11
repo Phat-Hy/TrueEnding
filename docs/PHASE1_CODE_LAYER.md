@@ -1687,3 +1687,129 @@ them as work", which is the tool telling the reader exactly this and the brief n
 **Not landed in AP-FJ**: it is a body of its own with its own case kind and its own two readings, and
 this batch's subject was the two decisions above. It is the next session's first job, with a price that
 is now 1/25th of the head's.
+---
+
+## 18. AP-FK (BATCH 9): THE RE-PRICED BODY LANDS — `fn_800D6898`, one transliteration, and a SIGNED MODULUS that writes before its own table
+
+AP-FJ re-priced this body from "REFUSED, a 4-body chain" to **1 body / 272 PPC bytes** (§17.7). This
+batch pays it, and the body turned out to have a property nothing in the brief had noticed: the
+`divw`/`mullw`/`subf` that chooses the table slot is **signed**, so a negative argument writes
+*below* the table and returns a record pointer *before* the container.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 14/14 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 345 passed, 0 failed ===
+    link: 221 undefined reference occurrence(s), 166 distinct
+      CALLED (needs CODE): 165   A 161 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 62 + still-missing 166
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0      (28 kinds, was 27)
+python tools/port_code_proto.py   -> 32 implemented = 32 defined + 0 ; 24 call sites = 18 compatible + 6 refused
+python tools/port_boot_order.py   -> 166 missing, READY 158 / BLOCKED 3, share 0.488 %
+python tools/port_defsym.py       -> census 603 = placed 376 + CODE 224 + unresolved 3  (449C4E26, unchanged)
+python tools/port_chain.py fn_800D6898 -> 0 bodies to write (and the three callees read as native)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**No runner byte moved** (`A305A6E7…` / `21DD1C9A…`), so no gate is owed.
+
+### 18.1 The body, and the three accessors it BORROWS
+
+```
+u32 fn_800D6898(void* self, void* obj, u32 index)        retail 0x800D6898, 68 instructions
+    r30 = fn_80616400(obj)      the CLASS word (obj+0x14)
+    r29 = fn_80616430(obj)      ONE bit (obj+0x1f & 1)
+    r3  = fn_806163B0(obj)      the KEY: ((obj[0xc] & 0xFFFFFF) << 5)
+    n   = self[0x8]             a SIGNED count
+    search self[0x18C + 4i] for the key, i < n   ->  r6 = i, or r6 = index % n and the key is WRITTEN there
+    (unsigned)(r30 - 8) <= 2    -> return 0                    (classes 8, 9, 10)
+    r30 == 6                    -> return self + 16*r6 + (r29 ? 0x10C : 0x0C)
+    otherwise                   -> return self + 16*r6 + (r29 ? 0x0C  : 0x8C)
+```
+
+The three callees are `src/GXTexture.c`'s C bodies, already `T` in `build/port_be/GXTexture.o`, so the
+port calls them (the `OSArena.c` pattern). **The oracle does not** - it reads the same three words
+itself - so the 2 048-case comparison proves the tree's accessors as well as this body. That is the
+only place in the code layer where the port's second reading covers a TREE body.
+
+### 18.2 THE SIGNED MODULUS WRITES BEFORE THE TABLE, AND RETURNS BEFORE THE CONTAINER
+
+`divw r0, r28, r5 ; mullw r0, r0, r5 ; subf r6, r0, r28` is C's `%` on a **signed** dividend, so the
+remainder carries the dividend's sign: for `index = 0x9E3779B1` (a negative `s32`) and `n = 2` the
+slot is **-1**, and the body then
+
+* writes the key at `self + 0x18C + 4*(-1)` = `self + 0x188` - four bytes **before** the table, still
+  inside the container, and
+* returns `self + 16*(-1) + 0x0C` = `self - 4` - **before the container**, which is a perfectly
+  ordinary pointer value and a perfectly ordinary thing for the retail to compute from a caller that
+  only ever passes a small non-negative index.
+
+`0x800D6954`'s `slwi r0, r6, 4` has no clamp and neither does the write. Measured in the compared
+output (`index 55`): the window word at `+0x188` holds the key and `ret` is `self - 4`.
+
+**That decided the report's shape.** The compared window is **fifteen words** (`+0x170 .. +0x1A8`),
+not the eight table entries: with `n <= 8` the slot lies in `(-n, n)`, so half the writes land below
+`+0x18C`. A window of the table alone would have compared `ret` and *nothing else* about the write.
+Fifteen is also the largest window a fixture row can hold (`fixture.bits[16]`, one of them the
+return), which is why it is 15 and not 16.
+
+### 18.3 `cmplwi` IS UNSIGNED, SO A CLASS BELOW 8 DOES NOT TAKE THE EARLY RETURN
+
+`subi r0, r30, 8 ; cmplwi r0, 2 ; ble` compares **unsigned**: a class of 0 gives `0 - 8 = 0xFFFFFFF8`,
+which is greater than 2, so classes 0..7 fall through to the record-pointer arms. Only 8, 9 and 10
+return 0. A "reasonable" signed re-derivation returns 0 for every class below 8 and **passes every
+case except that one** - which is exactly what the case generator now drives (`cls = 0` is one of its
+four class shapes) and what the test states:
+
+```
+ok(r == TLS_CASE_DEPTH + 3u * 16u + 0x8Cu,
+   "a class BELOW 8 does NOT take the early return (cmplwi is UNSIGNED)");
+```
+
+**The FIRST version of that check asserted +0x0C and failed**, because the flag was 0 at that point in
+the test (so a non-6 class is `+0x8C`) - the test's own expectation was the defect, not the body. It
+is the cheapest kind of failure and it is recorded because it was mine.
+
+### 18.4 Traps measured this session
+
+**(a) A MODULUS ON A SIGNED NEGATIVE DIVIDEND LANDS OUTSIDE ITS TABLE.** `arg % n` is negative for a
+negative `arg`, so the slot write precedes the table and the returned record pointer precedes the
+container (§18.2). A case set that only ever passes small positive indices cannot see it, and a
+report window sized to the table cannot compare it.
+
+**(b) AN ORDINAL-RANGE REPORT ARM CATCHES EVERY NEW KIND ABOVE ITS BOUND.** `tls_case_report`'s
+`if (fn >= TLS_CASE_DTOR)` branch ends in a TEXALLOC `else`, so the new kind (ordinal 27) printed
+`cache=… pay=… dig=…` - **and both sides agreed, so `differing: 0` did not notice**. The arm now
+carries `fn != TLS_CASE_DEPTHGET`. This is AP-FF's trap (c) in a different costume: a report that
+cannot describe its kind does not fail, it compares the wrong thing; the instrument that caught it
+was READING the emitted line, not the comparison.
+
+**(c) A DECOMPILED C CALLER CAN LOSE ITS ARGUMENTS.** `port_code_proto.py` finds **two real C call
+sites** in a COMPILED unit - `game_depth.c:211 void fn_800D6A80(void) { fn_800D6898(); }` and line
+218's twin - calling a three-parameter body with **zero arguments**. They are bucketed REFUSED (the
+arguments are absent from the source: AP-FA's refusal #3, the same as `vec3_dot`'s `PSVECDotProduct()`),
+and they are the mirror image of `mem_getAllocSize`'s 174 inert declarations: there the DECLARATION
+lied, here the CALL does. `24 = 18 + 6 refused` is the honest census.
+
+**(d) A FIXTURE ROW HOLDS SIXTEEN WORDS** (`fixture.bits[16]`, `{ index, words, bits }`), so a kind
+whose line is `ret + N words` can only be fixtured for `N <= 15`. The window in §18.2 was 16 for one
+run and the fixture path would have written past the struct; 15 is the boundary and the reason.
+
+### 18.5 What was refused, what was not placed, and what the layer introduced
+
+**Refused:** repairing `fn_800D6A80`/`fn_800D6B5C`'s argument-less call sites - the arguments are not
+in the source, so a repair is an invention (AP-FA refusal #3). The division-by-zero arm is a NAMED
+FATAL (`tls_platform_halt`), because the guest would take a program exception and this layer delivers
+none; the case set never drives it and `test_depth_lookup()` proves it fires.
+
+**Not placed:** nothing. `NEWLY undefined: 0`, and **no data symbols** - the depth container is the
+case generator's scratch (0x8170B800), not a guest global - so the census did not move:
+**`603 = 376 + 224 + 3`**, fixed point `449C4E26…`.
+
+**Introduced and supplied:** `port/code/depth.c` (the body, and the three `extern` declarations of the
+BORROWED accessors - not in `tls_guest_api.h`, for `OSArena.c`'s reason), the three harness-only
+transcriptions in `port/platform/test_guest_stubs.c` (the tests have no 990 objects; the PORT links
+the tree's own), the depth case kind, and the fifteen-word compared window.

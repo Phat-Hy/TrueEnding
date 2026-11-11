@@ -18,6 +18,19 @@
 #define TLS_TEST_CURRENT_THREAD_ADDR 0x800000E4u
 #define TLS_TEST_CURRENT_THREAD ((OSThread*)tls_guest_ptr(tls_guest_ld32(TLS_TEST_CURRENT_THREAD_ADDR)))
 
+/* ---------------------------------------------------------------------------------------------
+ * AP-FK: THE THREE ACCESSORS `fn_800D6898` BORROWS from `src/GXTexture.c` (lines 69/94/109). The
+ * PORT links the tree's own bodies - `nm build/port_be/GXTexture.o` lists all three as `T` - but a
+ * TEST harness has no 990 objects, so these are the same expressions on the same guest words,
+ * transcribed from the tree's transformed copies (`tls_beptr_ld` for the guest pointer, `tls_be32_ld`
+ * for the key's 24 bits, a raw byte for the flag). They live here for the same reason the four
+ * OSThread/OSTime shims below do, and this file is still kept OUT of the object set the real port
+ * links against the tree - three of these names are defined there.
+ * ------------------------------------------------------------------------------------------- */
+void *fn_80616400(const void *obj) { return tls_beptr_ld((const char *)obj + 0x14); }
+u32   fn_806163B0(const void *p)   { return (tls_be32_ld((const u8 *)p + 0xc) & 0x00FFFFFFu) << 5; }
+u32   fn_80616430(const void *obj) { return *(const u8 *)((const char *)obj + 0x1f) & 1u; }
+
 void OSInitThreadQueue(OSThreadQueue* queue) { queue->head = queue->tail = NULL; }
 OSThread* OSGetCurrentThread(void) { return TLS_TEST_CURRENT_THREAD; }
 void __OSPromoteThread(OSThread* thread, OSPriority priority) { (void)thread; (void)priority; }

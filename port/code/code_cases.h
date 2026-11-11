@@ -107,6 +107,20 @@
 #define TLS_CASE_MODEL       (TLS_CASE_SCRATCH + 0xC000u)  /* 4 words: HID2, MSR, valid, tags */
 #define TLS_CASE_LOCKED_BLOCKS 512u
 
+/* AP-FK: the depth-sort container `fn_800D6898` searches and writes. It is 0x1B0 bytes (the key
+ * table starts at +0x18C and the four 16-byte records at +0x0C / +0x8C / +0x10C), and the object it
+ * is asked about is a separate 0x20-byte block (the three accessors read +0xc, +0x14 and +0x1f). */
+#define TLS_CASE_DEPTH       (TLS_CASE_SCRATCH + 0xB800u)   /* the container, 0x1B0 bytes        */
+#define TLS_CASE_DEPTH_OBJ   (TLS_CASE_SCRATCH + 0xBA00u)   /* the object the accessors read      */
+/* The report's window is FIFTEEN words, not eight, because the modulus is SIGNED: a negative `arg`
+ * gives a negative remainder (C's `%` on a signed dividend), so the body writes at
+ * 0x18C + 4*(arg % n) with slot in (-n, n) - i.e. anywhere in 0x170..0x1A8 for n <= 8. A window of
+ * the eight entries alone would not see half the writes, and `ret` alone would only imply the slot.
+ * Fifteen is also the largest that fits a fixture row (`fixture.bits[16]`, one of them the return). */
+#define TLS_CASE_DEPTH_KEYS  15u
+#define TLS_CASE_DEPTH_WINOFF (TLS_CASE_DEPTH_KEYOFF - 7u * 4u)   /* 0x170: slots -7..+7 */
+#define TLS_CASE_DEPTH_KEYOFF 0x18Cu
+
 enum tls_case_fn {
     /* AP-FA: the five GEKKO paired-single bodies */
     TLS_CASE_DOT = 0,
@@ -143,7 +157,9 @@ enum tls_case_fn {
     /* AP-FJ: the boot path's last layer-3 symbol, and the queue's head by share */
     TLS_CASE_MEMGET = 25,        /* mem_getAllocSize               (retail 0x80084C24)     */
     TLS_CASE_LCENABLE = 26,      /* fn_805ED2C0                    (retail 0x805ED2C0)     */
-    TLS_CASE_KINDS = 27
+    /* AP-FK: the depth-sort record lookup - the #2 body by share */
+    TLS_CASE_DEPTHGET = 27,      /* fn_800D6898                    (retail 0x800D6898)     */
+    TLS_CASE_KINDS = 28
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -475,6 +491,36 @@ static unsigned int tls_case_lc_msr(unsigned int index) {
     return ee;
 }
 
+/* =============================================================================================
+ * AP-FK: THE DEPTH-SORT CASE'S PARAMETERS, shared so the two sides cannot disagree about them.
+ *
+ * `fn_800D6898` reads THREE fields of the object it is handed - `obj+0xc` (the key's 24 bits),
+ * `obj+0x14` (the class word) and `obj+0x1f` (a one-bit flag) - and one field of the container
+ * (`self+0x8`, a SIGNED count), then either finds the key in the count-entry table at `self+0x18C`
+ * or writes it at `arg % count` and returns a record pointer chosen by the class and the flag.
+ *
+ * The twelve shapes below cover the three arms a reader has to see: a HIT, a MISS (the table write),
+ * and the early return for classes 8/9/10 - plus `cls = 0`, which is BELOW 8 and therefore does NOT
+ * take the early return (`cmplwi` is UNSIGNED: `0 - 8` wraps to 0xFFFFFFF8). A signed re-derivation
+ * returns 0 for every class under 8 and would pass every case except that one.
+ * ============================================================================================= */
+static void tls_case_depth_params(unsigned int index, unsigned int* n, int* hit, unsigned int* cls,
+                                  unsigned int* flag, unsigned int* arg, unsigned int* key) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+
+    *n = 1u + (m % 8u);                              /* 1..8 entries                    */
+    *flag = (m / 2u) % 2u;                           /* the bit at obj+0x1f             */
+    switch ((m / 3u) % 4u) {
+    case 0u:  *cls = 6u; break;                      /* the class-6 arm (two offsets)   */
+    case 1u:  *cls = 8u + ((m / 12u) % 3u); break;   /* 8, 9, 10: the early return      */
+    case 2u:  *cls = 0x08012345u; break;             /* an ordinary guest pointer       */
+    default:  *cls = 0u; break;                      /* BELOW 8: the unsigned-wrap arm  */
+    }
+    *hit = ((m / 4u) % 2u) ? (int)((m / 8u) % *n) : -1;
+    *arg = m * 2654435761u;                          /* r28 -> the MODULUS on a miss    */
+    *key = (((m * 2654435761u) >> 3) & 0x00FFFFFFu) << 5;   /* exactly what obj+0xc yields */
+}
+
 /* THE TAG ARRAY'S DIGEST, with each side's own accessors passed in: the loop is shared, so the two
  * models cannot disagree about how the state is READ (only about what it IS). */
 static unsigned int tls_case_lc_digest(int (*valid)(int), unsigned int (*tag)(int)) {
@@ -506,6 +552,27 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_DEPTHGET) {
+        /* AP-FK: the depth-sort container and the object its three accessors read. The KEY is
+         * planted so that `(word & 0xFFFFFF) << 5` reproduces it exactly, with a junk top byte to
+         * prove the mask; the FLAG is the LOW byte of a big-endian word at +0x1c, i.e. the byte at
+         * +0x1f - AP-FG's trap (KK) read backwards, and the reason a `store(+0x1f, 1)` would be a
+         * different case. The table's non-matching entries are the key XOR 1, so a hit can never be
+         * an accident of two equal words. */
+        unsigned int n, cls, flag, arg, key, k;
+        int hit;
+        tls_case_depth_params(index, &n, &hit, &cls, &flag, &arg, &key);
+        for (i = 0; i < (int)(0x1B0u / 4u); ++i)
+            store(TLS_CASE_DEPTH + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        store(TLS_CASE_DEPTH + 0x8u, n);
+        for (k = 0; k < n; ++k)
+            store(TLS_CASE_DEPTH + TLS_CASE_DEPTH_KEYOFF + 4u * k,
+                  (hit >= 0 && k == (unsigned int)hit) ? key : (key ^ 1u));
+        store(TLS_CASE_DEPTH_OBJ + 0x0cu, (key >> 5) | 0xAB000000u);
+        store(TLS_CASE_DEPTH_OBJ + 0x14u, cls);
+        store(TLS_CASE_DEPTH_OBJ + 0x1cu, flag & 1u);   /* byte at +0x1f */
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -748,7 +815,13 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
-    if (fn >= TLS_CASE_DTOR) {
+    /* AP-FK: `TLS_CASE_DEPTHGET` is a contiguous word list (the return field plus the eight-entry
+     * key table), so it is NOT part of this branch even though its ordinal is above DTOR - it falls
+     * through to the generic arm below, where `kind_region_base`/`count` describe it. The first
+     * attempt at this kind had no such exclusion and printed TEXALLOC's `cache=`/`pay=` line for it;
+     * both sides agreed, so `differing: 0` did not notice (AP-FF trap (c)'s shape: a report arm that
+     * cannot describe the kind). */
+    if (fn >= TLS_CASE_DTOR && fn != TLS_CASE_DEPTHGET) {
         /* AP-FG: the closure's five kinds. Each prints the words a person needs to diagnose a
          * differing digest, plus `n`/`lost` for the guest-call log - and NOT the log itself, whose
          * 5 registers per entry would not fit a line. `lbl_807C709C` is 0x1cc bytes = 115 words. */
@@ -851,6 +924,10 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     else if (fn == TLS_CASE_LH_CTOR)    { addr = TLS_CASE_OBJ;         count = 2;  }
     else if (fn == TLS_CASE_FIELD_INIT) { addr = TLS_CASE_OBJ;         count = 7;  }
     else if (fn == TLS_CASE_LH_NAME)    { addr = TLS_CASE_OBJ;         count = 0;  }
+    /* AP-FK: the key table, ALWAYS the full eight words - the body writes at most one of them, and a
+     * line of constant length makes a diff a position rather than a shift. */
+    else if (fn == TLS_CASE_DEPTHGET)   { addr = TLS_CASE_DEPTH + TLS_CASE_DEPTH_WINOFF;
+                                          count = (int)TLS_CASE_DEPTH_KEYS;           }
 
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));

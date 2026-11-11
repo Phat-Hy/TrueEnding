@@ -284,6 +284,20 @@ void ICFlashInvalidate(void);
 void fn_805ED2C0(void);
 void mem_getAllocSize(void *arg);
 
+/* =============================================================================================
+ * 5c.46 AP-FK (BATCH 9): ONE PROTOTYPE, AND THE THREE CALLEES IT DELIBERATELY DOES NOT LIST.
+ *
+ * `fn_800D6898(self, obj, index)` - 272 PPC bytes, retail 0x800D6898, the #2 body by share
+ * (0.290 %), REFUSED from AP-FB to AP-FJ on a premise that was false (its callees are three C
+ * accessors in `src/GXTexture.c`, already `T` in the 990 tree). It returns a GUEST POINTER (0 or an
+ * address inside `self`), so it is `u32` here - AP-EY's pass 3, in a return type this time.
+ *
+ * `fn_806163B0` / `fn_80616400` / `fn_80616430` are NOT declared in this table: they are the TREE's
+ * bodies, borrowed the way `OSArena.c`'s getters are, and a declaration here would make
+ * `port_code_proto.py` demand a definition the port must not supply (AP-FG's note on the arena pair,
+ * same reason). `port/code/depth.c` declares them itself. */
+u32 fn_800D6898(void *self, void *obj, u32 index);
+
 /* ---- the arena pair the two bodies call: the TREE's own bodies in src/OSArena.c ----------------
  * NOT declared here, deliberately. `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree
  * already defines all four getters and `port/code/dungeon.c` reaches them through `tls_platform.h`
