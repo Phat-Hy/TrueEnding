@@ -1012,3 +1012,233 @@ batch, and it owns all 16 remaining BLOCKED symbols); the HID0 trio (`DCEnable`/
 so the reference writes nothing and the hardware writes HID0: a MODEL decision, not a body).
 
 **Not placed:** nothing. **Introduced and supplied:** nothing new — `lbl_8087F518` was already placed.
+
+---
+
+## 14. AP-FG (BATCH 5): THE DESTRUCTOR'S CLOSURE — the queue's single fan-in point, and six things the instruments could not see
+
+AP-FD priced `dtor_80084684` at **5 bodies / 2 744 PPC bytes + 6 symbols outside `src`** and refused
+it. This batch lands all five, and the assumption inside that price turns out to be the batch's
+subject: **every one of the six things below was invisible to a tool that already existed, and each
+cost one measurable number.**
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 12/12 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 267 passed, 0 failed ===
+    link: 229 undefined reference occurrence(s), 172 distinct
+      CALLED (needs CODE): 171   A 167 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0    absent 1
+    baseline 228 = RESOLVED 56 + still-missing 172
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0
+python tools/port_code_proto.py   -> 24 implemented = 24 defined + 0 ; 17 call sites = 13 + 4 refused ; 0 incompatibles
+python tools/port_build.py --be   -> 990/990, 8 excluded      (endian scan 1140 / 74 / 296, unchanged)
+python tools/port_boot_order.py   -> READY 164 / BLOCKED 3      (was 152 / 16)
+python tools/port_defsym.py       -> census 603 = placed 376 + CODE 224 + unresolved 3, fixed point A41DA26E
+python tools/port_chain.py dtor_80084684 -> 0 body/bodies to write
+```
+
+**`189 = 17 implemented + 172 still-missing`**, and the identity is **`228 = RESOLVED 56 +
+still-missing 172`**. **1 336 instructions, five bodies, 2 744 PPC bytes** — the largest single
+batch the code layer has landed, and the one that empties the queue's only fan-in point:
+
+| body | PPC bytes | instructions | unit | what it is |
+|---|---|---|---|---|
+| `dtor_80084684` | 120 | 30 | `game_field.c` | the singleton's lazy constructor + destructor registration |
+| `fn_80082970` | 344 | 86 | `game_dungeon.c` | the field-context constructor |
+| `fn_80082CAC` | 1 536 | 384 | `game_dungeon.c` | the arena slicer; six slices + two vtable `bctrl`s |
+| `fn_80084EE8` | 72 | 18 | `game_field.c` | "give this block a slice of that arena" |
+| `fn_8022AB18` | 672 | 168 | `game_res_texture.c` | the block allocator the arenas sub-allocate from |
+
+**READY 164 / BLOCKED 3**: the sixteen symbols behind the destructor are READY, and the queue's
+fan-in point has MOVED to `fn_80716420` (3 symbols, 0.000 %). So the next batch is no longer
+"unlock something" — it is 164 independent bodies ranked by share, and the head is still
+`fn_805ED2C0` (0.513 %), which stays REFUSED with its locked-cache/machine-check decision owed.
+
+### 14.1 Decision: the ARENA MODEL is a BOOT PARAMETER and the tree already owns the getters
+
+AP-FD left this as "transcribe the getters or read the boot info block, then say which". The answer
+is **neither**: `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree already defines all
+four, and
+
+```
+nm build/port_be/OSArena.o ->  T OSGetMEM1ArenaHi  T OSGetMEM1ArenaLo
+                                T OSGetMEM2ArenaHi  T OSGetMEM2ArenaLo   (+8 more)
+```
+
+so `fn_80082CAC` calls the TREE's bodies — no second implementation, no duplicate symbol. What the
+code layer owes is the **values**, and they are boot parameters like `_stack_addr` and the SDA pair:
+
+* **MEM1**: `tls_boot_state.arena_lo/arena_hi` = **0x8089B3C0 / 0x81700000**, derived in AP-EZ (2)
+  from `asm/ldscript.lcf` and cross-checked against the gate log.
+* **MEM2**: **0x90002000 / 0x93FE0000**, the boot info block's own pair — but the retail **never
+  assigns it**: a census over the units in `src/` finds **zero `bl OSSetMEM2Arena*` sites**, so the
+  two statics keep their C initialisers (`0` and `(void *)-1`) and the retail's MEM2 span is
+  **1 byte**, not 64 MiB.
+* **the publish**: `tls_boot_apply_arena()` sets all four and reads them back. Without it a body
+  computes a 1-byte span from `(void *)-1` and hands five degenerate arenas to the field context —
+  it does not crash, it looks like success. That precondition is NAMED in the header and every
+  harness calls it first.
+
+**AND THE LARGE ARM IS UNREACHABLE, BY ARITHMETIC.** `fn_80082CAC` branches `span <= 0x400 ? one
+arena : three`; the three-arena arm computes `r25 = span - 0x4100000` and then writes at `lo + r25`,
+`lo + r25 + 0x20` and at `lo + span`. All three must be writable, and the port maps exactly two
+64 MiB regions (0x80000000, 0x90000000):
+
+| where the ends are | span | the constraint that fails |
+|---|---|---|
+| both ends in ONE region | `<= 0x4000000` | the arm needs `span > 0x4100000` |
+| ends in different regions | `>= 0x10000000` | `lo + span - 0x4100000` lands in the 0x84000000..0x90000000 hole, or past MEM2 |
+
+So the arm **cannot be executed inside the port's own address space at all** — a second, independent
+reason it is dead (the first being that the retail never sets the statics). The port keeps the arm —
+the body is the specification — and the case generator drives only the SMALL arm, with the
+unreachability stated here rather than discovered by a fault.
+
+### 14.2 Decision: `abort` is a NAMED FATAL, and in this closure it is unreachable
+
+`fn_8022AB18` contains the closure's only `bl abort`, behind
+
+```
+lis r3, 0x1 ; subi r0, r3, 1 ; rlwinm. r0, r0, 0, 15, 15   ; 0xFFFF & 0x10000 == 0 -> CR0[EQ]
+bne  -> li r31, 0x1000
+bl abort
+```
+
+which is a compile-time assertion that 0x10000 is a power of two, compiled to `if (0) abort();`.
+The policy from AP-FE §2 is applied rather than re-decided: **the host's `abort` is NOT byte-exact**
+(it raises SIGABRT silently; the guest reports first), so an `abort` in transliterated code goes
+through `tls_platform_halt()` with the body's name. Here the arm cannot be taken, and the port says
+so in the code so the next body that reaches `abort` inherits the policy.
+
+### 14.3 The mechanism grew one thing: `tls_guest_call5`
+
+`fn_80082CAC`'s two `bctrl`s are the first guest indirect calls in the code layer that read more
+than two argument registers: `(r3, r4, r5, r6, r7) = (self + 0x138, byte total, 0x20, 0, arena name)`.
+AP-FD's header had already written the rule — "a body that needs more registers gets a wider typedef
+rather than a reinterpreted one" — so `tls_guest_call_fn`/`tls_guest_resolver` widen to five
+registers and `tls_guest_call(addr, r3, r4)` becomes a wrapper that passes three zeros. One dispatch,
+one counter, and the AP-FD callers are untouched.
+
+### 14.4 THE SIXTH BODY: an ADDRESS-TAKEN callee is invisible to a CALL-based closure
+
+`dtor_80084684` builds `dungeon_destroyContext`'s address with a `lis`/`addi` pair and passes it to
+`__register_global_object`. **There is no `bl` to it anywhere in the tree**, so `port_chain.py`'s
+closure read "5 bodies / 2 744 B" while the real closure has six. That is AP-FD's trap (a) one
+level out: a callee that only an `asm` body calls is invisible to a LINK-based graph; a callee whose
+ADDRESS is taken is invisible to a CALL-based graph too. The rule the tool now follows is the
+assembler's own spelling of "this symbol's address is a value here", `<name>@ha` / `<name>@l`:
+
+```
+python tools/port_chain.py dungeon_destroyContext
+  d1  fn_80084E78   112 B  game_field.c        TO WRITE
+  d2  fn_8022ADB8    28 B  game_res_texture.c  TO WRITE
+  total PPC bytes in the closure: 140
+```
+
+**REFUSED this batch, WITH ITS PRICE: 2 bodies / 140 PPC bytes.** It is the cheapest item in the
+whole queue and it is the next batch's first job — but it is not part of the 2 744 the brief asked
+for, and it can only run from `exit()`'s walk of `__global_destructor_chain`, which the port does not
+have. The port defines `dungeon_destroyContext` as a **named fatal** instead, so a future boot that
+does walk the chain says this body's name rather than silently skipping a teardown.
+
+### 14.5 `__register_global_object` IS A HOST-POINTER STRUCT THROUGH A 12-BYTE GUEST BLOCK
+
+The tree defines it in `src/global_destructor_chain.c`, which compiles — so the port COULD call it.
+It must not. `DestructorChain` is `{ void* next; void* destructor; void* object; }`: **24 bytes on
+x86-64, 12 on the guest**, and the guest block `lbl_807C7090` is **0xC bytes** and sits IMMEDIATELY
+below the singleton — `0x807C7090 + 12 == 0x807C709C`. The host build's `chain->destructor` store at
+offset 8 lands on 0x807C7098..0x807C709F, i.e. **the first four bytes of the context the same
+function just initialised**. Measured sizes, not inferred. So the port transcribes it with the
+guest's three 4-byte pointers (`tls_register_global_object`) and the node's `destructor` field holds
+the GUEST address **0x80082BE0** — a binding target, because a 32-bit field cannot hold a 64-bit
+host function pointer. `code_test.c` asserts the three words AND the adjacency.
+
+### 14.6 Traps measured this session
+
+**(a) THE `bc` INSTRUCTION'S SENSE BIT IS `0x08`, NOT THE LOW BIT — and getting it wrong inverts
+every `ble`/`bge` in the game.** `fn_80082CAC` has twelve conditional branches and the retail text
+renders them in raw form (`bc 4, 1`, `bc 12, 2`), which reads like `bgt`/`bne`. It is not: the
+PowerPC `BO` field's **bit 2 (0x08) is the sense** and bit 4 (0x10) is "test CR at all", so
+`bc 12,2` = beq, `bc 4,1` = ble, `bc 4,5` = ble cr1 and `bc 16,0` = bdnz. Under that reading all
+twelve branches agree with the `src` asm block instruction for instruction; under the LSB reading
+seven of them invert. The instrument that settles it is the EMITTER'S OWN SOURCE —
+`tools/DolRecomp/src/ir/dolir_builder.c`'s `branch_condition`: `cr_ok = ((bo >> 3) & 1) ? set : !set`.
+A decoder is a model, and a model of a branch is not the mnemonic.
+
+**(b) A FIXED POINT THAT LIVES IN A GITIGNORED ARTIFACT HAS A SIZE, NOT AN IDENTITY.** AP-FA
+trap (d) made the data layer cumulative by reading its own previous script; `build/` is gitignored,
+so that script IS the cumulative census. Overwriting it and rebuilding from the two link lists
+produced
+
+```
+census 591 = placed 364 + CODE 224 + unresolved 3
+```
+
+— **the same total as the intact layer** — while the twelve symbols AP-FA/FB/FD/FE introduced had
+been silently REPLACED by the twelve AP-FG introduced. The total cannot see it. Only the link's
+`NEWLY undefined (12)` line can, and it named exactly those twelve. The fix is
+`port/defsym_extra.txt`: a TRACKED list of every symbol the port introduced, so the fixed point
+survives `build/` being wiped, and the census is **603 = 376 + 224 + 3** with the fixed point at
+`A41DA26E…`. The general lesson is the project's oldest one in its newest place: an identity that
+only adds up to its own total is not an identity.
+
+**(c) A LIST FILE WITH `#` COMMENTS IS NOT A LIST OF SYMBOLS.** `port_defsym.py` placed eight
+comment lines as "unresolved symbols" on the first run of the tracked list. The reader now strips
+`#`. Same class as AP-FB trap (e): a census is a regex, and this one was reading a file format that
+had never carried comments.
+
+**(d) A BOOT FLAG WRITTEN AS A BIG-ENDIAN WORD PUTS THE BYTE AT `+3`.** `dtor_80084684` tests the
+byte at `lbl_8087EF08` (`lbz`), while the case generator's `store()` writes big-endian WORDS — so
+`store(addr, 1)` sets the byte at `addr+3` and the body reads 0. The first run of the batch showed
+`flag=01` on the reference and `flag=00` on the port, i.e. two implementations disagreeing about
+which branch they were on. The flag is now written as `0x01000000`, and the oracle reads it with
+`mem_read8` rather than truncating `mem_read32`. **A byte is not a word's low byte.**
+
+**(e) THE ALLOCATOR'S TIGHTEST BLOCK MAKES ITS OWN SENTINEL OVERWRITE ITS FREE HEADER.** At
+`size == 0x1f9` the free region is ONE byte, so the sentinel's `stw` at `r8 + r7 + 4` starts one
+byte past the header and clobbers it. `code_test.c` asserted the free tag there and failed — the
+assertion was wrong, not the body: the tag is only observable when the free region is at least four
+bytes. The test now reads it on a 0x400-byte block and says why.
+
+**(f) THE HEADER PARSER HAD THE POINTER-RETURN HOLE AP-FB FIXED IN THE DECLARATION SCANNER.**
+`void *fn_80082970(void *self);` does not match `^(type)\s+(\w+)\(` because the `*` sits where the
+name is expected. Two bodies were therefore DEFINED, compiled, linked and tested while the census
+read `22 implemented` and 24 were — and the same hole was in `defined_symbols()`. Fixed in both.
+**A hole fixed in one copy of a regex is still a hole in the other copy**, which is AP-EY's lesson
+(fff) arriving in the same tool for the second time.
+
+**(g) A "REFUSED" PRICE CAN BE WRONG BY A FACTOR OF 19.** The brief said the closure was 5 bodies /
+2 744 B + 6 symbols. It was **6 bodies** — the sixth, 140 bytes, was invisible to the tool that
+produced the price. The reverse of AP-FD's 3.5x: here the price was too LOW, because the instrument
+counted `bl` edges only. Both directions are the same defect.
+
+### 14.7 What was refused, what was not placed, and what the layer introduced
+
+**Refused (measured):**
+
+1. **`dungeon_destroyContext` + `fn_80084E78` + `fn_8022ADB8`** — 2 bodies / **140 PPC bytes**,
+   priced by the new `<name>@ha/@l` rule (§14.4). It is the cheapest item in the queue and the next
+   batch's first job; it is defined as a named fatal for now.
+2. **The LARGE arena arm** — unreachable inside the port's address space (§14.1), kept in the code
+   and named UNEXERCISED rather than deleted or fed a wild pair.
+3. **The four `OSGetMEM*Arena*` getters as port code** — the tree already defines them; the layer
+   publishes their VALUES and borrows the bodies.
+4. **byte-exact `abort`** — a named fatal (§14.2).
+
+**Not placed:** nothing. `NEWLY undefined: 0` on the link after the data layer ran.
+
+**Introduced and supplied:** **twelve data symbols** — `lbl_8087EF08`, `lbl_807C709C`,
+`lbl_807C7090`, `lbl_80778598`, `lbl_80732048`, `lbl_80778560`, `lbl_80732088`, `lbl_807320F4`,
+`lbl_80778550`, `lbl_80778558`, `lbl_807C80B0`, `lbl_807C80C8` — all `lbl_<ADDR>`, placed by name.
+The first link after the bodies landed printed them as its own `NEWLY undefined (12)` line, which is
+what that line is for. The data layer then read **603 = 376 + 224 + 3** (355 `lbl_*` + 12 suffixed
+from the name, 9 from the map, 12 suffix cross-checks agree) and two consecutive runs produced a
+**byte-identical** `build/defsym_args.rsp` (`A41DA26E…`).
+
+**Introduced as a mechanism:** `tls_guest_call5` (§14.3), `tls_boot_apply_arena()` (§14.1),
+`port/defsym_extra.txt` (the tracked fixed point, §14.6b), the `<name>@ha/@l` closure edge
+(§14.4), and the three parser fixes (`port_code_proto.py`'s header and definition regexes,
+`port_defsym.py`'s comment stripping).

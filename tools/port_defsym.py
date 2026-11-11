@@ -94,7 +94,7 @@ def main():
     names, seen = [], set()
     for s in srcs:
         for line in s.read_text(encoding='utf-8').splitlines():
-            n = line.strip()
+            n = line.split('#', 1)[0].strip()      # AP-FG: a list file may carry comments
             if n and n not in seen:
                 seen.add(n)
                 names.append(n)

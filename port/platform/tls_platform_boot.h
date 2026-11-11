@@ -95,6 +95,41 @@ void tls_boot_write_bootinfo(tls_boot_state* st, u32 arena_lo_override);
  * plausible (so the caller can fall back rather than divide by a zero). */
 u32 tls_boot_timebase_hz(void);
 
+/* =============================================================================================
+ * 5c.46 AP-FG: THE ARENA MODEL, PUBLISHED.
+ *
+ * AP-FD left the arena pair as a DECISION the destructor's closure owed: "fn_80082CAC hands each
+ * field context a slice of MEM1/MEM2 - transcribe the getters or read the boot info block, then say
+ * which". The answer is neither, because the getters are ALREADY TRANSCRIBED AND ALREADY COMPILE:
+ * `src/OSArena.c` is not in `port/exclude.txt`, so `build/port_be/OSArena.o` defines all four of
+ * `OSGetMEM1ArenaHi/Lo` and `OSGetMEM2ArenaHi/Lo` (measured with `nm`). The port calls the tree's
+ * bodies - no second implementation, no duplicate symbol.
+ *
+ * What the code layer DOES owe is the VALUES, because `OSArena.c`'s own initialisers are
+ * `s_mem2ArenaHi = 0` and `__OSArenaLo = s_mem2ArenaLo = (void *)-1`: before the boot path runs, a
+ * span computed from them is 1 byte, not a slice of MEM1 or MEM2. This function publishes the four
+ * values the boot harness already derives and records:
+ *
+ *     MEM1: arena_lo 0x8089B3C0 (asm/ldscript.lcf, cross-checked against the gate log), arena_hi 0x81700000
+ *     MEM2: the boot info block's own pair, 0x90002000 / 0x93FE0000
+ *
+ * THE PRECONDITION IT CREATES IS NAMED, NOT HIDDEN. Running `fn_80082CAC` before this call does not
+ * crash - it computes a 1-byte span twice and hands five degenerate arenas to the field context,
+ * which looks like success. Every harness calls this first.
+ *
+ * THE LEDGER ON THE MEM2 PAIR, because it is not a detail: a census over `src/*.c` finds **zero
+ * `bl OSSetMEM2Arena*` sites**, so on the retail these two statics keep 0 and (void *)-1 and the
+ * span is 1 - which is why `fn_80082CAC`'s SMALL branch is the one that runs on real hardware, and
+ * why its LARGE branch computes `span - 0x4100000` (a negative size for any MEM2 below 65 MiB) and
+ * is dead. The port publishes the boot info's pair anyway, because the values are the boot path's
+ * to choose and the transcripanted body must be exercised on both branches (the case generator
+ * does exactly that with synthetic pairs).
+ * ============================================================================================= */
+void tls_boot_apply_arena(const tls_boot_state* st);
+
+/* The four values last published, so a test can check the read-back rather than the intent. */
+u32 tls_boot_arena_get(int region);            /* 0 = MEM1 lo, 1 = MEM1 hi, 2 = MEM2 lo, 3 = MEM2 hi */
+
 #ifdef __cplusplus
 }
 #endif

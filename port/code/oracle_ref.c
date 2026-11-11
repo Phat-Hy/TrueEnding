@@ -35,6 +35,17 @@ unsigned int g_runner_current_frame = 0u;
 static CPUState s_cpu;
 static u8 s_ram[64u * 1024u * 1024u];
 
+/* AP-FG: the case index the shared arena-pair function is derived from, and the destructor chain's
+ * head as this side models it. Both are per-case state, reset in the loop. */
+static int s_o_case_index;
+static u32 s_o_chain_head;
+
+/* AP-FG forward declarations: the closure is mutually recursive in construction order. */
+static void o_field_initContext(CPUState* c, u32 obj);
+static void o_fn_80082CAC(CPUState* c, u32 self);
+static void o_town_updateInteractionPoints(CPUState* c, u32 self, u32 id);
+static u32 o_fn_8022AB18(CPUState* c, u32 ptr, u32 size);
+
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
 static void cpu_setup(void) {
@@ -325,7 +336,7 @@ lbl_86C:
         goto lbl_87C;
     /* `bl OSLockMutex` (0x805F3130) - never reached by the comparison cases, which keep the
      * mutex pointer zero; recorded as the event it is so the model states the call. */
-    (void)tls_case_guest_stub(0x805F3130u, g[30], g[4]);
+    (void)tls_case_guest_stub(0x805F3130u, g[30], g[4], 0u, 0u, 0u);
 
     /* ---- region 0x38 : 0x80083B28 -> 0x80083B68, next 0x80083B8C ---- */
 lbl_87C:
@@ -333,12 +344,12 @@ lbl_87C:
     g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B2C */
     g[31] = 0u;                                     /* li   r31, 0x0      @0x80083B30 */
     g[12] = mem_read32(c, g[12] + 0x18u);           /* lwz  r12, 24(r12)  @0x80083B34 */
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B38 */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);  /* mtctr ; bctrl      @0x80083B38 */
     if (g[29] < g[3]) goto lbl_B68;                 /* cmplw ; blt        @0x80083B40 */
     g[12] = mem_read32(c, g[28] + 0x38u);           /* lwz  r12, 56(r28)  @0x80083B48 */
     g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B4C */
     g[12] = mem_read32(c, g[12] + 0x14u);           /* lwz  r12, 20(r12)  @0x80083B50 */
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B54 */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);  /* mtctr ; bctrl      @0x80083B54 */
     if (g[29] > g[3]) goto lbl_B68;                 /* cmplw ; bgt        @0x80083B5C */
     g[31] = 1u;                                     /* li   r31, 0x1      @0x80083B64 */
 lbl_B68:
@@ -347,7 +358,7 @@ lbl_B68:
     g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B74 */
     g[4] = g[29];                                   /* or   r4, r29, r29  @0x80083B78 */
     g[12] = mem_read32(c, g[12] + 0x10u);           /* lwz  r12, 16(r12)  @0x80083B7C */
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B80 */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);  /* mtctr ; bctrl      @0x80083B80 */
     goto lbl_DE0;                                   /* b 0x80083DE0       @0x80083B88 */
 
     /* ---- region 0xc8 : 0x80083B8C -> 0x80083BCC, next 0x80083BF0 ---- */
@@ -356,12 +367,12 @@ lbl_B8C:
     g[3] = g[28] + 0xc8u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_BCC;
     g[12] = mem_read32(c, g[28] + 0xc8u);
     g[3] = g[28] + 0xc8u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_BCC;
     g[31] = 1u;
 lbl_BCC:
@@ -370,7 +381,7 @@ lbl_BCC:
     g[3] = g[28] + 0xc8u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     goto lbl_DE0;
 
     /* ---- region 0x138 : 0x80083BF0 -> 0x80083C30, next 0x80083C54 ---- */
@@ -379,12 +390,12 @@ lbl_BF0:
     g[3] = g[28] + 0x138u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_C30;
     g[12] = mem_read32(c, g[28] + 0x138u);
     g[3] = g[28] + 0x138u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_C30;
     g[31] = 1u;
 lbl_C30:
@@ -393,7 +404,7 @@ lbl_C30:
     g[3] = g[28] + 0x138u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     goto lbl_DE0;
 
     /* ---- region 0x198 : 0x80083C54 -> 0x80083C94, next 0x80083CB8 ---- */
@@ -402,12 +413,12 @@ lbl_C54:
     g[3] = g[28] + 0x198u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_C94;
     g[12] = mem_read32(c, g[28] + 0x198u);
     g[3] = g[28] + 0x198u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_C94;
     g[31] = 1u;
 lbl_C94:
@@ -416,7 +427,7 @@ lbl_C94:
     g[3] = g[28] + 0x198u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     goto lbl_DE0;
 
     /* ---- region 0x150 : 0x80083CB8 -> 0x80083CF8, next 0x80083D1C ---- */
@@ -425,12 +436,12 @@ lbl_CB8:
     g[3] = g[28] + 0x150u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_CF8;
     g[12] = mem_read32(c, g[28] + 0x150u);
     g[3] = g[28] + 0x150u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_CF8;
     g[31] = 1u;
 lbl_CF8:
@@ -439,7 +450,7 @@ lbl_CF8:
     g[3] = g[28] + 0x150u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     goto lbl_DE0;
 
     /* ---- region 0x168 : 0x80083D1C -> 0x80083D5C, next 0x80083D80 ---- */
@@ -448,12 +459,12 @@ lbl_D1C:
     g[3] = g[28] + 0x168u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_D5C;
     g[12] = mem_read32(c, g[28] + 0x168u);
     g[3] = g[28] + 0x168u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_D5C;
     g[31] = 1u;
 lbl_D5C:
@@ -462,7 +473,7 @@ lbl_D5C:
     g[3] = g[28] + 0x168u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     goto lbl_DE0;
 
     /* ---- region 0x180 : 0x80083D80 -> 0x80083DC0, FALLS THROUGH ---- */
@@ -471,12 +482,12 @@ lbl_D80:
     g[3] = g[28] + 0x180u;
     g[31] = 0u;
     g[12] = mem_read32(c, g[12] + 0x18u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] < g[3]) goto lbl_DC0;
     g[12] = mem_read32(c, g[28] + 0x180u);
     g[3] = g[28] + 0x180u;
     g[12] = mem_read32(c, g[12] + 0x14u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);
     if (g[29] > g[3]) goto lbl_DC0;
     g[31] = 1u;
 lbl_DC0:
@@ -485,10 +496,10 @@ lbl_DC0:
     g[3] = g[28] + 0x180u;
     g[4] = g[29];
     g[12] = mem_read32(c, g[12] + 0x10u);
-    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* falls through      @0x80083DDC */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], 0u, 0u, 0u);  /* falls through      @0x80083DDC */
 lbl_DE0:
     if (g[30] == 0u) goto lbl_DF0;                  /* cmpwi r30, 0x0     @0x80083DE0 */
-    (void)tls_case_guest_stub(0x805F3210u, g[30], g[4]);  /* bl OSUnlockMutex */
+    (void)tls_case_guest_stub(0x805F3210u, g[30], g[4], 0u, 0u, 0u);  /* bl OSUnlockMutex */
 lbl_DF0:
     return;
 }
@@ -636,8 +647,276 @@ static void o_shockwave_freeEmitter(CPUState* c, u32 handle) {
     mem_write32(c, handle + 0x4u, 0u);              /* li r0,0 ; stw      @0x80473FB4 */
 }
 
+/* =============================================================================================
+ * AP-FG: THE DESTRUCTOR'S CLOSURE, MODELLED with the retail register numbers.
+ *
+ * Five bodies, and they are modelled as THE INSTRUCTION LISTS THEY ARE - `mem_read32`/`mem_write32`
+ * for the loads and stores, `c->gpr[n]` for the registers the retail text names, and
+ * `tls_case_guest_stub` for the two `bctrl`s (the same stub the port reaches through
+ * `tls_guest_call5`'s resolver, so both sides fill ONE call log).
+ *
+ * The two `bl`s into the TREE's own bodies (`OSGetMEM1ArenaHi/Lo`, `OSGetMEM2ArenaHi/Lo`) are
+ * modelled from `tls_case_arena_pair`, the SAME function the probe publishes into `OSArena.c`, so
+ * the pair is a case input on both sides and cannot drift.
+ *
+ * The retail's 8-way unroll of the two accumulation loops is written as ONE loop here too, for the
+ * reason `port/code/dungeon.c` states: its only observable is the sum.
+ * ============================================================================================= */
+
+/* the two sub-containers' 8-byte-entry tables: SUM of y*(x<<5) + (y<<2), mod 2^32 */
+static u32 o_cac_sum(CPUState* c, u32 table, s32 n) {
+    u32 acc = 0u, i;
+    if (n <= 0) return 0u;
+    for (i = 0; i < (u32)n; ++i) {
+        u32 x = mem_read32(c, table + i * 8u);          /* lwz  r0, 0(r6)  @0x80082E30 */
+        u32 y = mem_read32(c, table + i * 8u + 4u);     /* lwz  r8, 4(r6)  @0x80082E34 */
+        acc += (u32)(y * (x << 5)) + (y << 2);          /* mullw / slwi / add     */
+    }
+    return acc;
+}
+
+/* ---- void* fn_8022AB18(void* ptr, u32 size) --------------------------------------------------- */
+static u32 o_fn_8022AB18(CPUState* c, u32 ptr, u32 size) {
+    u32 r0, r5, r6, r7, r8, r9, r31, r30;
+    int i;
+
+    c->gpr[28] = ptr;
+    c->gpr[29] = size;
+    r6 = 0x807C80B0u;                                   /* addi r6, r7, @l     @0x8022AB24 */
+    r31 = mem_read32(c, r6 + 0x4u);                     /* lwz  r31, 0x4(r6)   @0x8022AB40 */
+    if (r31 == 0u) {                                    /* cmpwi r31,0 ; bne   @0x8022AB48 */
+        r0 = mem_read32(c, r6 + 0x0u);                  /* lwz  r0, 0(r7)      @0x8022AB4C */
+        mem_write32(c, r6 + 0xcu, 0xFFFFFFFFu);
+        mem_write32(c, r6 + 0x10u, 0x200000u);
+        mem_write32(c, r6 + 0x14u, 0x4u);
+        if (r0 == 0u) {                                 /* cmpwi r0,0 ; bne    @0x8022AB78 */
+            mem_write32(c, r6 + 0x0u, 0xB0B0u);
+            mem_write32(c, 0x807C80C8u + 0x1b4u, 0x4u);
+        }
+        mem_write32(c, r6 + 0x4u, 0x1000u);
+        mem_write32(c, r6 + 0x8u, 0x10000u);
+        if ((0xFFFFu & 0x10000u) != 0u)
+            return 0u;                                  /* the unreachable `bl abort` arm */
+        r31 = 0x1000u;
+    }
+    if (c->gpr[29] <= 0x1f8u)                           /* cmplwi r29,0x1f8 ; ble @0x8022ABAC */
+        return 0u;
+    r0 = (u32)(0u - (r31 + 0x1f8u));                    /* addi/neg            @0x8022ABBC */
+    if (c->gpr[29] >= r0)                               /* cmplw r29,r0 ; bge  @0x8022ABB4 */
+        return 0u;
+
+    r0 = mem_read32(c, 0x807C80B0u + 0x0u);             /* the pad's `a` value uses r28+8  */
+    (void)r0;
+    {
+        u32 a = (ptr + 8u) & 7u;                        /* clrlwi r6, r0, 29           @0x8022ABCC */
+        u32 z = (a == 0u) ? 1u : 0u;                    /* cntlzw/extrwi r3, r0, 1, 26 @0x8022ABD0 */
+        r0 = (u32)(((8u - a) & 7u) & ~(0u - z));        /* subfic/clrlwi/neg/andc      @0x8022ABD8 */
+    }
+    r31 = ptr + r0;                                     /* add r31, r28, r0    @0x8022ABE0 */
+    r30 = r31 + 8u;                                     /* addi r30, r31, 0x8  @0x8022ABE4 */
+    for (i = 0; i < 0x1d0 / 4; ++i)                     /* bl memset(...,0,0x1d0) @0x8022ABE8 */
+        mem_write32(c, r30 + (u32)i * 4u, 0u);
+    mem_write32(c, r31 + 0x4u, 0x1d3u);                 /* stw r0, 4(r31)      @0x8022ABF0 */
+    mem_write32(c, r30 + 0x10u, ptr);                   /* stw r28, 0x10(r30)  @0x8022AC00 */
+    mem_write32(c, r30 + 0x1b8u, ptr);                  /* stw r28, 0x1b8(r30) @0x8022AC14 */
+    mem_write32(c, r30 + 0x1b0u, size);
+    mem_write32(c, r30 + 0x1acu, size);
+    mem_write32(c, r30 + 0x1bcu, size);
+    mem_write32(c, r30 + 0x20u, mem_read32(c, 0x807C80B0u));   /* stw r6, 0x20(r30) */
+    mem_write32(c, r30 + 0x1b4u, 0x4u);                 /* ori r5,r5,4 ; stw   @0x8022AC38 */
+    for (i = 0; i < 32; ++i) {                          /* the 32 self-linked nodes */
+        u32 node = r30 + 0x24u + (u32)i * 8u;
+        mem_write32(c, node + 0x8u, node);
+        mem_write32(c, node + 0xcu, node);
+    }
+    /* the free block: header at r8, sentinel at r8 + freeSize */
+    r7 = r30 - 8u;                                      /* subi r7, r30, 0x8   @0x8022AC9C */
+    r6 = ptr + size;                                    /* add r6, r28, r29    @0x8022ACA0 */
+    r5 = mem_read32(c, r30 - 0x4u) & 0xFFFFFFFCu;       /* lwz/clrrwi          @0x8022AC94 */
+    r8 = r7 + r5;                                       /* add r8, r7, r4      @0x8022ACAC */
+    r7 = (u32)(r6 - r8);                                /* subf                @0x8022ACB8 */
+    {
+        u32 a = (r8 + 8u) & 7u;
+        u32 z = (a == 0u) ? 1u : 0u;
+        u32 pad2 = (u32)(((8u - a) & 7u) & ~(0u - z));
+        r7 = (u32)(r7 - 0x28u);                         /* subi r7, r7, 0x28   @0x8022ACCC */
+        r8 += pad2;                                     /* add r8, r8, r4      @0x8022ACDC */
+        mem_write32(c, r30 + 0x18u, r8);                /* stw r8, 0x18(r30)   @0x8022ACE0 */
+        r7 = (u32)(r7 - pad2);                          /* subf r7, r4, r7     @0x8022ACE4 */
+    }
+    mem_write32(c, r30 + 0xcu, r7);                     /* stw r7, 0xc(r30)    @0x8022ACE8 */
+    mem_write32(c, r8 + 0x4u, r7 | 0x1u);               /* stw r6, 4(r8)       @0x8022ACF4 */
+    mem_write32(c, r8 + r7 + 0x4u, 0x28u);              /* stw r5, 4(r4)       @0x8022ACF8 */
+    mem_write32(c, r30 + 0x1cu, mem_read32(c, 0x807C80B0u + 0x10u));
+    mem_write32(c, r30 + 0x1c4u, 0x8u);
+    (void)r9;
+    return r30;
+}
+
+/* ---- void fn_80084EE8(void* block, void* lo, u32 size) ---------------------------------------- */
+static void o_fn_80084EE8(CPUState* c, u32 block, u32 lo, u32 size) {
+    mem_write32(c, block + 0x4u, lo);                    /* stw r4, 4(r3)   @0x80084F04 */
+    mem_write32(c, block + 0x8u, size);                  /* stw r5, 8(r3)   @0x80084F0C */
+    mem_write32(c, block + 0x14u, o_fn_8022AB18(c, lo, size));   /* bl @0x80084F18 */
+}
+
+/* ---- void* fn_80082970(void* self) ------------------------------------------------------------ */
+static u32 o_fn_80082970(CPUState* c, u32 self) {
+    u32 r6 = 0x80778598u, r5 = 0x80732048u, r8 = 0u, r7 = 0x20u, r0 = 8u, r9, r4;
+    int i;
+
+    r9 = self + 0x58u;                                  /* addi r9, r3, 0x58   @0x80082984 */
+    r4 = self + 0xc8u;                                  /* addi r4, r3, 0xc8   @0x80082988 */
+    mem_write32(c, self + 0x0u, r8);                    /* @0x800829A8 */
+    mem_write32(c, self + 0x4u, r7);                    /* @0x800829B0 */
+    mem_write32(c, self + 0x38u, r6);                   /* @0x800829B4 */
+    mem_write32(c, self + 0x3cu, r8);
+    mem_write32(c, self + 0x40u, r5);
+    mem_write32(c, self + 0x44u, r0);
+    mem_write32(c, self + 0x50u, r8);
+    mem_write32(c, self + 0x54u, r8);
+    mem_write32(c, self + 0x48u, r8);
+    mem_write32(c, self + 0x4cu, r8);
+    if (r9 < r4) {                                      /* cmplw r9,r4 ; bge  @0x800829D8 */
+        for (i = 0; i < 7; ++i) {                       /* cnt = ((r4+15)-r9)>>4     */
+            mem_write32(c, r9 + 0x8u, r8);
+            mem_write32(c, r9 + 0xcu, r8);
+            mem_write32(c, r9 + 0x0u, r8);
+            mem_write32(c, r9 + 0x4u, r8);
+            r9 += 0x10u;
+        }
+    }
+    r6 = self + 0xe8u;                                  /* addi r8, r3, 0xe8   @0x80082A04 */
+    r5 = self + 0x138u;                                 /* addi r4, r3, 0x138  @0x80082A08 */
+    mem_write32(c, self + 0xc8u, 0x80778560u);          /* @0x80082A28 */
+    mem_write32(c, self + 0xccu, 0u);
+    mem_write32(c, self + 0xd0u, 0x80732088u);
+    mem_write32(c, self + 0xd4u, 6u);
+    mem_write32(c, self + 0xe0u, 0u);
+    mem_write32(c, self + 0xe4u, 0u);
+    mem_write32(c, self + 0xd8u, 0u);
+    mem_write32(c, self + 0xdcu, 0u);
+    if (r6 < r5) {                                      /* cmplw r8,r4 ; bge  @0x80082A4C */
+        for (i = 0; i < 5; ++i) {
+            mem_write32(c, r6 + 0x8u, 0u);
+            mem_write32(c, r6 + 0xcu, 0u);
+            mem_write32(c, r6 + 0x0u, 0u);
+            mem_write32(c, r6 + 0x4u, 0u);
+            r6 += 0x10u;
+        }
+    }
+    o_field_initContext(c, self + 0x138u);              /* @0x80082A7C */
+    o_field_initContext(c, self + 0x150u);              /* @0x80082A84 */
+    o_field_initContext(c, self + 0x168u);
+    o_field_initContext(c, self + 0x180u);
+    o_field_initContext(c, self + 0x198u);
+    mem_write32(c, self + 0x1b0u, 0u);                  /* @0x80082AA4 */
+    o_fn_80082CAC(c, self);                             /* @0x80082AAC */
+    return self;                                        /* @0x80082AB0 */
+}
+
+/* ---- void fn_80082CAC(void* self) -------------------------------------------------------------
+ * The half that runs twice: one vtable `bctrl` (modelled as the shared stub, reached in the port
+ * through `tls_guest_call5`), then the two carving passes. */
+static void o_cac_block(CPUState* c, u32 self, u32 items_off, u32 count_off, u32 vt_off, u32 res_off,
+                        u32 elem_off, u32 grid_off, u32 name_delta, u32 total) {
+    u32 items = mem_read32(c, self + items_off);
+    s32 n = (s32)mem_read32(c, count_off + self);
+    u32 r12, r3, r7, r31;
+    s32 i;
+
+    r12 = mem_read32(c, self + vt_off);                  /* lwz  r12, 0x138(r30) @0x80082F5C */
+    r3 = self + vt_off;                                  /* addi r3, r30, 312                */
+    r12 = mem_read32(c, r12 + 0xcu);                     /* lwz  r12, 12(r12)                */
+    r7 = 0x807320F4u + name_delta;                       /* addi r7, r6, 42 / 47             */
+    r31 = tls_case_guest_stub(r12, r3, total, 0x20u, 0u, r7);   /* mtctr r12 ; bctrl          */
+    mem_write32(c, self + res_off, r31);
+    for (i = 0; i < n; ++i) {
+        u32 y = mem_read32(c, items + (u32)i * 8u + 4u);
+        u32 sz = y << 2;
+        u32 k;
+        mem_write32(c, self + elem_off + (u32)i * 0x10u, r31);   /* stw r31, 72(r27)  */
+        for (k = 0; k < sz / 4u; ++k)                            /* bl memset          */
+            mem_write32(c, r31 + k * 4u, 0u);
+        r31 += sz;
+    }
+    for (i = 0; i < n; ++i) {
+        u32 x = mem_read32(c, items + (u32)i * 8u);
+        u32 y = mem_read32(c, items + (u32)i * 8u + 4u);
+        mem_write32(c, self + grid_off + (u32)i * 0x10u, r31);   /* stw r31, 76(r5)   */
+        r31 += (u32)(y * (x << 5));
+    }
+}
+
+static void o_fn_80082CAC(CPUState* c, u32 self) {
+    u32 m1lo, m1hi, m2lo, m2hi, r26, r28, r25, r4, r6, r5;
+    s32 n;
+    unsigned int idx = (unsigned int)s_o_case_index;    /* the case the pair is derived from */
+
+    tls_case_arena_pair(idx, &m1lo, &m1hi, &m2lo, &m2hi);
+
+    r26 = m1hi - m1lo;                                   /* subf r26, r3, r31  @0x80082CDC */
+    r28 = m1lo;
+    o_fn_80084EE8(c, self + 0x198u, r28, 0x10000u);      /* @0x80082CEC */
+    o_fn_80084EE8(c, self + 0x138u, r28 + 0x10000u, (u32)(r26 - 0x10000u));   /* @0x80082D00 */
+
+    r26 = m2hi - m2lo;                                   /* subf               @0x80082D14 */
+    r28 = m2lo;
+    if (r26 <= 0x400u) {                                 /* cmplw ; ble        @0x80082D24 */
+        o_fn_80084EE8(c, self + 0x150u, r28, r26);       /* @0x80082D84 */
+    } else {
+        r25 = (u32)(r26 - 0x4100000u);                   /* subis r25, r26, 0x410 */
+        o_fn_80084EE8(c, self + 0x150u, r28, r25);
+        r28 = (u32)(r25 + r28);
+        o_fn_80084EE8(c, self + 0x168u, r28 + 0x20u, (u32)((r26 - r25) - 0x20u));
+        o_fn_80084EE8(c, self + 0x180u, r28, 0x20u);
+    }
+
+    n = (s32)mem_read32(c, self + 0x44u);                /* lwz r8, 0x44(r30)  @0x80082D88 */
+    r6 = 0x80778550u;
+    r5 = 0x80778558u;
+    mem_write32(c, self + 0xcu, 0u);
+    mem_write32(c, self + 0x8u, r6);
+    mem_write32(c, self + 0x10u, 0u);
+    mem_write32(c, self + 0x14u, 0u);
+    mem_write32(c, self + 0x18u, r6);
+    mem_write32(c, self + 0x1cu, 0u);
+    mem_write32(c, self + 0x20u, 0u);
+    mem_write32(c, self + 0x24u, 0u);
+    mem_write32(c, self + 0x28u, r5);
+    mem_write32(c, self + 0x2cu, 0u);
+    mem_write32(c, self + 0x30u, 0u);
+    mem_write32(c, self + 0x34u, 0u);
+
+    r4 = o_cac_sum(c, mem_read32(c, self + 0x40u), n);
+    o_cac_block(c, self, 0x40u, 0x44u, 0x138u, 0x3cu, 0x48u, 0x4cu, 0x2au, r4);
+    n = (s32)mem_read32(c, self + 0xd4u);
+    r4 = o_cac_sum(c, mem_read32(c, self + 0xd0u), n);
+    o_cac_block(c, self, 0xd0u, 0xd4u, 0x150u, 0xccu, 0xd8u, 0xdcu, 0x2fu, r4);
+}
+
+/* ---- void dtor_80084684(void* arg) ------------------------------------------------------------ */
+static void o_dtor_80084684(CPUState* c, u32 arg) {
+    u8 flag = mem_read8(c, 0x8087EF08u);                 /* lbz  r0, lbl_8087EF08 @0x8008469C */
+    if ((s8)flag == 0) {                                 /* extsb. ; bne          @0x800846A4 */
+        o_fn_80082970(c, 0x807C709Cu);                   /* bl fn_80082970        @0x800846B4 */
+        /* `__register_global_object` with the GUEST's three 4-byte pointers (port/code/dungeon.c's
+         * header: the tree's version writes 24 bytes through a 12-byte block). The node is
+         * lbl_807C7090 and its `next` is whatever the case leaves there and the port's own chain
+         * head, which is NOT guest memory - so this side models `next` as the previous chain
+         * head, which starts NULL and is set to 0x807C7090 by the first registration. */
+        mem_write32(c, 0x807C7090u, s_o_chain_head);
+        mem_write32(c, 0x807C7094u, 0x80082BE0u);        /* dungeon_destroyContext            */
+        mem_write32(c, 0x807C7098u, 0x807C709Cu);        /* the object                        */
+        s_o_chain_head = 0x807C7090u;
+        mem_write8(c, 0x8087EF08u, 1u);                  /* li r0,1 ; stb         @0x800846D4 */
+    }
+    o_town_updateInteractionPoints(c, 0x807C709Cu, arg); /* bl fn_80083AD4       @0x800846E4 */
+}
+
 int main(void) {
     unsigned int index;
+
     /* A HARNESS THAT CAN CRASH MUST SAY HOW FAR IT GOT. When the output is a pipe it is
      * fully buffered, so a fault anywhere loses every line - and this project has already
      * spent time on a blank-output mystery. Unbuffered costs one write per case. */
@@ -657,6 +936,7 @@ int main(void) {
     for (index = 0; index < 2048u; ++index) {
         unsigned int ret = 0u;
         int fn = tls_case_function(index);
+        s_o_case_index = (int)index;        /* AP-FG: the shared arena pair is derived from it */
         clear_fprs(&s_cpu);
         tls_case_write(index, store_word);
         if (fn == TLS_CASE_MTXQUAT) {
@@ -698,6 +978,27 @@ int main(void) {
         } else if (fn == TLS_CASE_SHOCK_FREE) {
             o_shockwave_freeEmitter(&s_cpu, TLS_CASE_OBJ);
             ret = 0u;
+        } else if (fn >= TLS_CASE_DTOR) {
+            /* ---- AP-FG: the destructor's closure ------------------------------------------ */
+            if (fn == TLS_CASE_DTOR) {
+                o_dtor_80084684(&s_cpu, TLS_CASE_DUNGEON);   /* the singleton is hardcoded */
+                ret = 0u;
+            } else if (fn == TLS_CASE_CTXINIT) {
+                ret = o_fn_80082970(&s_cpu, TLS_G_LBL_807C709C);
+            } else if (fn == TLS_CASE_ARENAS) {
+                o_fn_80082CAC(&s_cpu, TLS_CASE_DUNGEON);
+                ret = 0u;
+            } else if (fn == TLS_CASE_ARENABLOCK) {
+                u32 m = index / (unsigned int)TLS_CASE_KINDS;
+                u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x400u, 0x1000u, 0x2000u };
+                u32 lo = TLS_CASE_DUNGEON_MEM + (m % 8u);
+                o_fn_80084EE8(&s_cpu, TLS_CASE_DUNGEON_BLK, lo, sizes[m % 6u]);
+                ret = 0u;
+            } else {
+                u32 m = index / (unsigned int)TLS_CASE_KINDS;
+                u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x1ffu, 0x400u, 0x1000u };
+                ret = o_fn_8022AB18(&s_cpu, TLS_CASE_DUNGEON_MEM + (m % 8u), sizes[m % 6u]);
+            }
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;

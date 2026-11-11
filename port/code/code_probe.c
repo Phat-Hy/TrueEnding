@@ -19,6 +19,7 @@
 
 #include "../platform/tls_platform.h"
 #include "../platform/tls_platform_boot.h"
+#include <stdio.h>          /* setvbuf only: a crash must not lose the buffered lines */
 #include "tls_be.h"
 #include "tls_guest_api.h"
 #include "tls_guest_call.h"
@@ -36,6 +37,10 @@ int main(void) {
     tls_boot_state st;
     unsigned int index;
 
+    /* AP-FE's trap (a), applied to this program too: a harness that can crash must say how far it
+     * got, and a pipe makes stdout fully buffered - so a fault anywhere loses every line. */
+    setvbuf(stdout, (char*)0, _IONBF, 0);
+
     if (!tls_boot_map_regions()) {
         report("MEM1/MEM2 could not be mapped at their guest addresses");
         return 2;
@@ -48,13 +53,30 @@ int main(void) {
     /* AP-FD: the guest indirect call. The comparison installs the SHARED RECORDING STUB as the
      * resolver for an address with no binding - so the port's `tls_guest_call` and the oracle's
      * modelled `bctrl` go through one function and fill one log. An address outside the stub's
-     * table returns 0 and is still RECORDED, so a wrong vtable slot is a diff and not a pass. */
+     * table returns 0 and is still RECORDED, so a wrong vtable slot is a diff and not a pass.
+     *
+     * AP-FG: the same resolver now serves `tls_guest_call5`, and it also hands `fn_80082CAC` its
+     * two sub-allocation buffers (the `TLS_CASE_CAC_ALLOC` slot). */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
+    /* AP-FG: the ARENA MODEL. `OSArena.c` compiles in the tree and its statics start at
+     * `(void *)-1` / 0, so a body that reads them before the boot path publishes the real pair
+     * computes a 1-byte span. `tls_boot_apply_arena` is the publish the layer owes; the four values
+     * are then a CASE INPUT (`tls_case_arena_pair`), the same function the oracle derives them
+     * from, so the pair cannot drift between the two sides. */
+    tls_boot_apply_arena(&st);
 
     for (index = 0; index < 2048u; ++index) {
         unsigned int ret = 0u;
         int fn = tls_case_function(index);
+        {
+            unsigned int m1lo, m1hi, m2lo, m2hi;
+            tls_case_arena_pair(index, &m1lo, &m1hi, &m2lo, &m2hi);
+            OSSetMEM1ArenaLo((void*)(uintptr_t)m1lo);
+            OSSetMEM1ArenaHi((void*)(uintptr_t)m1hi);
+            OSSetMEM2ArenaLo((void*)(uintptr_t)m2lo);
+            OSSetMEM2ArenaHi((void*)(uintptr_t)m2hi);
+        }
         tls_case_write(index, store_word);
         if (fn == TLS_CASE_MTXQUAT || fn == TLS_CASE_MTXMULTVEC) {
             /* destination memory is part of the case's input only by being whatever the image
@@ -126,6 +148,31 @@ int main(void) {
         case TLS_CASE_SHOCK_FREE:
             shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
             break;
+        /* ---- AP-FG: the destructor's closure (2 744 PPC bytes, 5 bodies) --------------------- */
+        case TLS_CASE_DTOR:
+            dtor_80084684((void*)(uintptr_t)TLS_CASE_DUNGEON);   /* the singleton is hardcoded */
+            break;
+        case TLS_CASE_CTXINIT:
+            ret = (u32)(uintptr_t)fn_80082970((void*)(uintptr_t)TLS_G_LBL_807C709C);
+            break;
+        case TLS_CASE_ARENAS:
+            fn_80082CAC((void*)(uintptr_t)TLS_CASE_DUNGEON);
+            break;
+        case TLS_CASE_ARENABLOCK: {
+            u32 m = index / (unsigned int)TLS_CASE_KINDS;
+            u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x400u, 0x1000u, 0x2000u };
+            fn_80084EE8((void*)(uintptr_t)TLS_CASE_DUNGEON_BLK,
+                        (void*)(uintptr_t)(TLS_CASE_DUNGEON_MEM + (m % 8u)), sizes[m % 6u],
+                        (const void*)(uintptr_t)0x807320F5u);
+            break;
+        }
+        case TLS_CASE_TEXALLOC: {
+            u32 m = index / (unsigned int)TLS_CASE_KINDS;
+            u32 sizes[6] = { 0u, 0x1f8u, 0x1f9u, 0x1ffu, 0x400u, 0x1000u };
+            ret = (u32)(uintptr_t)fn_8022AB18((void*)(uintptr_t)(TLS_CASE_DUNGEON_MEM + (m % 8u)),
+                                              sizes[m % 6u], 3u);
+            break;
+        }
         default:
             break;
         }

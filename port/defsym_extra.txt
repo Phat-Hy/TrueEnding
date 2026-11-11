@@ -1,0 +1,66 @@
+# 5c.46 AP-FG: THE DATA LAYER'S TRACKED RECOVERY LIST.
+#
+# `tools/port_defsym.py` is a FIXED POINT (AP-FA trap (d)): it reads its own previous output as a
+# fourth source, because a symbol the PORT introduced drops out of the link's undefined lists the
+# moment it is placed. That works - until the output file is overwritten, and `build/` is
+# GITIGNORED, so the cumulative census lives only in a build artifact. AP-FG did exactly that: a
+# re-run with `--out` pointing at a truncated copy lost 352 placements.
+#
+# The recovery is to rebuild from the two link lists (which is where all but ONE symbol comes from)
+# plus this file, and this file is TRACKED so the fixed point survives `build/` being wiped.
+#
+# What is exempt, and why: a symbol the port introduced is, by definition, in neither
+# `build/link_undefined.txt` (the census of record, captured before the platform layer) nor
+# `build/link_undefined_platform.txt` (the link AFTER it, which no longer reports the symbol).
+#
+#   WaitingQueue_807D1030  introduced by the PLATFORM layer: `__DVDClearWaitingQueue` self-links
+#                          the four DVD priority queue heads at 0x807D1030, and the 990 units
+#                          reference the symbol only through `dvdqueue.c`. `<name>_<ADDR>`, so it
+#                          places by suffix. (AP-EZ section 4.)
+#
+# The code layer's `lbl_*` introductions need no entry here when the fixed point is intact: every
+# one of them is a NAME WITH ITS ADDRESS, and each is already in the link's undefined list on the
+# first run after it lands, which is the line `NEWLY undefined (n)` exists to print.
+#
+# BUT THIS FILE MUST LIST THEM ANYWAY, AND THAT IS THE MEASUREMENT THAT MATTERS. Clobbering the
+# fixed point and rebuilding from the two link lists produced
+#     census 591 = placed 364 + CODE 224 + unresolved 3
+# - THE SAME TOTAL as the intact layer - while 12 symbols AP-FA/FB/FD/FE introduced had silently
+# been REPLACED by the 12 AP-FG introduced. The total cannot see it; only the link's
+# `NEWLY undefined (12)` line can, and it named exactly those twelve. **A fixed point's SIZE is not
+# its identity.** So the tracked list is the authority and the totals below are checked against the
+# link, not against themselves.
+#
+#  AP-FA: the three .sdata2 / .sdata scalars PSMTXQuat and PSVECMag read
+lbl_80888550
+lbl_80888578
+lbl_8088857C
+#  AP-FB: the seven the integer/pointer class reads or takes the address of
+lbl_80880C98
+lbl_80880C9C
+lbl_808883DC
+lbl_807CA2D8
+lbl_807C9AA0
+lbl_807C2710
+lbl_8078FD70
+#  AP-FD: the field-context vtable whose ADDRESS field_initContext stores
+lbl_807785D8
+#  AP-FE: the 1 120-byte CRC-32 table str_findChar indexes
+lbl_807348A0
+#  AP-FF: nothing (lbl_8087F518 was already placed by the 990 tree's own reference)
+#  AP-FG: the destructor's closure - twelve symbols, listed on the batch's first link line
+lbl_8087EF08
+lbl_807C709C
+lbl_807C7090
+lbl_80778598
+lbl_80732048
+lbl_80778560
+lbl_80732088
+lbl_807320F4
+lbl_80778550
+lbl_80778558
+lbl_807C80B0
+lbl_807C80C8
+#  the PLATFORM layer's one: `__DVDClearWaitingQueue` self-links the four DVD panic queue heads
+WaitingQueue_807D1030
+

@@ -50,14 +50,17 @@
 
 #include "tls_port_types.h"
 
-/* A transliterated guest function's native form. Two arguments because that is the widest shape
- * the current queue calls through a pointer (the 0x18/0x14/0x10 slots all take (r3, r4)); a body
- * that needs more registers gets a wider typedef rather than a reinterpreted one. */
-typedef u32 (*tls_guest_call_fn)(u32 r3, u32 r4);
+/* A transliterated guest function's native form. FIVE argument registers, widened in AP-FG from
+ * AP-FD's two: `fn_80082CAC` (`src/game_dungeon.c`) calls two vtable slots with
+ * `(r3, r4, r5, r6, r7) = (self + 0x138, byte total, 0x20, 0, arena name)`, and AP-FD's own note said
+ * the shape to use for that is "a wider typedef rather than a reinterpreted one". r3..r10 are the
+ * PPC EABI's caller-saved argument set; r3..r7 is the widest shape anything in the queue reads, so
+ * five is where it stops. A binding that ignores the tail simply takes fewer arguments. */
+typedef u32 (*tls_guest_call_fn)(u32 r3, u32 r4, u32 r5, u32 r6, u32 r7);
 
 /* The fallback for an address with no binding. Returning a value means "the port decided"; the
  * resolver is where a boot harness logs what it cannot yet do. */
-typedef u32 (*tls_guest_resolver)(u32 addr, u32 r3, u32 r4);
+typedef u32 (*tls_guest_resolver)(u32 addr, u32 r3, u32 r4, u32 r5, u32 r6, u32 r7);
 
 /* 32 bindings: more than the 15 call sites the current queue contains, and small enough that a
  * linear scan costs nothing next to the guest work it stands for. Full table -> bind reports 0. */
@@ -74,8 +77,13 @@ void tls_guest_call_set_resolver(tls_guest_resolver resolver);
 
 /* Perform the guest call. Returns the callee's r3. If the address is unbound and no resolver is
  * installed, `tls_platform_halt()` is called with a message naming the address - i.e. the default
- * behaviour of an unported call is a STOP, never a 0. */
+ * behaviour of an unported call is a STOP, never a 0.
+ *
+ * `tls_guest_call` is the (r3, r4) form every AP-FD body uses and passes ZEROS for r5..r7;
+ * `tls_guest_call5` is the full form `fn_80082CAC` needs. Both funnel into one dispatch, so a
+ * binding is looked up exactly once and the counters see every call. */
 u32 tls_guest_call(u32 addr, u32 r3, u32 r4);
+u32 tls_guest_call5(u32 addr, u32 r3, u32 r4, u32 r5, u32 r6, u32 r7);
 
 /* The counters the proof reads: calls attempted, and calls that found neither a binding nor a
  * resolver (the second is only non-zero if a resolver returned instead of halting). */

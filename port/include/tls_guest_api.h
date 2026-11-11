@@ -188,6 +188,70 @@ u32 str_findChar(const void *s);
  * though the value is an address - it is handed straight to `str_findChar`. */
 s32 atn_Model_findBoneIndex(void *model, u32 bone_id, int slot);
 
+/* =============================================================================================
+ * 5c.46 AP-FG (BATCH 5): THE DESTRUCTOR'S CLOSURE - `dtor_80084684` and the five bodies it owes.
+ *
+ * **1 336 instructions / 2 744 PPC bytes**, and it is the queue's single internal fan-in point: all
+ * 16 BLOCKED symbols call the destructor's guard. Four of the five bodies are NOT in the link's
+ * 173 (nothing in the 990 C units calls them; only an `asm` body does), which is AP-FD's finding
+ * arriving in its final form - `port_chain.py` is what sees them.
+ *
+ * THE ADDRESSES BELOW ARE `lbl_<ADDR>` NAMES, so the data layer places them by name with no
+ * derivation (AP-FA's shape). There are TWELVE of them, the largest single-batch introduction the
+ * layer has made, and the first link after these bodies land must print them as its own
+ * `NEWLY undefined (n)` line.
+ * --------------------------------------------------------------------------------------------- */
+
+/* ---- guest DATA ------------------------------------------------------------------------------- */
+extern u8  lbl_8087EF08;   /* the field-context one-shot flag; the retail reads it `-26552(r13)`    */
+extern u8  lbl_807C709C;   /* THE SINGLETON - 0x1CC bytes of field context (symbols.map agrees)     */
+extern u8  lbl_807C7090;   /* the 12-byte destructor-chain node, IMMEDIATELY BELOW lbl_807C709C     */
+extern u8  lbl_80778598;   /* the +0x38 sub-container's vtable                                       */
+extern u8  lbl_80732048;   /* the +0x40 item table: 8 entries x 8 bytes                              */
+extern u8  lbl_80778560;   /* the +0xc8 sub-container's vtable                                       */
+extern u8  lbl_80732088;   /* the +0xd0 item table: 6 entries x 8 bytes                              */
+extern u8  lbl_807320F4;   /* the arena NAME strings the allocator is handed (+1, +0xf, +0x14, ...) */
+extern u8  lbl_80778550;   /* stored at singleton +0x8 and +0x18                                      */
+extern u8  lbl_80778558;   /* stored at singleton +0x28                                               */
+extern u8  lbl_807C80B0;   /* the texture-cache header: {0xB0B0, 0x1000, 0x10000, -1, 0x200000, 4}   */
+extern u8  lbl_807C80C8;   /* the cache's first block (its +0x1b4 is written by fn_8022AB18)         */
+
+/* ---- game_field.c ----------------------------------------------------------------------------- */
+/* `dtor_80084684(void* arg)` - the lazy constructor; `arg` is what town_updateInteractionPoints
+ * receives as its second slot, i.e. an arena-owned ADDRESS (AP-FD's own finding, kept). */
+void  dtor_80084684(void *arg);
+/* `fn_80084EE8(block, lo, size, name)` - the fourth slot (the name) is DEAD in the body. */
+void  fn_80084EE8(void *block, void *lo, u32 size, const void *name);
+
+/* ---- game_dungeon.c --------------------------------------------------------------------------- */
+/* The field-context constructor, returning `self` as the retail does. */
+void *fn_80082970(void *self);
+/* The arena slicer; TWO guest indirect calls through the sub-containers' vtable slot +0xc. */
+void  fn_80082CAC(void *self);
+
+/* ---- game_res_texture.c ----------------------------------------------------------------------- */
+/* The block allocator. Returns the payload (`ptr`-aligned), or 0 for a size <= 0x1f8. */
+void *fn_8022AB18(void *ptr, u32 size, u32 arg3);
+
+/* ---- the ADDRESS-TAKEN sixth body, defined as a named fatal (see port/code/dungeon.c) --------
+ * Retail 0x80082BE0, derived from the `lis`/`addi` pair in `dtor_80084684` and present in NO symbol
+ * table - so the retail text is its only source. `(void)` because that is how the tree declares it:
+ * `__register_global_object` takes its address and `__destroy_global_chain` calls it with two
+ * arguments, which is a CRT exit path the port does not have. */
+void  dungeon_destroyContext(void);
+
+/* ---- the arena pair the two bodies call: the TREE's own bodies in src/OSArena.c ----------------
+ * NOT declared here, deliberately. `src/OSArena.c` is not in `port/exclude.txt`, so the 990 tree
+ * already defines all four getters and `port/code/dungeon.c` reaches them through `tls_platform.h`
+ * (-> `revolution/os.h` -> `revolution/os/OSArena.h`), which is the SDK's own prototype. A copy
+ * here would be a promise this header's census would have to see a DEFINITION for - and the
+ * definition is in the tree, not in `port/code/`. `tools/port_code_proto.py` reads
+ * `28 implemented = 24 defined + 4 not` if these four are listed; it reads `24 = 24 + 0` without
+ * them, which is the honest count: the layer supplies 24 bodies and BORROWS four.
+ *
+ * The VALUES are the part the layer owes, and `port/platform/tls_platform_boot.h`'s
+ * `tls_boot_apply_arena()` is where they are published. */
+
 #ifdef __cplusplus
 }
 #endif

@@ -104,13 +104,31 @@ def implemented():
 
 
 def callees(body):
-    """`bl <sym>` and a TAIL `b <sym>` - the same edge rule port_boot_order.py uses."""
-    out = []
+    """`bl <sym>`, a TAIL `b <sym>`, and - AP-FG - an ADDRESS-TAKEN `<sym>@ha` / `<sym>@l` pair.
+
+    THE ADDRESS-TAKEN EDGE IS A NEW RULE AND IT WAS A MEASURED HOLE. `dtor_80084684` builds
+    `dungeon_destroyContext`'s address with a `lis`/`addi` pair and hands it to
+    `__register_global_object`; there is no `bl` to it anywhere, so this tool's closure read
+    "5 bodies / 2 744 B" while the real closure has SIX bodies. That is AP-FD's trap (a) - "a callee
+    that only an `asm` body calls is invisible to a link-based graph" - one level further out:
+    **a callee whose ADDRESS IS TAKEN is invisible to a CALL-based graph too.** The `@ha`/`@l`
+    pair is the assembler's own spelling of "this symbol's address is a value here", and it is the
+    only place the edge exists.
+
+    `lbl_<ADDR>` references are DATA (the data layer places them by name) and are skipped, exactly
+    as the `bl` rule skips them."""
+    out, seen_addr = [], set()
     for m in re.finditer(r'^\s*(bl|b)\s+(\w+)', body, re.M):
         op, tgt = m.group(1), m.group(2)
         if tgt.startswith('lbl_'):
             continue                      # a local label, not a function
         out.append((op, tgt))
+    for m in re.finditer(r'\b(\w+)@(?:ha|h|l)\b', body):
+        tgt = m.group(1)
+        if tgt.startswith('lbl_') or tgt in seen_addr:
+            continue
+        seen_addr.add(tgt)
+        out.append(('@addr', tgt))
     return out
 
 

@@ -77,18 +77,24 @@ void tls_guest_call_set_resolver(tls_guest_resolver resolver) {
     s_resolver = resolver;
 }
 
-u32 tls_guest_call(u32 addr, u32 r3, u32 r4) {
+u32 tls_guest_call5(u32 addr, u32 r3, u32 r4, u32 r5, u32 r6, u32 r7) {
     int i;
     ++s_calls;
     for (i = 0; i < s_nbinding; ++i) {
         if (s_binding[i].addr == addr)
-            return s_binding[i].fn(r3, r4);
+            return s_binding[i].fn(r3, r4, r5, r6, r7);
     }
     if (s_resolver != (tls_guest_resolver)0)
-        return s_resolver(addr, r3, r4);
+        return s_resolver(addr, r3, r4, r5, r6, r7);
     ++s_unbound;
     tls_platform_halt(unbound_message(addr));
     return 0u;                          /* unreachable: tls_platform_halt is noreturn */
+}
+
+/* AP-FG: the (r3, r4) form, unchanged for every AP-FD caller, with the three registers that body
+ * never sets passed as zero. One dispatch, one counter, so a mixed body cannot double-count. */
+u32 tls_guest_call(u32 addr, u32 r3, u32 r4) {
+    return tls_guest_call5(addr, r3, r4, 0u, 0u, 0u);
 }
 
 u32 tls_guest_call_count(void) { return s_calls; }

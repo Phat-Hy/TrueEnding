@@ -41,16 +41,26 @@ HEADER = os.path.join(ROOT, 'port', 'include', 'tls_guest_api.h')
 TREE = os.path.join(ROOT, 'port', 'generated', 'c_only_be')
 CODE = os.path.join(ROOT, 'port', 'code')
 
-PROTO = re.compile(r'^(f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\(([^;]*)\)\s*;\s*$')
+PROTO = re.compile(r'^(f32|f64|void|u32|s32|u8|s8)\s*(\*?)\s*([A-Za-z_]\w*)\s*\(([^;]*)\)\s*;\s*$')
 
 
 def header_prototypes():
-    """The canonical signatures. The header is the table: a second copy would drift."""
+    """The canonical signatures. The header is the table: a second copy would drift.
+
+    5c.46 AP-FG: THE RETURN TYPE MAY BE A POINTER, and this parser did not know it.
+    `void *fn_80082970(void *self);` and `void *fn_8022AB18(void *ptr, u32 size, u32 arg3);` did
+    not match the old pattern, whose `\\s+([A-Za-z_]\\w*)` wanted the NAME exactly where the `*`
+    sits - so those two bodies were DEFINED in `port/code/dungeon.c`, compiled, linked and tested,
+    and never entered this census: the identity read `22 implemented` while 24 were. AP-FB's trap
+    (a) fixed the DECLARATION scanner for `extern void *f(...)` and left the HEADER parser with the
+    same hole one level up. A census is a regex, and every copy of it needs its own second
+    derivation; the run now reads `24 implemented`."""
     protos = []
     for line in open(HEADER, encoding='utf-8'):
         m = PROTO.match(line.strip())
         if m:
-            ret, name, args = m.group(1), m.group(2), ' '.join(m.group(3).split())
+            ret = m.group(1) + (m.group(2) or '')
+            name, args = m.group(3), ' '.join(m.group(4).split())
             protos.append((ret, name, args))
     return protos
 
@@ -62,7 +72,8 @@ def defined_symbols():
         if fn.endswith('.c'):
             text += open(os.path.join(CODE, fn), encoding='utf-8', errors='replace').read() + '\n'
     found = set()
-    for m in re.finditer(r'^(?:f32|f64|void|u32|s32|u8|s8)\s+([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{', text, re.M):
+    for m in re.finditer(r'^(?:f32|f64|void|u32|s32|u8|s8)\s*\*?\s*([A-Za-z_]\w*)\s*\([^;{]*\)\s*\{',
+                         text, re.M):
         found.add(m.group(1))
     return found
 

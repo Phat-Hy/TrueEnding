@@ -66,7 +66,22 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # vtable whose ADDRESS `field_initContext` stores at self+0x0.
            '-Wl,--defsym,lbl_807785D8=0x807785D8',
            '-Wl,--defsym,lbl_807348A0=0x807348A0',
-           '-Wl,--defsym,lbl_8087F518=0x8087F518']
+           '-Wl,--defsym,lbl_8087F518=0x8087F518',
+           # AP-FG (BATCH 5): the TWELVE data symbols the destructor's closure reads or takes the
+           # address of. All `lbl_<ADDR>` names, so the address IS the name and the data layer
+           # places them with no derivation; the first link after these bodies land must print them.
+           '-Wl,--defsym,lbl_8087EF08=0x8087EF08',
+           '-Wl,--defsym,lbl_807C709C=0x807C709C',
+           '-Wl,--defsym,lbl_807C7090=0x807C7090',
+           '-Wl,--defsym,lbl_80778598=0x80778598',
+           '-Wl,--defsym,lbl_80732048=0x80732048',
+           '-Wl,--defsym,lbl_80778560=0x80778560',
+           '-Wl,--defsym,lbl_80732088=0x80732088',
+           '-Wl,--defsym,lbl_807320F4=0x807320F4',
+           '-Wl,--defsym,lbl_80778550=0x80778550',
+           '-Wl,--defsym,lbl_80778558=0x80778558',
+           '-Wl,--defsym,lbl_807C80B0=0x807C80B0',
+           '-Wl,--defsym,lbl_807C80C8=0x807C80C8']
 
 
 def run(cmd, **kw):
@@ -200,9 +215,16 @@ def emit_fixture_table(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17):                # TLS_CASE_TOWN: a call log, not a word list;
-                                            # TLS_CASE_SHOCK_FREE: three words at UNRELATED
-                                            # addresses, which (base, count) cannot express
+        if kind in (12, 17, 18, 19, 20, 21, 22):
+            # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
+            # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
+            #    cannot express;
+            # 18-22 AP-FG's five closure kinds: their lines MIX named words and digests (`flag=`,
+            #    `c3c=`, `chain=`, `dig=`, `n=`), so they are not a contiguous word list either.
+            #    AP-FF's trap (c) is why they are SKIPPED rather than recorded with whatever
+            #    8-character tokens happen to appear - a fixture that claims to cover a kind it
+            #    cannot describe is worse than no fixture. Their proof is the 2 048-case comparison
+            #    plus `code_test.c`'s own `test_dungeon_closure()`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

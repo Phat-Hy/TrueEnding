@@ -181,12 +181,14 @@ typedef struct {
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FE: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
-     * --emit-fixtures`, because the case generator now has 16 kinds rather than 14 and every
-     * index >= 14 maps to a different function. AP-FB trap (a) a third time: A FIXTURE TABLE IS
+    /* 5c.46 AP-FG: RE-EMITTED (not hand-edited) by `python tools/port_code_check.py
+     * --emit-fixtures`, because the case generator now has 23 kinds rather than 18 and every
+     * index >= 18 maps to a different function. AP-FB trap (a) a FIFTH time: A FIXTURE TABLE IS
      * ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT.
-     * 45 fixtures over 15 kinds - `TLS_CASE_TOWN` prints a CALL LOG rather than words, so its
-     * proof is the comparison plus `test_town_dispatch()`. */
+     * 48 fixtures over 16 kinds. `TLS_CASE_TOWN` (a call log), `TLS_CASE_SHOCK_FREE` (three
+     * words at unrelated addresses) and AP-FG's five closure kinds (named words plus digests)
+     * print lines that are not contiguous word lists, so the emitter SKIPS them (AP-FF trap c)
+     * and they are proven by the 2 048-case comparison plus `test_dungeon_closure()` below. */
     /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from build/code_check/oracle.out.
      * Do not hand-edit: re-emit after any change to the case generator. */
     { 0, 1, { 0x007FFFFF } },
@@ -205,38 +207,38 @@ static const fixture s_fixture[] = {
     { 14, 1, { 0x00000000 } },
     { 15, 1, { 0xFFFFFFFF } },
     { 16, 1, { 0x81703006 } },
-    { 18, 1, { 0xC4845EC4 } },
-    { 19, 1, { 0x44A61C3A } },
-    { 20, 1, { 0x4064BF61 } },
-    { 21, 4, { 0x00000000, 0x42C81217, 0xC28C50E8, 0xC1E49D32 } },
-    { 22, 13, { 0x00000000, 0x3CD2465A, 0x3CB31925, 0x3F7FDABC, 0x00000000, 0x3F7FD050, 0x3CE28644, 0xBCD7323D, 0x00000000, 0xBCE719A1, 0x3F7FD745, 0xBCAD2728, 0x00000000 } },
-    { 23, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 24, 2, { 0x00000000, 0x8BDE6898 } },
-    { 25, 2, { 0xC0017E8F, 0x42065AA2 } },
-    { 26, 1, { 0x420BDB6D } },
-    { 27, 1, { 0x00000000 } },
-    { 28, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 29, 1, { 0xC202D528 } },
-    { 31, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 32, 1, { 0x7DDC5D5C } },
-    { 33, 1, { 0xFFFFFFFF } },
+    { 23, 1, { 0xC30BBC90 } },
+    { 24, 1, { 0x3F800000 } },
+    { 25, 1, { 0x4206D5E2 } },
+    { 26, 4, { 0x00000000, 0x430E49E0, 0x43572274, 0x435A7B7F } },
+    { 27, 13, { 0x00000000, 0x3EC5E651, 0xBF1C77F6, 0x3F30CFE4, 0x00000000, 0xBF30A0AC, 0x3E9C5326, 0x3F280410, 0x00000000, 0xBF1CAD43, 0xBF3AEF08, 0xBE9B7D0A, 0x00000000 } },
+    { 28, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 29, 2, { 0x00000000, 0xB2A5C90D } },
+    { 30, 2, { 0x4000BCBA, 0x4004A4D1 } },
+    { 31, 1, { 0x00000000 } },
+    { 32, 1, { 0x7F800000 } },
+    { 33, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
     { 34, 1, { 0x00000000 } },
-    { 36, 1, { 0xC29E0BD5 } },
-    { 37, 1, { 0x4497E32B } },
-    { 38, 1, { 0x406D8739 } },
-    { 39, 4, { 0x00000000, 0xC49B3A13, 0x4488E18B, 0xC49CE016 } },
-    { 40, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 41, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 42, 2, { 0x00000000, 0xABF4F70A } },
-    { 43, 2, { 0x42063479, 0xC008D384 } },
-    { 44, 1, { 0xC0014CCF } },
-    { 45, 1, { 0x00000000 } },
-    { 46, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 47, 1, { 0x00000000 } },
-    { 49, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 50, 1, { 0x64077006 } },
-    { 51, 1, { 0x00000002 } },
-    { 52, 1, { 0x81703006 } },
+    { 36, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 37, 1, { 0x902B6662 } },
+    { 38, 1, { 0xFFFFFFFF } },
+    { 39, 1, { 0x00000000 } },
+    { 46, 1, { 0x42ABC18D } },
+    { 47, 1, { 0x4508DEEE } },
+    { 48, 1, { 0x7FC00000 } },
+    { 49, 4, { 0x00000000, 0x42DF24F0, 0xC310AAE5, 0x451739D8 } },
+    { 50, 13, { 0x00000000, 0xBE9C354D, 0x3F27FAFF, 0x3F30AFE2, 0x00000000, 0xBF3BC2DD, 0x3E99CA4A, 0xBF1C1AF8, 0x00000000, 0xBF1B8103, 0xBF313770, 0x3EC77CC8, 0x00000000 } },
+    { 51, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 52, 2, { 0x00000000, 0x7DA9B7F4 } },
+    { 53, 2, { 0x4008C4CB, 0xC00CD3AE } },
+    { 54, 1, { 0x40054CF9 } },
+    { 55, 1, { 0x00000000 } },
+    { 56, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 57, 1, { 0x40006A04 } },
+    { 59, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 60, 1, { 0x2CFAE0A0 } },
+    { 61, 1, { 0x00000002 } },
+    { 62, 1, { 0x81703006 } },
     /* 16 kind(s) covered */
 };
 
@@ -658,6 +660,193 @@ static void test_fixture(void) {
     }
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FG: THE DESTRUCTOR'S CLOSURE - the TRACKED test, and the third reading.
+ *
+ * The 2 048-case comparison proves the port agrees with the oracle. It cannot prove three things,
+ * and each of them is the reason this function exists:
+ *
+ *   1. THE IMAGE'S OWN ITEM TABLES are what the retail's 2.5 MB and 5 528-byte allocation sizes
+ *      imply. The case generator PLANTS synthetic entries in `lbl_80732048` / `lbl_80732088` (so
+ *      the byte counts stay small enough for the stub's buffers), so the shipped values are never
+ *      compared by the comparison - this reads them out of `orig/main.dol` before anything plants
+ *      over them, which is why `main` calls this FIRST.
+ *   2. THE CHAIN NODE IS TWELVE BYTES, NOT TWENTY-FOUR. `lbl_807C7090` (0xC) sits IMMEDIATELY below
+ *      the singleton `lbl_807C709C`, so a host-pointer transcription of `DestructorChain` would
+ *      write its `destructor` field straight through the context's first four bytes. The test
+ *      asserts the three words AND the adjacency, so the hazard is a measured boundary.
+ *   3. THE ALLOCATOR'S TWO SIZE BOUNDARIES are 0x1f8 (0x1d0 payload + 0x28 sentinel -> a null) and
+ *      0x1f9 (the smallest block), and the payload's own header words are what `fn_8022AB18`
+ *      promises. The comparison drives only whatever sizes the case generator picks.
+ * ============================================================================================= */
+static void test_dungeon_closure(void) {
+    static const unsigned int expect8[16] = {          /* lbl_80732048: the 8-entry table */
+        4u, 0x100u, 8u, 0x80u, 0x10u, 0x200u, 0x20u, 0x400u,
+        0x30u, 0x100u, 0x40u, 0x80u, 0x50u, 0x40u, 0x60u, 0x80u
+    };
+    static const unsigned int expect6[12] = {          /* lbl_80732088: the 6-entry table */
+        4u, 1u, 8u, 1u, 0x10u, 1u, 0x20u, 1u, 0x30u, 1u, 0x40u, 1u
+    };
+    const u32 ctx = 0x807C709Cu;
+    u32 i, p, blk;
+
+    for (i = 0; i < 16u; ++i)
+        ok(tls_be32_ld((u8*)(uintptr_t)(0x80732048u + 4u * i)) == expect8[i],
+           "lbl_80732048 holds the image's 8-entry table");
+    for (i = 0; i < 12u; ++i)
+        ok(tls_be32_ld((u8*)(uintptr_t)(0x80732088u + 4u * i)) == expect6[i],
+           "lbl_80732088 holds the image's 6-entry table");
+    /* what those entries IMPLY: the two byte counts fn_80082CAC asks its vtables for */
+    {
+        u32 t8 = 0u, t6 = 0u;
+        for (i = 0; i < 8u; ++i) {
+            u32 x = tls_be32_ld((u8*)(uintptr_t)(0x80732048u + 8u * i));
+            u32 y = tls_be32_ld((u8*)(uintptr_t)(0x80732048u + 8u * i + 4u));
+            t8 += y * (x << 5) + (y << 2);
+        }
+        for (i = 0; i < 6u; ++i) {
+            u32 x = tls_be32_ld((u8*)(uintptr_t)(0x80732088u + 8u * i));
+            u32 y = tls_be32_ld((u8*)(uintptr_t)(0x80732088u + 8u * i + 4u));
+            t6 += y * (x << 5) + (y << 2);
+        }
+        ok(t8 == 2598656u, "the 8-entry table asks for 2 598 656 bytes (the SMA1 arena)");
+        ok(t6 == 5528u, "the 6-entry table asks for 5 528 bytes (the SMA2 arena)");
+    }
+
+    /* ---- the twelve data symbols, by name ------------------------------------------------- */
+    ok((u32)(uintptr_t)&lbl_8087EF08 == 0x8087EF08u, "lbl_8087EF08 is at 0x8087EF08");
+    ok((u32)(uintptr_t)&lbl_807C709C == 0x807C709Cu, "lbl_807C709C is at 0x807C709C");
+    ok((u32)(uintptr_t)&lbl_807C7090 == 0x807C7090u, "lbl_807C7090 is at 0x807C7090");
+    ok((u32)(uintptr_t)&lbl_80778598 == 0x80778598u, "lbl_80778598 is at 0x80778598");
+    ok((u32)(uintptr_t)&lbl_80732048 == 0x80732048u, "lbl_80732048 is at 0x80732048");
+    ok((u32)(uintptr_t)&lbl_80778560 == 0x80778560u, "lbl_80778560 is at 0x80778560");
+    ok((u32)(uintptr_t)&lbl_80732088 == 0x80732088u, "lbl_80732088 is at 0x80732088");
+    ok((u32)(uintptr_t)&lbl_807320F4 == 0x807320F4u, "lbl_807320F4 is at 0x807320F4");
+    ok((u32)(uintptr_t)&lbl_80778550 == 0x80778550u, "lbl_80778550 is at 0x80778550");
+    ok((u32)(uintptr_t)&lbl_80778558 == 0x80778558u, "lbl_80778558 is at 0x80778558");
+    ok((u32)(uintptr_t)&lbl_807C80B0 == 0x807C80B0u, "lbl_807C80B0 is at 0x807C80B0");
+    ok((u32)(uintptr_t)&lbl_807C80C8 == 0x807C80C8u, "lbl_807C80C8 is at 0x807C80C8");
+    /* the arena NAME strings, which is what the allocator's fourth argument points at */
+    ok(__builtin_strcmp((const char*)(uintptr_t)(0x807320F4u + 0x0Fu), "MEM1") == 0,
+       "lbl_807320F4 + 0x0f is \"MEM1\"");
+    ok(__builtin_strcmp((const char*)(uintptr_t)(0x807320F4u + 0x14u), "MEM2") == 0,
+       "lbl_807320F4 + 0x14 is \"MEM2\"");
+    ok(__builtin_strcmp((const char*)(uintptr_t)(0x807320F4u + 0x2Au), "SMA1") == 0,
+       "lbl_807320F4 + 0x2a is \"SMA1\"");
+
+    /* ---- THE ARENA MODEL, published and read back ----------------------------------------- */
+    tls_boot_apply_arena(0);
+    ok(tls_boot_arena_get(0) == 0x8089B3C0u, "MEM1 arena lo published == the derived __ArenaLo");
+    ok(tls_boot_arena_get(1) == 0x81700000u, "MEM1 arena hi published == the linker script's constant");
+    ok(tls_boot_arena_get(2) == 0x90002000u, "MEM2 arena lo published == the boot info block's pair");
+    ok(tls_boot_arena_get(3) == 0x93FE0000u, "MEM2 arena hi published == the boot info block's pair");
+    ok((u32)(uintptr_t)OSGetMEM1ArenaHi() == 0x81700000u, "OSArena.c's own static reads back 0x81700000");
+    ok((u32)(uintptr_t)OSGetMEM1ArenaLo() == 0x8089B3C0u, "OSArena.c's own static reads back 0x8089B3C0");
+
+    /* ---- fn_8022AB18: the two size boundaries, and the payload's header words --------------- */
+    store_word(0x807C80B0u + 4u, 0u);                  /* force the lazy cache initialisation */
+    p = (u32)(uintptr_t)fn_8022AB18((void*)(uintptr_t)0x81000000u, 0x1F8u, 1u);
+    ok(p == 0u, "fn_8022AB18(0x1f8) is a null: 0x1d0 payload + 0x28 sentinel is the floor");
+    ok(tls_be32_ld((u8*)0x807C80B0u) == 0xB0B0u, "the cache header's tag was published as 0xB0B0");
+    ok(tls_be32_ld((u8*)0x807C80B4u) == 0x1000u, "the cache header's block size is 0x1000");
+    ok(tls_be32_ld((u8*)0x807C80B8u) == 0x10000u, "the cache header's granule is 0x10000");
+    p = (u32)(uintptr_t)fn_8022AB18((void*)(uintptr_t)0x81000000u, 0x1F9u, 1u);
+    ok(p != 0u, "fn_8022AB18(0x1f9) returns a payload - the smallest block");
+    ok(p == 0x81000008u, "the payload is ptr + 8 when ptr is 8-aligned");
+    ok(tls_be32_ld((u8*)0x81000000u + 4u) == 0x1D3u, "the header's tag is 0x1d3 (0x1d0 | 3)");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x10u)) == 0x81000000u, "payload[+0x10] is the base pointer");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x18u)) == 0x810001D0u,
+       "payload[+0x18] is the free block, just past the 0x1d0 payload");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x1B0u)) == 0x1F9u, "payload[+0x1b0] is the requested size");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x1B4u)) == 4u, "payload[+0x1b4] is 4");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x1C4u)) == 8u, "payload[+0x1c4] is 8");
+    /* THE TIGHTEST BLOCK HAS NO VISIBLE FREE TAG, AND THAT IS A MEASUREMENT, NOT A BUG: at size
+     * 0x1f9 the free region is ONE byte, so the trailing sentinel's `stw` at `r8 + r7 + 4` starts
+     * one byte past the header and overwrites it. The tag is only observable when the free region
+     * is at least 4 bytes, so this reads it on a 0x400-byte block instead. A test that asserted it
+     * here would be asserting a property the hardware's own byte order cannot give it. */
+    p = (u32)(uintptr_t)fn_8022AB18((void*)(uintptr_t)0x81000000u, 0x400u, 1u);
+    ok(p == 0x81000008u, "fn_8022AB18(0x400) returns the same aligned payload");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0xCu)) == 0x208u,
+       "the free region's size is 0x400 - 0x1d0 - 0x28 = 0x208");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x1CCu)) == 0x209u,
+       "the free region's header is freeSize | 1 = 0x209 (bit 0 is the 'free' tag)");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x1C8u + 0x208u + 4u)) == 0x28u,
+       "the trailing sentinel at freeStart + freeSize is a 0x28-byte block");
+    ok(tls_be32_ld((u8*)(uintptr_t)(p + 0x24u + 8u)) == p + 0x24u,
+       "the first self-linked node's next is itself");
+
+    /* ---- fn_80084EE8: three stores and one call ------------------------------------------- */
+    blk = TLS_CASE_SCRATCH + 0x40u;
+    for (i = 0; i < 6u; ++i) store_word(blk + 4u * i, 0xA5A5A5A5u);
+    fn_80084EE8((void*)(uintptr_t)blk, (void*)(uintptr_t)0x81000200u, 0x400u,
+                (const void*)(uintptr_t)(0x807320F4u + 0x0Fu));
+    ok(tls_be32_ld((u8*)(uintptr_t)(blk + 0x4u)) == 0x81000200u, "fn_80084EE8 stores lo at +0x4");
+    ok(tls_be32_ld((u8*)(uintptr_t)(blk + 0x8u)) == 0x400u, "fn_80084EE8 stores size at +0x8");
+    ok(tls_be32_ld((u8*)(uintptr_t)(blk + 0x14u)) == 0x81000208u,
+       "fn_80084EE8 stores the allocator's payload at +0x14");
+
+    /* ---- fn_80082970 on the singleton ------------------------------------------------------ */
+    OSSetMEM1ArenaLo((void*)(uintptr_t)0x8089B3C0u);
+    OSSetMEM1ArenaHi((void*)(uintptr_t)0x81700000u);
+    OSSetMEM2ArenaLo((void*)(uintptr_t)0x90000000u);
+    OSSetMEM2ArenaHi((void*)(uintptr_t)0x90000010u);   /* a span of 0x10 -> the SMALL branch */
+    store_word(0x807785D8u + 0xCu, TLS_CASE_CAC_ALLOC);
+    tls_guest_call_reset();
+    tls_guest_call_set_resolver(tls_case_guest_stub);
+    tls_case_calls_reset();
+    ok(fn_80082970((void*)(uintptr_t)ctx) == (void*)(uintptr_t)ctx, "fn_80082970 returns self");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x44u)) == 8u, "+0x44 is 8 (the count of the +0x40 table)");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0xD4u)) == 6u, "+0xd4 is 6 (the count of the +0xd0 table)");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x40u)) == 0x80732048u, "+0x40 points at the 8-entry table");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0xD0u)) == 0x80732088u, "+0xd0 points at the 6-entry table");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x1B0u)) == 0u, "+0x1b0 is zero: the singleton has no mutex");
+    for (i = 0; i < 5u; ++i)
+        ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x138u + 0x18u * i)) == 0x807785D8u,
+           "each of the five field contexts carries the lbl_807785D8 vtable");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x13Cu)) == 0x808AB3C0u,
+       "+0x13c is the BIG arena's lo: the MEM1 arena floor + the 64 KiB slice");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x140u)) == 0xE54C40u,
+       "+0x140 is (MEM1 span - 0x10000) = 0xE54C40 for the derived pair");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x19Cu)) == 0x8089B3C0u,
+       "+0x19c is the 64 KiB arena's lo: the MEM1 arena's floor");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x1A0u)) == 0x10000u,
+       "+0x1a0 is the 64 KiB arena's size");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x154u)) == 0x90000000u,
+       "+0x154 is the MEM2 arena's lo (the SMALL branch: one arena, the whole span)");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x158u)) == 0x10u, "+0x158 is the MEM2 arena's 0x10-byte span");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x3Cu)) == TLS_CASE_DUNGEON_MEM,
+       "+0x3c is the +0x38 block's allocation - the stub's FIRST buffer");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0xCCu)) == TLS_CASE_DUNGEON_MEM + TLS_CASE_DUNGEON_MEMSZ,
+       "+0xcc is the +0xc8 block's allocation - the stub's SECOND buffer");
+    ok(tls_be32_ld((u8*)(uintptr_t)(ctx + 0x48u)) == TLS_CASE_DUNGEON_MEM,
+       "+0x48 (element 0) is the block's start");
+    ok(tls_guest_call_count() == 2u, "fn_80082CAC makes exactly TWO guest calls (the two bctrls)");
+    ok(s_call_r5[0] == 0x20u && s_call_r5[1] == 0x20u,
+       "both calls pass r5 = 0x20 - the register a two-register model could not carry");
+
+    /* ---- dtor_80084684: the guard, the chain node, and its 12-byte boundary ---------------- */
+    store_word(0x8087EF08u, 0x01000000u);              /* the byte at the address is 1: WARM */
+    store_word(0x807C7090u, 0xA5A5A5A5u);
+    store_word(0x807C7094u, 0xA5A5A5A5u);
+    store_word(0x807C7098u, 0xA5A5A5A5u);
+    dtor_80084684((void*)0);                           /* a null argument returns before dispatch */
+    ok(tls_be32_ld((u8*)0x807C7090u) == 0xA5A5A5A5u,
+       "WARM: the chain node is untouched (the guard skipped the constructor)");
+    store_word(0x8087EF08u, 0x00000000u);              /* the byte is 0: COLD */
+    dtor_80084684((void*)0);
+    ok(tls_be32_ld((u8*)0x8087EF08u) == 0x01000000u, "COLD: the one-shot flag byte becomes 1");
+    ok(tls_be32_ld((u8*)0x807C7090u) == 0x00000000u,
+       "chain[0] (next) is NULL: the head was empty, so this node terminates the chain");
+    ok(tls_be32_ld((u8*)0x807C7094u) == 0x80082BE0u,
+       "chain[1] is dungeon_destroyContext's GUEST address, 0x80082BE0 - a 4-byte pointer");
+    ok(tls_be32_ld((u8*)0x807C7098u) == 0x807C709Cu, "chain[2] is the object, the singleton");
+    ok(0x807C7090u + 12u == 0x807C709Cu,
+       "the 12-byte node ENDS exactly where the 0x1cc-byte context begins - 12 bytes, not 24");
+    ok(tls_be32_ld((u8*)(uintptr_t)ctx) == 0u,
+       "and the context's own first word is still 0: a host-pointer chain would have written it");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -676,7 +865,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD) ===\n");
+    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD / AP-FE / AP-FF / AP-FG) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -698,6 +887,9 @@ int main(void) {
     /* AP-FD: the one data symbol the two new bodies read (the field-context vtable's ADDRESS) */
     ok((u32)(uintptr_t)&lbl_807785D8 == 0x807785D8u, "lbl_807785D8 is at 0x807785D8");
 
+    /* AP-FG FIRST: it reads the image's own item tables, before any case plants over them. */
+    test_dungeon_closure();
+    tls_flush();
     test_analytic();
     tls_flush();
     test_fixture();

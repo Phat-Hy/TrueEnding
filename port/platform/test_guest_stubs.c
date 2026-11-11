@@ -31,3 +31,28 @@ OSTime __OSGetSystemTime(void) {
     return OSGetTime() + *(OSTime*)(uintptr_t)TLS_GUEST_OS_START_TIME;
 }
 
+/* ---------------------------------------------------------------------------------------------
+ * 5c.46 AP-FG: the arena pair, for the two harnesses that do NOT link the 990 objects.
+ *
+ * `src/OSArena.c` compiles in the tree and defines all twelve of these; the platform link uses
+ * those. `build/code_check/probe.exe` and `build/code_test.exe` do not link the tree, and
+ * `fn_80082CAC` calls four of them, so they are transcribed here - the same rule as the five
+ * thread/time bodies above: "a transcription of a body that already compiles in the tree".
+ *
+ * The GUEST layout matters: the tree's versions hold `void*` (8 bytes on the host) and these hold a
+ * `u32` guest address, which is exactly the distinction `port/code/dungeon.c`'s header draws for
+ * `__register_global_object`'s 12-vs-24-byte `DestructorChain`. Here the value is an ADDRESS that
+ * the caller narrows, so a u32 is the right width and the two agree on every value.
+ * ------------------------------------------------------------------------------------------- */
+static u32 s_stub_mem1_lo = 0xFFFFFFFFu, s_stub_mem1_hi = 0u;
+static u32 s_stub_mem2_lo = 0xFFFFFFFFu, s_stub_mem2_hi = 0u;
+
+void* OSGetMEM1ArenaHi(void) { return (void*)(uintptr_t)s_stub_mem1_hi; }
+void* OSGetMEM1ArenaLo(void) { return (void*)(uintptr_t)s_stub_mem1_lo; }
+void* OSGetMEM2ArenaHi(void) { return (void*)(uintptr_t)s_stub_mem2_hi; }
+void* OSGetMEM2ArenaLo(void) { return (void*)(uintptr_t)s_stub_mem2_lo; }
+void  OSSetMEM1ArenaHi(void* addr) { s_stub_mem1_hi = (u32)(uintptr_t)addr; }
+void  OSSetMEM1ArenaLo(void* addr) { s_stub_mem1_lo = (u32)(uintptr_t)addr; }
+void  OSSetMEM2ArenaHi(void* addr) { s_stub_mem2_hi = (u32)(uintptr_t)addr; }
+void  OSSetMEM2ArenaLo(void* addr) { s_stub_mem2_lo = (u32)(uintptr_t)addr; }
+

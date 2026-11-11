@@ -62,6 +62,29 @@
 #define TLS_CASE_LH_MGR       (TLS_CASE_SCRATCH + 0x3100u)  /* the block lbl_8087F518 points at, +0x3edc flag */
 #define TLS_CASE_LH_FLAG      0x3edcu
 
+/* AP-FG: the destructor's closure. The field-context SINGLETON is at its retail address (the body
+ * hardcodes it), the block kind 21 writes is an ordinary scratch object, and the two SUB-ALLOCATION
+ * buffers are two 0x2000-byte slices the allocator stub hands out (one per `bctrl`). */
+#define TLS_CASE_DUNGEON      (TLS_CASE_SCRATCH + 0x8000u)  /* a scratch field context (0x1cc)   */
+#define TLS_CASE_DUNGEON_BLK  (TLS_CASE_SCRATCH + 0x8200u)  /* kind 21's block descriptor        */
+#define TLS_CASE_DUNGEON_MEM  (TLS_CASE_SCRATCH + 0x9000u)  /* the two sub-allocation buffers    */
+#define TLS_CASE_DUNGEON_MEMSZ 0x2000u
+#define TLS_CASE_CAC_ALLOC    0x5EED1000u   /* the address the case plants in vtable slot +0xc     */
+/* The GLOBALS the closure reads, at their real guest addresses. The three item/structure tables are
+ * PLANTED by the case generator (they are `.data` and the guest writes them too), so the sizes the
+ * allocator is asked for are the case's, not the image's 2.5 MB. `code_test.c` cross-checks the
+ * image's own values separately. */
+#define TLS_G_LBL_80732048  0x80732048u     /* the +0x40 table: 8 entries x (x,y)                   */
+#define TLS_G_LBL_80732088  0x80732088u     /* the +0xd0 table: 6 entries x (x,y)                   */
+#define TLS_G_LBL_807785D8  0x807785D8u     /* the field-context vtable (field_initContext stores)  */
+#define TLS_G_LBL_80778598  0x80778598u     /* the +0x38 sub-container's vtable                     */
+#define TLS_G_LBL_80778560  0x80778560u     /* the +0xc8 sub-container's vtable                     */
+#define TLS_G_VT_SLOT       0x0000000cu     /* the allocation method's slot                         */
+#define TLS_G_LBL_807C709C  0x807C709Cu     /* THE SINGLETON                                        */
+#define TLS_G_LBL_807C7090  0x807C7090u     /* the 12-byte destructor-chain node                    */
+#define TLS_G_LBL_8087EF08  0x8087EF08u     /* the one-shot flag byte                               */
+#define TLS_G_CTX_SIZE      0x1ccu
+
 /* the guest GLOBALS the integer class touches - the decomp's own lbl_<ADDR> names, so these are
  * the same addresses `tools/port_defsym.py` places and the port takes by symbol. */
 #define TLS_G_LBL_807CA2D8 0x807CA2D8u   /* the GX vertex-cache hook          */
@@ -92,7 +115,13 @@ enum tls_case_fn {
     /* AP-FF: the cocoon-shockwave unit's remaining entries (128 PPC bytes, 3 bodies) */
     TLS_CASE_LH_NAME = 16,       /* atn_LoadHandle_getName         (cocoon_shockwave)      */
     TLS_CASE_SHOCK_FREE = 17,    /* shockwave_freeEmitter -> fn_804730E4                   */
-    TLS_CASE_KINDS = 18
+    /* AP-FG: the destructor's closure (2 744 PPC bytes, 5 bodies, ONE closure) */
+    TLS_CASE_DTOR = 18,          /* dtor_80084684                  (game_field.c)          */
+    TLS_CASE_CTXINIT = 19,       /* fn_80082970                    (game_dungeon.c)        */
+    TLS_CASE_ARENAS = 20,        /* fn_80082CAC                    (game_dungeon.c)        */
+    TLS_CASE_ARENABLOCK = 21,    /* fn_80084EE8 -> fn_8022AB18     (game_field.c)          */
+    TLS_CASE_TEXALLOC = 22,      /* fn_8022AB18                    (game_res_texture.c)    */
+    TLS_CASE_KINDS = 23
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -158,8 +187,18 @@ static unsigned int s_town_hi[7];
 static unsigned int s_call_fn[TLS_CASE_TOWN_MAXCALL];
 static unsigned int s_call_r3[TLS_CASE_TOWN_MAXCALL];
 static unsigned int s_call_r4[TLS_CASE_TOWN_MAXCALL];
+/* AP-FG: the last three argument registers too, because `fn_80082CAC`'s two `bctrl`s hand the
+ * callee `(self + 0x138, total, 0x20, 0, name)` and the tail is the half a two-register log cannot
+ * see. The town report still prints only fn/r3/r4, so its line is unchanged. */
+static unsigned int s_call_r5[TLS_CASE_TOWN_MAXCALL];
+static unsigned int s_call_r6[TLS_CASE_TOWN_MAXCALL];
+static unsigned int s_call_r7[TLS_CASE_TOWN_MAXCALL];
 static unsigned int s_call_n;
 static unsigned int s_call_lost;
+/* AP-FG: the sub-allocation counter, so the two `bctrl`s in one case get two DIFFERENT buffers
+ * (a shared buffer would let the second call's memsets overwrite the first's, which is a real
+ * difference the comparison must be able to see as a difference). */
+static unsigned int s_arena_calls;
 
 /* The seven sub-containers, IN THE ORDER THE BODY CHECKS THEM. This is NOT ascending: 0x198 is
  * third from the end. A re-derivation that sorts these is silently wrong. */
@@ -173,16 +212,24 @@ static void tls_case_calls_reset(void) {
         s_call_fn[i] = 0u;
         s_call_r3[i] = 0u;
         s_call_r4[i] = 0u;
+        s_call_r5[i] = 0u;
+        s_call_r6[i] = 0u;
+        s_call_r7[i] = 0u;
     }
     s_call_n = 0u;
     s_call_lost = 0u;
+    s_arena_calls = 0u;
 }
 
-static void tls_case_call_rec(unsigned int fn, unsigned int r3, unsigned int r4) {
+static void tls_case_call_rec(unsigned int fn, unsigned int r3, unsigned int r4,
+                              unsigned int r5, unsigned int r6, unsigned int r7) {
     if (s_call_n < (unsigned int)TLS_CASE_TOWN_MAXCALL) {
         s_call_fn[s_call_n] = fn;
         s_call_r3[s_call_n] = r3;
         s_call_r4[s_call_n] = r4;
+        s_call_r5[s_call_n] = r5;
+        s_call_r6[s_call_n] = r6;
+        s_call_r7[s_call_n] = r7;
     } else {
         ++s_call_lost;
     }
@@ -203,10 +250,22 @@ static int tls_case_slot_of(unsigned int fn) {
 }
 
 /* THE STUB. The port reaches it through `tls_guest_call`'s resolver; the oracle's model calls it
- * directly, with the same arguments. Both record, so a missing or reordered call is a diff. */
-static unsigned int tls_case_guest_stub(unsigned int fn, unsigned int r3, unsigned int r4) {
-    int slot = tls_case_slot_of(fn);
-    tls_case_call_rec(fn, r3, r4);
+ * directly, with the same arguments. Both record, so a missing or reordered call is a diff.
+ *
+ * AP-FG widened it to the five argument registers, and gave it a SECOND duty: the field-context
+ * vtable's allocation slot (`TLS_CASE_CAC_ALLOC`) hands out the next 0x2000-byte slice of
+ * `TLS_CASE_DUNGEON_MEM`, one per call. The slice is returned, not filled, so the two `bctrl`s in
+ * `fn_80082CAC` carve two disjoint buffers exactly as the retail's own allocator would. */
+static unsigned int tls_case_guest_stub(unsigned int addr, unsigned int r3, unsigned int r4,
+                                        unsigned int r5, unsigned int r6, unsigned int r7) {
+    int slot;
+    tls_case_call_rec(addr, r3, r4, r5, r6, r7);
+    if (addr == TLS_CASE_CAC_ALLOC) {
+        unsigned int p = TLS_CASE_DUNGEON_MEM + s_arena_calls * TLS_CASE_DUNGEON_MEMSZ;
+        ++s_arena_calls;
+        return p;
+    }
+    slot = tls_case_slot_of(addr);
     if (slot < 0)
         return 0u;                              /* not one of ours: a value the case never uses */
     if (slot % 3 == 0)
@@ -309,12 +368,139 @@ static unsigned int tls_case_bone_slot(unsigned int index) {
     return (m / 8u) % 4u;
 }
 
+/* =============================================================================================
+ * AP-FG: THE ARENA PAIR, AND WHY THE LARGE BRANCH IS NOT IN THE CASE SET.
+ *
+ * `fn_80082CAC` slices whatever the two arena pairs say, so the pair is a CASE INPUT and both sides
+ * must derive it the same way - hence this function rather than a literal on each side. The MEM1
+ * half has four behaviours, chosen to reach `fn_8022AB18`'s three interesting sizes (a whole arena,
+ * a ZERO-size arena from `span - 0x10000`, and a NEGATIVE size that the allocator REJECTS through
+ * `size >= -(blocksize + 0x1f8)`).
+ *
+ * THE MEM2 HALF HAS THREE, ALL UNDER 0x400, AND THAT IS A MEASUREMENT RATHER THAN A CHOICE. The
+ * body's branch is `span <= 0x400 ? one arena : three`; the three-arena arm computes
+ * `r25 = span - 0x4100000` and then writes at `lo + r25`, `lo + r25 + 0x20` and at `lo + span`.
+ * Every one of those must be WRITABLE, and the port maps exactly two 64 MiB regions
+ * (0x80000000 and 0x90000000), so:
+ *     both ends in ONE region  -> span <= 0x4000000, but the arm needs span > 0x4100000 : impossible
+ *     ends in different regions -> span >= 0x10000000, so `lo + span - 0x4100000` is either in the
+ *                                  0x84000000..0x90000000 hole or past the end of MEM2
+ * i.e. **the large arm cannot be executed inside the port's own address space at all**, which is a
+ * second, independent reason it is dead (the first being that the retail never sets those statics:
+ * zero `bl OSSetMEM2Arena*` sites in `src/`). The port keeps the arm - the body is the spec - and
+ * names it UNEXERCISED here rather than deleting it or feeding it a wild pair that would fault.
+ * ============================================================================================= */
+static void tls_case_arena_pair(unsigned int index, unsigned int* m1lo, unsigned int* m1hi,
+                                unsigned int* m2lo, unsigned int* m2hi) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    unsigned int a = m % 4u;            /* MEM1 */
+    unsigned int b = (m / 4u) % 3u;     /* MEM2, always span <= 0x400 */
+
+    switch (a) {
+    case 0u: *m1lo = 0x8089B3C0u; *m1hi = 0x81700000u; break;  /* the boot's derived pair */
+    case 1u: *m1lo = 0x81000000u; *m1hi = 0x81010000u; break;  /* span == 0x10000: arena 2 is 0 */
+    case 2u: *m1lo = 0x81000000u; *m1hi = 0x81020000u; break;  /* two 64 KiB arenas            */
+    default: *m1lo = 0x81200000u; *m1hi = 0x81201000u; break;  /* span < 0x10000: arena 2 is - */
+    }
+    *m2lo = 0x90000000u;
+    switch (b) {
+    case 0u: *m2hi = 0x90000000u; break;                       /* span 0     */
+    case 1u: *m2hi = 0x90000010u; break;                       /* span 0x10  */
+    default: *m2hi = 0x90000400u; break;                       /* span 0x400, the boundary */
+    }
+}
+
+/* A 32-bit FNV-1a over `words` guest words - the only way to compare a 460-byte context or a
+ * 0x1c8-byte allocator payload without printing 115 words per case. Every kind that uses it ALSO
+ * prints the specific words that matter, so a differing digest is still diagnosable. */
+static unsigned int tls_case_digest(unsigned int addr, unsigned int words,
+                                    unsigned int (*read)(unsigned int addr)) {
+    unsigned int h = 2166136261u, i;
+    for (i = 0; i < words; ++i) {
+        h ^= read(addr + 4u * i);
+        h *= 16777619u;
+    }
+    return h;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn >= TLS_CASE_DTOR) {
+        /* ---- AP-FG: the destructor's closure ------------------------------------------------
+         * Plant everything the five bodies read, so neither side depends on the image except where
+         * the test says so:
+         *   the two 8-byte-entry tables the two sub-containers' sizes are summed from,
+         *   the three vtables `field_initContext`/`fn_80082970` store addresses of (with slot +0xc
+         *   of the field-context vtable pointing at the allocation stub),
+         *   the one-shot flag byte, and the scratch block/buffers.
+         * The table entries are kept SMALL (x in 1..4, y in 1..3) because the sum is a byte count
+         * the stub buffer has to hold: 8 * (3*(4*32+4)) = 3 264 bytes worst case. */
+        unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+        for (i = 0; i < 8; ++i) {
+            unsigned int x = 1u + (w[i] & 3u);
+            unsigned int y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i + 4u, y);
+        }
+        for (i = 0; i < 6; ++i) {
+            unsigned int x = 1u + (w[i] & 3u);
+            unsigned int y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i + 4u, y);
+        }
+        /* the field-context vtable (stored at ctx+0x138/+0x150 by field_initContext) */
+        for (i = 0; i < 8; ++i)
+            store(TLS_G_LBL_807785D8 + 4u * (unsigned int)i,
+                  (i == 3) ? TLS_CASE_CAC_ALLOC : (0x80084E00u + 4u * (unsigned int)i));
+        /* the two sub-containers' vtables at ctx+0x38 and ctx+0xc8 */
+        for (i = 0; i < 8; ++i)
+            store(0x80778598u + 4u * (unsigned int)i, 0x80082A00u + 4u * (unsigned int)i);
+        for (i = 0; i < 8; ++i)
+            store(0x80778560u + 4u * (unsigned int)i, 0x80082B00u + 4u * (unsigned int)i);
+        /* the one-shot flag: cold on odd ordinals, so the constructor path runs half the time.
+         * The body tests the BYTE at the address (`lbz`), and `store` writes big-endian WORDS, so
+         * the byte lives in the word's TOP byte - writing 0x00000001 here would put it at +3 and
+         * the body would read 0. (Measured: that is exactly what the first run of this batch
+         * showed, as `flag=01` on the reference and `flag=00` on the port.) */
+        store(TLS_G_LBL_8087EF08, (m & 1u) ? 0x00000000u : 0x01000000u);
+        /* the destructor-chain node the port's transcription writes three guest words into */
+        store(TLS_G_LBL_807C7090, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 4u, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 8u, 0xA5A5A5A5u);
+        /* the block kind 21 describes, and kind 20's sub-container metadata */
+        for (i = 0; i < 0x1cc / 4; ++i) store(TLS_CASE_DUNGEON + 4u * (unsigned int)i, 0u);
+        store(TLS_CASE_DUNGEON + 0x138u, TLS_G_LBL_807785D8);
+        store(TLS_CASE_DUNGEON + 0x150u, TLS_G_LBL_807785D8);
+        store(TLS_CASE_DUNGEON + 0x40u, TLS_G_LBL_80732048);
+        store(TLS_CASE_DUNGEON + 0x44u, 8u);
+        store(TLS_CASE_DUNGEON + 0xd0u, TLS_G_LBL_80732088);
+        store(TLS_CASE_DUNGEON + 0xd4u, 6u);
+        /* THE SINGLETON ITSELF, because the DTOR kind's WARM path hands it straight to
+         * `town_updateInteractionPoints`, which dereferences all seven of its sub-container
+         * pointers. A zero there is a dereference of address 0x18 - measured, and it is what the
+         * first run of this batch did. So the context is zeroed and its seven region pointers are
+         * planted, in town's own (non-ascending) order. */
+        for (i = 0; i < (int)TLS_G_CTX_SIZE / 4; ++i)
+            store(TLS_G_LBL_807C709C + 4u * (unsigned int)i, 0u);
+        for (i = 0; i < 7; ++i)
+            store(TLS_G_LBL_807C709C + tls_case_region_off[i],
+                  (i % 3 == 0) ? TLS_G_LBL_80778598
+                               : ((i % 3 == 1) ? TLS_G_LBL_80778560 : TLS_G_LBL_807785D8));
+        store(TLS_G_LBL_807C709C + 0x1b0u, 0u);      /* no mutex on the comparison path */
+        for (i = 0; i < 5; ++i) store(TLS_CASE_DUNGEON_BLK + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        /* POISON the two sub-allocation buffers, so an allocator write the port omits is a differing
+         * word rather than a leftover from the previous case (AP-FB's digest rule). */
+        for (i = 0; i < 0x100; ++i)
+            store(TLS_CASE_DUNGEON_MEM + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        /* kind 22 takes the cache header's INITIALISATION path on even ordinals */
+        store(0x807C80B0u + 4u, (m & 1u) ? 0x1000u : 0u);
+        tls_case_calls_reset();
+        return;
+    }
     if (fn == TLS_CASE_MTXMULTVEC) {
         for (i = 0; i < 12; ++i) store(TLS_CASE_M + 4u * (unsigned int)i, w[i]);
         for (i = 0; i < 3; ++i) store(TLS_CASE_SRC + 4u * (unsigned int)i, w[12 + i]);
@@ -452,6 +638,57 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
                                read(TLS_CASE_OBJ + 0x4u),
                                read(TLS_CASE_LH_PAYLOAD + 0x4cu),
                                read(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG));
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn >= TLS_CASE_DTOR) {
+        /* AP-FG: the closure's five kinds. Each prints the words a person needs to diagnose a
+         * differing digest, plus `n`/`lost` for the guest-call log - and NOT the log itself, whose
+         * 5 registers per entry would not fit a line. `lbl_807C709C` is 0x1cc bytes = 115 words. */
+        unsigned int k;
+        if (fn == TLS_CASE_DTOR) {
+            n += __builtin_sprintf(line + n, " flag=%02X c3c=%08X ccc=%08X c1b0=%08X",
+                                   read(TLS_G_LBL_8087EF08) & 0xFFu,
+                                   read(TLS_G_LBL_807C709C + 0x3cu),
+                                   read(TLS_G_LBL_807C709C + 0xccu),
+                                   read(TLS_G_LBL_807C709C + 0x1b0u));
+            n += __builtin_sprintf(line + n, " chain=%08X/%08X/%08X",
+                                   read(TLS_G_LBL_807C7090),
+                                   read(TLS_G_LBL_807C7090 + 0x4u),
+                                   read(TLS_G_LBL_807C7090 + 0x8u));
+            n += __builtin_sprintf(line + n, " dig=%08X",
+                                   tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read));
+        } else if (fn == TLS_CASE_CTXINIT || fn == TLS_CASE_ARENAS) {
+            static const unsigned int off[5] = { 0x138u, 0x150u, 0x168u, 0x180u, 0x198u };
+            unsigned int base = (fn == TLS_CASE_CTXINIT) ? TLS_G_LBL_807C709C : TLS_CASE_DUNGEON;
+            for (k = 0; k < 5u; ++k)
+                n += __builtin_sprintf(line + n, " %08X/%08X/%08X",
+                                       read(base + off[k] + 0x4u), read(base + off[k] + 0x8u),
+                                       read(base + off[k] + 0x14u));
+            n += __builtin_sprintf(line + n, " dig=%08X", tls_case_digest(base, TLS_G_CTX_SIZE / 4u, read));
+        } else if (fn == TLS_CASE_ARENABLOCK) {
+            unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+            unsigned int lo = TLS_CASE_DUNGEON_MEM + (m % 8u);
+            n += __builtin_sprintf(line + n, " blk=%08X/%08X/%08X",
+                                   read(TLS_CASE_DUNGEON_BLK + 0x4u),
+                                   read(TLS_CASE_DUNGEON_BLK + 0x8u),
+                                   read(TLS_CASE_DUNGEON_BLK + 0x14u));
+            n += __builtin_sprintf(line + n, " dig=%08X", tls_case_digest(lo, 0x40u, read));
+        } else {
+            /* TEXALLOC: the return IS the payload address, so the report reads THROUGH it - the
+             * one place in this file where the compared words are addressed by a compared value. */
+            n += __builtin_sprintf(line + n, " cache=%08X/%08X/%08X/%08X/%08X/%08X",
+                                   read(0x807C80B0u), read(0x807C80B4u), read(0x807C80B8u),
+                                   read(0x807C80BCu), read(0x807C80C0u), read(0x807C80C4u));
+            if (ret_bits != 0u) {
+                n += __builtin_sprintf(line + n, " pay=%08X/%08X/%08X/%08X/%08X",
+                                       read(ret_bits), read(ret_bits + 0xcu), read(ret_bits + 0x18u),
+                                       read(ret_bits + 0x1cu), read(ret_bits + 0x1c4u));
+                n += __builtin_sprintf(line + n, " dig=%08X",
+                                       tls_case_digest(ret_bits, 0x1c8u / 4u, read));
+            }
+        }
+        n += __builtin_sprintf(line + n, " n=%u lost=%u", s_call_n, s_call_lost);
         __builtin_printf("%s\n", line);
         return;
     }

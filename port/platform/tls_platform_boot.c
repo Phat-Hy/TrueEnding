@@ -61,6 +61,43 @@ u32 tls_boot_timebase_hz(void) {
     return bus / 4u;
 }
 
+/* ---------------------------------------------------------------------------------------------
+ * 5c.46 AP-FG: the arena model, PUBLISHED into `src/OSArena.c`'s own statics.
+ *
+ * `OSArena.c` compiles in the 990 (`nm build/port_be/OSArena.o` lists all four getters), so the port
+ * has no getters to write - only the four VALUES to set before a transliterated body reads them.
+ * See `tls_platform_boot.h` for the ledger, including the fact that the retail never assigns the
+ * MEM2 pair at all (zero `bl OSSetMEM2Arena*` sites in `src/`), which is why `fn_80082CAC`'s SMALL
+ * branch is the live one and its LARGE branch - `span - 0x4100000`, negative for any MEM2 below
+ * 65 MiB - is dead.
+ * ------------------------------------------------------------------------------------------- */
+static u32 s_arena_value[4];        /* 0 MEM1 lo, 1 MEM1 hi, 2 MEM2 lo, 3 MEM2 hi */
+
+void tls_boot_apply_arena(const tls_boot_state* st) {
+    u32 m1lo, m1hi;
+    const u32 m2lo = 0x90002000u, m2hi = 0x93FE0000u;   /* the boot info block's own pair */
+
+    if (!st) {
+        st = tls_boot_get();
+        if (!st) return;
+    }
+    m1lo = st->arena_lo;
+    m1hi = st->arena_hi;
+    OSSetMEM1ArenaLo((void*)(uintptr_t)m1lo);
+    OSSetMEM1ArenaHi((void*)(uintptr_t)m1hi);
+    OSSetMEM2ArenaLo((void*)(uintptr_t)m2lo);
+    OSSetMEM2ArenaHi((void*)(uintptr_t)m2hi);
+    s_arena_value[0] = (u32)(uintptr_t)OSGetMEM1ArenaLo();
+    s_arena_value[1] = (u32)(uintptr_t)OSGetMEM1ArenaHi();
+    s_arena_value[2] = (u32)(uintptr_t)OSGetMEM2ArenaLo();
+    s_arena_value[3] = (u32)(uintptr_t)OSGetMEM2ArenaHi();
+}
+
+u32 tls_boot_arena_get(int region) {
+    if (region < 0 || region > 3) return 0u;
+    return s_arena_value[region];
+}
+
 /* The loader. Returns 1 on success.
  *
  * ORDER MATTERS AND IT IS MEASURED, NOT ASSUMED: `asm/ldscript.lcf`'s GROUP is

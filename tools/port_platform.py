@@ -169,7 +169,20 @@ def build_and_run_test(objs, code_objs=()):
             # AP-FD (BATCH 2): the field-context vtable `field_initContext` takes the address of.
             '-Wl,--defsym,lbl_807785D8=0x807785D8',
             '-Wl,--defsym,lbl_807348A0=0x807348A0',
-            '-Wl,--defsym,lbl_8087F518=0x8087F518']
+            '-Wl,--defsym,lbl_8087F518=0x8087F518',
+            # AP-FG (BATCH 5): the twelve data symbols the destructor's closure reads.
+            '-Wl,--defsym,lbl_8087EF08=0x8087EF08',
+            '-Wl,--defsym,lbl_807C709C=0x807C709C',
+            '-Wl,--defsym,lbl_807C7090=0x807C7090',
+            '-Wl,--defsym,lbl_80778598=0x80778598',
+            '-Wl,--defsym,lbl_80732048=0x80732048',
+            '-Wl,--defsym,lbl_80778560=0x80778560',
+            '-Wl,--defsym,lbl_80732088=0x80732088',
+            '-Wl,--defsym,lbl_807320F4=0x807320F4',
+            '-Wl,--defsym,lbl_80778550=0x80778550',
+            '-Wl,--defsym,lbl_80778558=0x80778558',
+            '-Wl,--defsym,lbl_807C80B0=0x807C80B0',
+            '-Wl,--defsym,lbl_807C80C8=0x807C80C8']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok
