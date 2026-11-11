@@ -2,6 +2,28 @@
 
 ## NEXT SESSION — START HERE
 
+> **§5c.46 AP-EU: THE APPENDABLE PARTIAL TAIL'S BIGGEST TARGET IS TAKEN — `gx_drawScreenQuad` gains 19 rows (2 237
+> enabled) and the batch tool that silently appended 0 rows is fixed.** `price_fns.py` reads **119 of 119 pieces, 0
+> refusals** for it — its header's "23 pieces were refused here" note was stale — but `port_emit_batch.py --write`
+> printed `REFUSED to overwrite a hand-written body` and `appended 0 rows … (nothing new)` with **exit code 0**: the
+> file IS emitted (its own header says `THIS FILE IS EMITTED, NOT TYPED.`) but predates the tool's exact stamp
+> string, and the guard tested that one string in the first 400 characters. **The guard now accepts either stamp and
+> scans up to the first `#include`.** 23 rows appended (`git diff --numstat` 24/0), and the re-emit changed **7
+> pre-existing bodies by ADDING the AP-EO FP guards** they were missing (named per row: `0x80071F74`, `0x80071F9C`,
+> `0x80072284`, `0x80072470`, `0x80072480`, `0x800724B4`, `0x800724C4`; `fp_guard_audit.py` then reads **0 MISSING
+> over 2 241 rows** and `reemit_row_check.py` reads **119 reproduce, 0 would CHANGE**). 900-frame filter: **19 of 23
+> dispatch**; gate **PASS attempt 1** (`gate_b96_aeu_quadlog.log`) with **19 rows APPEARED, 0 disappeared, 0
+> pre-existing changed, charge delta 0** (every new row is a `yield:` row), **frame block total 37 884 706 with 0
+> differing sampled frames**, `[NativeMem]` **4 301 665 580 / 0 differing**, `[NativePiece]` **205 280 673 0/0/0/0**
+> with the armed YES line, `[NativeFifo]` unchanged, `[NativeCheck]` 0, no leak. `port_row_evidence.py` named the 4
+> no-dispatch rows, they were **HELD with the measurement** (`0x80072504`, `0x8007252C`, `0x80072550`, `0x800725A0`),
+> and the **RE-GATE (`gate_b97_aeu_ship.log`) is PASS attempt 1 with no undispatched row**. Binary
+> **`9B644C6C…`** (`logs_ap/exe_batch70.sha256`). **`port_progress.py` does not move** (the function already counted
+> in "some piece" and 4 of its pieces are now held): the purchase is **729 708 native dispatches of a render-path
+> function**, and an appendable tail that is now **86 pieces over 4 functions** (`fn_8022DD1C` 69, `fn_80478204` 11,
+> `fn_8023193C` 5, `fn_800B5994` 1) — what remains of the partial board is HELD pieces, i.e. a CONTENT problem.
+
+
 > **§5c.46 AP-ET: THE LAZY-CR0 CLASS IS CLOSED — 0 MISSING, 448 OK, 4 PARTIAL (all four are helper folds). 36 of
 > its 46 MISSING rows landed in the first pass, the other 10 in six more plans, and the AUDIT'S OWN INSTRUMENT
 > DEFECT was fixed first (it priced 11 already-fixed rows as MISSING because it counted only IN-BODY `cpu->cr`
@@ -21143,3 +21165,56 @@ PARTIAL with that reason, which the leaf counter confirms is correct (0 disagree
 
 
 
+
+#### 5c.46 AP-EU — **The appendable partial tail's biggest target: `gx_drawScreenQuad` gains 19 rows (2 237 enabled), and the batch tool that silently appended 0 rows is fixed.**
+
+**1. The target, and why it was still missing 23 pieces.** `partial_gap.py` ranked `gx_drawScreenQuad` (0x80071E04,
+0.276 % of sampled dispatches) as the best remaining APPENDABLE partial: **96 of its 119 pieces had rows, 23 had no
+row at all** (including the ENTRY piece `0x80071E04`), and `price_fns.py` now reads **119 of 119 pieces, 0 refusals**
+for it — the header's "23 pieces were refused here" note was 11 sessions stale (AP-EQ (bb) again).
+
+**2. THE BATCH TOOL WAS THE DEFECT, AND IT FAILED SILENTLY.** `port_emit_batch.py --write` printed
+`REFUSED to overwrite a hand-written body: fn_80071E04.c` and then `appended 0 rows … (nothing new)` with **exit code
+0**. The file is emitted — its own header says `THIS FILE IS EMITTED, NOT TYPED.` and names
+`tools/port_emit_pieces.py` — but the guard tested for the tool's CURRENT exact stamp string
+(`EMITTED by tools/port_emit_pieces.py`) in the first 400 characters, and this file predates that head. **A guard
+that protects the right thing (AP-DG: a hand-written body was once rewritten down to the renderable pieces) rejected
+the wrong file, and the failure looked like "nothing to do".** The guard now accepts either stamp and scans the
+header up to the first `#include` (a long prose header can push a stamp past 400 characters). Re-run: **23 new
+rows**, `git diff --numstat` **24/0** on the manifest.
+
+**3. The re-emit changed 7 PRE-EXISTING bodies, and the change is the AP-EO FP guard.** A per-row body comparison
+(`git show HEAD:port/native/fn_80071E04.c` vs the new file, brace-matched per `tls_native_fn_*`) names them:
+`0x80071F74`, `0x80071F9C`, `0x80072284`, `0x80072470`, `0x80072480`, `0x800724B4`, `0x800724C4`. Each gains the
+`ppc_fp_available_inline` lines AP-EO's emitter fix adds before an FP instruction, plus a constant normalisation
+(`4294935764u` -> `(u32)(s32)-31532`, same value). `fp_guard_audit.py` reads **0 MISSING over 2 241 rows** afterwards.
+`reemit_row_check.py --fns "80071E04:…"` reads **119 reproduce, 0 would CHANGE** on the result, so the file is now
+emitter-idempotent.
+
+**4. The 900-frame filter, the gate, and the holds.** At 900 frames (charge off, instruments armed) **19 of the 23
+new rows dispatch** (14 892 or 238 272 calls each) and **4 do not** (`0x80072504`, `0x8007252C`, `0x80072550`,
+`0x800725A0`, the `returns cpu->lr` run) — the entry-piece/loop-path pattern. Gate (`gate_b96_aeu_quadlog.log`) PASS
+attempt 1: **2 237 rows enabled, 19 rows APPEARED, 0 disappeared, 0 pre-existing changed**, charge **45 240 619 ->
+45 240 619 (+0)** (every new row is a `yield:`/0-block row), frame block total **37 884 706 with 0 differing sampled
+frames**, `[NativeMem]` **4 301 665 580 / 0 differing**, `[NativePiece]` **205 280 673 0/0/0/0** with the armed YES
+line, `[NativeFifo]` unchanged, `[NativeCheck]` 0, no leak. `port_row_evidence.py` then named the 4 no-dispatch rows;
+`hold_undispatched_rows.py "<log>.a1" --write` held them with the measurement inline in both copies, and the **RE-GATE
+(`gate_b97_aeu_ship.log`) is PASS attempt 1** with `rows with NO dispatch in this run: none`. Binary
+**`9B644C6CFEA13CEA1A3DD150E1845E5000A057B8995A2A8F9A2EF3A3AB630ED0`** (`logs_ap/exe_batch70.sha256`). The 19
+landed rows dispatch **729 708** times in the gate.
+
+**5. What it bought, honestly.** `port_progress.py --coverage` is UNCHANGED ($29.11 %$ every piece / $40.34 %$ some
+piece): the function already counted in "some piece", and 4 of its pieces are now held, so neither aggregate moves.
+The purchase is **729 708 dispatches of a render-path function** moved from the original chunk to native bodies, and
+an appendable tail that is now **86 pieces over 4 functions** (`fn_8022DD1C` 69, `fn_80478204` 11, `fn_8023193C` 5,
+`fn_800B5994` 1) — the "~1 159 appendable" the AP-EQ brief priced is nearly exhausted, and what remains of the
+partial board is HELD pieces, i.e. a CONTENT problem (the same one the 113 `UNPROVEN` rows have), not a table one.
+
+**6. Lessons.** (ss) **A GUARD THAT REJECTS THE WRONG FILE READS LIKE "NOTHING TO DO"** — the stamp test refused an
+emitter-written file by one exact string and the batch exited 0 with 0 rows; **run the batch's own summary line
+against the row count you EXPECTED** (`git diff --numstat -- port/native/manifest.tsv`), not just its exit code.
+(tt) **A RE-EMIT OF AN OLD EMITTER FILE ADDS THE GUARDS THE OLD HEAD DID NOT** — the 7 changed bodies are AP-EO's FP
+guards, and the per-row comparison is what named them; a file-level diff says "903 insertions" and nothing useful.
+(uu) **A `pc` ROW WHOSE BODY IS EXACTLY `return cpu->lr` IS A FOUR-COLUMN ROW** (`pc none # piece N (returns
+cpu->lr)`) and it dispatches like any other — 19 of this batch's 23 do.
+**7. The control readings.** The session opened with the mandated control (`cadence_run.ps1 -Tag base_next41 -Frames 900`): exit 0, wall 32.0 s, frame 180 = **321 000 blks**, frame 300 CPU **12.85 / Gfx 16.50 ms**, `[AuroraDirty] shadow: 0 page(s) differ -> clean`. The pre-gate filter for BOTH gates was the armed 900-frame run (`cr0tail_regs.log`: `[NativePiece]` 23 676 579 calls 0/0/0/0, `[NativeMem]` 0 differing, `[NativeLeafCR]` 0 disagreements), and the gates ran with nothing else in flight. A post-landing control (`base_next42`) reads 321 000 blks at frame 180, CPU **11.84 / Gfx 15.26 ms** at frame 300, exit 0, shadow clean — the same band.

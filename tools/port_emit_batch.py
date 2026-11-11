@@ -87,8 +87,18 @@ for pc, name, src_file in FNS:
     # the loop in the third, leaving a manifest row pointing at a function that no longer existed. The
     # emitter stamps its own header, and anything without that stamp is left alone.
     target = ROOT / 'port' / 'native' / ('fn_%s.c' % pc)
-    if target.exists() and 'EMITTED by tools/port_emit_pieces.py' not in target.read_text(
-            encoding='utf-8', errors='replace')[:400]:
+    # 5c.46 AP-EU: THE STAMP TEST WAS ONE EXACT STRING, AND `fn_80071E04.c` FAILED IT. That file IS
+    # emitted - its own header says so, in the older words ("THIS FILE IS EMITTED, NOT TYPED.
+    # `tools/port_emit_pieces.py` reads ...") - but it predates this tool's current head, so the
+    # guard refused it and a 23-row append silently came out as 0 rows with an exit code of 0. Two
+    # stamps are accepted now, and the scan covers the header (up to the first `#include`) instead of
+    # a fixed 400 characters, because a long prose header can push a stamp past it. A HAND-written
+    # body matches neither phrase.
+    target_head = target.read_text(encoding='utf-8', errors='replace') if target.exists() else ''
+    cut = target_head.find('#include')
+    target_head = target_head[:cut if cut > 0 else 2000]
+    if target.exists() and not any(s in target_head for s in (
+            'EMITTED by tools/port_emit_pieces.py', 'THIS FILE IS EMITTED, NOT TYPED')):
         print('%-32s REFUSED to overwrite a hand-written body: %s' % (name, target.name))
         continue
     target.write_text(head + body, encoding='utf-8', newline='\n')

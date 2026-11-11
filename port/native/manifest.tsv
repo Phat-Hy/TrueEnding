@@ -3633,3 +3633,27 @@
 # ---- fn_800C24B4 (0x800C24B4, game_drv_audio_mix.c): 4 of its pieces, EMITTED from the plan (0 refused), 2 new row(s).
 0x800C24D4	tls_native_fn_800C24D4	pc	none	# piece 1 (returns cpu->lr)
 #0x800C24E4	tls_native_fn_800C24E4	pc	none	ret:20	# piece 2 (returns the caller's lr from r1+20 - 4 columns?)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b85_aq4_cheap.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+# ---- gx_drawScreenQuad (0x80071E04, game_sequence.c): 119 of its pieces, EMITTED from the plan (0 refused), 23 new row(s).
+0x80071E04	tls_native_fn_80071E04	pc	none	0x80695EA8	0x80071E18	# piece 0
+0x80071E18	tls_native_fn_80071E18	pc	none	0x80074EC8	0x80071E40	# piece 1
+0x80071E40	tls_native_fn_80071E40	pc	none	0x80618570	0x80071EC8	# piece 2
+0x80071EC8	tls_native_fn_80071EC8	pc	none	0x80695D84	0x80071EEC	# piece 3
+0x80071EEC	tls_native_fn_80071EEC	pc	none	0x80695D84	0x80071F14	# piece 4
+0x80071F14	tls_native_fn_80071F14	pc	none	0x80695D84	0x80071F3C	# piece 5
+0x80071F3C	tls_native_fn_80071F3C	pc	none	0x80695D84	0x80071F64	# piece 6
+0x800722FC	tls_native_fn_800722FC	pc	none	0x80618570	0x80072378	# piece 51
+0x80072378	tls_native_fn_80072378	pc	none	0x80695D84	0x8007239C	# piece 52
+0x8007239C	tls_native_fn_8007239C	pc	none	0x80695D84	0x800723C4	# piece 53
+0x800723C4	tls_native_fn_800723C4	pc	none	0x80695D84	0x800723EC	# piece 54
+0x800723EC	tls_native_fn_800723EC	pc	none	0x80695D84	0x80072414	# piece 55
+0x800724DC	tls_native_fn_800724DC	pc	none	# piece 69 (returns cpu->lr)
+#0x80072504	tls_native_fn_80072504	pc	none	# piece 70 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b96_aeu_quadlog.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x8007252C	tls_native_fn_8007252C	pc	none	# piece 71 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b96_aeu_quadlog.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+#0x80072550	tls_native_fn_80072550	pc	none	# piece 72 (returns cpu->lr)   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b96_aeu_quadlog.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x8007257C	tls_native_fn_8007257C	pc	none	# piece 73 (returns cpu->lr)
+#0x800725A0	tls_native_fn_800725A0	pc	none	0x80617880	0x800725C4	# piece 74   # 5c.46 AP-EB: HELD, measured. 0 call(s) in a 3 520-frame gate (gate_b96_aeu_quadlog.log.a1), i.e. the piece is on a path this content never takes. Held rather than shipped because a row that never dispatches is not coverage; without it that pc runs the ORIGINAL chunk code, exactly as it did before the batch, so the hold cannot change the picture.
+0x80072758	tls_native_fn_80072758	pc	none	yield:0x80072730	# piece 97 (returns cpu->lr)
+0x800727D0	tls_native_fn_800727D0	pc	none	yield:0x800727C8	# piece 102 (returns cpu->lr)
+0x80072824	tls_native_fn_80072824	pc	none	0x80617A10	0x80072848	# piece 107
+0x800728A8	tls_native_fn_800728A8	pc	none	0x800761A8	0x800728FC	# piece 116
+0x80072904	tls_native_fn_80072904	pc	none	ret:148	# piece 118 (returns the caller's lr from r1+148 - 4 columns?)
