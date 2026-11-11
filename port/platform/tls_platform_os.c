@@ -11,6 +11,7 @@
  * PPC shims. The header's five model parts are what each transcription had to decide.
  * ============================================================================================= */
 #include "tls_platform.h"
+#include "tls_platform_boot.h"   /* the clock RATE is a boot-info fact (0x800000F8 / 4) */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +85,7 @@ BOOL OSRestoreInterrupts(BOOL level) {
  * word at MEM1+0x30D8 (part 4).
  * ============================================================================================= */
 static enum tls_platform_time_source s_time_source = TLS_TIME_REAL;
-static u32  s_timebase_hz = TLS_PLATFORM_DEFAULT_TIMEBASE_HZ;
+static u32  s_timebase_hz;                 /* 0 = DERIVE from the boot info block */
 static u64  s_virtual_ticks;
 
 void tls_platform_set_time(enum tls_platform_time_source src, u32 hz) {
@@ -92,7 +93,19 @@ void tls_platform_set_time(enum tls_platform_time_source src, u32 hz) {
     if (hz) s_timebase_hz = hz;
 }
 
-u32 tls_platform_timebase_hz(void) { return s_timebase_hz; }
+/* The rate has three sources, in order: a PINNED value (`tls_platform_set_time(src, hz)` with a
+ * non-zero hz); the GUEST'S OWN boot info (`OS_BUS_CLOCK / 4` at 0x800000F8, which the port's boot
+ * harness writes and which is what the decompiled `OS_TIMER_CLOCK` macro divides by); and the
+ * runner's 60 000 000 advance rate as the last resort before MEM1 exists. The 243 MHz / 60 750 000
+ * pair is the retail Wi value the runner also writes (`recomp/host_runner.c`), and the 1.25 %
+ * difference from 60 000 000 is real: the runner advances `cpu->timebase` by 1 000 000 per 1/60 s
+ * frame, which is a SCHEDULE, while the guest's own arithmetic divides ticks by OS_TIMER_CLOCK. */
+u32 tls_platform_timebase_hz(void) {
+    u32 hz;
+    if (s_timebase_hz) return s_timebase_hz;
+    hz = tls_boot_timebase_hz();
+    return hz ? hz : TLS_PLATFORM_DEFAULT_TIMEBASE_HZ;
+}
 
 void tls_platform_advance(u64 ticks) { s_virtual_ticks += ticks; }
 
@@ -100,12 +113,17 @@ void tls_platform_set_virtual_time(u64 ticks) { s_virtual_ticks = ticks; }
 
 OSTime tls_platform_raw_time(void) {
     u64 ns, whole, part;
+    u32 hz;
     if (s_time_source == TLS_TIME_VIRTUAL) return (OSTime)s_virtual_ticks;
     ns = tls_host_monotonic_ns();
     if (ns == 0u) return 0;
     whole = ns / 1000000000ull;
     part  = ns % 1000000000ull;
-    return (OSTime)(whole * (u64)s_timebase_hz + (part * (u64)s_timebase_hz) / 1000000000ull);
+    /* tls_platform_timebase_hz(), NOT the raw field: the field is 0 until it is pinned, and
+     * multiplying by it would make a real clock read 0 forever - which is exactly what the first
+     * run of this change did, and the smoke test's monotonic vector caught it. */
+    hz = tls_platform_timebase_hz();
+    return (OSTime)(whole * (u64)hz + (part * (u64)hz) / 1000000000ull);
 }
 
 OSTime OSGetTime(void) { return tls_platform_raw_time(); }

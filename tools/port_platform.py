@@ -34,6 +34,7 @@ PLATFORM_SRC = os.path.join(ROOT, 'port', 'platform')
 PLATFORM_OBJ = os.path.join(ROOT, 'build', 'platform')
 TREE_OBJ = os.path.join(ROOT, 'build', 'port_be')
 DEFSYM_RSP = os.path.join(ROOT, 'build', 'defsym_args.rsp')
+IMAGE_RSP = os.path.join(ROOT, 'build', 'image_defsym.rsp')
 UNDEF = os.path.join(ROOT, 'build', 'link_undefined_platform.txt')
 EXE = os.path.join(ROOT, 'build', 'link_probe_platform.exe')
 TEST_EXE = os.path.join(ROOT, 'build', 'platform_test.exe')
@@ -51,7 +52,8 @@ def run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, errors='replace', **kw)
 
 
-TEST_SRC = 'platform_test.c'
+TEST_SRCS = ['platform_test.c', 'boot_test.c']
+TEST_SUPPORT = ['test_guest_stubs.c']
 
 
 def layer_sources():
@@ -60,7 +62,7 @@ def layer_sources():
     can run without the 990 objects, and those names would collide when the layer is linked
     against the tree."""
     return sorted(f for f in os.listdir(PLATFORM_SRC)
-                  if f.endswith('.c') and f != TEST_SRC)
+                  if f.endswith('.c') and f not in TEST_SRCS and f not in TEST_SUPPORT)
 
 
 def compile_layer():
@@ -85,30 +87,49 @@ def compile_layer():
     return ok if not bad else None
 
 
-def build_and_run_test(objs):
-    src = os.path.join(PLATFORM_SRC, TEST_SRC)
+def build_and_run_one_test(name, objs, defsyms):
+    src = os.path.join(PLATFORM_SRC, name)
     if not os.path.exists(src):
-        print('no port/platform/platform_test.c - the layer is unverified')
+        print('no port/platform/%s - that half of the layer is unverified' % name)
         return False
-    test_obj = os.path.join(PLATFORM_OBJ, 'platform_test.o')
+    test_obj = os.path.join(PLATFORM_OBJ, name[:-2] + '.o')
+    support_objs = []
+    for s in TEST_SUPPORT:
+        so = os.path.join(PLATFORM_OBJ, s[:-2] + '.o')
+        ps = run([CC] + CFLAGS + ['-c', os.path.join(PLATFORM_SRC, s), '-o', so])
+        if ps.returncode != 0:
+            print('%s: COMPILE FAIL' % s)
+            print('\n'.join((ps.stderr or '').strip().split('\n')[:20]))
+            return False
+        support_objs.append(so)
     p = run([CC] + CFLAGS + ['-c', src, '-o', test_obj])
     if p.returncode != 0:
-        print('platform_test: COMPILE FAIL')
+        print('%s: COMPILE FAIL' % name)
         print('\n'.join((p.stderr or '').strip().split('\n')[:20]))
         return False
-    plat = [o for _, o in objs] + [test_obj]
-    p = run([CC] + CFLAGS + plat + ['-o', TEST_EXE,
-             '-Wl,--defsym,__OSErrorTable=0x807CB2B0',
-             '-Wl,--defsym,WaitingQueue_807D1030=0x807D1030',
-             '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770'])
+    exe = os.path.join(ROOT, 'build', name[:-2] + '.exe')
+    plat = [o for _, o in objs] + support_objs + [test_obj]
+    p = run([CC] + CFLAGS + plat + ['-o', exe] + defsyms)
     if p.returncode != 0:
-        print('platform_test: LINK FAIL')
+        print('%s: LINK FAIL' % name)
         print('\n'.join((p.stderr or '').strip().split('\n')[:20]))
         return False
-    t = run([TEST_EXE])
+    t = run([exe], cwd=ROOT)
     out = (t.stdout or '') + (t.stderr or '')
     print(out.rstrip())
     return t.returncode == 0
+
+
+def build_and_run_test(objs):
+    ok = True
+    for name in TEST_SRCS:
+        ok = build_and_run_one_test(name, objs, [
+            '-Wl,--defsym,__OSErrorTable=0x807CB2B0',
+            '-Wl,--defsym,WaitingQueue_807D1030=0x807D1030',
+            '-Wl,--defsym,__OSFpscrEnableBits=0x8087E770',
+        ]) and ok
+        print('')
+    return ok
 
 
 def link_identity(objs):
@@ -124,7 +145,11 @@ def link_identity(objs):
     with open(rsp, 'w', encoding='utf-8', newline='\n') as f:
         for o in tree + plat:
             f.write('"%s"\n' % o)
-    p = run([CC, '-o', EXE, '@' + rsp, '@' + DEFSYM_RSP, '-Wl,--noinhibit-exec'])
+    # AP-EZ (2): `image_defsym.rsp` carries the two symbols the data layer used to refuse -
+    # `_stack_addr`/`_stack_end` - DERIVED from `orig/main.dol`'s bss end by `tools/port_image.py`,
+    # together with `_db_stack_addr` and the linker script's `__ArenaLo`/`__ArenaHi`.
+    extra = ['@' + IMAGE_RSP] if os.path.exists(IMAGE_RSP) else []
+    p = run([CC, '-o', EXE, '@' + rsp, '@' + DEFSYM_RSP] + extra + ['-Wl,--noinhibit-exec'])
     text = (p.stderr or '') + (p.stdout or '')
     refs = []
     for m in re.finditer(r"undefined reference to [`'\"]([^`'\"\s]+)", text):

@@ -29,6 +29,10 @@
  * ============================================================================================= */
 #include "tls_platform.h"
 
+/* 0x800000E4 is a GUEST POINTER WORD: 4 bytes, not 8 (tls_platform.h). The stub that reads it lives
+ * in test_guest_stubs.c, which both tests link; the ADDRESS is needed here too. */
+#define TLS_TEST_CURRENT_THREAD_ADDR 0x800000E4u
+
 #include <stdio.h>
 #include <setjmp.h>
 
@@ -43,26 +47,6 @@ static int tls_has(const char* hay, const char* needle) {
         if (*b == 0) return 1;
     }
     return 0;
-}
-
-/* ---------------------------------------------------------------------------------------------
- * the guest one-liners, transcribed (see the header comment)
- * ------------------------------------------------------------------------------------------- */
-/* 0x800000E4 is a GUEST POINTER WORD: 4 bytes, not 8 (tls_platform.h). */
-#define TLS_TEST_CURRENT_THREAD_ADDR 0x800000E4u
-#define TLS_TEST_CURRENT_THREAD ((OSThread*)tls_guest_ptr(tls_guest_ld32(TLS_TEST_CURRENT_THREAD_ADDR)))
-
-void OSInitThreadQueue(OSThreadQueue* queue) { queue->head = queue->tail = NULL; }
-OSThread* OSGetCurrentThread(void) { return TLS_TEST_CURRENT_THREAD; }
-void __OSPromoteThread(OSThread* thread, OSPriority priority) { (void)thread; (void)priority; }
-void OSSleepThread(OSThreadQueue* queue) { (void)queue; }
-void OSWakeupThread(OSThreadQueue* queue) { queue->head = queue->tail = NULL; }
-/* src/OSThread.c:157 walks the thread's mutex queue to compute a donated priority. It is
- * UNREACHABLE in this test - OSUnlockMutex only calls it when priority < base, and this test's
- * thread has priority == base - so the stand-in returns the static priority and says so. */
-OSPriority __OSGetEffectivePriority(OSThread* thread) { return thread->base; }
-OSTime __OSGetSystemTime(void) {
-    return OSGetTime() + *(OSTime*)(uintptr_t)TLS_GUEST_OS_START_TIME;
 }
 
 /* ---------------------------------------------------------------------------------------------
