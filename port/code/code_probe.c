@@ -119,6 +119,13 @@ int main(void) {
             ret = (u32)atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL,
                                                TLS_CASE_STR, (int)tls_case_bone_slot(index));
             break;
+        /* ---- AP-FF: the cocoon-shockwave trio ----------------------------------------------- */
+        case TLS_CASE_LH_NAME:
+            ret = (u32)(uintptr_t)atn_LoadHandle_getName((const void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        case TLS_CASE_SHOCK_FREE:
+            shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
         default:
             break;
         }

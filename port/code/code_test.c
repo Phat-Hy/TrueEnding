@@ -204,38 +204,44 @@ static const fixture s_fixture[] = {
     { 13, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
     { 14, 1, { 0x00000000 } },
     { 15, 1, { 0xFFFFFFFF } },
-    { 16, 1, { 0xFF800000 } },
-    { 17, 1, { 0x454D8765 } },
-    { 18, 1, { 0x423BF34B } },
-    { 19, 4, { 0x00000000, 0x44E1549A, 0x44B0D29A, 0x450B96CB } },
-    { 20, 13, { 0x00000000, 0x3F7C4A90, 0xBE002698, 0x3DEA6DD9, 0x00000000, 0x3DE174DA, 0x3F7C45AB, 0x3E04B291, 0x00000000, 0xBE041D49, 0xBDEBBE28, 0x3F7C24F2, 0x00000000 } },
-    { 21, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 22, 2, { 0x00000000, 0xC6297536 } },
-    { 23, 2, { 0x40001725, 0xC005DE40 } },
-    { 24, 1, { 0x00000001 } },
-    { 25, 1, { 0x00000000 } },
-    { 26, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 16, 1, { 0x81703006 } },
+    { 18, 1, { 0xC4845EC4 } },
+    { 19, 1, { 0x44A61C3A } },
+    { 20, 1, { 0x4064BF61 } },
+    { 21, 4, { 0x00000000, 0x42C81217, 0xC28C50E8, 0xC1E49D32 } },
+    { 22, 13, { 0x00000000, 0x3CD2465A, 0x3CB31925, 0x3F7FDABC, 0x00000000, 0x3F7FD050, 0x3CE28644, 0xBCD7323D, 0x00000000, 0xBCE719A1, 0x3F7FD745, 0xBCAD2728, 0x00000000 } },
+    { 23, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 24, 2, { 0x00000000, 0x8BDE6898 } },
+    { 25, 2, { 0xC0017E8F, 0x42065AA2 } },
+    { 26, 1, { 0x420BDB6D } },
     { 27, 1, { 0x00000000 } },
-    { 29, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 30, 1, { 0x0D432626 } },
-    { 31, 1, { 0xFFFFFFFF } },
-    { 32, 1, { 0x7FC00000 } },
-    { 33, 1, { 0x448F21DF } },
-    { 34, 1, { 0x42396095 } },
-    { 35, 4, { 0x00000000, 0x44AC8B98, 0x44AA95D4, 0x448A3AA4 } },
-    { 36, 13, { 0x00000000, 0x3DAE5579, 0xBF7D215A, 0x3DFB3A1D, 0x00000000, 0xBF7F11BF, 0xBDADDD89, 0x3BE89B3D, 0x00000000, 0x3B5E7F61, 0xBDFB8D1D, 0xBF7E0F61, 0x00000000 } },
-    { 37, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 38, 2, { 0x00000000, 0x22D11046 } },
-    { 39, 2, { 0xC00C3B55, 0xC20ED4B0 } },
-    { 40, 1, { 0x7F800000 } },
-    { 41, 1, { 0x00000000 } },
-    { 42, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 43, 1, { 0x00000000 } },
-    { 45, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 46, 1, { 0x92D7CF11 } },
-    { 47, 1, { 0x00000002 } },
-    /* 15 kind(s) covered */
+    { 28, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 29, 1, { 0xC202D528 } },
+    { 31, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 32, 1, { 0x7DDC5D5C } },
+    { 33, 1, { 0xFFFFFFFF } },
+    { 34, 1, { 0x00000000 } },
+    { 36, 1, { 0xC29E0BD5 } },
+    { 37, 1, { 0x4497E32B } },
+    { 38, 1, { 0x406D8739 } },
+    { 39, 4, { 0x00000000, 0xC49B3A13, 0x4488E18B, 0xC49CE016 } },
+    { 40, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 41, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 42, 2, { 0x00000000, 0xABF4F70A } },
+    { 43, 2, { 0x42063479, 0xC008D384 } },
+    { 44, 1, { 0xC0014CCF } },
+    { 45, 1, { 0x00000000 } },
+    { 46, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 47, 1, { 0x00000000 } },
+    { 49, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 50, 1, { 0x64077006 } },
+    { 51, 1, { 0x00000002 } },
+    { 52, 1, { 0x81703006 } },
+    /* 16 kind(s) covered */
 };
+
+
+
 
 
 static void store_word(u32 addr, u32 bits) { tls_be32_st((void*)(uintptr_t)addr, bits); }
@@ -331,6 +337,11 @@ static unsigned int run_case(unsigned int index) {
     case TLS_CASE_BONEINDEX:
         return (u32)atn_Model_findBoneIndex((void*)(uintptr_t)TLS_CASE_BONE_MODEL, TLS_CASE_STR,
                                             (int)tls_case_bone_slot(index));
+    case TLS_CASE_LH_NAME:
+        return (u32)(uintptr_t)atn_LoadHandle_getName((const void*)(uintptr_t)TLS_CASE_OBJ);
+    case TLS_CASE_SHOCK_FREE:
+        shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
+        return 0u;
     default:
         return 0u;
     }
@@ -368,6 +379,55 @@ static unsigned int run_case(unsigned int index) {
  *      a third implementation and the same one the case generator uses to decide which bone matches.
  *   3. THE LOOKUP finds an entry by NAME and returns -1 when the name is absent.
  * ============================================================================================= */
+/* =============================================================================================
+ * AP-FF: THE COCOON-SHOCKWAVE TRIO - the LoadHandle wrapper's NAME accessor, the free path, and the
+ * reference-counted destructor behind it. 128 PPC bytes, the cheapest closed closure in the queue.
+ *
+ * The comparison covers these cases exhaustively; this pins the four things a reader should be able
+ * to see in one place: the name is `payload + 6`, a free with ONE reference fires the manager flag at
+ * `manager + 0x3edc` and zeroes the handle's pointer, a free with TWO references fires nothing and
+ * leaves one, and a handle with no payload is a no-op.
+ * ============================================================================================= */
+static void test_cocoon_trio(void) {
+    const void* h = (const void*)(uintptr_t)TLS_CASE_OBJ;
+
+    ok((u32)(uintptr_t)&lbl_8087F518 == 0x8087F518u, "lbl_8087F518 is at 0x8087F518");
+
+    store_word(TLS_CASE_OBJ + 0x4u, 0u);
+    ok(atn_LoadHandle_getName(h) == (const char*)0, "atn_LoadHandle_getName: no payload -> NULL");
+    store_word(TLS_CASE_OBJ + 0x4u, TLS_CASE_LH_PAYLOAD);
+    ok((u32)(uintptr_t)atn_LoadHandle_getName(h) == TLS_CASE_LH_PAYLOAD + 6u,
+       "atn_LoadHandle_getName: payload + 6");
+
+    /* one reference -> the manager's flag fires and the handle is cleared */
+    store_word(0x8087F518u, TLS_CASE_LH_MGR);
+    store_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG, 0u);
+    store_word(TLS_CASE_LH_PAYLOAD + 0x4cu, 1u);
+    store_word(TLS_CASE_OBJ + 0x4u, TLS_CASE_LH_PAYLOAD);
+    shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
+    ok(load_word(TLS_CASE_LH_PAYLOAD + 0x4cu) == 0u &&
+       load_word(TLS_CASE_OBJ + 0x4u) == 0u &&
+       load_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG) == 1u,
+       "shockwave_freeEmitter: one reference -> flag 1, handle cleared, count 0");
+
+    /* two references -> no flag, one left, and the handle is STILL cleared */
+    store_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG, 0u);
+    store_word(TLS_CASE_LH_PAYLOAD + 0x4cu, 2u);
+    store_word(TLS_CASE_OBJ + 0x4u, TLS_CASE_LH_PAYLOAD);
+    shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
+    ok(load_word(TLS_CASE_LH_PAYLOAD + 0x4cu) == 1u &&
+       load_word(TLS_CASE_OBJ + 0x4u) == 0u &&
+       load_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG) == 0u,
+       "shockwave_freeEmitter: two references -> flag 0, handle cleared, count 1");
+
+    /* no payload -> a no-op that must not touch the flag */
+    store_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG, 0u);
+    store_word(TLS_CASE_OBJ + 0x4u, 0u);
+    shockwave_freeEmitter((void*)(uintptr_t)TLS_CASE_OBJ);
+    ok(load_word(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG) == 0u,
+       "shockwave_freeEmitter: no payload -> no-op");
+}
+
 static u32 hash_of(const char* s) {
     return str_findChar((const void*)(uintptr_t)TLS_CASE_STR);
 }
@@ -648,6 +708,12 @@ int main(void) {
     test_town_mutex();
     tls_flush();
     test_string_hash();
+    tls_flush();
+    test_string_hash();
+    tls_flush();
+    test_string_hash();
+    tls_flush();
+    test_cocoon_trio();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

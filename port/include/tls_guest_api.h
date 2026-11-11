@@ -140,6 +140,27 @@ void town_updateInteractionPoints(void *container, void *value);
 void field_initContext(void *context);
 
 /* =============================================================================================
+ * 5c.46 AP-FF (BATCH 4): THE COCOON-SHOCKWAVE UNIT'S REMAINING QUEUE ENTRIES.
+ *
+ * `atn_LoadHandle_getName` (28 B) completes the LoadHandle wrapper AP-FB started,
+ * `shockwave_freeEmitter` (68 B) is its counterpart, and `fn_804730E4` (32 B) is the
+ * reference-counted destructor the free path calls. **128 PPC bytes, three bodies, and
+ * `port_chain.py` reads zero symbols outside them** - the cheapest closed closure in the queue.
+ *
+ * `lbl_8087F518` is the one data symbol: the manager pointer `fn_804730E4` loads, which the RETAIL
+ * text reaches as `lwz r3, -25000(r13)` - and `_SDA_BASE_` (0x808856C0) minus 25000 IS 0x8087F518,
+ * so the SDA pair derived in AP-FA is cross-checked by a fourth function it was not derived from.
+ * --------------------------------------------------------------------------------------------- */
+
+/* ---- guest DATA ------------------------------------------------------------------------------- */
+extern u8  lbl_8087F518;
+
+/* ---- game_boss_cocoon_shockwave.c / game_boss_cocoon_rush.c ---------------------------------- */
+const char *atn_LoadHandle_getName(const void *handle);
+void shockwave_freeEmitter(void *handle);
+void fn_804730E4(void *obj);
+
+/* =============================================================================================
  * 5c.46 AP-FE (BATCH 3): THE QUEUE'S SHARED DEPENDENCY LAYER.
  *
  * `str_findChar` (460 B, 0.152 % of the timeline) is called by **397 of the 15 499 `asm` bodies**,

@@ -57,6 +57,11 @@
 #define TLS_CASE_BONE_ELEM    (TLS_CASE_SCRATCH + 0x2b00u)  /* count x 0x18, id at +0x14 */
 #define TLS_CASE_STR_MAX      64
 
+/* AP-FF: the LoadHandle payload, its reference count block, and the manager pointer's flag word. */
+#define TLS_CASE_LH_PAYLOAD   (TLS_CASE_SCRATCH + 0x3000u)  /* +0x4c refcount, name at +6 */
+#define TLS_CASE_LH_MGR       (TLS_CASE_SCRATCH + 0x3100u)  /* the block lbl_8087F518 points at, +0x3edc flag */
+#define TLS_CASE_LH_FLAG      0x3edcu
+
 /* the guest GLOBALS the integer class touches - the decomp's own lbl_<ADDR> names, so these are
  * the same addresses `tools/port_defsym.py` places and the port takes by symbol. */
 #define TLS_G_LBL_807CA2D8 0x807CA2D8u   /* the GX vertex-cache hook          */
@@ -84,7 +89,10 @@ enum tls_case_fn {
     /* AP-FE: the shared dependency layer */
     TLS_CASE_STRCRC = 14,        /* str_findChar                   (game_sky.c)            */
     TLS_CASE_BONEINDEX = 15,     /* atn_Model_findBoneIndex        (game_compass.c)        */
-    TLS_CASE_KINDS = 16
+    /* AP-FF: the cocoon-shockwave unit's remaining entries (128 PPC bytes, 3 bodies) */
+    TLS_CASE_LH_NAME = 16,       /* atn_LoadHandle_getName         (cocoon_shockwave)      */
+    TLS_CASE_SHOCK_FREE = 17,    /* shockwave_freeEmitter -> fn_804730E4                   */
+    TLS_CASE_KINDS = 18
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -355,6 +363,21 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         for (i = 0; i < 6; ++i)
             store(TLS_CASE_OBJ + 4u * (unsigned int)i, 0xA5A5A5A5u ^ w[i]);
         store(TLS_CASE_OBJ + 6u * 4u, 0x5A5A5A5Au);
+    } else if (fn == TLS_CASE_LH_NAME) {
+        /* half the cases have no payload, half point at one: the return is then payload + 6 */
+        store(TLS_CASE_OBJ + 0x4u,
+              (((index / (unsigned int)TLS_CASE_KINDS) & 1u) != 0u) ? 0u : TLS_CASE_LH_PAYLOAD);
+        store(TLS_CASE_OBJ + 0x0u, 0xA5A5A5A5u);
+    } else if (fn == TLS_CASE_SHOCK_FREE) {
+        unsigned int refs = (index / (unsigned int)TLS_CASE_KINDS) % 3u;
+        /* the manager pointer the refcount's zero path writes through */
+        store(0x8087F518u, TLS_CASE_LH_MGR);
+        store(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG, 0u);
+        store(TLS_CASE_LH_PAYLOAD + 0x4cu, refs);
+        store(TLS_CASE_LH_PAYLOAD + 0x0u, 0xA5A5A5A5u);
+        /* one case in three has NO payload, so the free path is a no-op */
+        store(TLS_CASE_OBJ + 0x4u, ((index / (unsigned int)TLS_CASE_KINDS) % 6u < 3u)
+                                    ? TLS_CASE_LH_PAYLOAD : 0u);
     } else if (fn == TLS_CASE_STRCRC) {
         unsigned char buf[TLS_CASE_STR_MAX + 1];
         unsigned int len = tls_case_string(index, buf);
@@ -420,6 +443,18 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
+    if (fn == TLS_CASE_SHOCK_FREE) {
+        /* AP-FF: the free path's THREE observables live at unrelated addresses - the handle's own
+         * pointer (obj+4), the payload's reference count (+0x4c) and the manager's flag (+0x3edc) -
+         * so this kind prints them explicitly. A generic (base, count) region cannot say it, and the
+         * first version silently printed obj+0/+4/+8, i.e. one meaningful word and two stale. */
+        n += __builtin_sprintf(line + n, " %08X %08X %08X",
+                               read(TLS_CASE_OBJ + 0x4u),
+                               read(TLS_CASE_LH_PAYLOAD + 0x4cu),
+                               read(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_MTXMULTVEC)      { addr = TLS_CASE_DST;         count = 3;  }
     else if (fn == TLS_CASE_MTXQUAT)    { addr = TLS_CASE_MTX;         count = 12; }
     else if (fn == TLS_CASE_GAUGE_INIT) { addr = TLS_CASE_OBJ;         count = 11; }
@@ -427,6 +462,8 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     else if (fn == TLS_CASE_NETSDK)     { addr = TLS_CASE_OBJ;         count = 1;  }
     else if (fn == TLS_CASE_LH_CTOR)    { addr = TLS_CASE_OBJ;         count = 2;  }
     else if (fn == TLS_CASE_FIELD_INIT) { addr = TLS_CASE_OBJ;         count = 7;  }
+    else if (fn == TLS_CASE_LH_NAME)    { addr = TLS_CASE_OBJ;         count = 0;  }
+
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));
     __builtin_printf("%s\n", line);

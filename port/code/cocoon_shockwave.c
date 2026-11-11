@@ -66,3 +66,90 @@ u32 atn_LoadHandle_getData(const void* obj) {
         return 0u;                                  /* li r3, 0x0                  */
     return tls_be32_ld((const u8*)(uintptr_t)r3v + 0x48);   /* lwz r3, 0x48(r3)    */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-FF (BATCH 4): THE COCOON-SHOCKWAVE UNIT'S REMAINING QUEUE ENTRIES, and its LoadHandle
+ * wrapper completed - `atn_LoadHandle_getName` (28 B), `shockwave_freeEmitter` (68 B) and the
+ * reference-counted destructor it calls, `fn_804730E4` (32 B). **128 PPC bytes, three bodies, and
+ * `port_chain.py` reads zero symbols outside them** - the cheapest closed closure left in the queue
+ * (handover AP-FE section 8).
+ *
+ * The two retail addresses are the RETARGETED ones `tools/port_bytes.py` derived (`atn_LoadHandle_getName`
+ * ELF 0x80472868 -> retail **0x80473F18**, `shockwave_freeEmitter` ELF 0x804728D8 -> retail
+ * **0x80473F88**), and the retail text at both addresses matches the `asm` block instruction for
+ * instruction - which is the fourth time a RETARGET has been confirmed by reading the function it
+ * landed on.
+ *
+ * THE r13 CROSS-CHECK CAME FREE AGAIN. `fn_804730E4`'s `asm` block writes `lwz r3, lbl_8087F518`
+ * (an ABSOLUTE load of 0x8087F518) while the retail instruction is `lwz r3, -25000(r13)` - and
+ * `_SDA_BASE_` (0x808856C0, derived in AP-FA from the image) minus 25000 IS 0x8087F518. So the SDA
+ * pair is now cross-checked by a fourth function it was not derived from.
+ * ============================================================================================= */
+
+/* ---------------------------------------------------------------------------------------------
+ * const char* atn_LoadHandle_getName(const void* handle)   -- 28 PPC bytes, retail 0x80473F18
+ *
+ *   lwz   r3, 0x4(r3)          r3 = handle->p
+ *   cmpwi r3, 0x0
+ *   beq   -> li r3, 0 ; blr
+ *   addi  r3, r3, 0x6          return p + 6      (the NAME sits 6 bytes into the payload)
+ *   blr
+ *
+ * The return is a GUEST POINTER, and the port declares it as one (`const char *`) because that is
+ * what the tree's own call site does - `game_map.c:89  return atn_LoadHandle_getName((u8 *)p + 0x164);`
+ * behind `extern const char *atn_LoadHandle_getName(const void *handle);`. It is 4 bytes on the
+ * guest and a host pointer here only because MEM1 is mapped at its guest address (the precondition
+ * `port/include/tls_be.h` states), which is the same contract PSMTXMultVec's arguments use.
+ * ------------------------------------------------------------------------------------------- */
+const char* atn_LoadHandle_getName(const void* handle) {
+    u32 r3 = tls_be32_ld((const u8*)handle + 0x4u);   /* lwz  r3, 0x4(r3)   */
+    if (r3 == 0u)                                     /* cmpwi r3, 0x0      */
+        return (const char*)0;                        /* li   r3, 0x0       */
+    return (const char*)(uintptr_t)(r3 + 0x6u);       /* addi r3, r3, 0x6   */
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * void fn_804730E4(void* obj)                        -- 32 PPC bytes, retail 0x804730E4
+ *
+ *   lwz    r0, 0x4c(r3)        the reference count
+ *   addic. r0, r0, -1          decrement and RECORD (CR0)
+ *   stw    r0, 0x4c(r3)
+ *   bnelr                      not zero -> return
+ *   lwz    r3, lbl_8087F518    the manager pointer (r13 - 25000 in the retail text)
+ *   li     r0, 0x1
+ *   stw    r0, 0x3edc(r3)      the "one was destroyed" flag
+ *   blr
+ *
+ * `addic.` sets CR0 AND the XER carry; only CR0 is read (`bnelr`), so the carry is not modelled -
+ * stated because it is the one thing in this body the port does not reproduce, and nothing can
+ * observe it here.
+ * ------------------------------------------------------------------------------------------- */
+void fn_804730E4(void* objp) {
+    u8* r3 = (u8*)objp;
+    u32 r0 = tls_be32_ld(r3 + 0x4cu);                 /* lwz    r0, 0x4c(r3) */
+    r0 -= 1u;                                         /* addic. r0, r0, -1   */
+    tls_be32_st(r3 + 0x4cu, r0);                      /* stw    r0, 0x4c(r3) */
+    if (r0 != 0u)                                     /* bnelr               */
+        return;
+    r3 = (u8*)(uintptr_t)tls_be32_ld(&lbl_8087F518);  /* lwz    r3, lbl_8087F518 */
+    r0 = 1u;                                          /* li     r0, 0x1      */
+    tls_be32_st(r3 + 0x3edcu, r0);                    /* stw    r0, 0x3edc(r3) */
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * void shockwave_freeEmitter(void* handle)           -- 68 PPC bytes, retail 0x80473F88
+ *
+ *   lwz  r0, 0x4(r3)
+ *   cmpwi r0, 0x0 ; beq done
+ *   mr   r3, r0 ; bl fn_804730E4      (release the payload)
+ *   li   r0, 0x0 ; stw r0, 0x4(r3)    (and clear the handle's pointer)
+ * done: blr
+ * ------------------------------------------------------------------------------------------- */
+void shockwave_freeEmitter(void* handlep) {
+    u8* r31 = (u8*)handlep;                           /* or   r31, r3, r3    */
+    u32 r0 = tls_be32_ld(r31 + 0x4u);                 /* lwz  r0, 0x4(r3)    */
+    if (r0 == 0u)                                     /* cmpwi r0, 0x0       */
+        return;                                       /* beq                 */
+    fn_804730E4((void*)(uintptr_t)r0);                /* mr r3,r0 ; bl       */
+    tls_be32_st(r31 + 0x4u, 0u);                      /* li r0,0 ; stw       */
+}

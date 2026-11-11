@@ -930,3 +930,85 @@ unresolved 3`** (was 590 = 363 + 224 + 3, **355 from the name / 9 from the map**
 with its `bl`/`b` targets named, which is the SECOND READING the method requires, as one command
 instead of an ad-hoc scan. Every body so far re-wrote that scan by hand, and two of this project's
 traps live in the re-writing.
+
+
+---
+
+## 13. AP-FF (BATCH 4): the cheapest closed closure in the queue — and four harness traps
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 11/11 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 167 passed, 0 failed ===
+    link: 173 distinct
+      CALLED (needs CODE): 172   A 168 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 55 + still-missing 173
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0
+python tools/port_code_proto.py   -> 18 implemented = 18 defined + 0 ; 15 call sites = 11 + 4 refused ; 0 incompatibles
+python tools/port_boot_order.py   -> READY 152 / BLOCKED 16
+```
+
+**`189 = 16 implemented + 173 still-missing`** (the 18 `port_code_proto` counts include
+`field_initContext` and `fn_804730E4`, which the census never contained). Three bodies, **128 PPC
+bytes** — the cheapest closed closure the AP-FE scan found, and it completes the
+cocoon-shockwave unit's queue entries:
+
+| function | bytes | unit | what it is |
+|---|---|---|---|
+| `atn_LoadHandle_getName` | 28 | `game_boss_cocoon_shockwave.c` | `handle->p ? p + 6 : 0` — completes the LoadHandle wrapper AP-FB started |
+| `shockwave_freeEmitter` | 68 | `game_boss_cocoon_shockwave.c` | release `handle->p` and clear it |
+| `fn_804730E4` | 32 | `game_boss_cocoon_rush.c` | the reference-counted destructor: decrement `obj+0x4c`, and at zero set the manager's flag at `+0x3edc` |
+
+**Both retail addresses are RETARGETED ones** `port_bytes.py` derived (`atn_LoadHandle_getName` ELF
+0x80472868 → retail **0x80473F18**; `shockwave_freeEmitter` 0x804728D8 → **0x80473F88**), and both
+retail bodies match the `asm` blocks instruction for instruction. **A fourth SDA cross-check came
+free:** `fn_804730E4`'s `asm` writes `lwz r3, lbl_8087F518` (absolute) while the retail instruction
+is `lwz r3, -25000(r13)` — and `_SDA_BASE_` (0x808856C0, derived in AP-FA) minus 25000 IS
+0x8087F518.
+
+**Nothing new had to be placed:** `lbl_8087F518` was already in `build/defsym_args.rsp` (the data
+layer reads its own previous script as a fourth source, AP-FA's fixed point), so the first link after
+the bodies landed read `NEWLY undefined: 0` and the data layer stayed at
+**`census 591 = placed 364 + CODE 224 + unresolved 3`**. The two bodies are in the census (resolved
+55); `fn_804730E4` is a 17th body the census never contained (with `field_initContext`, the 18th).
+
+### 13.1 Four harness traps, all measured, all in the CASE GENERATOR rather than the bodies
+
+**(a) A FIXED KIND MAKES `index & 1` A CONSTANT.** The `getName` cases were meant to split half with
+a payload and half without, and the split used `index & 1`. For a fixed kind `index = 16 + 18m`, so
+`index & 1` is ALWAYS 0: the no-payload half never ran and the first run showed exactly one distinct
+return. The case's ordinal is `index / TLS_CASE_KINDS` — the same sub-index the town and string cases
+already used, and the one this arm forgot.
+
+**(b) A GENERIC `(BASE, COUNT)` REGION CANNOT EXPRESS THREE UNRELATED ADDRESSES.** The free path's
+three observables are the handle's pointer (`obj+4`), the payload's reference count (`+0x4c`) and the
+manager's flag (`manager+0x3edc`). The first report arm declared `(TLS_CASE_OBJ, 3)` and so printed
+`obj+0`, `obj+4`, `obj+8` — one meaningful word and TWO STALE WORDS left by a neighbouring kind. They
+agreed on both sides (the case sequence is deterministic), so the comparison passed while comparing
+the wrong thing: the exact failure mode a shared-payload harness is supposed to prevent. The kind now
+prints the three addresses explicitly.
+
+**(c) AN EMITTED FIXTURE CANNOT COVER A KIND THE TEST CANNOT DESCRIBE.** The re-emit recorded **4**
+words for that kind (`ret` + 3) while `code_test.c`'s `kind_region_count` says 1, and the run failed
+with three `4 word(s) recorded, the kind prints 1` messages. The emitter now SKIPS both kinds whose
+line is not a contiguous word list — `TLS_CASE_TOWN` (a call log) and `TLS_CASE_SHOCK_FREE`
+(scattered addresses) — with the reason written at the skip, so a fixture can never claim to cover
+them.
+
+**(d) A SCRIPT THAT RE-INSERTS IS NOT INDEMPOTENT.** Running the fixture-re-emit helper twice
+duplicated a 4 891-character test block and the build failed with `redefinition of 'hash_of'`. The
+helper now checks for its own marker first. This is a small thing that cost a rebuild cycle, and it is
+the same class as every other entry here: an instrument that is not a fixed point is not an
+instrument.
+
+### 13.2 What was refused, what was not placed, and what the layer introduced
+
+**Refused:** the destructor's closure (5 bodies / 2 744 PPC bytes + 6 external symbols — the next
+batch, and it owns all 16 remaining BLOCKED symbols); the HID0 trio (`DCEnable`/`ICEnable`/
+`ICFlashInvalidate` — 1 body each, but the chunks render `mfhid0`/`mthid0` as `ppc_fallback_instruction`,
+so the reference writes nothing and the hardware writes HID0: a MODEL decision, not a body).
+
+**Not placed:** nothing. **Introduced and supplied:** nothing new — `lbl_8087F518` was already placed.

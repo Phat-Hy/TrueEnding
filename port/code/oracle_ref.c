@@ -601,6 +601,41 @@ static s32 o_atn_Model_findBoneIndex(CPUState* c, u32 model, u32 bone_id, u32 sl
     }
 }
 
+
+/* =============================================================================================
+ * AP-FF: THE COCOON-SHOCKWAVE TRIO, MODELLED with the retail register numbers.
+ * ============================================================================================= */
+/* ---- const char* atn_LoadHandle_getName(const void* handle) ---------------------------------- */
+static u32 o_atn_LoadHandle_getName(CPUState* c, u32 handle) {
+    c->gpr[3] = mem_read32(c, handle + 0x4u);       /* lwz  r3, 0x4(r3)   @0x80473F18 */
+    if ((s32)c->gpr[3] == 0) {                      /* cmpwi r3, 0x0      @0x80473F1C */
+        c->gpr[3] = 0u;                             /* li   r3, 0x0       @0x80473F2C */
+        return c->gpr[3];
+    }
+    c->gpr[3] += 0x6u;                              /* addi r3, r3, 0x6   @0x80473F24 */
+    return c->gpr[3];
+}
+
+/* ---- void fn_804730E4(void* obj) ------------------------------------------------------------- */
+static void o_fn_804730E4(CPUState* c, u32 obj) {
+    u32 r0 = mem_read32(c, obj + 0x4cu);            /* lwz    r0, 0x4c(r3) @0x804730E4 */
+    r0 -= 1u;                                       /* addic. r0, r0, -1   @0x804730E8 */
+    mem_write32(c, obj + 0x4cu, r0);                /* stw    r0, 0x4c(r3) @0x804730EC */
+    if (r0 != 0u)                                   /* bnelr               @0x804730F0 */
+        return;
+    c->gpr[3] = mem_read32(c, 0x8087F518u);         /* lwz    r3, lbl_8087F518 @0x804730F4 */
+    mem_write32(c, c->gpr[3] + 0x3edcu, 1u);        /* stw    r0, 0x3edc(r3)   @0x804730FC */
+}
+
+/* ---- void shockwave_freeEmitter(void* handle) ------------------------------------------------ */
+static void o_shockwave_freeEmitter(CPUState* c, u32 handle) {
+    u32 r0 = mem_read32(c, handle + 0x4u);          /* lwz  r0, 0x4(r3)   @0x80473F9C */
+    if (r0 == 0u)                                   /* cmpwi r0, 0x0      @0x80473FA0 */
+        return;                                     /* beq 0x80473FB8     @0x80473FA4 */
+    o_fn_804730E4(c, r0);                           /* mr r3,r0 ; bl      @0x80473FAC */
+    mem_write32(c, handle + 0x4u, 0u);              /* li r0,0 ; stw      @0x80473FB4 */
+}
+
 int main(void) {
     unsigned int index;
     /* A HARNESS THAT CAN CRASH MUST SAY HOW FAR IT GOT. When the output is a pipe it is
@@ -658,6 +693,11 @@ int main(void) {
         } else if (fn == TLS_CASE_BONEINDEX) {
             ret = (u32)o_atn_Model_findBoneIndex(&s_cpu, TLS_CASE_BONE_MODEL, TLS_CASE_STR,
                                                  tls_case_bone_slot(index));
+        } else if (fn == TLS_CASE_LH_NAME) {
+            ret = o_atn_LoadHandle_getName(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_SHOCK_FREE) {
+            o_shockwave_freeEmitter(&s_cpu, TLS_CASE_OBJ);
+            ret = 0u;
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;

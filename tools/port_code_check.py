@@ -65,7 +65,8 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # AP-FD (BATCH 2): the one data symbol the two new bodies read - the field-context
            # vtable whose ADDRESS `field_initContext` stores at self+0x0.
            '-Wl,--defsym,lbl_807785D8=0x807785D8',
-           '-Wl,--defsym,lbl_807348A0=0x807348A0']
+           '-Wl,--defsym,lbl_807348A0=0x807348A0',
+           '-Wl,--defsym,lbl_8087F518=0x8087F518']
 
 
 def run(cmd, **kw):
@@ -199,7 +200,9 @@ def emit_fixture_table(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind == 12:                      # TLS_CASE_TOWN: a call log, not a word list
+        if kind in (12, 17):                # TLS_CASE_TOWN: a call log, not a word list;
+                                            # TLS_CASE_SHOCK_FREE: three words at UNRELATED
+                                            # addresses, which (base, count) cannot express
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:
