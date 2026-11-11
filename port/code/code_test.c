@@ -23,10 +23,17 @@
 #include "../platform/tls_platform_boot.h"
 #include "tls_be.h"
 #include "tls_guest_api.h"
+#include "tls_guest_call.h"
 #include "tls_ps.h"
 #include "code_cases.h"
 
 static int s_pass, s_fail;
+
+/* stdout is fully buffered when a harness captures it, so a test that CRASHES would print
+ * nothing at all - and this project has spent a session on a blank-output mystery before. Each
+ * section flushes, so the output always says how far it got. */
+extern int fflush(void*);
+static void tls_flush(void) { (void)fflush((void*)0); }
 
 static void ok(int cond, const char* what) {
     if (cond) {
@@ -170,21 +177,26 @@ static void test_analytic(void) {
 typedef struct {
     unsigned int index;
     unsigned int words;
-    unsigned int bits[12];
+    unsigned int bits[16];
 } fixture;
 
 static const fixture s_fixture[] = {
-    /* 5c.46 AP-FB: RE-AUTHORED, because the case generator now has 12 kinds rather than 5, so
-     * every index maps to a different function than it did under the old `index %% 5` rule. The
-     * expected words are the ORACLE's (cpu.c's models / the chunk's instruction renderings),
-     * read out of build/code_check/oracle.out - which is the only place they may come from.
-     * 42 fixtures: all five AP-FA bodies, all seven AP-FB bodies, the specials (qNaN/sNaN/
-     * denormal/+-inf/-0) and ordinary magnitudes. */
+    /* 5c.46 AP-FD: RE-EMITTED (not hand-edited) by
+     *     python tools/port_code_check.py --emit-fixtures
+     * from build/code_check/oracle.out, because the case generator now has 14 kinds rather than 12
+     * and every index >= 12 maps to a different function. This is AP-FB's trap (a) a second time:
+     * A FIXTURE TABLE IS ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT, so the table is
+     * EMITTED from the oracle and the only edit is a paste.
+     * 39 fixtures over 13 kinds - `TLS_CASE_TOWN` prints a CALL LOG rather than words, so its proof
+     * is the 2 048-case comparison plus `test_town_dispatch()` below, not a fixture.
+     * Every line carries the return field, including the two matrix bodies (the OLD `kind_has_ret`
+     * said it did not, and the test passed only because that field is always 0 - see the note at
+     * `kind_has_ret`). */
     { 0, 1, { 0x007FFFFF } },
     { 1, 1, { 0x450DE7D0 } },
     { 2, 1, { 0x4244A665 } },
-    { 3, 3, { 0x44E73B12, 0x45126483, 0x44E4E7A4 } },
-    { 4, 12, { 0xBF7C1347, 0x3E07117E, 0x3DE9C27B, 0x00000000, 0xBDEEC371, 0xBF7C0122, 0x3E06FF65, 0x00000000, 0x3E04DCB7, 0x3DEE9A7E, 0x3F7C13E5, 0x00000000 } },
+    { 3, 4, { 0x00000000, 0x44E73B12, 0x45126483, 0x44E4E7A4 } },
+    { 4, 13, { 0x00000000, 0xBF7C1347, 0x3E07117E, 0x3DE9C27B, 0x00000000, 0xBDEEC371, 0xBF7C0122, 0x3E06FF65, 0x00000000, 0x3E04DCB7, 0x3DEE9A7E, 0x3F7C13E5, 0x00000000 } },
     { 5, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
     { 6, 2, { 0x00000000, 0xEBA1DA26 } },
     { 7, 2, { 0x400DEEF5, 0xC206B3D0 } },
@@ -192,47 +204,47 @@ static const fixture s_fixture[] = {
     { 9, 1, { 0x00000000 } },
     { 10, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
     { 11, 1, { 0x00000000 } },
-    { 16, 12, { 0x80000000, 0xBF800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x80800000, 0x00000000, 0x00800000, 0x00000000, 0xBF800000, 0x00000000 } },
-    { 17, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 18, 2, { 0x00000000, 0x410B8E72 } },
-    { 19, 2, { 0x41F71431, 0x414F7FDC } },
-    { 20, 1, { 0x40055527 } },
-    { 21, 1, { 0x00000000 } },
-    { 22, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 13, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 14, 1, { 0x428715F5 } },
+    { 15, 1, { 0x44868A79 } },
+    { 16, 1, { 0x3FB504F3 } },
+    { 17, 4, { 0x00000000, 0xC50C19FA, 0x448A254E, 0xC202A220 } },
+    { 18, 13, { 0x00000000, 0x3CCAD221, 0x3DF94231, 0xBF7E0490, 0x00000000, 0x3ABC9DA4, 0xBF7E18B7, 0xBDF94325, 0x00000000, 0xBF7FEBD8, 0x3ACFCF9C, 0xBCCABF7A, 0x00000000 } },
+    { 19, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 20, 2, { 0x00000000, 0x02B881D4 } },
+    { 21, 2, { 0xC004786B, 0x4206B2CE } },
+    { 22, 1, { 0xC20ED799 } },
     { 23, 1, { 0x00000000 } },
-    { 32, 1, { 0x007FFFFF } },
-    { 33, 1, { 0x00000000 } },
-    { 34, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 35, 1, { 0x00000000 } },
-    { 36, 1, { 0xC29E0BD5 } },
-    { 64, 12, { 0x7FC00001, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000 } },
-    { 100, 12, { 0xBBA48B2A, 0x3F7E4D7C, 0x3DEB37FF, 0x00000000, 0x3F7FFF2B, 0x3BA4C4C3, 0x396FAAED, 0x00000000, 0xB9B7BF74, 0x3DEB37D7, 0xBF7E4E52, 0x00000000 } },
-    { 101, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 102, 2, { 0x00000000, 0x54F77C86 } },
-    { 103, 2, { 0xC004D195, 0x420BF5F0 } },
-    { 104, 1, { 0x3F000000 } },
-    { 500, 1, { 0xC206D1C7 } },
-    { 501, 1, { 0x00000000 } },
-    { 502, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 503, 1, { 0x00000000 } },
-    { 504, 1, { 0x437F0000 } },
-    { 1000, 12, { 0xBF7FDFC3, 0x3880F942, 0x3D007849, 0x00000000, 0x3880F942, 0xBF7FFF80, 0x3B807849, 0x00000000, 0x3D007849, 0x3B807849, 0x3F7FDF41, 0x00000000 } },
-    { 1024, 12, { 0x80000000, 0x3F800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x80000000, 0x00000000, 0x80000000, 0x80000000, 0x3F800000, 0x00000000 } },
-    { 1500, 1, { 0x44867248 } },
-    { 2000, 1, { 0x4C000000 } },
-    { 2005, 1, { 0x455EACEC } },
-    { 2007, 3, { 0xC3198490, 0xC2115387, 0xC345B4C8 } },
-    { 2010, 2, { 0x00000000, 0x617C77BA } },
+    { 24, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 25, 1, { 0xC0043624 } },
+    { 27, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 28, 1, { 0x431BA59E } },
+    { 29, 1, { 0x448ECFF0 } },
+    { 30, 1, { 0x42100EC5 } },
+    { 31, 4, { 0x00000000, 0x42256C40, 0x4496BD64, 0x4512D8A8 } },
+    { 32, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 33, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 34, 2, { 0x00000000, 0x5DB32982 } },
+    { 35, 2, { 0x41610861, 0x41AC064C } },
+    { 36, 1, { 0xC2027F97 } },
+    { 37, 1, { 0x00000000 } },
+    { 38, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 39, 1, { 0x00000000 } },
+    { 41, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
 };
 
 static void store_word(u32 addr, u32 bits) { tls_be32_st((void*)(uintptr_t)addr, bits); }
 static u32 load_word(u32 addr) { return tls_be32_ld((void*)(uintptr_t)addr); }
 
-/* Does this kind's line carry a return value before (or instead of) its output region? The five
- * AP-FA bodies: the three scalar ones return a float, the two matrix ones write only. The seven
- * AP-FB ones always carry the return field (the void bodies print 0 there), so their fixture is
- * the oracle's whole line. */
-static int kind_has_ret(int fn) { return fn <= 2 || fn >= 5; }
+/* Does this kind's line carry a return value before (or instead of) its output region?
+ *
+ * AP-FD: the answer is YES FOR EVERY KIND, and the old version of this function was wrong about
+ * the two matrix bodies (`fn <= 2 || fn >= 5` excluded 3 and 4). `tls_case_report` prints
+ * `%04u %02d %08X` unconditionally, so every line carries the field; the old fixture entries for
+ * kinds 3 and 4 simply did not record it, and the test passed because that field is always 0 for a
+ * void body. A fixture that omits a field the format prints is a fixture that cannot fail there -
+ * the kind of silent hole this project keeps finding in its own instruments. */
+static int kind_has_ret(int fn) { (void)fn; return 1; }
 
 /* The output region each kind's line prints after the return field - the same table
  * `tls_case_report` uses, restated here so the test fails loudly if the two ever disagree. */
@@ -243,6 +255,7 @@ static unsigned int kind_region_base(int fn) {
     if (fn == TLS_CASE_VTXHOOK)    return TLS_G_LBL_807CA2D8;
     if (fn == TLS_CASE_NETSDK)     return TLS_CASE_OBJ;
     if (fn == TLS_CASE_LH_CTOR)    return TLS_CASE_OBJ;
+    if (fn == TLS_CASE_FIELD_INIT) return TLS_CASE_OBJ;
     return 0u;
 }
 static unsigned int kind_region_count(int fn) {
@@ -252,6 +265,7 @@ static unsigned int kind_region_count(int fn) {
     if (fn == TLS_CASE_VTXHOOK)    return 1u;
     if (fn == TLS_CASE_NETSDK)     return 1u;
     if (fn == TLS_CASE_LH_CTOR)    return 2u;
+    if (fn == TLS_CASE_FIELD_INIT) return 7u;
     return 0u;
 }
 
@@ -298,9 +312,157 @@ static unsigned int run_case(unsigned int index) {
         return 0u;
     case TLS_CASE_LH_GETDATA:
         return atn_LoadHandle_getData((const void*)(uintptr_t)TLS_CASE_OBJ);
+    /* AP-FD: the first non-leaf. Its output is the CALL LOG, which `test_town_dispatch` reads;
+     * here it runs so that the fixture path and the comparison path drive one implementation. */
+    case TLS_CASE_TOWN:
+        town_updateInteractionPoints((void*)(uintptr_t)TLS_CASE_TOWN_OBJ, (void*)(uintptr_t)tls_case_town_id(index));
+        return 0u;
+    case TLS_CASE_FIELD_INIT:
+        field_initContext((void*)(uintptr_t)TLS_CASE_OBJ);
+        return 0u;
     default:
         return 0u;
     }
+}
+
+/* =============================================================================================
+ * AP-FD: THE DISPATCH TEST - a THIRD reading of the seven regions, not a copy of the body.
+ *
+ * The comparison against the oracle proves the port agrees with the model. This test proves
+ * something the two-implementation instrument cannot: that BOTH of them have the check ORDER the
+ * retail text has. The expectation below is computed from a table of CHECK POSITIONS stated
+ * independently of the body (`tls_case_region_off` is the case generator's copy, and the position
+ * table here is written from the retail instruction stream: 0x38 first, then 0xc8, 0x138, 0x198,
+ * 0x150, 0x168, 0x180 - the 0x198 region is checked FOURTH, before the three that follow it).
+ *
+ * For each of the 9 behaviours x 5 boundary offsets:
+ *   - a range that claims the id costs 2 bound calls + 1 dispatch;
+ *   - every range checked BEFORE it costs 2 bound calls;
+ *   - an id in no range costs 7 x 2 = 14 bound calls and no dispatch;
+ *   - an id of 0 returns before any call (`cmpwi r4,0` at 0x80083ADC).
+ * ============================================================================================= */
+static void test_town_dispatch(void) {
+    /* The THIRD reading: region offset -> the retail address where its block starts, taken from
+     * `chunk_0031_text1_800801C0.c`'s per-instruction rendering. The order below IS the check
+     * order and the addresses must be strictly increasing - a statement about the retail text that
+     * does not mention the case generator's table at all, and that fails loudly if anyone "fixes"
+     * the order to ascending offsets. */
+    static const unsigned int region[7][2] = {
+        { 0x38u,  0x80083B28u },   /* 1st */
+        { 0xc8u,  0x80083B8Cu },   /* 2nd */
+        { 0x138u, 0x80083BF0u },   /* 3rd */
+        { 0x198u, 0x80083C54u },   /* 4th - BEFORE 0x150 */
+        { 0x150u, 0x80083CB8u },   /* 5th */
+        { 0x168u, 0x80083D1Cu },   /* 6th */
+        { 0x180u, 0x80083D80u }    /* 7th - falls through into the mutex test */
+    };
+    unsigned int behave, delta, k;
+    char what[128];
+    int all = 1;
+
+    for (k = 1; k < 7u; ++k)
+        if (region[k][1] <= region[k - 1u][1])
+            all = 0;
+    ok(all, "town dispatch: the seven region blocks are in retail instruction order");
+
+    for (behave = 0; behave < 9u; ++behave) {
+        for (delta = 0; delta < 5u; ++delta) {
+            unsigned int s = behave + 9u * delta;      /* the case's ordinal within the kind */
+            unsigned int index = TLS_CASE_TOWN + TLS_CASE_KINDS * s;
+            unsigned int id = tls_case_town_id(index);
+            unsigned int want_fn[21], want_r3[21], n_want = 0, j;
+
+            tls_case_write(index, store_word);         /* resets the log, seeds the object, */
+                                                       /* and PUBLISHES the seven ranges     */
+            /* SIMULATE the retail instruction stream against the case's own id and ranges:
+             *   lwz/lwz/bctrl   the lower bound  - ALWAYS called
+             *   cmplw r29,r3 ; blt -> next region  when id < lo
+             *   lwz/lwz/bctrl   the upper bound
+             *   cmplw r29,r3 ; bgt -> next region  when id > hi
+             *   li r31,1 ; cmpwi ; beq -> next ; dispatch (lwz/lwz/or r4/bctrl) and STOP
+             * The FIRST version of this expectation said "2 bound calls per region", which is
+             * WRONG for a region whose lower bound already excludes the id (1 call) - and the 14
+             * miss cases said so immediately, before the gate could tell anyone the port was fine.
+             * The model is the SEMANTICS, not a count. */
+            if (id != 0u)                       /* cmpwi r4,0x0 at 0x80083ADC: no call at all */
+                for (j = 0; j < 7u; ++j) {
+                    u32 base = TLS_CASE_TOWN_OBJ + region[j][0];
+                    want_fn[n_want] = TLS_CASE_FN_LO(j);  want_r3[n_want] = base; ++n_want;
+                    if (id < s_town_lo[j])
+                        continue;
+                    want_fn[n_want] = TLS_CASE_FN_HI(j);  want_r3[n_want] = base; ++n_want;
+                    if (id > s_town_hi[j])
+                        continue;
+                    want_fn[n_want] = TLS_CASE_FN_INS(j); want_r3[n_want] = base; ++n_want;
+                    break;
+                }
+            town_updateInteractionPoints((void*)(uintptr_t)TLS_CASE_TOWN_OBJ, (void*)(uintptr_t)id);
+            all = (s_call_n == n_want) && (s_call_lost == 0u);
+            for (j = 0; j < s_call_n && all; ++j) {
+                if (j >= n_want) { all = 0; break; }
+                if (s_call_fn[j] != want_fn[j] || s_call_r3[j] != want_r3[j])
+                    all = 0;
+            }
+            __builtin_sprintf(what, "town dispatch: behaviour %u offset %u -> %u call(s)",
+                              behave, delta, n_want);
+            ok(all, what);
+        }
+    }
+}
+
+/* =============================================================================================
+ * AP-FD: THE MUTEX PATH, which the comparison cases deliberately never take (`+0x1b0` is zero in
+ * every one of them, because `OSLockMutex`/`OSUnlockMutex` are transcribed bodies that already
+ * have the platform layer's 91 vectors and the probe would be testing THEM, not this body).
+ *
+ * What this proves, exactly: that the two-instruction guard at 0x80083B00..0x80083B24 runs, that
+ * the counter it hands `OSLockMutex` is `self + 0x1b4` (the only address the body can pass), and
+ * that the pair is BALANCED. The observation is a sentinel: `OSLockMutex` overwrites
+ * `currentThread->queueMutex.head` with the mutex and `OSUnlockMutex` restores it to NULL, so a
+ * sentinel planted there is DESTROYED by a lock/unlock pair and survives otherwise.
+ *
+ * What it does NOT prove, named: the guest-visible LAYOUT of `OSThread`/`OSMutex`. The platform
+ * layer (like the whole 990 tree) is compiled against `include/revolution/os/OSThread.h`, whose
+ * pointers are HOST pointers, so its `OSMutex` is 48 bytes where the retail's is 24. A guest body
+ * that addressed a mutex's fields by offset would disagree with the port; `town` only ever passes
+ * the mutex's ADDRESS, so it is inside the port's own convention - and the deviation is recorded
+ * here rather than discovered by a future batch.
+ * ============================================================================================= */
+static void test_town_mutex(void) {
+    OSThread* t = (OSThread*)(uintptr_t)TLS_CASE_TOWN_THREAD;
+    OSMutex* m = (OSMutex*)(uintptr_t)TLS_CASE_TOWN_MUTEX;
+    unsigned int i;
+    u8* block;
+
+    /* zero both guest blocks (they are scratch, but the previous test's writes are in them) */
+    block = (u8*)t;
+    for (i = 0; i < 0x200u; ++i) block[i] = 0;
+    block = (u8*)m;
+    for (i = 0; i < 0x80u; ++i) block[i] = 0;
+    /* THE CURRENT-THREAD WORD IS HOST-ENDIAN, and that is a named deviation, not a typo:
+     * the platform layer's OS state words (__OSCurrentThread at 0x800000E4, the arena pair at
+     * 0x80000030/0x8000310C) are read through 	ls_guest_ld32, a RAW 32-bit load, while the guest
+     * IMAGE and every transliterated body are big-endian. A transliterated body that loaded this
+     * word directly would disagree with the platform; nothing does (they all go through
+     * OSGetCurrentThread), so the deviation is invisible today and is recorded here. The test uses
+     * the platform's own accessor so it is testing the mutex path and not that deviation. */
+    tls_guest_st32(0x800000E4u, TLS_CASE_TOWN_THREAD);
+    store_word(TLS_CASE_TOWN_OBJ + 0x1b0u, TLS_CASE_TOWN_MUTEX);
+    /* the sentinel the lock/unlock pair must destroy */
+    t->queueMutex.head = (OSMutex*)(uintptr_t)0xDEADBEEFu;
+    t->queueMutex.tail = (OSMutex*)0;
+    m->thread = (OSThread*)0;
+    m->count = 0;
+
+    tls_case_calls_reset();
+    town_updateInteractionPoints((void*)(uintptr_t)TLS_CASE_TOWN_OBJ,
+                                 (void*)(uintptr_t)0xF000u);
+
+    ok(s_call_n == 14u, "town mutex: the walk still makes its 14 bound calls under the lock");
+    ok((u32)(uintptr_t)t->queueMutex.head == 0u,
+       "town mutex: the lock/unlock pair destroyed the sentinel chain head");
+    ok((u32)(uintptr_t)m->thread == 0u && m->count == 0,
+       "town mutex: the mutex at self+0x1b4 is unlocked and balanced after the call");
 }
 
 static void test_fixture(void) {
@@ -350,7 +512,12 @@ int main(void) {
         return 2;
     }
     tls_gqr_reset();
-    __builtin_printf("=== code layer test (AP-FA) ===\n");
+    /* AP-FD: the tracked test drives the same bodies as the comparison, so it installs the same
+     * recording stub as the guest-call resolver - otherwise the first `bctrl` is an unbound halt,
+     * which is exactly what the mechanism is supposed to do. */
+    tls_guest_call_reset();
+    tls_guest_call_set_resolver(tls_case_guest_stub);
+    __builtin_printf("=== code layer test (AP-FA / AP-FB / AP-FD) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -369,9 +536,18 @@ int main(void) {
     ok((u32)(uintptr_t)&lbl_807C2710 == 0x807C2710u, "lbl_807C2710 is at 0x807C2710");
     ok((u32)(uintptr_t)&lbl_807CA2D8 == 0x807CA2D8u, "lbl_807CA2D8 is at 0x807CA2D8");
     ok((u32)(uintptr_t)&lbl_8078FD70 == 0x8078FD70u, "lbl_8078FD70 is at 0x8078FD70");
+    /* AP-FD: the one data symbol the two new bodies read (the field-context vtable's ADDRESS) */
+    ok((u32)(uintptr_t)&lbl_807785D8 == 0x807785D8u, "lbl_807785D8 is at 0x807785D8");
 
     test_analytic();
+    tls_flush();
     test_fixture();
+    tls_flush();
+    /* AP-FD */
+    test_town_dispatch();
+    tls_flush();
+    test_town_mutex();
+    tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;

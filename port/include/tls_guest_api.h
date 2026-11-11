@@ -109,6 +109,36 @@ u32 fn_805B6958(void);
 void atn_LoadHandle_constructor(void *obj);
 u32 atn_LoadHandle_getData(const void *obj);
 
+/* =============================================================================================
+ * 5c.46 AP-FD (BATCH 2): THE FIRST NON-LEAF.
+ *
+ * Every body above is a LEAF, and that is why the mechanism looked complete: a leaf needs only
+ * tls_ps / tls_bef32 / tls_be32 and two guest addresses. `town_updateInteractionPoints` (828 B,
+ * 0.032 %, READY, boot layer 3) is the queue's head by DEPENDENCE - the 16 symbols behind
+ * `dtor_80084684` wait on it - and it is SEVEN `bctrl`s through vtable slots read out of guest
+ * memory, so landing it needed a model the layer did not have: `port/include/tls_guest_call.h`.
+ *
+ * `field_initContext` (40 B) is landed with it because the destructor's closure reaches it
+ * (`port/code/town.c`'s tail note prices that closure at 7 bodies / 3 612 bytes, which is why
+ * `dtor_80084684` itself is REFUSED this batch rather than half-landed).
+ * --------------------------------------------------------------------------------------------- */
+
+/* ---- guest DATA the two bodies read (placed by tools/port_defsym.py; lbl_<ADDR> = by name) -- */
+extern u8  lbl_807785D8;   /* the field-context vtable whose ADDRESS field_initContext stores */
+
+/* ---- game_town.c: the seven-region container update, under the object's own mutex ------------
+ * THE SECOND PARAMETER IS A GUEST POINTER, and `tools/port_code_proto.py` proved it: the tree's one
+ * call site is `game_depth.c:163  town_updateInteractionPoints(heap, buffer);`, and the first
+ * version of this table declared the slot `u32 id` - ABI-correct (the body only ever compares r4 as
+ * an unsigned 32-bit quantity) and semantically wrong. The object `fn_80082970` builds is a set of
+ * ARENAS (`fn_80082CAC` hands each one a slice of MEM1/MEM2), so r4 is an arena-owned ADDRESS.
+ * Declared the way the tree and the call site do; the body narrows it to u32 inside, because a guest
+ * pointer is four bytes. */
+void town_updateInteractionPoints(void *container, void *value);
+
+/* ---- game_field.c: six stores and one vtable address ---------------------------------------- */
+void field_initContext(void *context);
+
 #ifdef __cplusplus
 }
 #endif

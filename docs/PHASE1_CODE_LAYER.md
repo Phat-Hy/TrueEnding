@@ -568,3 +568,224 @@ python tools/port_boot_order.py --addr town_updateInteractionPoints=0x80083AD4
 which prints `missing resolved to an address: 172 (elf 14 / elf->tsv 4 / map 4 / name 149 /
 override->tsv 1)` and the WARNING above - i.e. every address states where it came from.
 
+
+---
+
+## 11. AP-FD: the first NON-LEAF — the guest indirect call, and the queue's recommended next step priced at 3.5x the brief
+
+Every body landed in §5 and §9 is a LEAF. That is why the mechanism looked finished: a leaf needs
+only `tls_ps` / `tls_bef32` / `tls_be32` and two guest addresses. This batch lands the queue's head
+by DEPENDENCE — `town_updateInteractionPoints`, the function AP-FC measured as the root of the one
+internal chain — and it needed a model the layer did not have.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 10/10 unit(s) compile
+    ===  91 passed, 0 failed ===   (platform)   ===  49 passed, 0 failed ===  (boot)
+    === 116 passed, 0 failed ===   (code layer: 14 symbols/addresses + 39 fixtures + dispatch + mutex)
+    link: 176 distinct
+      CALLED (needs CODE): 175   A 171 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 52 + still-missing 176
+      NEWLY undefined: 0
+python tools/port_code_check.py
+    cases compared: 2048 ; differing: 0
+python tools/port_code_proto.py
+    identity: 14 implemented = 14 defined in port/code + 0 not
+    call sites: 13 = compatible 9 + refused 4 + unclassified 0
+    incompatible declarations: 0 ; header symbols without a definition: 0
+python tools/port_build.py --src port/generated/c_only_be --out build\port_be --be --endian-scan
+    990 ok / 8 excluded
+```
+
+**`189 = 13 implemented + 176 still-missing`**, and the identity is **`228 = RESOLVED 52 +
+still-missing 176`**. The 14 `port_code_proto` implements are those 13 plus one body the census
+never contained (`field_initContext`, supplied by this layer — the AP-FA shape).
+
+| function | bytes | share | unit | what it is |
+|---|---|---|---|---|
+| `town_updateInteractionPoints` | 828 | 0.032 % | `game_town.c` | 7 region dispatches through guest vtables, under the object's own mutex; on the boot path at layer 3 |
+| `field_initContext` | 40 | 0.000 % | `game_field.c` | six stores and one vtable address; a LEAF |
+
+### 11.1 Decision (d): the guest indirect call is a BINDING, and an unbound address is a NAMED HALT
+
+`town_updateInteractionPoints` is seven `bctrl`s: `lwz r12, 0x38(r28)` / `lwz r12, 0x18(r12)` /
+`mtctr r12` / `bctrl`, at `0x80083B28`–`0x80083B3C` in the retail text and identically in the `src`
+`asm` block. The layer had no way to express a call to a guest ADDRESS, and the two obvious
+non-solutions are worse than the problem:
+
+* a call to a name does not exist — the target is read out of guest memory at run time;
+* **skipping the call is silent and catastrophic**: the question the guest asks its virtual method is
+  "does this arena own this address", so a skipped call that returns 0 makes the walk miss every
+  region and return normally. It compiles, links, runs, and the guest's memory is never released.
+
+`port/include/tls_guest_call.h` + `port/code/tls_guest_call.c` are the model: **`u32
+tls_guest_call(u32 addr, u32 r3, u32 r4)`**, a 32-slot BINDING table of native functions, and — for
+an address with no binding — a **named fatal through `tls_platform_halt()`** carrying the address,
+the same decision the layer already takes for `OSLoadContext`'s `rfi` and for an enabled FP
+exception. A resolver hook exists for the proof (the recording stub) and is consulted only after the
+binding table, so a real binding can never be shadowed by a test hook.
+
+This is also the seam item (d) needs. AP-FC measured that a static walk from the retail entry dies
+after 198 functions because threads, callbacks and dispatch tables are POINTERS (the project's own
+indirect census: 7 281 900 indirect calls over 1 723 (site,target) pairs); a native port needs
+exactly this table, populated by transliterations, to follow them.
+
+**The register contract is stated, not discovered.** A guest call takes (r3, r4) and returns r3;
+every other GPR — r4 included — is volatile across it in the PPC EABI, so a transliterated body
+cannot know r4 afterwards. The retail body never relies on it (the only call that needs r4 sets it
+first, `or r4, r29, r29` at `0x80083B78`), and the port passes r4 through unchanged. That is a
+modelled assumption, and it is the same class as the absent CR model in §4.
+
+### 11.2 THE BRIEF'S OWN ITEM 0 IS PRICED AT 3.5x, AND THE GRAPH COULD NOT SEE IT
+
+AP-FC concluded that all 17 BLOCKED symbols hang off `dtor_80084684`, that its one missing callee is
+`town_updateInteractionPoints`, and therefore that **two bodies unlock seventeen symbols**. Landing
+`town_updateInteractionPoints` is done above — and **`dtor_80084684` is REFUSED this batch with its
+measured price**, because the third body turned out not to be the second one.
+
+`tools/port_boot_order.py`'s universe is the LINK's undefined set. A callee that only an `asm` body
+calls is **invisible** to it: `dtor_80084684` calls `fn_80082970`, and nothing in the 990 transformed
+units calls `fn_80082970`, so the link never names it and the graph never saw it. The new
+`tools/port_chain.py` walks the `asm` bodies in `src/` instead:
+
+```
+python tools/port_chain.py dtor_80084684
+  d0  dtor_80084684                  120 B  0.012 %  game_field.c
+  d1  fn_80082970                    344 B  0.000 %  game_dungeon.c
+  d1  town_updateInteractionPoints   828 B  0.032 %  game_town.c        <-- LANDED
+  d2  field_initContext               40 B  0.000 %  game_field.c       <-- LANDED
+  d2  fn_80082CAC                   1536 B  0.000 %  game_dungeon.c
+  d3  fn_80084EE8                     72 B  0.000 %  game_field.c
+  d4  fn_8022AB18                    672 B  0.000 %  game_res_texture.c
+  total PPC bytes in the closure: 3612
+```
+
+With the two landed bodies taken out, the same command now reads **5 bodies / 2 744 PPC bytes**
+(`dtor_80084684`, `fn_80082970`, `fn_80082CAC`, `fn_80084EE8`, `fn_8022AB18`) — that is the work
+`dtor_80084684` still owes, and `port_chain.py town_updateInteractionPoints` reads **0 bodies to write**.
+
+and the last three reach OUT of that closure: `fn_80082CAC` calls `OSGetMEM1ArenaHi/Lo`,
+`OSGetMEM2ArenaHi/Lo` and `memset`; `fn_8022AB18` calls `memset` and `abort`. **None of those six is
+in the 176 either** (again: nothing in the 990 units calls them), so the destructor's real price is
+**7 transliterations + 6 platform transcriptions** — 3 612 PPC bytes, not 120 + 828. The two bodies
+that were landed are the part of that closure which closes on its own; `port_chain.py
+town_updateInteractionPoints` reads **1 body**.
+
+That is the same lesson as AP-FC's trap (DD) one level deeper: (DD) said a bucket naming one blocker
+is only as good as that blocker's ADDRESS; this says a bucket naming one blocker is only as good as
+that blocker's **PRESENCE IN THE LINK**, and a callee called only from `asm` is not in it.
+
+### 11.3 The proof for a body whose output is a CALL SEQUENCE
+
+The comparison against `cpu.c`'s models (§5) works when a body writes memory. This one writes
+nothing: its entire observable behaviour is which vtable slot it calls, with which arguments, in
+which order, and where it stops. So `code_cases.h` gained a **shared recording stub** and both sides
+fill one log:
+
+* `port/code/oracle_ref.c` performs the retail instructions with the retail REGISTER NUMBERS
+  (`c->gpr[28]`, `c->gpr[12]`, …) and models `mtctr`/`bctrl` as a call into the stub;
+* `port/code/code_probe.c` runs the port's transliteration, which reaches the same stub through
+  `tls_guest_call`'s resolver;
+* the compared line for that kind is `n=<count> lost=<n>` plus the full 16-slot log of
+  `fn/r3/r4` triples, always the same length so a diff is a position and not a shift.
+
+**`cases compared: 2048 ; differing: 0`**, and 146 of the 2 048 cases are this kind (14 kinds).
+A third reading pins the thing two implementations can share a mistake about — `code_test.c`'s
+`test_town_dispatch` states the semantics independently (see 11.4) and asserts the order itself:
+
+| region offset | retail block | checked |
+|---|---|---|
+| 0x38  | 0x80083B28 | 1st |
+| 0xc8  | 0x80083B8C | 2nd |
+| 0x138 | 0x80083BF0 | 3rd |
+| **0x198** | **0x80083C54** | **4th** |
+| 0x150 | 0x80083CB8 | 5th |
+| 0x168 | 0x80083D1C | 6th |
+| 0x180 | 0x80083D80 | 7th, falls through into the mutex test |
+
+**The order is not ascending.** A "reasonable" re-derivation sorts it and is wrong for every address
+that two ranges could both claim. That is the retail text's order and the `asm` block's order, and
+`code_test.c` fails if anyone changes it.
+
+### 11.4 Traps measured this session
+
+**(a) A CALLEE THAT ONLY AN `asm` BODY CALLS IS INVISIBLE TO A LINK-BASED GRAPH** — §11.2. The
+instrument that fixes it is `tools/port_chain.py`, and its output is what changed the plan.
+
+**(b) A TEST'S EXPECTATION IS AN IMPLEMENTATION TOO, AND THIS ONE WAS WRONG.** The first version of
+`test_town_dispatch` expected "2 bound calls per region". That is wrong: a region whose LOWER bound
+already excludes the value makes ONE call (`blt` jumps past the upper-bound call), so a miss costs
+1, 2 or 3 calls per region depending on where the value falls. The 14 miss cases said so immediately
+— while the oracle and the port agreed with each other, which is exactly the shape of a third-reading
+defect: **two implementations agreeing does not catch a wrong expectation, and a wrong expectation
+that FAILS is cheap; one that passes is not.** The test now simulates the instruction stream's
+semantics against the case's own value and ranges rather than counting.
+
+**(c) THE PROTOTYPE CENSUS CAUGHT A SEMANTIC ERROR IN THE DECLARATION.** The first version declared
+the second argument `u32 id` — ABI-correct (the body only compares r4 as an unsigned 32-bit
+quantity) and WRONG: `port_code_proto.py` read
+`INCOMPATIBLE  game_depth.c declares town_updateInteractionPoints(void*,void*)` from the tree's one
+call site, `game_depth.c:163  town_updateInteractionPoints(heap, buffer)`. The retail body agrees with
+the tree: the object is a set of ARENAS (`fn_80082CAC` hands each one a slice of the MEM1/MEM2
+arenas) and the seven vtable slots bound a range and then "release at this address", so r4 is an
+arena-owned ADDRESS. The port declares it as a guest pointer and narrows to u32 inside (AP-EY pass 3:
+a guest pointer is four bytes). **A parameter's type is part of the contract even when the machine
+cannot tell the difference.**
+
+**(d) A FIXTURE THAT OMITS A FIELD THE FORMAT PRINTS CANNOT FAIL THERE.** `kind_has_ret` excluded
+kinds 3 and 4 ("the matrix bodies write only"), but `tls_case_report` prints the return field
+unconditionally. The old fixtures simply did not record it, and every check passed because that field
+is always 0 for a void body. The table is now **emitted** — `python tools/port_code_check.py
+--emit-fixtures` reads `build/code_check/oracle.out` and prints the C table — which is AP-FB's trap
+(a) turned into a mechanism instead of a warning.
+
+**(e) THE PLATFORM'S OS STATE WORDS ARE HOST-ENDIAN, AND ONE OF THEM WAS A SEGFAULT.** The mutex test
+crashed inside `OSLockMutex`: the platform keeps `__OSCurrentThread` at 0x800000E4 and reads it with
+`tls_guest_ld32`, a RAW 32-bit load, while every guest word in the image and in a transliterated body
+is big-endian. Writing that word with `tls_be32_st` made the platform read `0x00188081` and
+dereference it. Nothing in the port loads the word directly (everything goes through
+`OSGetCurrentThread`), so the deviation is invisible today — it is named in `code_test.c` and here.
+
+**(g) THE NEW TOOL'S OWN DEFINITION REGEX MATCHED A COMMENT, AND SILENTLY MISSED A LANDED BODY.**
+`port_chain.py` first reported `town_updateInteractionPoints` as *TO WRITE* on the same run that
+listed `field_initContext` (same file) as native. Its `implemented()` census matched
+`^[\w \*]*?\b(\w+)\s*\([^;{]*\)\s*\{` over the RAW file, so a line inside a header comment -
+` * void field_initContext(void* self)   -- src/...` - matched and then consumed text all the way to
+the next `{`, 103 characters later, and the scan resumed AFTER the real definition and skipped the one
+below it. Comments are stripped before the census now. This is the project's oldest lesson in its own
+tools (a census is a regex; the only instrument for a hole is a second derivation) arriving in a tool
+written the same session that documents it.
+
+**(f) AN OS STRUCT COMPILED WITH HOST POINTERS IS NOT THE GUEST'S LAYOUT.** `OSMutex` is 24 bytes in
+the retail (2 × 4-byte queue words, a 4-byte owner, an `s32` count, 2 × 4-byte links) and 48 bytes
+compiled against `include/revolution/os/OSThread.h` on x86-64. The platform layer, like the whole 990
+tree, uses the header's layout consistently; a guest body that addressed a mutex's fields by OFFSET
+would disagree. `town_updateInteractionPoints` only ever passes the mutex's ADDRESS, so it is inside
+the port's convention — and the deviation is recorded rather than left for a future batch to find.
+
+### 11.5 What was refused, what was not placed, and what the layer introduced
+
+**Refused (measured):**
+
+1. **`dtor_80084684`** (120 B, 0.012 %) — its closure is 7 bodies / 3 612 PPC bytes plus 6 platform
+   transcriptions (§11.2). It is the next session's first body and its price is now measured.
+2. **The mutex path in the 2 048-case comparison.** Every comparison case keeps `+0x1b0` zero, so
+   `OSLockMutex`/`OSUnlockMutex` are never called there: they are transcriptions of bodies that
+   already have the platform layer's 91 vectors, and a comparison through them would be testing them,
+   not this body. The path IS covered — by `code_test.c`'s `test_town_mutex`, which plants a sentinel
+   in the current thread's mutex queue, runs the body with a published mutex, and checks that the
+   lock/unlock pair destroyed it and that the mutex at `self+0x1b4` came back balanced.
+3. **The guest's `r1` frame** (`stwu r1, -0x20`) — not reconstructed; nothing reads it (§11 page 1).
+
+**Not placed:** nothing new. `NEWLY undefined: 0`.
+
+**Introduced and supplied by this layer:** `lbl_807785D8` — **one** data symbol (`field_initContext`'s
+vtable address), placed by `port_defsym.py` by name. The first link after the bodies landed printed
+it on its own `NEWLY undefined (1)` line; the data layer then read
+**`census 590 = placed 363 + CODE 224 + unresolved 3`** (was 589 = 362 + 224 + 3) and the next link
+read `NEWLY undefined: 0`, `REFERENCE-ONLY (DATA) 0`.
+
+**Introduced as a mechanism:** `port/include/tls_guest_call.h`, `port/code/tls_guest_call.c`,
+`tools/port_chain.py`, and `port_code_check.py --emit-fixtures`.

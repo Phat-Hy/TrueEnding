@@ -61,7 +61,10 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,lbl_807CA2D8=0x807CA2D8',
            '-Wl,--defsym,lbl_807C9AA0=0x807C9AA0',
            '-Wl,--defsym,lbl_807C2710=0x807C2710',
-           '-Wl,--defsym,lbl_8078FD70=0x8078FD70']
+           '-Wl,--defsym,lbl_8078FD70=0x8078FD70',
+           # AP-FD (BATCH 2): the one data symbol the two new bodies read - the field-context
+           # vtable whose ADDRESS `field_initContext` stores at self+0x0.
+           '-Wl,--defsym,lbl_807785D8=0x807785D8']
 
 
 def run(cmd, **kw):
@@ -164,10 +167,56 @@ int main(void) {
     return [int(x) for x in (r.stdout or '0 0').split()]
 
 
+def emit_fixture_table(per_kind=3):
+    """Print a C fixture table for `port/code/code_test.c`, read out of `oracle.out`.
+
+    AP-FB's trap (a) is the reason this exists: A FIXTURE TABLE IS ONLY VALID FOR THE CASE
+    GENERATOR THAT PRODUCED IT (extending `index % 5` to `index % 12` silently re-pointed all 28
+    fixtures at other functions and 20 of them failed). Hand-editing expected words is the same
+    mistake one step later, so the table is EMITTED from the oracle's own output and the only
+    edit is a paste.
+
+    Kinds whose line is not a word list are skipped: `TLS_CASE_TOWN` prints a CALL LOG
+    (`n=... lost=... f/r3/r4 ...`), not words, and its proof is the 2 048-case comparison plus
+    `code_test.c`'s own dispatch test.
+    """
+    path = os.path.join(OUT, 'oracle.out')
+    if not os.path.exists(path):
+        print('no %s - run the comparison first (it writes it)' % path)
+        return 2
+    seen = {}
+    print('    /* EMITTED by `python tools/port_code_check.py --emit-fixtures` from '
+          'build/code_check/oracle.out.')
+    print('     * Do not hand-edit: re-emit after any change to the case generator. */')
+    for line in open(path, encoding='utf-8'):
+        f = line.split()
+        if len(f) < 3:
+            continue
+        try:
+            index = int(f[0])
+            kind = int(f[1])
+            int(f[2], 16)
+        except ValueError:
+            continue
+        if kind == 12:                      # TLS_CASE_TOWN: a call log, not a word list
+            continue
+        n = seen.get(kind, 0)
+        if n >= per_kind:
+            continue
+        seen[kind] = n + 1
+        vals = ['0x%s' % v for v in f[2:] if len(v) == 8]
+        body = ', '.join(vals)
+        print('    { %d, %d, { %s } },' % (index, len(vals), body))
+    print('    /* %d kind(s) covered */' % len(seen))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--cases', type=int, default=2048)
     ap.add_argument('--keep', action='store_true', help='keep the generated outputs')
+    ap.add_argument('--emit-fixtures', action='store_true',
+                    help='print the fixture table for port/code/code_test.c and exit')
     a = ap.parse_args()
     for p in (CC, CPU_SRC):
         if not os.path.exists(p):
@@ -177,6 +226,13 @@ def main():
     oracle = build_oracle()
     probe = build_probe()
     print('built: oracle_ref (cpu.c model) and code_probe (the port)')
+
+    if a.emit_fixtures:
+        r = run([oracle])
+        need(r.returncode == 0, 'oracle run', r)
+        open(os.path.join(OUT, 'oracle.out'), 'w', encoding='utf-8',
+             newline='\n').write('\n'.join((r.stdout or '').splitlines()) + '\n')
+        return emit_fixture_table()
 
     r = run([oracle])
     need(r.returncode == 0, 'oracle run', r)

@@ -278,6 +278,219 @@ static u32 o_atn_LoadHandle_getData(CPUState* c, u32 obj) {
     return c->gpr[3];
 }
 
+/* =============================================================================================
+ * AP-FD: THE FIRST NON-LEAF, MODELLED AS THE INSTRUCTION LIST IT IS.
+ *
+ * `town_updateInteractionPoints`'s calls are the thing to prove, so this side does not call a C
+ * function: it performs exactly what the retail text does, with the RETAIL REGISTER NUMBERS
+ * (`c->gpr[28]` is r28, `c->gpr[12]` is the vtable slot r12 that `mtctr` loads), and the `bctrl` is
+ * `tls_case_guest_stub()` - the same stub the port reaches through `tls_guest_call`'s resolver, so
+ * both sides record the same call log through the same recorder.
+ *
+ * The seven blocks are written out in the order the retail text has them (0x38, 0xc8, 0x138,
+ * 0x198, 0x150, 0x168, 0x180 - NOT ascending) and each block's addresses are the retail ones.
+ * ============================================================================================= */
+
+/* ---- void field_initContext(void* self) -------------------------------------------------------- */
+static void o_field_initContext(CPUState* c, u32 obj) {
+    c->gpr[4] = 0x807785D8u;                        /* lis/addi lbl_807785D8@ha/@l */
+    c->gpr[0] = 0u;                                 /* li   r0, 0x0                */
+    mem_write32(c, obj + 0x00u, c->gpr[4]);         /* stw r4, 0x00(r3)            */
+    mem_write32(c, obj + 0x04u, c->gpr[0]);         /* stw r0, 0x04(r3)            */
+    mem_write32(c, obj + 0x08u, c->gpr[0]);         /* stw r0, 0x08(r3)            */
+    mem_write32(c, obj + 0x0cu, c->gpr[0]);         /* stw r0, 0x0c(r3)            */
+    mem_write32(c, obj + 0x10u, c->gpr[0]);         /* stw r0, 0x10(r3)            */
+    mem_write32(c, obj + 0x14u, c->gpr[0]);         /* stw r0, 0x14(r3)            */
+}
+
+/* ---- void town_updateInteractionPoints(void* self, u32 id) ------------------------------------- */
+static void o_town_updateInteractionPoints(CPUState* c, u32 self, u32 id) {
+    u32* g = c->gpr;
+
+    g[28] = self;                                   /* or   r28, r3, r3   @0x80083AF8 */
+    g[29] = id;                                     /* or   r29, r4, r4   @0x80083AF0 */
+    if (g[4] == 0u)                                 /* cmpwi r4, 0x0      @0x80083ADC */
+        goto lbl_DF0;                               /* beq  -> 0x80083DF0 */
+    g[0] = mem_read32(c, g[3] + 0x1b0u);            /* lwz  r0, 432(r3)   @0x80083B00 */
+    if (g[0] == 0u)                                 /* cmpwi r0, 0x0      @0x80083B04 */
+        goto lbl_868;
+    g[30] = g[3] + 0x1b4u;                          /* addi r30, r3, 436  @0x80083B0C */
+    goto lbl_86C;
+lbl_868:
+    g[30] = 0u;                                     /* li   r30, 0x0      @0x80083B14 */
+lbl_86C:
+    if (g[30] == 0u)                                /* cmpwi r30, 0x0     @0x80083B18 */
+        goto lbl_87C;
+    /* `bl OSLockMutex` (0x805F3130) - never reached by the comparison cases, which keep the
+     * mutex pointer zero; recorded as the event it is so the model states the call. */
+    (void)tls_case_guest_stub(0x805F3130u, g[30], g[4]);
+
+    /* ---- region 0x38 : 0x80083B28 -> 0x80083B68, next 0x80083B8C ---- */
+lbl_87C:
+    g[12] = mem_read32(c, g[28] + 0x38u);           /* lwz  r12, 56(r28)  @0x80083B28 */
+    g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B2C */
+    g[31] = 0u;                                     /* li   r31, 0x0      @0x80083B30 */
+    g[12] = mem_read32(c, g[12] + 0x18u);           /* lwz  r12, 24(r12)  @0x80083B34 */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B38 */
+    if (g[29] < g[3]) goto lbl_B68;                 /* cmplw ; blt        @0x80083B40 */
+    g[12] = mem_read32(c, g[28] + 0x38u);           /* lwz  r12, 56(r28)  @0x80083B48 */
+    g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B4C */
+    g[12] = mem_read32(c, g[12] + 0x14u);           /* lwz  r12, 20(r12)  @0x80083B50 */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B54 */
+    if (g[29] > g[3]) goto lbl_B68;                 /* cmplw ; bgt        @0x80083B5C */
+    g[31] = 1u;                                     /* li   r31, 0x1      @0x80083B64 */
+lbl_B68:
+    if (g[31] == 0u) goto lbl_B8C;                  /* cmpwi ; beq        @0x80083B68 */
+    g[12] = mem_read32(c, g[28] + 0x38u);           /* lwz  r12, 56(r28)  @0x80083B70 */
+    g[3] = g[28] + 0x38u;                           /* addi r3, r28, 56   @0x80083B74 */
+    g[4] = g[29];                                   /* or   r4, r29, r29  @0x80083B78 */
+    g[12] = mem_read32(c, g[12] + 0x10u);           /* lwz  r12, 16(r12)  @0x80083B7C */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* mtctr ; bctrl      @0x80083B80 */
+    goto lbl_DE0;                                   /* b 0x80083DE0       @0x80083B88 */
+
+    /* ---- region 0xc8 : 0x80083B8C -> 0x80083BCC, next 0x80083BF0 ---- */
+lbl_B8C:
+    g[12] = mem_read32(c, g[28] + 0xc8u);           /* lwz  r12, 200(r28) @0x80083B8C */
+    g[3] = g[28] + 0xc8u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_BCC;
+    g[12] = mem_read32(c, g[28] + 0xc8u);
+    g[3] = g[28] + 0xc8u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_BCC;
+    g[31] = 1u;
+lbl_BCC:
+    if (g[31] == 0u) goto lbl_BF0;
+    g[12] = mem_read32(c, g[28] + 0xc8u);
+    g[3] = g[28] + 0xc8u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    goto lbl_DE0;
+
+    /* ---- region 0x138 : 0x80083BF0 -> 0x80083C30, next 0x80083C54 ---- */
+lbl_BF0:
+    g[12] = mem_read32(c, g[28] + 0x138u);          /* lwz  r12, 312(r28) @0x80083BF0 */
+    g[3] = g[28] + 0x138u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_C30;
+    g[12] = mem_read32(c, g[28] + 0x138u);
+    g[3] = g[28] + 0x138u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_C30;
+    g[31] = 1u;
+lbl_C30:
+    if (g[31] == 0u) goto lbl_C54;
+    g[12] = mem_read32(c, g[28] + 0x138u);
+    g[3] = g[28] + 0x138u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    goto lbl_DE0;
+
+    /* ---- region 0x198 : 0x80083C54 -> 0x80083C94, next 0x80083CB8 ---- */
+lbl_C54:
+    g[12] = mem_read32(c, g[28] + 0x198u);          /* lwz  r12, 408(r28) @0x80083C54 */
+    g[3] = g[28] + 0x198u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_C94;
+    g[12] = mem_read32(c, g[28] + 0x198u);
+    g[3] = g[28] + 0x198u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_C94;
+    g[31] = 1u;
+lbl_C94:
+    if (g[31] == 0u) goto lbl_CB8;
+    g[12] = mem_read32(c, g[28] + 0x198u);
+    g[3] = g[28] + 0x198u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    goto lbl_DE0;
+
+    /* ---- region 0x150 : 0x80083CB8 -> 0x80083CF8, next 0x80083D1C ---- */
+lbl_CB8:
+    g[12] = mem_read32(c, g[28] + 0x150u);          /* lwz  r12, 336(r28) @0x80083CB8 */
+    g[3] = g[28] + 0x150u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_CF8;
+    g[12] = mem_read32(c, g[28] + 0x150u);
+    g[3] = g[28] + 0x150u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_CF8;
+    g[31] = 1u;
+lbl_CF8:
+    if (g[31] == 0u) goto lbl_D1C;
+    g[12] = mem_read32(c, g[28] + 0x150u);
+    g[3] = g[28] + 0x150u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    goto lbl_DE0;
+
+    /* ---- region 0x168 : 0x80083D1C -> 0x80083D5C, next 0x80083D80 ---- */
+lbl_D1C:
+    g[12] = mem_read32(c, g[28] + 0x168u);          /* lwz  r12, 360(r28) @0x80083D1C */
+    g[3] = g[28] + 0x168u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_D5C;
+    g[12] = mem_read32(c, g[28] + 0x168u);
+    g[3] = g[28] + 0x168u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_D5C;
+    g[31] = 1u;
+lbl_D5C:
+    if (g[31] == 0u) goto lbl_D80;
+    g[12] = mem_read32(c, g[28] + 0x168u);
+    g[3] = g[28] + 0x168u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    goto lbl_DE0;
+
+    /* ---- region 0x180 : 0x80083D80 -> 0x80083DC0, FALLS THROUGH ---- */
+lbl_D80:
+    g[12] = mem_read32(c, g[28] + 0x180u);          /* lwz  r12, 384(r28) @0x80083D80 */
+    g[3] = g[28] + 0x180u;
+    g[31] = 0u;
+    g[12] = mem_read32(c, g[12] + 0x18u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] < g[3]) goto lbl_DC0;
+    g[12] = mem_read32(c, g[28] + 0x180u);
+    g[3] = g[28] + 0x180u;
+    g[12] = mem_read32(c, g[12] + 0x14u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);
+    if (g[29] > g[3]) goto lbl_DC0;
+    g[31] = 1u;
+lbl_DC0:
+    if (g[31] == 0u) goto lbl_DE0;
+    g[12] = mem_read32(c, g[28] + 0x180u);
+    g[3] = g[28] + 0x180u;
+    g[4] = g[29];
+    g[12] = mem_read32(c, g[12] + 0x10u);
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4]);  /* falls through      @0x80083DDC */
+lbl_DE0:
+    if (g[30] == 0u) goto lbl_DF0;                  /* cmpwi r30, 0x0     @0x80083DE0 */
+    (void)tls_case_guest_stub(0x805F3210u, g[30], g[4]);  /* bl OSUnlockMutex */
+lbl_DF0:
+    return;
+}
+
 int main(void) {
     unsigned int index;
     cpu_setup();
@@ -313,6 +526,16 @@ int main(void) {
             o_atn_LoadHandle_constructor(&s_cpu, TLS_CASE_OBJ);
         } else if (fn == TLS_CASE_LH_GETDATA) {
             ret = o_atn_LoadHandle_getData(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_TOWN) {
+            /* AP-FD: the id each case aims at is shared (`tls_case_town_id`), so the two sides
+             * cannot disagree about which boundary they are testing. */
+            s_cpu.gpr[3] = TLS_CASE_TOWN_OBJ;
+            s_cpu.gpr[4] = tls_case_town_id(index);
+            o_town_updateInteractionPoints(&s_cpu, TLS_CASE_TOWN_OBJ, s_cpu.gpr[4]);
+            ret = 0u;
+        } else if (fn == TLS_CASE_FIELD_INIT) {
+            o_field_initContext(&s_cpu, TLS_CASE_OBJ);
+            ret = 0u;
         } else {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;

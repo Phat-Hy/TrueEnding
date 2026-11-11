@@ -34,6 +34,20 @@
 #define TLS_CASE_OBJ   (TLS_CASE_SCRATCH + 0x400u)   /* AP-FB: an object (12 words)      */
 #define TLS_CASE_OBJ2  (TLS_CASE_SCRATCH + 0x500u)   /* AP-FB: the LoadHandle payload    */
 
+/* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
+ * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
+ * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
+ * METHOD ADDRESSES are values that are never executed: they are looked up in the stub below, which
+ * is how the call SEQUENCE becomes the compared output instead of an unobservable side effect. */
+#define TLS_CASE_TOWN_OBJ  (TLS_CASE_SCRATCH + 0x800u)   /* the container, 0x1d0 bytes        */
+#define TLS_CASE_TOWN_VT(k) (TLS_CASE_SCRATCH + 0x1000u + (u32)(k) * 0x40u)  /* its 7 vtables */
+#define TLS_CASE_FN_LO(k)  (TLS_CASE_SCRATCH + 0x1400u + (u32)(k) * 0x20u + 0x00u)
+#define TLS_CASE_FN_HI(k)  (TLS_CASE_SCRATCH + 0x1400u + (u32)(k) * 0x20u + 0x04u)
+#define TLS_CASE_FN_INS(k) (TLS_CASE_SCRATCH + 0x1400u + (u32)(k) * 0x20u + 0x08u)
+#define TLS_CASE_TOWN_THREAD (TLS_CASE_SCRATCH + 0x1800u) /* only the tracked mutex test uses it */
+#define TLS_CASE_TOWN_MUTEX  (TLS_CASE_SCRATCH + 0x1a00u)
+#define TLS_CASE_TOWN_MAXCALL 16                          /* 7 ranges x 2 + 1 dispatch = 15 max */
+
 /* the guest GLOBALS the integer class touches - the decomp's own lbl_<ADDR> names, so these are
  * the same addresses `tools/port_defsym.py` places and the port takes by symbol. */
 #define TLS_G_LBL_807CA2D8 0x807CA2D8u   /* the GX vertex-cache hook          */
@@ -55,7 +69,10 @@ enum tls_case_fn {
     TLS_CASE_AUDIO_U = 9,        /* fn_805B6958                    (game_drv_audio_mix.c)  */
     TLS_CASE_LH_CTOR = 10,       /* atn_LoadHandle_constructor     (cocoon_shockwave)      */
     TLS_CASE_LH_GETDATA = 11,    /* atn_LoadHandle_getData         (cocoon_shockwave)      */
-    TLS_CASE_KINDS = 12
+    /* AP-FD: the first NON-LEAF and its leaf neighbour */
+    TLS_CASE_TOWN = 12,          /* town_updateInteractionPoints   (game_town.c)           */
+    TLS_CASE_FIELD_INIT = 13,    /* field_initContext              (game_field.c)          */
+    TLS_CASE_KINDS = 14
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -100,6 +117,108 @@ static unsigned int tls_case_vtxhook_value(unsigned int index) {
     return 0x5EED0000u ^ (index * 2654435761u);
 }
 
+/* =============================================================================================
+ * AP-FD: THE CALL LOG AND THE STUB - how a NON-LEAF body becomes comparable.
+ *
+ * Every body landed before this batch writes its result, so `tls_case_report` could compare the
+ * memory it wrote. `town_updateInteractionPoints` writes NOTHING: its entire observable behaviour
+ * is the sequence of calls it makes (which vtable slot, with which r3/r4, in which order) and the
+ * region it stops at. So the comparison's payload for that kind is a LOG, and both sides fill it
+ * through the SAME recorder - which is the point: the oracle's model and the port's transliteration
+ * must agree on the dispatch structure, and a log makes a disagreement a line in the diff instead
+ * of an invisible difference in control flow.
+ *
+ * The stub is deliberately dumb. `TLS_CASE_FN_LO(k)` returns the k-th range's lower bound, `_HI(k)`
+ * its upper bound, `_INS(k)` records and returns 0. The ranges are published by `tls_case_write`,
+ * so both sides read them from the same case, and the ids are chosen to sit ON each range's
+ * boundaries (below/at lo/middle/at hi/above hi) rather than only inside it.
+ * ============================================================================================= */
+static unsigned int s_town_lo[7];
+static unsigned int s_town_hi[7];
+static unsigned int s_call_fn[TLS_CASE_TOWN_MAXCALL];
+static unsigned int s_call_r3[TLS_CASE_TOWN_MAXCALL];
+static unsigned int s_call_r4[TLS_CASE_TOWN_MAXCALL];
+static unsigned int s_call_n;
+static unsigned int s_call_lost;
+
+/* The seven sub-containers, IN THE ORDER THE BODY CHECKS THEM. This is NOT ascending: 0x198 is
+ * third from the end. A re-derivation that sorts these is silently wrong. */
+static const unsigned int tls_case_region_off[7] = {
+    0x38u, 0xc8u, 0x138u, 0x198u, 0x150u, 0x168u, 0x180u
+};
+
+static void tls_case_calls_reset(void) {
+    int i;
+    for (i = 0; i < TLS_CASE_TOWN_MAXCALL; ++i) {
+        s_call_fn[i] = 0u;
+        s_call_r3[i] = 0u;
+        s_call_r4[i] = 0u;
+    }
+    s_call_n = 0u;
+    s_call_lost = 0u;
+}
+
+static void tls_case_call_rec(unsigned int fn, unsigned int r3, unsigned int r4) {
+    if (s_call_n < (unsigned int)TLS_CASE_TOWN_MAXCALL) {
+        s_call_fn[s_call_n] = fn;
+        s_call_r3[s_call_n] = r3;
+        s_call_r4[s_call_n] = r4;
+    } else {
+        ++s_call_lost;
+    }
+    ++s_call_n;
+}
+
+/* Which of the 21 method slots `fn` is, or -1. 3 per region: 0 = lo bound, 1 = hi bound, 2 = method. */
+static int tls_case_slot_of(unsigned int fn) {
+    int k, j;
+    for (k = 0; k < 7; ++k) {
+        for (j = 0; j < 3; ++j) {
+            unsigned int a = TLS_CASE_FN_LO((unsigned int)k) + 4u * (unsigned int)j;
+            if (fn == a)
+                return k * 3 + j;
+        }
+    }
+    return -1;
+}
+
+/* THE STUB. The port reaches it through `tls_guest_call`'s resolver; the oracle's model calls it
+ * directly, with the same arguments. Both record, so a missing or reordered call is a diff. */
+static unsigned int tls_case_guest_stub(unsigned int fn, unsigned int r3, unsigned int r4) {
+    int slot = tls_case_slot_of(fn);
+    tls_case_call_rec(fn, r3, r4);
+    if (slot < 0)
+        return 0u;                              /* not one of ours: a value the case never uses */
+    if (slot % 3 == 0)
+        return s_town_lo[slot / 3];
+    if (slot % 3 == 1)
+        return s_town_hi[slot / 3];
+    return 0u;                                  /* the dispatch method's return is unused */
+}
+
+/* The id each town case uses. `s` is the case's ordinal WITHIN the kind (index / KINDS, so it
+ * advances by one as the index advances by KINDS). 9 behaviours x 5 boundary offsets. */
+static unsigned int tls_case_town_id(unsigned int index) {
+    unsigned int s = index / (unsigned int)TLS_CASE_KINDS;
+    unsigned int behave = s % 9u;
+    unsigned int delta = (s / 9u) % 5u;
+    unsigned int k, base;
+
+    if (behave == 7u)
+        return 0u;                              /* the early-return path (cmpwi r4,0) */
+    if (behave == 8u)
+        return 0xF000u;                         /* in NO range: the body walks all seven */
+    k = behave;                                 /* 0..6: aimed at region k */
+    base = 0x100u * (k + 1u);
+    switch (delta) {
+    case 0u: return base;                       /* == lo  (blt NOT taken)  */
+    case 1u: return base - 1u;                  /* <  lo  (blt taken)      */
+    case 2u: return base + 0x40u;               /* == hi  (bgt NOT taken)  */
+    case 3u: return base + 0x41u;               /* >  hi  (bgt taken)      */
+    default: return base + 0x20u;               /* inside                  */
+    }
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
@@ -133,6 +252,27 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_OBJ + 0x0u, w[4]);
         store(TLS_CASE_OBJ + 0x4u, (index & 2u) ? 0u : TLS_CASE_OBJ2);
         store(TLS_CASE_OBJ2 + 0x48u, w[3]);
+    } else if (fn == TLS_CASE_TOWN) {
+        /* AP-FD: the container's seven sub-containers. `+0x1b0` is the mutex pointer and is ZERO in
+         * every comparison case, so `OSLockMutex`/`OSUnlockMutex` are never called here: they are
+         * transcriptions of bodies that already have their own 91 platform vectors, and the mutex
+         * PATH is covered by `port/code/code_test.c`'s own check instead (see that file). */
+        tls_case_calls_reset();
+        store(TLS_CASE_TOWN_OBJ + 0x1b0u, 0u);
+        for (i = 0; i < 7; ++i) {
+            s_town_lo[i] = 0x100u * (unsigned int)(i + 1);
+            s_town_hi[i] = s_town_lo[i] + 0x40u;
+            store(TLS_CASE_TOWN_OBJ + tls_case_region_off[i], TLS_CASE_TOWN_VT((unsigned int)i));
+            store(TLS_CASE_TOWN_VT((unsigned int)i) + 0x10u, TLS_CASE_FN_INS((unsigned int)i));
+            store(TLS_CASE_TOWN_VT((unsigned int)i) + 0x14u, TLS_CASE_FN_HI((unsigned int)i));
+            store(TLS_CASE_TOWN_VT((unsigned int)i) + 0x18u, TLS_CASE_FN_LO((unsigned int)i));
+        }
+    } else if (fn == TLS_CASE_FIELD_INIT) {
+        /* OUTPUT only: poison the six words the body writes, so a store it omits is a differing
+         * word. The seventh word is left alone on purpose - the body must not touch it. */
+        for (i = 0; i < 6; ++i)
+            store(TLS_CASE_OBJ + 4u * (unsigned int)i, 0xA5A5A5A5u ^ w[i]);
+        store(TLS_CASE_OBJ + 6u * 4u, 0x5A5A5A5Au);
     } else {
         for (i = 0; i < 3; ++i) store(TLS_CASE_A + 4u * (unsigned int)i, w[i]);
         for (i = 0; i < 3; ++i) store(TLS_CASE_B + 4u * (unsigned int)i, w[3 + i]);
@@ -151,18 +291,31 @@ static unsigned int tls_case_bits_of_f32(float v) {
  * and the published global for the setter. */
 static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned int addr),
                             unsigned int ret_bits) {
-    char line[256];
+    char line[640];
     unsigned int addr = 0u;
     int fn = tls_case_function(index);
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_TOWN) {
+        /* AP-FD: this body writes nothing, so the compared payload is the CALL LOG - always the
+         * full 16 slots (the tail is zeroed by `tls_case_calls_reset`) so the line length is
+         * constant and a diff is a position, not a shift. */
+        unsigned int k;
+        n += __builtin_sprintf(line + n, " n=%u lost=%u", s_call_n, s_call_lost);
+        for (k = 0; k < (unsigned int)TLS_CASE_TOWN_MAXCALL; ++k)
+            n += __builtin_sprintf(line + n, " %08X/%08X/%08X",
+                                   s_call_fn[k], s_call_r3[k], s_call_r4[k]);
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_MTXMULTVEC)      { addr = TLS_CASE_DST;         count = 3;  }
     else if (fn == TLS_CASE_MTXQUAT)    { addr = TLS_CASE_MTX;         count = 12; }
     else if (fn == TLS_CASE_GAUGE_INIT) { addr = TLS_CASE_OBJ;         count = 11; }
     else if (fn == TLS_CASE_VTXHOOK)    { addr = TLS_G_LBL_807CA2D8;   count = 1;  }
     else if (fn == TLS_CASE_NETSDK)     { addr = TLS_CASE_OBJ;         count = 1;  }
     else if (fn == TLS_CASE_LH_CTOR)    { addr = TLS_CASE_OBJ;         count = 2;  }
+    else if (fn == TLS_CASE_FIELD_INIT) { addr = TLS_CASE_OBJ;         count = 7;  }
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));
     __builtin_printf("%s\n", line);

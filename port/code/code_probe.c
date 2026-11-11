@@ -21,6 +21,7 @@
 #include "../platform/tls_platform_boot.h"
 #include "tls_be.h"
 #include "tls_guest_api.h"
+#include "tls_guest_call.h"
 #include "tls_ps.h"
 #include "code_cases.h"
 
@@ -44,6 +45,12 @@ int main(void) {
         return 2;
     }
     tls_gqr_reset();
+    /* AP-FD: the guest indirect call. The comparison installs the SHARED RECORDING STUB as the
+     * resolver for an address with no binding - so the port's `tls_guest_call` and the oracle's
+     * modelled `bctrl` go through one function and fill one log. An address outside the stub's
+     * table returns 0 and is still RECORDED, so a wrong vtable slot is a diff and not a pass. */
+    tls_guest_call_reset();
+    tls_guest_call_set_resolver(tls_case_guest_stub);
 
     for (index = 0; index < 2048u; ++index) {
         unsigned int ret = 0u;
@@ -95,6 +102,14 @@ int main(void) {
             break;
         case TLS_CASE_LH_GETDATA:
             ret = atn_LoadHandle_getData((const void*)(uintptr_t)TLS_CASE_OBJ);
+            break;
+        /* ---- AP-FD: the first non-leaf, and its leaf neighbour ------------------------------ */
+        case TLS_CASE_TOWN:
+            town_updateInteractionPoints((void*)(uintptr_t)TLS_CASE_TOWN_OBJ,
+                                         (void*)(uintptr_t)tls_case_town_id(index));
+            break;
+        case TLS_CASE_FIELD_INIT:
+            field_initContext((void*)(uintptr_t)TLS_CASE_OBJ);
             break;
         default:
             break;
