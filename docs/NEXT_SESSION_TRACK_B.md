@@ -101,7 +101,7 @@ the shadow are the readings that do not move.** A 900-frame run cannot read the 
 ## Then verify the inherit, and stop if any disagrees
 
 ```powershell
-git log --oneline -4                         # HEAD is the AP-FN batch's commit (code AND these documents)
+git log --oneline -4                         # HEAD is THIS BRIEF'S own commit; its parents are 4e4390d1 (the documented mem_alloc REVERT), 061ab62e (the report-interval fix) and 674714bb (AP-FN's batch). If those three are not your top three, STOP and re-read this file.
 python tools/port_split_bl.py --check-rows   # 0 of 2259
 python tools/port_reconcile_rows.py          # clean (2887 rows defined)
 Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… on both
