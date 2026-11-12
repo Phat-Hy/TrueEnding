@@ -1,13 +1,14 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> The banners below are the newest eight (AP-FP … AP-FI); anything older (AP-FH and before) is in this
+> The banners below are the newest ones (AP-FQ … AP-FI); anything older (AP-FH and before) is in this
 > file's history: `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record —
 > decisions, proofs, refusals and every trap — is `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AT THE END
 > OF THAT FILE**. **ITS FRONT PAGE IS STALE**: `NEXT SESSION — START HERE` still leads with **AP-EY**,
-> eighteen banners behind the newest (**AP-FP**). Read the §5c.46 block from the END, newest last, or
+> nineteen banners behind the newest (**AP-FQ**). Read the §5c.46 block from the END, newest last, or
 > read this file.
 
-> **§5c.46 AP-FP (BATCH 14, NEWEST): THE THIRD COPY OF THE CONSTRUCTOR LANDS, AND THE 5-vs-3 IS ANSWERED — `mem_alloc` (440 B, 0.004 %), 110 instructions, retail **0x80084320** (an address in NO symbol table: the slot between `fn_80084110`+0x210 and `mem_free`, and its size matches the `asm` block's instruction count). It is `mem_getAllocSize`'s body with a different tail — the retail carries the field-context singleton's constructor **THREE** times — and it is the only copy that RETURNS anything: the epilogue does not touch `r3`, so `mem_alloc` returns `fn_800832AC`'s answer. `228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3`, link 166, vectors **91 + 49 + 415**, units 5/5 + 16/16, proto **39 = 39 + 0**, `24 = 18 + 6 refused`, data layer **604 = 377 + 224 + 3** (`3FEC3EE3…`, **NO new symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 / 0 over 35 kinds**; closure prices **`atn_HUD_projectWorldPoints` 16 / 7 644 → 15 / 7 204 B** and **`atn_Lockon_updateTargetTextures` 2 / 1 068 → 1 / 628 B** — the next body is ONE body. **THE ANSWER (23.1): THE ALLOCATOR'S TWO "GUARDS" ARE NOT FLAGS, THEY ARE THE TWO BLOCKS THE SLICER CARVED.** `fn_80082CAC` — which the CONSTRUCTOR calls — stores its two sub-allocation results at `ctx+0x3c` (retail `bctrl` @0x80082F80, `stw r3, 60(r30)` @0x80082F84) and `ctx+0xcc` (`bctrl` @0x800831E8, `stw r3, 204(r30)` @0x800831EC), and `fn_800832AC` re-reads **exactly those two words** at 0x800833A0 / 0x800833EC. So a constructor run GUARANTEES both small containers are tried: a cold ordinary-class case with `request <= 0x40` makes **FIVE** recorded dispatches (2 slicer + 3 allocator), and **five is the retail's** — the recorded "oracle's 3" was the side that was wrong. The shape census says so without a digest: `n=1: 4, n=2: 11, n=3: 15, n=4: 6, n=5: 22` over 58 cases. **THREE TRAPS.** (DDD) **A CONDITIONAL BRANCH'S CONDITION IS THE LAST INSTRUCTION THAT SET CR0, NOT THE LAST ARITHMETIC ONE**: both zero-fill loops are `cmplw` / `bc 4,0` / `addi` / **`subf` with `Rc=0`** (word `7C090050`) / `rlwinm` / `mtctr` / `bc 4,0` — the second branch RE-TESTS the `cmplw`'s CR0 and is NOT taken, so the loops run; a reading that computed the guard from the arithmetic would drop both zero-fills in all THREE copies and they would still agree with each other, because the digest cannot see it. The instrument is the Rc bit in the raw word (`build/guest_image.mem1`), the third reading — neither the `asm` block's two `bge`s nor `port_retail.py`'s two `bc 4,0`s shows it. (EEE) **A MODEL THAT READS AN ARGUMENT REGISTER AFTER A CALL IS READING THE CALLEE'S SCRATCH**: this batch's first run disagreed on 18 of 58 cases with an IDENTICAL digest because `o_mem_alloc` read the request from `c->gpr[29]` after `fn_80084EE8`→`fn_8022AB18` had written `c->gpr[29] = size` — the retail's r29 is CALLEE-SAVED, so the model keeps it in a C local (the PORT's local was right all along). (FFF) **TWO KINDS OF THING IN ONE FIELD**: `ctx+0x3c` is a case-input flag (`g3c=00000001`) on the warm path and a block POINTER (`g3c=81709000`) on the cold one, so the line prints both and the case that produced it. **No runner byte moved, so no gate is owed.** Detail: `docs/PHASE1_CODE_LAYER.md` §23.
+> **§5c.46 AP-FQ (BATCH 15, NEWEST): THE LAST LEAF BUT ONE LANDS — `atn_Lockon_updateTargetTextures` (628 B, 0.282 %), 157 instructions, retail **0x800954DC** (the slot between `fn_80095300`+0x1DC and `fn_80095750`, and 0x274 == 628 matches the instruction count), the last leaf of the head's closure that is not `atn_Model_updateMatrices`. The body: for each of `self->[0x104]` targets it resolves ONE 0x18-byte entry (`idx = a[k]` SIGNED, `<= -1` SKIPS; `entry = *(u32*)(b[k] + 0xc) + idx * 0x18`), allocates the entry's `+8` **0x14-byte record** with `mem_alloc(0x14, 6)` at **FOUR separate sites** (one before each store, each re-reading `+8`), writes `+0`/`+4` = the f32 argument and `+0xc`/`+0x10` = the two `r5` floats (leaving `+8` at the `.sdata2` constant), then frees through `atn_LH_Texture_destructAndFree(entry[4], 1)` when **`+0x11 != 0 && +4 != 0`**, and ALWAYS stores the target into `+4` below the branch. `228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3`, **link 166 distinct** (the five new data symbols are placed, so `NEWLY undefined: 0`; the FIRST link read `NEWLY undefined (5)`), vectors **91 + 49 + 438**, units **5/5 + 17/17**, proto **40 = 40 + 0**, `24 = 18 + 6 refused`, data layer **609 = 382 + 224 + 3** (`NEWLY undefined (5)`: `lbl_80880B88..B98`, fixed point **`6D73C09F…`**), `990/990`, **2048 / 0 over 36 kinds**, and the closure prices move **`atn_Lockon_updateTargetTextures` 1 / 628 B → 0 bodies** and **`atn_HUD_projectWorldPoints` 15 / 7 204 → 14 / 6 576 B**, so the head's remaining weight is `atn_Model_updateMatrices` (1 036 B, **13 bodies / 6 100 B**). **THREE TRAPS.** (GGG) **A CASE ARM THAT WRITES A FIELD AT THE WRONG OFFSET IS INVISIBLE TO THE COMPARISON**: this batch's first version armed the free with `store(entry+0x10, 0x01000000)`, which puts the flag at **+0x10**, not +0x11 — so `lbz r0, 17(r24)` read 0 for every case, the free NEVER RAN, and `differing: 0` was true and worthless (AP-FG trap (KK) in a new arm). The instrument was **COUNTING THE SHAPES**: `n=0` on 35 of 56 cases where the lattice predicts 18; after the fix `n=0: 31, 1: 2, 2: 1, 3: 1, 5: 4, 6: 7, 8: 3, 9: 3, 10: 1, 11: 2, 14: 1`. (HHH) **A BORROWED BODY WITH SIDE EFFECTS CAN ONLY BE COMPARED AT ITS BOUNDARY**: `atn_LH_Texture_destructAndFree` is `T` in `build/port_be/game_depth.o`, so the real port links the tree's copy and the harnesses link a `code_cases.h` transcription that RECORDS and returns `this` — the case set therefore never frees a pointer whose target the rest of the case reads. (III) **A DIMENSION THAT SWITCHES EVERYTHING OFF MUST NOT BE AN AXIS**: the null-target early return is ONE case (m = 55), not half the lattice, or every row would run with no target. Also: this kind's call log reaches **fourteen** events, so the line prints a **whole-log digest** (`lg=`) rather than a prefix. **No runner byte moved, so no gate is owed.** Detail: `docs/PHASE1_CODE_LAYER.md` §24.
+> **§5c.46 AP-FP (BATCH 14, previous): THE THIRD COPY OF THE CONSTRUCTOR LANDS, AND THE 5-vs-3 IS ANSWERED — `mem_alloc` (440 B, 0.004 %), 110 instructions, retail **0x80084320** (an address in NO symbol table: the slot between `fn_80084110`+0x210 and `mem_free`, and its size matches the `asm` block's instruction count). It is `mem_getAllocSize`'s body with a different tail — the retail carries the field-context singleton's constructor **THREE** times — and it is the only copy that RETURNS anything: the epilogue does not touch `r3`, so `mem_alloc` returns `fn_800832AC`'s answer. `228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3`, link 166, vectors **91 + 49 + 415**, units 5/5 + 16/16, proto **39 = 39 + 0**, `24 = 18 + 6 refused`, data layer **604 = 377 + 224 + 3** (`3FEC3EE3…`, **NO new symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 / 0 over 35 kinds**; closure prices **`atn_HUD_projectWorldPoints` 16 / 7 644 → 15 / 7 204 B** and **`atn_Lockon_updateTargetTextures` 2 / 1 068 → 1 / 628 B** — the next body is ONE body. **THE ANSWER (23.1): THE ALLOCATOR'S TWO "GUARDS" ARE NOT FLAGS, THEY ARE THE TWO BLOCKS THE SLICER CARVED.** `fn_80082CAC` — which the CONSTRUCTOR calls — stores its two sub-allocation results at `ctx+0x3c` (retail `bctrl` @0x80082F80, `stw r3, 60(r30)` @0x80082F84) and `ctx+0xcc` (`bctrl` @0x800831E8, `stw r3, 204(r30)` @0x800831EC), and `fn_800832AC` re-reads **exactly those two words** at 0x800833A0 / 0x800833EC. So a constructor run GUARANTEES both small containers are tried: a cold ordinary-class case with `request <= 0x40` makes **FIVE** recorded dispatches (2 slicer + 3 allocator), and **five is the retail's** — the recorded "oracle's 3" was the side that was wrong. The shape census says so without a digest: `n=1: 4, n=2: 11, n=3: 15, n=4: 6, n=5: 22` over 58 cases. **THREE TRAPS.** (DDD) **A CONDITIONAL BRANCH'S CONDITION IS THE LAST INSTRUCTION THAT SET CR0, NOT THE LAST ARITHMETIC ONE**: both zero-fill loops are `cmplw` / `bc 4,0` / `addi` / **`subf` with `Rc=0`** (word `7C090050`) / `rlwinm` / `mtctr` / `bc 4,0` — the second branch RE-TESTS the `cmplw`'s CR0 and is NOT taken, so the loops run; a reading that computed the guard from the arithmetic would drop both zero-fills in all THREE copies and they would still agree with each other, because the digest cannot see it. The instrument is the Rc bit in the raw word (`build/guest_image.mem1`), the third reading — neither the `asm` block's two `bge`s nor `port_retail.py`'s two `bc 4,0`s shows it. (EEE) **A MODEL THAT READS AN ARGUMENT REGISTER AFTER A CALL IS READING THE CALLEE'S SCRATCH**: this batch's first run disagreed on 18 of 58 cases with an IDENTICAL digest because `o_mem_alloc` read the request from `c->gpr[29]` after `fn_80084EE8`→`fn_8022AB18` had written `c->gpr[29] = size` — the retail's r29 is CALLEE-SAVED, so the model keeps it in a C local (the PORT's local was right all along). (FFF) **TWO KINDS OF THING IN ONE FIELD**: `ctx+0x3c` is a case-input flag (`g3c=00000001`) on the warm path and a block POINTER (`g3c=81709000`) on the cold one, so the line prints both and the case that produced it. **No runner byte moved, so no gate is owed.** Detail: `docs/PHASE1_CODE_LAYER.md` §23.
 > **§5c.46 AP-FO (BATCH 13, previous): THE INDEXED SIBLING LANDS — `fn_8009A504` (128 B, 0.059 %), 32 instructions, one load and one multiply away from its neighbour: **`out[i] = parent * (B[idx[i]] * A[i])`**, six slots (`out`, `A`, **B indexed and FIXED**, `idx` advancing by **4**, `count`, parent), the index a WORD scaled by a SIGNED `mulli ..., 0x30` with **no bounds check** (a negative index WRAPS; driven 0..3 and the wrap named, not driven). `228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3`, link 166, vectors **91 + 49 + 390**, units 5/5 + 16/16, proto **38 = 38 + 0**, `24 = 18 + 6 refused`, data layer **604 = 377 + 224 + 3** (`3FEC3EE3…`, unchanged), `990/990`, **`NEWLY undefined: 0`**, **2048 / 0 over 34 kinds**; both readings agree MECHANICALLY (`build/asm_diff.py`: **32 of 32, DIFFERENCES: 0**) after the tool's own callee table gained `PSMTXConcat`. **TWO TRAPS.** (1) **THE INDIRECTION IS THE BODY, SO AN ASCENDING INDEX WOULD HIDE IT**: with {0,1,2} in order `B[idx[i]]` IS `B[i]` and a port that ignored `r31` would produce the same twelve words — the case set draws a PERMUTATION (`{0,1,2,3}`, `{2,0,3,1}`, `{3,2,1,0}`, `{1,3,0,2}`) and the test states both halves (`out[0]` IS `parent*(B[2]*A[0])` and is NOT `parent*(B[0]*A[0])`). (2) **A LINE-CONFINED CENSUS CANNOT SEE A TWO-LINE SIGNATURE** (CCC): `port_chain.py fn_8009A504` read **"1 body to write"** while the definition sat in `focus.c`, because `implemented()` is line-confined on purpose (so a match cannot run out of a multi-line `#define`) and a wrapped parameter list is invisible to it — the fix is the PORT'S ONE-LINE STYLE, now written into the body's comment; **re-run `port_chain.py` on a new body IMMEDIATELY, before pricing it**. **No runner byte moved, so no gate is owed.** Detail: `docs/PHASE1_CODE_LAYER.md` §22.
 > **§5c.46 AP-FN (BATCH 12, previous): THE FIELD CONTEXT'S ALLOCATOR LANDS — `fn_800832AC` (872 B, 0.026 %), the body `mem_alloc` dispatches into, is 218 instructions whose TWO READINGS were compared by a PROGRAM for the first time: `build/asm_diff.py` canonicalises the `asm` block against `port_retail.py` (decimal numbers, `mr`→`or`, `subi`→`addi -imm`, `beq`/`bne`/`bgt`/`ble`→`bc BO,BI,<absolute target>` from the label's own offset, `bl <name>`→address) and prints **218 of 218 equal, DIFFERENCES: 0**. `228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3` (share 0.488 %, unchanged), link 166, vectors **91 + 49 + 386**, units 5/5 + 16/16, proto **37 = 37 + 0**, `24 = 18 + 6 refused`, data layer **604 = 377 + 224 + 3** (`3FEC3EE3…`, NO new symbol), `990/990`, **`NEWLY undefined: 0`**, **2048 / 0 over 33 kinds** — and the closure prices move: **`mem_alloc` 2 bodies / 1 312 B → 1 / 440 B**, **`atn_Lockon_updateTargetTextures` 3 / 1 940 → 2 / 1 068**, so **`mem_alloc` (440 B) is the ONLY body left in front of the head's closure's ROOT**. The body: kind `0xd`→`+0x168` alone, `0xe`→`+0x180`, `0x9`→`+0x198`; otherwise the MODE WORD picks the order — **mode 0: `+0x38`, `+0xc8`, `+0x138`, `+0x150`, `+0x168`; mode 1: `+0xc8`, `+0x150`, `+0x168`; neither: `+0x150`, `+0x168`** — so the order is NOT the offset order and the two modes differ (an ascending loop is wrong in three of six combinations); the mode word is loaded ONCE at `0x80083340` and compared twice (`cmpwi r3,0` then `cmpwi r3,1`) while the `0x800834C4` arm RELOADS it; and **both boundaries are `cmplwi`, i.e. UNSIGNED**, so `request = 0xFFFFFFF0` skips both small containers. **TRAP: A CASE GENERATOR BUILT FROM INDEPENDENT-LOOKING MODULO AXES IS A LATTICE** — the first set used class `m % 6` and mode `(m / 2) % 3`, both period 6 in `m`, so (mode 0, ordinary class) — the only pair that walks five containers — NEVER OCCURRED, and `differing: 0` read clean while all 62 cases made 1–2 dispatches (`n=1: 46, n=2: 16, n=3/4/5: 0`); the fix is an explicit lattice over the ordinal and the distribution is now **n=1: 18, n=2: 12, n=3: 19, n=4: 6, n=5: 7**. The instrument is COUNTING THE SHAPES of the emitted lines. **No runner byte moved, so no gate is owed.** Detail: `docs/PHASE1_CODE_LAYER.md` §21.
 > **§5c.46 AP-FM (BATCH 11, previous): THE ARRAY WALKER LANDS — `fn_8009A490` (116 B, **0.480 %**) is the best bytes-per-share body left in the project (3.7x the root's ratio) and the SECOND leaf of the head's closure chosen by the CLOSURE PRICER rather than by the share ranking. `228 = RESOLVED 62 + still-missing 166`, **`READY 158 / BLOCKED 3`** (share 0.488 %, unchanged), link 166, vectors **91 + 49 + 371**, units **5/5 + 16/16**, proto **36 = 36 + 0**, `24 call sites = 18 compatible + 6 refused`, data layer **604 = 377 + 224 + 3** (`3FEC3EE3…`, NO new symbol), `990/990`, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 32 kinds** — and **the closure price moves 19 bodies / 8 760 B → 18 / 8 644 B** while NO link line moves, because the body is called only from `asm` bodies. **`out[i] = parent * (B[i] * A[i])`, and the FIRST `bl PSMTXConcat` is `(r3, r4, r5) = (r30, r31, r27)` — THE SECOND SOURCE IS THE FIRST MATRIX** — with the parent multiplying on the LEFT from ONE matrix that does NOT advance; the single caller passes **`lis r3, 0xe000`** (the locked L1 scratchpad) and **`r6` = an AREA ID as the count**. **THE LOOP IS TEST-FIRST** (`b` past the body to `cmpwi r28, 0`), so count 0 writes nothing while a do-while writes one matrix too many — which is why the compared window is **THREE matrices / 36 words with the whole array poisoned**, and why the kind is on the fixture emitter's **SKIP list** (36 words > a row's 15; `test_focus_matrices()` carries the bit-exact proof and states the two wrong readings as different numbers: source-swapped reads (124,188,336), right-side parent reads (211,422,633), the body reads **(122,189,333)**). **THE COUNT IS NOT CLAMPED** (`cmpwi`/`bne` on `0xFF……` walks ~2^32 matrices), so it is driven 0..3 and deliberately NOT negative. **No runner byte moved, so no gate is owed.** Traps: (a) **A NEW TEST'S FIRST FAILURE IS MORE OFTEN THE TEST — TWICE IN ONE BATCH**: the expectation composed `ref_mtx_concat(A,B)` while the body is `B*A`, and `focus_poisoned()` counted the words that were **NOT** poison so all four of its checks answered the opposite question — the tell was READING THE VALUES (the triple right, `words_differ` wrong); (b) **THE THIRD OPEN ORDINAL RANGE WAS THE ORACLE'S DRIVER** (`fn >= TLS_CASE_DESTROY` → the CLOSED pair `DESTROY`/`RELEASE`, and its final `else`, which used to run `PSVECMag` for any kind without an arm, now prints `ORACLE: no arm for kind N` and exits 2 — all three ordinal ranges in the harness are now closed); (c) a `bc 4, 2` inside a body is **`bne`** (the sense bit is `BO` bit 3). Detail: `docs/PHASE1_CODE_LAYER.md` §20.
@@ -35,12 +36,15 @@ comparison that agreed with itself over stale memory), §20 AP-FM (the array wal
 0.480 %, two `bl PSMTXConcat` per iteration, a test-first loop whose count is UNCLAMPED, and TWO of
 the batch's own new instruments wrong before the body was), §21 AP-FN (the allocator: 872 B, a
 mechanical two-readings check, and a case set that never reached an arm), §22 AP-FO (the indexed
-sibling, and a census that cannot see a signature on two lines) and **§23 AP-FP (the third copy of
-the constructor: `mem_alloc`, the 5-vs-3 answered, a `bc` whose CR0 a `subf` with Rc=0 never set, and
-a model that read an argument register after a call)** — then `docs/PHASE1_PLATFORM_MODEL.md` §1–§8
-and §12, then `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-FP**, AP-FO, AP-FN, AP-FM, AP-FL, AP-FK, AP-FJ,
-AP-FI, AP-FH, AP-FG, AP-FF, AP-FE, AP-FD, AP-FC, AP-FB, AP-FA, AP-EZ (2/2), AP-EZ (1/2), AP-EY, AP-EX
-and AP-EW.
+sibling, and a census that cannot see a signature on two lines), §23 AP-FP (the third copy of the
+constructor: `mem_alloc`, the 5-vs-3 answered, a `bc` whose CR0 a `subf` with Rc=0 never set, and a
+model that read an argument register after a call) and **§24 AP-FQ (the last leaf but one: a lazy
+0x14-byte record allocated at four sites, a two-guard free through a BORROWED tree body, a test-first
+loop, a whole-log digest, and a case arm that armed a byte at the wrong offset for one run)** — then
+`docs/PHASE1_PLATFORM_MODEL.md` §1–§8
+and §12, then `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 **AP-FQ**, AP-FP, AP-FO, AP-FN, AP-FM, AP-FL, AP-FK,
+AP-FJ, AP-FI, AP-FH, AP-FG, AP-FF, AP-FE, AP-FD, AP-FC, AP-FB, AP-FA, AP-EZ (2/2), AP-EZ (1/2), AP-EY,
+AP-EX and AP-EW.
 
 ## The one-sentence state
 
@@ -52,13 +56,14 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved THIRTEEN batches since AP-FC without touching it**: the code layer is now
-**`228 = RESOLVED 62 + still-missing 166`** (`189 = 24 implemented + 166`), **`READY 158 / BLOCKED 3`**,
-**91 + 49 + 415** vectors, **5/5 + 16/16** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`.
+**And Phase 1 has moved FOURTEEN batches since AP-FC without touching it**: the code layer is now
+**`228 = RESOLVED 62 + still-missing 166`** (`189 = 25 implemented + 166`), **`READY 158 / BLOCKED 3`**,
+**91 + 49 + 438** vectors, **5/5 + 17/17** units, `990/990`, **0 incompatibles**, `NEWLY undefined (5)`
+explained (the five `.sdata2` floats, placed by name).
 **THE BOOT PATH HAS NO MISSING SYMBOL LEFT** — `port_boot_order.py` prints no layer line at all and
 "of the missing: 0 are on the entry path" — and **the live share left in the 158 READY bodies is
-0.488 %**, of which **0.342 % is one 15-body closure** (`atn_HUD_projectWorldPoints`, whose remaining
-leaves are worth **~2.22 %**). **The last THREE batches proved the ranking's universe is the wrong one**:
+0.488 %**, of which **0.342 % is one 14-body closure** (`atn_HUD_projectWorldPoints`, whose remaining
+leaves are worth **~2.22 %**). **The last FOUR batches proved the ranking's universe is the wrong one**:
 four bodies that `port_code_price.py` cannot see (called only from `asm` bodies, so absent from the
 link's undefined set) are worth **1.438 %** — nearly three times the queue the price list ranks.
 
@@ -67,18 +72,18 @@ link's undefined set) are worth **1.438 %** — nearly three times the queue the
 | item | value |
 |---|---|
 | runner | **2 259** enabled manifest rows (**335** commented: 113 `UNPROVEN`, 210 `HELD`), `port_split_bl.py --check-rows` **0 of 2 259**, reconcile clean (**2 887** rows defined), binary **`A305A6E731EE612E204EC48E9D67F31D88AA8E9A393D3F23E28CFA97C63648B6`**, manifests **`21DD1C9AED54B2BB80532B96C5DB04D10C74D308BF71C2A3C1B9F00D8BC515C7`** on both, 537 `port/native/fn_*.c` body files |
-| gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FP rebuilt nothing the runner links |
-| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 16/16`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`415 passed, 0 failed`** · `link: 166 distinct` · `CALLED 165 = A 161 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` · **`228 = RESOLVED 62 + still-missing 166`** · `NEWLY undefined: 0` |
-| code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies: `PSMTXMultVec`, `PSMTXQuat`, **`PSMTXConcat`**), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c` (5 bodies), `town.c`, `strings.c`, `dungeon.c` (the closure's 8 bodies + `mem_getAllocSize` + **`mem_alloc`**, the THIRD copy of the constructor), `cache.c` (the HID0 trio + `fn_805ED2C0`), `depth.c` (`fn_800D6898` + the three BORROWED accessors), **`minimap.c`** (`atn_Matrix_copy`, `atn_Matrix_concat` — the tail call into `PSMTXConcat`), `tls_guest_call.c`, `code_test.c` (**415 checks**, incl. `test_matrix_leaves`, `test_focus_matrices`, `test_focus_index`, `test_allocator` and `test_mem_alloc`), `code_cases.h` (**35 kinds**), **`focus.c`** (`fn_8009A490` the array walker over `PSMTXConcat`, and `fn_8009A504` its INDEXED sibling), and `town.c` now also holds **`fn_800832AC`** (the field context allocator, AP-FN), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h` (five-register shape), `tls_guest_api.h` (the ONE prototype table — **39 prototypes + 24 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked L1 scratchpad) |
-| the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**35 kinds**) · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
-| the prototypes | `python tools/port_code_proto.py` → **39 implemented = 39 defined + 0** · call sites **24 = compatible 18 + refused 6 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`'s `extern void *atn_LoadHandle_getData(const void *)`). The 6 refusals are argument-less decompiled call sites: `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211` and `:218`. **The three AP-FL bodies, AP-FM's `fn_8009A490` and AP-FP's `mem_alloc` have NO call site at all** (they are called only from `asm` bodies) — `mem_alloc` reads **285 `(void)` declarations, 0 compatible, 0 INCOMPATIBLE** — and the scanner is COMMENT-BLIND, because `src/PSMTX.c:14`'s doc-comment was read as a call site for one run |
-| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --out build/guest_data.ld --rsp build/defsym_args.rsp --map build/symbols.map` → **`census 604 = placed 377 + CODE 224 + unresolved 3`**, **368 from the name (356 `lbl_*` + 12 `<name>_<ADDR>`) + 9 from the map**, **12 suffix cross-checks: 12 agree / 0 conflict**, all 377 in MEM1, fixed point **`3FEC3EE3…`** (moved by AP-FL's ONE new symbol; two consecutive runs byte-identical). **`port/defsym_extra.txt` is TRACKED and must stay complete**: the fixed point lives in `build/` (gitignored), and rebuilding from the link lists alone LOSES every symbol the port introduced while the total stays the same (AP-FG trap (b)) |
+| gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FQ rebuilt nothing the runner links |
+| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 17/17`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`438 passed, 0 failed`** · `link: 166 distinct` · `CALLED 165 = A 161 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` · **`228 = RESOLVED 62 + still-missing 166`** · **`NEWLY undefined: 0`** — because the five `.sdata2` floats are in all three DEFSYMS copies; the FIRST link after the body landed read `NEWLY undefined (5)`, which is the measurement that named them (and the run before the harness lists were updated read `171 distinct` for the same reason) |
+| code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies: `PSMTXMultVec`, `PSMTXQuat`, **`PSMTXConcat`**), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c` (5 bodies), `town.c`, `strings.c`, `dungeon.c` (the closure's 8 bodies + `mem_getAllocSize` + **`mem_alloc`**, the THIRD copy of the constructor), **`lockon.c`** (`atn_Lockon_updateTargetTextures` + the borrowed free's extern), `cache.c` (the HID0 trio + `fn_805ED2C0`), `depth.c` (`fn_800D6898` + the three BORROWED accessors), **`minimap.c`** (`atn_Matrix_copy`, `atn_Matrix_concat` — the tail call into `PSMTXConcat`), `tls_guest_call.c`, `code_test.c` (**438 checks**, incl. `test_matrix_leaves`, `test_focus_matrices`, `test_focus_index`, `test_allocator`, `test_mem_alloc` and `test_target_textures`), `code_cases.h` (**36 kinds**), **`focus.c`** (`fn_8009A490` the array walker over `PSMTXConcat`, and `fn_8009A504` its INDEXED sibling), and `town.c` now also holds **`fn_800832AC`** (the field context allocator, AP-FN), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h` (five-register shape), `tls_guest_api.h` (the ONE prototype table — **40 prototypes + 24 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked L1 scratchpad) |
+| the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**36 kinds**) · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
+| the prototypes | `python tools/port_code_proto.py` → **40 implemented = 40 defined + 0** · call sites **24 = compatible 18 + refused 6 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`'s `extern void *atn_LoadHandle_getData(const void *)`). The 6 refusals are argument-less decompiled call sites: `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211` and `:218`. **The three AP-FL bodies, AP-FM's `fn_8009A490`, AP-FP's `mem_alloc` and AP-FQ's `atn_Lockon_updateTargetTextures` have NO call site at all** (they are called only from `asm` bodies) — the last reads **3 `(void)` declarations, 0 compatible, 0 INCOMPATIBLE**, and `mem_alloc` reads **285** — and the scanner is COMMENT-BLIND, because `src/PSMTX.c:14`'s doc-comment was read as a call site for one run |
+| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --out build/guest_data.ld --rsp build/defsym_args.rsp --map build/symbols.map` → **`census 609 = placed 382 + CODE 224 + unresolved 3`**, **373 from the name (361 `lbl_*` + 12 `<name>_<ADDR>`) + 9 from the map**, **12 suffix cross-checks: 12 agree / 0 conflict**, all 382 in MEM1, fixed point **`6D73C09F…`** (moved by AP-FQ's FIVE new symbols; two consecutive runs byte-identical). **`port/defsym_extra.txt` is TRACKED and must stay complete**: the fixed point lives in `build/` (gitignored), and rebuilding from the link lists alone LOSES every symbol the port introduced while the total stays the same (AP-FG trap (b)) |
 | the queue as a graph | `python tools/port_boot_order.py` → **166 missing**, **READY 158 (0.488 %) / BLOCKED 3 (0.000 %)**, **NO layer line: `of the missing: 0 are on the entry path`**, and the fan-in is still **`fn_80716420`** (`fn_80716750`, `fn_80716840`, `fn_80716950`). 5 unresolved: `IOS_Close`, `IOS_Ioctl`, `WinMain`, `dvd_prepareDriveReset`, `net_listRemoveNode` |
-| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies, with the symbols it CANNOT price printed separately; it follows `bl`, tail `b` **and `<name>@ha`/`@l` ADDRESS-TAKEN edges**. **`mem_getAllocSize`, `fn_805ED2C0`, `fn_800D6898`, `fn_8009A490`, `fn_8009A504` and now `mem_alloc` all read 0 bodies to write**; **`atn_HUD_projectWorldPoints` now reads 15 bodies / 7 204 B** and **`atn_Lockon_updateTargetTextures` 1 body / 628 B** — the next body is a SINGLE body — with `PSMTXConcat`, `atn_Matrix_copy`, `atn_Matrix_concat`, `fn_8009A490`, `fn_8009A504`, `fn_800832AC` and `mem_alloc` listed as reached-and-native. **This is the tool the last THREE batches were chosen by** — its universe is the `asm` bodies, not the link |
+| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies, with the symbols it CANNOT price printed separately; it follows `bl`, tail `b` **and `<name>@ha`/`@l` ADDRESS-TAKEN edges**. **`mem_getAllocSize`, `fn_805ED2C0`, `fn_800D6898`, `fn_8009A490`, `fn_8009A504`, `mem_alloc` and now `atn_Lockon_updateTargetTextures` all read 0 bodies to write**; **`atn_HUD_projectWorldPoints` now reads 14 bodies / 6 576 B** and **`atn_Model_updateMatrices` 13 bodies / 6 100 B** — the head's remaining weight in one leaf's closure — with `PSMTXConcat`, `atn_Matrix_copy`, `atn_Matrix_concat`, `fn_8009A490`, `fn_8009A504`, `fn_800832AC`, `mem_alloc` and `atn_Lockon_updateTargetTextures` listed as reached-and-native. **This is the tool the last FOUR batches were chosen by** — its universe is the `asm` bodies, not the link |
 | the retail reader | `python tools/port_retail.py <addr> <bytes> [--follow]` → a function's retail instruction stream with its `bl`/`b` targets named. **This is the SECOND READING the method requires**; AP-FJ's whole §17.1 came out of it in one command |
 | address provenance | `python tools/port_bytes.py` → the address of a symbol derived by MATCHING BYTES; **14 of the ELF-derived addresses are UNVERIFIED** (`port_boot_order` prints the WARNING). 4 RETARGETs are recorded: `atn_Model_findBoneIndex` 0x80092814, `bloom_processPasses` 0x800D3FA4, `atn_LoadHandle_getName` 0x80473F18, `shockwave_freeEmitter` 0x80473F88. **`build/symbols.map` has NO `PSMTX*`/`atn_Matrix_*` entry at all** — AP-FL located its three bodies from the instruction stream (`b 0x805F89F0` at 0x8008CD5C is `atn_Matrix_concat`) |
 | code layer, priced | `python tools/port_code_price.py` → **166 = 161 with a chunk label + 5 with NEITHER**, total measured share **0.488 %**, of which **0** is left in a runner port body. Top: `atn_HUD_projectWorldPoints` **0.342 %/476 B**, `fn_80209960` 0.026 %/2 560 B, `fn_802150F0` 0.015 %/4 944 B. **This list is the LINK's undefined set, so it CANNOT see a body called only from `asm` — which is where AP-FL's 0.958 % came from** |
-| cheapest closures | `bloom_processPasses` 2/1 460 · `fn_8022A930` 7/5 696 · `fn_80209960` 7/5 696 · **`atn_HUD_projectWorldPoints` 15 bodies / 7 204 B + 15 outside `src`** (its remaining leaves are the share: `atn_Model_updateMatrices` 0.784 %, **`atn_Lockon_updateTargetTextures` 0.282 % in 628 B — ONE body**, the `game_focus.c`/`game_radar.c` tier, and `DCZeroRange` 44 B, whose `dcbz` model must be checked in the chunk first) · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies**. **No cheap single body of WEIGHT is left IN THE 166 — every one is worth under 0.026 %; the weight is in the closure** |
+| cheapest closures | `bloom_processPasses` 2/1 460 · `fn_8022A930` 7/5 696 · `fn_80209960` 7/5 696 · **`atn_HUD_projectWorldPoints` 14 bodies / 6 576 B + 15 outside `src`** (its remaining leaves are the share: **`atn_Model_updateMatrices` 0.784 % — 1 036 B in a 13-body / 6 100 B closure** — then the `game_focus.c` tier, `DCZeroRange` 44 B (a `dcbz`: check the chunk first, the HID0 pattern) and the four `game_radar.c` bodies, which are worth **0.000 %**) · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies**. **No cheap single body of WEIGHT is left IN THE 166 — every one is worth under 0.026 %; the weight is in the closure** |
 | image | `orig/main.dol` is the load source (retail, 8 178 976 B, entry 0x80004050, 10 sections, bss 0x807C66C0 + 0xC2CF0 = 0x808893B0). `build/SLSEXJ/main.elf` is the decomp's REBUILD and is **NOT the load source and NOT an address table** |
 | derived boot values | `_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, `_db_stack_addr` 0x8089B3B0, `__ArenaLo` 0x8089B3C0, `__ArenaHi` 0x81700000, `_SDA_BASE_` 0x808856C0 (r13), `_SDA2_BASE_` 0x808885A0 (r2) |
 | the locked scratchpad | **0xE0000000 + 64 KiB, mapped** by `tls_boot_map_regions` (mirrors the runner's `g_locked_cache`); 512 tags of 32 B = the 16 KiB `fn_805ED2C0` zeroes; `tls_platform_lc_dcbz_l` is cpu.c's `ppc_dcbz_l`, and **a machine check there is a NAMED FATAL** |
@@ -91,34 +96,36 @@ link's undefined set) are worth **1.438 %** — nearly three times the queue the
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next55 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next56 -Frames 900
 ```
 
 `TLS_*` is scrubbed by the script; take `logs_ap/HOST.lock`, delete it after, ONE `tls_runner` at a
 time (`Get-Process` first). **Accepted reference**: frame 180 AND frame 300 both read **321 000 blks**,
-frame 300 CPU low-teens / high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–35 s. **Ten
-consecutive controls have read exactly that** (`base_next45` … `base_next53`, then AP-FP's
-`base_next54`); the newest, this batch's `base_next54`, read **321 000 at both frames**, CPU 14.79 /
-29.79 ms, Gfx 0.34 / 18.73 ms, shadow **0 page(s) differ**, exit 0, 36.9 s, `[AuroraPublish]` 500
-frame(s) / 233 draw(s) / failures 0 — IN BAND, and the tag below is the next free one. **A slow host
+frame 300 CPU low-teens / high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–35 s. **Eleven
+consecutive controls have read exactly that** (`base_next45` … `base_next54`); the newest,
+AP-FP's `base_next54`, read **321 000 at both frames**, CPU 14.79 / 29.79 ms, Gfx 0.34 / 18.73 ms,
+shadow **0 page(s) differ**, exit 0, 36.9 s, `[AuroraPublish]` 500 frame(s) / 233 draw(s) /
+failures 0 — IN BAND, and the tag below is the next free one. (AP-FQ moved no runner byte and
+therefore ran no control of its own.) **A slow host
 is NOT a defect: the block counts and the shadow are the readings that do not move.** A 900-frame run
 cannot read the handover or vtx2100: **READ THE FRAME ROWS**, not the RENDER/STALL tag.
 
 ## Then verify the inherit, and stop if any disagrees
 
 ```powershell
-git log --oneline -4                         # HEAD is THIS BRIEF'S own commit; the three lines under it are 7a18022a (AP-FP, the mem_alloc batch), ff0246c7 (the previous brief) and fad19bad (AP-FO). If those three are not your top three, STOP and re-read this file.
+git log --oneline -4                         # HEAD is THIS BRIEF'S own commit; the three lines under it are befbfc69 (AP-FQ, the lockon batch), 6966412a (the previous brief) and 7a18022a (AP-FP, the mem_alloc batch). If those three are not your top three, STOP and re-read this file.
 python tools/port_split_bl.py --check-rows   # 0 of 2259
 python tools/port_reconcile_rows.py          # clean (2887 rows defined)
 Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… on both
 Get-FileHash build\recomp\tls_runner.exe     # A305A6E7… = logs_ap\exe_batch72.sha256
 python tools/port_endian.py --scan           # 1140 / 74 / 296 and THREE identities that add up
 python tools/port_image.py                   # the retail DOL census, the stack derivation, the SDA pair
-python tools/port_platform.py                # 5/5 + 16/16, 91 + 49 + 415, link 166, identity 228 = 62 + 166
-python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (35 kinds)
-python tools/port_code_proto.py              # 39 = 39 + 0 ; call sites 24 = 18 + 6 refused ; 0 incompatibles
-python tools/port_chain.py atn_HUD_projectWorldPoints   # 15 bodies / 7 204 B (was 16 / 7 644)
-python tools/port_chain.py atn_Lockon_updateTargetTextures   # 1 body / 628 B — THE NEXT BODY
+python tools/port_platform.py                # 5/5 + 17/17, 91 + 49 + 438, link 171 distinct, identity 228 = 62 + 166
+python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (36 kinds)
+python tools/port_code_proto.py              # 40 = 40 + 0 ; call sites 24 = 18 + 6 refused ; 0 incompatibles
+python tools/port_chain.py atn_HUD_projectWorldPoints   # 14 bodies / 6 576 B (was 15 / 7 204)
+python tools/port_chain.py atn_Model_updateMatrices     # 13 bodies / 6 100 B — THE NEXT BODY's closure
+python tools/port_chain.py atn_Lockon_updateTargetTextures   # 0 bodies to write
 python tools/port_chain.py mem_alloc         # 0 bodies to write
 python tools/port_chain.py fn_800D6898       # 0 bodies to write (three BORROWED callees)
 python tools/port_chain.py mem_getAllocSize  # 0 bodies to write
@@ -136,28 +143,29 @@ the full gate, and the next free exe_batch number is **73**.
 
 ## Next work, in order
 
-**0. THE ENTRY PATH IS EMPTY, THE 166 ARE NOT WORTH A BATCH, AND THE WEIGHT IS ONE 15-BODY CLOSURE
-WORTH ~2.22 % — OF WHICH THE LAST THREE BATCHES TOOK 2.398 %.** `port_boot_order.py` reads **158 READY / 3
+**0. THE ENTRY PATH IS EMPTY, THE 166 ARE NOT WORTH A BATCH, AND THE WEIGHT IS ONE 14-BODY CLOSURE
+WORTH ~2.22 % — OF WHICH THE LAST FOUR BATCHES TOOK 2.680 %.** `port_boot_order.py` reads **158 READY / 3
 BLOCKED**, share **0.488 %**, and **not one missing symbol is on the entry path**. Every cheap body of
 weight IN THE 166 is PAID (the HID0 trio, the locked-cache head `fn_805ED2C0`, `mem_getAllocSize`,
-`fn_800D6898`, the head's three matrix leaves, `fn_8009A490`, `fn_8009A504` and now
-`mem_alloc`); **every single body left in
+`fn_800D6898`, the head's three matrix leaves, `fn_8009A490`, `fn_8009A504`, `mem_alloc` and now
+`atn_Lockon_updateTargetTextures`); **every single body left in
 `port_code_price.py` is worth under 0.026 %**, so the ranking is no longer where the work is — and the
-three batches that proved it were chosen by `port_chain.py`, whose universe is the `asm` bodies rather
+four batches that proved it were chosen by `port_chain.py`, whose universe is the `asm` bodies rather
 than the link's undefined set.
 
 | body | share | PPC bytes | bodies in its closure | status |
 |---|---|---|---|---|
-| `atn_HUD_projectWorldPoints` | **0.342 %** | 476 | **15 / 7 204 B + 15 outside `src`** | **THE HEAD** — 70 % of the missing set's share, and its remaining LEAVES are worth **~2.22 %** (§2) |
+| `atn_HUD_projectWorldPoints` | **0.342 %** | 476 | **14 / 6 576 B + 15 outside `src`** | **THE HEAD** — 70 % of the missing set's share, and its remaining LEAVES are worth **~2.22 %** (§2) |
 | `fn_80209960` | 0.026 % | 2 560 | 7 / 5 696 B | ready |
 | `fn_802150F0` | 0.015 % | 4 944 | 6 | ready |
 | `quest_updateFlow` | 0.015 % | 9 892 | 493 bodies | do not start |
 | `fn_8022A930` | 0.006 % | 488 | 7 / 5 696 B | ready |
 
-**0b. THE 24 ``lbl_*`` DATA SYMBOLS AND `port/defsym_extra.txt`.** The tracked list is what makes the
-data layer a fixed point; the census is **604 = 377 + 224 + 3** and two consecutive runs are
-byte-identical at `3FEC3EE3…`. Rebuilding from the link lists alone loses every symbol the port
-introduced while the TOTAL stays the same (AP-FG trap (b)). **The list is one of THREE copies**
+**0b. THE 29 ``lbl_*`` DATA SYMBOLS AND `port/defsym_extra.txt`.** The tracked list is what makes the
+data layer a fixed point; the census is **609 = 382 + 224 + 3** and two consecutive runs are
+byte-identical at `6D73C09F…`. Rebuilding from the link lists alone loses every symbol the port
+introduced while the TOTAL stays the same (AP-FG trap (b)). AP-FQ moved it by FIVE at once (the five
+`.sdata2` floats), the largest single move since AP-FG's twelve. **The list is one of THREE copies**
 (`port/defsym_extra.txt` is the tracked authority; `port_platform.py` and `port_code_check.py` each
 carry the harness's) — and the CODE TEST's link is the only thing that keeps them honest.
 
@@ -205,10 +213,10 @@ steps, all on disk:
    so), then `port_code_proto.py` must read 0 incompatibles, then `port_build.py --be` must read
    990/990.
 
-**2. `atn_HUD_projectWorldPoints` IS A 15-BODY CLOSURE WORTH ~2.22 %, AND THE LAST THREE BATCHES TOOK
-SEVEN OF ITS LEAVES (0.958 % + 0.480 % + 0.059 % + the 440-byte body in front of the root). Take the
+**2. `atn_HUD_projectWorldPoints` IS A 14-BODY CLOSURE WORTH ~2.22 %, AND THE LAST FOUR BATCHES TOOK
+EIGHT OF ITS LEAVES (0.958 % + 0.480 % + 0.059 % + 0.282 % + the 440-byte body in front of the root). Take the
 rest in share order.** `port_chain.py
-atn_HUD_projectWorldPoints` reads **15 bodies / 7 204 PPC B + 15 symbols outside** `src`'s asm bodies.
+atn_HUD_projectWorldPoints` reads **14 bodies / 6 576 PPC B + 15 symbols outside** `src`'s asm bodies.
 The three that landed first (`PSMTXConcat` 0.729 %, `atn_Matrix_copy` 0.143 %, `atn_Matrix_concat`
 0.086 %) were worth **more than the whole remaining 166-symbol queue**, which is the measurement that
 should decide the next batch too: **the price list's universe is the LINK's undefined set, and a body
@@ -218,27 +226,71 @@ cannot see that (AP-FE's lesson, again):
 
 | leaf of the closure | PPC bytes | its own share | note |
 |---|---|---|---|
-| `atn_Model_updateMatrices` | 1 036 | **0.784 %** | `game_compass.c`, d1 — **THE BIGGEST LEAF LEFT**, and the one whose own closure must be priced first (it is 20 instructions of arithmetic per loop iteration over an entry table) |
+| `atn_Model_updateMatrices` | 1 036 | **0.784 %** | `game_compass.c`, d1 — **THE BIGGEST LEAF LEFT, AND THE ONLY ONE OF WEIGHT**, and the one whose own closure must be priced first (**13 bodies / 6 100 B**) |
 | ✓ `fn_8009A490` | 116 | **0.480 %** | **LANDED (AP-FM)** — `game_focus.c`: the array walker, `out[i] = parent * (B[i] * A[i])`, 3.7x the head's bytes-per-share |
-| `atn_Lockon_updateTargetTextures` | 628 | 0.282 % | `game_lockon.c`, d1 — **THE RECOMMENDED NEXT BODY, AND NOW A SINGLE BODY** (`port_chain.py` reads 1 / 628 B; `mem_alloc` was the other one) |
+| ✓ `atn_Lockon_updateTargetTextures` | 628 | 0.282 % | **LANDED (AP-FQ)** — `game_lockon.c`, d1: the lazy 0x14-byte record, the two-guard free, the test-first loop |
 | ✓ `PSMTXConcat` | 204 | 0.729 % | **LANDED (AP-FL)** — `PSMTX.c` |
 | ✓ `atn_Matrix_copy` | 52 | 0.143 % | **LANDED (AP-FL)** — `game_minimap.c` |
 | ✓ `atn_Matrix_concat` | 16 | 0.086 % | **LANDED (AP-FL)** — the tail `b PSMTXConcat` with the arguments ROTATED |
-| `fn_80099F74` | 164 | 0.086 % | `game_focus.c`, d3 |
-| `fn_80476130` | 28 | 0.060 % | `game_event_cutscene_mgr.c`, d2 |
+| `fn_80099F74` | 164 | 0.086 % | `game_focus.c`, d2 — part of `atn_Model_updateMatrices`'s closure |
+| `fn_80476130` | 28 | 0.060 % | `game_event_cutscene_mgr.c`, d2 — ditto |
 | ✓ `fn_8009A504` | 128 | 0.059 % | **LANDED (AP-FO)** — `game_focus.c`, d2 |
-| `DCZeroRange` | 44 | 0.058 % | `OSCache.c`, d2 — **`dcbz`, whose model the runner may not have: check the chunk before deciding (the HID0 pattern)** |
-| ... 12 more (the radar/focus/town tier) | | | 0.000–0.026 % each |
+| `DCZeroRange` | 44 | 0.058 % | `OSCache.c`, d1 — **`dcbz`, whose model the runner may not have: check the chunk before deciding (the HID0 pattern)** |
+| ... 11 more (the radar/focus tier, worth 0.000 %) | | | all of them are inside `atn_Model_updateMatrices`'s closure |
 
-**2b. THE NEXT TWO LEAVES ARE PRICED, AND NEITHER IS A TAIL — both are whole batches.** AP-FM priced
-them at the end of its session, which is `port_chain.py`'s job *before* a batch is chosen (AP-FC trap
-(EE): a ranking cannot see a dependency):
+**2b. THE NEXT BODY IS THE LAST ONE OF WEIGHT — `atn_Model_updateMatrices`, AND IT IS A CLOSURE, NOT A
+BODY.** `port_chain.py atn_Model_updateMatrices` now reads **13 bodies / 6 100 B**:
 
-| leaf | its own share | its CLOSURE | what it needs | verdict |
-|---|---|---|---|---|
-| ✓ `mem_alloc` | 0.004 % (440 B) | **0 bodies** | **LANDED (AP-FP)** - the third copy of the constructor, and the only one that returns anything | paid |
-| `atn_Lockon_updateTargetTextures` | 0.282 % (628 B) | **1 body / 628 B** | `atn_LH_Texture_destructAndFree`, which is **`T` in `build/port_be/game_depth.o`**, i.e. BORROWED (the `depth.c`/`OSArena.c` pattern — declare it in the body's own unit and add a transcription to `port/platform/test_guest_stubs.c`); `abort` is the standing NAMED FATAL; `mem_alloc` and `fn_800832AC` are now native, so the whole rest of its closure is PAID | **THE NEXT BODY — ONE body, 0.282 %, and 0.58x the whole remaining 166-symbol queue's share** |
-| `atn_Model_updateMatrices` | 0.784 % (1 036 B) | **13 bodies / 6 168 B** | `DCZeroRange` (44 B — a `dcbz`: check the chunk FIRST, the HID0 pattern), the `game_focus.c` tier (`fn_80099F74`, `fn_8009A0F8`, `fn_8009A2C0`, `fn_8009A018` — `fn_8009A504` is now native), `fn_80476130`, the four `game_radar.c` bodies, `fn_800910D4`, `fn_805ED5A0`, plus 10 symbols outside `src`'s asm bodies (`area_getAreaId`, `fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`, `fn_805ED460`, `sys_getMainManager`, the `_savegpr_*`/`_restgpr_*` pair) | **two or three sessions**, and it already has `fn_8009A490`, `fn_8009A504`, `atn_Matrix_*` and `PSMTXConcat` native |
+| leaf of THAT closure | PPC bytes | its own share | what it needs |
+|---|---|---|---|
+| ✓ `atn_Model_updateMatrices` | 1 036 | **0.784 %** | `game_compass.c`, d0 — the root |
+| `fn_800910D4` | 1 456 | 0.002 % | `game_compass.c`, d1 |
+| `fn_80090C58` | 1 148 | 0.000 % | `game_radar.c`, d1 |
+| `fn_800909B0` | 680 | 0.000 % | `game_radar.c`, d1 |
+| `fn_8009A0F8` | 456 | 0.014 % | `game_focus.c`, d1 |
+| `fn_8009A2C0` | 464 | 0.005 % | `game_focus.c`, d1 |
+| `fn_80090834` | 200 | 0.000 % | `game_radar.c`, d1 |
+| `fn_800908FC` | 180 | 0.000 % | `game_radar.c`, d1 |
+| `fn_80099F74` | 164 | 0.086 % | `game_focus.c`, d2 |
+| `fn_8009A018` | 224 | 0.016 % | `game_focus.c`, d2 |
+| `fn_80476130` | 28 | 0.060 % | `game_event_cutscene_mgr.c`, d1 |
+| `DCZeroRange` | 44 | 0.058 % | `OSCache.c`, d1 — **a `dcbz`: READ THE CHUNK FIRST (the HID0 / `fn_805ED2C0` pattern)** |
+| `fn_805ED5A0` | 20 | 0.004 % | `OSCache.c`, d2 |
+
+**`DCZeroRange` IS ALREADY PRICED AND IT IS NOT THE HID0 PATTERN - the chunk models `dcbz` for real.**
+`build/recomp/generated/chunks/chunk_0378_text1_805EC1C0.c`'s `label_805ED23C` renders
+
+```c
+// 805ED23C: dcbz    0, r3
+u32 ea = ctx->gpr[3]; ea &= ~31u;
+for (u32 i = 0; i < 32; i += 4) mem_write32(ctx, ea + i, 0);
+```
+
+i.e. the 32-byte aligned zeroing at the guest address, not a fallback. So `DCZeroRange` (retail
+0x805ED220, 11 instructions) is a straight transliteration and the two readings agree on the shape:
+
+```
+cmplwi r4, 0 ; bclr 4,1        if nBytes == 0 return
+clrlwi r5, addr, 27            r5 = addr & 31          (the offset INSIDE the 32-byte block)
+add    r4, r4, r5
+addi   r4, r4, 31
+rlwinm r4, r4, 27, 5, 31       >>= 5                   (the block COUNT, rounding the first block in)
+mtctr  r4
+loop: dcbz 0, addr ; addi addr, addr, 32 ; bdnz loop
+```
+
+**`dcbz` ALIGNS DOWN** (`ea &= ~31`), so a call with an unaligned `addr` zeroes the block that CONTAINS
+it - which is why the count adds `addr & 31` before rounding up, and a case set must drive unaligned
+pointers or the two halves of that idiom are indistinguishable. The `dcbz` model needs MEM1 mapped (it
+writes through `mem_write32`), so a case's target must be inside a mapped region: this is a
+**TRAP-(PP) DECISION ALREADY TAKEN** - the reference handles it, so no decision is owed at all.
+
+plus **10 symbols outside `src`'s asm bodies**: `_savegpr_22`/`_restgpr_22` and `_savegpr_24`/
+`_restgpr_24` are the 990 tree's own, and `area_getAreaId`, `fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`,
+`fn_805ED460`, `sys_getMainManager` are the ones to PRICE (some are already `T` in the tree - check
+`nm build/port_be/*.o` before pricing any of them). **Two or three sessions is the honest estimate**,
+and it already has `fn_8009A490`, `fn_8009A504`, `atn_Matrix_*` and `PSMTXConcat` native. Its 1 036-byte
+root is **0.784 %, i.e. 1.6x the whole remaining 166-symbol queue**.
 
 **THE `mem_alloc` OPEN QUESTION IS ANSWERED, AND IT WAS TWO DEFECTS WEARING ONE SYMPTOM (AP-FP §23).**
 The notes recorded "5 recorded calls against the oracle's 3 ... while the post-call digest was
@@ -254,8 +306,8 @@ retail's r29 is callee-saved, so the model must keep it in a C local (AP-FH trap
 ARGUMENT register). Both defects produce a differing call log with an IDENTICAL digest, which is why
 the digest alone could never have settled it.
 
-**AP-FN landed the allocator, AP-FP the third constructor copy, so the chain now reads
-`atn_Lockon_updateTargetTextures` (628 B) → the root.** `mem_alloc` is the THIRD copy of the
+**AP-FN landed the allocator, AP-FP the third constructor copy, AP-FQ the lockon update, so the chain
+now reads `atn_Model_updateMatrices` (1 036 B, 13 bodies) → the root.** `mem_alloc` is the THIRD copy of the
 singleton constructor in this retail (`fn_80082970` out of line, `mem_getAllocSize` inlined + the town
 dispatch, and this one inlined + the allocator dispatch) — the port keeps all three as separate
 transliterations, and `test_mem_alloc()` (AP-FP) is the instrument that compares ALL THREE.
@@ -266,6 +318,8 @@ The 15 symbols outside `src`'s asm bodies are the work to check FIRST (`_savegpr
 the 990 tree's own; `area_getAreaId`, `sys_getMainManager`, `atn_LH_Texture_destructAndFree`,
 `fn_8008D784`, `fn_8008E2D4`, `fn_805ED460`, `abort` are the ones to price — note `fn_8008E2D4`,
 which earlier briefs printed as `fn_8008E2CC`: the chain tool's spelling is the one the link uses).
+**`atn_LH_Texture_destructAndFree` is PAID (AP-FQ): it is `T` in `build/port_be/game_depth.o`, and the
+harnesses link a recording transcription in `code_cases.h`.**
 
 **3. THE LONG TAIL AFTER IT IS NOT WORTH A BATCH: 158 READY BODIES, 0.146 % BETWEEN THEM.** The tier
 below the head is `fn_80209960` 0.026 %, `fn_802150F0` 0.015 %, `quest_updateFlow` 0.015 % (493
@@ -298,7 +352,9 @@ now-closed `DESTROY`/`RELEASE` driver range**, **AP-FN's `fn_800832AC`, its cont
 against mode 1) and its two UNSIGNED boundaries**, **AP-FO's `fn_8009A504` and its PERMUTED index (an ascending index makes it its sibling)**, **AP-FP's `mem_alloc`, its `ctx[4]` arg3 slot, its
 UNCONDITIONAL return of the allocator's answer, and the fact that `ctx+0x3c`/`ctx+0xcc` are the slicer's
 two BLOCK POINTERS rather than flags (so a cold case's five dispatches are correct and must not be
-"reduced" to three by zeroing them)**. `fn_8009A490`'s count is UNCLAMPED and that is the
+"reduced" to three by zeroing them)**, **AP-FQ's `atn_Lockon_updateTargetTextures`, the four
+`mem_alloc(0x14, 6)` sites, the two-guard free and the ALWAYS-store of the target below the branch,
+the five `.sdata2` floats {1.0, 1.0, 0.0, 0.0, 0.0}, the test-first loop's count and the 0x18 stride**. `fn_8009A490`'s count is UNCLAMPED and that is the
 body: do not "fix" it with a guard — a negative count walks 2^32 matrices in the retail too. Nor may
 `fn_800832AC`'s walk be "simplified" into an ascending loop over the offsets, and `cmplwi` is not a
 signed compare: `request = 0xFFFFFFF0` is LARGER than both boundaries.
@@ -484,14 +540,31 @@ does the same with `c->gpr[30]` and passes only because nothing on its path writ
 (`g3c=00000001`) and a block POINTER on the cold one (`g3c=81709000`) - because `fn_80082CAC` stores
 its two sub-allocation results there and `fn_800832AC` tests them as guards. A compared region that
 prints the field without saying which case produced it would agree on both meanings.
+**(GGG) A CASE ARM THAT WRITES A FIELD AT THE WRONG OFFSET IS INVISIBLE TO THE COMPARISON.** AP-FQ armed
+`atn_Lockon_updateTargetTextures`'s free with `store(entry+0x10, 0x01000000)` - "1 in the word at
++0x10" - which puts the BYTE at +0x10, not +0x11, so `lbz r0, 17(r24)` read 0 for every case, **the
+free path never ran**, and `differing: 0` was true and worthless (AP-FG trap (KK) in a new arm; the
+third member of the family after AP-FF (c) and AP-FN (AAA)). **The instrument is COUNTING THE SHAPES of
+the emitted lines** - `n=0` on 35 of 56 cases where the lattice predicts 18 - **and then reading one
+line per shape.** A case set that cannot reach an arm makes the comparison's verdict worthless, not
+wrong.
+**(HHH) A BORROWED BODY WITH SIDE EFFECTS CAN ONLY BE COMPARED AT ITS BOUNDARY.** Record the call,
+return what the retail returns, and do not let the case depend on what the callee would have done -
+`atn_LH_Texture_destructAndFree`'s own closure is the tree's business, and pretending to model it would
+be a second implementation with no second reading.
+**(III) A DIMENSION THAT SWITCHES EVERYTHING OFF MUST NOT BE AN AXIS.** AP-FQ's null TARGET makes the
+body return before the loop, so a 50/50 split would have made half the lattice dead and collapsed the
+other fifty-six cells to two behaviours. It is ONE case (m = 55), and the tracked test asserts the
+EMPTY LOG a second time.
 
 ## Definition of done for the session
 
-One of: **the rest of the head's closure worked** — `atn_Lockon_updateTargetTextures` (628 B,
-**0.282 %**, and since AP-FP a **SINGLE body: `port_chain.py` reads 1 / 628 B**), then
-`atn_Model_updateMatrices` (1 036 B, 0.784 %) once its own closure is priced (13 bodies / 6 168 B) —
-with the identity re-measured and the closure price re-read
-(`port_chain.py atn_HUD_projectWorldPoints`: 15 bodies / 7 204 B today); `main`/`WinMain` written
+One of: **the rest of the head's closure worked** — that is now ONE leaf and it is a closure:
+`atn_Model_updateMatrices` (1 036 B, **0.784 %**, **13 bodies / 6 100 B**, the last body of weight in
+the project) — with the identity re-measured and the closure price re-read
+(`port_chain.py atn_HUD_projectWorldPoints`: 14 bodies / 6 576 B today, and it reads **0 bodies** once
+`atn_Model_updateMatrices`'s closure is paid, which is when the ROOT itself — 476 B — becomes writable);
+`main`/`WinMain` written
 and measured against the 166; a runtime reachability instrument that follows `tls_guest_call`'s
 bindings and reports what a boot actually dispatches; targeted content that dispatches
 previously-unreached rows with proof; or a new measured mechanism. **Re-pricing a REFUSED note is also
@@ -526,7 +599,15 @@ in `port/code/dungeon.c` (the THIRD constructor copy, 440 B), ONE prototype, the
 LATTICE with an eight-slot call log, `code_test.c`'s `test_mem_alloc()` (25 checks, among them a
 THREE-way copy comparison), the emitter's skip-list entry for the kind, and its own model fix (the
 callee-saved argument registers) - and NO data symbols; census 38 → 39, vectors 390 → 415, and NO link
-line, because `mem_alloc` is called only from `asm` bodies and is therefore not in the 166**).
+line, because `mem_alloc` is called only from `asm` bodies and is therefore not in the 166**,
+**AP-FQ supplied `port/code/lockon.c` (one body, 628 B), ONE prototype, the 36th kind, a 56-case
+{count x 14-row class table} LATTICE, a whole-log DIGEST (`tls_case_log_digest`) because the log
+reaches fourteen events, `code_cases.h`'s transcription of the BORROWED `atn_LH_Texture_destructAndFree`
+(record + return, for the two harnesses only), `code_test.c`'s `test_target_textures()` (23 checks,
+including the byte-at-+0x11 trap as an assertion) and **FIVE data symbols** (the `.sdata2` floats
+`lbl_80880B88..B98`, added to all three defsym copies and to the tracked list) — census 39 → 40,
+vectors 415 → 438, data layer 604 → **609**, and NO code link line: the 171st link symbol is a DATA
+symbol, so the identity stays `228 = 62 + 166`**).
 `python tools/port_platform.py` must read **5/5 AND N/N** units compiling, **N passed 0 failed on ALL
 THREE test sets**, the link's distinct count with its provenance split, and **baseline = RESOLVED +
 still-missing** with `NEWLY undefined` as its own line; `port_code_check.py` must read `differing: 0`;
@@ -539,5 +620,5 @@ explained line by line, the references as recorded in `tools/invariant.ps1`, a b
 `logs_ap/exe_batch73.sha256`, reconcile clean, no undispatched enabled row, an armed register check
 that did not grow, and a control run first with nothing else running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-FP` are used; **`AP-FQ` is free**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-FQ` are used; **`AP-FR` is free**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
