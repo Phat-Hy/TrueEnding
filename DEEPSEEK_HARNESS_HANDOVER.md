@@ -21694,3 +21694,81 @@ So the queue is **bimodal**: everything cheap is a leaf or a two-body wrapper, a
 **5. WHAT IT REFUSED, WHAT IT DID NOT PLACE, WHAT IT INTRODUCED.** Refused: driving a negative/wild index (a fault the comparison cannot pay for). Not placed: nothing. **No data symbol** (`lbl_*` untouched; the index array is the case's scratch). Introduced: the body in `port/code/focus.c`, one prototype, the 34th kind `TLS_CASE_FOCUSIDX`, the permutation case set, `test_focus_index` (4 checks), and the census constraint in the body's comment.
 
 **6. THE QUEUE NOW.** `166 missing, READY 158 / BLOCKED 3`, share 0.488 %. The head's closure is **18 bodies / 8 644 B**; `mem_alloc` (440 B) and then `atn_Lockon_updateTargetTextures` (628 B, 0.282 %) remain in front of the root, and **`mem_alloc`'s open question is still open** (AP-FN's revert: 5 recorded dispatches against the oracle's 3 with an identical post-call digest — the guards are not the whole story; the brief carries the case indices and the instrument).
+#### 5c.46 AP-FR (BATCH 16) — **THE LAST FOUR LEAVES OF THE CLOSURE LAND: `fn_80099F74` (164 B), `fn_8009A018` (224 B), `DCZeroRange` (44 B) and `fn_80476130` (28 B) — 460 PPC bytes, `atn_Model_updateMatrices`'s closure 13 bodies / 6 100 B → 9 / 5 640 B, the head 14 / 6 576 → 10 / 6 116, and a case set whose SHAPE CENSUS was PREDICTED FROM ITS FORMULA AND MATCHED (9 / 13 / 21 / 1 / 7).**
+
+> **FIRST, A GAP IN THIS FILE: `AP-FP` (BATCH 14, `mem_alloc`) and `AP-FQ` (BATCH 15,
+> `atn_Lockon_updateTargetTextures`) have NO banner here.** Their per-section records are
+> `docs/PHASE1_CODE_LAYER.md` **§23** and **§24**, and the briefs that describe them are the commits
+> `7a18022a` and `befbfc69`. The last banner in this file below AP-FO was, until now, AP-FO's — so a
+> reader who followed the brief's "read §5c.46 AP-FQ at the end of this file" instruction found
+> nothing. Recorded rather than back-filled: the two sections are where the evidence is.
+
+`228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3` (share 0.488 %, **unchanged**), link
+166 distinct, vectors **91 + 49 + 471**, units **5/5 + 18/18**, proto **44 = 44 + 0** with `24 call
+sites = 18 compatible + 6 refused`, data layer **609 = 382 + 224 + 3** (`6D73C09F…`, **NO new
+symbol**), `990/990` with 8 excluded, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 40
+kinds**. **No runner byte moved, so no gate is owed.**
+
+**THE FOUR BODIES.** `fn_80099F74` and `fn_8009A018` are the two matrix-BLEND loops
+(`out = A*wA + B*wB`, and the same with a third term), twelve paired-single instructions per matrix
+around one 0x14 (0x1c) record, six `psq_lux`/`psq_lu` loads and six `psq_stu` stores per output;
+`DCZeroRange` is the `dcbz` range zeroer (11 instructions, `chunk_0378`'s own rendering);
+`fn_80476130` is `self->[4] ? self->[4]->[0x6c] : 0`. **None of the four is in the 166** — every one
+is called only from `asm` bodies — so the LINK and the IDENTITY do not move while the CLOSURE does.
+
+**1. THE DO-WHILE AND ITS TEST-FIRST SIBLING.** `mtctr r6` then `bc 16, 0` (`bdnz`) is
+`do { } while (--ctr)`: count 0 walks **2^32 matrices**. `fn_8009A490`, three functions away in the
+same file, is `b` past the body to `cmpwi` — count 0 writes NOTHING — and AP-FM's case set is built
+on exactly that. **A generator copied from the sibling hangs the harness on the first run** (a hang,
+not a failure, AP-FN trap (RR)). The generator drives 1..3 and `test_matrix_blend` NAMES the 2^32
+walk without driving it. `DCZeroRange` repeats the shape: its `blelr` is the only thing keeping a
+zero block count out of the loop, and `(nBytes + (addr & 31) + 31) >> 5` can be 0 with `nBytes != 0`
+when the sum wraps.
+
+**2. THE CENSUS MATCHED ITS FORMULA — THE SECOND READING FOR A CASE SET.** AP-FN and AP-FQ found
+their defects by counting the shapes of the emitted lines. This batch PREDICTED the count first:
+`DCZeroRange`'s 6-length x 8-offset lattice over 51 ordinals gives **9 / 13 / 21 / 1 / 7** zeroed
+named words, and the run printed 9 / 13 / 21 / 1 / 7 — the `9` the early returns (m = 0, 6, ... 48),
+the `1` the single cell (len 0x100, off 0) where `(256 + 31) >> 5 = 8` blocks stop at 0xFF and the
+ninth is NOT reached. The blends returned **17 / 17 / 17** for counts 1 / 2 / 3, the mixed-radix
+lattice exactly. **A census with the right number of buckets says the set does not reach zero; a
+census that matches its formula says the set reaches the arm it names.**
+
+**3. `dcbz` HAS NO MODEL IN `cpu.c`, SO THE REFERENCE IS THE CHUNK'S INLINE RENDERING.** Every other
+batch this quarter read the chunk to find out which model the runner had. Here the answer was that
+there is no `ppc_dcbz`: `label_805ED23C` inlines `ea &= ~31` and eight `mem_write32(…, 0)`, so the
+oracle's `o_dcbz32` and the port's `tls_dcbz32` are two transcriptions of ONE rendering. `dcbz`
+ALIGNS DOWN, which is why the count adds `addr & 31` before rounding up, and the case set drives the
+offset 0..31: `(32, 0)` is one block, `(32, 1)` is two, both visible as `b0=`/`e0=`/`b1=`.
+
+**4. THE FIRST TWO FAILURES WERE BOTH THE TEST (trap (XX), 5th and 6th occurrences), AND THE SECOND
+WAS A HOLE RATHER THAN A TYPO.** One expectation used `b[1] + c[1]` (47) for `b[0] + c[0]` (44); the
+other summed `a[0] + b[0] + a[2]` for `+ c[0]`. The second exposed that `c` had been planted at BOTH
+source slots, so `idxC = 2` and `idxC = 3` returned the same number and the check could not fail for
+the reason it named — fixed with a FOURTH distinct matrix (65 against 45). The tell, again, was
+reading the VALUES.
+
+**5. TWO SMALLER FINDINGS.** (i) `ps_muls0` is indistinguishable from `ps_muls1` when the operand
+came from `lfs`, because `lfs` writes BOTH register halves — a property of the retail, stated so it
+is not "corrected" into an untestable change. (ii) `port/code/event_mgr.c` is a NEW unit and it
+needed no list edited: `code_sources()` globs the directory. `TLS_CASE_KINDS` 36 → 40 re-pointed
+every fixture row at another kind (26 checks failed, AP-FB trap (a) reproduced) and
+`--write-fixtures` re-emitted the table, 20 kinds covered → **21**.
+
+**6. WHAT IT REFUSED, WHAT IT DID NOT PLACE, WHAT IT INTRODUCED.** Refused: driving count 0 on either
+blend loop or a wrapped block count on `DCZeroRange` (a 2^32-iteration hang, not a failure), and
+poisoning `fn_80476130`'s `self->[4]` (a wild read). Not placed: nothing. **No data symbol** — the
+four bodies read no global. Introduced: four bodies (`port/code/focus.c`, `cache.c` and the new
+`event_mgr.c`), FOUR prototypes, kinds **36..39**, two mixed-radix lattices, `test_matrix_blend`
+(13 checks), `test_zero_range` (7) and `test_event_mgr` (6), the emitter's skip-list entries for
+kinds 36-38, and **three traps: (JJJ) a do-while makes count 0 a hang not a no-op; (KKK) `ps_muls0`
+and `ps_muls1` are one instruction behind an `lfs` operand; (LLL) a shape census can be checked
+against its formula, not only counted.**
+
+**7. THE QUEUE NOW.** `166 missing, READY 158 / BLOCKED 3`, share 0.488 %. The head's closure is
+**10 bodies / 6 116 B**, and `atn_Model_updateMatrices`'s own closure is **9 bodies / 5 640 B**:
+its 1 036-byte root (0.784 %, 1.6x the whole remaining 166) plus 8 leaves — `fn_800910D4` (1 456 B),
+`fn_80090C58` (1 148), `fn_800909B0` (680), `fn_8009A2C0` (464), `fn_8009A0F8` (456), `fn_80090834`
+(200), `fn_800908FC` (180) and `fn_805ED5A0` (20, a HID2 spin whose `len` with the top bit set never
+exits). The four game_radar.c bodies are 0.000 % and the two game_focus.c ones are 0.014 % / 0.005 %,
+so **the root's closure is now the whole of the remaining work in this branch of the tree**.

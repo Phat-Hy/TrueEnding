@@ -293,6 +293,32 @@ int main(void) {
                                             (const void*)(uintptr_t)TLS_CASE_MT_VEC,
                                             f32_of(tls_case_mt_alpha(index)));
             break;
+        /* ---- AP-FR: the four remaining leaves of `atn_Model_updateMatrices`'s closure --------- */
+        case TLS_CASE_BLEND2:
+        case TLS_CASE_BLEND3:
+            /* The two blend loops: the record array, the four-matrix source array and the poisoned
+             * three-matrix destination are `tls_case_write`'s; the COUNT is 1..3 by construction.
+             * `ret` is the ADVANCED r3 (`record + count * stride`), which is the loop's trip count
+             * made observable - the tree's `void` declaration hides it, the retail does not. */
+            ret = (fn == TLS_CASE_BLEND2)
+                      ? fn_80099F74((void*)(uintptr_t)TLS_CASE_BLEND_REC,
+                                    (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                                    (void*)(uintptr_t)TLS_CASE_BLEND_OUT,
+                                    tls_case_bl_count(index))
+                      : fn_8009A018((void*)(uintptr_t)TLS_CASE_BLEND_REC,
+                                    (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                                    (void*)(uintptr_t)TLS_CASE_BLEND_OUT,
+                                    tls_case_bl_count(index));
+            break;
+        case TLS_CASE_DCZERO:
+            /* the unaligned start is the case: `dcbz` aligns DOWN, so (count 32, offset 0) zeroes
+             * one block and (32, 1) zeroes two */
+            DCZeroRange((void*)(uintptr_t)(TLS_CASE_DCZ + tls_case_dcz_offset(index)),
+                        tls_case_dcz_count(index));
+            break;
+        case TLS_CASE_EVMGR:
+            ret = fn_80476130((const void*)(uintptr_t)TLS_CASE_EVMGR_SELF);
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

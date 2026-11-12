@@ -230,7 +230,7 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -258,6 +258,14 @@ def fixture_table_lines(per_kind=3):
             #    three `r=` groups read THROUGH `entry[8]`, and a LOG DIGEST - `lg=` - because this
             #    kind's log reaches fourteen events and a partly printed log is a silent hole. Its
             #    proof is the 2 048-case comparison plus `code_test.c`'s `test_target_textures()`.
+            # 36 TLS_CASE_BLEND2 and 37 TLS_CASE_BLEND3 (AP-FR) are contiguous word lists but THIRTY-SIX
+            #    words long, the same shape and the same reason as 31: the region is three matrices
+            #    because the body writes `count` of them and the unreached ones stay poisoned. Their
+            #    bit-exact proof is `code_test.c`'s `test_matrix_blend()`, which computes the blend
+            #    from the operands with small integers.
+            # 38 TLS_CASE_DCZERO (AP-FR) prints six named words and a DIGEST over a 96-word block
+            #    (`b0= b1= b2= b8= past= dig=`), so it is not a word list either. Its proof is the
+            #    2 048-case comparison plus `code_test.c`'s `test_zero_range()`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

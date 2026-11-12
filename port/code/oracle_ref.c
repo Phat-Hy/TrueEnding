@@ -394,6 +394,147 @@ static void o_fn_8009A504(CPUState* c, u32 out, u32 a, u32 b, u32 idx, u32 count
     for (i = 0; i < 6u; ++i) g[26 + i] = save[i];       /* lmw r26, 8(r1)       @0x8009A570 */
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): the four remaining leaves of `atn_Model_updateMatrices`'s closure, read a
+ * SECOND time against cpu.c's paired-single models.
+ *
+ * The two blend loops are the same twelve-instruction idiom repeated six times per matrix, so the
+ * three idioms are factored ONCE each, with the retail's own instructions in the comment - and the
+ * bodies below keep the retail's register numbers, its `mulli` (SIGNED, `(u32)((s64)(s32)x * 48)`
+ * exactly as the chunk renders it) and its DO-WHILE (`bc 16, 0` = `bdnz`, tested AFTER the
+ * decrement, so a count of 0 walks 2^32 matrices).
+ *
+ * A LOAD THAT FAULTS does not update its GPR in the reference (`if (ctx->exception) return;` comes
+ * BEFORE `gpr[7] = ea` in the chunk's rendering), and these models ignore the bool for the same
+ * reason the file's `o_psq_l` wrapper always has: a fault cannot happen here, because the case set
+ * keeps every operand inside mapped MEM1. Stated rather than silently assumed.
+ * ============================================================================================= */
+/* `psq_lux fD, rN, r4, 0, 0` then five `psq_lu 8(rN)`: ONE Mtx into fD..fD+5, and the UPDATE form
+ * walks `*reg` (the chunk renders every one of the six as `gpr = ea`). */
+static void o_psq_mtx6(CPUState* c, u8 first, u32* reg, u32 base, u32 cia) {
+    u32 ea = *reg + base;                           /* psq_lux: ea = rN + r4, INDEXED */
+    u8 k;
+    ppc_psq_load(c, first, ea, false, 0u, true, cia);
+    *reg = ea;
+    for (k = 1u; k < 6u; ++k) {                     /* psq_lu f(D+k), 8(rN), 0, 0 */
+        ea = *reg + 8u;
+        ppc_psq_load(c, (u8)(first + k), ea, false, 0u, false, cia);
+        *reg = ea;
+    }
+}
+/* six `psq_stu fD, 8(r5)`: the destination register starts EIGHT BYTES BELOW the first write. */
+static void o_psq_st_mtx6(CPUState* c, u8 first, u32* reg) {
+    u8 k;
+    for (k = 0u; k < 6u; ++k) {
+        u32 ea = *reg + 8u;
+        ppc_psq_store(c, (u8)(first + k), ea, false, 0u, false, 0u);
+        *reg = ea;
+    }
+}
+/* the six lanes of `ps_muls0 fN, fN, fW` and of `ps_madds0 fN, fS, fW, fN` - one instruction each */
+static void o_blend_muls0(CPUState* c, u8 first, u8 w) {
+    u8 k;
+    for (k = 0u; k < 6u; ++k) ppc_ps_muls0(c, (u8)(first + k), (u8)(first + k), w);
+}
+static void o_blend_madds0(CPUState* c, u8 first, u8 src, u8 w) {
+    u8 k;
+    for (k = 0u; k < 6u; ++k) ppc_ps_madds0(c, (u8)(first + k), (u8)(src + k), w, (u8)(first + k));
+}
+
+/* ---- u32 fn_80099F74(u32 rec, u32 src, u32 out, u32 count)   retail 0x80099F74, 41 instructions */
+static u32 o_fn_80099F74(CPUState* c, u32 rec, u32 src, u32 out, u32 count) {
+    u32* g = c->gpr;
+
+    g[3] = rec;                                     /* r3 = the record array  */
+    g[4] = src;                                     /* r4 = the source array  */
+    g[5] = out;                                     /* r5 = the destination   */
+    g[6] = count;                                   /* r6 = the count         */
+    c->ctr = g[6];                                  /* mtctr r6               @0x80099F74 */
+    g[5] = g[5] + (u32)(s32)(-8);                   /* addi r5, r5, -8        @0x80099F78 */
+    do {
+        g[7] = mem_read32(c, g[3] + 4u);            /* lwz r7, 4(r3)          @0x80099F7C */
+        g[8] = mem_read32(c, g[3] + 12u);           /* lwz r8, 12(r3)         @0x80099F80 */
+        o_lfs(c, 0, g[3] + 8u);                     /* lfs f0, 8(r3)          @0x80099F84 */
+        o_lfs(c, 1, g[3] + 16u);                    /* lfs f1, 16(r3)         @0x80099F88 */
+        g[7] = (u32)((s64)(s32)g[7] * (s64)(s32)48);   /* mulli r7, r7, 48   @0x80099F8C */
+        g[8] = (u32)((s64)(s32)g[8] * (s64)(s32)48);   /* mulli r8, r8, 48   @0x80099F90 */
+        o_psq_mtx6(c, 2u, &g[7], g[4], 0x80099F94u);   /* psq_lux f2,f3,f4,f5,f6,f7  @0x80099F94 */
+        o_psq_mtx6(c, 8u, &g[8], g[4], 0x80099FACu);   /* psq_lux f8..f13            @0x80099FAC */
+        o_blend_muls0(c, 2u, 0u);                   /* ps_muls0 fN, fN, f0    @0x80099FC4 */
+        o_blend_madds0(c, 2u, 8u, 1u);              /* ps_madds0 fN, f(N+6), f1, fN @0x80099FDC */
+        o_psq_st_mtx6(c, 2u, &g[5]);                /* psq_stu f2..f7         @0x80099FF4 */
+        g[3] = g[3] + (u32)(s32)(20);               /* addi r3, r3, 20        @0x8009A00C */
+    } while (--c->ctr != 0u);                       /* bc 16, 0, 0x80099F7C   @0x8009A010 */
+    return g[3];                                    /* r3 comes back ADVANCED */
+}
+
+/* ---- u32 fn_8009A018(u32 rec, u32 src, u32 out, u32 count)   retail 0x8009A018, 56 instructions */
+static u32 o_fn_8009A018(CPUState* c, u32 rec, u32 src, u32 out, u32 count) {
+    u32* g = c->gpr;
+
+    g[3] = rec;
+    g[4] = src;
+    g[5] = out;
+    g[6] = count;
+    c->ctr = g[6];                                  /* mtctr r6               @0x8009A018 */
+    g[5] = g[5] + (u32)(s32)(-8);                   /* addi r5, r5, -8        @0x8009A01C */
+    do {
+        g[7] = mem_read32(c, g[3] + 4u);            /* lwz r7, 4(r3)          @0x8009A020 */
+        g[8] = mem_read32(c, g[3] + 12u);           /* lwz r8, 12(r3)         @0x8009A024 */
+        o_lfs(c, 0, g[3] + 8u);                     /* lfs f0, 8(r3)          @0x8009A028 */
+        o_lfs(c, 1, g[3] + 16u);                    /* lfs f1, 16(r3)         @0x8009A02C */
+        g[7] = (u32)((s64)(s32)g[7] * (s64)(s32)48);   /* mulli r7, r7, 48   @0x8009A030 */
+        g[8] = (u32)((s64)(s32)g[8] * (s64)(s32)48);   /* mulli r8, r8, 48   @0x8009A034 */
+        o_psq_mtx6(c, 2u, &g[7], g[4], 0x8009A038u);   /* psq_lux f2..f7      @0x8009A038 */
+        o_psq_mtx6(c, 8u, &g[8], g[4], 0x8009A050u);   /* psq_lux f8..f13     @0x8009A050 */
+        o_blend_muls0(c, 2u, 0u);                   /* ps_muls0 fN, fN, f0    @0x8009A068 */
+        o_blend_madds0(c, 2u, 8u, 1u);              /* ps_madds0 fN, f(N+6), f1, fN @0x8009A080 */
+        g[8] = mem_read32(c, g[3] + 20u);           /* lwz r8, 20(r3)         @0x8009A098 */
+        o_lfs(c, 1, g[3] + 24u);                    /* lfs f1, 24(r3)         @0x8009A09C */
+        g[8] = (u32)((s64)(s32)g[8] * (s64)(s32)48);   /* mulli r8, r8, 48   @0x8009A0A0 */
+        o_psq_mtx6(c, 8u, &g[8], g[4], 0x8009A0A4u);   /* psq_lux f8..f13     @0x8009A0A4 */
+        o_blend_madds0(c, 2u, 8u, 1u);              /* ps_madds0 fN, f(N+6), f1, fN @0x8009A0BC */
+        o_psq_st_mtx6(c, 2u, &g[5]);                /* psq_stu f2..f7         @0x8009A0D4 */
+        g[3] = g[3] + (u32)(s32)(28);               /* addi r3, r3, 28        @0x8009A0EC */
+    } while (--c->ctr != 0u);                       /* bc 16, 0, 0x8009A020   @0x8009A0F0 */
+    return g[3];
+}
+
+/* ---- void DCZeroRange(u32 addr, u32 nBytes)   retail 0x805ED220, 11 instructions --------------
+ * `cpu.c` has NO `ppc_dcbz`; the accepted rendering INLINES it (chunk_0378's `label_805ED23C`:
+ * `ea &= ~31` then eight `mem_write32(ctx, ea + i, 0)`), so `o_dcbz32` is that same model and the
+ * comparison is between the chunk's rendering and the port's transcription of it - which is the
+ * strongest pair available for an instruction the reference does not have a function for. */
+static void o_dcbz32(CPUState* c, u32 ea) {
+    u32 base = ea & ~31u;
+    u32 i;
+    for (i = 0u; i < 32u; i += 4u) mem_write32(c, base + i, 0u);
+}
+static void o_DCZeroRange(CPUState* c, u32 addr, u32 nBytes) {
+    u32 r3 = addr;
+    u32 r4 = nBytes;
+    u32 r5;
+
+    if (r4 == 0u) return;                           /* cmplwi r4, 0 ; bclr 4, 1  @0x805ED220 */
+    r5 = r3 & 31u;                                  /* rlwinm r5, r3, 0, 27, 31  @0x805ED228 */
+    r4 = r4 + r5;                                   /* add r4, r4, r5            @0x805ED22C */
+    r4 = r4 + 31u;                                  /* addi r4, r4, 31           @0x805ED230 */
+    r4 = r4 >> 5;                                   /* rlwinm r4, r4, 27, 5, 31  @0x805ED234 */
+    c->ctr = r4;                                    /* mtctr r4                  @0x805ED238 */
+    do {
+        o_dcbz32(c, r3);                            /* dcbz 0, r3                @0x805ED23C */
+        r3 = r3 + 32u;                              /* addi r3, r3, 32           @0x805ED240 */
+    } while (--c->ctr != 0u);                       /* bc 16, 0, 0x805ED23C      @0x805ED244 */
+}
+
+/* ---- u32 fn_80476130(u32 self)   retail 0x80476130, 6 instructions ----------------------------- */
+static u32 o_fn_80476130(CPUState* c, u32 self) {
+    u32 r3 = mem_read32(c, self + 4u);              /* lwz r3, 4(r3)      @0x80476130 */
+    if (r3 == 0u)                                   /* cmpwi r3, 0 ; beq  @0x80476134 */
+        return 0u;                                  /* li r3, 0           @0x80476144 */
+    return mem_read32(c, r3 + 108u);                /* lwz r3, 108(r3)    @0x8047613C */
+}
+
 /* ---- the driver ------------------------------------------------------------------------------ */
 static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
 
@@ -1936,6 +2077,21 @@ int main(void) {
             ret = o_atn_Lockon_updateTargetTextures(&s_cpu, TLS_CASE_MT_SELF,
                                                     tls_case_mt_target(index), TLS_CASE_MT_VEC,
                                                     tls_case_mt_alpha(index));
+        } else if (fn == TLS_CASE_BLEND2) {
+            /* AP-FR: the two-term blend. The COUNT comes from the shared generator and is 1..3 -
+             * never 0, because the body's `bdnz` makes 0 a 2^32-iteration walk (see code_cases.h). */
+            ret = o_fn_80099F74(&s_cpu, TLS_CASE_BLEND_REC, TLS_CASE_BLEND_SRC,
+                                TLS_CASE_BLEND_OUT, tls_case_bl_count(index));
+        } else if (fn == TLS_CASE_BLEND3) {
+            ret = o_fn_8009A018(&s_cpu, TLS_CASE_BLEND_REC, TLS_CASE_BLEND_SRC,
+                                TLS_CASE_BLEND_OUT, tls_case_bl_count(index));
+        } else if (fn == TLS_CASE_DCZERO) {
+            /* AP-FR: the dcbz range over a poisoned block; the two arguments are the case. */
+            o_DCZeroRange(&s_cpu, TLS_CASE_DCZ + tls_case_dcz_offset(index),
+                          tls_case_dcz_count(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_EVMGR) {
+            ret = o_fn_80476130(&s_cpu, TLS_CASE_EVMGR_SELF);
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven

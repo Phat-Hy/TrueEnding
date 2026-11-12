@@ -93,6 +93,33 @@
 #define TLS_CASE_MT_ROWS  14u          /* the lattice's rows, one per `m / 4` block            */
 #define TLS_CASE_MT_FREE_FN 0x800D5808u /* the retail address of `atn_LH_Texture_destructAndFree` */
 
+/* 5c.46 AP-FR (BATCH 16): the four leaves of `atn_Model_updateMatrices`'s closure.
+ *
+ *   TLS_CASE_BLEND_REC  3 RECORDS for the two blend loops. The bodies walk them with a 0x14
+ *                       (fn_80099F74) / 0x1c (fn_8009A018) stride; 0x60 holds three of the wider
+ *                       one with room to spare.
+ *   TLS_CASE_BLEND_SRC  FOUR matrices, because the tuple table indexes 0..3 and an index of 3 has
+ *                       to be a real matrix - a case set that only ever addresses 0..2 cannot tell
+ *                       a correct index from one clamped into range.
+ *   TLS_CASE_BLEND_OUT  THREE matrices, POISONED whole: the destination has to be `count` matrices
+ *                       long because the loop writes `count` of them, and the poison is what makes
+ *                       a matrix the body did not write a differing word.
+ *   TLS_CASE_DCZ        384 poisoned bytes for `DCZeroRange`. The longest case is 31 bytes of
+ *                       unaligned offset plus 0x100 bytes of count = 9 blocks = 0x120 bytes zeroed,
+ *                       so the block holds every byte that can be touched AND the words past it
+ *                       (which must survive).
+ *   TLS_CASE_EVMGR_*    the getter's `self` and the block its `+4` may point at (`+0x6c` is read).
+ * --------------------------------------------------------------------------------------------- */
+#define TLS_CASE_BLEND_REC   (TLS_CASE_SCRATCH + 0xE500u)   /* 3 records, 0x60 bytes          */
+#define TLS_CASE_BLEND_SRC   (TLS_CASE_SCRATCH + 0xE600u)   /* 4 matrices, 0x30 each          */
+#define TLS_CASE_BLEND_OUT   (TLS_CASE_SCRATCH + 0xE800u)   /* 3 matrices, poisoned           */
+#define TLS_CASE_BLEND_MTXS  3u
+#define TLS_CASE_BLEND_WORDS (TLS_CASE_BLEND_MTXS * 12u)    /* 36 compared words              */
+#define TLS_CASE_DCZ         (TLS_CASE_SCRATCH + 0xEA00u)   /* 0x180 bytes, poisoned          */
+#define TLS_CASE_DCZ_BYTES   0x180u
+#define TLS_CASE_EVMGR_SELF  (TLS_CASE_SCRATCH + 0xEC00u)   /* the object                    */
+#define TLS_CASE_EVMGR_TGT   (TLS_CASE_SCRATCH + 0xEC80u)   /* the block `self->[4]` points at */
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -237,7 +264,17 @@ enum tls_case_fn {
      * update. Its subject is a 0x18-byte ENTRY whose +8 record is allocated lazily by `mem_alloc`,
      * plus the two-guard free at the bottom, and a TEST-FIRST loop whose count is a case input. */
     TLS_CASE_MEMTEX = 35,        /* atn_Lockon_updateTargetTextures (retail 0x800954DC)    */
-    TLS_CASE_KINDS = 36
+
+    /* ---- AP-FR (BATCH 16): the LAST LEAVES OF `atn_Model_updateMatrices`'s CLOSURE -------------
+     * Four bodies and four kinds. They are the d2/d1 leaves that the closure pricer named AFTER
+     * `atn_HUD_projectWorldPoints`'s own branch was paid: the root needs them, they do not need
+     * the root, and three of them are pure arithmetic (a blend of two or three matrices, a dcbz
+     * range, a two-load getter) rather than bookkeeping. */
+    TLS_CASE_BLEND2 = 36,        /* fn_80099F74 - out = A*wA + B*wB        (retail 0x80099F74) */
+    TLS_CASE_BLEND3 = 37,        /* fn_8009A018 - out = A*wA + B*wB + C*wC (retail 0x8009A018) */
+    TLS_CASE_DCZERO = 38,        /* DCZeroRange - 32-byte blocks from an UNALIGNED start (0x805ED220) */
+    TLS_CASE_EVMGR  = 39,        /* fn_80476130 - self->[4] ? self->[4]->[0x6c] : 0 (0x80476130) */
+    TLS_CASE_KINDS = 40
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -540,6 +577,97 @@ static unsigned int tls_case_mt_target(unsigned int index) {
         tls_case_mt_count(index) == 3u)
         return 0u;
     return TLS_CASE_MT_OLD;
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): the case sets of `atn_Model_updateMatrices`'s four remaining leaves.
+ *
+ * THE BLEND LOOPS. Two axes, MIXED RADIX so the pair is a full lattice: `count = m % 3` (the radix
+ * 3 axis) and `tuple = (m / 3) % 12` (the radix after it). m = 0..35 then covers all 36 cells
+ * exactly once, and 2 048 / 40 gives 52 ordinals, so the lattice is covered with room to spare.
+ * THE RADIX MUST READ THE PREVIOUS AXIS'S MODULUS - `(m / 2) % 3` on a `m % 6` axis is AP-FN's
+ * trap (AAA): both had period 6, the one pair that mattered never occurred, and `differing: 0` was
+ * true and worthless. Here the divisor is 3, exactly the modulus of the axis above it.
+ *
+ * THE COUNT IS 1..3 AND NEVER 0. Both bodies are `mtctr` + `bdnz` DO-WHILES, so a count of 0
+ * decrements CTR to 0xFFFFFFFF and walks ~2^32 matrices through the destination - a hang, not a
+ * failure (AP-FN trap (RR)'s worse half). The retail's own caller guards it, so count 0 is
+ * unreachable in the game; it is DERIVED here and NOT DRIVEN, and `code_test.c` states it.
+ *
+ * THE INDICES come from a TWELVE-TUPLE table rather than `m % 4` per term, because three independent
+ * modulo-4 axes over 52 ordinals only reach 52 of the 64 triples and, worse, the ORDER of the terms
+ * would be uncorrelated with the count. The table is built so that 3 appears in every position,
+ * `idxA != idxB` in most rows, and several rows have all three equal (which is the only way to tell
+ * an implementation that skips the multiply from one that does not: a zero weight on a repeated
+ * index is a different number from a missing term).
+ *
+ * THE WEIGHTS ARE RAW WORDS, stored where the body's `lfs` reads them. Every eighth case therefore
+ * hands the multiply a NaN / infinity / denormal / ±0 from the shared specials table, and the two
+ * implementations must agree BIT FOR BIT - the same exposure `PSMTXConcat`'s case set already has.
+ * ============================================================================================= */
+static unsigned int tls_case_bl_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+static unsigned int tls_case_bl_count(unsigned int index) {
+    return 1u + (tls_case_bl_ord(index) % 3u);          /* 1..3, never 0 (see above) */
+}
+static void tls_case_bl_idx(unsigned int index, unsigned int* ia, unsigned int* ib,
+                            unsigned int* ic) {
+    static const unsigned char tup[12][3] = {
+        { 0u, 1u, 2u }, { 3u, 2u, 1u }, { 1u, 3u, 0u }, { 2u, 0u, 3u },
+        { 3u, 3u, 2u }, { 0u, 2u, 1u }, { 1u, 1u, 3u }, { 2u, 3u, 0u },
+        { 0u, 0u, 2u }, { 3u, 1u, 1u }, { 2u, 2u, 3u }, { 1u, 0u, 2u }
+    };
+    unsigned int t = (tls_case_bl_ord(index) / 3u) % 12u;
+    *ia = (unsigned int)tup[t][0];
+    *ib = (unsigned int)tup[t][1];
+    *ic = (unsigned int)tup[t][2];
+}
+/* one LCG stream per SOURCE MATRIX, `index * 11 + k` for k = 0..3: four streams that share no base
+ * with each other, with the AP-FM/AP-FO matrices (`index`, `index * 3`, `index * 7`, `index * 13`),
+ * or with the weights below (`index * 11 + 4..6`). */
+static void tls_case_bl_src(unsigned int index, unsigned int k, unsigned int w[TLS_CASE_WORDS]) {
+    tls_case_words(index * 11u + k, w);
+}
+static unsigned int tls_case_bl_weight(unsigned int index, unsigned int slot) {
+    unsigned int w[TLS_CASE_WORDS];
+    tls_case_words(index * 11u + 4u + slot, w);
+    return w[0];
+}
+
+/* `DCZeroRange`: THE OFFSET INSIDE THE 32-BYTE BLOCK IS THE CASE. `dcbz` aligns DOWN, so the count
+ * adds `addr & 31` before rounding up; the pair (nBytes = 32, off = 0) makes ONE block while
+ * (32, 1) makes TWO, and that pair is the whole idiom. Radix: `len = m % 6`, `off = (m / 6) % 8` -
+ * 48 cells, and 2 048 / 40 gives 52 ordinals, so all 48 occur. The longest range (0x100 bytes at
+ * off 31) zeroes 9 blocks = 0x120 bytes, which is why the block is 0x180 and its last 0x60 bytes
+ * are the "nothing past the end" check. */
+static const unsigned int tls_case_dcz_off[8] = { 0u, 1u, 4u, 8u, 16u, 24u, 28u, 31u };
+static const unsigned int tls_case_dcz_len[6] = { 0u, 1u, 31u, 32u, 33u, 0x100u };
+static unsigned int tls_case_dcz_offset(unsigned int index) {
+    unsigned int m = tls_case_bl_ord(index);
+    return tls_case_dcz_off[(m / 6u) % 8u];
+}
+static unsigned int tls_case_dcz_count(unsigned int index) {
+    unsigned int m = tls_case_bl_ord(index);
+    return tls_case_dcz_len[m % 6u];
+}
+
+/* `fn_80476130`: the NULL GUARD is the case, and it is split 1-in-3 rather than 1-in-2 because the
+ * non-null arm carries the offset and the pointer width (AP-FQ trap (III): a dimension that
+ * switches the body off must not be half the lattice). The word the getter returns and the word
+ * just BELOW the offset are both generated, so `+0x6c` and not `+0x68` is a compared difference. */
+static unsigned int tls_case_ev_null(unsigned int index) {
+    return (tls_case_bl_ord(index) % 3u) == 0u ? 1u : 0u;
+}
+static unsigned int tls_case_ev_word(unsigned int index) {
+    unsigned int w[TLS_CASE_WORDS];
+    tls_case_words(index * 5u + 2u, w);
+    return w[0];
+}
+static unsigned int tls_case_ev_word68(unsigned int index) {
+    unsigned int w[TLS_CASE_WORDS];
+    tls_case_words(index * 5u + 3u, w);
+    return w[0] | 1u;                    /* never equal to the +0x6c word, by construction */
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1222,6 +1350,79 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_MT_VEC + 4u, w[1]);
         return;
     }
+    if (fn == TLS_CASE_BLEND2 || fn == TLS_CASE_BLEND3) {
+        /* AP-FR: the two matrix-blend loops.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE FOURTH TIME (AP-MF's matrix arms,
+         * AP-FP's, AP-FQ's, and now this): ordinals 36 and 37 are >= DTOR, so an arm placed below
+         * the range would run the closure's seeding, `return`, and leave BOTH SIDES reading the
+         * previous case's records - and agreeing.
+         *
+         * THE RECORD IS BUILT WITH THE BODY'S OWN STRIDE (0x14 for the two-term blend, 0x1c for the
+         * three-term one), not a comfortable 0x20: the stride is part of the body, and a case built
+         * on a wider layout would read the second record from the wrong place for a body that got
+         * the `addi` wrong - which is exactly the kind of thing that has to be a DIFF.
+         *
+         * The four source matrices are written whole; the destination's three matrices are poisoned
+         * with a per-word pattern so a matrix the body does not write is a differing word, and so
+         * is a matrix written twice. */
+        unsigned int ws[TLS_CASE_WORDS];
+        unsigned int ia, ib, ic;
+        unsigned int count = tls_case_bl_count(index);
+        unsigned int stride = (fn == TLS_CASE_BLEND2) ? 0x14u : 0x1cu;
+        int k;
+
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_bl_src(index, (unsigned int)k, ws);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_BLEND_SRC + off + 4u * (unsigned int)i, ws[i]);
+        }
+        tls_case_bl_idx(index, &ia, &ib, &ic);
+        for (k = 0; k < (int)count; ++k) {           /* only the RECORDS the loop reaches */
+            unsigned int rec = TLS_CASE_BLEND_REC + stride * (unsigned int)k;
+            unsigned int kk = (unsigned int)k;
+            for (i = 0; i < 8; ++i) store(rec + 4u * (unsigned int)i, 0xA5A5A5A5u);
+            store(rec + 0x04u, (ia + kk) & 3u);      /* index A: a WORD, scaled by 0x30 in the body */
+            store(rec + 0x08u, tls_case_bl_weight(index, 0u + kk));
+            store(rec + 0x0cu, (ib + kk) & 3u);
+            store(rec + 0x10u, tls_case_bl_weight(index, 1u + kk));
+            if (fn == TLS_CASE_BLEND3) {
+                store(rec + 0x14u, (ic + kk) & 3u);
+                store(rec + 0x18u, tls_case_bl_weight(index, 2u + kk));
+            }
+        }
+        /* the record PAST the count keeps a recognisable pattern, so a loop that runs once too far
+         * reads garbage AND writes an extra matrix - two differing fields instead of one */
+        for (i = 0; i < 0x10; ++i)
+            store(TLS_CASE_BLEND_REC + stride * (unsigned int)count + 4u * (unsigned int)i,
+                  0x5A5A5A5Au);
+        for (i = 0; i < (int)TLS_CASE_BLEND_WORDS; ++i)
+            store(TLS_CASE_BLEND_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
+    if (fn == TLS_CASE_DCZERO) {
+        /* AP-FR: the poisoned block, then nothing else - the case is the two arguments, and the
+         * block has to be poisoned BEFORE the call so that "the body zeroed the right blocks" is a
+         * comparison and not a coincidence with whatever was there. */
+        for (i = 0; i < (int)(TLS_CASE_DCZ_BYTES / 4u); ++i)
+            store(TLS_CASE_DCZ + 4u * (unsigned int)i, 0xA5A5A5A5u ^ w[i & 15u]);
+        return;
+    }
+    if (fn == TLS_CASE_EVMGR) {
+        /* AP-FR: the getter. `self->[4]` is either 0 or the address of a real block - NEVER a
+         * poisoned pointer: a wild read is a fault in the harness, not a case (AP-FN trap (RR)).
+         * The block carries a generated word at +0x6c and a DIFFERENT one at +0x68, so "the offset
+         * is 0x6c" is a compared difference rather than an assumption. */
+        unsigned int tgt = TLS_CASE_EVMGR_TGT;
+        for (i = 0; i < 0x80u / 4u; ++i) store(tgt + 4u * (unsigned int)i, 0x5A5A5A5Au);
+        store(tgt + 0x68u, tls_case_ev_word68(index));
+        store(tgt + 0x6cu, tls_case_ev_word(index));
+        store(TLS_CASE_EVMGR_SELF + 0x00u, 0xE7E70000u);
+        store(TLS_CASE_EVMGR_SELF + 0x04u,
+              tls_case_ev_null(index) ? 0u : tgt);               /* the one slot the body loads */
+        store(TLS_CASE_EVMGR_SELF + 0x08u, tls_case_ev_word(index) ^ 0xFFFFFFFFu);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -1552,6 +1753,26 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
+    if (fn == TLS_CASE_DCZERO) {
+        /* AP-FR: `DCZeroRange` writes ZEROES into 32-byte blocks, so the payload cannot be "the
+         * words the body wrote" - the interesting words are the ones it must NOT have written and
+         * the ones on either side of a block boundary. The line prints six words at the addresses
+         * that decide the cases (the offset-0 block, the offset-31 block, the second and third
+         * blocks, the last block the longest range reaches, and the first word PAST every range)
+         * plus a digest of the whole block, so a wrong block count and a wrong alignment are both
+         * visible and neither is a call log.
+         *
+         * A DIGEST IS WEAKER THAN A WINDOW for diagnosis and it is used here because the block is
+         * 96 words and a fixture row holds 16 - the same trade AP-FJ's locked-cache kind makes. */
+        n += __builtin_sprintf(line + n, " b0=%08X e0=%08X b1=%08X b2=%08X b8=%08X past=%08X",
+                               read(TLS_CASE_DCZ + 0x00u), read(TLS_CASE_DCZ + 0x1cu),
+                               read(TLS_CASE_DCZ + 0x20u), read(TLS_CASE_DCZ + 0x40u),
+                               read(TLS_CASE_DCZ + 0x100u), read(TLS_CASE_DCZ + 0x140u));
+        n += __builtin_sprintf(line + n, " dig=%08X",
+                               tls_case_digest(TLS_CASE_DCZ, TLS_CASE_DCZ_BYTES / 4u, read));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     /* AP-FK: `TLS_CASE_DEPTHGET` is a contiguous word list (the return field plus the fifteen-word
      * slot window), so it is NOT part of this branch even though its ordinal is above DTOR - it
      * falls through to the generic arm below, where `kind_region_base`/`count` describe it. The
@@ -1701,6 +1922,14 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
      * still poisoned - so a wrong INDEX is a differing word in a known position. */
     else if (fn == TLS_CASE_FOCUSIDX)   { addr = TLS_CASE_FOCUS_OUT;
                                           count = (int)TLS_CASE_FOCUS_WORDS; }
+    /* AP-FR: the two blend loops write `count` (1..3) matrices of three, and the poison on the ones
+     * they do not reach is the point - so the region is all three matrices, exactly as AP-FM's
+     * walker's is. 36 words is more than a fixture row holds, which is why both kinds are on the
+     * emitter's skip list and their bit-exact proof is `code_test.c`'s `test_matrix_blend()`. */
+    else if (fn == TLS_CASE_BLEND2)     { addr = TLS_CASE_BLEND_OUT;
+                                          count = (int)TLS_CASE_BLEND_WORDS; }
+    else if (fn == TLS_CASE_BLEND3)     { addr = TLS_CASE_BLEND_OUT;
+                                          count = (int)TLS_CASE_BLEND_WORDS; }
 
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));

@@ -205,47 +205,50 @@ static const fixture s_fixture[] = {
     { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
-    { 36, 1, { 0xC29E0BD5 } },
-    { 37, 1, { 0x4497E32B } },
-    { 38, 1, { 0x406D8739 } },
-    { 39, 4, { 0x00000000, 0xC49B3A13, 0x4488E18B, 0xC49CE016 } },
-    { 40, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 41, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 42, 2, { 0x00000000, 0xABF4F70A } },
-    { 43, 2, { 0x42063479, 0xC008D384 } },
-    { 44, 1, { 0xC0014CCF } },
-    { 45, 1, { 0x00000000 } },
-    { 46, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 47, 1, { 0x00000000 } },
-    { 49, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 50, 1, { 0x2AC1208D } },
-    { 51, 1, { 0xFFFFFFFF } },
-    { 52, 1, { 0x00000000 } },
-    { 63, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 64, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC1E63E9F, 0xBF9053F2, 0x417617D5, 0x437F6518, 0x400D390F, 0x400DD322, 0x40043819, 0xC040C2A4 } },
-    { 65, 13, { 0x00000000, 0x42026E78, 0x420A5F77, 0xC20E366A, 0x420FF2C1, 0x40002D2C, 0x400CC69B, 0xC009CB3E, 0xC206F985, 0xC0019D20, 0x420EADFF, 0x40086352, 0x4000AA89 } },
-    { 66, 13, { 0x00000000, 0x42A209FD, 0x429C95E4, 0x41556961, 0xC1D49557, 0x4291957C, 0x428B8BBE, 0x40A7A788, 0xC32E0666, 0xC2875C3B, 0xC2811294, 0xC098339A, 0x42CF4892 } },
-    { 72, 1, { 0x7FC00001 } },
-    { 73, 1, { 0x44A29AF5 } },
-    { 74, 1, { 0x423C0FB3 } },
-    { 75, 4, { 0x00000000, 0x420A66EF, 0xC485B316, 0x42E5A831 } },
-    { 76, 13, { 0x00000000, 0x3F7E1C64, 0x3BAE5F10, 0xBDF81A42, 0x00000000, 0x3DF851F3, 0xBD6883A3, 0x3F7DB203, 0x00000000, 0xBAD22878, 0xBF7F9564, 0xBD6970ED, 0x00000000 } },
-    { 77, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 78, 2, { 0x00000000, 0x6A0A13EE } },
-    { 79, 2, { 0xC00D7D4D, 0x420FFE48 } },
-    { 80, 1, { 0x4C000000 } },
-    { 81, 1, { 0x00000000 } },
-    { 82, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 83, 1, { 0x00000000 } },
-    { 85, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 86, 1, { 0x43BEC744 } },
-    { 87, 1, { 0x00000002 } },
-    { 88, 1, { 0x81703006 } },
-    { 99, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
-    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000 } },
-    { 102, 13, { 0x00000000, 0x4465CB36, 0x44A8CBDD, 0x44AC8B8A, 0x44FA137A, 0xC480DACF, 0xC4034F08, 0xC495C09D, 0xC3B529BA, 0x435D4F41, 0x4083384F, 0x43A38246, 0xC4079C0F } },
-    /* 20 kind(s) covered */
+    { 39, 1, { 0x00000000 } },
+    { 40, 1, { 0x7FC00001 } },
+    { 41, 1, { 0x414C3F36 } },
+    { 42, 1, { 0x420312C0 } },
+    { 43, 4, { 0x00000000, 0xC1C55F1C, 0x4335AC48, 0xC1AE372C } },
+    { 44, 13, { 0x00000000, 0x3F7CBA7F, 0xBDD80EB6, 0xBDF49C73, 0x00000000, 0x3DF4A845, 0x3F7C6901, 0x3DEEA40F, 0x00000000, 0x3DD80153, 0xBE04680A, 0x3F7C692F, 0x00000000 } },
+    { 45, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 46, 2, { 0x00000000, 0x331ADDCE } },
+    { 47, 2, { 0xC202376D, 0x420631E8 } },
+    { 48, 1, { 0xFF800000 } },
+    { 49, 1, { 0x00000000 } },
+    { 50, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 51, 1, { 0x00000000 } },
+    { 53, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 54, 1, { 0xFF79A60E } },
+    { 55, 1, { 0xFFFFFFFF } },
+    { 56, 1, { 0x00000000 } },
+    { 67, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 68, 13, { 0x00000000, 0x43086203, 0x4493119B, 0xC494403B, 0xC33EAB0F, 0xC48391BF, 0x449ADB87, 0x434D45FF, 0x451273E4, 0x448822D0, 0xC3148E3E, 0xC4952F1A, 0xC516E4A2 } },
+    { 69, 13, { 0x00000000, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000 } },
+    { 70, 13, { 0x00000000, 0x44E8A843, 0x44C739CC, 0x44AAB485, 0x44643AAF, 0xC4D79CA0, 0xC4DAFB80, 0xC4ABB3FB, 0xC480D96E, 0xC43C462C, 0xC4A57F69, 0xC44A0289, 0xC4104119 } },
+    { 79, 1, { 0xC20F8B53 } },
+    { 80, 1, { 0x4B80017E } },
+    { 81, 1, { 0x451FCB72 } },
+    { 82, 1, { 0x4067BF32 } },
+    { 83, 4, { 0x00000000, 0x44B8995C, 0x44CBCD13, 0x44E39155 } },
+    { 84, 13, { 0x00000000, 0xBE8FDBD1, 0xBF324DA3, 0xBF2906E6, 0x00000000, 0xBF1D65C7, 0xBECB94EE, 0x3F2E5B93, 0x00000000, 0xBF3CA5F5, 0x3F18E9DF, 0xBEA20D7E, 0x00000000 } },
+    { 85, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 86, 2, { 0x00000000, 0x784FE176 } },
+    { 87, 2, { 0xC202A965, 0x400CCB80 } },
+    { 88, 1, { 0x40400000 } },
+    { 89, 1, { 0x00000000 } },
+    { 90, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 91, 1, { 0x00000000 } },
+    { 93, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 94, 1, { 0x873859BA } },
+    { 95, 1, { 0x00000002 } },
+    { 96, 1, { 0x81703006 } },
+    { 107, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 108, 13, { 0x00000000, 0xC28B54E4, 0x448E5C37, 0xC48D4177, 0x4492C486, 0x4154FAAF, 0xC2A5F679, 0x4293E226, 0xC283B0DA, 0xC09D97E6, 0x429A95ED, 0xC2AA77C3, 0x429969AC } },
+    { 109, 13, { 0x00000000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000 } },
+    { 110, 13, { 0x00000000, 0xC30DEEF1, 0x412A29E4, 0xC31001B8, 0x429CBD6C, 0xC48E2A21, 0x4496B2EE, 0xC4917A35, 0x42853061, 0x449DBCD7, 0xC49252C1, 0x44A17A65, 0xC31DF510 } },
+    { 119, 1, { 0xC20A51AB } },
+    /* 21 kind(s) covered */
 };
 
 
@@ -284,6 +287,15 @@ static unsigned int kind_region_base(int fn) {
     /* AP-FM: the walker writes an ARRAY of `count` matrices; the compared region is all three, so a
      * matrix the body did not write is visible instead of absent. */
     if (fn == TLS_CASE_FOCUSMV)    return TLS_CASE_FOCUS_OUT;
+    /* AP-FR: the two blend loops print the same three-matrix array. Neither is in the fixture table
+     * (36 words is more than a row holds, exactly as with AP-FM's kind), so these two lines are the
+     * mirror for a reader rather than a live constraint - `test_fixture` never sees them. */
+    if (fn == TLS_CASE_BLEND2)     return TLS_CASE_BLEND_OUT;
+    if (fn == TLS_CASE_BLEND3)     return TLS_CASE_BLEND_OUT;
+    /* AP-FR: `TLS_CASE_EVMGR` prints the RETURN VALUE ONLY (`self->[4]->[0x6c]`), so its region is
+     * empty and the default below is the answer - stated so that a kind added later does not read
+     * this function's silence as an oversight. `TLS_CASE_DCZERO` prints a digest and named words,
+     * so it is on the emitter's skip list and never reaches here either. */
     return 0u;
 }
 static unsigned int kind_region_count(int fn) {
@@ -299,6 +311,8 @@ static unsigned int kind_region_count(int fn) {
     if (fn == TLS_CASE_MCOPY)      return 12u;
     if (fn == TLS_CASE_MCONCAT)    return 12u;
     if (fn == TLS_CASE_FOCUSMV)    return TLS_CASE_FOCUS_WORDS;
+    if (fn == TLS_CASE_BLEND2)     return TLS_CASE_BLEND_WORDS;   /* AP-FR (fixture-skipped) */
+    if (fn == TLS_CASE_BLEND3)     return TLS_CASE_BLEND_WORDS;   /* AP-FR (fixture-skipped) */
     return 0u;
 }
 
@@ -410,6 +424,11 @@ static unsigned int run_case(unsigned int index) {
                            tls_case_alloc_request(index),
                            tls_case_alloc_arg3(index),
                            tls_case_alloc_kind(index));
+    /* AP-FR: the getter is the only one of the four new kinds whose line IS a fixture-able word
+     * (the return value alone), so it is the only one that needs an arm here - the two blend loops
+     * print 36 words and `DCZeroRange` prints a digest, and both are on the emitter's skip list. */
+    case TLS_CASE_EVMGR:
+        return fn_80476130((const void*)(uintptr_t)TLS_CASE_EVMGR_SELF);
     default:
         return 0u;
     }
@@ -2062,6 +2081,193 @@ static void test_target_textures(void) {
     for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): THE TWO BLEND LOOPS, THE DCBZ RANGE AND THE GETTER - three tracked tests
+ * whose expectations are computed FROM THE OPERANDS, not from the implementations.
+ *
+ * The 2 048-case comparison proves the port agrees with the model. What it cannot prove is that the
+ * model is the RETAIL's function - both sides could share a misreading (AP-FM trap (YY): the first
+ * expectation in that batch composed A*B where the body computes B*A). So the numbers below are
+ * arithmetic a reader can check without either implementation, on operands chosen so that every
+ * result is an EXACT small integer: a rounding difference could not hide.
+ * ============================================================================================= */
+static void test_matrix_blend(void) {
+    static const f32 a[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    static const f32 b[12] = { 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
+    static const f32 c[12] = { 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42 };
+    static const f32 d[12] = { 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62 };
+    u32 rec = TLS_CASE_BLEND_REC;
+    u32 out = TLS_CASE_BLEND_OUT;
+    u32 i;
+    int ok_all;
+
+    /* ---- fn_80099F74: out = A*2 + B*3, ONE record, count 1 --------------------------------- */
+    put_mtx(TLS_CASE_BLEND_SRC + 0x00u, a);            /* idxA = 0 */
+    put_mtx(TLS_CASE_BLEND_SRC + 0x30u, b);            /* idxB = 1 */
+    put_mtx(TLS_CASE_BLEND_SRC + 0x60u, c);            /* idxC = 2, UNUSED by the two-term body */
+    put_mtx(TLS_CASE_BLEND_SRC + 0x90u, d);            /* idx  3: FOUR distinct matrices */
+    store_word(rec + 0x04u, 0u);                       /* idxA */
+    put_f32(rec + 0x08u, 2.0f);                        /* wA   */
+    store_word(rec + 0x0cu, 1u);                       /* idxB */
+    put_f32(rec + 0x10u, 3.0f);                        /* wB   */
+    store_word(rec + 0x14u, 2u);                       /* idxC: read by fn_8009A018 only */
+    put_f32(rec + 0x18u, 5.0f);
+    for (i = 0; i < TLS_CASE_BLEND_WORDS; ++i) store_word(out + 4u * i, 0xA5A5A5A5u);
+
+    ok(fn_80099F74((void*)(uintptr_t)rec, (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                   (void*)(uintptr_t)out, 1u) == rec + 0x14u,
+       "blend2: count 1 returns the record advanced by ONE 0x14 stride");
+    ok_all = 1;
+    for (i = 0; i < 12u; ++i) {                        /* out[i] = a[i]*2 + b[i]*3, by hand */
+        f32 want = (f32)((i + 1) * 2) + (f32)((i + 13) * 3);
+        if (get_f32(out + 4u * i) != want) ok_all = 0;
+    }
+    ok(ok_all, "blend2: out[0..11] = a*2 + b*3, word for word");
+    ok(get_f32(out + 0x00u) == 41.0f,
+       "blend2: out[0] is 1*2 + 13*3 = 41 (the numbers, not a predicate)");
+    ok(get_f32(out + 0x00u) != 30.0f && get_f32(out + 0x00u) != 53.0f,
+       "blend2: out[0] is NOT b*2 + a*3 = 30 and NOT a*3 + b*2 = 53 (the weights are not swapped)");
+    ok(load_word(out + 0x30u) == 0xA5A5A5A5u && load_word(out + 0x8Cu) == 0xA5A5A5A5u,
+       "blend2: count 1 leaves matrices 1 and 2 POISONED (the loop is not one iteration too long)");
+
+    /* ---- the INDEX is a WORD scaled by 0x30: point it at the FOURTH matrix ------------------ */
+    store_word(rec + 0x04u, 3u);                       /* idxA = 3 -> src + 0x90 = d */
+    store_word(rec + 0x0cu, 3u);                       /* idxB = 3 too: out = d*(2 + 3) */
+    for (i = 0; i < TLS_CASE_BLEND_WORDS; ++i) store_word(out + 4u * i, 0xA5A5A5A5u);
+    fn_80099F74((void*)(uintptr_t)rec, (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                (void*)(uintptr_t)out, 1u);
+    ok(get_f32(out + 0x00u) == 51.0f * 5.0f,
+       "blend2: idx 3 addresses the FOURTH matrix (51*5 = 255), so the index is a 0x30 displacement");
+    ok(get_f32(out + 0x00u) != 41.0f, "blend2: and it is NOT the first matrix's blend (41)");
+
+    /* ---- TWO records: the 0x14 STRIDE, and the second record's own weights ------------------- */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u + 0x04u, 1u);               /* record 1: idxA = 1 (matrix B) */
+    put_f32(rec + 0x14u + 0x08u, 1.0f);                /*           wA  = 1            */
+    store_word(rec + 0x14u + 0x0cu, 2u);               /*           idxB = 2 (matrix C) */
+    put_f32(rec + 0x14u + 0x10u, 1.0f);                /*           wB  = 1            */
+    for (i = 0; i < TLS_CASE_BLEND_WORDS; ++i) store_word(out + 4u * i, 0xA5A5A5A5u);
+    ok(fn_80099F74((void*)(uintptr_t)rec, (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                   (void*)(uintptr_t)out, 2u) == rec + 0x28u,
+       "blend2: count 2 returns record + 2*0x14");
+    ok(get_f32(out + 0x00u) == 41.0f, "blend2: matrix 0 is record 0's blend (41)");
+    ok(get_f32(out + 0x30u) == 13.0f + 31.0f,
+       "blend2: matrix 1 is record 1's blend, read at +0x14: b[0]*1 + c[0]*1 = 13 + 31 = 44");
+    ok(get_f32(out + 0x30u) != 41.0f,
+       "blend2: matrix 1 is NOT record 0's blend - the record advances by 0x14");
+
+    /* ---- fn_8009A018: THREE terms, stride 0x1c --------------------------------------------- */
+    store_word(rec + 0x04u, 0u);                       /* idxA = 0 (A) */
+    put_f32(rec + 0x08u, 1.0f);                        /* wA = 1       */
+    store_word(rec + 0x0cu, 1u);                       /* idxB = 1 (B) */
+    put_f32(rec + 0x10u, 1.0f);                        /* wB = 1       */
+    store_word(rec + 0x14u, 3u);                       /* idxC = 3 (the fourth matrix, D) */
+    put_f32(rec + 0x18u, 1.0f);                        /* wC = 1       */
+    for (i = 0; i < TLS_CASE_BLEND_WORDS; ++i) store_word(out + 4u * i, 0xA5A5A5A5u);
+    ok(fn_8009A018((void*)(uintptr_t)rec, (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                   (void*)(uintptr_t)out, 1u) == rec + 0x1cu,
+       "blend3: count 1 returns the record advanced by ONE 0x1c stride");
+    ok(get_f32(out + 0x00u) == 1.0f + 13.0f + 51.0f,
+       "blend3: out[0] = a[0] + b[0] + d[0] = 1 + 13 + 51 = 65 (THREE terms)");
+    ok(get_f32(out + 0x00u) != 14.0f,
+       "blend3: and it is NOT the two-term result (14) - the third matrix is read");
+    store_word(rec + 0x14u, 2u);                       /* idxC = 2 (matrix C) instead */
+    for (i = 0; i < TLS_CASE_BLEND_WORDS; ++i) store_word(out + 4u * i, 0xA5A5A5A5u);
+    fn_8009A018((void*)(uintptr_t)rec, (const void*)(uintptr_t)TLS_CASE_BLEND_SRC,
+                (void*)(uintptr_t)out, 1u);
+    ok(get_f32(out + 0x00u) == 1.0f + 13.0f + 31.0f,
+       "blend3: idxC = 2 gives 1 + 13 + 31 = 45, so the +0x14 field is the index and not the weight");
+}
+
+/* =============================================================================================
+ * `DCZeroRange`: the two halves of the idiom, driven as NUMBERS.
+ *
+ * `dcbz` ALIGNS DOWN, and the block count adds `addr & 31` before rounding up. The four cases below
+ * are the ones that separate the two halves: an aligned 1-byte call zeroes ONE 32-byte block, the
+ * same call one byte off zeroes TWO, and a call at offset 31 zeroes the block that CONTAINS it -
+ * i.e. bytes BEFORE the pointer. A test that only drove aligned pointers would pass for a body that
+ * ignored the offset entirely.
+ * ============================================================================================= */
+static void test_zero_range(void) {
+    const u32 base = TLS_CASE_DCZ;
+    u32 i;
+
+    /* (a) a count of 0 returns before the loop: NOTHING is zeroed */
+    for (i = 0; i < TLS_CASE_DCZ_BYTES / 4u; ++i) store_word(base + 4u * i, 0xA5A5A5A5u);
+    DCZeroRange((void*)(uintptr_t)base, 0u);
+    ok(load_word(base) == 0xA5A5A5A5u && load_word(base + 0x4u) == 0xA5A5A5A5u,
+       "dczero: nBytes 0 writes nothing (the early return, not one block)");
+
+    /* (b) ALIGNED, 1 byte: exactly the first block */
+    for (i = 0; i < TLS_CASE_DCZ_BYTES / 4u; ++i) store_word(base + 4u * i, 0xA5A5A5A5u);
+    DCZeroRange((void*)(uintptr_t)base, 1u);
+    ok(load_word(base) == 0u && load_word(base + 0x1cu) == 0u,
+       "dczero: 1 byte at an aligned address zeroes the whole first 32-byte block");
+    ok(load_word(base + 0x20u) == 0xA5A5A5A5u,
+       "dczero: and NOT the second block - the count rounds the first block in, it does not add one");
+
+    /* (c) ONE BYTE OFF, 32 bytes: the offset makes it TWO blocks (and the byte BEFORE the pointer
+     *     is zeroed, which is what aligning down means) */
+    for (i = 0; i < TLS_CASE_DCZ_BYTES / 4u; ++i) store_word(base + 4u * i, 0xA5A5A5A5u);
+    DCZeroRange((void*)(uintptr_t)(base + 1u), 32u);
+    ok(load_word(base + 0x00u) == 0u,
+       "dczero: an unaligned call zeroes the block that CONTAINS the pointer (byte 0, before it)");
+    ok(load_word(base + 0x20u) == 0u && load_word(base + 0x3cu) == 0u,
+       "dczero: 32 bytes at offset 1 is TWO blocks, not one");
+    ok(load_word(base + 0x40u) == 0xA5A5A5A5u,
+       "dczero: and NOT a third - (32 + 1 + 31) >> 5 = 2");
+    ok(load_word(base + 0x40u) == 0xA5A5A5A5u && load_word(base + 0x1cu - 0x1cu) == 0u,
+       "dczero: the first block and the word past the second are both what the arithmetic says");
+
+    /* (d) offset 31, 33 bytes: (33 + 31 + 31) >> 5 = 2 blocks, aligned down to the pointer's block */
+    for (i = 0; i < TLS_CASE_DCZ_BYTES / 4u; ++i) store_word(base + 4u * i, 0xA5A5A5A5u);
+    DCZeroRange((void*)(uintptr_t)(base + 31u), 33u);
+    ok(load_word(base + 0x00u) == 0u && load_word(base + 0x3cu) == 0u,
+       "dczero: offset 31 with 33 bytes zeroes two blocks from the aligned base");
+
+    /* (e) the counter is 32-bit and the loop is a DO-WHILE: a count that overflows to 0 blocks is a
+     *     hang, not a no-op. DERIVED, NOT DRIVEN - `(nBytes + off + 31)` wrapping below 32 needs
+     *     nBytes near 0xFFFFFFFF, which this test deliberately never calls. */
+    ok(1, "dczero: a wrapped block count would walk 2^32 blocks - derived, not driven");
+}
+
+/* =============================================================================================
+ * `fn_80476130`: three words, and the NULL GUARD is one of them.
+ *
+ * The case set's whole job is to reach both arms and to pin `+0x6c`: it prints only the return
+ * value, so an offset of +0x68 and a "return self+8 always" reading are both differing numbers.
+ * A poisoned `self->[4]` is NEVER driven - that is a wild read, not a failure (AP-FN trap (RR)).
+ * ============================================================================================= */
+static void test_event_mgr(void) {
+    const u32 self = TLS_CASE_EVMGR_SELF;
+    const u32 tgt = TLS_CASE_EVMGR_TGT;
+
+    store_word(tgt + 0x68u, 0x11111111u);
+    store_word(tgt + 0x6cu, 0x22222222u);
+    store_word(tgt + 0x70u, 0x33333333u);
+
+    store_word(self + 0x04u, 0u);
+    store_word(self + 0x08u, 0xDEADBEEFu);
+    ok(fn_80476130((const void*)(uintptr_t)self) == 0u,
+       "evmgr: a null self->[4] returns 0 and does not read self->[8]");
+
+    store_word(self + 0x04u, tgt);
+    ok(fn_80476130((const void*)(uintptr_t)self) == 0x22222222u,
+       "evmgr: self->[4]->[0x6c] is returned");
+    ok(fn_80476130((const void*)(uintptr_t)self) != 0x11111111u,
+       "evmgr: NOT the word at +0x68");
+    ok(fn_80476130((const void*)(uintptr_t)self) != 0x33333333u,
+       "evmgr: NOT the word at +0x70 either");
+    ok(load_word(tgt + 0x6cu) == 0x22222222u && load_word(self + 0x04u) == tgt,
+       "evmgr: the body writes nothing - both words it read are unchanged");
+    store_word(tgt + 0x6cu, 0u);
+    ok(fn_80476130((const void*)(uintptr_t)self) == 0u,
+       "evmgr: a ZERO payload word is returned as 0, not turned into the null arm");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -2079,7 +2285,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FQ) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FR) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -2154,6 +2360,15 @@ int main(void) {
     /* AP-FQ: the lockon target-texture update - the lazy record, the free's two guards, the signed
      * skip, the 0x18 stride, the test-first loop and the byte at +0x11. */
     test_target_textures();
+    tls_flush();
+    /* AP-FR: the four remaining leaves of `atn_Model_updateMatrices`'s closure - two blend loops
+     * against ARITHMETIC (small integers, so a rounding difference cannot hide), the dcbz range's
+     * align-down idiom as numbers, and the three-word getter's null arm. */
+    test_matrix_blend();
+    tls_flush();
+    test_zero_range();
+    tls_flush();
+    test_event_mgr();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

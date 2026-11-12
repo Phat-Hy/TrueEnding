@@ -195,3 +195,74 @@ void fn_805ED2C0(void) {
     } while (--ctr != 0u);               /* bc 16, 0, zero_loop        @0x805ED354 */
     /* twelve `nop`s @0x805ED358-0x805ED384, then blr @0x805ED388. */
 }
+
+
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): `DCZeroRange` - 44 PPC bytes, 11 instructions, retail 0x805ED220, a d1
+ * leaf of `atn_Model_updateMatrices`'s closure. `src/OSCache.c:93`.
+ *
+ * `DCFlushRangeNoSync`/`fn_805ED1C0`/`DCZeroRange` are the SAME LOOP with a different cache
+ * instruction, and only one of the three has a reference model - so the SHAPE is quoted once, from
+ * the one that is being landed:
+ *
+ *   soft:
+ *     805ED220  cmplwi  r4, 0
+ *     805ED224  bclr    4, 1              <- `blelr`: a count of 0 returns, and it is an UNSIGNED
+ *                                            compare, so "negative" is not a reachable state
+ *     805ED228  rlwinm  r5, r3, 0, 27, 31 r5 = addr & 31  (the offset INSIDE the 32-byte block)
+ *     805ED22C  add     r4, r4, r5
+ *     805ED230  addi    r4, r4, 31
+ *     805ED234  rlwinm  r4, r4, 27, 5, 31 r4 = r4 >> 5    (the block COUNT, first block rounded in)
+ *     805ED238  mtctr   r4
+ *   loop:
+ *     805ED23C  dcbz    0, r3
+ *     805ED240  addi    r3, r3, 32
+ *     805ED244  bc      16, 0, loop       <- `bdnz`: the loop is a DO-WHILE
+ *     805ED248  blr
+ *
+ * THREE PROPERTIES, and none of them is visible in a "zero nBytes bytes" summary:
+ *
+ *   1. `dcbz` ALIGNS DOWN. It zeroes the 32-byte block that CONTAINS `addr`, which is why the count
+ *      adds `addr & 31` before rounding up: an unaligned call zeroes the bytes BEFORE `addr` as
+ *      well as the span. A case set that only drives ALIGNED pointers cannot see the two halves of
+ *      that idiom, so the generator here draws the offset 0, 1, 4, 8, 16, 24, 31 and the compared
+ *      window is the whole scratch block, not `[addr, addr+nBytes)`.
+ *   2. THE LOOP IS A DO-WHILE, so the only thing keeping count 0 from walking 2^32 blocks is the
+ *      EARLY RETURN - and the count can still be 0 WITH nBytes != 0 when the sum wraps
+ *      (`nBytes` near 0xFFFFFFFF). Derived, not driven: this is the same class as `fn_80099F74`'s
+ *      count and the OPPOSITE of `fn_8009A490`'s test-first loop.
+ *   3. THE COUNT IS 27 BITS (`rlwinm ..., 27, 5, 31` = `>> 5` with the top five bits cleared), so a
+ *      wrapped sum is truncated rather than walked: the two arms of that break are a differing
+ *      block count, not a fault.
+ *
+ * THE `dcbz` MODEL. There is no `ppc_dcbz` in `cpu.c` - the chunk's own renderer inlines it
+ * (`build/recomp/generated/chunks/chunk_0378_text1_805EC1C0.c`'s `label_805ED23C`):
+ *
+ *     u32 ea = ctx->gpr[3]; ea &= ~31u;
+ *     for (u32 i = 0; i < 32; i += 4) mem_write32(ctx, ea + i, 0);
+ *
+ * so the reference is the 32-byte aligned zeroing at the GUEST address, and `tls_dcbz32` below is
+ * that same four-line model on the port's side (MEM1 is mapped at its guest address, so the store
+ * is a real guest write; the oracle's `o_dcbz32` is the `mem_write32` form, and the comparison is
+ * what keeps the two honest).
+ * ============================================================================================= */
+static void tls_dcbz32(u32 ea) {
+    u32 base = ea & ~31u;                /* dcbz: ea &= ~31 - IT ALIGNS DOWN */
+    u32 i;
+    for (i = 0u; i < 32u; i += 4u)
+        tls_be32_st((void*)(uintptr_t)(base + i), 0u);
+}
+
+void DCZeroRange(void* addr_, u32 nBytes) {
+    u32 addr = (u32)(uintptr_t)addr_;
+    u32 ctr;
+
+    if (nBytes == 0u)                    /* cmplwi r4, 0 ; blelr       @0x805ED220 */
+        return;
+    addr &= 0xFFFFFFFFu;
+    ctr = (nBytes + (addr & 31u) + 31u) >> 5;    /* clrlwi / add / addi / srwi @0x805ED228 */
+    do {
+        tls_dcbz32(addr);                /* dcbz 0, r3                 @0x805ED23C */
+        addr += 32u;                     /* addi r3, r3, 32            @0x805ED240 */
+    } while ((ctr -= 1u) != 0u);         /* bc 16, 0, loop = bdnz      @0x805ED244 */
+}

@@ -51,6 +51,8 @@
  * ============================================================================================= */
 
 #include "tls_guest_api.h"
+#include "tls_ps.h"       /* AP-FR: the two blend loops are pure paired-single arithmetic */
+#include "tls_be.h"
 
 /* ---------------------------------------------------------------------------------------------
  * void fn_8009A490(void* dst, const void* a, const void* b, u32 count, const void* parent)
@@ -168,4 +170,199 @@ void fn_8009A504(void* out_, const void* a_, const void* b_, const u32* idx_, u3
         r31 += 1;                                   /* addi r31, r31, 4    @0x8009A560 */
         r28 -= 1u;                                  /* subi r28, r28, 1    @0x8009A564 */
     }
+}
+
+
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): THE TWO MATRIX-BLEND LOOPS - `fn_80099F74` (164 PPC bytes, 0.086 % of the
+ * accepted timeline, 41 instructions, retail 0x80099F74) and `fn_8009A018` (224 B, 0.016 %, 56
+ * instructions, retail 0x8009A018). They are `src/game_focus.c:1003` and `:1050`, the d2 leaves of
+ * `atn_Model_updateMatrices`'s closure, and the only two members of that closure that are plain
+ * PAIRED-SINGLE arithmetic rather than bookkeeping.
+ *
+ * THE BODIES BLEND ONE OUTPUT MATRIX FROM TWO (or THREE) SOURCE MATRICES WITH WEIGHTS FROM A RECORD:
+ *
+ *     fn_80099F74 :  out[i] = src[ idxA[i] ] * wA[i] + src[ idxB[i] ] * wB[i]
+ *     fn_8009A018 :  out[i] = src[ idxA[i] ] * wA[i] + src[ idxB[i] ] * wB[i] + src[ idxC[i] ] * wC[i]
+ *
+ * with one RECORD per output matrix (`i < count`), the record arrays walked in lockstep:
+ *
+ *     record +0x00  (unread by both bodies)
+ *     record +0x04  idxA   (a WORD, scaled by a SIGNED `mulli ..., 0x30`)
+ *     record +0x08  wA     (an `lfs`: a SCALAR load, both halves)
+ *     record +0x0c  idxB
+ *     record +0x10  wB
+ *     record +0x14  idxC   (fn_8009A018 only)   +0x18  wC   (fn_8009A018 only)
+ *     stride 0x14 (fn_80099F74) / 0x1c (fn_8009A018)
+ *
+ * and the slots come from the INSTRUCTION STREAM PLUS THE ONE CALLER, `src/game_focus.c:1221`
+ * (`fn_8009A0F8`'s tail), because the tree declares both `void fn_...(void)` and never calls them
+ * from C:
+ *
+ *     r3 = the RECORD array (advances by 0x14 / 0x1c per iteration)
+ *     r4 = the SOURCE MATRIX array (an `idx` field is a byte displacement: `mulli idx, 0x30`)
+ *     r5 = the DESTINATION (`subi r5, r5, 8` then six `psq_stu 8(r5)`, i.e. writes AT r5)
+ *     r6 = the COUNT, loaded into CTR once
+ *
+ * THREE THINGS ARE THE BODY AND A "REASONABLE" REWRITE LOSES ALL THREE:
+ *
+ *   1. THE LOOP IS A DO-WHILE. `mtctr r6` then `bdnz` at the BOTTOM: a count of ZERO decrements CTR
+ *      to 0xFFFFFFFF and walks ~2^32 matrices, writing through whatever follows the destination.
+ *      This is the MIRROR of `fn_8009A490`, whose `b` past the body makes count 0 a no-op - and the
+ *      reason the case generator here drives 1..3 and NEVER 0. The retail's own caller guards it
+ *      (`cmpwi r6, 0 ; beq` at `src/game_focus.c:1145`), so count 0 is unreachable in the game.
+ *   2. THE RETURN VALUE IS r3 AFTER THE ADVANCES: `addi r3, r3, 20` is inside the loop and the
+ *      epilogue does not restore r3, so the body RETURNS `record + count * stride`. The tree's
+ *      `void` declaration hides it (the caller re-loads r3 from r28 before each call), which is why
+ *      the prototype here is `u32` and the case compares the value: it is the loop's trip count made
+ *      observable without a second counter.
+ *   3. `psq_lux f2, r7, r4, 0, 0` IS BOTH INDEXED AND UPDATE. It computes EA = r7 + r4 and stores EA
+ *      BACK INTO r7, so the five `psq_lu 8(r7)` that follow walk the matrix from its base: six pairs
+ *      at +0, +8, ..., +40 = the twelve floats of a Mtx. Reading it as an indexed load that leaves
+ *      r7 alone makes the five updates read from the DISPLACEMENT (a small integer) instead of the
+ *      matrix, and `mulli` is SIGNED (`divw`-class asymmetry, AP-FK trap (SS)'s family) with no
+ *      bounds check on either index.
+ *
+ * `ps_muls0` against an `lfs` OPERAND CANNOT DISTINGUISH .ps0 FROM .ps1: `lfs` writes BOTH halves of
+ * the register pair (the chunk's own rendering, `oracle_ref.c`'s `o_lfs`), so a body that used
+ * `ps_muls1` would produce the same numbers. That is a property of the retail, not a hole in the
+ * case set - and it is stated so that nobody "fixes" it into a `ps_muls1` and calls the difference
+ * untested.
+ *
+ * The prologue/epilogue (`stwu`/`mflr`/`stw`/`blr`) is the ABI; these bodies save nothing, so there
+ * is nothing to model. Two readings agree instruction for instruction (`build/asm_diff.py`, and
+ * `python tools/port_retail.py 0x80099F74 164 --follow` / `0x8009A018 224 --follow`).
+ * ============================================================================================= */
+static tls_ps tls_bc(f32 v) { return tls_ps_make(v, v); }   /* an `lfs` result: both halves */
+
+/* THE SIGNATURES ARE ONE LINE ON PURPOSE (AP-FO trap (CCC)): `port_chain.py`'s definition census is
+ * line-confined, and a wrapped parameter list makes a landed body read "TO WRITE" for ever. */
+u32 fn_80099F74(void* rec_, const void* src_, void* out_, u32 count) {
+    u8* r3 = (u8*)rec_;                             /* r3 is the RECORD and advances */
+    u32 r4 = (u32)(uintptr_t)src_;                  /* r4 = the source matrix array */
+    u32 r5 = (u32)(uintptr_t)out_;                  /* r5 = the destination, pre-decremented */
+    u32 ctr = count;                                /* mtctr r6            @0x80099F74 */
+    tls_ps f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13;
+    tls_ps f0, f1;
+    u32 r7, r8;
+
+    r5 -= 8u;                                       /* addi r5, r5, -8     @0x80099F78 */
+    do {
+        r7 = tls_be32_ld(r3 + 0x4u) * 0x30u;        /* lwz r7, 4(r3) ; mulli r7, r7, 48 */
+        r8 = tls_be32_ld(r3 + 0xcu) * 0x30u;        /* lwz r8, 12(r3) ; mulli r8, r8, 48 */
+        f0 = tls_bc(tls_bef32_ld(r3 + 0x8u));       /* lfs f0, 8(r3)       @0x80099F84 */
+        f1 = tls_bc(tls_bef32_ld(r3 + 0x10u));      /* lfs f1, 16(r3)      @0x80099F88 */
+
+        r7 += r4;                                   /* psq_lux f2, r7, r4: ea = r7 + r4, r7 = ea */
+        f2 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f3 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);   /* psq_lu f3, 8(r7) */
+        r7 += 8u; f4 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);   /* psq_lu f4, 8(r7) */
+        r7 += 8u; f5 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);   /* psq_lu f5, 8(r7) */
+        r7 += 8u; f6 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);   /* psq_lu f6, 8(r7) */
+        r7 += 8u; f7 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);   /* psq_lu f7, 8(r7) */
+
+        r8 += r4;                                   /* psq_lux f8, r8, r4  @0x80099FAC */
+        f8 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f9  = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);  /* psq_lu f9,  8(r8) */
+        r8 += 8u; f10 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);  /* psq_lu f10, 8(r8) */
+        r8 += 8u; f11 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);  /* psq_lu f11, 8(r8) */
+        r8 += 8u; f12 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);  /* psq_lu f12, 8(r8) */
+        r8 += 8u; f13 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);  /* psq_lu f13, 8(r8) */
+
+        f2 = tls_ps_muls0(f2, f0);                  /* ps_muls0 f2, f2, f0 @0x80099FC4 */
+        f3 = tls_ps_muls0(f3, f0);                  /* ps_muls0 f3, f3, f0 */
+        f4 = tls_ps_muls0(f4, f0);                  /* ps_muls0 f4, f4, f0 */
+        f5 = tls_ps_muls0(f5, f0);                  /* ps_muls0 f5, f5, f0 */
+        f6 = tls_ps_muls0(f6, f0);                  /* ps_muls0 f6, f6, f0 */
+        f7 = tls_ps_muls0(f7, f0);                  /* ps_muls0 f7, f7, f0 */
+        f2 = tls_ps_madds0(f8,  f1, f2);            /* ps_madds0 f2,  f8,  f1, f2 @0x80099FDC */
+        f3 = tls_ps_madds0(f9,  f1, f3);            /* ps_madds0 f3,  f9,  f1, f3 */
+        f4 = tls_ps_madds0(f10, f1, f4);            /* ps_madds0 f4,  f10, f1, f4 */
+        f5 = tls_ps_madds0(f11, f1, f5);            /* ps_madds0 f5,  f11, f1, f5 */
+        f6 = tls_ps_madds0(f12, f1, f6);            /* ps_madds0 f6,  f12, f1, f6 */
+        f7 = tls_ps_madds0(f13, f1, f7);            /* ps_madds0 f7,  f13, f1, f7 */
+
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f2, 0, 0);   /* psq_stu f2, 8(r5) @0x80099FF4 */
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f3, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f4, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f5, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f6, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f7, 0, 0);
+        r3 += 0x14u;                                /* addi r3, r3, 20    @0x8009A00C */
+    } while ((ctr -= 1u) != 0u);                    /* bc 16, 0, loop = bdnz (DO-WHILE) */
+    return (u32)(uintptr_t)r3;                      /* r3 is NOT restored: the return is the walk */
+}
+
+u32 fn_8009A018(void* rec_, const void* src_, void* out_, u32 count) {
+    u8* r3 = (u8*)rec_;
+    u32 r4 = (u32)(uintptr_t)src_;
+    u32 r5 = (u32)(uintptr_t)out_;
+    u32 ctr = count;                                /* mtctr r6            @0x8009A018 */
+    tls_ps f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13;
+    tls_ps f0, f1;
+    u32 r7, r8;
+
+    r5 -= 8u;                                       /* addi r5, r5, -8     @0x8009A01C */
+    do {
+        r7 = tls_be32_ld(r3 + 0x4u) * 0x30u;        /* lwz r7, 4(r3)  - the FIRST matrix */
+        r8 = tls_be32_ld(r3 + 0xcu) * 0x30u;        /* lwz r8, 12(r3) - the SECOND       */
+        f0 = tls_bc(tls_bef32_ld(r3 + 0x8u));       /* lfs f0, 8(r3)  */
+        f1 = tls_bc(tls_bef32_ld(r3 + 0x10u));      /* lfs f1, 16(r3) */
+
+        r7 += r4;                                   /* psq_lux f2, r7, r4 */
+        f2 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f3 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f4 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f5 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f6 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+        r7 += 8u; f7 = tls_psq_load((const void*)(uintptr_t)r7, 0, 0);
+
+        r8 += r4;                                   /* psq_lux f8, r8, r4 */
+        f8 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f9  = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f10 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f11 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f12 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f13 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+
+        f2 = tls_ps_muls0(f2, f0);
+        f3 = tls_ps_muls0(f3, f0);
+        f4 = tls_ps_muls0(f4, f0);
+        f5 = tls_ps_muls0(f5, f0);
+        f6 = tls_ps_muls0(f6, f0);
+        f7 = tls_ps_muls0(f7, f0);
+        f2 = tls_ps_madds0(f8,  f1, f2);
+        f3 = tls_ps_madds0(f9,  f1, f3);
+        f4 = tls_ps_madds0(f10, f1, f4);
+        f5 = tls_ps_madds0(f11, f1, f5);
+        f6 = tls_ps_madds0(f12, f1, f6);
+        f7 = tls_ps_madds0(f13, f1, f7);
+
+        /* THE THIRD TERM, and it RE-USES f8..f13 as the loads: the two accumulated values are
+         * already in f2..f7, so the third matrix's six pairs can overwrite the second's. */
+        r8 = tls_be32_ld(r3 + 0x14u) * 0x30u;       /* lwz r8, 20(r3)  @0x8009A098 */
+        f1 = tls_bc(tls_bef32_ld(r3 + 0x18u));      /* lfs f1, 24(r3)  @0x8009A09C */
+        r8 += r4;                                   /* psq_lux f8, r8, r4 */
+        f8 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f9  = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f10 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f11 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f12 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        r8 += 8u; f13 = tls_psq_load((const void*)(uintptr_t)r8, 0, 0);
+        f2 = tls_ps_madds0(f8,  f1, f2);
+        f3 = tls_ps_madds0(f9,  f1, f3);
+        f4 = tls_ps_madds0(f10, f1, f4);
+        f5 = tls_ps_madds0(f11, f1, f5);
+        f6 = tls_ps_madds0(f12, f1, f6);
+        f7 = tls_ps_madds0(f13, f1, f7);
+
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f2, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f3, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f4, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f5, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f6, 0, 0);
+        r5 += 8u; tls_psq_store((void*)(uintptr_t)r5, f7, 0, 0);
+        r3 += 0x1cu;                                /* addi r3, r3, 28    @0x8009A0FC */
+    } while ((ctr -= 1u) != 0u);
+    return (u32)(uintptr_t)r3;
 }

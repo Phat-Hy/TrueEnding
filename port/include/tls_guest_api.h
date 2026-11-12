@@ -407,6 +407,35 @@ extern f32 lbl_80880B98;   /* 0.0 - `lfs f31, -31240(r2)` */
 
 void atn_Lockon_updateTargetTextures(void *self, void *target, const void *vec2, f32 alpha);
 
+/* =============================================================================================
+ * 5c.46 AP-FR (BATCH 16): FOUR PROTOTYPES, and every one of their call sites is a `bl` inside an
+ * `asm` body - so, exactly like `mem_alloc`/`atn_Lockon_updateTargetTextures`, the slots are the
+ * BODY's and the tree's `void f(void)` declarations are INERT (`port_code_proto.py` counts them).
+ *
+ * ---- game_focus.c: the two MATRIX-BLEND loops, d2 leaves of `atn_Model_updateMatrices` ---------
+ *   r3 = the record array (advances 0x14 / 0x1c), r4 = the source matrix array (the record's index
+ *   fields are byte displacements of 0x30 apiece), r5 = the destination, r6 = the count. They
+ *   RETURN `record + count * stride`: the loop's `addi r3, r3, 20` is inside it and the epilogue
+ *   does not restore r3 - the retail's own caller ignores it (it re-loads r3 from r28), which is
+ *   why the tree's declaration says `void` and why the value is compared here.
+ *   `fn_8009A018` is the same body with a THIRD term (`+0x14` index, `+0x18` weight, stride 0x1c). */
+u32 fn_80099F74(void *rec, const void *src, void *out, u32 count);
+u32 fn_8009A018(void *rec, const void *src, void *out, u32 count);
+
+/* ---- OSCache.c: the dcbz range zeroer, retail 0x805ED220 -------------------------------------
+ * `asm void DCZeroRange(register void* addr, register u32 nBytes)` in `src/OSCache.c:93` and every
+ * mention elsewhere is `extern void DCZeroRange(void);` (3 units, inert). The caller is
+ * `atn_Model_updateMatrices` (`src/game_compass.c:493`: `lwz r0, 0x10(r29)` / `mulli r4, r0, 0x30`
+ * / `bl DCZeroRange`), i.e. r3 = a buffer and r4 = a MATRIX COUNT TIMES 0x30 - so the count is a
+ * byte count, and it is the value the do-while's block count is derived from. */
+void DCZeroRange(void *addr, u32 nBytes);
+
+/* ---- game_event_cutscene_mgr.c: the two-load getter, retail 0x80476130 ------------------------
+ * `u32 fn_80476130(const void* self)` = `self->[4] ? self->[4]->[0x6c] : 0`. One slot in, one out;
+ * the tree declares it `(void)` in three units and calls it only from `asm` (`game_compass.c:488`
+ * hands it `r30` and stores the answer). */
+u32 fn_80476130(const void *self);
+
 #ifdef __cplusplus
 }
 #endif

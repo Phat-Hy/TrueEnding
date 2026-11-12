@@ -2621,3 +2621,174 @@ fifty-six cells would collapse to two behaviours. So exactly one cell carries th
 (m = 55, row 13 with count 3) and `test_target_textures()` proves the path a second time, where the
 **empty log** is the assertion. **The trap (III): A DIMENSION THAT SWITCHES EVERYTHING OFF MUST NOT BE
 AN AXIS.**
+
+## 25. AP-FR (BATCH 16): THE LAST FOUR LEAVES OF THE CLOSURE - two matrix-blend loops (164 + 224 B), a `dcbz` range (44 B) and a two-word getter (28 B), and a case set whose SHAPE CENSUS matches its formula exactly
+
+`atn_Model_updateMatrices`'s closure was **13 bodies / 6 100 B** after AP-FQ. This batch lands the
+four cheapest of them - **460 PPC bytes** - and the closure is now **9 bodies / 5 640 B**, which
+takes `atn_HUD_projectWorldPoints` from **14 / 6 576 B** to **10 / 6 116 B**:
+
+| body | src unit | PPC B | share | retail | depth |
+|---|---|---|---|---|---|
+| `fn_80099F74` | `game_focus.c:1003` | 164 | 0.086 % | 0x80099F74 | d2 |
+| `fn_8009A018` | `game_focus.c:1050` | 224 | 0.016 % | 0x8009A018 | d2 |
+| `DCZeroRange` | `OSCache.c:93` | 44 | 0.058 % | 0x805ED220 | d1 |
+| `fn_80476130` | `game_event_cutscene_mgr.c:347` | 28 | 0.060 % | 0x80476130 | d2 |
+
+```
+python tools/port_platform.py     -> 5/5 + 18/18 units, 91 + 49 + 471 passed, link 166 distinct
+                                     228 = RESOLVED 62 + still-missing 166, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (40 kinds, was 36)
+python tools/port_code_proto.py   -> 44 implemented = 44 defined + 0 ; 24 = 18 + 6 refused
+                                     0 INCOMPATIBLE; each of the four reads "(void) N inert"
+python tools/port_chain.py atn_Model_updateMatrices -> 9 bodies / 5 640 B   (was 13 / 6 100)
+python tools/port_chain.py atn_HUD_projectWorldPoints -> 10 bodies / 6 116 B (was 14 / 6 576)
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_boot_order.py   -> 158 READY / 3 BLOCKED  (UNCHANGED: none of the four is in the 166)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+The **link does not move and the identity does not move**, because none of the four is in the 166:
+every one of them is called only from `asm` bodies, so they are invisible to the link-based ranking
+and visible only to `port_chain.py` (AP-FL's lesson, four batches old and still the reason to pick
+by closure rather than by share).
+
+### 25.1 WHAT THE TWO BLEND LOOPS ARE
+
+```
+fn_80099F74 :  out[i] = src[ idxA[i] ] * wA[i] + src[ idxB[i] ] * wB[i]
+fn_8009A018 :  out[i] = src[ idxA[i] ] * wA[i] + src[ idxB[i] ] * wB[i] + src[ idxC[i] ] * wC[i]
+```
+
+one 0x14-byte (0x1c for the three-term body) RECORD per output matrix, walked in lockstep with the
+outputs; `r4` is the source MATRIX array and every index is a WORD scaled by a SIGNED
+`mulli ..., 0x30` with no bounds check. The six loads per matrix are
+`psq_lux fD, rN, r4, 0, 0` followed by five `psq_lu 8(rN)`, six `ps_muls0`, six `ps_madds0`, and six
+`psq_stu fD, 8(r5)` - i.e. the body is twelve paired-single instructions per matrix, and the
+prologue is a `mtctr` and one `addi`.
+
+**THE SLOTS COME FROM THE INSTRUCTION STREAM PLUS THE ONE CALLER** (`src/game_focus.c:1221`, the
+tail of `fn_8009A0F8`): `mr r3, r28` (the record), `mr r4, r25` (the source array), `mr r5, r24`
+(the destination), `mr r6, r29` (the count) - and then `add r24, r24, r29*0x30`, which is the
+destination advancing one matrix per iteration and is the fifth derivation of `out`'s stride.
+
+### 25.2 THE LOOP IS A DO-WHILE, SO COUNT 0 IS A **HANG**, NOT A NO-OP - AND THAT IS THE MIRROR OF AP-FM
+
+`mtctr r6` sits ABOVE the body and `bc 16, 0` (`bdnz`) tests CTR AFTER the decrement, so a count of
+0 decrements 0 to 0xFFFFFFFF and walks **2^32 matrices** through whatever follows the destination.
+Its sibling three functions away, `fn_8009A490`, is TEST-FIRST (`b` past the body to `cmpwi r28, 0`)
+and AP-FM's whole case set is built on "count 0 writes NOTHING". **A case generator copied from the
+sibling - or a `while (count--)` written from the prose - would have hung the harness on the first
+run**, and a hang is worse than a failure (AP-FN trap (RR)). So:
+
+- `tls_case_bl_count` is `1 + (m % 3)`: 1, 2, 3 and **never 0**;
+- the retail's own caller guards it (`cmpwi r6, 0 ; beq` at `src/game_focus.c:1145`), so count 0 is
+  unreachable in the game and the case set does not owe it;
+- `test_matrix_blend` states the 2^32 walk in a comment and **does not drive it** - the same rule
+  AP-FM followed for its unclamped count and AP-FK for its signed modulus.
+
+The same shape appears once more in this batch: `DCZeroRange` is `mtctr` + `bdnz` too, and its
+early `blelr` is the ONLY thing keeping a zero BLOCK count out of the loop - which matters because
+`(nBytes + (addr & 31) + 31) >> 5` can be 0 with `nBytes != 0` when the sum wraps.
+
+### 25.3 THE SHAPE CENSUS, CHECKED AGAINST THE FORMULA RATHER THAN MERELY COUNTED
+
+AP-FN and AP-FQ found their case-set defects by COUNTING the shapes of the emitted lines. This batch
+did something stronger, because these case sets are arithmetic and so is the thing being measured:
+the census was **predicted**, then measured. `DCZeroRange`'s six-length x eight-offset lattice over
+51 ordinals predicts
+
+```
+zeroed named words :  none : 9   two : 13   three : 21   four : 1   five : 7
+```
+
+and the run printed **9 / 13 / 21 / 1 / 7**. The `9` are the `nBytes == 0` early returns (m = 0, 6,
+12, ... 48); the `1` is the single case (len 0x100 with offset 0) where `(256 + 0 + 31) >> 5 = 8`
+blocks stop at byte 0xFF and the ninth block is NOT reached - i.e. the one cell that separates "the
+count rounds UP" from "the count rounds up and then adds one". The blend kinds returned
+**17 / 17 / 17** for counts 1 / 2 / 3, which is the mixed-radix lattice exactly (m = 3T + C).
+
+**A census that matches its own formula is a different instrument from a census that has the right
+number of buckets**: the first says the case set reaches the arm it names, the second only says it
+does not reach zero.
+
+### 25.4 THE BATCH'S FIRST TWO FAILURES WERE **BOTH THE TEST**, AGAIN (trap (XX), 5th and 6th)
+
+`test_matrix_blend`'s first run failed two checks, and both expectations were mine, computed from
+the wrong ELEMENTS:
+
+1. `"matrix 1 is record 1's blend"` asserted `14 + 33 = 47` where the body computes
+   `b[0]*1 + c[0]*1 = 13 + 31 = 44` - I had used `b[1]` and `c[1]`, i.e. one matrix element too far;
+2. `"idxC = 2 gives 1 + 13 + 3 = 17"` summed `a[0] + b[0] + a[2]`, mixing a matrix index with an
+   ELEMENT index.
+
+The second one exposed a real hole in the test rather than only a typo: `c` had been planted at
+BOTH `src+0x60` and `src+0x90`, so `idxC = 2` and `idxC = 3` produced the same number and the check
+could not fail for the reason it named. The fix is a FOURTH distinct matrix (`d = 51..62`), after
+which the two indices give 65 and 45. **The tell was reading the VALUES, not the verdict** - the
+same tell AP-FM recorded, and the reason the expectations are small integers: a rounding difference
+could not hide in 41, 44, 65 or 255.
+
+### 25.5 `dcbz` HAS NO `cpu.c` MODEL, SO THE SECOND READING IS THE CHUNK'S OWN RENDERING
+
+There is no `ppc_dcbz` in `tools/DolRecomp/src/cpu/`, and the accepted reference INLINES it:
+
+```c
+// build/recomp/generated/chunks/chunk_0378_text1_805EC1C0.c, label_805ED23C
+u32 ea = ctx->gpr[3]; ea &= ~31u;
+for (u32 i = 0; i < 32; i += 4) mem_write32(ctx, ea + i, 0);
+```
+
+So `o_dcbz32` (the oracle) is the `mem_write32` form and `tls_dcbz32` (the port) is the
+`tls_be32_st` form over the same `ea & ~31`, and the comparison is between two transcriptions of ONE
+rendering rather than between a body and a model. That is the strongest pair available for an
+instruction the reference does not have a function for, and it is the AP-FJ/`dcbz_l` situation with
+the sign flipped: there the model existed (`ppc_dcbz_l`) and the runner's rendering had to be read
+to find it; here the model does not exist and the rendering IS the reference.
+
+`dcbz` ALIGNS DOWN, which is why the count adds `addr & 31` before rounding up, and the case set
+drives the offset 0/1/4/8/16/24/28/31 - `(32, 0)` is ONE block and `(32, 1)` is TWO. Both appear in
+the emitted lines (`b0=`/`e0=`/`b1=`), so a body that ignored the offset would be a differing word
+in a known position rather than a case that never happened.
+
+### 25.6 `ps_muls0` AND `ps_muls1` ARE THE SAME INSTRUCTION WHEN THE OPERAND CAME FROM `lfs`
+
+Worth stating so it is not "fixed" later: `lfs` writes BOTH halves of the register pair (the
+chunk's own rendering writes `ctx->fpr[d]` and `ctx->ps1[d]`), so the six
+`ps_muls0 fN, fN, f0` could have been six `ps_muls1` and produce identical numbers. That is a
+property of the retail body, not a hole in the case set - but a rewriter who "corrected" it would be
+changing a body whose output no case can distinguish, which is exactly the kind of change this
+project refuses to make without a measurement.
+
+### 25.7 A NEW UNIT, AND A FIXTURE TABLE THAT HAD TO BE RE-EMITTED
+
+`fn_80476130` is `game_event_cutscene_mgr.c`'s, which the port had no unit for, so
+`port/code/event_mgr.c` is new - and `code_sources()` globs `port/code/*.c` minus three names, so
+the new file joins the census and the harness build with **no list to edit**.
+
+`TLS_CASE_KINDS` 36 -> 40 **re-points every fixture row at another kind** - 26 fixture checks failed
+on the first platform run, which is AP-FB trap (a) reproduced and caught in the same second it was
+introduced. `python tools/port_code_check.py --write-fixtures` re-emitted the table from the oracle's
+own output and the table went from 20 kinds covered to **21** (`TLS_CASE_EVMGR` is the only one of
+the four new kinds whose line is a fixture-able word: the blends print 36 words and `DCZeroRange`
+prints a digest, so both are on the emitter's skip list for the reasons AP-FM and AP-FJ recorded).
+
+### 25.8 THE TRAPS THIS BATCH ADDS
+
+**(JJJ) A DO-WHILE LOOP MAKES COUNT 0 A HANG, NOT A NO-OP - AND ITS TEST-FIRST SIBLING IS ONE
+FUNCTION AWAY.** `mtctr` + `bdnz` decrements 0 to 0xFFFFFFFF and walks 2^32 times; `b` past the body
++ `cmpwi` walks zero times. The same generator cannot serve both, the retail's callers guard the
+difference, and a harness hung on the first run is the measured consequence (AP-FN trap (RR)'s
+family). Drive 1..n for a do-while and NAME the 0 case without driving it.
+
+**(KKK) `ps_muls0` IS INDISTINGUISHABLE FROM `ps_muls1` WHEN THE OPERAND WAS LOADED BY `lfs`, AND
+THAT IS NOT A HOLE.** `lfs` writes both halves, so the broadcast half does not matter; a case set
+cannot separate what the hardware cannot separate. The tell is in the chunk's `lfs` rendering
+(`fpr[d]` AND `ps1[d]`).
+
+**(LLL) A SHAPE CENSUS CAN BE CHECKED AGAINST ITS FORMULA, NOT ONLY COUNTED.** Counting found AP-FN's
+lattice defect and AP-FQ's byte-at-the-wrong-offset; this batch's census was *predicted* from
+`(nBytes + off + 31) >> 5` over the 6 x 8 lattice and matched to the case (**9 / 13 / 21 / 1 / 7**,
+including the one cell where the ninth block is not reached). A census with the right number of
+buckets says the set does not reach zero; a census that matches its formula says the set reaches
+the arm it names.
