@@ -584,7 +584,13 @@ enum tls_case_fn {
      * Its report arm is `hid2= nv= dc= ` (see the arm). */
     TLS_CASE_LCDISABLE = 56,     /* LCDisable (retail 0x805ED3D0) */
 
-    TLS_CASE_KINDS = 57
+    /* 5c.46 AP-GM (BATCH 37): `runtime_clampDouble` - retail 0x80695D84, 92 B, **23 instructions**,
+     * `src/runtime.c:844`, i.e. MSL's `__cvt_fp2unsigned`. The body is `u32 f(f64)` - a DOUBLE in
+     * f1 and a u32 in r3 - and it reads ONE 24-byte `.sdata2` table through a `lis`/`addi` pair.
+     * NO callees, NO indirect dispatch. Its report arm is `pat= pz= x= cv= fo=` (see the arm). */
+    TLS_CASE_CLAMP = 57,         /* runtime_clampDouble (retail 0x80695D84) */
+
+    TLS_CASE_KINDS = 58
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2479,12 +2485,114 @@ static unsigned int tls_case_lc_bit(unsigned int index, unsigned int k) {
 }
 static unsigned int tls_case_lc_slots(unsigned int index) {
     return (((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u) * 128u;
-}/* Write the operands of case `index` into guest memory through `store`. */
+}
+
+
+/* =============================================================================================
+ * 5c.46 AP-GM: `runtime_clampDouble` - THE BLOCK AND THE LATTICE.
+ *
+ * The body is `u32 f(f64)` and its ONE input is the double in f1, so the lattice's first axis is
+ * the INPUT PATTERN - sixteen bit patterns, each chosen for the branch it drives:
+ *
+ *   idx   bits                value                 what it is FOR
+ *    0  0000000000000000   +0.0                    the lower guard's EQUAL case (LT clear)
+ *    1  8000000000000000   -0.0                    `fcmpu` says -0 == +0, so it must NOT take the
+ *                                                  negative arm and must return 0 by the INTEGER path
+ *    2  0000000000000001   +5e-324                 the smallest subnormal: `fctiwz` -> 0
+ *    3  3FF8000000000000   +1.5                    TRUNCATION toward zero (not rounding)
+ *    4  BFF8000000000000   -1.5                    the NEGATIVE arm (`blt cr0`)
+ *    5  405EF00000000000   +123.75                 an ordinary in-range value
+ *    6  41DFFFFFFFE00000   +2147483647.5           2^31 - 0.5: still the ONE-instruction path,
+ *                                                  and it must return 0x7FFFFFFF, not 0x80000000
+ *    7  41E0000000000000   +2147483648.0          EXACTLY 2^31: fsub -> 0, addis -> 0x80000000
+ *    8  41E0000000100000   +2147483648.5          the same path with a fraction to truncate
+ *    9  41EFFFFFFFE00000   +4294967295.0          2^32 - 1: the largest value that still converts
+ *   10  41F0000000000000   +4294967296.0          EXACTLY 2^32: `bge` vs `bgt` differs HERE only
+ *   11  BFF0000000000000   -1.0                    the negative arm again
+ *   12  FE37E43C8800759C   -1e300                  the negative arm with a huge magnitude
+ *   13  7FF0000000000000   +inf                    the clamp
+ *   14  FFF0000000000000   -inf                    the negative arm, not the clamp
+ *   15  7FF8000000000001   qNaN (payload 1)        **THE ONE ROW THAT SEPARATES `!LT` FROM `>=`**:
+ *                                                  `fcmpu` leaves LT clear for UNORDERED, so the
+ *                                                  retail's `bge cr6` (bc 4,24 - "LT clear") is
+ *                                                  TAKEN and the answer is 0xFFFFFFFF. A body that
+ *                                                  writes `if (f1 >= 4294967296.0)` falls through
+ *                                                  instead, runs `fsub` on a NaN, and returns 0.
+ *
+ * The SECOND axis is the FRAME POISON (0xA5A5A5A5 or 0x5A5A5A5A), because the body's `stfd` writes
+ * into its own frame and the poison is the only other thing it could destroy: the report's `fl=`
+ * and `fo=` are the words BELOW r1 and ABOVE r1+0x0F, so a store that ran past either end of the
+ * 16-byte frame is a compared difference. It is not an input; it is the case's witness.
+ *
+ * `cv=` IS THE WORD THE GUEST'S OWN `lwz` READS: 12(r1), i.e. the low half of `fctiwz`'s result,
+ * BEFORE the `addis`. It is the field that separates "the fsub/addis path ran" from "it did not"
+ * on the rows at and above 2^31, independently of the return value.
+ *
+ * The high half at 8(r1) is NOT compared and is NOT written by the port: the ISA leaves it
+ * undefined, and requiring two implementations to agree about an undefined word would be inventing
+ * a hardware fact (see the transcription's own header).
+ * ============================================================================================= */
+#define TLS_CASE_CLAMP_X     (TLS_CASE_SCRATCH + 0x47000u)   /* 8 B: the input f64            */
+#define TLS_CASE_CLAMP_R1    0x81806100u                     /* = TLS_GUEST_CODE_FRAME + 0x7100 */
+#define TLS_CASE_CLAMP_Z0    0xA5A5A5A5u                     /* frame poison, second axis 0    */
+#define TLS_CASE_CLAMP_Z1    0x5A5A5A5Au                     /* frame poison, second axis 1    */
+#define TLS_CASE_CLAMP_PATS  16u
+
+static const unsigned int tls_case_clamp_pat[TLS_CASE_CLAMP_PATS][2] = {
+    { 0x00000000u, 0x00000000u },   /* +0.0                                  */
+    { 0x80000000u, 0x00000000u },   /* -0.0                                  */
+    { 0x00000000u, 0x00000001u },   /* +5e-324, the smallest subnormal       */
+    { 0x3FF80000u, 0x00000000u },   /* +1.5                                  */
+    { 0xBFF80000u, 0x00000000u },   /* -1.5                                  */
+    { 0x405EF000u, 0x00000000u },   /* +123.75                               */
+    { 0x41DFFFFFu, 0xFFE00000u },   /* +2147483647.5  = 2^31 - 0.5           */
+    { 0x41E00000u, 0x00000000u },   /* +2147483648.0  = 2^31 exactly         */
+    { 0x41E00000u, 0x00100000u },   /* +2147483648.5  = 2^31 + 0.5           */
+    { 0x41EFFFFFu, 0xFFE00000u },   /* +4294967295.0  = 2^32 - 1             */
+    { 0x41F00000u, 0x00000000u },   /* +4294967296.0  = 2^32 exactly         */
+    { 0xBFF00000u, 0x00000000u },   /* -1.0                                  */
+    { 0xFE37E43Cu, 0x8800759Cu },   /* -1e300                                */
+    { 0x7FF00000u, 0x00000000u },   /* +inf                                  */
+    { 0xFFF00000u, 0x00000000u },   /* -inf                                  */
+    { 0x7FF80000u, 0x00000001u },   /* qNaN, payload 1 - the `!LT` row       */
+};
+
+static unsigned int tls_case_clamp_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_CLAMP_PATS;
+}
+static unsigned int tls_case_clamp_pz(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_CLAMP_PATS) % 2u;
+}
+static unsigned int tls_case_clamp_poison(unsigned int index) {
+    return tls_case_clamp_pz(index) ? TLS_CASE_CLAMP_Z1 : TLS_CASE_CLAMP_Z0;
+}
+/* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_CLAMP) {
+        /* AP-GM: `runtime_clampDouble`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
+         * nineteenth time (traps (VV)/(TT)).
+         *
+         * TWO THINGS, and the second one is the case's witness rather than an input:
+         *   (1) IT WRITES THE INPUT DOUBLE at TLS_CASE_CLAMP_X. Both drivers LOAD f1 from these
+         *       same 8 bytes (the probe through `tls_bef64_ld`, the oracle through `mem_read64`),
+         *       so the input is shared rather than derived twice.
+         *   (2) IT POISONS NINE WORDS: the whole 16-byte frame [r1, r1+0x10) that the body's
+         *       `stwu` allocates AND the word on each side of it (r1-0x10 and r1+0x10). The report
+         *       reads `fl=` at r1+0x00 and `fo=` at r1+0x10, so a `stfd` that wrote 16 bytes
+         *       instead of 8, or at the wrong offset, is a differing word rather than an
+         *       assumption (trap (WWWW)).
+         */
+        unsigned int i;
+        for (i = 0; i < 9u; ++i)
+            store(TLS_CASE_CLAMP_R1 - 0x10u + 4u * i, tls_case_clamp_poison(index));
+        store(TLS_CASE_CLAMP_X + 0x0u, tls_case_clamp_pat[tls_case_clamp_row(index)][0]);
+        store(TLS_CASE_CLAMP_X + 0x4u, tls_case_clamp_pat[tls_case_clamp_row(index)][1]);
+        return;
+    }
     if (fn == TLS_CASE_LCDISABLE) {
         /* AP-GL: `LCDisable`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the eighteenth time
          * (traps (VV)/(TT)).
@@ -3628,6 +3736,37 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_CLAMP) {
+        /* AP-GM: `runtime_clampDouble`'s payload. Every compared field is one of the three things
+         * this body can get wrong:
+         *
+         *   `ret` (the third field)  the u32 it returns. The four arms of the body are
+         *                            0 / 0xFFFFFFFF / a truncation / a truncation plus 0x80000000,
+         *                            and the pattern table drives all four.
+         *   `cv=`                    the word the guest's own `lwz r3,12(r1)` reads: the LOW half
+         *                            of `fctiwz`'s result, BEFORE the `addis`. It is the field that
+         *                            says the `fsub`/`fctiwz` path ran at all on the rows at and
+         *                            above 2^31 - the return word alone cannot, because 2^31 + 0
+         *                            and (2^31 - 1) + 1 are the same answer by two paths.
+         *   `fl=`/`fo=`              the poison words on each SIDE of the 16-byte frame. The body
+         *                            allocates [r1, r1+0x10) and `stfd` writes 8 bytes at r1+8, so
+         *                            both must survive - which is what makes the store's OFFSET and
+         *                            its WIDTH compared facts instead of assumptions.
+         * `pat=`/`pz=`/`x=` are the case's own labels (which input, which poison, and the input
+         * read back out of memory) - not the body's output.
+         *
+         * THE HIGH HALF AT r1+8 IS NOT PRINTED: the ISA leaves it UNDEFINED after `fctiwz`, the
+         * oracle's model picks 0xFFF80000 there and the port does not write it at all, so comparing
+         * it would compare two arbitrary choices (see port/code/runtime.c's header). */
+        n += __builtin_sprintf(line + n, " pat=%u pz=%u x=%08X%08X cv=%08X fl=%08X fo=%08X",
+                               tls_case_clamp_row(index), tls_case_clamp_pz(index),
+                               read(TLS_CASE_CLAMP_X + 0x0u), read(TLS_CASE_CLAMP_X + 0x4u),
+                               read(TLS_CASE_CLAMP_R1 - 0x04u),
+                               read(TLS_CASE_CLAMP_R1 - 0x10u),
+                               read(TLS_CASE_CLAMP_R1 + 0x00u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_LCDISABLE) {
         /* AP-GL: `LCDisable`'s payload - the THREE words the drivers publish, and nothing else,
          * because the body has no return value and no memory of its own:

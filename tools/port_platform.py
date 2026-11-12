@@ -236,7 +236,15 @@ def build_and_run_test(objs, code_objs=()):
             '-Wl,--defsym,lbl_80775B30=0x80775B30',
             '-Wl,--defsym,lbl_80775B60=0x80775B60',
             '-Wl,--defsym,lbl_80775B98=0x80775B98',
-            '-Wl,--defsym,lbl_80775BC8=0x80775BC8']
+            '-Wl,--defsym,lbl_80775BC8=0x80775BC8',
+            # AP-GM (BATCH 37): `runtime_clampDouble`'s 24-byte table of THREE DOUBLES {0.0, 2^32,
+            # 2^31} at 0x807667C0 - the SEVENTH copy of the data layer's list, and the one the CODE
+            # TEST links against. It is a `lis`/`addi` address (`port_body_price.py` reports "0 data
+            # references" for the body it belongs to), so the `.sda21` scan cannot see it and the
+            # tracked authority is `port/defsym_extra.txt`. `test_clamp_double` reads all three words
+            # back through this symbol and asserts their bit patterns, so a wrong placement fails the
+            # tracked test before it can reach a case.
+            '-Wl,--defsym,lbl_807667C0=0x807667C0']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

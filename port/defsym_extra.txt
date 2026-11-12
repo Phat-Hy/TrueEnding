@@ -159,3 +159,17 @@ lbl_80775B30
 lbl_80775B60
 lbl_80775B98
 lbl_80775BC8
+
+#  5c.46 AP-GM (BATCH 37): `runtime_clampDouble`s ONE data address - and it is the address
+#  `port_body_price.py` CANNOT SEE. The retail computes it with `lis r4,-32650` + `addi r4,r4,26560`
+#  = 0x807667C0, which is neither `.sda21` nor a name-carrying label the tree references, so the
+#  price tool reports "0 data references" for a body that reads three doubles. The table is 24 bytes
+#  in the image's data4 section (file 0x729560 + 0x23940) and its THREE WORDS ARE THE SEMANTICS:
+#      +0x0  0.0    `fcmpu cr0, f1, f0`  - the negative guard
+#      +0x8  2^32   `fcmpu cr6, f1, f3`  - the UPPER clamp (`bge` = LT clear, so NaN too)
+#      +0x10 2^31   `fcmpu cr7, f1, f4`  - the unsigned offset (`fsub`/`addis` path)
+#  - and the two big ones are in the REVERSE of their natural order, so a swapped pair is a body that
+#  saturates at 2^31. The code layer reads the image's own bytes through this symbol, which is what
+#  makes a wrong placement a differing case line; `test_clamp_double` reads it back through the
+#  symbol too, with the three bit patterns spelled out.
+lbl_807667C0

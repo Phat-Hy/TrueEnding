@@ -210,57 +210,60 @@ static const fixture s_fixture[] = {
     { 54, 1, { 0x00000000 } },
     { 55, 1, { 0x00000000 } },
     { 56, 1, { 0x00000000 } },
-    { 57, 1, { 0x429A8028 } },
-    { 58, 1, { 0x450ADB31 } },
-    { 59, 1, { 0x42412320 } },
-    { 60, 4, { 0x00000000, 0xC484D6AB, 0xC3108E81, 0x417FF088 } },
-    { 61, 13, { 0x00000000, 0xBF7BE237, 0x3E08B32D, 0xBDF301B2, 0x00000000, 0x3DF25181, 0x3F7C1E3C, 0x3E01EC28, 0x00000000, 0x3E090148, 0x3DE2EA14, 0xBF7C1B96, 0x00000000 } },
-    { 62, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 63, 2, { 0x00000000, 0xB14BF28F } },
-    { 64, 2, { 0x7FC00000, 0x7F800001 } },
-    { 65, 1, { 0x00000000 } },
-    { 66, 1, { 0x400532A0 } },
-    { 67, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 68, 1, { 0x42021341 } },
-    { 70, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 71, 1, { 0x2608ED47 } },
-    { 72, 1, { 0xFFFFFFFF } },
-    { 73, 1, { 0x00000000 } },
-    { 84, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 85, 13, { 0x00000000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000 } },
-    { 86, 13, { 0x00000000, 0x41A6F301, 0x4154B06C, 0x4212F0DB, 0x413F707E, 0x4147DDC5, 0x412EB460, 0x418C5C3F, 0x41F7BC92, 0x41E7B2C9, 0x41901D94, 0x417D6BE3, 0x4174DFE6 } },
-    { 87, 13, { 0x00000000, 0xC474A75B, 0x4314351E, 0xC49475CE, 0x448537A7, 0xC49646F7, 0xC478E386, 0xC34F6DA3, 0x40AB0BF4, 0x4521F14E, 0x45156C50, 0x42DFE603, 0x448C6FD9 } },
-    { 96, 1, { 0xC203301E } },
-    { 110, 1, { 0x00000000 } },
+    { 57, 1, { 0x00000000 } },
+    { 58, 1, { 0x42D40B50 } },
+    { 59, 1, { 0x4511B5FB } },
+    { 60, 1, { 0x4247A7EE } },
+    { 61, 4, { 0x00000000, 0x40198200, 0x4498307A, 0xC0C968D0 } },
+    { 62, 13, { 0x00000000, 0xBF7DED7D, 0xBE020779, 0x39B32468, 0x00000000, 0x39B30710, 0xBBAF925E, 0xBF7FFF0E, 0x00000000, 0x3E020779, 0xBF7DEC8A, 0x3BAF93AE, 0x00000000 } },
+    { 63, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 64, 2, { 0x00000000, 0xD3336C40 } },
+    { 65, 2, { 0x400D9307, 0xC20334BA } },
+    { 66, 1, { 0xC00D0505 } },
+    { 67, 1, { 0x00000000 } },
+    { 68, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 69, 1, { 0x400DB300 } },
+    { 71, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 72, 1, { 0x8FE6DD74 } },
+    { 73, 1, { 0xFFFFFFFF } },
+    { 74, 1, { 0x00000000 } },
+    { 85, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 86, 13, { 0x00000000, 0x42A1106E, 0x4230D296, 0x4291F98C, 0xC2268B53, 0xC40AC23E, 0xC36AD435, 0x42FA7E98, 0x440BF0D6, 0x44D66707, 0x44877F8B, 0x44DF7F72, 0x44771611 } },
+    { 87, 13, { 0x00000000, 0x420A9F72, 0x42027829, 0x40006374, 0x40083843, 0x420F80C6, 0x400D616D, 0x420353E8, 0xC000A627, 0xC009ED5A, 0xC20BDCF1, 0x420A319C, 0xC203A04B } },
+    { 88, 13, { 0x00000000, 0xCC8D86F2, 0xCE82A6B2, 0xCE8E5669, 0xCC882CC4, 0xC40CF958, 0xC602240B, 0xC60DC813, 0xC4076487, 0x400D86DF, 0x4202A6B2, 0x7FC00000, 0x7F800000 } },
+    { 97, 1, { 0x4009D615 } },
     { 111, 1, { 0x00000000 } },
     { 112, 1, { 0x00000000 } },
     { 113, 1, { 0x00000000 } },
-    { 114, 1, { 0xC3104A75 } },
-    { 115, 1, { 0x44941D91 } },
-    { 116, 1, { 0x423A06EE } },
-    { 117, 4, { 0x00000000, 0x4224D759, 0xC51520BC, 0x450A2026 } },
-    { 118, 13, { 0x00000000, 0xBEBC98B9, 0xBF2FD22F, 0xBF20687F, 0x00000000, 0xBF1B0435, 0xBEAB1932, 0x3F38E5DE, 0x00000000, 0xBF3497BD, 0x3F253D78, 0xBE95E801, 0x00000000 } },
-    { 119, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 120, 2, { 0x00000000, 0x74EC0AF8 } },
-    { 121, 2, { 0xC2032D2F, 0xC20FF8C2 } },
-    { 122, 1, { 0x420F720D } },
-    { 123, 1, { 0x00000000 } },
-    { 124, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 125, 1, { 0x42064948 } },
-    { 127, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 128, 1, { 0x9DC7E865 } },
-    { 129, 1, { 0x00000002 } },
-    { 130, 1, { 0x81703006 } },
-    { 141, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 142, 13, { 0x00000000, 0xC3153C3B, 0xC30EA838, 0x4495F6EF, 0xC4860353, 0xBFFD46D0, 0x3ED2FDF9, 0xC49A5329, 0xC495EDC6, 0x427F1896, 0x428DF5E9, 0xC49B77AD, 0xC2F9C300 } },
-    { 143, 13, { 0x00000000, 0x420AEFEA, 0x420E5E41, 0xC000A2AC, 0xC203BE1B, 0x40015CBE, 0xC2025D05, 0xC20AAAA0, 0x40055D7F, 0x400C4CD2, 0x400C8609, 0x420A57D4, 0x4207E123 } },
+    { 114, 1, { 0x00000000 } },
+    { 115, 1, { 0x00000000 } },
+    { 116, 1, { 0x4492F08A } },
+    { 117, 1, { 0x44970105 } },
+    { 118, 1, { 0x4269E2C0 } },
+    { 119, 4, { 0x00000000, 0x450E416B, 0xC484FC46, 0x44848704 } },
+    { 120, 13, { 0x00000000, 0x3F800000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xBF7FFDFC, 0xBC007FFF, 0x00000000, 0x80000000, 0x3C007FFF, 0xBF7FFDFC, 0x00000000 } },
+    { 121, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 122, 2, { 0x00000000, 0x3882FE5A } },
+    { 123, 2, { 0xC00DF569, 0x400D3FB4 } },
+    { 124, 1, { 0xC004C07F } },
+    { 125, 1, { 0x00000000 } },
+    { 126, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 127, 1, { 0x00000000 } },
+    { 129, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 130, 1, { 0x36CD184C } },
+    { 131, 1, { 0x00000002 } },
+    { 132, 1, { 0x81703006 } },
+    { 143, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 144, 13, { 0x00000000, 0x428B51E9, 0x420FD244, 0x4288F803, 0x421313A9, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xCE8BCC7C, 0xCC84579F, 0xCE8E5A65, 0xCE8AC880 } },
-    { 153, 1, { 0xC00C63DD } },
-    { 167, 1, { 0x00000000 } },
-    { 168, 1, { 0x00000000 } },
+    { 145, 13, { 0x00000000, 0xC00483C8, 0xC2035487, 0x4207083A, 0x420B7A51, 0x40096F7C, 0x400104AB, 0x420B520E, 0x4001B215, 0x42065C70, 0xC206450F, 0x420B6F22, 0xC00D2419 } },
+    { 146, 13, { 0x00000000, 0xC48CE6D2, 0x44B2553D, 0xC51E84A2, 0x42278E9B, 0x44A2EE89, 0xC28BEFD6, 0x448FF5BF, 0xBEEF5438, 0xC4A7EC2E, 0xC2995602, 0xC480BE6A, 0xC1BD7D86 } },
+    { 155, 1, { 0xC000C0DF } },
     { 169, 1, { 0x00000000 } },
     { 170, 1, { 0x00000000 } },
-    /* 25 kind(s) covered */
+    { 171, 1, { 0x00000000 } },
+    { 172, 1, { 0x00000000 } },
+    { 173, 1, { 0x00000000 } },
+    /* 26 kind(s) covered */
 };
 
 
@@ -3734,6 +3737,67 @@ static void test_lc_disable(void) {
     ok((PPCMfhid2() & TLS_HID2_LCE) == 0u,
        "and LCE is clear - the locked cache is disabled");
 }
+/* =============================================================================================
+ * 5c.46 AP-GM (BATCH 37): `test_clamp_double` - `runtime_clampDouble` (retail 0x80695D84, 92 B,
+ * 23 instructions), MSL's `__cvt_fp2unsigned`.
+ *
+ * THE FOUR ARMS ARE THE TEST, one call each, and every input's answer differs from the other arms':
+ *   negative        -1.5              -> 0            (`bc 12,0` on cr0: LT set)
+ *   in range         2.5              -> 2            (TRUNCATION toward zero, not rounding)
+ *   at 2^31          2147483648.0     -> 0x80000000   (the `fsub` + `addis` path: f2 becomes 0)
+ *   at 2^32          4294967296.0     -> 0xFFFFFFFF   (the clamp; `bgt` instead of `bge` gives
+ *                                                      0x80000000 here, which is why this row exists)
+ *   unordered        qNaN             -> 0xFFFFFFFF   (`bc 4,24` is LT CLEAR, so the guard is taken
+ *                                                      for NaN as well; `if (x >= 2^32)` returns 0)
+ * and the THREE CONSTANTS the arms depend on are read back through the placed SYMBOL, in order, so
+ * a wrong placement or a swapped pair fails here before any case runs.
+ *
+ * THE FRAME'S SURVIVORS ARE CHECKED TOO: the body's `stfd` writes 8 bytes at r1+8 and the words at
+ * r1+0 and r1+0x10 must still hold the poison afterwards - i.e. the store neither moved nor grew.
+ * ============================================================================================= */
+static u64 bits_of64(f64 v) {
+    u64 b;
+    __builtin_memcpy(&b, &v, 8);
+    return b;
+}
+
+static void test_clamp_double(void) {
+    const void *tab = (const void *)&lbl_807667C0;
+    f64 nan_value;
+    u64 nan_bits = 0x7FF8000000000001ull;
+    u32 i;
+
+    ok((u32)(uintptr_t)&lbl_807667C0 == 0x807667C0u, "lbl_807667C0 is at 0x807667C0");
+    ok(bits_of64(tls_bef64_ld((const u8 *)tab + 0x0u)) == 0x0000000000000000ull,
+       "lbl_807667C0+0x0 is 0.0 from the image - the lower guard");
+    ok(bits_of64(tls_bef64_ld((const u8 *)tab + 0x8u)) == 0x41F0000000000000ull,
+       "lbl_807667C0+0x8 is 2^32 from the image - the UPPER clamp, and it is 2^32 and NOT 2^31");
+    ok(bits_of64(tls_bef64_ld((const u8 *)tab + 0x10u)) == 0x41E0000000000000ull,
+       "lbl_807667C0+0x10 is 2^31 from the image - the unsigned offset");
+
+    for (i = 0; i < 9u; ++i)                            /* the frame, r1-0x10 .. r1+0x10 */
+        tls_be32_st((void *)(uintptr_t)(TLS_CASE_CLAMP_R1 - 0x10u + 4u * i), 0xA5A5A5A5u);
+
+    ok(runtime_clampDouble(-1.5) == 0u,
+       "(-1.5) is NEGATIVE: the `blt cr0` arm returns 0 and nothing is converted");
+    ok(runtime_clampDouble(2.5) == 2u,
+       "(2.5) truncates TOWARD ZERO to 2 - `fctiwz`, not a rounding conversion");
+    ok(runtime_clampDouble(2147483648.0) == 0x80000000u,
+       "(2^31) takes the OFFSET path: f2 = 0, fctiwz = 0, addis 0x8000 -> 0x80000000");
+    ok(runtime_clampDouble(4294967295.0) == 0xFFFFFFFFu,
+       "(2^32 - 1) is the largest value that still converts: 0x7FFFFFFF + 0x80000000");
+    ok(runtime_clampDouble(4294967296.0) == 0xFFFFFFFFu,
+       "(2^32) EXACTLY is clamped: the guard is `bge` (LT clear), so the equality saturates - a `bgt` "
+       "would fall through and return 0x80000000");
+    __builtin_memcpy(&nan_value, &nan_bits, 8);
+    ok(runtime_clampDouble(nan_value) == 0xFFFFFFFFu,
+       "qNaN is CLAMPED, not converted: `fcmpu` leaves LT clear for UNORDERED, so `bc 4,24` is "
+       "taken - a body written with `if (x >= 2^32)` returns 0 here");
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_CLAMP_R1 - 0x10u)) == 0xA5A5A5A5u,
+       "the word at r1+0x00 survived - the `stfd` did not move down to the frame's base");
+    ok(tls_be32_ld((const void *)(uintptr_t)TLS_CASE_CLAMP_R1) == 0xA5A5A5A5u,
+       "the word at r1+0x10 survived - the `stfd` wrote 8 bytes at r1+8 and not past r1+0x0F");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -3892,6 +3956,9 @@ int main(void) {
     tls_flush();
     /* AP-GL: the locked cache's disable - the smallest body in the layer (10 instructions). */
     test_lc_disable();
+    tls_flush();
+    /* AP-GM: MSL's saturating double -> u32 cast - the FOUR arms and the three constants. */
+    test_clamp_double();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

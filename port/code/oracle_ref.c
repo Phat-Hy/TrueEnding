@@ -146,6 +146,15 @@ static void o_lfs(CPUState* c, int d, u32 ea) {
     c->ps1[d] = (f64)value;
 }
 
+/* AP-GM: the DOUBLE load, mirroring the emitted chunk's `tls_ldf64` (mem_read64 + memcpy). `lfd`
+ * writes fpr[d] only - it is not a paired-single load, so ps1 is untouched. */
+static void o_lfd(CPUState* c, int d, u32 ea) {
+    u64 bits = mem_read64(c, ea);
+    f64 value;
+    __builtin_memcpy(&value, &bits, 8);
+    c->fpr[d] = value;
+}
+
 static void o_psq_l(CPUState* c, int d, u32 ea, int w) {
     ppc_psq_load(c, (u8)d, ea, w != 0, 0u, false, 0u);
 }
@@ -2504,6 +2513,65 @@ static u32 o_lc_valid_count(void) {
         if (s_o_lc_valid[i]) ++n;
     return n;
 }
+
+/* =============================================================================================
+ * AP-GM: `runtime_clampDouble` - retail 0x80695D84, 23 instructions, MSL's `__cvt_fp2unsigned`.
+ * A SECOND READING written instruction by instruction against `cpu.c`'s models, and it is a
+ * DIFFERENT SHAPE from the port's: every branch here is the raw `cr` BIT the emitter prints
+ * (`bc 12,0` = LT set, `bc 4,24` = cr6's LT CLEAR, `bc 12,28` = cr7's LT set), so the "the `bge` is
+ * taken for NaN too" fact is visible in this file as `(c->cr & 0x80) == 0` rather than as a C
+ * comparison an author could have written either way.
+ *
+ * The three constants are planted at lbl_807667C0 by `main` from the IMAGE's measured words (the
+ * port reads the image itself, so this is the shared table both sides convert against).
+ *
+ * `stfd f2,8(r1)` IS MODELLED AS 8 BYTES, and they are the model's `ppc_fctiw` result bits -
+ * including the 0xFFF80000 high half the ISA calls UNDEFINED. The payload does not compare that
+ * half (port/code/runtime.c does not write it), so this model's choice there is not a claim about
+ * hardware, only the model's own behaviour.
+ * ============================================================================================= */
+static u32 o_runtime_clampDouble(CPUState* c) {
+    u32 r1 = TLS_CASE_CLAMP_R1 - 0x10u;                  /* stwu r1, -16(r1)      @0x80695D84 */
+    u32 r3, r4;
+
+    r4 = 0x807667C0u;                                    /* lis  r4, lbl@ha       @0x80695D88 */
+                                                         /* addi r4, r4, lbl@l    @0x80695D8C */
+    r3 = 0u;                                             /* li   r3, 0            @0x80695D90 */
+    o_lfd(c, 0, r4 + 0x0u);                              /* lfd  f0, 0(r4)        @0x80695D94 */
+    o_lfd(c, 3, r4 + 0x8u);                              /* lfd  f3, 8(r4)        @0x80695D98 */
+    o_lfd(c, 4, r4 + 0x10u);                             /* lfd  f4, 16(r4)       @0x80695D9C */
+    ppc_fcmp(c, 0u, c->fpr[1], c->fpr[0], false);        /* fcmpu cr0, f1, f0     @0x80695DA0 */
+    ppc_fcmp(c, 6u, c->fpr[1], c->fpr[3], false);        /* fcmpu cr6, f1, f3     @0x80695DA4 */
+    if ((c->cr & 0x80000000u) != 0u) goto l_clamp_end;   /* bc 12,0 (blt cr0)     @0x80695DA8 */
+    r3 = r3 - 1u;                                        /* addi r3, r3, -1       @0x80695DAC */
+    if ((c->cr & 0x00000080u) == 0u) goto l_clamp_end;   /* bc 4,24 (bge cr6: LT CLEAR, i.e. NaN too) @0x80695DB0 */
+    ppc_fcmp(c, 7u, c->fpr[1], c->fpr[4], false);        /* fcmpu cr7, f1, f4     @0x80695DB4 */
+    c->fpr[2] = c->fpr[1];                               /* fmr  f2, f1           @0x80695DB8 */
+    if ((c->cr & 0x00000008u) != 0u) goto l_clamp_trunc; /* bc 12,28 (blt cr7)    @0x80695DBC */
+    ppc_fsub(c, 2, 1, 4);                                /* fsub f2, f1, f4       @0x80695DC0 */
+l_clamp_trunc:
+    {   /* fctiwz f2, f2 @0x80695DC4 ; stfd f2, 8(r1) @0x80695DC8 - the store writes fpr[2] whatever
+         * the model did with it, exactly as the chunk's own rendering does (`if (ppc_fctiw(...))
+         * cpu->fpr[2] = ...` and then the `stfd` stores `cpu->fpr[2]`). */
+        u64 result = 0u, bits;
+        if (ppc_fctiw(c, c->fpr[2], true, &result)) {
+            f64 v;
+            __builtin_memcpy(&v, &result, 8);
+            c->fpr[2] = v;
+        }
+        __builtin_memcpy(&bits, &c->fpr[2], 8);
+        mem_write64(c, r1 + 0x08u, bits);
+    }
+    r3 = mem_read32(c, r1 + 0x0Cu);                      /* lwz  r3, 12(r1)       @0x80695DCC */
+    if ((c->cr & 0x00000008u) != 0u) goto l_clamp_end;   /* bc 12,28 (blt cr7)    @0x80695DD0 */
+    r3 = r3 + 0x80000000u;                               /* addis r3, r3, 0x8000  @0x80695DD4 */
+
+l_clamp_end:
+    r1 = r1 + 0x10u;                                     /* addi r1, r1, 16       @0x80695DD8 */
+    (void)r1;
+    return r3;                                           /* blr                   @0x80695DDC */
+}
+
 int main(void) {
     unsigned int index;
 
@@ -2526,6 +2594,17 @@ int main(void) {
     /* AP-FE: the 256-entry CRC-32 table, DERIVED from the polynomial (see o_crc32_table_init) -
      * the port reads the image's copy at lbl_807348A0, so this comparison also checks the image. */
     o_crc32_table_init();
+    /* AP-GM: `runtime_clampDouble`'s THREE DOUBLES at lbl_807667C0, MEASURED off `orig/main.dol`
+     * (data4 section, file offset 0x729560 + 0x23940): {0.0, 2^32, 2^31} IN THAT ORDER. The port
+     * reads the image's own bytes at that address, so this is where the two sides are given the same
+     * table - and the ORDER is a fact, not a convenience: a swapped pair is a body that saturates at
+     * 2^31 and never runs the `fsub`/`addis` path (see the batch's port file). */
+    mem_write32(&s_cpu, 0x807667C0u, 0x00000000u);   /* 0.0   - the lower guard */
+    mem_write32(&s_cpu, 0x807667C4u, 0x00000000u);
+    mem_write32(&s_cpu, 0x807667C8u, 0x41F00000u);   /* 2^32  - the UPPER clamp  */
+    mem_write32(&s_cpu, 0x807667CCu, 0x00000000u);
+    mem_write32(&s_cpu, 0x807667D0u, 0x41E00000u);   /* 2^31  - the unsigned offset */
+    mem_write32(&s_cpu, 0x807667D4u, 0x00000000u);
     /* AP-GI: the FRAME WRITER the two frame-writing recorders need. `fn_80479EA0` and
      * `fn_8047A158` store a pointer into the CALLER'S FRAME, which is a guest address, so the
      * recorder writes through this hook - the probe installs its `tls_be32_st`, this side its
@@ -2856,7 +2935,15 @@ int main(void) {
              * same two dispatches through the SHARED recording stub (the port reaches them through
              * `tls_guest_call5`). */
             o_msl_releaseRefCount(&s_cpu, TLS_CASE_MSL_OBJ);
-            ret = 0u;        } else if (fn == TLS_CASE_LCDISABLE) {
+            ret = 0u;        } else if (fn == TLS_CASE_CLAMP) {
+            /* AP-GM: `runtime_clampDouble` - the case wrote the input DOUBLE at TLS_CASE_CLAMP_X and
+             * BOTH drivers load f1 from those same 8 bytes: `mem_read64` + memcpy here (the emitted
+             * chunk's own `tls_ldf64` shape), `tls_bef64_ld` in the probe. The frame the body writes
+             * into is the case's (`TLS_CASE_CLAMP_R1`, poisoned), so `cv=`/`fl=`/`fo=` are memory. */
+            u64 bits = mem_read64(&s_cpu, TLS_CASE_CLAMP_X);
+            __builtin_memcpy(&s_cpu.fpr[1], &bits, 8);
+            ret = o_runtime_clampDouble(&s_cpu);
+        } else if (fn == TLS_CASE_LCDISABLE) {
             /* AP-GL: `LCDisable` - the case seeds the ORACLE's own locked-cache array and its HID2
              * word from the same two bits the probe's arm seeds the PLATFORM from, then publishes the
              * same three words into the case's block (kind 12's idiom: the comparison is memory). */

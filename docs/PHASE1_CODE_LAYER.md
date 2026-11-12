@@ -5962,3 +5962,241 @@ by one (the primitive does it and the tags are what makes a wrong-slot invalidat
 counter, kind **56**, `build/a11_third.py`, `build/a11_mutations.py`, the 57-kind updates, the
 per-kind census helper, `test_lc_disable` (8 checks), the header prototype, and **four traps
 (JJJJJ)/(KKKKK)/(LLLLL)**.
+
+## 46. AP-GM (BATCH 37): MSL's SATURATING DOUBLE -> u32 CAST LANDS - and the body `port_body_price.py` could not see reads THREE doubles through a `lis`/`addi` pair
+
+`runtime_clampDouble`, retail **0x80695D84**, `size:0x5C` = **92 B**, **23 instructions**,
+`src/runtime.c:844`, now `port/code/runtime.c`: **no direct callees, no indirect dispatch, ONE data
+address**, and it is the cheapest slice `port_chain.py` names on `atn_Model_updateAnimation`'s chain -
+92 B against `mem_realloc`'s 440 B (which is a third copy of the allocator and therefore not a
+citation shift) and against `fn_8007A4CC`'s 100 B (which has a callee) and `fn_80071D80`'s 132 B
+(five callees, four of them GX).
+
+**IT IS MSL's `__cvt_fp2unsigned`, AND THE NAME `runtime_clampDouble` IS THE TRAP.** It is not a
+clamp: it is the SATURATING double -> u32 conversion the C standard's unsigned cast needs on a CPU
+with no unsigned convert instruction, and `src/OSContext.c:10` says so in a comment beside its own
+`extern void` declaration. The four arms, and everything below is measured rather than read off the
+name:
+
+```
+f1 < 0.0            -> 0
+!(f1 < 2^32)        -> 0xFFFFFFFF      ; the clamp, and the UNORDERED case is HERE
+0.0 <= f1 < 2^31    -> (u32)f1         ; one `fctiwz`, low word only
+2^31 <= f1 < 2^32   -> (u32)(f1-2^31) + 0x80000000
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 28/28 units (runtime.c is a NEW unit)
+                                     91 + 49 + 690 passed (was 675: +12 test_clamp_double, +3 fixtures)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (58 kinds, was 57)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 57 16 of 16 patterns, 32 of 32 cells
+python build/asm_diff.py          -> 23 = 23 instructions, 92 bytes, DIFFERENCES 5 - all five the
+                                     instrument's (see 46.1)
+python tools/cite_diff.py         -> 23 cited / 0 uncited
+python build/a12_third.py         -> THIRD READING (kind 57): 70 compared, 0 mismatched ;
+                                     sensitivity: the swapped-constants reading is wrong on 12 of 70
+python build/a12_mutations.py     -> 6 / 2 / 4 / 6 / 6 / 21 differing (six mutations, see 46.5)
+python tools/port_code_proto.py   -> 62 = 62 + 0 ; runtime_clampDouble: 55 INERT (void) declarations
+                                     ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 641 = 396 + 242 + 3      (was 640 = 395 + 242 + 3)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_native_link.py --entry -> .ctors 101 ; HALT at __init_cpp_exceptions
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - see 46.3)
+```
+
+**THE THREE CONSTANTS ARE `{0.0, 2^32, 2^31}` IN THAT ORDER**, and that is the body's own trap:
+`lbl_807667C0` holds `0000000000000000`, `41F0000000000000`, `41E0000000000000` - measured off
+`orig/main.dol` (data4 section, file 0x729560 + 0x23940) - and the two BIG ones sit in the order the
+three `lfd`s and three `fcmpu`s USE them, which is the reverse of the natural `{0, 2^31, 2^32}`. A
+re-derivation that assumes the natural order clamps at 2^31: it saturates every value in
+`[2^31, 2^32)` instead of converting it, and **never runs the `fsub`/`addis` path at all**. Six of
+the case's 35 lines see it, and on the 2^32 - 1 row it is invisible to the return word and visible
+only in `cv=` (mutation M1).
+
+**THE `bge` AT 0x80695DB0 IS `LT == 0`, SO IT IS TAKEN FOR NaN TOO.** `fcmpu cr6` leaves LT clear for
+UNORDERED and `bc 4,24` branches on "LT clear", so the second guard is `!(f1 < 2^32)` and NOT
+`f1 >= 2^32`. The two differ on exactly one input class, and the case's qNaN row is the only thing in
+the whole batch that can see the difference: a body written with `>=` runs `fsub` on a NaN and
+returns 0 instead of 0xFFFFFFFF (mutation M2 = 2 lines).
+
+**`fctiwz` + `stfd` + `lwz` IS THE CONVERSION AND ONLY THE LOW WORD IS READ.** `stfd f2,8(r1)`
+writes 8 bytes and `lwz r3,12(r1)` reads the second of them. The high half is **UNDEFINED by the
+ISA**, so the port writes only the integer at 12(r1) and leaves 8(r1) as the case poisoned it, while
+the oracle's model makes its own choice there (`0xFFF80000 | result`). **The report therefore
+compares the word the guest's own `lwz` reads (`cv=`) and the poison words on each side of the
+frame (`fl=`/`fo=`), and deliberately does not compare the undefined half** - requiring two
+implementations to agree about an undefined word would be inventing a hardware fact.
+
+### 46.1 (MMMMM) `asm_diff` CANNOT SEE WHICH CONDITION REGISTER A BRANCH TESTS
+
+`asm_diff` reads **23 = 23 instructions, 92 bytes, 5 differences**, and **all five are the
+instrument's own spelling**:
+
+| # | src (via `@ha`/`@l` and the assembler's implied BI) | retail |
+|---|---|---|
+| 1 | `lis r4, -32650` | `lis r4, 32886` |
+| 11 | `bc 4, 0` | `bc 4, 24` |
+| 14 | `bc 12, 0` | `bc 12, 28` |
+| 19 | `bc 12, 0` | `bc 12, 28` |
+| 20 | `addis r3, r3, 32768` | `addis r3, r3, -32768` |
+
+The two `lis`/`addis` pairs are the SAME 16-bit field printed signed on one side and unsigned on the
+other. The three branch lines are worse than cosmetic: `asm_diff`'s `BRANCH` table maps `bge` to
+`(4, 0)` and `blt` to `(12, 0)` **with the BI hardcoded to cr0's LT**, so a `bge cr6` and a `blt cr7`
+canonicalise to cr0's condition whatever register they name. **The instrument cannot distinguish a
+body that branches on cr6/cr7 from one that branches on cr0** - and this body is three-quarters
+branches on other registers. A transliteration that dropped `cr6` and tested cr0 (whose LT was left
+by the FIRST `fcmpu`) would print the same three "differences" and pass. What caught the semantics is
+the case set (the qNaN row exists for exactly that) and the third reading, not the diff. This is
+**AP-GL's (JJJJJ) one step further out**: there the diff compared TEXT and missed a VALUE; here it
+cannot even represent the OPERAND.
+
+### 46.2 (NNNNN) A MUTATION'S EXPECTED LINE COUNT IS A SUM OVER PATTERNS OF EACH PATTERN'S MULTIPLICITY - and the multiplicities are NOT uniform
+
+The first run of `build/a12_mutations.py` predicted **4** for M4 and **18** for M6 and measured **6**
+and **21**. Both errors are one mistake: 35 ordinals over 16 patterns is `16*2 = 32` plus three, so
+**patterns 0, 1 and 2 occur THREE times and patterns 3..15 TWICE**. The correct predictions are a SUM:
+
+    M4  patterns 0 and 1        -> 3 + 3 = 6
+    M6  patterns 0,1,2,3,5,6,7,8,9 -> 3+3+3 + 2*6 = 21
+
+The layer has recorded this family three times (AP-GI's (CCCCC), AP-GJ's (GGGGG), AP-GL's (LLLLL))
+as "a derived count reused from another consumer"; this is the same shape with a different owner -
+**the lattice's own row census**. A prediction multiplied by one multiplicity is a number that came
+from somewhere else.
+
+### 46.3 (OOOOO) THE INSTRUMENTS SPLIT IN TWO, AND THIS BODY IS INVISIBLE TO HALF OF THEM
+
+Three of the layer's instruments read the **RETAIL TEXT** (`port_body_price.py`, `port_chain.py`, and
+the new third reading) and three read the **TRANSFORMED TREE** (`port_platform.py`'s link,
+`port_boot_order.py`, `port_defsym.py`). `runtime_clampDouble` is reached only from `asm` bodies that
+`port_split.py` removed, so:
+
+* the retail-based tools see it - `port_chain` puts it at depth 1 of `atn_Model_updateAnimation`'s
+  closure and `port_body_price` prices it at 92 B - which is how the batch could be chosen at all;
+* the tree-based tools cannot, so **landing it moves NO link number** (181 distinct, CALLED 180
+  unchanged), **no boot-order number** (READY 165 / BLOCKED 15 unchanged), and it was **not in the
+  gap** to begin with. That is not a shortfall of the work; it is the measurement of a blind spot,
+  and it is why this batch's only moving census lines are the layer's own (units, checks, kinds,
+  data).
+
+**And the same blindness produced the batch's most useful instrument finding**: `port_body_price.py`
+reports **"DATA REFERENCES: 0 site(s)"** for a body that reads three doubles, because it matches the
+`.sda21` form (`lwz rX, -N(r13)`) and this address is a `lis`/`addi` pair. The body's one data symbol
+therefore had to be found by READING the instructions. AP-GI's record already says the price tool's
+"14 unplaced" is its blind spot rather than the count; this is the same blind spot with its price
+tag: a body can be the cheapest thing on a chain and still have its data invisible.
+
+### 46.4 (QQQQQ) THE "UNPLACED" COLUMN WAS THE DELTA OF A SET PARSED FROM A FILE WHOSE LINES START WITH `-Wl,`
+
+Choosing the slice required pricing `atn_Model_updateAnimation`, and the price tool's data column said
+**"15 NOT placed"** of 16 - the number the brief has carried since AP-GH. Four of those fifteen are
+in `build/defsym_args.rsp` and **are placed** (`lbl_8087EEB0`, `lbl_8087EF8C`, `lbl_8087EFA8`,
+`lbl_8087EFB8`): the tool reads the placed set with
+
+    m = re.match(r'--defsym[=,]\s*(\w+)', line.strip())
+
+and `re.match` anchors at position 0, while `port_defsym.py` writes every line as
+`-Wl,--defsym,NAME=0xADDR`. **The pattern never matched one line of the file it was reading**, so the
+placed set was `port/defsym_extra.txt` ALONE - the code layer's own tracked introductions - and
+"unplaced" silently meant "no code-layer batch has introduced it". After the one-line fix
+(`(?:-Wl,)?--defsym`): the root reads **11 NOT placed, not 15**; `fn_80615400` reads **0, not 1**;
+`fn_800BDB40` reads **0, not 1**.
+
+**AND THE TOOL'S OWN `--calibrate` IS UNCHANGED BY THE FIX - all four bodies read 0 either way** -
+because the four calibration bodies are exactly the ones whose data a code-layer batch introduced, so
+the calibration could not see the defect it was calibrated against. That is (OOOOO)'s lesson at the
+instrument level: a claimed "already placed" is only as good as the list it was deltaed against, and
+this list had one consumer too few.
+
+The body this batch landed is **not** affected in the part that matters: `port_body_price.py` still
+reports **"DATA REFERENCES: 0 site(s)"** for `runtime_clampDouble`, because the `lis`/`addi` blindness
+(46.3) is a different one - and it is why the 24-byte table had to be found by READING the
+instructions rather than by trusting a census.
+
+### 46.5 (PPPPP) THE EMITTED FIXTURE TABLE IS A FUNCTION OF `TLS_CASE_KINDS` TOO
+
+When `TLS_CASE_KINDS` moved 57 -> 58, `port_platform.py` reported **646 passed, 41 FAILED**, and every
+message named a DIFFERENT kind - "fixture case 119: 12 word(s) recorded, the kind prints 4", "case
+128 (kind 12, 1 word(s))". The case generator was correct and the comparison was `differing: 0`; the
+**emitted** table in `port/code/code_test.c` (`s_fixture[]`, written by
+`port_code_check.py --write-fixtures`) had been emitted for 57 kinds, so its indices had all moved.
+Re-emitting fixed all 41 with no hand edit. **A number that is a function of `TLS_CASE_KINDS` is
+written as that function, or it is re-emitted** - and this is the first time the layer has caught the
+fixture block rather than a test's indices paying for the move (AP-GJ's (GGGGG), AP-GK's (IIIII)).
+
+### 46.6 THE PAYLOAD, THE SECOND AXIS, AND THE SIX MUTATIONS
+
+`pat= pz= x= cv= fl= fo=` - and every compared field is one of the three things the body can get
+wrong:
+
+* **`pat`/`x`** are the case's own labels: sixteen input bit patterns, each chosen for the branch it
+  drives - `+0.0` and `-0.0` (the lower guard's EQUAL case, and the integer path's 0), the smallest
+  subnormal, `1.5`/`123.75` (truncation), `-1.5`/`-1.0`/`-1e300`/`-inf` (the negative arm),
+  `2^31-0.5`, `2^31`, `2^31+0.5`, `2^32-1`, `2^32` (the equality the clamp actually tests), `+inf`,
+  and **qNaN** (the one row that separates `!LT` from `>=`).
+* **`cv=`** is the word the guest's own `lwz` reads - the LOW half of `fctiwz`'s result BEFORE the
+  `addis`. It is what separates "the `fsub`/`fctiwz` path ran" from "it did not" independently of the
+  return word, on the rows where the two paths happen to agree.
+* **`fl=`/`fo=`** are the poison words on each SIDE of the 16-byte frame the `stwu` allocates. The
+  `stfd` writes 8 bytes at r1+8, so both must survive: the store's OFFSET and WIDTH become compared
+  facts instead of assumptions.
+* **the second axis is the frame poison** (`0xA5A5A5A5` or `0x5A5A5A5A`), because the body has no
+  other input - the poison is the only thing it could destroy that is not already an input, and 32 of
+  32 `(pattern, poison)` cells are reached.
+
+`6 / 2 / 4 / 6 / 6 / 21`: **M1** the two big constants swapped (6 - the "natural order" misreading);
+**M2** `>=` instead of `!(<)` (2 - the qNaN rows); **M3** `>` instead of `>=` (4 - NaN plus the exact
+2^32 row, so M3 - M2 is the equality); **M4** `<=` instead of `<` on the lower guard (6 - and the
+RETURN WORD does not move on any of them, 0 either way, so only `cv=` sees it); **M5** the `addis`
+dropped (6); **M6** the store at 8(r1) instead of 12(r1), the high half (21 - the nine converting
+patterns, with the non-uniform multiplicities of 46.2).
+
+**The third reading** (`build/a12_third.py`) is 70 compared / 0 mismatched over both output files,
+and its own sensitivity line says what it would catch: the swapped-constants reading is wrong on
+**12 of 70** lines. It parses `orig/main.dol` itself, uses the image's THREE WORDS AS THE GUARDS
+(rather than hardcoding 2^31/2^32), takes the input from the printed `x=`, and transcribes the three
+branches as the CR BITS the retail tests (`bc 12,0`, `bc 4,24`, `bc 12,28`) - so it is a third
+reading of the retail, not a second copy of either implementation.
+
+### 46.6 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 27 -> **28**; checks 675 -> **690** (12 in `test_clamp_double` + the re-emitted
+fixture table); `port_code_check` **2048 / differing 0 over 58 kinds**; `a6_shape` PASS with kind
+57's 16 of 16 patterns and 32 of 32 cells; proto **62 = 62 + 0** with **55 inert** `(void)`
+declarations for this symbol (the tree's own wrong prototype, measured); the data layer
+**641 = 396 + 242 + 3**; `port_body_price` on the chain - **already native 11 -> 12, NEITHER 14 ->
+13**; `port_chain`'s closure **183 -> 182** with `runtime_clampDouble` in "reached but already
+native". **UNMOVED, AND SAID SO**: the link's gap (181 distinct / CALLED 180), the boot-order census
+(READY 165 / BLOCKED 15), `port_build --be` (989/989, 9 excluded), `port_host_names`, the native
+link's 180 stubs and `--entry`'s halt at `__init_cpp_exceptions`.
+
+**REFUSED**: writing the undefined high half of `fctiwz`'s result (the ISA leaves it undefined - the
+port writes only the low word and the payload compares only what the guest reads); a case that drives
+the FPSCR's exception bits (neither side publishes them, and `ppc_fctiw`'s `VE` path needs a guest
+MSR this layer does not model for FP); a `f64` return type anywhere (the retail returns r3 - the
+whole reason `src/OSContext.c`'s `extern void` is wrong); and adding a **second** copy of the
+`.sda21`-only price scan rather than stating its blind spot (46.3).
+
+**PLACED**: `lbl_807667C0` - the 24-byte table of three doubles, a `lis`/`addi` address, added to
+`port/defsym_extra.txt` (the tracked authority), to the code-test and probe defsym lists, and to the
+header as an `extern`. It is the batch's only data move: 640 -> 641.
+
+**NOT PLACED**: nothing that this body reads. The data words `atn_Model_updateAnimation` itself reads
+are untouched - that body is still not written - and its gap is **9 indirect sites / 11 unplaced words
+(after 46.4's instrument fix; the brief carried 15) / 69 `bl`s to 25 targets, 12 native and 13
+NEITHER**. Three of the four words that left the unplaced list did so because the TOOL was wrong, not
+because they moved: they were placed all along.
+
+**INTRODUCED**: `port/code/runtime.c`, **kind 57** (58 kinds), the two frame/poison primitives as
+case constants, `build/a12_third.py`, `build/a12_mutations.py`, the 58-kind updates to the a6 census,
+`test_clamp_double` (12 checks), the re-emitted fixture table, the header prototype and `extern`, the
+three defsym additions, the `port_body_price.py` placed-set fix, and **five traps
+(MMMMM)/(NNNNN)/(OOOOO)/(QQQQQ)/(PPPPP)**.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was edited - so **no gate is
+owed**: binary still `A305A6E7...`, manifests still `21DD1C9A...`, `0 of 2 259` rows, reconcile
+2 887, control `base_next70`.

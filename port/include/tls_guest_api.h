@@ -673,6 +673,26 @@ void msl_releaseRefCount(void *p);
 
 void guest_main(void);
 
+/* 5c.46 AP-GM (BATCH 37): MSL's `__cvt_fp2unsigned` - retail 0x80695D84, 92 B, 23 instructions,
+ * `src/runtime.c:844`, `port/code/runtime.c`. **THE TREE'S OWN DECLARATION IS WRONG AND THIS IS THE
+ * CANONICAL ONE**: 55 units declare `extern void runtime_clampDouble(void);` (the shape
+ * `tools/port_split.py` generates from the NAME when it removes an `asm` body), while the retail's
+ * call sites are `fmuls f1,... ; bl runtime_clampDouble ; cmpwi r3,0 ; stw r3,...` - a DOUBLE
+ * argument in f1 and a u32 RESULT in r3. `src/OSContext.c:10` names it: `// __cvt_fp2unsigned`.
+ * Those 55 declarations are INERT by `port_code_proto.py`'s own definition (their units never call
+ * it once the `asm` bodies are gone), so this line moves that count 0 -> 55 and breaks nothing. */
+u32 runtime_clampDouble(f64 x);
+
+/* 5c.46 AP-GM: the body's ONE data address, and `port_body_price.py` cannot see it: the retail
+ * computes it with `lis r4,-32650` + `addi r4,r4,26560` = 0x807667C0, which is not the `.sda21`
+ * form the price tool's scan matches (it reports "0 data references"). It is a 24-byte `.sdata2`
+ * table in the image's data4 section whose three doubles ARE the conversion's semantics:
+ *   +0x0  0.0     the lower guard        (fcmpu cr0)
+ *   +0x8  2^32    the UPPER clamp        (fcmpu cr6, `bge` = LT==0)
+ *   +0x10 2^31    the unsigned offset    (fcmpu cr7, the `fsub`/`addis` path)
+ * - the two big ones in the REVERSE of their natural order. Placed by this batch. */
+extern u8 lbl_807667C0;
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

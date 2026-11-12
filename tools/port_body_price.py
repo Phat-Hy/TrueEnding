@@ -257,7 +257,15 @@ def main(argv):
                 placed.add(line.strip())
     for line in open(os.path.join(ROOT, 'build', 'defsym_args.rsp'), encoding='utf-8',
                      errors='replace') if os.path.exists(os.path.join(ROOT, 'build', 'defsym_args.rsp')) else []:
-        m = re.match(r'--defsym[=,]\s*(\w+)', line.strip())
+        # 5c.46 AP-GM (QQQQQ): THE `-Wl,` PREFIX WAS MISSING FROM THIS PATTERN, so `re.match` - which
+        # anchors at position 0 - never matched ONE line of the response file it was reading.
+        # `port_defsym.py` writes every line as `-Wl,--defsym,NAME=0xADDR`, so the placed set was
+        # `port/defsym_extra.txt` ALONE: "unplaced" meant "no code-layer batch has introduced it".
+        # MEASURED after the fix: `atn_Model_updateAnimation` reads 11 unplaced, not 15; `fn_80615400`
+        # reads 0, not 1; `fn_800BDB40` reads 0, not 1. The tool's own `--calibrate` is UNCHANGED (all
+        # four bodies read 0) - because those four are exactly the bodies whose symbols a code-layer
+        # batch introduced, i.e. the calibration could not see the defect it was calibrated against.
+        m = re.match(r'(?:-Wl,)?--defsym[=,]\s*(\w+)', line.strip())
         if m:
             placed.add(m.group(1))
 

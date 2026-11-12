@@ -137,7 +137,17 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,lbl_80775B30=0x80775B30',
            '-Wl,--defsym,lbl_80775B60=0x80775B60',
            '-Wl,--defsym,lbl_80775B98=0x80775B98',
-           '-Wl,--defsym,lbl_80775BC8=0x80775BC8']
+           '-Wl,--defsym,lbl_80775BC8=0x80775BC8',
+           # AP-GM (BATCH 37): `runtime_clampDouble`'s ONE data address, and the first one whose price
+           # tool reading is WRONG rather than incomplete: `port_body_price.py` reports "0 data
+           # references" for this body, because the retail computes the address with `lis r4,-32650` +
+           # `addi r4,r4,26560` = 0x807667C0, which is neither `.sda21` nor a name the 990 tree
+           # references. It is a 24-byte table of THREE DOUBLES {0.0, 2^32, 2^31} in the image's data4
+           # section, and those three words ARE the function's semantics (the clamp is 2^32, the
+           # unsigned offset is 2^31 - in the reverse of their natural order). The probe reads the
+           # IMAGE's own bytes through this symbol, the oracle plants the same bits from its own
+           # measured copy, and `build/a12_third.py` re-derives them from orig/main.dol a third time.
+           '-Wl,--defsym,lbl_807667C0=0x807667C0']
 
 
 def run(cmd, **kw):

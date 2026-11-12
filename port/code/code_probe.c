@@ -513,7 +513,23 @@ int main(void) {
              * shared recording stub sees them and the report's log is the structural observable. */
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
-            break;        /* ---- AP-GL: THE LOCKED CACHE'S DISABLE --------------------------------------------------- */
+            break;
+        /* ---- AP-GM: MSL's SATURATING DOUBLE -> u32 CAST ------------------------------------------ */
+        case TLS_CASE_CLAMP: {
+            /* `runtime_clampDouble(f64)` - 23 instructions, a DOUBLE in f1 and a u32 in r3, which
+             * is why this kind's compared field is the RETURN WORD and not a memory region. The
+             * input is the 8 bytes the shared case wrote at TLS_CASE_CLAMP_X, loaded here through
+             * the port's big-endian accessor (`tls_bef64_ld`) and on the oracle's side through
+             * `mem_read64` + memcpy - the same two bytes, by two different readers.
+             *
+             * The body's frame is its own (TLS_GUEST_CODE_FRAME + 0x7100) and the case poisons it;
+             * the report's `cv=` is the word at r1+0x0C, i.e. exactly what the body's own
+             * `lwz r3,12(r1)` reads, so the comparison can see WHICH store the body made. */
+            f64 arg = tls_bef64_ld((const void *)(uintptr_t)TLS_CASE_CLAMP_X);
+            ret = runtime_clampDouble(arg);
+            break;
+        }
+        /* ---- AP-GL: THE LOCKED CACHE's DISABLE -------------------------------------------------- */
         case TLS_CASE_LCDISABLE: {
             /* The body has no argument and no return; what it does is to the PLATFORM's state, so the
              * case seeds that state and then publishes the three observed words into its block. The
