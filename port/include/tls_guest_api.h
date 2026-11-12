@@ -171,6 +171,17 @@ void town_updateInteractionPoints(void *container, void *value);
 /* ---- game_field.c: six stores and one vtable address ---------------------------------------- */
 void field_initContext(void *context);
 
+/* ---- game_town.c (AP-FN): the field context's ALLOCATOR -------------------------------------
+ * `fn_800832AC(self, request, arg3, kind)` - 872 PPC bytes, retail 0x800832AC, 218 instructions, and
+ * the body `mem_alloc` dispatches into. The tree declares it `(void)` and never calls it from C, so
+ * the four slots come from the BODY plus its one caller (`mem_alloc`'s tail:
+ * `fn_800832AC(&lbl_807C709C, r29, ctx[4], r30)`, i.e. `(ctx, request, arg3, kind)`).
+ *   r3 = the context, r4 = the requested SIZE (compared with 0x60/0x40, UNSIGNED), r5 = a value
+ *        threaded straight through to the callee (`ctx[4]` = 0x20 when mem_alloc calls), and
+ *   r6 = the CLASS (`0xd`, `0xe`, `0x9` are special-cased; anything else walks the container order).
+ * It RETURNS the callee's result (`u32`), which is why the port returns u32 rather than void. */
+u32 fn_800832AC(void *self, u32 request, u32 arg3, u32 kind);
+
 /* =============================================================================================
  * 5c.46 AP-FF (BATCH 4): THE COCOON-SHOCKWAVE UNIT'S REMAINING QUEUE ENTRIES.
  *

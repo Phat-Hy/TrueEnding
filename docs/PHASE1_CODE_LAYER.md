@@ -2148,3 +2148,121 @@ is two or three sessions of work and now starts from four native bodies (`fn_800
 **That is the shape to carry forward: a closure leaf is a BATCH when its closure is one body and a
 PROJECT when it is fourteen. `port_chain.py` is the instrument that answers it, and the share ranking
 cannot.**
+
+
+---
+
+## 21. AP-FN (BATCH 12): THE FIELD CONTEXT'S ALLOCATOR - 872 PPC bytes, a MECHANICAL two-readings check, and a case set that never reached an arm
+
+`fn_800832AC` is the body **`mem_alloc` dispatches into** and therefore the first of the two bodies
+`atn_HUD_projectWorldPoints`'s closure's ROOT (`atn_Lockon_updateTargetTextures`) needs. It is also
+the first body in this layer whose two readings were compared by a PROGRAM rather than by an eye.
+
+```
+python tools/port_platform.py
+    platform layer: 5/5 unit(s) compile
+    code layer: 16/16 unit(s) compile
+    ===  91 passed, 0 failed ===   ===  49 passed, 0 failed ===   === 386 passed, 0 failed ===
+    link: 221 undefined reference occurrence(s), 166 distinct
+      CALLED (needs CODE): 165   A 161 / B 1 / C 2 / D 1
+      REFERENCE-ONLY (DATA): 0   absent 1
+    baseline 228 = RESOLVED 62 + still-missing 166
+      NEWLY undefined: 0
+python tools/port_code_check.py   -> cases compared: 2048 ; differing: 0      (33 kinds, was 32)
+python tools/port_code_proto.py   -> 37 implemented = 37 defined + 0 ; 24 call sites = 18 + 6 refused
+python tools/port_boot_order.py   -> 166 missing, READY 158 / BLOCKED 3, share 0.488 %  (UNCHANGED)
+python tools/port_defsym.py       -> census 604 = 377 + 224 + 3   (3FEC3EE3..., unchanged)
+python tools/port_chain.py fn_800832AC                -> 0 bodies to write
+python tools/port_chain.py mem_alloc                  -> 1 body / 440 B   (was 2 / 1 312)
+python tools/port_chain.py atn_Lockon_updateTargetTextures -> 2 bodies / 1 068 B (was 3 / 1 940)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**No runner byte moved** (`A305A6E7...` / `21DD1C9A...`), so no gate is owed. **No data symbol** was
+introduced: the body reads `lbl_807320F4` (already placed) and the container vtables are the case's
+own scratch.
+
+### 21.1 A MECHANICAL DIFF OF THE TWO READINGS
+
+`build/asm_diff.py` canonicalises the `asm` block against the retail rendering - numbers to decimal,
+`mr` -> `or`, `subi` -> `addi -imm`, the six condition mnemonics to `bc BO, BI, <absolute target>`
+computed from the `src` label's OWN offset, and `bl <name>` to its address - and prints the positions
+where they differ. For this body: **src 218 instructions / 872 bytes, retail 218, DIFFERENCES: 0**.
+That is a stronger statement than the eye passes the earlier batches made, it is reusable (the next
+two bodies in this closure are 110 and 157 instructions), and it was built because a 218-instruction
+"both readings agree" written by hand is a claim rather than a measurement (AP-EG's rule that a
+census is a regex, one level out: an eye is a regex too).
+
+### 21.2 WHAT THE BODY IS, AND WHY THE ORDER IS THE SUBJECT
+
+The field context's `malloc`, called as `fn_800832AC(ctx, request, ctx[4], kind)` after `mem_alloc`
+has built the singleton. It takes the object's own mutex (`+0x1b0` non-zero means one is embedded at
+`+0x1b4`) and then asks sub-containers until one answers non-zero:
+
+| input | what it does |
+|---|---|
+| `kind == 0xd` | the `+0x168` container ALONE, its value returned |
+| `kind == 0xe` | the `+0x180` container alone |
+| mode word `= self[0] == 0` | `+0x38` (if `request <= 0x60` and `self[0x3c]`), then `+0xc8` (if `request <= 0x40` and `self[0xcc]`), then `+0x138`, `+0x150`, `+0x168` |
+| mode word `== 1` | `+0xc8` (same two conditions), then `+0x150`, `+0x168` |
+| mode word neither | straight to `+0x150`, `+0x168` |
+| `kind == 0x9` | the `+0x198` container alone |
+
+**The order is not the offset order, and the two modes have different orders.** `+0x138` is tried
+before `+0x150` only in mode 0; the small pair is `+0x38`/`+0xc8` in mode 0 but `+0xc8` alone in mode 1.
+A "natural" loop over ascending offsets is wrong in three of the six class/mode combinations.
+
+**The mode word is loaded ONCE (`0x80083340`) and compared twice** - `cmpwi r3, 0` and, forty
+instructions later, `cmpwi r3, 1` - so the two tests are one load and the value cannot change between
+them; the four-hundred-instruction later arm at `0x800834C4` DOES reload it, because a callee may have
+changed it. Both are transcribed as written.
+
+**The two boundaries are UNSIGNED** (`cmplwi`), so `request = 0xFFFFFFF0` is larger than both and skips
+the small containers entirely; the compared lines show exactly that (a 3-dispatch walk starting at
+`+0x138` with `FFFFFFF0` in every `r4`).
+
+### 21.3 THE CASE SET NEVER REACHED AN ARM, AND `differing: 0` DID NOT NOTICE
+
+The first version of the five parameter functions used four independent modulo axes of the case
+ordinal: class `m % 6`, mode `(m / 2) % 3`, request `(m / 6) % 6`, guards from `m % 2` and `(m / 3) % 2`.
+The comparison read **`2048 ; differing: 0`** - and every one of the 62 kind-32 cases made **one or
+two** dispatches:
+
+```
+n=1: 46 case(s)   n=2: 16 case(s)   n=3: 0   n=4: 0   n=5: 0
+```
+
+The reason is arithmetic: `m % 6` and `(m / 2) % 3` both have period 6 in `m`, so the (mode 0,
+ordinary class) pair - the only one that walks all five containers - **never occurs**, and the
+guards/answers axes were correlated with them too. **`differing: 0` was true and worth almost
+nothing**: the three longest arms were never compared. This is AP-FF trap (a) ("a fixed kind makes
+`index & 1` a constant") in its general form - a case generator built from independent-looking
+modulo axes is a LATTICE, and two periods that share a factor collapse it - and the instrument that
+catches it is READING THE EMITTED LINES and counting their shapes, which is what the last three
+batches' traps keep saying.
+
+The fix is an **explicit lattice** over the ordinal: (mode, class) is `(m % 3, (m / 3) % 6)` so all
+eighteen pairs appear in `m = 0..17`; requests and guards get their own blocks (`m = 18..35` the same
+grid with `0xFFFFFFF0`; `m = 36..47` one container answering at a time; `m = 48..61` request x guards).
+The distribution after the fix, and the proof it took:
+
+```
+n=1: 18   n=2: 12   n=3: 19   n=4: 6   n=5: 7      all five arm lengths compared
+```
+
+### 21.4 The proof, and the two decisions this body did not need
+
+* **The comparison** (2 048 cases, 0 differing) compares the **DISPATCH LOG** - `fn/r3/r4/r5/r6/r7`
+per call, five slots always printed - plus the return value. The order, the arguments (`self+off`,
+`request`, `arg3`, `kind`, `&lbl_807320F4`) and the short-circuit are all in the line, so a body that
+asked the right containers in the wrong order, or swapped `r5`/`r6`, is a diff.
+* **The tracked test** (`test_allocator`, 15 checks) states the table itself, from the retail
+instruction stream: the five-step walk, each short-circuit, both unsigned boundaries
+(`0x41` skips only `+0xc8`; `0xFFFFFFF0` skips both), the guard gating, the three class shortcuts, the
+mode-2 arm and the mutex pair (a sentinel on the current thread is destroyed by the lock/unlock, and
+the EMBEDDED mutex at `self + 0x1b4` comes back balanced).
+* **The mutex is not in the comparison**, for the reason AP-FD gave for town: `bl OSLockMutex` is not a
+  recorded call, so a case that took the lock would compare the PORT's real lock against the ORACLE's
+  recorded event. The comparison keeps `+0x1b0` zero; the tracked test drives the real mutex.
+* **Refused: nothing**, and this batch introduced **no data symbol** and no mechanism beyond
+  `build/asm_diff.py` (an instrument, not a transliteration aid).

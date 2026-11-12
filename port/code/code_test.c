@@ -205,46 +205,46 @@ static const fixture s_fixture[] = {
     { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
-    { 32, 1, { 0x7FC00000 } },
-    { 33, 1, { 0x448F21DF } },
-    { 34, 1, { 0x42396095 } },
-    { 35, 4, { 0x00000000, 0x44AC8B98, 0x44AA95D4, 0x448A3AA4 } },
-    { 36, 13, { 0x00000000, 0x3DAE5579, 0xBF7D215A, 0x3DFB3A1D, 0x00000000, 0xBF7F11BF, 0xBDADDD89, 0x3BE89B3D, 0x00000000, 0x3B5E7F61, 0xBDFB8D1D, 0xBF7E0F61, 0x00000000 } },
-    { 37, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 38, 2, { 0x00000000, 0x22D11046 } },
-    { 39, 2, { 0xC00C3B55, 0xC20ED4B0 } },
-    { 40, 1, { 0x7F800000 } },
+    { 33, 1, { 0xC30D71C4 } },
+    { 34, 1, { 0x45063CBC } },
+    { 35, 1, { 0x4200498C } },
+    { 36, 4, { 0x00000000, 0xC497066E, 0x44856F9F, 0xC49FCDC2 } },
+    { 37, 13, { 0x00000000, 0xBF7C5D6A, 0xBDDA5200, 0xBE04DB46, 0x00000000, 0x3DFA1FE5, 0xBF7C45C4, 0xBDF24299, 0x00000000, 0xBDEC04D2, 0xBE07A2D2, 0x3F7C05FD, 0x00000000 } },
+    { 38, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 39, 2, { 0x00000000, 0x449E89F7 } },
+    { 40, 2, { 0x007FFFFF, 0x7F800000 } },
     { 41, 1, { 0x00000000 } },
-    { 42, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 43, 1, { 0x00000000 } },
-    { 45, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 46, 1, { 0xEDF73BC1 } },
-    { 47, 1, { 0xFFFFFFFF } },
-    { 48, 1, { 0x00000000 } },
-    { 59, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 60, 13, { 0x00000000, 0x403C254F, 0x451D6701, 0xC27F30EB, 0xC1DBAB60, 0x44934A44, 0xC489EC22, 0xC491CE65, 0x449AC2ED, 0xC2A7FAB2, 0x44A512DC, 0xC2935169, 0xC492BBD4 } },
-    { 61, 13, { 0x00000000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000 } },
-    { 62, 13, { 0x00000000, 0x430701A0, 0x42105C9E, 0xC145F060, 0xC0CA641A, 0xC07CF90F, 0x430AA7A4, 0xC3158F0E, 0xC1334B76, 0xC30A2E67, 0x448A3B59, 0xC497A37F, 0xC335796B } },
-    { 64, 1, { 0x7FC00000 } },
-    { 65, 1, { 0x4487A43F } },
-    { 66, 1, { 0x406AFE9E } },
-    { 67, 4, { 0x00000000, 0x44986B18, 0x446C6634, 0x44B13714 } },
-    { 68, 13, { 0x00000000, 0xBC18DD90, 0xBE094D53, 0x3F7DAD56, 0x00000000, 0xB981B2CF, 0x3F7DB02D, 0x3E094E41, 0x00000000, 0xBF7FFD25, 0x3A83D94B, 0xBC1807A6, 0x00000000 } },
-    { 69, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 70, 2, { 0x00000000, 0x1DC64666 } },
-    { 71, 2, { 0xC202B535, 0x42024510 } },
-    { 72, 1, { 0x0C000000 } },
-    { 73, 1, { 0x00000000 } },
-    { 74, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 42, 1, { 0x40040318 } },
+    { 43, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 44, 1, { 0x420E41D9 } },
+    { 46, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 47, 1, { 0x7897ABF8 } },
+    { 48, 1, { 0xFFFFFFFF } },
+    { 49, 1, { 0x00000000 } },
+    { 60, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 61, 13, { 0x00000000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xC1853027, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x3D114400, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x41537F1B } },
+    { 62, 13, { 0x00000000, 0x400164A9, 0x400D65F4, 0xC00058C3, 0x400C2746, 0x4008D5ED, 0xC2033E68, 0x420E8EA7, 0x4001BBDA, 0xC0085971, 0xC207841C, 0x420FD0CB, 0x40006FAE } },
+    { 63, 13, { 0x00000000, 0xBEAF643F, 0x429DFB7B, 0x42919721, 0xC27DFF9D, 0xC0013DB1, 0xC283D64D, 0xC3551E00, 0x42DBFB04, 0x41093561, 0x428D6356, 0x43525571, 0xC299EEF7 } },
+    { 66, 1, { 0x4281661A } },
+    { 67, 1, { 0x44E844AC } },
+    { 68, 1, { 0x4203E2AB } },
+    { 69, 4, { 0x00000000, 0xC29106CA, 0xC291821D, 0xC083DEC0 } },
+    { 70, 13, { 0x00000000, 0xBEAB383F, 0xBF3625D7, 0x3F1E34BA, 0x00000000, 0x3F201E7B, 0x3EA55997, 0x3F35D4E2, 0x00000000, 0xBF3477E6, 0x3F1FC25E, 0x3EAC8F18, 0x00000000 } },
+    { 71, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 72, 2, { 0x00000000, 0x217739C8 } },
+    { 73, 2, { 0xC20FBF1F, 0xC00901F2 } },
+    { 74, 1, { 0xC202D23D } },
     { 75, 1, { 0x00000000 } },
-    { 77, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 78, 1, { 0x6B11239B } },
-    { 79, 1, { 0x00000002 } },
-    { 80, 1, { 0x81703006 } },
-    { 91, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 92, 13, { 0x00000000, 0xC294CC22, 0xC289225F, 0xC295A8B6, 0xC1F04DE7, 0x4318A0B1, 0x4475C0E4, 0x44A72535, 0xC23A4461, 0x4081720D, 0xC49D9464, 0xC4811E93, 0x41D34510 } },
-    { 93, 13, { 0x00000000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000 } },
+    { 76, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 77, 1, { 0xC2024CF8 } },
+    { 79, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 80, 1, { 0x59A41EE6 } },
+    { 81, 1, { 0x00000002 } },
+    { 82, 1, { 0x81703006 } },
+    { 93, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 94, 13, { 0x00000000, 0xC49FF022, 0x430BA97F, 0xC496638A, 0x4284588A, 0x4514A488, 0xC49F5DC8, 0x40AF156D, 0x40C29D02, 0xC35B23AF, 0x42A5C4D3, 0x429ED29E, 0x4212507C } },
+    { 95, 13, { 0x00000000, 0xC009BFBA, 0xC20BCBD1, 0xC20692FC, 0xC000D22B, 0x4009C18E, 0x420A5B95, 0xC20FF7F0, 0x40082A8F, 0x400516A2, 0xC207A599, 0xC20E5224, 0x42077733 } },
+    { 96, 13, { 0x00000000, 0x436F6084, 0x431F9398, 0x42FA45D8, 0x4344AAFC, 0xC000C22F, 0x420E89C2, 0x40013E39, 0xC20ED244, 0xFF800000, 0x7F800000, 0x7FC00000, 0xFF800000 } },
     /* 20 kind(s) covered */
 };
 
@@ -394,6 +394,13 @@ static unsigned int run_case(unsigned int index) {
                     tls_case_focus_count(index),
                     (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
         return 0u;
+    /* AP-FN: the allocator's payload is the call log, which `test_allocator` reads directly; running
+     * it here keeps the fixture path and the comparison path on ONE implementation. */
+    case TLS_CASE_ALLOC:
+        return fn_800832AC((void*)(uintptr_t)TLS_CASE_ALLOC_OBJ,
+                           tls_case_alloc_request(index),
+                           tls_case_alloc_arg3(index),
+                           tls_case_alloc_kind(index));
     default:
         return 0u;
     }
@@ -1511,6 +1518,152 @@ static void test_focus_matrices(void) {
        "the retail's own destination 0xE0000000 (the locked scratchpad) is writable and correct");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FN: THE ALLOCATOR'S DISPATCH ORDER, CHECKED AGAINST A TABLE WRITTEN FROM THE RETAIL.
+ *
+ * The 2 048-case comparison proves the port agrees with the model. This test states the ORDER
+ * itself, from the instruction stream, so that two implementations sharing a misreading is a
+ * failure and not a pass: `fn_800832AC` is a sequence of SHORT-CIRCUITING tries whose sequence
+ * depends on three inputs (the mode word, the request and the class) and on two guards, and every
+ * one of the ten checks below is a different arm of that decision.
+ *
+ * The boundaries are the point. `cmplwi r30, 0x60` / `cmplwi r30, 0x40` are UNSIGNED, so a request
+ * of 0xFFFFFFF0 is LARGER than both and skips the two small containers entirely - a signed reading
+ * would take them - and `0x41` skips only the +0xc8 one (0x41 > 0x40 but <= 0x60).
+ *
+ * The mutex is covered by its own check, because the comparison cases keep `+0x1b0` zero (its
+ * `bl OSLockMutex` is not a recorded call, so a case that took the lock would compare the port's
+ * real lock against the oracle's recorded event). The mutex object is EMBEDDED at `self + 0x1b4`
+ * - `+0x1b0` is only the "has one" word - so the sentinel on the current thread is what proves the
+ * lock/unlock pair happened, exactly as `test_town_mutex` does for town.
+ * ============================================================================================= */
+static const unsigned int alloc_off[7] = { 0x38u, 0xc8u, 0x138u, 0x150u, 0x168u, 0x180u, 0x198u };
+
+static unsigned int alloc_idx(unsigned int off) {
+    unsigned int i;
+    for (i = 0; i < TLS_CASE_ALLOC_N; ++i)
+        if (alloc_off[i] == off)
+            return i;
+    return 99u;
+}
+
+static void alloc_plant(u32 mode, unsigned int guards, u32 has_mutex) {
+    unsigned int i, k;
+    for (i = 0; i < 0x200u / 4u; ++i)
+        store_word(TLS_CASE_ALLOC_OBJ + 4u * i, 0u);
+    store_word(TLS_CASE_ALLOC_OBJ, mode);
+    for (k = 0; k < TLS_CASE_ALLOC_N; ++k) {
+        store_word(TLS_CASE_ALLOC_OBJ + alloc_off[k], TLS_CASE_ALLOC_VT(k));
+        store_word(TLS_CASE_ALLOC_VT(k) + 0x0u, 0xA11C0000u);
+        store_word(TLS_CASE_ALLOC_VT(k) + 0xcu, TLS_CASE_ALLOC_FN(k));
+    }
+    store_word(TLS_CASE_ALLOC_OBJ + 0x3cu, guards & 1u);
+    store_word(TLS_CASE_ALLOC_OBJ + 0xccu, (guards >> 1) & 1u);
+    store_word(TLS_CASE_ALLOC_OBJ + 0x1b0u, has_mutex);
+}
+
+static unsigned int alloc_run(u32 request, u32 arg3, u32 kind, unsigned int answers) {
+    tls_case_calls_reset();
+    s_alloc_ans = answers;
+    return fn_800832AC((void*)(uintptr_t)TLS_CASE_ALLOC_OBJ, request, arg3, kind);
+}
+
+/* did dispatch `k` ask container `off`, with exactly these arguments? */
+static int alloc_call_is(unsigned int k, unsigned int off, u32 request, u32 arg3, u32 kind) {
+    return s_call_fn[k] == TLS_CASE_ALLOC_FN(alloc_idx(off))
+        && s_call_r3[k] == TLS_CASE_ALLOC_OBJ + off
+        && s_call_r4[k] == request
+        && s_call_r5[k] == arg3
+        && s_call_r6[k] == kind
+        && s_call_r7[k] == 0x807320F4u;
+}
+
+static void test_allocator(void) {
+    unsigned int v;
+    OSThread* t = (OSThread*)(uintptr_t)TLS_CASE_TOWN_THREAD;
+    OSMutex* m = (OSMutex*)(uintptr_t)(TLS_CASE_ALLOC_OBJ + 0x1b4u);
+    unsigned int i;
+
+    /* ---- 1. mode 0, both guards set, request 0x10, NOTHING answers: the full five-step walk ---- */
+    alloc_plant(0u, 3u, 0u);
+    v = alloc_run(0x10u, 0x77u, 0u, 0u);
+    ok(v == 0u && s_call_n == 5u, "allocator: nothing answering is five dispatches and a 0 return");
+    ok(alloc_call_is(0, 0x38u, 0x10u, 0x77u, 0u) && alloc_call_is(1, 0xc8u, 0x10u, 0x77u, 0u) &&
+       alloc_call_is(2, 0x138u, 0x10u, 0x77u, 0u) && alloc_call_is(3, 0x150u, 0x10u, 0x77u, 0u) &&
+       alloc_call_is(4, 0x168u, 0x10u, 0x77u, 0u),
+       "allocator: the order is +0x38, +0xc8, +0x138, +0x150, +0x168, each with (self+off, req, arg3, kind, name)");
+
+    /* ---- 2. the FIRST container answers: one dispatch, and its value is the return ------------ */
+    alloc_plant(0u, 3u, 0u);
+    v = alloc_run(0x10u, 0x77u, 0u, 0x01u);
+    ok(s_call_n == 1u && v == 0xA1100000u,
+       "allocator: the +0x38 answer SHORT-CIRCUITS the walk and is returned as-is");
+
+    /* ---- 3. the third answers: two passes then the stop --------------------------------------- */
+    alloc_plant(0u, 3u, 0u);
+    v = alloc_run(0x10u, 0x77u, 0u, 0x04u);
+    ok(s_call_n == 3u && v == 0xA1100002u && alloc_call_is(2, 0x138u, 0x10u, 0x77u, 0u),
+       "allocator: an answer from +0x138 stops after +0x38 and +0xc8");
+
+    /* ---- 4. THE UNSIGNED BOUNDARIES ---------------------------------------------------------- */
+    alloc_plant(0u, 3u, 0u);
+    alloc_run(0x41u, 0x77u, 0u, 0u);                       /* 0x41 > 0x40, <= 0x60 */
+    ok(s_call_n == 4u && alloc_call_is(0, 0x38u, 0x41u, 0x77u, 0u) &&
+       alloc_call_is(1, 0x138u, 0x41u, 0x77u, 0u),
+       "allocator: request 0x41 skips +0xc8 (0x41 > 0x40) but not +0x38");
+    alloc_plant(0u, 3u, 0u);
+    alloc_run(0xFFFFFFF0u, 0x77u, 0u, 0u);                 /* larger than BOTH, as an unsigned word */
+    ok(s_call_n == 3u && alloc_call_is(0, 0x138u, 0xFFFFFFF0u, 0x77u, 0u),
+       "allocator: 0xFFFFFFF0 is LARGER than both boundaries (cmplwi is unsigned) and skips both");
+
+    /* ---- 5. the two guards gate the two small containers ------------------------------------- */
+    alloc_plant(0u, 0u, 0u);                               /* neither guard set */
+    alloc_run(0x10u, 0x77u, 0u, 0u);
+    ok(s_call_n == 3u && alloc_call_is(0, 0x138u, 0x10u, 0x77u, 0u),
+       "allocator: with both guards clear, mode 0 has no small containers to try");
+
+    /* ---- 6. mode 1: no +0x38 and no +0x138 --------------------------------------------------- */
+    alloc_plant(1u, 3u, 0u);
+    alloc_run(0x10u, 0x77u, 0u, 0u);
+    ok(s_call_n == 3u && alloc_call_is(0, 0xc8u, 0x10u, 0x77u, 0u) &&
+       alloc_call_is(1, 0x150u, 0x10u, 0x77u, 0u) && alloc_call_is(2, 0x168u, 0x10u, 0x77u, 0u),
+       "allocator: mode 1 starts at +0xc8 and its long walk is +0x150, +0x168 (no +0x138)");
+
+    /* ---- 7. mode 2 takes NEITHER small-container arm ----------------------------------------- */
+    alloc_plant(2u, 3u, 0u);
+    alloc_run(0x10u, 0x77u, 0u, 0u);
+    ok(s_call_n == 2u && alloc_call_is(0, 0x150u, 0x10u, 0x77u, 0u) &&
+       alloc_call_is(1, 0x168u, 0x10u, 0x77u, 0u),
+       "allocator: mode 2 (neither 0 nor 1) goes straight to the +0x150, +0x168 pair");
+
+    /* ---- 8. the three CLASS shortcuts are unconditional and bypass the mode entirely ---------- */
+    alloc_plant(0u, 0u, 0u);
+    v = alloc_run(0x1000u, 0x77u, 0xdu, 0x10u);
+    ok(s_call_n == 1u && alloc_call_is(0, 0x168u, 0x1000u, 0x77u, 0xdu) && v == 0xA1100004u,
+       "allocator: kind 0xd is the +0x168 container ALONE, whatever the mode and the request");
+    alloc_plant(1u, 0u, 0u);
+    v = alloc_run(0x1000u, 0x77u, 0xeu, 0x20u);
+    ok(s_call_n == 1u && alloc_call_is(0, 0x180u, 0x1000u, 0x77u, 0xeu) && v == 0xA1100005u,
+       "allocator: kind 0xe is the +0x180 container alone");
+    alloc_plant(2u, 0u, 0u);
+    v = alloc_run(0x1000u, 0x77u, 0x9u, 0x40u);
+    ok(s_call_n == 1u && alloc_call_is(0, 0x198u, 0x1000u, 0x77u, 0x9u) && v == 0xA1100006u,
+       "allocator: kind 0x9 is the +0x198 container alone");
+
+    /* ---- 9. the MUTEX path: the pair is taken and BALANCED ------------------------------------ */
+    for (i = 0; i < 0x200u; ++i) ((u8*)t)[i] = 0;          /* the thread block   */
+    for (i = 0; i < 0x80u; ++i) ((u8*)(uintptr_t)(TLS_CASE_ALLOC_OBJ + 0x1b4u))[i] = 0;  /* mutex */
+    tls_guest_st32(0x800000E4u, TLS_CASE_TOWN_THREAD);
+    t->queueMutex.head = (OSMutex*)(uintptr_t)0xDEADBEEFu; /* the sentinel lock/unlock destroys */
+    t->queueMutex.tail = (OSMutex*)0;
+    alloc_plant(0u, 3u, 1u);                               /* +0x1b0 non-zero: the body locks */
+    (void)alloc_run(0x10u, 0x77u, 0u, 0u);
+    ok(s_call_n == 5u, "allocator: the walk still makes its five dispatches UNDER the lock");
+    ok(t->queueMutex.head == (OSMutex*)0, "allocator: the lock/unlock pair ran (the sentinel is gone)");
+    ok(m->thread == (OSThread*)0 && m->count == 0,
+       "allocator: the embedded mutex at self+0x1b4 came back BALANCED");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -1529,7 +1682,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FM) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FN) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1589,6 +1742,10 @@ int main(void) {
     /* AP-FM: the array walker over those leaves - the count, the stride, and which side the parent
      * multiplies from, again against arithmetic rather than against the model. */
     test_focus_matrices();
+    tls_flush();
+    /* AP-FN: the allocator's dispatch ORDER, against a table written from the retail instruction
+     * stream - and its two unsigned boundaries and its mutex pair. */
+    test_allocator();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

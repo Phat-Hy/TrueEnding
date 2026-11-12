@@ -244,6 +244,16 @@ int main(void) {
                         tls_case_focus_count(index),
                         (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
             break;
+        /* ---- AP-FN: the field context's allocator -------------------------------------------- */
+        case TLS_CASE_ALLOC:
+            /* the case's four inputs come from the shared generator, so the two sides cannot differ
+             * about which container order they are driving. The mutex pointer is ZERO in every
+             * comparison case (see `tls_case_write`), so no platform lock is taken here. */
+            ret = fn_800832AC((void*)(uintptr_t)TLS_CASE_ALLOC_OBJ,
+                              tls_case_alloc_request(index),
+                              tls_case_alloc_arg3(index),
+                              tls_case_alloc_kind(index));
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

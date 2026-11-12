@@ -671,6 +671,160 @@ lbl_DF0:
 }
 
 /* =============================================================================================
+ * AP-FN: THE FIELD CONTEXT'S ALLOCATOR, MODELLED - `fn_800832AC`, 218 instructions.
+ *
+ * Same discipline as the town dispatch above: RETAIL REGISTER NUMBERS, one statement per
+ * instruction, the `bctrl` is the shared stub, and the `bl OSLockMutex`/`OSUnlockMutex` are the
+ * stub's recorded events. Two things are modelled that the port does not need to:
+ *
+ *   - THE PROLOGUE IS MODELLED (`stmw r25, 0x14(r1)` / `lmw r25, 0x14(r1)`), because the body writes
+ *     r25..r31 and a model that leaves them changed is AP-FH trap (a);
+ *   - the guest FRAME (r1) is not reconstructed - the save slots are C locals.
+ *
+ * THE ORDER OF THE ARMS IS THE SUBJECT: 0xd/0xe are single-container shortcuts, the mode word is
+ * loaded ONCE at 0x80083340 and compared twice (r3 == 0 and, at 0x80083454, r3 == 1), the class-9 arm
+ * at 0x800834BC is unconditional, and the last two arms walk 0x138/0x150/0x168 (mode 0) or
+ * 0x150/0x168 (mode != 0) stopping at the first non-zero.            */
+static void o_alloc_dispatch(CPUState* c, u32* g, u32 off) {
+    g[12] = mem_read32(c, g[29] + off);                    /* lwz r12, off(r29)             */
+    g[7] = 0x807320F4u;                                    /* lis/addi lbl_807320F4@ha/@l   */
+    g[3] = g[29] + off;                                    /* addi r3, r29, off             */
+    g[4] = g[30];                                          /* mr r4, r30                    */
+    g[12] = mem_read32(c, g[12] + 0xcu);                   /* lwz r12, 0xc(r12)             */
+    g[5] = g[31];                                          /* mr r5, r31                    */
+    g[6] = g[25];                                          /* mr r6, r25                    */
+    g[3] = tls_case_guest_stub(g[12], g[3], g[4], g[5], g[6], g[7]);   /* mtctr ; bctrl     */
+}
+
+static u32 o_fn_800832AC(CPUState* c, u32 self, u32 request, u32 arg3, u32 kind) {
+    u32 save[7];                                    /* stmw r25, 0x14(r1) - r25..r31 */
+    u32* g = c->gpr;
+    u32 i;
+
+    for (i = 0; i < 7u; ++i)
+        save[i] = g[25 + i];
+    g[29] = self;                                   /* or r29, r3, r3    @0x800832BC */
+    g[30] = request;                                /* or r30, r4, r4    @0x800832C0 */
+    g[31] = arg3;                                   /* or r31, r5, r5    @0x800832C4 */
+    g[25] = kind;                                   /* or r25, r6, r6    @0x800832C8 */
+    g[0] = mem_read32(c, g[29] + 0x1b0u);           /* lwz r0, 432(r29)  @0x800832CC */
+    if (g[0] == 0u)                                 /* cmpwi r0, 0       @0x800832D0 */
+        g[27] = 0u;                                 /* li r27, 0         @0x800832E0 */
+    else
+        g[27] = g[29] + 0x1b4u;                     /* addi r27, r3, 436 @0x800832D8 */
+    if (g[27] != 0u) {                              /* cmpwi r27, 0      @0x800832E4 */
+        g[3] = g[27];
+        (void)tls_case_guest_stub(0x805F3130u, g[3], g[4], 0u, 0u, 0u);  /* bl OSLockMutex */
+    }
+
+    /* ---- kind 0xd: the +0x168 container, unconditionally ------------------------------------ */
+    if (g[25] == 0xdu) {                            /* cmpwi r25, 13     @0x800832F4 */
+        o_alloc_dispatch(c, g, 0x168u);
+        g[28] = g[3];                               /* or r28, r3, r3    @0x80083328 */
+        if (g[27] != 0u) {                          /* cmpwi r27, 0      @0x80083324 */
+            g[3] = g[27];
+            (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+        }
+        g[3] = g[28];                               /* mr r3, r28        @0x8008333C */
+        goto done;
+    }
+    /* ---- kind 0xe: the +0x180 container, unconditionally ------------------------------------ */
+    if (g[25] == 0xeu) {                            /* cmpwi r25, 14     @0x80083340 */
+        o_alloc_dispatch(c, g, 0x180u);
+        g[26] = g[3];                               /* or r26, r3, r3    @0x80083370 */
+        if (g[27] != 0u) {                          /* cmpwi r27, 0      @0x80083374 */
+            g[3] = g[27];
+            (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+        }
+        g[3] = g[26];                               /* mr r3, r26        @0x80083388 */
+        goto done;
+    }
+
+    /* ---- the mode word is loaded ONCE here, and BOTH test arms compare THIS register --------- */
+    g[3] = mem_read32(c, g[29] + 0x0u);             /* lwz r3, 0(r29)    @0x8008338C */
+    if (g[3] != 0u) goto lbl_3454;                  /* cmpwi ; bne       @0x80083390 */
+    if ((u32)g[30] > 0x60u) goto lbl_34BC;          /* cmplwi r30, 96    @0x80083398 */
+    g[0] = mem_read32(c, g[29] + 0x3cu);            /* lwz r0, 60(r29)   @0x800833A0 */
+    if (g[0] == 0u) goto lbl_34BC;                  /* cmpwi ; beq       @0x800833A4 */
+    o_alloc_dispatch(c, g, 0x38u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x800833CC */
+    if (g[3] != 0u) {                               /* cmpwi r3, 0       @0x800833C8 */
+        if (g[27] != 0u) {
+            g[3] = g[27];
+            (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+        }
+        g[3] = g[26];
+        goto done;
+    }
+    if ((u32)g[30] > 0x40u) goto lbl_34BC;          /* cmplwi r30, 64    @0x800833E4 */
+    g[0] = mem_read32(c, g[29] + 0xccu);            /* lwz r0, 204(r29)  @0x800833EC */
+    if (g[0] == 0u) goto lbl_34BC;                  /* cmpwi ; beq       @0x800833F0 */
+    o_alloc_dispatch(c, g, 0xc8u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x80083418 */
+    if (g[3] != 0u) {                               /* cmpwi r3, 0       @0x80083414 */
+        if (g[27] != 0u) {
+            g[3] = g[27];
+            (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+        }
+        g[3] = g[26];
+        goto done;
+    }
+    goto lbl_34BC;                                  /* b 0x800834BC      @0x8008342C */
+
+lbl_3454:                                           /* cmpwi r3, 1       @0x80083454 */
+    if (g[3] != 1u) goto lbl_34BC;                  /* bne               @0x80083458 */
+    if ((u32)g[30] > 0x40u) goto lbl_34BC;          /* cmplwi r30, 64    @0x8008345C */
+    g[0] = mem_read32(c, g[29] + 0xccu);            /* lwz r0, 204(r29)  @0x80083464 */
+    if (g[0] == 0u) goto lbl_34BC;                  /* cmpwi ; beq       @0x80083468 */
+    o_alloc_dispatch(c, g, 0xc8u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x80083490 */
+    if (g[3] == 0u) goto lbl_34BC;                  /* cmpwi r3, 0 ; beq @0x8008348C */
+    if (g[27] != 0u) {
+        g[3] = g[27];
+        (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+    }
+    g[3] = g[26];
+    goto done;
+
+lbl_34BC:                                           /* cmpwi r25, 9      @0x800834BC */
+    if (g[25] == 0x9u) {
+        o_alloc_dispatch(c, g, 0x198u);
+        g[26] = g[3];                               /* mr r26, r3        @0x800834EC */
+        goto lbl_35e4;
+    }
+    g[0] = mem_read32(c, g[29] + 0x0u);             /* lwz r0, 0(r29)    @0x800834C4 */
+    if (g[0] != 0u) goto lbl_3538;                  /* cmpwi ; bne       @0x800834C8 */
+    o_alloc_dispatch(c, g, 0x138u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x800834FC */
+    if (g[3] != 0u) goto lbl_35e4;                  /* cmpwi ; bne       @0x800834F8 */
+    o_alloc_dispatch(c, g, 0x150u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x80083528 */
+    if (g[3] != 0u) goto lbl_35e4;                  /* cmpwi ; bne       @0x80083524 */
+    o_alloc_dispatch(c, g, 0x168u);
+    g[26] = g[3];                                   /* mr r26, r3        @0x80083554 */
+    goto lbl_35e4;
+
+lbl_3538:                                           /* the mode != 0 order: 0x150, 0x168 ------- */
+    o_alloc_dispatch(c, g, 0x150u);
+    g[26] = g[3];                                   /* or r26, r3, r3    @0x8008355C */
+    if (g[3] != 0u) goto lbl_35e4;                  /* cmpwi ; bne       @0x80083558 */
+    o_alloc_dispatch(c, g, 0x168u);
+    g[26] = g[3];                                   /* mr r26, r3        @0x80083588 */
+
+lbl_35e4:                                           /* cmpwi r27, 0      @0x800835E4 */
+    if (g[27] != 0u) {
+        g[3] = g[27];
+        (void)tls_case_guest_stub(0x805F3210u, g[3], g[4], 0u, 0u, 0u);
+    }
+    g[3] = g[26];                                   /* mr r3, r26        @0x800835FC */
+
+done:
+    for (i = 0; i < 7u; ++i)                        /* lmw r25, 0x14(r1) */
+        g[25 + i] = save[i];
+    return g[3];
+}
+
+/* =============================================================================================
  * AP-FE: THE SHARED DEPENDENCY LAYER, MODELLED.
  *
  * `str_findChar` is a CRC-32 over a NUL-terminated string, MSB-first, polynomial 0x04C11DB7, and it
@@ -1494,6 +1648,12 @@ int main(void) {
             o_fn_8009A490(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
                           tls_case_focus_count(index), TLS_CASE_FOCUS_P);
             ret = 0u;
+        } else if (fn == TLS_CASE_ALLOC) {
+            /* AP-FN: the field context's allocator - the body `mem_alloc` dispatches into. Nothing
+             * is returned by writing memory here: the payload is the DISPATCH LOG, filled by the same
+             * stub the port reaches through `tls_guest_call5`, plus the returned value. */
+            ret = o_fn_800832AC(&s_cpu, TLS_CASE_ALLOC_OBJ, tls_case_alloc_request(index),
+                                tls_case_alloc_arg3(index), tls_case_alloc_kind(index));
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven

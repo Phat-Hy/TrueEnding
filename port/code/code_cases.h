@@ -55,6 +55,18 @@
 #define TLS_CASE_FOCUS_MTXS 3u
 #define TLS_CASE_FOCUS_WORDS (TLS_CASE_FOCUS_MTXS * 12u)  /* 36 compared words            */
 
+/* 5c.46 AP-FN: `fn_800832AC`'s field context. The words the body reads: +0x0 (the MODE word),
+ * +0x38/+0x3c and +0xc8/+0xcc (two sub-containers and their "in use" guards), +0x138/+0x150/+0x168/
+ * +0x180/+0x198 (five more), +0x1b0 (the mutex POINTER - ZERO in every comparison case, see the
+ * write arm) and +0x1b4 (the mutex itself). Each sub-container's word at +0 is a VTABLE whose +0xc is
+ * a METHOD ADDRESS; those seven addresses are values that are never executed - they are looked up in
+ * the shared stub - which is how the dispatch ORDER and the five arguments become the compared line. */
+#define TLS_CASE_ALLOC_OBJ   (TLS_CASE_SCRATCH + 0xF000u)                     /* 0x200 bytes      */
+#define TLS_CASE_ALLOC_VT(k) (TLS_CASE_SCRATCH + 0xF200u + (u32)(k) * 0x20u)  /* 7 vtables        */
+#define TLS_CASE_ALLOC_FN(k) (TLS_CASE_SCRATCH + 0xF400u + (u32)(k) * 0x10u)  /* 7 method addrs   */
+#define TLS_CASE_ALLOC_N     7u
+#define TLS_CASE_ALLOC_MAXCALL 5u     /* the longest walk is 0x38,0xc8,0x138,0x150,0x168 */
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -186,7 +198,9 @@ enum tls_case_fn {
     TLS_CASE_MCONCAT = 30,       /* atn_Matrix_concat              (retail 0x8008CD50)     */
     /* AP-FM: the head's closure's best bytes-per-share leaf - the array walker over PSMTXConcat */
     TLS_CASE_FOCUSMV = 31,       /* fn_8009A490                    (retail 0x8009A490)     */
-    TLS_CASE_KINDS = 32
+    /* AP-FN: the field context's allocator - the body the head's closure's ROOT dispatches into */
+    TLS_CASE_ALLOC = 32,         /* fn_800832AC                    (retail 0x800832AC)     */
+    TLS_CASE_KINDS = 33
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -266,6 +280,58 @@ static void tls_case_focus_parent(unsigned int index, unsigned int w[TLS_CASE_WO
     tls_case_words(index * 7u + 6u, w);
 }
 
+/* 5c.46 AP-FN: `fn_800832AC`'s four inputs and its seven answers, as an EXPLICIT LATTICE over the
+ * case's ordinal `m = index / KINDS` - and the reason for a lattice rather than four independent
+ * modulo axes is a measurement: the first version used `m % 6` for the class and `(m / 2) % 3` for
+ * the mode, and those two are CORRELATED (both have period 6 in m), so the (mode 0, ordinary class)
+ * pair - the ONLY combination that walks all five containers - never occurred, and every one of the
+ * 62 kind-32 cases made ONE or TWO dispatches. `differing: 0` over a set that never reaches an arm
+ * is AP-FF trap (a) exactly ("a fixed kind makes `index & 1` a constant"), and READING THE EMITTED
+ * LINES is what caught it (the log's `n=` column was 1 or 2 for all 62).
+ *
+ *   m  0..17  (mode, class) = (m % 3, (m / 3) % 6), request 0x10, guards 3, NOTHING answers
+ *             -> all eighteen pairs, with the longest walk where the body allows it (5, 3, 2 or 1)
+ *   m 18..35  the same eighteen pairs with request 0xFFFFFFF0 (LARGER than both boundaries)
+ *   m 36..47  mode 0, ordinary class, request 0x10, ONE container answering at a time (bits 0..6)
+ *   m 48..61  request x guards on a 14-case block (requests 0x10/0x40/0x41/0x60/0x61/0xFFFFFFF0,
+ *             guards 0..3), mode 0, ordinary class, nothing answering */
+static unsigned int tls_case_alloc_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+static unsigned int tls_case_alloc_kind(unsigned int index) {
+    static const unsigned int k[6] = { 0xdu, 0xeu, 0x9u, 0x0u, 0x1u, 0x2u };
+    unsigned int m = tls_case_alloc_ord(index);
+    if (m < 36u) return k[(m / 3u) % 6u];
+    return 0x0u;                                   /* a class that is none of 0xd, 0xe, 0x9 */
+}
+static unsigned int tls_case_alloc_request(unsigned int index) {
+    static const unsigned int r[6] = { 0x10u, 0x40u, 0x41u, 0x60u, 0x61u, 0xFFFFFFF0u };
+    unsigned int m = tls_case_alloc_ord(index);
+    if (m < 18u) return 0x10u;
+    if (m < 36u) return 0xFFFFFFF0u;
+    if (m < 48u) return 0x10u;
+    return r[(m - 48u) % 6u];
+}
+static unsigned int tls_case_alloc_mode(unsigned int index) {
+    unsigned int m = tls_case_alloc_ord(index);
+    return (m < 36u) ? (m % 3u) : 0u;
+}
+static unsigned int tls_case_alloc_guards(unsigned int index) {   /* bit 0 = +0x3c, bit 1 = +0xcc */
+    unsigned int m = tls_case_alloc_ord(index);
+    return (m < 48u) ? 3u : (((m - 48u) / 6u) % 4u);
+}
+static unsigned int tls_case_alloc_answers(unsigned int index) {  /* seven bits, one per container */
+    unsigned int m = tls_case_alloc_ord(index);
+    if (m < 36u) return 0u;                        /* the LONG walks: nothing answers */
+    if (m < 48u) return 1u << ((m - 36u) % 7u);    /* one container answers, cycling 0..6 */
+    return 0u;
+}
+/* the value the body threads through r5 to every callee (`ctx[4]` = 0x20 in the real call). It is
+ * NEVER zero, so a body that dropped the slot is a differing word in the log and not a coincidence. */
+static unsigned int tls_case_alloc_arg3(unsigned int index) {
+    return 0x20u + ((index / (unsigned int)TLS_CASE_KINDS) % 5u) * 0x11u;
+}
+
 /* =============================================================================================
  * AP-FD: THE CALL LOG AND THE STUB - how a NON-LEAF body becomes comparable.
  *
@@ -299,6 +365,10 @@ static unsigned int s_call_lost;
  * (a shared buffer would let the second call's memsets overwrite the first's, which is a real
  * difference the comparison must be able to see as a difference). */
 static unsigned int s_arena_calls;
+/* AP-FN: which of `fn_800832AC`'s seven sub-containers ANSWER (non-zero) on this case. One bit per
+ * container, consumed by the stub below, so the dispatch order and its short-circuit are driven by
+ * the case and not by the body. */
+static unsigned int s_alloc_ans;
 
 /* The seven sub-containers, IN THE ORDER THE BODY CHECKS THEM. This is NOT ascending: 0x198 is
  * third from the end. A re-derivation that sorts these is silently wrong. */
@@ -364,6 +434,13 @@ static unsigned int tls_case_guest_stub(unsigned int addr, unsigned int r3, unsi
         unsigned int p = TLS_CASE_DUNGEON_MEM + s_arena_calls * TLS_CASE_DUNGEON_MEMSZ;
         ++s_arena_calls;
         return p;
+    }
+    /* AP-FN: the allocator's seven sub-container methods. The case says which ones ANSWER; an
+     * answering container returns a NON-ZERO value that carries its own index, so a body that asked
+     * the wrong container cannot produce the right number by accident. */
+    if (addr >= TLS_CASE_ALLOC_FN(0) && addr < TLS_CASE_ALLOC_FN(TLS_CASE_ALLOC_N)) {
+        unsigned int k = (addr - TLS_CASE_ALLOC_FN(0)) / 0x10u;
+        return ((s_alloc_ans >> k) & 1u) ? (0xA1100000u + k) : 0u;
     }
     slot = tls_case_slot_of(addr);
     if (slot < 0)
@@ -682,6 +759,33 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_ALLOC) {
+        /* AP-FN: the context, seven vtables, their seven method addresses and the four case inputs.
+         *
+         * THE MUTEX POINTER (+0x1b0) IS ZERO IN EVERY COMPARISON CASE. `OSLockMutex`/`OSUnlockMutex`
+         * are `bl`s, not recorded calls, so a case that took the mutex path would ask the PORT to
+         * mutate a guest mutex through the platform's transcription while the ORACLE records an
+         * event - a difference the line would show as a difference of the body. The mutex PATH is
+         * proved separately by `code_test.c`'s `test_allocator`, which drives the platform's own
+         * mutex and checks that it came back balanced (AP-FD's town precedent, same reason). */
+        static const unsigned int off[7] = { 0x38u, 0xc8u, 0x138u, 0x150u, 0x168u, 0x180u, 0x198u };
+        unsigned int guards = tls_case_alloc_guards(index);
+        unsigned int k;
+        tls_case_calls_reset();
+        s_alloc_ans = tls_case_alloc_answers(index);
+        for (i = 0; i < (int)(0x200u / 4u); ++i)
+            store(TLS_CASE_ALLOC_OBJ + 4u * (unsigned int)i, 0u);
+        store(TLS_CASE_ALLOC_OBJ + 0x0u, tls_case_alloc_mode(index));
+        for (k = 0; k < TLS_CASE_ALLOC_N; ++k) {
+            store(TLS_CASE_ALLOC_OBJ + off[k], TLS_CASE_ALLOC_VT(k));   /* the container's vtable */
+            store(TLS_CASE_ALLOC_VT(k) + 0x0u, 0xA11C0000u);            /* its first word        */
+            store(TLS_CASE_ALLOC_VT(k) + 0xcu, TLS_CASE_ALLOC_FN(k));   /* +0xc: the method      */
+        }
+        store(TLS_CASE_ALLOC_OBJ + 0x3cu, guards & 1u);                 /* the 0x38 guard        */
+        store(TLS_CASE_ALLOC_OBJ + 0xccu, (guards >> 1) & 1u);          /* the 0xc8 guard        */
+        store(TLS_CASE_ALLOC_OBJ + 0x1b0u, 0u);                         /* NO mutex (see above)  */
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -921,6 +1025,22 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
                                read(TLS_CASE_OBJ + 0x4u),
                                read(TLS_CASE_LH_PAYLOAD + 0x4cu),
                                read(TLS_CASE_LH_MGR + TLS_CASE_LH_FLAG));
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_ALLOC) {
+        /* AP-FN: this body writes NOTHING, so the payload is the DISPATCH LOG - which container, with
+         * which five arguments, in which order - plus the value it returned. Five slots, always
+         * printed (the tail is zeroed by `tls_case_calls_reset`), so a diff is a position and not a
+         * shift. The five arguments matter here in a way the town log's three did not: the callee is
+         * handed `(self+off, request, arg3, kind, &lbl_807320F4)`, and a body that passed the wrong
+         * SIZE or swapped r5/r6 would keep the same dispatch ORDER and still be wrong. */
+        unsigned int k;
+        n += __builtin_sprintf(line + n, " n=%u lost=%u", s_call_n, s_call_lost);
+        for (k = 0; k < TLS_CASE_ALLOC_MAXCALL; ++k)
+            n += __builtin_sprintf(line + n, " %08X/%08X/%08X/%08X/%08X/%08X",
+                                   s_call_fn[k], s_call_r3[k], s_call_r4[k], s_call_r5[k],
+                                   s_call_r6[k], s_call_r7[k]);
         __builtin_printf("%s\n", line);
         return;
     }

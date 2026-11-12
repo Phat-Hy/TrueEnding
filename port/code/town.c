@@ -314,6 +314,175 @@ lbl_DF0:
 }
 
 /* =============================================================================================
+ * 5c.46 AP-FN (BATCH 12): THE FIELD CONTEXT'S ALLOCATOR - `fn_800832AC`, 872 PPC bytes, 0.026 %
+ * of the accepted timeline, and the body the head's closure's ROOT cannot be written without
+ * (`atn_Lockon_updateTargetTextures` -> `mem_alloc` -> this).
+ *
+ * `src/game_town.c:37`, 218 instructions, retail 0x800832AC..0x80083614. The two readings agree
+ * INSTRUCTION FOR INSTRUCTION, and this time the agreement is MECHANICAL rather than an eye pass:
+ * `build/asm_diff.py` canonicalises the `asm` block against
+ * `python tools/port_retail.py 0x800832AC 872 --follow` (numbers to decimal, `mr` -> `or`,
+ * `subi` -> `addi -imm`, `beq`/`bne`/`bgt`/`ble` -> `bc BO, BI, <absolute target>`, `bl <name>` ->
+ * its address) and reports **218 of 218 equal, DIFFERENCES: 0**. The two `bl`s are
+ * OSLockMutex/OSUnlockMutex at 0x805F3130/0x805F3210 - the retail map has no MSL name for either, so
+ * the `asm` block's NAMES are the only place the intent is written down (the same finding as
+ * `town_updateInteractionPoints`, and the reason this file calls the platform's transcriptions).
+ *
+ * WHAT IT IS: the field context's `malloc`. `mem_alloc` (game_field.c) builds the singleton on first
+ * use and hands THIS `(ctx, request, ctx[4], kind)`. The body takes the object's own mutex
+ * (`+0x1b0` non-zero -> the mutex lives at `+0x1b4`) and then asks the sub-containers, IN A FIXED
+ * ORDER, until one returns non-zero:
+ *
+ *     kind 0xd   -> +0x168 unconditionally, return its result
+ *     kind 0xe   -> +0x180 unconditionally, return its result
+ *     otherwise  -> mode word (self[0]) == 0:  +0x38 when request <= 0x60 AND self[0x3c] != 0,
+ *                                              then +0xc8 when request <= 0x40 AND self[0xcc] != 0
+ *                   mode word == 1:            +0xc8 when request <= 0x40 AND self[0xcc] != 0
+ *                   (the mode word is loaded ONCE at 0x80083340, and the 0x80083454 arm compares
+ *                    THAT register - `cmpwi r3, 1` - not a reload)
+ *     kind 0x9   -> +0x198 unconditionally, return its result
+ *     otherwise  -> mode 0:    +0x138, +0x150, +0x168, stop at the first non-zero
+ *                   mode != 0: +0x150, +0x168,          stop at the first non-zero
+ *
+ * THE ORDER IS NOT THE OFFSET ORDER, AND THE TWO MODES HAVE DIFFERENT ORDERS - 0x38/0xc8 in one arm
+ * against 0x138/0x150/0x168 (mode 0) or 0x150/0x168 (mode 1) in the other. That is why the case
+ * generator drives every mode and every `kind` class instead of a "natural" one.
+ *
+ * THE SIZE BOUNDARIES ARE UNSIGNED: `cmplwi r30, 0x60` and `cmplwi r30, 0x40`, so a request of
+ * 0xFFFFFFxx is larger than both and skips the small containers entirely. `cmpwi r25, 0xd` is signed,
+ * but the constants are small, so no class value can alias them.
+ *
+ * EVERY DISPATCH IS THE SAME TEN INSTRUCTIONS and they are transcribed ONCE, in `alloc_dispatch`:
+ *     lwz r12, off(r29) / lis r7, lbl_807320F4@ha / addi r3, r29, off / mr r4, r30 /
+ *     lwz r12, 0xc(r12) / mr r5, r31 / mr r6, r25 / addi r7, r7, lbl_807320F4@l / mtctr / bctrl
+ * so the callee is `method(self + off, request, arg3, kind, &lbl_807320F4)`. The retail varies WHICH
+ * register holds the high half of the name pointer (r7 in the first two blocks, r28 in the later
+ * ones) - the VALUE is the same pair, and r28 is only ever written after a call returns, so the
+ * choice is unobservable. A `bctrl` to a guest address is not a name: it is `tls_guest_call5`, and an
+ * unbound address is this layer's NAMED HALT.
+ *
+ * The ABI prologue (`stwu`/`mflr`/`stw`/`stmw r25, 0x14`) is not reconstructed - this layer has no
+ * guest stack (AP-FD refusal #3). The ORACLE models the callee-saved set (AP-FH trap (a)).
+ * ============================================================================================= */
+
+/* the ten-instruction dispatch block, once */
+static u32 alloc_dispatch(u32 r29, u32 off, u32 r30, u32 r31, u32 r25) {
+    u32 r12, r3, r4, r5, r6, r7;
+
+    r12 = tls_be32_ld(GADDR(r29 + off));                    /* lwz r12, off(r29)          */
+    r7 = (u32)(uintptr_t)&lbl_807320F4;                     /* lis r7,@ha ; addi r7,r7,@l */
+    r3 = r29 + off;                                         /* addi r3, r29, off          */
+    r4 = r30;                                               /* mr r4, r30                 */
+    r12 = tls_be32_ld(GADDR(r12 + 0xcu));                   /* lwz r12, 0xc(r12)          */
+    r5 = r31;                                               /* mr r5, r31                 */
+    r6 = r25;                                               /* mr r6, r25                 */
+    return tls_guest_call5(r12, r3, r4, r5, r6, r7);        /* mtctr r12 ; bctrl          */
+}
+
+u32 fn_800832AC(void* selfp, u32 request, u32 arg3, u32 kind) {
+    u32 r29 = (u32)(uintptr_t)selfp;               /* or r29, r3, r3      @0x800832BC */
+    u32 r30 = request;                             /* or r30, r4, r4      @0x800832C0 */
+    u32 r31 = arg3;                                /* or r31, r5, r5      @0x800832C4 */
+    u32 r25 = kind;                                /* or r25, r6, r6      @0x800832C8 */
+    u32 r27, r26 = 0u, r28 = 0u, r3, r0;
+
+    r0 = tls_be32_ld(GADDR(r29 + 0x1b0u));         /* lwz r0, 0x1b0(r3)   @0x800832CC */
+    if (r0 == 0u)                                  /* cmpwi r0, 0         @0x800832D0 */
+        r27 = 0u;                                  /* li r27, 0           @0x800832E0 */
+    else
+        r27 = r29 + 0x1b4u;                        /* addi r27, r3, 0x1b4 @0x800832D8 */
+    if (r27 != 0u) {                               /* cmpwi r27, 0        @0x800832E4 */
+        r3 = r27;                                  /* or r3, r27, r27     @0x800832EC */
+        OSLockMutex((OSMutex*)(uintptr_t)r3);      /* bl OSLockMutex      @0x800832F0 */
+    }
+
+    if (r25 == 0xdu) {                             /* cmpwi r25, 0xd      @0x800832F4 */
+        r28 = alloc_dispatch(r29, 0x168u, r30, r31, r25);
+        if (r27 != 0u) {                           /* cmpwi r27, 0        @0x80083324 */
+            r3 = r27;                              /* or r3, r27, r27     @0x8008332C */
+            OSUnlockMutex((OSMutex*)(uintptr_t)r3);/* bl OSUnlockMutex    @0x80083330 */
+        }
+        return r28;                                /* mr r3, r28 ; b 0x80083600 */
+    }
+    if (r25 == 0xeu) {                             /* cmpwi r25, 0xe      @0x80083340 */
+        r26 = alloc_dispatch(r29, 0x180u, r30, r31, r25);
+        if (r27 != 0u) {                           /* cmpwi r27, 0        @0x80083370 */
+            r3 = r27;
+            OSUnlockMutex((OSMutex*)(uintptr_t)r3);/* bl OSUnlockMutex    @0x8008337C */
+        }
+        return r26;                                /* mr r3, r26 ; b 0x80083600 */
+    }
+
+    r3 = tls_be32_ld(GADDR(r29 + 0x0u));           /* lwz r3, 0x0(r29)    @0x8008338C */
+    if (r3 == 0u) {                                /* cmpwi r3, 0 ; bne   @0x80083390 */
+        if (r30 <= 0x60u) {                        /* cmplwi r30, 0x60    @0x80083398 */
+            r0 = tls_be32_ld(GADDR(r29 + 0x3cu));  /* lwz r0, 0x3c(r29)   @0x800833A0 */
+            if (r0 != 0u) {                        /* cmpwi r0, 0         @0x800833A4 */
+                r26 = alloc_dispatch(r29, 0x38u, r30, r31, r25);
+                if (r26 != 0u) {                   /* cmpwi r3, 0         @0x800833C8 */
+                    if (r27 != 0u) {               /* cmpwi r27, 0        @0x800833D0 */
+                        r3 = r27;
+                        OSUnlockMutex((OSMutex*)(uintptr_t)r3);   /* @0x800833D8 */
+                    }
+                    return r26;                    /* mr r3, r26 ; b 0x80083600 */
+                }
+                if (r30 <= 0x40u) {                /* cmplwi r30, 0x40    @0x800833E4 */
+                    r0 = tls_be32_ld(GADDR(r29 + 0xccu));  /* lwz r0, 0xcc(r29) @0x800833EC */
+                    if (r0 != 0u) {                /* cmpwi r0, 0         @0x800833F0 */
+                        r26 = alloc_dispatch(r29, 0xc8u, r30, r31, r25);
+                        if (r26 != 0u) {           /* cmpwi r3, 0         @0x80083414 */
+                            if (r27 != 0u) {
+                                r3 = r27;
+                                OSUnlockMutex((OSMutex*)(uintptr_t)r3);   /* @0x80083424 */
+                            }
+                            return r26;
+                        }
+                    }
+                }
+            }
+        }
+    } else if (r3 == 1u) {                         /* cmpwi r3, 1         @0x80083454 */
+        if (r30 <= 0x40u) {                        /* cmplwi r30, 0x40    @0x8008345C */
+            r0 = tls_be32_ld(GADDR(r29 + 0xccu));  /* lwz r0, 0xcc(r29)   @0x80083464 */
+            if (r0 != 0u) {                        /* cmpwi r0, 0         @0x80083468 */
+                r26 = alloc_dispatch(r29, 0xc8u, r30, r31, r25);
+                if (r26 != 0u) {                   /* cmpwi r3, 0         @0x8008348C */
+                    if (r27 != 0u) {
+                        r3 = r27;
+                        OSUnlockMutex((OSMutex*)(uintptr_t)r3);       /* @0x8008349C */
+                    }
+                    return r26;
+                }
+            }
+        }
+    }
+
+    /* ---- 0x800834BC: the class-9 arm and the two mode orders ------------------------------- */
+    if (r25 == 0x9u) {                             /* cmpwi r25, 9        @0x800834BC */
+        r26 = alloc_dispatch(r29, 0x198u, r30, r31, r25);
+        goto lbl_alloc_unlock;                     /* b 0x80083600        @0x800834EC */
+    }
+    r0 = tls_be32_ld(GADDR(r29 + 0x0u));           /* lwz r0, 0x0(r29)    @0x800834C4 */
+    if (r0 == 0u) {                                /* cmpwi r0, 0 ; bne   @0x800834C8 */
+        r26 = alloc_dispatch(r29, 0x138u, r30, r31, r25);
+        if (r26 != 0u) goto lbl_alloc_unlock;      /* cmpwi r3, 0 ; bne   @0x800834F8 */
+        r26 = alloc_dispatch(r29, 0x150u, r30, r31, r25);
+        if (r26 != 0u) goto lbl_alloc_unlock;      /* cmpwi r3, 0 ; bne   @0x80083524 */
+        r26 = alloc_dispatch(r29, 0x168u, r30, r31, r25);
+    } else {
+        r26 = alloc_dispatch(r29, 0x150u, r30, r31, r25);
+        if (r26 != 0u) goto lbl_alloc_unlock;      /* cmpwi r3, 0 ; bne   @0x80083548 */
+        r26 = alloc_dispatch(r29, 0x168u, r30, r31, r25);
+    }
+lbl_alloc_unlock:
+    if (r27 != 0u) {                               /* cmpwi r27, 0        @0x800835E4 */
+        r3 = r27;                                  /* or r3, r27, r27     @0x800835EC */
+        OSUnlockMutex((OSMutex*)(uintptr_t)r3);    /* bl OSUnlockMutex    @0x800835F0 */
+    }
+    return r26;                                    /* mr r3, r26          @0x800835FC */
+}
+
+/* =============================================================================================
  * WHY `field_initContext` IS HERE AND `dtor_80084684` IS NOT - THE CHAIN PRICED, NOT ASSUMED.
  *
  * AP-FC measured that all 17 BLOCKED symbols hang off `dtor_80084684` (120 B, 0.012 %) and that

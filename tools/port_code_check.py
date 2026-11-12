@@ -223,7 +223,7 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -241,6 +241,8 @@ def fixture_table_lines(per_kind=3):
             #    of them and the unreached ones stay poisoned, which is what makes "one matrix too
             #    few/many" a differing word. Its bit-exact proof is `code_test.c`'s
             #    `test_focus_matrices()`, which computes the product from the operands by hand.
+            # 32 TLS_CASE_ALLOC (AP-FN) is a CALL LOG like 12 - `n= lost= fn/r3/r4/r5/r6/r7 ...` - and
+            #    its proof is the 2 048-case comparison plus `code_test.c`'s `test_allocator()`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:
