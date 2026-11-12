@@ -107,3 +107,65 @@ void fn_8009A490(void* dst_, const void* a_, const void* b_, u32 count, const vo
         r30 += 0x30u;                                    /* addi r30, r30, 48   */
     }
 }
+
+
+/* =============================================================================================
+ * 5c.46 AP-FO (BATCH 13): THE ARRAY WALKER'S INDEXED SIBLING - `fn_8009A504`, 128 PPC bytes,
+ * 0.059 % of the accepted timeline, 32 instructions, its own closure ONE body (PSMTXConcat, native).
+ *
+ * `src/game_focus.c:1404`, retail 0x8009A504..0x8009A584. The two readings agree instruction for
+ * instruction MECHANICALLY (`build/asm_diff.py`: 32 of 32, DIFFERENCES: 0).
+ *
+ * THE SAME SHAPE AS `fn_8009A490` WITH ONE MORE INDIRECTION:
+ *
+ *     out[i] = parent * ( B[ idx[i] ] * A[i] )          i < count
+ *
+ *   r3 = the DESTINATION array            (r26, advances by 0x30)
+ *   r4 = source array A                   (r30, advances by 0x30)
+ *   r5 = source array B, INDEXED          (r27, FIXED - the index supplies the element)
+ *   r6 = the INDEX array                  (r31, advances by 4 - one WORD per iteration)
+ *   r7 = the COUNT                        (r28, decremented)
+ *   r8 = ONE parent matrix                (r29, FIXED)
+ *
+ * The index word is the only new thing, and it is a WORD (`lwz r0, 0x0(r31)` then
+ * `mulli r0, r0, 0x30`): `mulli` is a SIGNED 32-bit multiply, so a negative or huge index WRAPS
+ * rather than faulting, and the body has no bounds check. The case generator drives 0..3 - B holds
+ * four matrices - and the tracked test states the indirection by using a PERMUTATION, because an
+ * index of {0,1,2} in order is indistinguishable from no indirection at all.
+ *
+ * THE LOOP IS TEST-FIRST here too (`b` past the body to `cmpwi r28, 0`), so count 0 writes nothing.
+ * The advances are in the retail's order (r26, r30, r31, r28) - unobservable, and kept anyway.
+ *
+ * `port_chain.py fn_8009A504` reads 1 body / 128 B with PSMTXConcat already native, which is why it
+ * could be written straight after its sibling. Its caller is the same function
+ * (`atn_Model_updateMatrices`, `src/game_compass.c:507`) that calls the indexed walker for the
+ * area-id path and `fn_8009A490` for the other.
+ * ============================================================================================= */
+/* THE SIGNATURE IS ONE LINE ON PURPOSE: `port_chain.py`'s definition census is LINE-CONFINED (its own
+ * documented constraint, so that a match cannot run out of a multi-line `#define`) and a parameter
+ * list that crosses a line makes the body invisible to it - `port_chain.py fn_8009A504` read "1 body
+ * to write" while this definition sat here. The port's style is one line; keep it. */
+void fn_8009A504(void* out_, const void* a_, const void* b_, const u32* idx_, u32 count, const void* parent_) {
+    u8* r26 = (u8*)out_;                            /* or r26, r3, r3      @0x8009A514 */
+    const u8* r30 = (const u8*)a_;                  /* or r30, r4, r4      @0x8009A518 */
+    const u8* r27 = (const u8*)b_;                  /* or r27, r5, r5      @0x8009A51C */
+    const u32* r31 = idx_;                          /* or r31, r6, r6      @0x8009A520 */
+    u32 r28 = count;                                /* or r28, r7, r7      @0x8009A524 */
+    const u8* r29 = (const u8*)parent_;             /* or r29, r8, r8      @0x8009A528 */
+    u32 r0, r3, r4, r5;
+
+    while (r28 != 0u) {                             /* cmpwi r28, 0 ; bne  @0x8009A568 */
+        r0 = tls_be32_ld(r31);                      /* lwz r0, 0x0(r31)    @0x8009A530 */
+        r4 = (u32)(uintptr_t)r30;                   /* mr r4, r30          @0x8009A534 */
+        r5 = (u32)(uintptr_t)r26;                   /* mr r5, r26          @0x8009A538 */
+        r0 = r0 * 0x30u;                            /* mulli r0, r0, 48    @0x8009A53C */
+        r3 = (u32)(uintptr_t)r27 + r0;              /* add r3, r27, r0     @0x8009A540 */
+        PSMTXConcat((const void*)(uintptr_t)r3, (const void*)(uintptr_t)r4,
+                    (void*)(uintptr_t)r5);          /* bl PSMTXConcat      @0x8009A544 */
+        PSMTXConcat(r29, r26, r26);                 /* bl PSMTXConcat      @0x8009A554 */
+        r26 += 0x30u;                               /* addi r26, r26, 48   @0x8009A558 */
+        r30 += 0x30u;                               /* addi r30, r30, 48   @0x8009A55C */
+        r31 += 1;                                   /* addi r31, r31, 4    @0x8009A560 */
+        r28 -= 1u;                                  /* subi r28, r28, 1    @0x8009A564 */
+    }
+}

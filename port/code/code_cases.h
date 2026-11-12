@@ -52,6 +52,7 @@
 #define TLS_CASE_FOCUS_A   (TLS_CASE_SCRATCH + 0xE100u)   /* 3 x Mtx, advanced            */
 #define TLS_CASE_FOCUS_B   (TLS_CASE_SCRATCH + 0xE200u)   /* 3 x Mtx, advanced            */
 #define TLS_CASE_FOCUS_P   (TLS_CASE_SCRATCH + 0xE300u)   /* 1 x Mtx, FIXED               */
+#define TLS_CASE_FOCUS_IDX (TLS_CASE_SCRATCH + 0xE400u)   /* AP-FO: 4 index words, B holds 4 matrices */
 #define TLS_CASE_FOCUS_MTXS 3u
 #define TLS_CASE_FOCUS_WORDS (TLS_CASE_FOCUS_MTXS * 12u)  /* 36 compared words            */
 
@@ -200,7 +201,9 @@ enum tls_case_fn {
     TLS_CASE_FOCUSMV = 31,       /* fn_8009A490                    (retail 0x8009A490)     */
     /* AP-FN: the field context's allocator - the body the head's closure's ROOT dispatches into */
     TLS_CASE_ALLOC = 32,         /* fn_800832AC                    (retail 0x800832AC)     */
-    TLS_CASE_KINDS = 33
+    /* AP-FO: the INDEXED sibling of fn_8009A490 - `out[i] = parent * (B[idx[i]] * A[i])` */
+    TLS_CASE_FOCUSIDX = 33,      /* fn_8009A504                    (retail 0x8009A504)     */
+    TLS_CASE_KINDS = 34
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -264,6 +267,22 @@ static void tls_case_matrix_b(unsigned int index, unsigned int w[TLS_CASE_WORDS]
  * whole the extra matrix is a differing word instead of a silent no-op. */
 static unsigned int tls_case_focus_count(unsigned int index) {
     return (index / (unsigned int)TLS_CASE_KINDS) % (TLS_CASE_FOCUS_MTXS + 1u);
+}
+
+/* AP-FO: the INDIRECTION. A PERMUTATION, not 0,1,2,3 - an ascending index makes the indexed walker
+ * indistinguishable from its non-indexed sibling, which is exactly the misreading this kind exists to
+ * catch. Four rows, cycled by the ordinal; the indices address B, which holds four matrices. */
+static unsigned int tls_case_focus_index(unsigned int index, unsigned int k) {
+    static const unsigned int perm[4][4] = {
+        { 0u, 1u, 2u, 3u }, { 2u, 0u, 3u, 1u }, { 3u, 2u, 1u, 0u }, { 1u, 3u, 0u, 2u }
+    };
+    return perm[(index / (unsigned int)TLS_CASE_KINDS) % 4u][k & 3u];
+}
+
+/* AP-FO: the operand streams. A holds four matrices, B four, the parent one - all on ONE `index*13`
+ * base with disjoint slots, so no two blocks share an LCG stream. */
+static void tls_case_focusidx_words(unsigned int index, unsigned int slot, unsigned int w[TLS_CASE_WORDS]) {
+    tls_case_words(index * 13u + slot, w);
 }
 
 /* AP-FM: element k of a source array (k < 3) for side 0 (array A) or 1 (array B), and the parent.
@@ -759,6 +778,25 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_FOCUSIDX) {
+        /* AP-FO: four A matrices, four B matrices (the index addresses these), one parent, the four
+         * index words, and the same 36-word poisoned destination as its sibling. */
+        unsigned int wf[TLS_CASE_WORDS];
+        int k;
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focusidx_words(index, (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_A + off + 4u * (unsigned int)i, wf[i]);
+            tls_case_focusidx_words(index, 4u + (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+            store(TLS_CASE_FOCUS_IDX + 4u * (unsigned int)k, tls_case_focus_index(index, (unsigned int)k));
+        }
+        tls_case_focusidx_words(index, 8u, wf);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_P + 4u * (unsigned int)i, wf[i]);
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn == TLS_CASE_ALLOC) {
         /* AP-FN: the context, seven vtables, their seven method addresses and the four case inputs.
          *
@@ -1188,6 +1226,10 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
      * The unreached matrices are NOT omitted from the line: they stay poisoned on both sides, which
      * is what makes "one matrix too few" and "one matrix too many" differing words. */
     else if (fn == TLS_CASE_FOCUSMV)    { addr = TLS_CASE_FOCUS_OUT;
+                                          count = (int)TLS_CASE_FOCUS_WORDS; }
+    /* AP-FO: the indexed sibling prints the same 36-word array - three matrices, the unreached ones
+     * still poisoned - so a wrong INDEX is a differing word in a known position. */
+    else if (fn == TLS_CASE_FOCUSIDX)   { addr = TLS_CASE_FOCUS_OUT;
                                           count = (int)TLS_CASE_FOCUS_WORDS; }
 
     for (i = 0; i < count; ++i)

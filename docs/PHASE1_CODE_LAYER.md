@@ -2312,3 +2312,65 @@ THE LAST ONE THE AUTHOR REMEMBERED.** AP-FL's fix removed one hole (a new kind i
 and created another (two existing kinds falling out of their own arm), and the identity stayed green
 through both. The general rule: whenever a range arm is closed, enumerate what the arm CONTAINS - the
 `DTOR .. LCENABLE` interval is 18..26 and it is 18..26 because that is what is inside it.
+
+---
+
+## 22. AP-FO (BATCH 13): THE INDEXED SIBLING - `fn_8009A504` (128 B, 0.059 %), and a census that cannot see a signature on two lines
+
+`fn_8009A504` is `fn_8009A490`'s neighbour in `src/game_focus.c`, called by the same function on its
+other path, and it differs from it in exactly one load and one multiply:
+
+```
+out[i] = parent * ( B[ idx[i] ] * A[i] )        i < count
+   r3 out (advances 0x30)   r4 A (0x30)   r5 B (INDEXED, fixed)
+   r6 idx (advances 4)      r7 count      r8 parent (fixed)
+```
+
+```
+python tools/port_platform.py       -> 5/5 + 16/16, 91 + 49 + 390 passed, link 166, 228 = 62 + 166
+python tools/port_code_check.py     -> 2048 ; differing: 0      (34 kinds, was 33)
+python tools/port_code_proto.py     -> 38 implemented = 38 defined + 0 ; 24 = 18 + 6 refused
+python tools/port_chain.py fn_8009A504 -> 0 bodies to write
+python tools/port_defsym.py         -> 604 = 377 + 224 + 3   (3FEC3EE3..., unchanged)
+python tools/port_build.py --be     -> 990/990, 8 excluded
+```
+
+**Both readings agree MECHANICALLY** (`build/asm_diff.py`: 32 of 32, DIFFERENCES: 0) - and that tool
+needed its callee table widened (`PSMTXConcat` 0x805F89F0) before it could say so, which is the
+instrument doing its job on itself.
+
+### 22.1 THE INDIRECTION IS THE BODY, SO THE CASE SET CANNOT USE ASCENDING INDICES
+
+`B[idx[i]]` differs from `B[i]` only when the index is not `i`. The case generator therefore draws its
+indices from a **permutation** (`{0,1,2,3}`, `{2,0,3,1}`, `{3,2,1,0}`, `{1,3,0,2}`, cycled by the
+ordinal), and the tracked test states both halves: `out[0]` IS `parent * (B[2] * A[0])` and is NOT
+`parent * (B[0] * A[0])`. **An ascending index would have made this body and its sibling produce the
+same twelve words**, i.e. a port that ignored `r31` entirely would have passed every case.
+
+The index is a WORD scaled by `mulli ..., 0x30` - a SIGNED 32-bit multiply with no bounds check, so a
+negative index wraps rather than faulting. The case set drives 0..3 (B holds four matrices); the
+signed wrap is named and not driven, for the reason AP-FM gave for its count: a wild index reads
+outside the block and the comparison cannot pay a fault for it.
+
+### 22.2 THE CENSUS COULD NOT SEE THE BODY, AND IT SAID "TO WRITE"
+
+`port_chain.py fn_8009A504` read **"1 body to write"** with the definition sitting in the file, because
+its `implemented()` census is **LINE-CONFINED** - `[^;{}\n]*` for the parameter list and `[ \t]*\{` for
+the brace, deliberately, so that a match cannot run out of a multi-line `#define` (its own comment
+records that defect). A definition written as
+
+```c
+void fn_8009A504(void* out_, const void* a_, const void* b_, const u32* idx_, u32 count,
+                 const void* parent_) {
+```
+
+is **invisible** to it: the parameter list crosses a line. The port's own style is one line, so the fix
+is the style - and the constraint is now written into the body's comment, because the next body written
+with a wrapped signature will silently reappear as "TO WRITE" and the next session will price it twice.
+This is AP-FA trap (e) ("`extern T *f(...)` and `x; y;` are legal C that a line-oriented census
+misses") arriving in a DIFFERENT tool, three batches after the last hole in this one.
+
+**The trap (CCC): A CENSUS THAT IS LINE-CONFINED ON PURPOSE IS STILL A CENSUS WITH A HOLE, AND THE
+HOLE MOVES INTO YOUR STYLE.** The tool cannot be relaxed without re-opening the `#define` defect, so
+the rule is the port's: one-line signatures, brace on the same line, and re-run `port_chain.py` on the
+new body IMMEDIATELY - before it is priced, not after.

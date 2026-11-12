@@ -244,6 +244,18 @@ int main(void) {
                         tls_case_focus_count(index),
                         (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
             break;
+        /* ---- AP-FO: the INDEXED sibling of the walker ---------------------------------------- */
+        case TLS_CASE_FOCUSIDX:
+            /* same operands plus the four index words; the destination is poisoned whole, so a
+             * matrix the body does not write (or writes from the wrong B element) is a differing
+             * word in a known position. */
+            fn_8009A504((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        (const u32*)(uintptr_t)TLS_CASE_FOCUS_IDX,
+                        tls_case_focus_count(index),
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+            break;
         /* ---- AP-FN: the field context's allocator -------------------------------------------- */
         case TLS_CASE_ALLOC:
             /* the case's four inputs come from the shared generator, so the two sides cannot differ

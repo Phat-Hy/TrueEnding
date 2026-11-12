@@ -96,6 +96,13 @@ void atn_Matrix_concat(void *ab, const void *b, const void *a);
  * first `bl PSMTXConcat` is (r30, r31, r27) = (B, A, out). `port_code_proto.py` reads zero call
  * sites for it, which is why the evidence lives here. */
 void fn_8009A490(void *dst, const void *a, const void *b, u32 count, const void *parent);
+/* 5c.46 AP-FO: `fn_8009A504` - the INDEXED sibling of `fn_8009A490` in the same unit (and the same
+ * caller, `atn_Model_updateMatrices`, on its other path). Six slots, read out of the body:
+ *   r3 = the destination array, r4 = source A (advances), r5 = source B (INDEXED, fixed),
+ *   r6 = the INDEX array (one word per iteration), r7 = the COUNT, r8 = one fixed parent matrix.
+ * The body is `out[i] = parent * (B[idx[i]] * A[i])`, and the index is multiplied by 0x30 with a
+ * SIGNED `mulli` and never bounds-checked - a negative or huge index wraps. */
+void fn_8009A504(void *out, const void *a, const void *b, const u32 *idx, u32 count, const void *parent);
 
 /* =============================================================================================
  * 5c.46 AP-FB (BATCH 1): THE INTEGER / POINTER CLASS. The five above are GEKKO paired-single

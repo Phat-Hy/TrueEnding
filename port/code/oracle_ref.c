@@ -357,6 +357,39 @@ static void o_fn_8009A490(CPUState* c, u32 dst, u32 a, u32 b, u32 count, u32 par
     c->gpr[31] = save[4];
 }
 
+/* ---- void fn_8009A504(void* out, const void* a, const void* b, const u32* idx, u32 count,
+ *                       const void* parent)      retail 0x8009A504, 32 instructions --------------
+ * The indexed walker. Same discipline: retail register numbers, the callee-saved set is SAVED and
+ * RESTORED (`stmw r26, 8(r1)` / `lmw r26, 8(r1)`), and the index is a WORD scaled by 0x30 with the
+ * signed `mulli` the retail uses.                                                              */
+static void o_fn_8009A504(CPUState* c, u32 out, u32 a, u32 b, u32 idx, u32 count, u32 parent) {
+    u32 save[6];
+    u32* g = c->gpr;
+    u32 i;
+
+    for (i = 0; i < 6u; ++i) save[i] = g[26 + i];       /* stmw r26, 8(r1)      @0x8009A510 */
+    g[26] = out;                                        /* or r26, r3, r3       @0x8009A514 */
+    g[30] = a;                                          /* or r30, r4, r4       @0x8009A518 */
+    g[27] = b;                                          /* or r27, r5, r5       @0x8009A51C */
+    g[31] = idx;                                        /* or r31, r6, r6       @0x8009A520 */
+    g[28] = count;                                      /* or r28, r7, r7       @0x8009A524 */
+    g[29] = parent;                                     /* or r29, r8, r8       @0x8009A528 */
+    while (g[28] != 0u) {                               /* cmpwi r28, 0 ; bne   @0x8009A568 */
+        g[0] = mem_read32(c, g[31]);                    /* lwz r0, 0(r31)       @0x8009A530 */
+        g[4] = g[30];                                   /* or r4, r30, r30      @0x8009A534 */
+        g[5] = g[26];                                   /* or r5, r26, r26      @0x8009A538 */
+        g[0] = (u32)((s32)g[0] * 0x30);                 /* mulli r0, r0, 48     @0x8009A53C */
+        g[3] = g[27] + g[0];                            /* add r3, r27, r0      @0x8009A540 */
+        o_PSMTXConcat(c, g[3], g[4], g[5]);             /* bl 0x805F89F0        @0x8009A544 */
+        o_PSMTXConcat(c, g[29], g[26], g[26]);          /* bl 0x805F89F0        @0x8009A554 */
+        g[26] += 0x30u;                                 /* addi r26, r26, 48    @0x8009A558 */
+        g[30] += 0x30u;                                 /* addi r30, r30, 48    @0x8009A55C */
+        g[31] += 4u;                                    /* addi r31, r31, 4     @0x8009A560 */
+        g[28] -= 1u;                                    /* addi r28, r28, -1    @0x8009A564 */
+    }
+    for (i = 0; i < 6u; ++i) g[26 + i] = save[i];       /* lmw r26, 8(r1)       @0x8009A570 */
+}
+
 /* ---- the driver ------------------------------------------------------------------------------ */
 static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
 
@@ -1647,6 +1680,12 @@ int main(void) {
              * count 0 is the case that proves the loop is test-first. */
             o_fn_8009A490(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
                           tls_case_focus_count(index), TLS_CASE_FOCUS_P);
+            ret = 0u;
+        } else if (fn == TLS_CASE_FOCUSIDX) {
+            /* AP-FO: the indexed walker. The indices come from the shared permutation, so the two
+             * sides cannot disagree about WHICH B matrix each output uses. */
+            o_fn_8009A504(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
+                          TLS_CASE_FOCUS_IDX, tls_case_focus_count(index), TLS_CASE_FOCUS_P);
             ret = 0u;
         } else if (fn == TLS_CASE_ALLOC) {
             /* AP-FN: the field context's allocator - the body `mem_alloc` dispatches into. Nothing

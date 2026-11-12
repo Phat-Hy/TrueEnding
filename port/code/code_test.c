@@ -205,46 +205,46 @@ static const fixture s_fixture[] = {
     { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
-    { 33, 1, { 0xC30D71C4 } },
-    { 34, 1, { 0x45063CBC } },
-    { 35, 1, { 0x4200498C } },
-    { 36, 4, { 0x00000000, 0xC497066E, 0x44856F9F, 0xC49FCDC2 } },
-    { 37, 13, { 0x00000000, 0xBF7C5D6A, 0xBDDA5200, 0xBE04DB46, 0x00000000, 0x3DFA1FE5, 0xBF7C45C4, 0xBDF24299, 0x00000000, 0xBDEC04D2, 0xBE07A2D2, 0x3F7C05FD, 0x00000000 } },
-    { 38, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 39, 2, { 0x00000000, 0x449E89F7 } },
-    { 40, 2, { 0x007FFFFF, 0x7F800000 } },
-    { 41, 1, { 0x00000000 } },
-    { 42, 1, { 0x40040318 } },
-    { 43, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 44, 1, { 0x420E41D9 } },
-    { 46, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 47, 1, { 0x7897ABF8 } },
-    { 48, 1, { 0xFFFFFFFF } },
-    { 49, 1, { 0x00000000 } },
-    { 60, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 61, 13, { 0x00000000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xC1853027, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x3D114400, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x41537F1B } },
-    { 62, 13, { 0x00000000, 0x400164A9, 0x400D65F4, 0xC00058C3, 0x400C2746, 0x4008D5ED, 0xC2033E68, 0x420E8EA7, 0x4001BBDA, 0xC0085971, 0xC207841C, 0x420FD0CB, 0x40006FAE } },
-    { 63, 13, { 0x00000000, 0xBEAF643F, 0x429DFB7B, 0x42919721, 0xC27DFF9D, 0xC0013DB1, 0xC283D64D, 0xC3551E00, 0x42DBFB04, 0x41093561, 0x428D6356, 0x43525571, 0xC299EEF7 } },
-    { 66, 1, { 0x4281661A } },
-    { 67, 1, { 0x44E844AC } },
-    { 68, 1, { 0x4203E2AB } },
-    { 69, 4, { 0x00000000, 0xC29106CA, 0xC291821D, 0xC083DEC0 } },
-    { 70, 13, { 0x00000000, 0xBEAB383F, 0xBF3625D7, 0x3F1E34BA, 0x00000000, 0x3F201E7B, 0x3EA55997, 0x3F35D4E2, 0x00000000, 0xBF3477E6, 0x3F1FC25E, 0x3EAC8F18, 0x00000000 } },
-    { 71, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 72, 2, { 0x00000000, 0x217739C8 } },
-    { 73, 2, { 0xC20FBF1F, 0xC00901F2 } },
-    { 74, 1, { 0xC202D23D } },
-    { 75, 1, { 0x00000000 } },
-    { 76, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 77, 1, { 0xC2024CF8 } },
-    { 79, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 80, 1, { 0x59A41EE6 } },
-    { 81, 1, { 0x00000002 } },
-    { 82, 1, { 0x81703006 } },
-    { 93, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 94, 13, { 0x00000000, 0xC49FF022, 0x430BA97F, 0xC496638A, 0x4284588A, 0x4514A488, 0xC49F5DC8, 0x40AF156D, 0x40C29D02, 0xC35B23AF, 0x42A5C4D3, 0x429ED29E, 0x4212507C } },
-    { 95, 13, { 0x00000000, 0xC009BFBA, 0xC20BCBD1, 0xC20692FC, 0xC000D22B, 0x4009C18E, 0x420A5B95, 0xC20FF7F0, 0x40082A8F, 0x400516A2, 0xC207A599, 0xC20E5224, 0x42077733 } },
+    { 34, 1, { 0x4469A2E1 } },
+    { 35, 1, { 0x44809342 } },
+    { 36, 1, { 0x424125B8 } },
+    { 37, 4, { 0x00000000, 0xC49B15CE, 0x449A5FF2, 0xC2942CA7 } },
+    { 38, 13, { 0x00000000, 0xBC2F1254, 0xBD1A1308, 0xBF7FCDE0, 0x00000000, 0x3F7FF909, 0x3C1BD807, 0xBC350D71, 0x00000000, 0x3C228912, 0xBF7FCEA7, 0x3D19A446, 0x00000000 } },
+    { 39, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 40, 2, { 0x00000000, 0xE64603A8 } },
+    { 41, 2, { 0xC00172BF, 0xC000E112 } },
+    { 42, 1, { 0x400CB15D } },
+    { 43, 1, { 0x00000000 } },
+    { 44, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 45, 1, { 0xC0041918 } },
+    { 47, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 48, 1, { 0x054BF65B } },
+    { 49, 1, { 0xFFFFFFFF } },
+    { 50, 1, { 0x00000000 } },
+    { 61, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 62, 13, { 0x00000000, 0x430701A0, 0x42105C9E, 0xC145F060, 0xC0CA641A, 0xC07CF90F, 0x430AA7A4, 0xC3158F0E, 0xC1334B76, 0xC30A2E67, 0x448A3B59, 0xC497A37F, 0xC335796B } },
+    { 63, 13, { 0x00000000, 0x420B111A, 0x40092DB1, 0xC203CB5C, 0x4202EF0B, 0xC20678EE, 0xC20FEB75, 0xC20B8650, 0x4008A56F, 0xC0009402, 0x40014379, 0xC2029684, 0x400D3013 } },
+    { 64, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC1E63E9F, 0xBF9053F2, 0x417617D5, 0x437F6518, 0x400D390F, 0x400DD322, 0x40043819, 0xC040C2A4 } },
+    { 68, 1, { 0x44929119 } },
+    { 69, 1, { 0x45183B68 } },
+    { 70, 1, { 0x4239AEF2 } },
+    { 71, 4, { 0x00000000, 0x429711AA, 0x449A2DDC, 0x448E1618 } },
+    { 72, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000 } },
+    { 73, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 74, 2, { 0x00000000, 0xE2E42D2A } },
+    { 75, 2, { 0xC0085759, 0xC009D8E4 } },
+    { 76, 1, { 0xC009192F } },
+    { 77, 1, { 0x00000000 } },
+    { 78, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 79, 1, { 0x00000000 } },
+    { 81, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 82, 1, { 0x5E0B2858 } },
+    { 83, 1, { 0x00000002 } },
+    { 84, 1, { 0x81703006 } },
+    { 95, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 96, 13, { 0x00000000, 0x436F6084, 0x431F9398, 0x42FA45D8, 0x4344AAFC, 0xC000C22F, 0x420E89C2, 0x40013E39, 0xC20ED244, 0xFF800000, 0x7F800000, 0x7FC00000, 0xFF800000 } },
+    { 97, 13, { 0x00000000, 0x42072A18, 0x4009A697, 0x420B930A, 0x400566E1, 0xC20BD2CC, 0xC001EFBB, 0xC20FA1DE, 0x42069FA5, 0x400DCCC0, 0xC206D91F, 0x400153F2, 0xC004A2A9 } },
+    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
     /* 20 kind(s) covered */
 };
 
@@ -391,6 +391,15 @@ static unsigned int run_case(unsigned int index) {
         fn_8009A490((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
                     (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
                     (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                    tls_case_focus_count(index),
+                    (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+        return 0u;
+    /* AP-FO: the indexed walker. */
+    case TLS_CASE_FOCUSIDX:
+        fn_8009A504((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                    (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                    (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                    (const u32*)(uintptr_t)TLS_CASE_FOCUS_IDX,
                     tls_case_focus_count(index),
                     (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
         return 0u;
@@ -1578,6 +1587,57 @@ static int alloc_call_is(unsigned int k, unsigned int off, u32 request, u32 arg3
         && s_call_r7[k] == 0x807320F4u;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FO: THE INDIRECTION IS THE BODY, AND AN ASCENDING INDEX WOULD HIDE IT.
+ *
+ * `fn_8009A504` differs from `fn_8009A490` in one load and one `mulli`: `B[idx[i]]` instead of
+ * `B[i]`. With indices {0,1,2} in order the two bodies are indistinguishable in their OUTPUT, so
+ * this test uses the permutation {2, 0} and states both halves: the indexed product is what the body
+ * must produce, AND the non-indexed one is what it must not.
+ * ============================================================================================= */
+static void test_focus_index(void) {
+    static const f32 parent[12] = {  0, 1, 0, 100,  -1, 0, 0, 200,  0, 0, 1, 300 };
+    static const f32 a0[12] = { 2, 0, 0, 10,  0, 2, 0, 20,  0, 0, 2, 30 };
+    static const f32 a1[12] = { 3, 0, 0,  0,  0, 3, 0,  0,  0, 0, 3,  0 };
+    static const f32 b0[12] = { 1, 0, 0,  1,  0, 1, 0,  2,  0, 0, 1,  3 };
+    static const f32 b2[12] = { 0, 1, 0,  0,  1, 0, 0,  0,  0, 0, 1,  7 };
+    const f32* as[2];
+    const f32* bs[4];
+    f32 tmp[12], want[12], wrong[12];
+    u32 i;
+    int k;
+
+    as[0] = a0; as[1] = a1;
+    bs[0] = b0; bs[1] = b0; bs[2] = b2; bs[3] = b0;
+
+    for (k = 0; k < 4; ++k) put_mtx(TLS_CASE_FOCUS_B + 0x30u * (u32)k, bs[k]);
+    put_mtx(TLS_CASE_FOCUS_A + 0x00u, a0);
+    put_mtx(TLS_CASE_FOCUS_A + 0x30u, a1);
+    put_mtx(TLS_CASE_FOCUS_P, parent);
+    store_word(TLS_CASE_FOCUS_IDX + 0u, 2u);              /* the PERMUTATION: B[2], then B[0] */
+    store_word(TLS_CASE_FOCUS_IDX + 4u, 0u);
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(TLS_CASE_FOCUS_OUT + 4u * i, 0xA5A5A5A5u);
+
+    fn_8009A504((void*)(uintptr_t)TLS_CASE_FOCUS_OUT, (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                (const void*)(uintptr_t)TLS_CASE_FOCUS_B, (const u32*)(uintptr_t)TLS_CASE_FOCUS_IDX,
+                2u, (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+
+    ref_mtx_concat(bs[2], as[0], tmp);                     /* B[2] * A[0] */
+    ref_mtx_concat(parent, tmp, want);
+    ok(words_differ(TLS_CASE_FOCUS_OUT, want) == 0,
+       "fn_8009A504: out[0] is parent * (B[INDEX[0]] * A[0]), i.e. B element 2");
+    ref_mtx_concat(bs[0], as[1], tmp);                     /* B[0] * A[1] */
+    ref_mtx_concat(parent, tmp, want);
+    ok(words_differ(TLS_CASE_FOCUS_OUT + 0x30u, want) == 0,
+       "fn_8009A504: out[1] uses INDEX[1] = 0, so the index is read PER ITERATION (r31 advances by 4)");
+    ref_mtx_concat(bs[0], as[0], tmp);                     /* the NON-indexed reading */
+    ref_mtx_concat(parent, tmp, wrong);
+    ok(words_differ(TLS_CASE_FOCUS_OUT, wrong) != 0,
+       "fn_8009A504: out[0] is NOT parent * (B[0] * A[0]) - the index is load-bearing");
+    ok(focus_poisoned(TLS_CASE_FOCUS_OUT + 0x60u, 12u) == 12,
+       "fn_8009A504(count 2) leaves the third matrix poisoned (the count is the bound)");
+}
+
 static void test_allocator(void) {
     unsigned int v;
     OSThread* t = (OSThread*)(uintptr_t)TLS_CASE_TOWN_THREAD;
@@ -1682,7 +1742,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FN) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FO) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1742,6 +1802,9 @@ int main(void) {
     /* AP-FM: the array walker over those leaves - the count, the stride, and which side the parent
      * multiplies from, again against arithmetic rather than against the model. */
     test_focus_matrices();
+    tls_flush();
+    /* AP-FO: the INDEXED walker, whose indirection an ascending index would hide. */
+    test_focus_index();
     tls_flush();
     /* AP-FN: the allocator's dispatch ORDER, against a table written from the retail instruction
      * stream - and its two unsigned boundaries and its mutex pair. */
