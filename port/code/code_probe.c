@@ -504,7 +504,16 @@ int main(void) {
             ret = 0u;
             break;
         }
-        default:
+        /* ---- AP-GK: MSL's REFERENCE-COUNT RELEASE ------------------------------------------------ */
+        case TLS_CASE_MSL:
+            /* `msl_releaseRefCount(obj)` - 30 instructions, two counters and two vtable dispatches.
+             * The object and its vtable are the CASE's: obj+4 is the secondary count (the lattice's
+             * second axis) and obj+8 the primary one (bit 0), and the two slot words are non-zero only
+             * on the rows whose bits plant them. Both `bctrl`s go through `tls_guest_call5`, so the
+             * shared recording stub sees them and the report's log is the structural observable. */
+            msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
+            ret = 0u;
+            break;        default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly
              * for its own half (`ORACLE: no arm for kind ...`). */

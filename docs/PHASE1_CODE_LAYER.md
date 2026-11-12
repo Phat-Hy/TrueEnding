@@ -5783,3 +5783,93 @@ misreading of both - the pair cannot catch it. What CAN is that the case ALTERNA
 (so a mutation in one arm is not masked by the other) and that `asm_diff`/`cite_diff` were run
 SEPARATELY on each. AP-GI's M4 read 0 for exactly the opposite reason - one of two writers patched -
 and the analogy is recorded because it is the same trap from the other side.
+
+## 44. AP-GK (BATCH 35): MSL's REFERENCE-COUNT RELEASE LANDS - 30 instructions, two counters, two dispatches, and the case set corrected the reading
+
+`msl_releaseRefCount`, retail **0x806952C4**, `size:0x78` = 120 B, **30 instructions**,
+`src/msl_cpp.c`, now `port/code/msl_cpp.c`. It was the last blocker `port_boot_order.py` named on
+`atn_Model_updateAnimation`'s chain - and it is the smallest body this layer has landed by any measure.
+
+```
+python tools/port_platform.py     -> 5/5 + 26/26 units (msl_cpp.c is a NEW unit)
+                                     91 + 49 + 667 passed (was 655: +12 checks)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1
+                                     NEWLY undefined (17) - one more name gone
+python tools/port_code_check.py   -> 2048 ; differing: 0      (56 kinds, was 55)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS
+python build/asm_diff.py          -> 30 = 30 instructions, 120 bytes, DIFFERENCES 2
+python tools/cite_diff.py         -> 30 cited / 0 uncited
+python build/a10_third.py         -> THIRD READING (kind 55): 72 compared, 0 mismatched
+python build/a10_mutations.py     -> 36 / 12 / 8 / 4 / 6 / 12 differing
+python tools/port_code_proto.py   -> 60 = 60 + 0 ; 29 = 18 + 11 refused ; 0 incompatibles
+python tools/port_defsym.py       -> 640 = 395 + 242 + 3
+python tools/port_build.py --be   -> 989/989, 9 excluded (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_boot_order.py   -> 181 missing, READY 165 / BLOCKED 15, 18 ON the entry path
+python tools/port_code_price.py   -> 181 = 180 + WinMain
+python tools/port_native_link.py --run   -> 181 distinct, LINKED, 180 stubs, exit 0
+python tools/port_native_link.py --entry -> .ctors 101 ; HALT at __init_cpp_exceptions
+```
+
+**No runner byte moved**, so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`,
+`0 of 2 259` rows, reconcile 2 887; control `base_next70`.
+
+### 44.1 THE BODY, AND THE ONE THING THE CASE TAUGHT BACK
+
+The object carries a vtable pointer at +0, a SECONDARY count at +4 and a PRIMARY count at +8. The body
+decrements +4 and, only if it reached zero, dispatches `*(*(self)+0x10)` (slot 4) with the object; then
+decrements +8 and, only if THAT reached zero, dispatches `*(*(self)+8)` (slot 2) with `(self, 1)`.
+
+**THE +8 DECREMENT IS INSIDE THE +4 ARM.** A re-derivation reads the two counters as symmetric and
+writes them as two independent blocks; the retail puts `lwz r0, 8(r31)` at 0x806952F8, AFTER the
+`bne` at 0x806952E4, so a case whose secondary count does not reach zero leaves the primary counter
+**untouched**. The case's count axis and its bit 0 are separate for exactly this reason, and mutation
+M2 measures it: moving the +8 store moves **12** lines, and 12 is exactly the `cnt = 1` census.
+
+**AND THE CASE CORRECTED THE OTHER HALF OF THE READING.** The first version of the kind's comment said
+the two VTABLE SLOT WORDS were gates - "a zero slot makes the body skip that dispatch". The measurement
+says otherwise: **neither site tests `r12` for zero** (the only zero test in the body is
+`cmpwi r31, 0`, on the ARGUMENT, and it is dead), so a zero slot still DISPATCHES and the recording
+stub logs a call to address 0 (`d0=00000000` on rows 0/1/4/5). The bits are still driven - 0 vs
+0x80500200 changes the recorded target - but the comment now says what the instructions do.
+
+### 44.2 THE THIRD READING RECOMPUTES EVERY FIELD
+
+`build/a10_third.py` derives the whole kind from the lattice: `c4=`, `c8=`, `n=`, the two dispatch
+targets and `lg=` - the last from the recorded `(fn, r3..r7)` per dispatch and the 96-slot FNV the
+report publishes. **72 compared (36 lines x 2 files), 0 mismatched.** It is the first kind in this
+layer whose THIRD implementation is complete rather than partial: there is no callee to refuse, because
+`msl_releaseRefCount` has none.
+
+### 44.3 THE SIX MUTATIONS, AND WHY FIVE OF THE SIX ARE SMALLER THAN THE WHOLE SET
+
+`36 / 12 / 8 / 4 / 6 / 12`. The first prediction said 36 for all six and the measurements say what the
+lattice already knew:
+
+* **M1** (the first guard inverted) and **M6** (the second) move every line a guard can reach: 36 and
+  12 - and 12 is the `cnt = 1` census, because the second dispatch is only reachable when the FIRST
+  guard fired.
+* **M2** (the +8 store at the wrong offset) moves exactly the 12 `cnt = 1` lines: the decrement only
+  runs inside the +4 arm.
+* **M3** (the slot-4 dispatch reads slot 2) moves **8**, not 12: on the four rows where bits 1 and 2
+  are EQUAL the two slot words hold the same value, so reading the wrong one is invisible. **That is a
+  case-set property, stated rather than hidden** - the slots have to differ for a wrong-slot read to be
+  visible, and the rows that make them differ carry the mutation.
+* **M4** (the slot-2 read) moves **4** - the second dispatch runs on fewer rows and only some of those
+  have the slots differing; **M5** (the destructor argument 1 -> 0) moves **6**.
+
+### 44.4 WHAT IT REFUSED, WHAT IT PLACED, AND WHAT IT INTRODUCED
+
+**Refused**: driving the dead `cmpwi r31, 0` (the only way is a null `this`, which faults one
+instruction earlier - trap (MMM)); a per-row vtable with MORE slots (two are all the body reads);
+printing the case's own seeds (the object's vtable pointer and the two slot words - trap (VVV)).
+**Placed**: nothing. **Introduced**: `port/code/msl_cpp.c`, kind **55**, `build/a10_third.py`,
+`build/a10_mutations.py`, the 56-kind updates to the a6/a7/a8/a9 instruments, `test_msl_release` (12
+checks), the header prototype, and **one trap (IIIII)** - plus the correction of a reading (44.1).
+
+**(IIIII) A HARDCODED CASE INDEX IS A FUNCTION OF `TLS_CASE_KINDS` - THIRD TIME, AND THE FIX IS THE
+EXPRESSION.** `test_guest_main`'s five indices were `53 + 54*m` written as literals; when the kind
+count moved 54 -> 55 -> 56 they silently selected OTHER KINDS and seven checks failed with messages
+about the clock and the fog arm. They are now `KIND53_M(m)`, i.e. `TLS_CASE_MAIN + TLS_CASE_KINDS * m`,
+and the same shape was used for kind 55's test from the start. **A number that is a function of a
+constant is written as that function, or every later batch pays for it** - and this one paid twice.

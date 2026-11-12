@@ -109,6 +109,14 @@ static void o___init_cpp(CPUState* c, u32 r1_in);
  * ROOT with ITS OWN first argument (`mr r3, r31`), i.e. the object it was handed is the ROOT's `self`
  * as well. It sits at the END of this file. */
 static void o_atn_HUD_projectWorldPoints(CPUState* c, u32 self_, u32 obj_);
+/* AP-GJ / AP-GK: the field allocator pair and MSL's release. They are DEFINED late in this file (the
+ * file's order is by batch) and CALLED from `o_guest_main`, which is EARLIER - so they need these
+ * forward declarations, or the call site gets an implicit `int` prototype and the POINTER argument is
+ * truncated to 32 bits on the way in (the calls are in `main`'s undriven block, so nothing has run
+ * them yet, and that is exactly the kind of latent defect that only shows when a case reaches it). */
+static u32 o_mem_free(CPUState* c, u32 arg);
+static u32 o_field_initGridPoints(CPUState* c, u32 arg);
+static void o_msl_releaseRefCount(CPUState* c, u32 p);
 /* AP-GI: THE GAME'S main - 290 instructions, or (;;), and the only model that runs a LOOP BOUND
  * (two iterations, the harness's one statement with no retail word). Its clock counter is a case
  * input, pinned by the driver arm below. */
@@ -2411,6 +2419,49 @@ l_tail:
 }
 
 
+/* =============================================================================================
+ * AP-GK: `msl_releaseRefCount` - 30 instructions, retail 0x806952C4, one call into cpu.c's model per
+ * instruction and one call into the SHARED recording stub per `bctrl` (the port reaches the same stub
+ * through `tls_guest_call5`). TWO COUNTERS AND TWO DISPATCHES, and nothing else: `obj+4` decremented
+ * and, at zero, vtable slot 4 called with the object; then `obj+8` decremented and, at zero, slot 2
+ * called with `(obj, 1)`. The `cmpwi r31, 0` at 0x80695308 is DEAD (r31 is the argument and never
+ * written) and is modelled anyway, cited, as every dead instruction in this file is.
+ * ============================================================================================= */
+static void o_msl_releaseRefCount(CPUState* c, u32 p) {
+    u32 r1 = TLS_CASE_MSL_R1 - 0x10u;                    /* stwu r1, -16(r1)      @0x806952C4 */
+    u32 r0, r3, r4, r12;
+    u32 r31 = 0u;                                        /* the saved register, DECLARED 0 */
+
+    r0 = 0u;                                             /* mflr r0               @0x806952C8 */
+    mem_write32(c, r1 + 0x14u, r0);                      /* stw  r0, 20(r1)       @0x806952CC */
+    mem_write32(c, r1 + 0x0Cu, r31);                     /* stw  r31, 12(r1)      @0x806952D0 */
+    r31 = p;                                             /* or   r31, r3, r3      @0x806952D4 */
+    r3 = r31;
+    r0 = mem_read32(c, r3 + 0x04u);                      /* lwz  r0, 4(r3)        @0x806952D8 */
+    r0 = r0 - 1u;                                        /* addic. r0, r0, -1     @0x806952DC */
+    mem_write32(c, r3 + 0x04u, r0);                      /* stw  r0, 4(r3)        @0x806952E0 */
+    if (r0 != 0u) goto l_msl_end;                        /* bc 4,2 (bne)          @0x806952E4 */
+    r12 = mem_read32(c, r3);                             /* lwz  r12, 0(r3)       @0x806952E8 */
+    r12 = mem_read32(c, r12 + 0x10u);                    /* lwz  r12, 16(r12)     @0x806952EC */
+    (void)tls_case_guest_stub(r12, r3, 0u, 0u, 0u, 0u);  /* mtctr r12 ; bctrl     @0x806952F0 @0x806952F4 */
+    r0 = mem_read32(c, r31 + 0x08u);                     /* lwz  r0, 8(r31)       @0x806952F8 */
+    r0 = r0 - 1u;                                        /* addic. r0, r0, -1     @0x806952FC */
+    mem_write32(c, r31 + 0x08u, r0);                     /* stw  r0, 8(r31)       @0x80695300 */
+    if (r0 != 0u) goto l_msl_end;                        /* bc 4,2 (bne)          @0x80695304 */
+    if (r31 == 0u) goto l_msl_end;                       /* cmpwi r31,0 ; bc 12,2 @0x80695308 @0x8069530C */
+    r12 = mem_read32(c, r31);                            /* lwz  r12, 0(r31)      @0x80695310 */
+    r3 = r31;                                            /* or   r3, r31, r31     @0x80695314 */
+    r4 = 1u;                                             /* li   r4, 1            @0x80695318 */
+    r12 = mem_read32(c, r12 + 0x08u);                    /* lwz  r12, 8(r12)      @0x8069531C */
+    (void)tls_case_guest_stub(r12, r3, r4, 0u, 0u, 0u);  /* mtctr r12 ; bctrl     @0x80695320 @0x80695324 */
+
+l_msl_end:
+    r0 = mem_read32(c, r1 + 0x14u);                      /* lwz  r0, 20(r1)       @0x80695328 */
+    r31 = mem_read32(c, r1 + 0x0Cu);                     /* lwz  r31, 12(r1)      @0x8069532C */
+    (void)r0;                                            /* mtlr r0               @0x80695330 */
+    r1 = r1 + 0x10u;                                     /* addi r1, r1, 16       @0x80695334 */
+    (void)r1;                                            /* blr                   @0x80695338 */
+}
 int main(void) {
     unsigned int index;
 
@@ -2758,7 +2809,12 @@ int main(void) {
                     o_field_initGridPoints(&s_cpu, a);
             }
             ret = 0u;
-        } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
+        } else if (fn == TLS_CASE_MSL) {
+            /* AP-GK: MSL's reference-count release - the same object the probe is handed, and the
+             * same two dispatches through the SHARED recording stub (the port reaches them through
+             * `tls_guest_call5`). */
+            o_msl_releaseRefCount(&s_cpu, TLS_CASE_MSL_OBJ);
+            ret = 0u;        } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
             if (fn == TLS_CASE_DOT)
@@ -4474,7 +4530,7 @@ l_MN_E24:
     if (r3 == 0u) goto l_MN_E60;                      /* bc 12,2 (same CR0) @0x80479E4C */
     r3 = mem_read32(c, r3 + 0x04u);                   /* lwz  r3, 4(r3)     @0x80479E50 */
     if (r3 == 0u) goto l_MN_E60;                      /* cmpwi r3,0 ; bc 12,2 @0x80479E54-58 */
-    msl_releaseRefCount((void*)(uintptr_t)r3);        /* bl msl_releaseRefCount @0x80479E5C */
+    o_msl_releaseRefCount(c, r3);                     /* bl msl_releaseRefCount @0x80479E5C */
 l_MN_E60:
     r4 = mem_read32(c, r15);                          /* lwz  r4, 0(r15)    @0x80479E60 */
     r3 = r15 + 0x04u;                                 /* addi r3, r15, 4    @0x80479E64 */

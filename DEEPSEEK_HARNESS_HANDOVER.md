@@ -22955,3 +22955,50 @@ of it was a verdict column nobody read.**
 > **NO RUNNER BYTE MOVED** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile
 > 2 887), so **no gate is owed**; the control is `base_next70` (321 000 blks at frames 180 AND 300,
 > shadow 0 page(s) differ, exit 0, 31.0 s). Detail: `docs/PHASE1_CODE_LAYER.md` §43.
+
+---
+
+> **§5c.46 AP-GK (BATCH 35): MSL's REFERENCE-COUNT RELEASE LANDS - 30 INSTRUCTIONS, TWO COUNTERS, TWO DISPATCHES, AND THE CASE SET CORRECTED THE READING.** `msl_releaseRefCount`, retail **0x806952C4**, `size:0x78` = 120 B, **30 instructions**, `src/msl_cpp.c`, now
+> **`port/code/msl_cpp.c`** - the last blocker `port_boot_order.py` named on
+> `atn_Model_updateAnimation`'s chain, and the smallest body this layer has landed. `asm_diff` reads
+> **30 = 30 instructions / 120 bytes with 2 printed differences** (`subic.` vs `addic.`, the decomp's
+> own spelling) and `cite_diff` **30 cited / 0 uncited**.
+>
+> **THE BODY**: the object carries a vtable pointer at +0, a SECONDARY count at +4 and a PRIMARY at +8.
+> It decrements +4 and, only if it reached zero, dispatches `*(*(self)+0x10)` with the object; then
+> decrements +8 and, only if THAT reached zero, dispatches `*(*(self)+8)` with `(self, 1)`.
+> **THE +8 DECREMENT IS INSIDE THE +4 ARM** (`lwz r0, 8(r31)` is at 0x806952F8, after the `bne` at
+> 0x806952E4), so a case whose secondary count does not reach zero leaves the primary **untouched** -
+> which is why the count axis and bit 0 are separate, and mutation M2 measures it: moving the +8 store
+> moves exactly **12** lines, and 12 is the `cnt = 1` census.
+>
+> **AND THE CASE CORRECTED THE READING**: the kind's first comment called the two VTABLE SLOT WORDS
+> gates. The measurement says otherwise - **neither site tests `r12` for zero** (the only zero test is
+> `cmpwi r31, 0`, on the ARGUMENT, and it is dead), so a zero slot still dispatches and the recording
+> stub logs a call to address 0 (`d0=00000000`). The bits are still driven (0 vs 0x80500200 changes the
+> recorded target), and the comment now says what the instructions do.
+>
+> **THE THIRD READING IS COMPLETE RATHER THAN PARTIAL**: `build/a10_third.py` recomputes `c4=`, `c8=`,
+> `n=`, both dispatch targets and `lg=` from the lattice and the retail's structure - **72 compared (36
+> lines x 2 files), 0 mismatched** - because there is no callee to refuse.
+> **SIX MUTATIONS: 36 / 12 / 8 / 4 / 6 / 12**, and the first prediction said 36 for all six; the
+> measurements say what the lattice knew - M3 (the slot-4 dispatch reading slot 2) moves only **8**,
+> because on the four rows where bits 1 and 2 are EQUAL the two slot words hold the SAME value, so
+> reading the wrong one is invisible. **That is a case-set property, stated rather than hidden.**
+>
+> **WHAT MOVED, ALL MEASURED**: link **182 -> 181 distinct**, `CALLED 180 = A176 + B1 + C2 + D1`,
+> `NEWLY undefined 18 -> 17`; data layer **641 = 395+243+3 -> 640 = 395+242+3**; units 25 -> **26**,
+> checks 655 -> **667**; `port_code_proto.py` **60 = 60 + 0**; `port_boot_order.py` **BLOCKED 16 -> 15**,
+> READY 165, 18 on the entry path; `port_code_price.py` **181 = 180 + WinMain**;
+> `port_native_link.py --run` **180 stubs**, exit 0; `--entry` still HALTS at
+> `__init_cpp_exceptions`; `port_build.py --be` **989/989 with 9 excluded, UNCHANGED**;
+> `port_host_names.py --check` PASS.
+>
+> **AND THE SAME STALE-CASE-INDEX TRAP BIT A THIRD TIME** (trap (IIIII)): `test_guest_main`'s five
+> indices were `53 + 54*m` written as literals, and when the kind count moved 54 -> 55 -> 56 they
+> selected OTHER KINDS and seven checks failed with messages about the clock and the fog arm. They are
+> now `KIND53_M(m)`, and kind 55's test used the expression from the start. **A number that is a
+> function of a constant is written as that function, or every later batch pays for it** - and this one
+> paid twice.
+> **NO RUNNER BYTE MOVED** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile
+> 2 887), so **no gate is owed**; control `base_next70`. Detail: `docs/PHASE1_CODE_LAYER.md` §44.

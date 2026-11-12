@@ -164,7 +164,7 @@ void fn_80071D60(void *a, u32 b);
 void homeMenu_returnToWiiMenu(void *p);
 void *field_initGridPoints(u32 n);
 void *mem_free(u32 n);
-void msl_releaseRefCount(void *p);
+
 void sky_renderStub(void *p);
 
 /* THE FOUR FUNCTION ADDRESSES `main` MATERIALISES AND NEVER CALLS. They are MACROS and not symbols

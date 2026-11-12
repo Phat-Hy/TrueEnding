@@ -571,7 +571,13 @@ enum tls_case_fn {
      * the free list between two frees). Its report arm is `n= fl= rc= lg=` (see the arm). */
     TLS_CASE_FIELD = 54,         /* mem_free + field_initGridPoints */
 
-    TLS_CASE_KINDS = 55
+    /* 5c.46 AP-GK (BATCH 35): `msl_releaseRefCount` - retail 0x806952C4, 30 instructions, 120 B,
+     * `src/msl_cpp.c`. MSL's reference-count release: two counters at +4/+8, and a vtable dispatch
+     * per counter that reaches zero (slots 4 then 2). Its report arm is
+     * `row= cnt= n= lost= lg= c4= c8= d0= d1=` (see the arm). */
+    TLS_CASE_MSL = 55,           /* msl_releaseRefCount (retail 0x806952C4) */
+
+    TLS_CASE_KINDS = 56
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -1934,9 +1940,9 @@ void homeMenu_returnToWiiMenu(void *p) {
  * this batch read multiple definition of mem_free. main's calls to them (in the undriven block)
  * now reach the real bodies. */
 
-void msl_releaseRefCount(void *p) {
-    tls_mn_rec(0x806952C4u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
-}
+/* AP-GK: msl_releaseRefCount is NO LONGER a recorder - it is a LANDED body in
+ * port/code/msl_cpp.c (retail 0x806952C4, 30 instructions). */
+
 void sky_renderStub(void *p) {
     tls_mn_rec(0x800DCA6Cu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
 }
@@ -2400,12 +2406,81 @@ static unsigned int tls_case_fld_calls(unsigned int index) {
     return 1u + ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GK (BATCH 35): `msl_releaseRefCount` - THE BLOCKS, THE TWO AXES AND THE PAYLOAD.
+ *
+ * 30 instructions, retail 0x806952C4, and its whole observable is TWO COUNTERS AND TWO DISPATCHES.
+ * The object carries a vtable pointer at +0, a SECONDARY count at +4 and a PRIMARY count at +8; the
+ * body decrements +4 and, only if it reached ZERO, dispatches vtable slot 4 (`*(*(self)+0x10)`) with
+ * the object; then decrements +8 and, only if THAT reached zero, dispatches slot 2
+ * (`*(*(self)+8)`) with `(self, 1)`.
+ *
+ * THE THREE ROW BITS AND THE COUNT AXIS DRIVE FOUR INDEPENDENT THINGS:
+ *   bit 0  the PRIMARY count (+8) is 1 -> it reaches zero and the SECOND dispatch is armed
+ *   bit 1  the SLOT-4 word is the case's function address rather than 0
+ *   bit 2  the SLOT-2 word is the case's function address rather than 0
+ *   count  the SECONDARY count's (+4) initial value, 1..4 -> only 1 makes it reach zero
+ * **THE TWO SLOT WORDS ARE TARGETS, NOT GATES, AND THE MEASUREMENT SAID SO**: neither site tests
+ * 12 for zero - the only zero test in the body is cmpwi r31, 0 at 0x80695308 and it is on the
+ * ARGUMENT, not on the vtable word - so a zero slot still DISPATCHES, and the recording stub records
+ * a call to address 0 (d0=00000000). The bits are still driven (0 vs 0x80500200 changes the
+ * recorded target), but a re-derivation that called them gates would be wrong.
+ * **The two guards are therefore driven APART**: `bit 0` never stands for both counters, and the
+ * `count` axis is the secondary one (trap (UUUU): two guards from one bit is a case hole).
+ *
+ * **THE `cmpwi r31, 0` AT 0x80695308 IS DEAD AND IS STATED SO**: r31 is the argument and is never
+ * written, so it is zero only for a null `this` - and the `stw r0, 4(r3)` above would already have
+ * faulted. Transcribed, cited, NOT DRIVEN (trap (MMM)).
+ * ============================================================================================= */
+#define TLS_CASE_MSL_OBJ   (TLS_CASE_SCRATCH + 0x45000u)  /* 0x20: +0 vtable, +4 secondary, +8 primary */
+#define TLS_CASE_MSL_VT    (TLS_CASE_SCRATCH + 0x45100u)  /* 0x20: +8 slot 2, +0x10 slot 4            */
+#define TLS_CASE_MSL_R1    0x81806000u                    /* the modelled r1 base                     */
+#define TLS_CASE_MSL_SLOT4 0x80500200u                    /* the case's vtable slot 4                 */
+#define TLS_CASE_MSL_SLOT2 0x80500210u                    /* and slot 2                               */
+
+static unsigned int tls_case_msl_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 8u;
+}
+static unsigned int tls_case_msl_bit(unsigned int index, unsigned int k) {
+    return (tls_case_msl_row(index) >> k) & 1u;
+}
+static unsigned int tls_case_msl_cnt(unsigned int index) {
+    return 1u + ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_MSL) {
+        /* AP-GK: `msl_releaseRefCount`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
+         * seventeenth time (traps (VV)/(TT)).
+         *
+         * IT POISONS THE OBJECT AND THE VTABLE AND THEN PLANTS FOUR THINGS, one of which is the
+         * count axis:
+         *   obj+0      the vtable POINTER (TLS_CASE_MSL_VT)
+         *   obj+4      the SECONDARY count = 1..4 from the lattice
+         *   obj+8      the PRIMARY count   = 1 if bit 0 else 2
+         *   vt+8/+0x10 the two SLOT words  = a case function address if the corresponding bit is
+         *              set, else 0. **NEITHER IS A GATE**: the body dispatches through them without a
+         *              zero test, so a zero slot records a call to address 0
+         * and it poisons the modelled frame so the prologue's two stores and the LR slot are
+         * compared. */
+        unsigned int i;
+        tls_case_calls_reset();
+        tls_mn_reset();
+        for (i = 0; i < 0x20u; i += 4u) store(TLS_CASE_MSL_OBJ + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x20u; i += 4u) store(TLS_CASE_MSL_VT + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x20u; i += 4u) store(TLS_CASE_MSL_R1 - 0x10u + i, 0xA5A5A5A5u);
+        store(TLS_CASE_MSL_OBJ + 0x00u, TLS_CASE_MSL_VT);
+        store(TLS_CASE_MSL_OBJ + 0x04u, tls_case_msl_cnt(index));
+        store(TLS_CASE_MSL_OBJ + 0x08u, tls_case_msl_bit(index, 0u) ? 1u : 2u);
+        store(TLS_CASE_MSL_VT + 0x08u, tls_case_msl_bit(index, 2u) ? TLS_CASE_MSL_SLOT2 : 0u);
+        store(TLS_CASE_MSL_VT + 0x10u, tls_case_msl_bit(index, 1u) ? TLS_CASE_MSL_SLOT4 : 0u);
+        return;
+    }
     if (fn == TLS_CASE_FIELD) {
         /* AP-GJ: `mem_free` / `field_initGridPoints`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM,
          * for the sixteenth time (traps (VV)/(TT)).
@@ -3506,6 +3581,32 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_MSL) {
+        /* AP-GK: `msl_releaseRefCount`'s payload, and every field is one of the three things this
+         * body can get wrong:
+         *
+         *   `row=`/`cnt=`  the labels the case planted (shared, readable, not compared).
+         *   `n=`/`lost=`   how many DISPATCHES the body made - 0, 1 or 2 - and whether the log
+         *                  overflowed. **THIS IS THE STRUCTURAL OBSERVABLE**: the body's whole job
+         *                  is deciding WHICH of the two vtable dispatches to make, so a body that
+         *                  dispatched on the wrong counter leaves `n=` at 0 or 2.
+         *   `lg=`          a digest over the two recorded (function, r3..r7) entries plus the count,
+         *                  so the SLOT each dispatch read (4 at +0x10, 2 at +8) is compared and not
+         *                  merely counted - the two slots hold DIFFERENT case addresses.
+         *   `c4=`/`c8=`    the two counter words after the call. They are `0` only when the counter
+         *                  reached zero, so they say WHICH guard fired without an inference.
+         *   `d0=`/`d1=`    the first two recorded call TARGETS raw, so a wrong slot is readable.
+         * The case's own seeds (the vtable pointer and the two slot words) are NOT printed: the case
+         * wrote them, so printing them would compare the case with itself (trap (VVV)). */
+        n += __builtin_sprintf(line + n, " row=%u cnt=%u n=%u lost=%u lg=%08X",
+                               tls_case_msl_row(index), tls_case_msl_cnt(index),
+                               s_mn_n, s_mn_lost, tls_mn_digest());
+        n += __builtin_sprintf(line + n, " c4=%08X c8=%08X d0=%08X d1=%08X",
+                               read(TLS_CASE_MSL_OBJ + 0x04u), read(TLS_CASE_MSL_OBJ + 0x08u),
+                               s_mn_fn[0], s_mn_fn[1]);
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_FIELD) {
         /* AP-GJ: `mem_free` / `field_initGridPoints`. Every compared field is one of the three things
          * this body can get wrong:

@@ -660,6 +660,12 @@ extern u8 lbl_8087EF40;    /* a pointer WORD: the global matrix array the loop f
  * implementation: 20 of the 21 are new names in that link's gap (AP-GH's prediction, measured one
  * link later) and the 21st, `strcpy`, is the CRT's.
  * ============================================================================================= */
+/* AP-GK: MSLs reference-count release - retail 0x806952C4, 30 instructions,
+ * `src/msl_cpp.c`, `port/code/msl_cpp.c`. It is a LANDED body now, so its prototype lives HERE (the
+ * layer's API); `main.c` no longer declares it. Two counters (+4 secondary, +8 primary) and a vtable
+ * dispatch per counter that reaches zero (slots 4 then 2). */
+void msl_releaseRefCount(void *p);
+
 void guest_main(void);
 
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are

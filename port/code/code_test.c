@@ -208,53 +208,56 @@ static const fixture s_fixture[] = {
     { 39, 1, { 0x00000000 } },
     { 53, 1, { 0x00000000 } },
     { 54, 1, { 0x00000000 } },
-    { 55, 1, { 0x415AEEC1 } },
-    { 56, 1, { 0x7FC00001 } },
-    { 57, 1, { 0x406D8217 } },
-    { 58, 4, { 0x00000000, 0xC479C7E8, 0xC1176F30, 0x4287E222 } },
-    { 59, 13, { 0x00000000, 0x3EA9DF1F, 0x3F2F1CCC, 0xBF264E37, 0x00000000, 0x3F1AD2A2, 0x3EBFA0FA, 0x3F33F5B1, 0x00000000, 0x3F3957A9, 0xBF2048E8, 0xBE943AAB, 0x00000000 } },
-    { 60, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 61, 2, { 0x00000000, 0xEDDAFF2D } },
-    { 62, 2, { 0xC0050F9A, 0x42021A31 } },
-    { 63, 1, { 0x00000000 } },
-    { 64, 1, { 0x0C000000 } },
-    { 65, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 66, 1, { 0x00000000 } },
-    { 68, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 69, 1, { 0x3C8EA0F5 } },
-    { 70, 1, { 0xFFFFFFFF } },
-    { 71, 1, { 0x00000000 } },
-    { 82, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 83, 13, { 0x00000000, 0xC4291E31, 0x43DE66D6, 0xC42D927E, 0x413674A3, 0xC3DCF824, 0xC4131C15, 0xC3AAF705, 0xC2182D4B, 0xC43AD46C, 0xC29E979F, 0xC42EC650, 0xC260B726 } },
-    { 84, 13, { 0x00000000, 0xC20761A3, 0x4000DAA6, 0x420E31CD, 0xC00428C8, 0xC00CB587, 0xC206F53A, 0x40088351, 0xC008E47C, 0x4207F5AB, 0x420B8F0E, 0x4202CB15, 0x420AA170 } },
-    { 85, 13, { 0x00000000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000 } },
-    { 94, 1, { 0x4C000000 } },
-    { 108, 1, { 0x00000000 } },
+    { 55, 1, { 0x00000000 } },
+    { 56, 1, { 0x7FC00000 } },
+    { 57, 1, { 0x415C5A22 } },
+    { 58, 1, { 0x423C8A24 } },
+    { 59, 4, { 0x00000000, 0x42D6C5F8, 0x4294BCC2, 0x42CFB704 } },
+    { 60, 13, { 0x00000000, 0x3E8A4331, 0x3F3312C3, 0xBF296150, 0x00000000, 0xBF1E638E, 0xBECD08DD, 0xBF2D0784, 0x00000000, 0xBF3CDD55, 0x3F1785A9, 0x3EA63827, 0x00000000 } },
+    { 61, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 62, 2, { 0x00000000, 0x0F8278DE } },
+    { 63, 2, { 0xC000891D, 0xC00C77D8 } },
+    { 64, 1, { 0x7FC00001 } },
+    { 65, 1, { 0x00000000 } },
+    { 66, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 67, 1, { 0x00000000 } },
+    { 69, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 70, 1, { 0xB3687D7E } },
+    { 71, 1, { 0xFFFFFFFF } },
+    { 72, 1, { 0x00000000 } },
+    { 83, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 84, 13, { 0x00000000, 0x4510BE6B, 0x4220F204, 0xC275323B, 0x449749AB, 0x44893502, 0xC356B418, 0xC4A28B1A, 0xC1155FFC, 0xC5110430, 0xC49C2AFA, 0x3F475347, 0xC4A75DD1 } },
+    { 85, 13, { 0x00000000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000 } },
+    { 86, 13, { 0x00000000, 0x42A1106E, 0x4230D296, 0x4291F98C, 0xC2268B53, 0xC40AC23E, 0xC36AD435, 0x42FA7E98, 0x440BF0D6, 0x44D66707, 0x44877F8B, 0x44DF7F72, 0x44771611 } },
+    { 95, 1, { 0x42074C43 } },
     { 109, 1, { 0x00000000 } },
-    { 110, 1, { 0x42A2211A } },
-    { 111, 1, { 0x451FEDC4 } },
-    { 112, 1, { 0x437F0021 } },
-    { 113, 4, { 0x00000000, 0xC51392F2, 0xC49D6771, 0xC4950733 } },
-    { 114, 13, { 0x00000000, 0xBF7DE406, 0x3E03244C, 0x3B4A675D, 0x00000000, 0x3AB5A1CE, 0xBC5B40D9, 0x3F7FFA13, 0x00000000, 0x3E032C17, 0x3F7DDE6C, 0x3C568A3C, 0x00000000 } },
-    { 115, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 116, 2, { 0x00000000, 0xEFCE2434 } },
-    { 117, 2, { 0xC00C340B, 0x400CF9EE } },
-    { 118, 1, { 0x4206CA39 } },
-    { 119, 1, { 0x00000000 } },
-    { 120, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 121, 1, { 0x40011944 } },
-    { 123, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 124, 1, { 0x30361C75 } },
-    { 125, 1, { 0x00000002 } },
-    { 126, 1, { 0x81703006 } },
-    { 137, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 138, 13, { 0x00000000, 0x449A89CE, 0x4492EE89, 0x414D998F, 0xC481B8CE, 0xC4808DA9, 0xC494A602, 0xC4A4FBA6, 0xC2A1AD9C, 0x414B8B8A, 0xC255AFD6, 0x44962ED5, 0x449A72D0 } },
-    { 139, 13, { 0x00000000, 0x4009C0DE, 0xC00432A5, 0xC00043C0, 0xC000E41F, 0xC005E2F2, 0x4009E5A9, 0xC001F2F4, 0xC00981C3, 0xC0093C46, 0x4000E6ED, 0x42021B68, 0xC00DC7A7 } },
+    { 110, 1, { 0x00000000 } },
+    { 111, 1, { 0x00000000 } },
+    { 112, 1, { 0x437F0000 } },
+    { 113, 1, { 0x45111F21 } },
+    { 114, 1, { 0x423F18D0 } },
+    { 115, 4, { 0x00000000, 0x449F8484, 0x449AF99C, 0x44E2EAAE } },
+    { 116, 13, { 0x00000000, 0xBC04B754, 0x3E0116E8, 0xBF7DF2FE, 0x00000000, 0x3B3A15B0, 0xBF7DF4AC, 0xBE011DD6, 0x00000000, 0xBF7FFD96, 0xBB7B87FE, 0x3BFB9547, 0x00000000 } },
+    { 117, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 118, 2, { 0x00000000, 0xB37F1796 } },
+    { 119, 2, { 0xC203FC45, 0x420340E0 } },
+    { 120, 1, { 0x00000000 } },
+    { 121, 1, { 0x00000000 } },
+    { 122, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 123, 1, { 0x00000000 } },
+    { 125, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 126, 1, { 0xBD3401E4 } },
+    { 127, 1, { 0x00000002 } },
+    { 128, 1, { 0x81703006 } },
+    { 139, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 140, 13, { 0x00000000, 0xC46C2C6D, 0xC1471AC7, 0x43079516, 0x4493EE18, 0x44AB6583, 0xC3182406, 0x448C4014, 0xC2EBE2E4, 0x435A07DA, 0xC2AD7718, 0x426274C8, 0xC254FB8F } },
-    { 149, 1, { 0xC202DF39 } },
-    { 163, 1, { 0x00000000 } },
-    { 164, 1, { 0x00000000 } },
-    /* 23 kind(s) covered */
+    { 141, 13, { 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000 } },
+    { 142, 13, { 0x00000000, 0xC3153C3B, 0xC30EA838, 0x4495F6EF, 0xC4860353, 0xBFFD46D0, 0x3ED2FDF9, 0xC49A5329, 0xC495EDC6, 0x427F1896, 0x428DF5E9, 0xC49B77AD, 0xC2F9C300 } },
+    { 151, 1, { 0x4009D38B } },
+    { 165, 1, { 0x00000000 } },
+    { 166, 1, { 0x00000000 } },
+    { 167, 1, { 0x00000000 } },
+    /* 24 kind(s) covered */
 };
 
 
@@ -3368,6 +3371,13 @@ static void test_hud_project_world_points(void) {
        "restored: both `.bss` pointer words hold the image's own values again");
 }
 
+/* AP-GK: **A CASE INDEX MUST BE AN EXPRESSION, NOT A NUMBER.** `test_guest_main` used to write
+ * 53u / 108u / 163u / 218u / 493u, i.e. `TLS_CASE_MAIN + 54*m` - and every time `TLS_CASE_KINDS`
+ * moved (54 -> 55 -> 56) the same five indices silently selected OTHER KINDS and seven checks failed
+ * with messages about the clock and the fog arm (trap (GGGGG)). This is the third time; the fix is
+ * the expression, not the number. */
+#define KIND53_M(m)  ((unsigned int)TLS_CASE_MAIN + (unsigned int)TLS_CASE_KINDS * (unsigned int)(m))
+
 /* =============================================================================================
  * 5c.46 AP-GI (BATCH 33): `test_guest_main` - the game's `main` (retail 0x80479A18, 290
  * instructions) driven ONCE, by hand, through the same case the two harnesses compare.
@@ -3437,7 +3447,7 @@ static void test_guest_main(void) {
     for (i = 0; i < 16u; ++i) saved[i] = load_word(s_addr[i]);
 
     /* ---- 2. ROW 0, no tasks: the widest path ---- */
-    tls_case_write(53u, store_word);          /* m = 0 -> row 0, tasks 0 */
+    tls_case_write(KIND53_M(0u), store_word);  /* m = 0 -> row 0, tasks 0 */
     tls_platform_set_time(TLS_TIME_VIRTUAL, 60750000u);
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
@@ -3484,7 +3494,7 @@ static void test_guest_main(void) {
        "and the BYTE flag lbl_8087F538 is 1 - the second iteration's arm tests it and skips");
 
     /* ---- 3. the f540 arm: the one float store ---- */
-    tls_case_write(218u, store_word);         /* m = 3 -> row 3, the f540 bit (53 + 55*3) */
+    tls_case_write(KIND53_M(3u), store_word);  /* m = 3 -> row 3, the f540 bit */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3492,7 +3502,7 @@ static void test_guest_main(void) {
        "row 3: `stfs f1, 7860(r3)` wrote 1.5f = 0x3FC00000 - the only float store in the body");
 
     /* ---- 4. the init_done arm: the case's vtable must SURVIVE ---- */
-    tls_case_write(108u, store_word);         /* m = 1 -> row 1, init_done (53 + 55*1) */
+    tls_case_write(KIND53_M(1u), store_word);  /* m = 1 -> row 1, init_done */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3503,7 +3513,7 @@ static void test_guest_main(void) {
        "and the dispatch calls the CASE's function (0x80500100), not the body's own 0x8047A424");
 
     /* ---- 5. the fog/item arm SKIPPED: four fewer calls, and the count says so ---- */
-    tls_case_write(163u, store_word);         /* m = 2 -> row 2, the fog/item bit (53 + 55*2) */
+    tls_case_write(KIND53_M(2u), store_word);  /* m = 2 -> row 2, the fog/item bit */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3511,7 +3521,7 @@ static void test_guest_main(void) {
        "row 2: 41 calls, not 45 - the fog and item calls are skipped on BOTH iterations");
 
     /* ---- 6. THE TASK LOOP: one task adds one `bctrl` per iteration ---- */
-    tls_case_write(493u, store_word);         /* m = 8 -> row 0, tasks = 1 (53 + 55*8) */
+    tls_case_write(KIND53_M(8u), store_word);  /* m = 8 -> row 0, tasks = 1 */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3640,6 +3650,60 @@ static void test_field_allocator(void) {
        "restored: the record's first word and the flag hold the image's own values again");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GK (BATCH 35): `test_msl_release` - `msl_releaseRefCount` (retail 0x806952C4, 30
+ * instructions) driven ONCE by hand through the same case the two harnesses compare.
+ *
+ * THE BODY IS TWO COUNTERS AND TWO DISPATCHES, so every assertion is one of the four cells of that
+ * square, hand-computed from the retail:
+ *   1. the SECONDARY counter (+4) is decremented on EVERY call, whatever else happens;
+ *   2. the FIRST dispatch happens IFF it reached zero, and it reads vtable slot 4 (`*(*(self)+0x10)`)
+ *      - and it does NOT test the slot for zero, so a zero slot is dispatched to address 0;
+ *   3. the PRIMARY counter (+8) is decremented only when the first dispatch's guard fired (the
+ *      instructions are INSIDE that arm - `lwz r0, 8(r31)` is at 0x806952F8, after the `bne`);
+ *   4. the SECOND dispatch happens IFF the primary counter reached zero, and it passes `(self, 1)`.
+ * **POINT 3 IS THE ONE A RE-DERIVATION GETS WRONG**: the +8 decrement is not on the entry path, it is
+ * inside the `+4 == 0` arm, so a case whose secondary count does NOT reach zero leaves the primary
+ * counter UNTOUCHED. That is why the count axis and bit 0 are separate.
+ * **IT PLANTS THE OBJECT AND THE VTABLE AT CASE BLOCKS AND DOES NOT TOUCH THE IMAGE** (they are
+ * scratch addresses), so it needs no restore - but it does reset the log, because the two dispatches
+ * are recorded there.
+ * ============================================================================================= */
+static void test_msl_release(void) {
+    /* row 7 = bits 111: the slot-4 and slot-2 words are the case's addresses, and bit 0 makes the
+     * PRIMARY counter 1 so it can reach zero. index = KIND + KINDS*m with m = 7. */
+    unsigned int index = (unsigned int)TLS_CASE_MSL + (unsigned int)TLS_CASE_KINDS * 7u;
+
+    tls_case_write(index, store_word);
+    ok(load_word(TLS_CASE_MSL_OBJ + 0x04u) == 1u && load_word(TLS_CASE_MSL_OBJ + 0x08u) == 1u,
+       "the case planted BOTH counters at 1, so both guards can fire");
+
+    msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
+    ok(load_word(TLS_CASE_MSL_OBJ + 0x04u) == 0u,
+       "the secondary counter (+4) was decremented to 0");
+    ok(load_word(TLS_CASE_MSL_OBJ + 0x08u) == 0u,
+       "and so was the primary (+8) - only reachable because the +4 guard FIRED");
+    ok(s_mn_n == 2u && s_mn_fn[0] == TLS_CASE_MSL_SLOT4 && s_mn_fn[1] == TLS_CASE_MSL_SLOT2,
+       "BOTH dispatches ran, in order: vtable slot 4 (*(*(self)+0x10)) then slot 2 (*(*(self)+8))");
+    ok(s_mn_r3[0] == TLS_CASE_MSL_OBJ && s_mn_r4[0] == 0u,
+       "the FIRST dispatch passed the object in r3 and the caller's leftover r4 (declared 0)");
+    ok(s_mn_r3[1] == TLS_CASE_MSL_OBJ && s_mn_r4[1] == 1u,
+       "and the SECOND passed (self, 1) - the retail's own `or r3,r31,r31` and `li r4,1`");
+
+    /* the count axis: 3 does NOT reach zero, so the +4 guard fails and the +8 counter is never
+     * touched - the one assertion that says the second decrement is INSIDE the first arm */
+    tls_case_write(index, store_word);
+    store_word(TLS_CASE_MSL_OBJ + 0x04u, 3u);         /* the secondary count, 3 */
+    store_word(TLS_CASE_MSL_OBJ + 0x08u, 1u);         /* the primary, still 1  */
+    tls_case_calls_reset();
+    tls_mn_reset();
+    msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
+    ok(load_word(TLS_CASE_MSL_OBJ + 0x04u) == 2u,
+       "with the secondary count at 3 the +4 guard FAILS and the counter reads 2");
+    ok(load_word(TLS_CASE_MSL_OBJ + 0x08u) == 1u,
+       "and the PRIMARY counter is UNTOUCHED - the `lwz r0, 8(r31)` is INSIDE the +4 arm");
+    ok(s_mn_n == 0u, "no dispatch at all - neither guard fired");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -3792,6 +3856,9 @@ int main(void) {
      * address, the two `bdnz` arrays' EXTENTS and the lazy guard. It plants that record, so it runs
      * LAST and restores it (trap (RRRR)). */
     test_field_allocator();
+    tls_flush();
+    /* AP-GK: MSL's reference-count release - the two counters and the two vtable dispatches. */
+    test_msl_release();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }
