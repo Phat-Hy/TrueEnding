@@ -381,6 +381,32 @@ u32 fn_800D6898(void *self, void *obj, u32 index);
  * NOT a re-derivation: `dungeon.c` says which registers hold what and quotes the retail words. */
 u32 mem_alloc(u32 request, u32 kind);
 
+/* =============================================================================================
+ * 5c.46 AP-FQ (BATCH 15): `atn_Lockon_updateTargetTextures` - 628 PPC bytes, retail 0x800954DC,
+ * 0.282 % of the accepted timeline, and the last leaf of `atn_HUD_projectWorldPoints`'s closure
+ * that is not `atn_Model_updateMatrices` itself.
+ *
+ * The tree declares it `void atn_Lockon_updateTargetTextures(void)` (`src/game_lockon.c:80`, inert -
+ * its only caller is the `asm` body `atn_Model_updateMatrices`), so the FOUR slots are the BODY's:
+ *   r3 = the lockon context (reads +0x104 the target COUNT, +0x108 the pointer-array, +0x130 the
+ *        index-array),
+ *   r4 = the TARGET pointer, stored into every updated entry's +4 (and skipped entirely when 0),
+ *   r5 = a TWO-FLOAT vector whose [0] and [4] go into the record's +0xc and +0x10,
+ *   f1 = the ALPHA float, stored at the record's +0 and +4 (`fmr f25, f1` at 0x80095528).
+ * A float argument travels in f1, so it is LAST in the prototype - the integer registers are filled
+ * first by the ABI, and getting that order wrong would move one pointer into f1's slot.
+ *
+ * The five `.sdata2` floats it initialises every fresh record with. Measured out of `orig/main.dol`:
+ * {1.0, 1.0, 0.0, 0.0, 0.0} - and the three zeros are why the case set poisons a record before the
+ * body writes it: a 0.0 initialisation is only distinguishable from "never written" by the poison. */
+extern f32 lbl_80880B88;   /* 1.0 - `lfs f27, -31256(r2)` */
+extern f32 lbl_80880B8C;   /* 1.0 - `lfs f28, -31252(r2)` */
+extern f32 lbl_80880B90;   /* 0.0 - `lfs f29, -31248(r2)` */
+extern f32 lbl_80880B94;   /* 0.0 - `lfs f30, -31244(r2)` */
+extern f32 lbl_80880B98;   /* 0.0 - `lfs f31, -31240(r2)` */
+
+void atn_Lockon_updateTargetTextures(void *self, void *target, const void *vec2, f32 alpha);
+
 #ifdef __cplusplus
 }
 #endif

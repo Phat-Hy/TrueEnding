@@ -188,7 +188,15 @@ def build_and_run_test(objs, code_objs=()):
             # harness's - and the CODE TEST's link is the one that fails without it, which is the
             # only reason the copies stay honest. A hole fixed in one copy is still a hole in the
             # others (AP-EY's lesson (fff)).
-            '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8']
+            '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8',
+            # AP-FQ: the five .sdata2 floats `atn_Lockon_updateTargetTextures` initialises a fresh
+            # lockon record with {1.0, 1.0, 0.0, 0.0, 0.0}. FIVE new symbols - the first batch since
+            # AP-FG to introduce that many - and the fixed point must move by exactly that much.
+            '-Wl,--defsym,lbl_80880B88=0x80880B88',
+            '-Wl,--defsym,lbl_80880B8C=0x80880B8C',
+            '-Wl,--defsym,lbl_80880B90=0x80880B90',
+            '-Wl,--defsym,lbl_80880B94=0x80880B94',
+            '-Wl,--defsym,lbl_80880B98=0x80880B98']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

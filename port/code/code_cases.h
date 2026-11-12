@@ -72,6 +72,26 @@
  * per carved block), and only then reaches the allocator's walk (up to five). 2 + 5 = 7, so eight
  * slots always print, and a case that recorded fewer than it should is a visible zero tail. */
 #define TLS_CASE_MEMALLOC_MAXCALL 8u
+/* AP-FQ: `atn_Lockon_updateTargetTextures`'s operands. The context is 0x140 bytes (its last read is
+ * `+0x130`), each of the three target ENTRIES is 0x18 (the `mulli 0x18` stride), and each entry's
+ * `+8` record is 0x14 bytes with the five floats. The "pre-set" records are separate blocks so a
+ * case where the record already exists writes into a block the case POISONED - which is what makes
+ * the four stores visible when no allocation happens. `TLS_CASE_MT_OLD` is the pointer the entry's
+ * `+4` holds before the call, i.e. the object the free path hands to
+ * `atn_LH_Texture_destructAndFree`. All six blocks sit at 0x10000.. and are disjoint from every
+ * block above (the locked cache's four model words top out at 0xC010, the allocator's at 0xF470). */
+#define TLS_CASE_MT_SELF  (TLS_CASE_SCRATCH + 0x10000u)   /* the lockon context, 0x140 B        */
+#define TLS_CASE_MT_IDX   (TLS_CASE_SCRATCH + 0x10200u)   /* 3 index words (s32)                */
+#define TLS_CASE_MT_PTRS  (TLS_CASE_SCRATCH + 0x10240u)   /* 3 pointers to the 3 objects        */
+#define TLS_CASE_MT_OBJ   (TLS_CASE_SCRATCH + 0x10300u)   /* 3 objects, 0x20 each, +0xc = base  */
+#define TLS_CASE_MT_ENT   (TLS_CASE_SCRATCH + 0x10400u)   /* 3 entries, 0x18 each               */
+#define TLS_CASE_MT_PRE   (TLS_CASE_SCRATCH + 0x10500u)   /* 3 pre-set records, 0x20 each       */
+#define TLS_CASE_MT_OLD   (TLS_CASE_SCRATCH + 0x10600u)   /* the "before" pointer in entry +4   */
+#define TLS_CASE_MT_VEC   (TLS_CASE_SCRATCH + 0x10700u)   /* 2 floats: the r5 vector            */
+#define TLS_CASE_MT_ENTS  3u
+#define TLS_CASE_MT_ENTSTRIDE 0x18u
+#define TLS_CASE_MT_ROWS  14u          /* the lattice's rows, one per `m / 4` block            */
+#define TLS_CASE_MT_FREE_FN 0x800D5808u /* the retail address of `atn_LH_Texture_destructAndFree` */
 
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
@@ -213,7 +233,11 @@ enum tls_case_fn {
      * anything. Its subject is the interlock the constructor creates: the two words the allocator
      * tests as "guards" (+0x3c/+0xcc) are the two block POINTERS `fn_80082CAC` carves. */
     TLS_CASE_MEMALLOC = 34,      /* mem_alloc                      (retail 0x80084320)     */
-    TLS_CASE_KINDS = 35
+    /* AP-FQ: the last leaf of the head's closure that is not the root - the lockon target-texture
+     * update. Its subject is a 0x18-byte ENTRY whose +8 record is allocated lazily by `mem_alloc`,
+     * plus the two-guard free at the bottom, and a TEST-FIRST loop whose count is a case input. */
+    TLS_CASE_MEMTEX = 35,        /* atn_Lockon_updateTargetTextures (retail 0x800954DC)    */
+    TLS_CASE_KINDS = 36
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -447,6 +471,84 @@ static unsigned int tls_case_ma_answers(unsigned int index) {  /* bit k = contai
 }
 
 /* =============================================================================================
+ * 5c.46 AP-FQ: `atn_Lockon_updateTargetTextures`'s case set - an EXPLICIT LATTICE, and the row
+ * table is the subject because the body's three per-entry branches have to be reachable in
+ * COMBINATION, not one at a time.
+ *
+ * The body, per entry k < count:
+ *   idx  = a[k]                       SIGNED; `idx <= -1` SKIPS the entry entirely
+ *   ent  = *(b[k] + 0xc) + idx*0x18   the 0x18-byte entry
+ *   ent[8] == 0  -> mem_alloc(0x14, 6)  (the record, four sites, the first one wins)
+ *   ent[8] != 0  -> the four floats are written into the EXISTING record
+ *   ent[0x11] != 0 && ent[4] != 0 -> atn_LH_Texture_destructAndFree(ent[4], 1), then clear both
+ *   ent[4] = target                   ALWAYS
+ *
+ * so a row is three 5-bit classes, one per entry:
+ *   bits 0..1  index class:  0 -> `a[k] = -1` (skip),  1/2/3 -> `a[k] = 0/1/2`
+ *   bit  2     PRE-SET the record (`ent[8]` non-zero): the four stores then happen with NO
+ *              allocation, which is the half a fresh-record row cannot see
+ *   bit  3     the FREE is armed (`ent[0x11] = 1` and `ent[4] = TLS_CASE_MT_OLD`)
+ *   bit  4     `ent[4] = 0` even though the free is armed - the `&& ent[4] != 0` half of the guard,
+ *              i.e. the one branch that neither "armed" nor "clear" alone can reach
+ *
+ * `count = m % 4` and `row = (m / 4) % 14`: 56 cases is what 2 048 / 36 gives
+ * (index = 35 + 36m <= 2047 -> m <= 55), i.e. four counts over each of the fourteen rows. Count 0
+ * is the TEST-FIRST case (nothing is written at all); count 1..3 exercise the loop bound, which is
+ * why row 0's three "allocate" entries only all fire when count == 3.
+ * ============================================================================================= */
+static const unsigned char tls_case_mt_row[TLS_CASE_MT_ROWS][3] = {
+    { 0x01, 0x01, 0x01 },   /* every entry: fresh record, no free  -> three allocations            */
+    { 0x02, 0x02, 0x02 },   /* stride 1 (idx 0 -> 1 -> 2 through the SAME base)                    */
+    { 0x03, 0x03, 0x03 },   /* stride 2                                                            */
+    { 0x05, 0x05, 0x05 },   /* pre-set record: four stores, NO allocation                          */
+    { 0x09, 0x09, 0x09 },   /* fresh record AND the free armed                                     */
+    { 0x0D, 0x0D, 0x0D },   /* pre-set record AND the free armed                                   */
+    { 0x00, 0x00, 0x00 },   /* every entry SKIPPED (idx == -1): the body writes NOTHING            */
+    { 0x09, 0x00, 0x01 },   /* free / skip / plain - the three paths in one row                    */
+    { 0x0D, 0x01, 0x02 },   /* pre-set+free / plain / plain                                        */
+    { 0x05, 0x00, 0x09 },   /* pre-set / skip / free                                               */
+    { 0x02, 0x0A, 0x00 },   /* plain / free at stride 1 / skip                                     */
+    { 0x0B, 0x03, 0x04 },   /* free at stride 2 / plain at stride 2 / skip                         */
+    { 0x06, 0x06, 0x06 },   /* pre-set at stride 1                                                 */
+    { 0x1E, 0x1E, 0x1E },   /* armed, pre-set AND `ent[4] == 0`: the SECOND half of the guard      */
+};
+
+static unsigned int tls_case_mt_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+static unsigned int tls_case_mt_count(unsigned int index) {
+    return tls_case_mt_ord(index) & 3u;
+}
+static unsigned int tls_case_mt_class(unsigned int index, unsigned int k) {
+    return (unsigned int)tls_case_mt_row[(tls_case_mt_ord(index) >> 2) % TLS_CASE_MT_ROWS][k % 3u];
+}
+/* the f32 ARGUMENT (`fmr f25, f1`). Drawn from the case's own word table, so every 8th case hands
+ * the body one of the SPECIAL patterns - a NaN or a denormal alpha then has to survive the five
+ * record stores unchanged, and a body that did arithmetic instead of a copy would show it. */
+static unsigned int tls_case_mt_alpha(unsigned int index) {
+    unsigned int w[TLS_CASE_WORDS];
+    tls_case_words(index, w);
+    return w[2];
+}
+/* The TARGET pointer the body stores into every entry's +4 - and the ONE case where it is 0, which
+ * makes the body return before the loop's first test (`cmpwi r4,0 ; bc 12,2` at 0x8009552C). The
+ * other 55 cases must have a NON-NULL target or the whole lattice would be dead: a "natural" 50/50
+ * split would waste half of it, so exactly one cell (m = 55, i.e. row 13 with count 3) carries the
+ * null. `code_test.c` proves the null path a second time, where the empty log is asserted. */
+static unsigned int tls_case_mt_target(unsigned int index) {
+    if ((tls_case_mt_ord(index) >> 2) % TLS_CASE_MT_ROWS == TLS_CASE_MT_ROWS - 1u &&
+        tls_case_mt_count(index) == 3u)
+        return 0u;
+    return TLS_CASE_MT_OLD;
+}
+
+/* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
+ * counter. AP-FQ needed it because this kind's log is longer than a line can print (a case can make
+ * 2 slicer calls + up to 3 `mem_alloc` walks of 3 + up to 3 frees = 14), and a log that is only
+ * PARTLY printed is AP-FF trap (c) again: a difference in the tail would be invisible and both sides
+ * would agree. `tls_case_log_digest()` is defined AFTER the log it hashes, below the stub. */
+
+/* =============================================================================================
  * AP-FD: THE CALL LOG AND THE STUB - how a NON-LEAF body becomes comparable.
  *
  * Every body landed before this batch writes its result, so `tls_case_report` could compare the
@@ -564,6 +666,44 @@ static unsigned int tls_case_guest_stub(unsigned int addr, unsigned int r3, unsi
     if (slot % 3 == 1)
         return s_town_hi[slot / 3];
     return 0u;                                  /* the dispatch method's return is unused */
+}
+
+/* ---- AP-FQ: the whole-log digest, and the borrowed free's transcription -------------------- */
+static unsigned int tls_case_log_digest(void) {
+    unsigned int h = 2166136261u, k;
+    for (k = 0; k < (unsigned int)TLS_CASE_TOWN_MAXCALL; ++k) {
+        h ^= s_call_fn[k]; h *= 16777619u;
+        h ^= s_call_r3[k]; h *= 16777619u;
+        h ^= s_call_r4[k]; h *= 16777619u;
+        h ^= s_call_r5[k]; h *= 16777619u;
+        h ^= s_call_r6[k]; h *= 16777619u;
+        h ^= s_call_r7[k]; h *= 16777619u;
+    }
+    h ^= s_call_n; h *= 16777619u;
+    h ^= s_call_lost; h *= 16777619u;
+    return h;
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FQ: THE BORROWED FREE, TRANSCRIBED FOR THE HARNESSES.
+ *
+ * `atn_Lockon_updateTargetTextures` frees through `atn_LH_Texture_destructAndFree` - a COMPILED C
+ * body in `src/game_depth.c` (`nm build/port_be/game_depth.o` -> `T`), so the REAL port links the
+ * tree's own copy and `port/code/lockon.c` only declares it. The two harness programs have no 990
+ * objects, so this is the transcription they link instead (the `test_guest_stubs.c` rule, kept here
+ * because the recorder - and therefore the compared log - lives in THIS file).
+ *
+ * It RECORDS and returns `this`, and that is what makes the call comparable: the pointer and the
+ * flags become an event in the same log the indirect dispatches use, so the free's two guards are
+ * proved by the log's CONTENTS. The callee's own closure (`atn_LH_Texture_release_inline` ->
+ * `atn_LoadHandle_destructor` -> `dtor_80084684`) is the tree's business and is NOT re-derived here,
+ * and the difference that leaves - the real port's free has SIDE EFFECTS, this one has only a log
+ * entry - is the reason the case set never frees a pointer the rest of the case then reads.
+ * ============================================================================================= */
+void* atn_LH_Texture_destructAndFree(void* thisp, s32 flags) {
+    tls_case_call_rec(TLS_CASE_MT_FREE_FN, (unsigned int)(uintptr_t)thisp, (unsigned int)flags,
+                      0u, 0u, 0u);
+    return thisp;
 }
 
 /* The id each town case uses. `s` is the case's ordinal WITHIN the kind (index / KINDS, so it
@@ -995,6 +1135,93 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_DUNGEON_MEM + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_MEMTEX) {
+        /* AP-FQ: the lockon target-texture update.
+         *
+         * THE SINGLETON IS COLD AND ZEROED, so the case's FIRST `mem_alloc` builds the field context
+         * and the constructor's two slicer calls become part of the log - which is deterministic and
+         * self-contained: every case starts from the same state, whatever the case before it left.
+         *
+         * THE RECORD BLOCKS ARE POISONED, because `mem_alloc` hands out slices 2, 3 and 4 (the
+         * constructor takes 0 and 1), and each record's five floats are written by the body. A store
+         * the port omits therefore leaves a poison word in a place the line PRINTS (the `r` fields
+         * read THROUGH `entry[8]`, so which slice a record got does not have to be predicted here).
+         *
+         * THE THREE ENTRIES ARE POISONED TOO, and that is what makes the TEST-FIRST loop and the
+         * skip path visible: an entry the body never reaches keeps its 0xA5 pattern.
+         *
+         * THE MUTEX STAYS ZERO (`+0x1b0`), so `mem_alloc`'s allocator takes no lock - the same rule
+         * kinds 25/26/32/34 follow. */
+        unsigned int count = tls_case_mt_count(index);
+        unsigned int k, j, x, y;
+        tls_case_calls_reset();
+        s_alloc_ans = 0u;
+
+        for (i = 0; i < (int)TLS_G_CTX_SIZE / 4; ++i)
+            store(TLS_G_LBL_807C709C + 4u * (unsigned int)i, 0u);
+        store(TLS_G_LBL_807C709C + 0x1b0u, 0u);
+        store(TLS_G_LBL_8087EF08, 0u);
+        store(TLS_G_LBL_807C7090, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 4u, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 8u, 0xA5A5A5A5u);
+
+        for (i = 0; i < 8; ++i) {
+            x = 1u + (w[i] & 3u);
+            y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i + 4u, y);
+        }
+        for (i = 0; i < 6; ++i) {
+            x = 1u + (w[i] & 3u);
+            y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i + 4u, y);
+        }
+        for (i = 0; i < 8; ++i)
+            store(TLS_G_LBL_807785D8 + 4u * (unsigned int)i,
+                  (i == 3) ? TLS_CASE_CAC_ALLOC : (0x80084E00u + 4u * (unsigned int)i));
+        for (i = 0; i < 8; ++i)
+            store(0x80778598u + 4u * (unsigned int)i, 0x80082A00u + 4u * (unsigned int)i);
+        for (i = 0; i < 8; ++i)
+            store(0x80778560u + 4u * (unsigned int)i, 0x80082B00u + 4u * (unsigned int)i);
+
+        for (k = 0; k < 4u; ++k)                       /* slices 2..5: where the records land */
+            for (j = 0; j < 0x40u; ++j)
+                store(TLS_CASE_DUNGEON_MEM + k * TLS_CASE_DUNGEON_MEMSZ + 4u * j, 0xA5A5A5A5u);
+        for (j = 0; j < 0x100u; ++j)
+            store(TLS_CASE_MT_PRE + 4u * j, 0xA5A5A5A5u);
+        for (j = 0; j < 0x40u; ++j)
+            store(TLS_CASE_MT_OLD + 4u * j, 0xA5A5A5A5u);
+
+        for (i = 0; i < (int)(0x140u / 4u); ++i)
+            store(TLS_CASE_MT_SELF + 4u * (unsigned int)i, 0u);
+        store(TLS_CASE_MT_SELF + 0x104u, count);
+        store(TLS_CASE_MT_SELF + 0x108u, TLS_CASE_MT_PTRS);
+        store(TLS_CASE_MT_SELF + 0x130u, TLS_CASE_MT_IDX);
+        for (k = 0; k < TLS_CASE_MT_ENTS; ++k) {
+            unsigned int cls = tls_case_mt_class(index, k);
+            unsigned int ent = TLS_CASE_MT_ENT + k * TLS_CASE_MT_ENTSTRIDE;
+            store(TLS_CASE_MT_IDX + 4u * k,
+                  ((cls & 3u) == 0u) ? 0xFFFFFFFFu : ((cls & 3u) - 1u));   /* idx: -1, 0, 1, 2 */
+            store(TLS_CASE_MT_PTRS + 4u * k, TLS_CASE_MT_OBJ + k * 0x20u);
+            store(TLS_CASE_MT_OBJ + k * 0x20u + 0xcu, ent);      /* the +0xc BASE the body adds to */
+            for (i = 0; i < 6; ++i)
+                store(ent + 4u * (unsigned int)i, 0xA5A5A5A5u);
+            store(ent + 0x08u, (cls & 0x04u) ? (TLS_CASE_MT_PRE + k * 0x20u) : 0u);
+            /* THE BYTE AT +0x11 IS THE SECOND BYTE OF THE BIG-ENDIAN WORD AT +0x10 - bits 16..23 -
+             * NOT ITS LOW BYTE. Storing 0x00000001 here would put the flag at +0x13 and the body's
+             * `lbz r0, 17(r24)` would read 0 for ever: the free path would never run, and the
+             * comparison would still read `differing: 0` over a path that never executed (AP-FG trap
+             * (KK), and this batch's FIRST version of this arm did exactly that - 35 of the 56 cases
+             * logged zero calls, which is what the shape count said). */
+            store(ent + 0x10u, (cls & 0x08u) ? 0x00010000u : 0u);   /* the BYTE at +0x11 */
+            store(ent + 0x04u, (((cls & 0x08u) != 0u) && ((cls & 0x10u) == 0u)) ? TLS_CASE_MT_OLD
+                                                                              : 0u);
+        }
+        store(TLS_CASE_MT_VEC, w[0]);
+        store(TLS_CASE_MT_VEC + 4u, w[1]);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -1285,6 +1512,43 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
             n += __builtin_sprintf(line + n, " %08X/%08X/%08X/%08X/%08X",
                                    s_call_fn[k], s_call_r3[k], s_call_r4[k], s_call_r5[k],
                                    s_call_r6[k]);
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_MEMTEX) {
+        /* AP-FQ: three 0x18-byte entries, the three records they point at, and the WHOLE log as a
+         * digest.
+         *
+         * The `e` fields are `entry[4] / entry[8] / entry[0x11]` - the target pointer the body always
+         * stores, the record pointer it may allocate, and the BYTE the free clears (the second byte
+         * of the big-endian word at +0x10, i.e. bits 16..23 - AP-FG trap (KK) read as a byte inside
+         * a word). The `r` fields read THROUGH `entry[8]`, which is the only way to compare a record
+         * whose ADDRESS is decided by the allocator: `r=none` when the pointer is 0.
+         *
+         * THE LOG IS A DIGEST, not a list: this kind's log reaches 14 events (2 slicer + 3 x 3
+         * allocator + 3 frees), which does not fit a line, and a PARTLY printed log would let a
+         * difference in the tail agree on both sides (AP-FF trap (c)). Every slot's six fields, the
+         * count and the overflow counter are hashed, so `n=` and `lost=` are printed beside it and a
+         * differing `lg=` is a differing log. */
+        unsigned int k;
+        n += __builtin_sprintf(line + n, " cnt=%u", read(TLS_CASE_MT_SELF + 0x104u));
+        for (k = 0; k < TLS_CASE_MT_ENTS; ++k) {
+            u32 ent = TLS_CASE_MT_ENT + k * TLS_CASE_MT_ENTSTRIDE;
+            n += __builtin_sprintf(line + n, " e%u=%08X/%08X/%02X", k,
+                                   read(ent + 0x4u), read(ent + 0x8u),
+                                   (read(ent + 0x10u) >> 16) & 0xFFu);
+        }
+        for (k = 0; k < TLS_CASE_MT_ENTS; ++k) {
+            u32 rec = read(TLS_CASE_MT_ENT + k * TLS_CASE_MT_ENTSTRIDE + 0x8u);
+            if (rec != 0u)
+                n += __builtin_sprintf(line + n, " r%u=%08X/%08X/%08X/%08X/%08X", k,
+                                       read(rec), read(rec + 0x4u), read(rec + 0x8u),
+                                       read(rec + 0xcu), read(rec + 0x10u));
+            else
+                n += __builtin_sprintf(line + n, " r%u=none", k);
+        }
+        n += __builtin_sprintf(line + n, " n=%u lost=%u lg=%08X",
+                               s_call_n, s_call_lost, tls_case_log_digest());
         __builtin_printf("%s\n", line);
         return;
     }

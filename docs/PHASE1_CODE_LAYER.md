@@ -2518,3 +2518,106 @@ stores is a difference if it is missing; the only words that legitimately keep t
 **The trap (FFF): TWO KINDS OF THING IN ONE FIELD.** `ctx+0x3c` is a flag to the case generator and a
 block pointer to the body. A compared region that prints the field without saying which case produced
 it would agree on both meanings.
+
+## 24. AP-FQ (BATCH 15): THE LAST LEAF BUT ONE - `atn_Lockon_updateTargetTextures` (628 B, 0.282 %), a lazy record, a two-guard free, and a BYTE that was in the wrong half of its word
+
+`atn_Lockon_updateTargetTextures` is `src/game_lockon.c:447`'s `asm` body, **157 instructions, 628 PPC
+bytes, retail 0x800954DC** (the slot between `fn_80095300`+0x1DC and `fn_80095750`; 0x274 == 628
+matches the instruction count exactly). It is the last leaf of `atn_HUD_projectWorldPoints`'s closure
+that is not the root's other branch, and since AP-FP it prices as a **single body**.
+
+```
+python tools/port_platform.py     -> 5/5 + 17/17, 91 + 49 + 438 passed, link 171 distinct, 228 = 62 + 166
+python tools/port_code_check.py   -> 2048 ; differing: 0      (36 kinds, was 35)
+python tools/port_code_proto.py   -> 40 implemented = 40 defined + 0 ; 24 = 18 + 6 refused
+                                     atn_Lockon_updateTargetTextures: 3 (void) inert / 0 compatible
+python tools/port_chain.py atn_Lockon_updateTargetTextures -> 0 bodies to write
+python tools/port_chain.py atn_HUD_projectWorldPoints      -> 14 bodies / 6 576 B  (was 15 / 7 204)
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (was 604 = 377 + 224 + 3)
+                                     NEWLY undefined (5): lbl_80880B88..B98, fixed point 6D73C09F...
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+The body, per entry `k < self->[0x104]`:
+
+```
+idx   = a[k]                       SIGNED (`cmpwi r0,-1 ; bc 4,1`), and `<= -1` SKIPS the entry
+entry = *(u32*)(b[k] + 0xc) + idx * 0x18
+entry[8] == 0  ->  mem_alloc(0x14, 6)      FOUR sites, one before each store, first one wins
+entry[0]  = alpha (f1)      entry[4] = alpha
+entry[0xc] = vec[0]         entry[0x10] = vec[1]     entry[8] keeps the .sdata2 constant
+entry[0x11] != 0 && entry[4] != 0  ->  atn_LH_Texture_destructAndFree(entry[4], 1)
+                                       entry[0x11] = 0 (BYTE), entry[4] = 0 (WORD)
+entry[4] = target                  ALWAYS - the store sits below the branch
+```
+
+### 24.1 THE BYTE AT `+0x11` IS THE SECOND BYTE OF THE BIG-ENDIAN WORD AT `+0x10`
+
+The case generator's first version planted the free's flag with `store(entry + 0x10, 0x01000000)` -
+"1 in the word at +0x10" - which puts the byte at **+0x10**, not +0x11. The body's
+`lbz r0, 17(r24)` therefore read 0 for every case, **the free path never executed**, and the 2 048-case
+comparison read `differing: 0` because both sides read the same (wrong) memory. This is AP-FG trap (KK)
+("a byte is not a word's low byte") reproduced in a NEW arm, and the instrument that caught it was the
+**shape count of the emitted lines**: `n=0: 35` of 56 cases, where the lattice predicts 18 - i.e. 17
+cases whose call logs were empty for a reason the lattice did not contain. After the fix
+(`0x00010000`) the distribution is
+
+```
+n=0: 31   n=1: 2   n=2: 1   n=3: 1   n=5: 4   n=6: 7
+n=8: 3    n=9: 3   n=10: 1  n=11: 2  n=14: 1
+```
+
+and the fourteen-event maximum is exactly 2 slicer + 3 x 3 allocator + 3 frees.
+
+**The trap (GGG): A CASE ARM THAT WRITES A FIELD AT THE WRONG OFFSET IS INVISIBLE TO THE COMPARISON.**
+Both sides read the case's memory, so a case that never arms a branch makes `differing: 0` true and
+worthless - the third time this family has appeared (AP-FF (c), AP-FN (AAA), AP-FP (VV)) and the first
+time it was the BYTE-WITHIN-A-WORD shape rather than a range or a modulus. **Count the shapes, then
+read one line per shape.**
+
+### 24.2 THE WHOLE LOG IS A DIGEST, BECAUSE THIS KIND'S LOG DOES NOT FIT A LINE
+
+Fourteen events is more than any earlier kind (town 15 in theory, `mem_alloc` eight), and the report's
+line budget is 640 bytes. Printing a PREFIX would leave the tail unchecked - exactly the hole AP-FF (c)
+describes - so `tls_case_log_digest()` hashes **all sixteen slots' six fields plus `n` and `lost`** and
+the line prints `n= lost= lg=`. A differing `lg=` is a differing log, and `n=`/`lost=` are printed
+beside it so a truncation is still detectable.
+
+### 24.3 THE BORROWED FREE, AND WHAT THE HARNESS CANNOT PROVE
+
+`atn_LH_Texture_destructAndFree` is a COMPILED C body in `src/game_depth.c`
+(`nm build/port_be/game_depth.o` -> `T`), so the REAL port links the tree's own copy and
+`port/code/lockon.c` only declares it. The two harness programs have no 990 objects, so
+`code_cases.h` carries a transcription that **records the call and returns `this`** - the same rule
+`test_guest_stubs.c` follows for `GXTexture.c`'s three accessors (AP-FK). Two consequences, both named
+rather than hidden:
+
+- the CALLEE'S OWN closure (`atn_LH_Texture_release_inline` -> `atn_LoadHandle_destructor` ->
+  `dtor_80084684`) is the tree's business and is **not** re-derived here;
+- the harness's free has a log entry instead of side effects, which is why **the case set never frees
+  a pointer whose target the rest of the case then reads**: on the port that would be the tree's real
+  destructor and the comparison would be comparing an event against a model of a different thing.
+
+**The trap (HHH): A BORROWED BODY WITH SIDE EFFECTS CAN ONLY BE COMPARED AT ITS BOUNDARY.** Record the
+call, return what the retail returns, and do not let the case depend on what the callee would have
+done - the tree's copy is compiled and exercised elsewhere, and pretending to model it here would be a
+second implementation with no second reading.
+
+### 24.4 THE FIVE `.sdata2` FLOATS ARE `{1.0, 1.0, 0.0, 0.0, 0.0}`
+
+Measured out of `orig/main.dol` at 0x80880B88..0x80880B98. Three of the five are 0.0, so the record's
+fresh initialisation is observable as **"the word changed"** (the case poisons the block with 0xA5)
+rather than as "which constant went where" - and the body then overwrites +0, +4, +0xc and +0x10 while
+**+8 keeps the constant**, which is what makes a body that skipped the initialisation differ in one
+printed field. The five are the batch's ONLY new data symbols (`NEWLY undefined (5)`), they are
+`lbl_<ADDR>` names so they place by name, and `port/defsym_extra.txt` is what keeps the fixed point at
+**609 = 382 + 224 + 3** across a wiped `build/`.
+
+### 24.5 THE NULL TARGET IS ONE CASE, NOT HALF OF THEM
+
+`cmpwi r4, 0 ; bc 12,2` at 0x8009552C returns before the loop's first test. A "natural" 50/50 split of
+the target would have made **half of the lattice dead** - every row would run with no target and the
+fifty-six cells would collapse to two behaviours. So exactly one cell carries the null
+(m = 55, row 13 with count 3) and `test_target_textures()` proves the path a second time, where the
+**empty log** is the assertion. **The trap (III): A DIMENSION THAT SWITCHES EVERYTHING OFF MUST NOT BE
+AN AXIS.**

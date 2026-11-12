@@ -70,3 +70,11 @@ lbl_8087E7B8
 #  the PLATFORM layer's one: `__DVDClearWaitingQueue` self-links the four DVD panic queue heads
 WaitingQueue_807D1030
 
+#  AP-FQ: the five `.sdata2` floats `atn_Lockon_updateTargetTextures` initialises every fresh
+#  lockon record with {1.0, 1.0, 0.0, 0.0, 0.0}. `src/game_lockon.c` declares them, but its only
+#  reader is an `asm` block, so the link names them for the first time when this batch lands.
+lbl_80880B88
+lbl_80880B8C
+lbl_80880B90
+lbl_80880B94
+lbl_80880B98

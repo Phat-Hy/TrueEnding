@@ -28,6 +28,13 @@
 
 static void store_word(u32 addr, u32 bits) { tls_be32_st((void*)(uintptr_t)addr, bits); }
 static u32 load_word(u32 addr) { return tls_be32_ld((void*)(uintptr_t)addr); }
+/* AP-FQ: the inverse of `tls_case_bits_of_f32`, for the one kind whose operand table carries a
+ * FLOAT ARGUMENT (r3..r5 are pointers, so the alpha travels in f1 and the case stores its BITS). */
+static f32 f32_of(u32 bits) {
+    f32 v;
+    __builtin_memcpy(&v, &bits, 4);
+    return v;
+}
 
 static void report(const char* why) {
     __builtin_printf("PROBE FAILED: %s\n", why);
@@ -273,6 +280,18 @@ int main(void) {
              * two argument registers. `tls_case_write` owns the cold/warm split, the poison and the
              * answering set, so both sides read the same case. */
             ret = mem_alloc(tls_case_ma_request(index), tls_case_ma_kind(index));
+            break;
+        /* ---- AP-FQ: the lockon target-texture update ----------------------------------------- */
+        case TLS_CASE_MEMTEX:
+            /* Four slots: the context, the TARGET (the case's one null), the two-float vector, and
+             * the alpha in f1 - which is why the prototype puts the f32 LAST (the ABI fills r3..r5
+             * first). The floats travel as BITS through this arm so the comparison is exact even for
+             * a NaN or a denormal alpha: `f32_of` is a bit copy, and `stfs`/`lfs` are modelled as bit
+             * copies on both sides (the layer's convention since AP-FA). */
+            atn_Lockon_updateTargetTextures((void*)(uintptr_t)TLS_CASE_MT_SELF,
+                                            (void*)(uintptr_t)tls_case_mt_target(index),
+                                            (const void*)(uintptr_t)TLS_CASE_MT_VEC,
+                                            f32_of(tls_case_mt_alpha(index)));
             break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,

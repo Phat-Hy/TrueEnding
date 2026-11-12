@@ -86,7 +86,14 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # layer - it has to be kept in step with `port/defsym_extra.txt` by hand, and the LINK is
            # what proves the two agree (a symbol in one and not the other is an undefined reference
            # here, or a `NEWLY undefined` line in `port_platform.py`).
-           '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8']
+           '-Wl,--defsym,lbl_8087E7B8=0x8087E7B8',
+           # AP-FQ: the five .sdata2 floats `atn_Lockon_updateTargetTextures` initialises every
+           # fresh lockon record with {1.0, 1.0, 0.0, 0.0, 0.0} (`lfs f27..f31, -31256..-31240(r2)`).
+           '-Wl,--defsym,lbl_80880B88=0x80880B88',
+           '-Wl,--defsym,lbl_80880B8C=0x80880B8C',
+           '-Wl,--defsym,lbl_80880B90=0x80880B90',
+           '-Wl,--defsym,lbl_80880B94=0x80880B94',
+           '-Wl,--defsym,lbl_80880B98=0x80880B98']
 
 
 def run(cmd, **kw):
@@ -223,7 +230,7 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -247,6 +254,10 @@ def fixture_table_lines(per_kind=3):
             #    `g3c=`, `gcc=`), a digest, a chain node and an EIGHT-slot call log - and its proof is
             #    the 2 048-case comparison plus `code_test.c`'s `test_mem_alloc()`, which states the
             #    constructor-to-guard-to-walk interlock against the retail's own numbers.
+            # 35 TLS_CASE_MEMTEX (AP-FQ) prints `cnt=`, three `e=` fields (an entry's [4]/[8]/[0x11]),
+            #    three `r=` groups read THROUGH `entry[8]`, and a LOG DIGEST - `lg=` - because this
+            #    kind's log reaches fourteen events and a partly printed log is a silent hole. Its
+            #    proof is the 2 048-case comparison plus `code_test.c`'s `test_target_textures()`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

@@ -205,46 +205,46 @@ static const fixture s_fixture[] = {
     { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
-    { 35, 1, { 0x449E1141 } },
-    { 36, 1, { 0x4511B9E6 } },
-    { 37, 1, { 0x420B6EDE } },
-    { 38, 4, { 0x00000000, 0xC294F0A7, 0xC4802DFC, 0xC519FC61 } },
-    { 39, 13, { 0x00000000, 0xBF7C4091, 0x3DE9611D, 0xBE01D910, 0x00000000, 0x3E03DAAF, 0x3F7C2467, 0xBDEC783D, 0x00000000, 0x3DE4D5E0, 0xBE053941, 0xBF7C350D, 0x00000000 } },
-    { 40, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 41, 2, { 0x00000000, 0x080F7D59 } },
-    { 42, 2, { 0x42028476, 0x400CB15D } },
-    { 43, 1, { 0x00000000 } },
-    { 44, 1, { 0x400153E2 } },
-    { 45, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 46, 1, { 0x00000000 } },
-    { 48, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 49, 1, { 0x832F10BE } },
-    { 50, 1, { 0xFFFFFFFF } },
-    { 51, 1, { 0x00000000 } },
-    { 62, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 63, 13, { 0x00000000, 0xBEAF643F, 0x429DFB7B, 0x42919721, 0xC27DFF9D, 0xC0013DB1, 0xC283D64D, 0xC3551E00, 0x42DBFB04, 0x41093561, 0x428D6356, 0x43525571, 0xC299EEF7 } },
-    { 64, 13, { 0x00000000, 0x420BC887, 0x400CEC3A, 0x40000E51, 0xC00CF37C, 0xC206B8AB, 0xC00D760E, 0x40058615, 0x40002070, 0x400D390F, 0x400DD322, 0x40043819, 0xC000C2A4 } },
-    { 65, 13, { 0x00000000, 0x412A3871, 0xC28B370D, 0xC1471C05, 0x4494095E, 0x448667FA, 0x4484FA40, 0xC49288E8, 0x44A10B88, 0xBFCF498A, 0xC4A8E5D0, 0x408E575D, 0xC297E93B } },
-    { 70, 1, { 0xC5137213 } },
-    { 71, 1, { 0x45054797 } },
+    { 36, 1, { 0xC29E0BD5 } },
+    { 37, 1, { 0x4497E32B } },
+    { 38, 1, { 0x406D8739 } },
+    { 39, 4, { 0x00000000, 0xC49B3A13, 0x4488E18B, 0xC49CE016 } },
+    { 40, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 41, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 42, 2, { 0x00000000, 0xABF4F70A } },
+    { 43, 2, { 0x42063479, 0xC008D384 } },
+    { 44, 1, { 0xC0014CCF } },
+    { 45, 1, { 0x00000000 } },
+    { 46, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 47, 1, { 0x00000000 } },
+    { 49, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 50, 1, { 0x2AC1208D } },
+    { 51, 1, { 0xFFFFFFFF } },
+    { 52, 1, { 0x00000000 } },
+    { 63, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 64, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC1E63E9F, 0xBF9053F2, 0x417617D5, 0x437F6518, 0x400D390F, 0x400DD322, 0x40043819, 0xC040C2A4 } },
+    { 65, 13, { 0x00000000, 0x42026E78, 0x420A5F77, 0xC20E366A, 0x420FF2C1, 0x40002D2C, 0x400CC69B, 0xC009CB3E, 0xC206F985, 0xC0019D20, 0x420EADFF, 0x40086352, 0x4000AA89 } },
+    { 66, 13, { 0x00000000, 0x42A209FD, 0x429C95E4, 0x41556961, 0xC1D49557, 0x4291957C, 0x428B8BBE, 0x40A7A788, 0xC32E0666, 0xC2875C3B, 0xC2811294, 0xC098339A, 0x42CF4892 } },
     { 72, 1, { 0x7FC00001 } },
-    { 73, 4, { 0x00000000, 0xC4836895, 0xC2CBEC70, 0x42939060 } },
-    { 74, 13, { 0x00000000, 0x3EB0A526, 0xBF20C638, 0xBF329193, 0x00000000, 0xBF3742C3, 0x3E9BF259, 0xBF20D8C0, 0x00000000, 0x3F1B679B, 0x3F375305, 0xBEB061A4, 0x00000000 } },
-    { 75, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 76, 2, { 0x00000000, 0xA695208C } },
-    { 77, 2, { 0xC00D1913, 0xC001CB56 } },
-    { 78, 1, { 0x4005A0A1 } },
-    { 79, 1, { 0x00000000 } },
-    { 80, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 81, 1, { 0xC2063B6C } },
-    { 83, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 84, 1, { 0x52EBB177 } },
-    { 85, 1, { 0x00000002 } },
-    { 86, 1, { 0x81703006 } },
-    { 97, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
-    { 99, 13, { 0x00000000, 0x4005EB76, 0x4202EC5D, 0x42070218, 0xC2079E97, 0x40012B0A, 0x420E1EE1, 0xC00D2ACC, 0xC20367BB, 0xC202B9DE, 0x420ED7A5, 0xC008A4C0, 0x4203D11F } },
+    { 73, 1, { 0x44A29AF5 } },
+    { 74, 1, { 0x423C0FB3 } },
+    { 75, 4, { 0x00000000, 0x420A66EF, 0xC485B316, 0x42E5A831 } },
+    { 76, 13, { 0x00000000, 0x3F7E1C64, 0x3BAE5F10, 0xBDF81A42, 0x00000000, 0x3DF851F3, 0xBD6883A3, 0x3F7DB203, 0x00000000, 0xBAD22878, 0xBF7F9564, 0xBD6970ED, 0x00000000 } },
+    { 77, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 78, 2, { 0x00000000, 0x6A0A13EE } },
+    { 79, 2, { 0xC00D7D4D, 0x420FFE48 } },
+    { 80, 1, { 0x4C000000 } },
+    { 81, 1, { 0x00000000 } },
+    { 82, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 83, 1, { 0x00000000 } },
+    { 85, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 86, 1, { 0x43BEC744 } },
+    { 87, 1, { 0x00000002 } },
+    { 88, 1, { 0x81703006 } },
+    { 99, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
+    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000 } },
+    { 102, 13, { 0x00000000, 0x4465CB36, 0x44A8CBDD, 0x44AC8B8A, 0x44FA137A, 0xC480DACF, 0xC4034F08, 0xC495C09D, 0xC3B529BA, 0x435D4F41, 0x4083384F, 0x43A38246, 0xC4079C0F } },
     /* 20 kind(s) covered */
 };
 
@@ -1903,6 +1903,165 @@ static void test_mem_alloc(void) {
     for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FQ: `atn_Lockon_updateTargetTextures` - 157 instructions, and every expectation below is
+ * computed from the OPERANDS (AP-FX trap (XX)): the record's five words are
+ * {alpha, alpha, 0.0, vec[0], vec[1]} with the middle one left at the .sdata2 constant because the
+ * body never writes +8, the stride is 0x18, and the free's event is (old_pointer, 1).
+ *
+ * THE BYTE AT +0x11 IS THE TRAP OF THE BATCH, so this test spells it: the byte lives in bits 16..23
+ * of the big-endian word at +0x10, and the FIRST version of the case generator wrote 0x01000000 -
+ * putting the flag at +0x13, where `lbz 17(r24)` cannot see it - so the free path never ran and the
+ * 2 048-case comparison still read `differing: 0`. The shape count is what caught it; this test is
+ * what keeps it caught.
+ * ============================================================================================= */
+static void test_target_textures(void) {
+    unsigned char* ctx = (unsigned char*)(uintptr_t)TLS_G_LBL_807C709C;
+    u32 self = TLS_CASE_MT_SELF;
+    u32 vec = TLS_CASE_MT_VEC;
+    u32 ent;
+    const u32 alpha_bits = 0x40400000u;    /* 3.0 - a value no constant in the body uses */
+    f32 alpha = f32_of(alpha_bits);
+    u32 v0 = 0x41200000u, v1 = 0xC1200000u;   /* 10.0, -10.0 */
+    int i;
+
+    /* the structures `mem_alloc`'s constructor reads, planted as the case generator plants them */
+    for (i = 0; i < 8; ++i)
+        put_word(TLS_G_LBL_807785D8 + 4u * (u32)i,
+                 (i == 3) ? TLS_CASE_CAC_ALLOC : (0x80084E00u + 4u * (u32)i));
+    for (i = 0; i < 8; ++i) put_word(0x80778598u + 4u * (u32)i, 0x80082A00u + 4u * (u32)i);
+    for (i = 0; i < 8; ++i) put_word(0x80778560u + 4u * (u32)i, 0x80082B00u + 4u * (u32)i);
+    for (i = 0; i < 8; ++i) {
+        put_word(TLS_G_LBL_80732048 + 8u * (u32)i, 2u);
+        put_word(TLS_G_LBL_80732048 + 8u * (u32)i + 4u, 1u);
+    }
+    for (i = 0; i < 6; ++i) {
+        put_word(TLS_G_LBL_80732088 + 8u * (u32)i, 2u);
+        put_word(TLS_G_LBL_80732088 + 8u * (u32)i + 4u, 1u);
+    }
+    /* the context: zeroed, then the three fields the body reads */
+    for (i = 0; i < 0x140 / 4; ++i) put_word(self + 4u * (u32)i, 0u);
+    put_word(self + 0x108u, TLS_CASE_MT_PTRS);
+    put_word(self + 0x130u, TLS_CASE_MT_IDX);
+    /* one object whose +0xc is the entry base */
+    put_word(TLS_CASE_MT_PTRS, TLS_CASE_MT_OBJ);
+    put_word(TLS_CASE_MT_OBJ + 0xcu, TLS_CASE_MT_ENT);
+    put_word(vec + 0x0u, v0);
+    put_word(vec + 0x4u, v1);
+
+    ok((u32)(uintptr_t)ctx == 0x807C709Cu, "lookon: the allocator's singleton is where mem_alloc says");
+
+    /* ---- 1. COUNT 0: the loop is TEST-FIRST, so nothing at all happens ------------------------ */
+    put_word(self + 0x104u, 0u);
+    put_word(TLS_CASE_MT_IDX, 0u);
+    put_word(TLS_CASE_MT_ENT + 0x4u, 0x11111111u);
+    put_word(TLS_CASE_MT_ENT + 0x8u, 0u);
+    put_word(TLS_CASE_MT_ENT + 0x10u, 0x22222222u);
+    *(u8*)&lbl_8087EF08 = 0u;
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(s_call_n == 0u, "lockon: count 0 makes NO call (a do-while would allocate one record)");
+    ok(get_word(TLS_CASE_MT_ENT + 0x8u) == 0u && get_word(TLS_CASE_MT_ENT + 0x4u) == 0x11111111u,
+       "lockon: count 0 leaves the entry exactly as it was");
+
+    /* ---- 2. COUNT 1, FRESH RECORD: one allocation, five floats, then the target --------------- */
+    put_word(self + 0x104u, 1u);
+    put_word(TLS_CASE_MT_IDX, 0u);                       /* idx 0 */
+    put_word(TLS_CASE_MT_ENT + 0x8u, 0u);                /* no record yet */
+    put_word(TLS_CASE_MT_ENT + 0x10u, 0u);               /* the free flag clear */
+    *(u8*)&lbl_8087EF08 = 0u;                            /* COLD: mem_alloc builds the context */
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ent = get_word(TLS_CASE_MT_ENT + 0x8u);
+    ok(ent != 0u, "lockon: a fresh entry gets a record");
+    ok(ent == TLS_CASE_DUNGEON_MEM + 2u * 0x2000u,
+       "lockon: the record is the THIRD slice (the constructor took two)");
+    ok(get_word(ent + 0x0u) == alpha_bits && get_word(ent + 0x4u) == alpha_bits,
+       "lockon: the record's +0 and +4 are the ALPHA argument (f25)");
+    ok(get_word(ent + 0x8u) == 0u, "lockon: +8 keeps the .sdata2 constant (f29 = 0.0) - never written");
+    ok(get_word(ent + 0xcu) == v0 && get_word(ent + 0x10u) == v1,
+       "lockon: +0xc and +0x10 are vec[0] and vec[1]");
+    ok(get_word(TLS_CASE_MT_ENT + 0x4u) == TLS_CASE_MT_OLD, "lockon: entry+4 becomes the TARGET");
+    ok(s_call_n == 5u, "lockon: one allocation is FIVE log events (2 slicer + 3 allocator)");
+    ok(s_call_fn[4] == TLS_CASE_CAC_ALLOC, "lockon: the walk ends at the answering +0x138 container");
+
+    /* ---- 3. THE FREE: armed, with a non-null entry+4 -> the call, then both words cleared ----- */
+    put_word(self + 0x104u, 1u);
+    put_word(TLS_CASE_MT_ENT + 0x8u, TLS_CASE_MT_PRE);   /* a PRE-SET record: no allocation */
+    put_word(TLS_CASE_MT_PRE + 0x0u, 0xA5A5A5A5u);       /* poison, so the stores show */
+    put_word(TLS_CASE_MT_PRE + 0x4u, 0xA5A5A5A5u);
+    put_word(TLS_CASE_MT_PRE + 0x8u, 0xA5A5A5A5u);
+    put_word(TLS_CASE_MT_PRE + 0xcu, 0xA5A5A5A5u);
+    put_word(TLS_CASE_MT_PRE + 0x10u, 0xA5A5A5A5u);
+    put_word(TLS_CASE_MT_ENT + 0x10u, 0x00010000u);      /* THE BYTE AT +0x11 = 1 */
+    put_word(TLS_CASE_MT_ENT + 0x4u, TLS_CASE_MT_OLD);   /* the object the free hands over */
+    *(u8*)&lbl_8087EF08 = 1u;                            /* WARM: no constructor, so no slicer */
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(s_call_n == 1u && s_call_fn[0] == TLS_CASE_MT_FREE_FN,
+       "lockon: an armed free with a non-null +4 calls the borrowed body ONCE");
+    ok(s_call_r3[0] == TLS_CASE_MT_OLD && s_call_r4[0] == 1u,
+       "lockon: the free is handed (entry+4 BEFORE the store, flags 1)");
+    ok(get_word(TLS_CASE_MT_ENT + 0x10u) == 0x00000000u, "lockon: the free clears the BYTE at +0x11");
+    ok(get_word(TLS_CASE_MT_ENT + 0x4u) == TLS_CASE_MT_OLD,
+       "lockon: and +4 ends up the TARGET (the free's 0 is overwritten below the branch)");
+    ok(get_word(TLS_CASE_MT_PRE + 0x0u) == alpha_bits &&
+       get_word(TLS_CASE_MT_PRE + 0xcu) == v0 && get_word(TLS_CASE_MT_PRE + 0x10u) == v1,
+       "lockon: a PRE-SET record gets the four stores and NO initialisation (+8 stays poison)");
+    ok(get_word(TLS_CASE_MT_PRE + 0x8u) == 0xA5A5A5A5u,
+       "lockon: proof by poison - the pre-set record's +8 was never written");
+
+    /* ---- 4. THE FREE'S SECOND GUARD: armed but entry+4 == 0 -> NO call ----------------------- */
+    put_word(TLS_CASE_MT_ENT + 0x8u, TLS_CASE_MT_PRE);
+    put_word(TLS_CASE_MT_ENT + 0x10u, 0x00010000u);      /* armed */
+    put_word(TLS_CASE_MT_ENT + 0x4u, 0u);                /* but null */
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(s_call_n == 0u, "lockon: armed but entry+4 == 0 makes NO call (the second guard)");
+    ok(get_word(TLS_CASE_MT_ENT + 0x10u) == 0x00010000u,
+       "lockon: and the flag is NOT cleared - the body never reached the two stores");
+
+    /* ---- 5. idx == -1 SKIPS the entry (the signed compare) ---------------------------------- */
+    put_word(TLS_CASE_MT_IDX, 0xFFFFFFFFu);
+    put_word(TLS_CASE_MT_ENT + 0x4u, 0x33333333u);
+    put_word(TLS_CASE_MT_ENT + 0x8u, 0u);
+    put_word(TLS_CASE_MT_ENT + 0x10u, 0u);
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(s_call_n == 0u && get_word(TLS_CASE_MT_ENT + 0x4u) == 0x33333333u &&
+       get_word(TLS_CASE_MT_ENT + 0x8u) == 0u,
+       "lockon: idx == -1 SKIPS the entry (a cmplwi reading would stride past it)");
+
+    /* ---- 6. THE STRIDE: idx 2 resolves base + 2 * 0x18, and idx 0 is VALID ------------------ */
+    for (i = 0; i < 6; ++i) put_word(TLS_CASE_MT_ENT + 0x18u * 2u + 4u * (u32)i, 0x44444444u);
+    put_word(TLS_CASE_MT_IDX, 2u);
+    put_word(TLS_CASE_MT_ENT + 0x4u, 0x55555555u);       /* entry 0 must stay untouched */
+    put_word(TLS_CASE_MT_ENT + 0x18u * 2u + 0x8u, 0u);
+    put_word(TLS_CASE_MT_ENT + 0x18u * 2u + 0x10u, 0u);
+    tls_case_calls_reset();
+    *(u8*)&lbl_8087EF08 = 1u;                            /* WARM: the context is built by now */
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)(uintptr_t)TLS_CASE_MT_OLD,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(get_word(TLS_CASE_MT_ENT + 0x4u) == 0x55555555u,
+       "lockon: idx 2 does NOT touch entry 0 (the stride is 0x18, not 0x18 * i)");
+    ok(get_word(TLS_CASE_MT_ENT + 0x18u * 2u + 0x4u) == TLS_CASE_MT_OLD,
+       "lockon: idx 2 resolves base + 0x30 and stores the target there");
+
+    /* ---- 7. A NULL TARGET returns before the loop's first test ------------------------------- */
+    tls_case_calls_reset();
+    atn_Lockon_updateTargetTextures((void*)(uintptr_t)self, (void*)0,
+                                    (const void*)(uintptr_t)vec, alpha);
+    ok(s_call_n == 0u, "lockon: a NULL target returns immediately (cmpwi r4,0 precedes everything)");
+
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -1920,7 +2079,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FP) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FQ) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1991,6 +2150,10 @@ int main(void) {
     /* AP-FP: the third copy of the constructor, the allocator's only RETURN, and the interlock that
      * makes a cold run's walk five containers long instead of three. */
     test_mem_alloc();
+    tls_flush();
+    /* AP-FQ: the lockon target-texture update - the lazy record, the free's two guards, the signed
+     * skip, the 0x18 stride, the test-first loop and the byte at +0x11. */
+    test_target_textures();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

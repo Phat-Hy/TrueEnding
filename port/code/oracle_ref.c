@@ -82,6 +82,10 @@ static void o_field_initContext(CPUState* c, u32 obj);
 static void o_fn_80082CAC(CPUState* c, u32 self);
 static void o_town_updateInteractionPoints(CPUState* c, u32 self, u32 id);
 static u32 o_fn_8022AB18(CPUState* c, u32 ptr, u32 size);
+/* AP-FQ: the lockon update is modelled ABOVE the allocator (it sits in the retail before it in the
+ * file, and the union the batch is in calls it four times per iteration), so its callee needs a
+ * declaration here. */
+static u32 o_mem_alloc(CPUState* c, u32 request, u32 kind);
 
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
@@ -1432,6 +1436,129 @@ l_dispatch:
     o_town_updateInteractionPoints(c, self, c->gpr[30]); /* bl 0x80083AD4    @0x80084DAC */
 }
 
+/* =============================================================================================
+ * AP-FQ: THE LOCKON TARGET-TEXTURE UPDATE, MODELLED - `atn_Lockon_updateTargetTextures`, retail
+ * 0x800954DC, 157 instructions.
+ *
+ * Same discipline as the two bodies above, with TWO additions this kind forced:
+ *
+ *   - THE CALLEE-SAVED SET IS C LOCALS (r24..r31 and f25..f31). The body calls `mem_alloc` up to four
+ *     times per iteration, and `o_mem_alloc` -> `o_fn_800832AC` writes `c->gpr[29]`/`c->gpr[30]`
+ *     (AP-FP's trap (EEE): a callee-saved register read from the model after a call is the CALLEE's
+ *     scratch). Keeping them as locals is what the retail's frame reloads do.
+ *   - THE FLOAT ARGUMENT IS MODELLED AS BITS. `fmr f25, f1` then `stfs f25, ...` is a bit copy, and
+ *     so is `lfs`/`stfs` throughout this layer; storing the case's alpha BITS (and the two vec words
+ *     straight out of guest memory) keeps a NaN or a denormal exact on both sides.
+ *
+ * The five `.sdata2` constants are hard-coded here, like every other constant in this file: the port
+ * reads them out of the image (~1.0, 1.0, 0.0, 0.0, 0.0), so a wrong image or a wrong address is a
+ * differing record.
+ * ============================================================================================= */
+static u32 o_atn_Lockon_updateTargetTextures(CPUState* c, u32 self, u32 target, u32 vec,
+                                             u32 alpha_bits) {
+    u32 r24 = 0u, r25 = 0u, r26, r27, r28, r29 = 0u, r30, r31 = 0u;   /* the callee-saved set */
+    u32 f25 = alpha_bits, f26;
+    const u32 f27 = 0x3F800000u, f28 = 0x3F800000u;    /* {1.0, 1.0, 0.0, 0.0, 0.0} */
+    const u32 f29 = 0u, f30 = 0u, f31 = 0u;
+
+    r26 = self;                                          /* or   r26, r3, r3   @0x80095530 */
+    r27 = target;                                        /* or   r27, r4, r4   @0x80095534 */
+    r28 = vec;                                           /* or   r28, r5, r5   @0x80095538 */
+    if (r27 == 0u)                                       /* cmpwi r4, 0 ; bc 12,2 @0x8009552C */
+        goto lbl_done;
+    r30 = mem_read32(c, r26 + 0x104u);                   /* lwz r30, 260(r26)  @0x80095540 */
+    while (r29 < r30) {                                  /* cmplw ; blt        @0x800956F8/FC */
+        u32 a, b, ent;
+
+        a = mem_read32(c, mem_read32(c, r26 + 0x130u) + r31);   /* lwzx r0,r3,r31 @0x80095568/70 */
+        b = mem_read32(c, mem_read32(c, r26 + 0x108u) + r31);   /* lwzx r3,r4,r31 @0x8009556C/74 */
+        if ((s32)a <= -1)                                /* cmpwi r0,-1 ; bc 4,1 @0x80095578/7C */
+            goto lbl_next;
+        ent = mem_read32(c, b + 0xcu) + (u32)((s32)a * 0x18);   /* lwz 12(r3) ; mulli ; add */
+                                                        /*                    @0x80095580/84/88 */
+
+        if (mem_read32(c, ent + 0x8u) == 0u) {           /* lwz r0,8(ent) ; cmpwi @0x8009558C/90 */
+            c->gpr[3] = o_mem_alloc(c, 0x14u, 0x6u);     /* li/li/bl 0x80084320 @0x80095598-AC */
+            if (c->gpr[3] != 0u) {                       /* cmpwi ; bc 12,2     @0x800955B0/B4 */
+                mem_write32(c, c->gpr[3] + 0x0u, f27);   /* stfs f27, 0(r3)     @0x800955B8 */
+                mem_write32(c, c->gpr[3] + 0x4u, f28);   /* @0x800955BC */
+                mem_write32(c, c->gpr[3] + 0x8u, f29);   /* @0x800955C0 */
+                mem_write32(c, c->gpr[3] + 0xcu, f30);   /* @0x800955C4 */
+                mem_write32(c, c->gpr[3] + 0x10u, f31);  /* @0x800955C8 */
+            }
+            mem_write32(c, ent + 0x8u, c->gpr[3]);       /* stw r3, 8(r24)      @0x800955CC */
+        }
+        c->gpr[3] = mem_read32(c, ent + 0x8u);           /* lwz r3, 8(r24)      @0x800955D0 */
+        mem_write32(c, c->gpr[3] + 0x0u, f25);           /* stfs f25, 0(r3)     @0x800955D4 */
+
+        if (mem_read32(c, ent + 0x8u) == 0u) {           /* @0x800955D8/DC/E0 */
+            c->gpr[3] = o_mem_alloc(c, 0x14u, 0x6u);     /* the SECOND site     @0x800955E4-F8 */
+            if (c->gpr[3] != 0u) {
+                mem_write32(c, c->gpr[3] + 0x0u, f27);
+                mem_write32(c, c->gpr[3] + 0x4u, f28);
+                mem_write32(c, c->gpr[3] + 0x8u, f29);
+                mem_write32(c, c->gpr[3] + 0xcu, f30);
+                mem_write32(c, c->gpr[3] + 0x10u, f31);
+            }
+            mem_write32(c, ent + 0x8u, c->gpr[3]);       /* @0x80095618 */
+        }
+        c->gpr[3] = mem_read32(c, ent + 0x8u);           /* @0x8009561C */
+        mem_write32(c, c->gpr[3] + 0x4u, f25);           /* stfs f25, 4(r3)     @0x80095620 */
+
+        c->gpr[0] = mem_read32(c, ent + 0x8u);           /* @0x80095624 */
+        f26 = mem_read32(c, vec + 0x0u);                 /* lfs f26, 0(r28)     @0x80095628 */
+        if (c->gpr[0] == 0u) {                           /* @0x8009562C/30 */
+            c->gpr[3] = o_mem_alloc(c, 0x14u, 0x6u);     /* the THIRD site      @0x80095634-48 */
+            if (c->gpr[3] != 0u) {
+                mem_write32(c, c->gpr[3] + 0x0u, f27);
+                mem_write32(c, c->gpr[3] + 0x4u, f28);
+                mem_write32(c, c->gpr[3] + 0x8u, f29);
+                mem_write32(c, c->gpr[3] + 0xcu, f30);
+                mem_write32(c, c->gpr[3] + 0x10u, f31);
+            }
+            mem_write32(c, ent + 0x8u, c->gpr[3]);       /* @0x80095668 */
+        }
+        c->gpr[3] = mem_read32(c, ent + 0x8u);           /* @0x8009566C */
+        mem_write32(c, c->gpr[3] + 0xcu, f26);           /* stfs f26, 12(r3)    @0x80095670 */
+
+        c->gpr[0] = mem_read32(c, ent + 0x8u);           /* @0x80095674 */
+        f26 = mem_read32(c, vec + 0x4u);                 /* lfs f26, 4(r28)     @0x80095678 */
+        if (c->gpr[0] == 0u) {                           /* @0x8009567C/80 */
+            c->gpr[3] = o_mem_alloc(c, 0x14u, 0x6u);     /* the FOURTH site     @0x80095684-98 */
+            if (c->gpr[3] != 0u) {
+                mem_write32(c, c->gpr[3] + 0x0u, f27);
+                mem_write32(c, c->gpr[3] + 0x4u, f28);
+                mem_write32(c, c->gpr[3] + 0x8u, f29);
+                mem_write32(c, c->gpr[3] + 0xcu, f30);
+                mem_write32(c, c->gpr[3] + 0x10u, f31);
+            }
+            mem_write32(c, ent + 0x8u, c->gpr[3]);       /* @0x800956B8 */
+        }
+        c->gpr[3] = mem_read32(c, ent + 0x8u);           /* @0x800956BC */
+        mem_write32(c, c->gpr[3] + 0x10u, f26);          /* stfs f26, 16(r3)    @0x800956C0 */
+
+        /* ---- the free's two guards, then the unconditional target store ------------------ */
+        if (mem_read8(c, ent + 0x11u) == 0u)             /* lbz r0,17(ent) ; cmpwi ; bc 12,2 */
+            goto lbl_keep;                               /*                    @0x800956C4-CC */
+        c->gpr[3] = mem_read32(c, ent + 0x4u);           /* lwz r3, 4(r24)      @0x800956D0 */
+        if (c->gpr[3] == 0u)                             /* cmpwi ; bc 12,2     @0x800956D4/D8 */
+            goto lbl_keep;
+        /* the borrowed tree body: record the call and return `this` - the SAME transcription the
+         * harness links for the port's side (`code_cases.h`), so the event is comparable. */
+        tls_case_call_rec(TLS_CASE_MT_FREE_FN, c->gpr[3], 1u, 0u, 0u, 0u);   /* li r4,1 ; bl */
+        mem_write8(c, ent + 0x11u, (u8)r25);             /* stb r25, 17(r24)    @0x800956E4 */
+        mem_write32(c, ent + 0x4u, r25);                 /* stw r25, 4(r24)     @0x800956E8 */
+    lbl_keep:
+        mem_write32(c, ent + 0x4u, r27);                 /* stw r27, 4(r24)     @0x800956EC */
+    lbl_next:
+        r31 += 4u;                                       /* addi r31,r31,4      @0x800956F0 */
+        r29 += 1u;                                       /* addi r29,r29,1      @0x800956F4 */
+    }
+lbl_done:
+    (void)r24; (void)f25; (void)f26;
+    return 0u;                                           /* a `void` body: no `mr r3` in the epilogue */
+}
+
 /* ---- u32 mem_alloc(u32 request, u32 kind) - 440 PPC bytes, retail 0x80084320 ------------------
  * The THIRD copy of the constructor, and the only one whose tail is the ALLOCATOR. Modelled from
  * `python tools/port_retail.py 0x80084320 440 --follow` with the retail register numbers, so the
@@ -1804,6 +1931,11 @@ int main(void) {
              * cold/warm split, the poison and the answering set (`tls_case_write`), so this arm is
              * only the two argument registers - exactly as the retail body takes them. */
             ret = o_mem_alloc(&s_cpu, tls_case_ma_request(index), tls_case_ma_kind(index));
+        } else if (fn == TLS_CASE_MEMTEX) {
+            /* AP-FQ: the lockon target-texture update - four slots, and the alpha as BITS. */
+            ret = o_atn_Lockon_updateTargetTextures(&s_cpu, TLS_CASE_MT_SELF,
+                                                    tls_case_mt_target(index), TLS_CASE_MT_VEC,
+                                                    tls_case_mt_alpha(index));
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
