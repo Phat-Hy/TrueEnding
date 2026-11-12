@@ -127,6 +127,14 @@
  * (which ends at +0xE88F) and AP-FR's `DCZ` (0xEA00), so it collides with nothing. */
 #define TLS_CASE_AC_PP       (TLS_CASE_SCRATCH + 0xE900u)   /* 4-byte guest pointer, seeded   */
 
+/* 5c.46 AP-FV (BATCH 20): the two DMA programers' published MODEL STATE. `fn_805ED400` and
+ * `fn_805ED430` write DMA_U/DMA_L and NOTHING ELSE, so their whole observable is two words the
+ * driver has to publish (§17.4's rule). `TLS_CASE_DMA_ST` is where; `TLS_CASE_LCDMA_SRC/DST` are the
+ * addresses the case hands them - never dereferenced, because the transfer is not modelled. */
+#define TLS_CASE_DMA_ST      (TLS_CASE_SCRATCH + 0xED00u)   /* +0 = DMA_U, +4 = DMA_L         */
+#define TLS_CASE_LCDMA_SRC   (TLS_CASE_SCRATCH + 0xED40u)   /* the source/dest addresses      */
+#define TLS_CASE_LCDMA_DST   (TLS_CASE_SCRATCH + 0xEE00u)
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -298,7 +306,12 @@ enum tls_case_fn {
      * is `*(u32*)r3`, reloaded three times per record and advanced by 0x30 at the bottom. So the
      * kind's observable is the destination ARRAY *and* the caller's pointer word. */
     TLS_CASE_ARBLEND3 = 44,      /* fn_80090C58 - *(u32*)pp = A*wA + B*wB + C*wC (0x80090C58) */
-    TLS_CASE_KINDS = 45
+
+    /* ---- AP-FV (BATCH 20): the two LOCKED-CACHE DMA PROGRAMMERS, and the last names in front of
+     * the focus pair. Nine instructions each, whose whole observable is the DMA_U/DMA_L pair. */
+    TLS_CASE_LCDMAOUT = 45,      /* fn_805ED400 - LC -> RAM: U <= src,  L <= dest | 0x12 (0x805ED400) */
+    TLS_CASE_LCDMAIN  = 46,      /* fn_805ED430 - RAM -> LC: U <= dest, L <= src  | 0x02 (0x805ED430) */
+    TLS_CASE_KINDS = 47
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -747,9 +760,15 @@ static unsigned int tls_case_dm_len(unsigned int index) {
 }
 static unsigned int tls_case_dm_hid2(unsigned int index) {
     /* PSE and LSQE stay set: every other kind's `psq_l` needs them (the oracle's
-     * `psq_check_enabled` raises an illegal instruction without them), and DMAQL is bits 20..23
-     * which is `(HID2 >> 8) & 0xF` after the body's own `rlwinm r4, r4, 8, 28, 31`. */
-    return 0xA0000000u | ((tls_case_dm_qlen(index) & 0xFu) << 8);
+     * `psq_check_enabled` raises an illegal instruction without them).
+     *
+     * AP-FV MOVED THE QUEUE FROM BITS 8..11 TO BITS **24..27**, which is where the body actually
+     * reads it: `rlwinm r4, r4, 8, 28, 31` is `rotl32(v,8) & 0xF` = `(v >> 24) & 0xF` (see
+     * `port/code/cache.c`). The seed kept `q` at bits 8..11 for two batches, i.e. the axis was
+     * DEAD - the body read 0 from `0xA0000000` on every case and the `q` dimension only ever
+     * reached the printed line. `0xA0000000`'s own bits 24..27 are ZERO, so `q` now IS the value the
+     * loop compares, and `ql=` in the report is that value rather than a copy of the seed. */
+    return 0xA0000000u | ((tls_case_dm_qlen(index) & 0xFu) << 24);
 }
 
 /* =============================================================================================
@@ -812,6 +831,38 @@ static unsigned int tls_case_ac_index(unsigned int index, unsigned int which) {
     };
     unsigned int m = (index / (unsigned int)TLS_CASE_KINDS) / 4u;
     return (unsigned int)tup[m % 11u][which % 3u];
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FV (BATCH 20): the two DMA programmers' case set. The body takes `(dest, src, blocks)`
+ * and writes two words, so the two axes that matter are BLOCKS - which lands in BOTH fields, so a
+ * table is needed rather than "0..N" - and the ALIGNMENT of the two addresses, because the two
+ * bodies clear the TOP THREE BITS of one of them and the value that comes out is the observable.
+ *
+ * THE BLOCK TABLE IS SPARSE ON PURPOSE: `rotl32(blocks,30) & 0x1F` keeps blocks' bits 2..6 and
+ * `rotl32(blocks,2) & 0x0C` keeps bits 0..1, so 0,1,2,3 only ever exercise the LOW field and
+ * 0,4,8,... only the HIGH one. The eight values below put something in both, include the two ends
+ * of the table (0 and 0xFFFFFFFF, where every field is saturated) and include 127/128 - the
+ * boundary `fn_805ED460` itself branches on (`blocks < 128`).
+ *
+ * THE RADIX IS MIXED AND THE DIVISOR IS THE MODULUS ABOVE IT (trap (AAA)): `blocks = m % 8`,
+ * `align = (m / 8) % 4`. 2 048 / 47 gives 43 ordinals, so the predicted census is
+ * **6 / 6 / 6 / 5 / 5 / 5 / 5 / 5** over the eight block values and the four alignments all occur.
+ * ============================================================================================= */
+static const unsigned int tls_case_lcdma_blocks[8] = {
+    0u, 1u, 2u, 3u, 4u, 127u, 128u, 0xFFFFFFFFu
+};
+static unsigned int tls_case_lcdma_block(unsigned int index) {
+    return tls_case_lcdma_blocks[(index / (unsigned int)TLS_CASE_KINDS) % 8u];
+}
+static unsigned int tls_case_lcdma_align(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
+}
+static unsigned int tls_case_lcdma_src(unsigned int index) {
+    return TLS_CASE_LCDMA_SRC + tls_case_lcdma_align(index);
+}
+static unsigned int tls_case_lcdma_dst(unsigned int index) {
+    return TLS_CASE_LCDMA_DST + 4u * tls_case_lcdma_align(index);
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1669,6 +1720,22 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
+        /* AP-FV: the two DMA programmers dereference NOTHING, so the case is nothing but the three
+         * arguments - and the two published words, which are ZEROED here so a driver that forgot to
+         * publish them is a differing line rather than a stale match.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE EIGHTH TIME: ordinals 45 and 46 are
+         * >= DTOR, so an arm below the range would run the closure's seeding, `return`, and leave
+         * both sides reading the previous case's operands - and agreeing.
+         *
+         * The three words after the published pair are deliberately NOT written: the case's source
+         * and destination addresses are never dereferenced (the transfer is not modelled - trap
+         * (PP)), so seeding memory there would suggest the body reads it. */
+        store(TLS_CASE_DMA_ST + 0x0u, 0xFFFFFFFFu);
+        store(TLS_CASE_DMA_ST + 0x4u, 0xFFFFFFFFu);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -2027,7 +2094,7 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         n += __builtin_sprintf(line + n, " hid2=%08X after=%08X len=%08X ql=%u",
                                read(TLS_CASE_MODEL + 0x0u), read(TLS_CASE_MODEL + 0x4u),
                                read(TLS_CASE_MODEL + 0x8u),
-                               (read(TLS_CASE_MODEL + 0x4u) >> 8) & 0x0Fu);
+                               (read(TLS_CASE_MODEL + 0x4u) >> 24) & 0x0Fu);
         __builtin_printf("%s\n", line);
         return;
     }
@@ -2046,6 +2113,16 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         n += __builtin_sprintf(line + n, " pp=%08X", read(TLS_CASE_AC_PP));
         for (k = 0; k < TLS_CASE_FOCUS_WORDS; ++k)
             n += __builtin_sprintf(line + n, " %08X", read(TLS_CASE_FOCUS_OUT + 4u * k));
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
+        /* AP-FV: the payload is the PUBLISHED MODEL STATE - the two SPR words the body programs -
+         * because the bodies touch no memory at all (§17.4's rule). `u=` and `l=` are the whole of
+         * what they do, and the two kinds differ in three places the line therefore shows: which
+         * address is masked into `u=`, which goes into `l=`, and the trigger nibble (0x12 / 0x02). */
+        n += __builtin_sprintf(line + n, " u=%08X l=%08X",
+                               read(TLS_CASE_DMA_ST + 0x0u), read(TLS_CASE_DMA_ST + 0x4u));
         __builtin_printf("%s\n", line);
         return;
     }

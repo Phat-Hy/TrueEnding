@@ -129,6 +129,25 @@ u32  tls_platform_lc_valid_count(void);
 int  tls_platform_lc_valid(int slot);
 u32  tls_platform_lc_tag(int slot);
 
+/* 5c.46 AP-FV (BATCH 20): THE DMA QUEUE REGISTERS. `fn_805ED400` and `fn_805ED430`
+ * (`src/OSCache.c:222`/`:235`) are nine instructions whose WHOLE OBSERVABLE is these two SPRs: mask
+ * the block count into `DMA_U`'s low five bits and `DMA_L`'s bits 2..3, OR in the source (U) or the
+ * destination (L) address, and set the trigger nibble - 0x12 for LC->RAM, 0x02 for RAM->LC. Nothing
+ * in the 166 READS them, so modelling them is dead state for the game and the whole point for the
+ * case: a kind whose subject is MODEL STATE publishes it into guest words (§17.4's rule).
+ *
+ * THE TRANSFER ITSELF IS NOT MODELLED, AND THAT IS A NAMED GAP RATHER THAN AN OVERSIGHT: the retail
+ * programmed an engine that no transcription of the guest can supply. The RUNNER replaces
+ * 0x805ED400/0x805ED430 at FUNCTION level (`recomp/replacements.c:7381`, `:7399`) with
+ * `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)` and 0x805ED5A0 with a no-op, so the retail
+ * bodies never execute there either. The consequence for THIS layer is trap (PP) at its sharpest:
+ * **the bytes are not moved**, so a caller's locked-cache contents are whatever the CASE seeded.
+ * Recorded in `docs/PHASE1_CODE_LAYER.md` §29.3. */
+u32  tls_platform_dma_u(void);
+void tls_platform_set_dma_u(u32 v);
+u32  tls_platform_dma_l(void);
+void tls_platform_set_dma_l(u32 v);
+
 /* AP-FJ: the rest of `fn_805ED2C0`, each piece named rather than inlined, because each one is a
  * PLACE THE RUNNER AND THIS LAYER DIFFER IN KIND:
  *   - `dcbt`/`dcbst` are hints. The runner's model of `dcbt` is nothing and of `dcbst` is the

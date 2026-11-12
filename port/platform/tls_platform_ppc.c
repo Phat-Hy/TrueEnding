@@ -112,6 +112,17 @@ u32 tls_platform_lc_tag(int slot) {
     return s_lc_tag[slot];
 }
 
+/* 5c.46 AP-FV: the DMA queue registers - see tls_platform.h for what is and is NOT modelled. Two
+ * statics, because the retail's `mtdmau`/`mtdmal` are two SPR writes and nothing else in this
+ * project reads them; a caller that wants to observe them (the case driver) reads the accessors. */
+static u32 s_dma_u;
+static u32 s_dma_l;
+
+u32  tls_platform_dma_u(void)          { return s_dma_u; }
+void tls_platform_set_dma_u(u32 v)     { s_dma_u = v; }
+u32  tls_platform_dma_l(void)          { return s_dma_l; }
+void tls_platform_set_dma_l(u32 v)     { s_dma_l = v; }
+
 void tls_platform_lc_dcbz_l(u32 ea, u32 cia) {
     u32 block = ea & ~31u;
     u32 slot = (block >> 5) & (TLS_LOCKED_CACHE_BLOCKS - 1u);

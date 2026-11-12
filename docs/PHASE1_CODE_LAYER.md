@@ -3168,3 +3168,178 @@ root's closure: the 1 036-byte root itself (0.784 %), `fn_8009A0F8` (456 B) and 
 both gated behind `fn_805ED460`, whose callee `fn_805ED400` is an ASM body **in the 166** - and
 `fn_800910D4` (1 456 B). The radar tier of this closure is now COMPLETE: four bodies, 2 208 PPC bytes,
 every one of them a one-body closure.
+
+## 29. AP-FV (BATCH 20): THE TWO DMA PROGRAMMERS, A `rlwinm` CONVENTION ARBITRATED, AND A LANDED BODY CORRECTED - the FIRST batch in nine that MOVES THE LINK
+
+`fn_805ED400` (LC -> RAM) and `fn_805ED430` (RAM -> LC) are `src/OSCache.c:222`/`:235`'s `asm` bodies:
+**36 PPC bytes and 9 instructions each, retail 0x805ED400 and 0x805ED430**. They are the callees of
+`fn_805ED460`/`fn_805ED500` - COMPILED bodies already in the 990 tree - which is what put them in
+front of the focus pair: `fn_8009A0F8`'s closure names `fn_805ED460`, `fn_805ED460` calls these two,
+and until they were native the pair could not link.
+
+```
+python tools/port_platform.py     -> 5/5 + 19/19 units, 91 + 49 + 518 passed
+                                     link: 164 distinct (WAS 166), 228 = RESOLVED 64 + still-missing 164
+                                     NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (47 kinds, was 45)
+python tools/port_code_proto.py   -> 51 implemented = 51 defined + 0
+                                     call sites 28 = compatible 18 + refused 10 + unclassified 0
+                                     0 INCOMPATIBLE
+python tools/port_chain.py fn_805ED400 / fn_805ED430 -> 0 bodies to write (both LANDED)
+python tools/port_chain.py fn_8009A0F8              -> 1 body / 456 B, fn_805ED460 is COMPILED
+python tools/port_boot_order.py   -> 156 READY / 3 BLOCKED (was 158 / 3), 0.488 %, NO entry-path line
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**THE LINK MOVES, AND THAT IS THE POINT OF THIS TIER.** Every batch since AP-FL has been invisible to
+`port_code_price.py` because its bodies are called only from `asm` bodies. These two are called from
+COMPILED C, so landing them takes the link from **166 distinct to 164** and the identity from
+`228 = 62 + 166` to **`228 = 64 + 164`**, and the READY set from 158 to **156**. It is the first
+identity change since AP-FJ.
+
+### 29.1 WHAT THE TWO BODIES ARE, AND THE THREE PLACES THEY DIFFER
+
+Nine instructions each, no memory access, no call:
+
+```
+fn_805ED400  DMA_U = (rotl32(blocks,30) & 0x1F) | ( src & 0x1FFFFFFF)      LC -> RAM
+             DMA_L = (rotl32(blocks, 2) & 0x0C) |  dest             | 0x12
+fn_805ED430  DMA_U = (rotl32(blocks,30) & 0x1F) | (dest & 0x1FFFFFFF)      RAM -> LC
+             DMA_L = (rotl32(blocks, 2) & 0x0C) |  src              | 0x02
+```
+
+**THE WHOLE OBSERVABLE IS TWO SPRs**, so the kind publishes MODEL STATE into guest words (§17.4) and
+the case is the three arguments. **The two bodies differ in exactly three places** and each is a check:
+which pointer is masked into `U` (`src` vs `dest`), which goes into `L`, and the trigger nibble
+(`0x12` vs `0x02`). The case's two axes are the BLOCK COUNT (a sparse table - `0, 1, 2, 3, 4, 127,
+128, 0xFFFFFFFF` - because only blocks' bits 0..1 and 2..6 reach the fields, so `0..3` would exercise
+one field and `0,4,8,...` the other) and the ALIGNMENT of both addresses (because the top three bits of
+the masked pointer are CLEARED).
+
+Census predicted from the formula and matched: 2 048 / 47 gives **43 ordinals per kind**, so
+`blocks = m % 8` is **6 / 6 / 6 / 5 / 5 / 5 / 5 / 5** and all four alignments occur (`align =
+(m / 8) % 4`, the divisor being the modulus above it - trap (AAA)). **Every one of the 86 emitted lines
+was then recomputed from the operands by a THIRD implementation** (a 30-line Python transcription of
+the two words, written from the retail words and not from either C side): **0 mismatches**. That is a
+stronger instrument than reading the lines, and it is the first time this layer has re-derived a whole
+kind's output outside the two implementations it compares.
+
+### 29.2 THE `rlwinm` CONVENTION, AND WHY IT HAD TO BE ARBITRATED BEFORE ANYTHING WAS TRANSCRIBED
+
+These bodies are two `rlwinm`s each, and the decomp spells them `extrwi`, `clrlwi`, `clrlslwi` - three
+MWCC macros that are NOT instructions (trap (NNN)). The retail's own words are:
+
+```
+805ED400  rlwinm r6, r5, 30, 27, 31      805ED404  rlwinm r4, r4, 0, 3, 31
+805ED410  rlwinm r6, r5,  2, 28, 29
+```
+
+and the question a transcription must answer is **which end the MB..ME range is counted from**. It is
+not answerable from one instruction, and the project had already answered it WRONG once (§29.3). It is
+answerable from a PAIR OF BODIES that set and clear the same bit, and the project has one:
+
+```
+LC enable   (fn_805ED2C0)   oris r4, r4, 0x100F     -> HID2 |= 0x10000000 (LCE, and platform[6])
+LC disable                  rlwinm r4, r4, 0, 4, 2
+                            -> the chunk renders it  & 0xEFFFFFFF   (chunk :13141, :16315)
+```
+
+Only the MSB-numbered reading makes the disable clear the bit the enable sets: `MB=4, ME=2` wraps to
+"every bit except MSB-bit 3", and MSB-bit 3 IS LSB bit 28 = `0x10000000`. Under an LSB reading the
+disable would clear `0x8`, a bit the enable word never touches. So:
+
+```
+rlwinm rA,rS,SH,MB,ME  ==  ((rS << SH) | (rS >> (32-SH))) & mask,   mask counts MB..ME from the MSB
+```
+
+and that is exactly what the project's renderer emits for all four words (`chunk_0378:16351`, `:16358`,
+`:17142`). **Every `rlwinm`-derived expression already landed in this layer follows it** - `& 31`,
+`>> 5`, `>> 4`, `>> 24`, `(x << 2) & 0x3FC`, `& 0xFFFFFF00`, `& 0xEFFFFFFF` - which is how the one
+exception was found.
+
+### 29.3 THE CORRECTION: `fn_805ED5A0` READ THE WRONG FOUR BITS, AND `differing: 0` COULD NOT SEE IT
+
+`fn_805ED5A0` (AP-FS, §26.2) polls `HID2` with `rlwinm r4, r4, 8, 28, 31` and was landed - correctly
+named and correctly reasoned about - as **`(HID2 >> 8) & 0xF`**, with §26.2 calling that "HID2's bits
+20..23". Under the arbitrated convention it is `rotl32(v,8) & 0xF` = **`(HID2 >> 24) & 0xF`**, bits
+24..27. Three independent readings agree: the convention above, the renderer's own line
+(`chunk_0378:17142`), and the ISA's `extrwi` definition (`rS[(32-nb-sh)..(31-sh)]` = `24..27`).
+
+**AND THE 2 048-CASE COMPARISON WAS BLIND TO IT, BY CONSTRUCTION.** The only branch that could separate
+`>> 8` from `>> 24` is the permanent spin, and the case set is confined to the cell that terminates for
+EVERY 4-bit extraction (trap (MMM), written by AP-FS itself). Both implementations said `>> 8`, so they
+agreed; the case could not tell them apart; and `differing: 0` was true. **Trap (UUU): A PAIR OF
+IMPLEMENTATIONS AGREES ON A SHARED MISREADING, AND THE ONLY INSTRUMENT THAT CATCHES IT IS A THIRD
+READING OF THE INSTRUCTION** - here the renderer plus the enable/disable pair. The batch that found it
+was the batch that had to transcribe the SAME instruction elsewhere.
+
+The correction is in four places, and the fourth is the one that made it visible:
+
+1. `port/code/cache.c` - `r4 = (r4 >> 24) & 0x0Fu;`
+2. `port/code/oracle_ref.c` - the same line in `o_fn_805ED5A0`
+3. the `ql=` field of the report - **an expression copied into the report is a THIRD COPY** of the
+   semantics (trap (VVV)), and it was still `>> 8`;
+4. the case SEED - `tls_case_dm_hid2` put the queue length at bits 8..11, i.e. the `q` axis of kind 42
+   was **DEAD**: the body read 0 from `0xA0000000` on every case, and `q` only ever reached the
+   printed line. It now sits at bits 24..27, and the census says what that bought: `ql=` was `0` on
+   all 43 lines before and now reads **0..15 with the predicted 3 x 11 + 2 x 5 = 43**.
+
+**THE CASE SET IS STILL SAFE UNDER BOTH READINGS**, deliberately: `q <= 15` and `len >= 15`, so
+`>> 8` (which reads 0 from the new seed) and `>> 24` (which reads `q`) both terminate. A future edit
+that made the queue larger than `len` would hang the harness, which is why it is not done.
+
+### 29.4 THREE PLACES THE RUNNER AND THIS LAYER DIFFER, ALL NAMED
+
+- **THE TRANSFER IS NOT MODELLED.** The runner replaces `0x805ED400`/`0x805ED430` at FUNCTION level
+  (`recomp/replacements.c:7381`/`:7399`) with `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)`,
+  so the retail bodies never execute there; here the transcription programs the two SPRs and moves
+  nothing. **A caller's locked-cache contents are therefore whatever its CASE seeded** - trap (PP) at
+  its sharpest - and the focus pair's case set will have to seed the scratchpad on both sides.
+- **`mtdmau`/`mtdmal` HAVE NO CPU MODEL.** `cpu.c` has no DMA register; the chunk renders both as
+  `ppc_fallback_instruction` (`chunk_0378:16371`). The oracle keeps two statics and the port keeps two
+  platform statics, so the comparison is between two transcriptions of ONE rendering - the AP-FR
+  `dcbz` situation, stated so it is not mistaken for a model.
+- **THE TREE'S TYPES WIN AND THEY ARE NOT `const`.** `include/revolution/os/OSCache.h:24` declares
+  `void fn_805ED400(void* dest, void* src, u32 blocks)` and `src/OSCache.c:248`'s compiled caller uses
+  it; a `const void*` prototype is a CONFLICTING DECLARATION that fails the platform build. The first
+  draft had one and the compiler said so in one line.
+
+### 29.5 THE TRAPS THIS BATCH ADDS
+
+**(TTT) AN `rlwinm`'s MASK IS MSB-NUMBERED AND ITS ROTATE IS A LEFT ROTATE - AND A FIELD ONE BODY
+LEAVES ALONE CANNOT ARBITRATE IT, WHILE AN ENABLE/DISABLE PAIR CAN.** `rlwinm rA,rS,SH,MB,ME` is
+`((rS << SH) | (rS >> (32-SH))) & mask`, where the mask keeps MB..ME counted FROM THE MSB. The
+arbitration is a body that SETS a bit with `oris` and CLEARS it with `rlwinm`; a field that nothing
+observes is a licence to guess, and the guess survives every comparison.
+
+**(UUU) A PAIR OF IMPLEMENTATIONS CANNOT CATCH A SHARED MISREADING.** `differing: 0` is evidence about
+the PAIR, not about the specification: both sides of §29.3 read the same four wrong bits for two
+batches. The instruments that catch this class are a third reading of the instruction (the renderer, a
+counterpart body) - never another run of the same two.
+
+**(VVV) AN EXPRESSION COPIED INTO THE REPORT IS A THIRD COPY OF THE SEMANTICS.** The `ql=` field
+re-derived `(HID2 >> 8) & 0xF` from the published word so the LINE would say what the body read - and
+after the body was corrected the field still said `>> 8`, which is exactly the shape AP-FQ's `+0x11`
+byte had (a field written at the wrong offset is invisible because both sides read it the same way).
+
+### 29.6 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: the transfer itself (no engine is modelled - named, not hidden), and every input where
+`DMAQL > len` (a permanent spin: derived and NOT driven, unchanged from AP-FS).
+
+**Not placed**: nothing. **No data symbol**, so the data layer stayed at `609 = 382 + 224 + 3`.
+
+**Introduced**: the two bodies in `port/code/cache.c` and a `tls_rotl32` helper; TWO prototypes (with
+the tree's own non-`const` types); kinds **45/46**; the sparse block table and the alignment axis;
+`TLS_CASE_DMA_ST` / `TLS_CASE_LCDMA_SRC` / `TLS_CASE_LCDMA_DST`; two oracle models, two probe arms, one
+report arm; the platform's `tls_platform_dma_u/l` accessors and their two statics;
+`test_lc_dma()` (9 checks); two emitter skip-list entries; **the `fn_805ED5A0` correction in four
+places**; and **three traps (TTT)/(UUU)/(VVV)**.
+
+### 29.7 THE QUEUE NOW
+
+`164 distinct missing, READY 156 / BLOCKED 3`, share 0.488 %. **The focus pair's gate is now only
+`fn_805ED460`, which is COMPILED** - so `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) can be landed
+next, and after them `atn_Model_updateMatrices`'s closure is the 1 036-byte root plus `fn_800910D4`
+(1 456 B) = **2 bodies / 2 492 B**.

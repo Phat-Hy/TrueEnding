@@ -449,13 +449,31 @@ u32 fn_80476130(const void *self);
  * one WORD per output matrix, scaled by a signed `mulli ..., 0x30` with no bounds check.
  *
  * `fn_805ED5A0(len)` takes one register and returns nothing (`asm void fn_805ED5A0(register u32
- * len)` in `src/OSCache.c:282`): it spins while HID2's DMA queue length (`HID2[20:23]`, read as
- * `(HID2 >> 8) & 0xF`) is GREATER than `len`, compared SIGNED. A `len` with the top bit set never
- * exits, and so does any `DMAQL > len` - the retail relies on the DMA engine draining, which no
- * transcription of the guest can do, so the case set drives `len >= DMAQL` only. */
+ * len)` in `src/OSCache.c:282`): it spins while HID2's DMA queue length (bits 24..27 of HID2, read
+ * as `(HID2 >> 24) & 0xF` - CORRECTED by AP-FV; it was landed as `>> 8`, see cache.c) is GREATER
+ * than `len`, compared SIGNED. A `len` with the top bit set never exits, and so does any
+ * `DMAQL > len` - the retail relies on the DMA engine draining, which no transcription of the guest
+ * can do, so the case set drives `len >= DMAQL` only. */
 void fn_80090834(void *dst, const void *a, const void *src, const u32 *idx, u32 count, const void *parent);
 void fn_800908FC(void *dst, const void *a, const void *b, u32 count, const void *parent);
 void fn_805ED5A0(u32 len);
+
+/* =============================================================================================
+ * 5c.46 AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS, `src/OSCache.c:222` and `:235`,
+ * 36 PPC bytes and 9 instructions each, retail 0x805ED400 (LC -> RAM) and 0x805ED430 (RAM -> LC).
+ *
+ * They are the callees of `fn_805ED460`/`fn_805ED500` (COMPILED bodies in the 990 tree), i.e. the
+ * last two names in front of the focus pair `fn_8009A0F8` / `fn_8009A2C0`.
+ *
+ * `dest`/`src` are GUEST addresses and `blocks` is a 32-byte block count. **Their entire observable
+ * is the DMA_U/DMA_L pair** (`tls_platform_dma_u/l`); the transfer itself is not modelled, which is
+ * trap (PP) at its sharpest and is stated in `port/platform/tls_platform.h` and §29.3.
+ *
+ * THE TREE'S TYPES WIN AND THEY ARE NOT `const`: `include/revolution/os/OSCache.h:24` declares
+ * `void fn_805ED400(void* dest, void* src, u32 blocks)`, and `src/OSCache.c:248`'s compiled
+ * `fn_805ED460` calls it. A `const void*` here is a CONFLICTING DECLARATION, not a style choice. */
+void fn_805ED400(void *dest, void *src, u32 blocks);
+void fn_805ED430(void *dest, void *src, u32 blocks);
 
 /* =============================================================================================
  * 5c.46 AP-FT (BATCH 18): `fn_800909B0(dst, src, rec, count)` - the third `game_radar.c` leaf, 680

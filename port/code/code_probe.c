@@ -377,6 +377,20 @@ int main(void) {
                         (const void*)(uintptr_t)TLS_CASE_BLEND_REC,
                         tls_case_ac_count(index));
             break;
+        /* ---- AP-FV: the two DMA programmers - their observable is the platform's SPR pair ---- */
+        case TLS_CASE_LCDMAOUT:
+        case TLS_CASE_LCDMAIN:
+            if (fn == TLS_CASE_LCDMAOUT)
+                fn_805ED400((void*)(uintptr_t)tls_case_lcdma_dst(index),
+                            (void*)(uintptr_t)tls_case_lcdma_src(index),
+                            tls_case_lcdma_block(index));
+            else
+                fn_805ED430((void*)(uintptr_t)tls_case_lcdma_dst(index),
+                            (void*)(uintptr_t)tls_case_lcdma_src(index),
+                            tls_case_lcdma_block(index));
+            store_word(TLS_CASE_DMA_ST + 0x0u, tls_platform_dma_u());
+            store_word(TLS_CASE_DMA_ST + 0x4u, tls_platform_dma_l());
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

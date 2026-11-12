@@ -231,7 +231,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44):
+                    40, 41, 42, 43, 44, 45, 46):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -278,6 +278,10 @@ def fixture_table_lines(per_kind=3):
             #    contiguous region either, and a 37-word row would not fit `fixture.bits[16]`
             #    anyway. Its proof is `code_test.c`'s `test_radar_accumulate3()`, which computes the
             #    three-term blend AND the advanced pointer from the operands.
+            # 45/46 TLS_CASE_LCDMAOUT / TLS_CASE_LCDMAIN (AP-FV) print the PUBLISHED MODEL STATE
+            #    (`u=`, `l=`), not memory: the two DMA programmers write two SPRs and nothing else.
+            #    Their proof is the 2 048-case comparison plus `code_test.c`'s `test_lc_dma()`, which
+            #    states both words for both bodies from the operands by hand.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

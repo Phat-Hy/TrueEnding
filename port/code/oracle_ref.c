@@ -634,13 +634,65 @@ static void o_fn_800908FC(CPUState* c, u32 dst, u32 a, u32 b, u32 count, u32 par
 /* ---- void fn_805ED5A0(u32 len)   retail 0x805ED5A0, 5 instructions -----------------------------
  * The loop re-reads HID2 every iteration, so in a model where nothing drains the queue it is an
  * infinite loop for `DMAQL > len`; the case set never drives that (see code_cases.h). `cmpw` is
- * SIGNED, which is why a `len` with the top bit set never exits. */
+ * SIGNED, which is why a `len` with the top bit set never exits.
+ *
+ * AP-FV CORRECTED THE SHIFT. This model and the port BOTH said `(HID2 >> 8) & 0xF` - they shared one
+ * wrong reading, which is the one thing a two-implementation comparison CANNOT catch: the only
+ * branch that separates `>> 8` from `>> 24` is the permanent spin, and the case set is confined to
+ * the cell that terminates for every 4-bit extraction (trap (MMM)). The instruction is
+ * `rlwinm r4,r4,8,28,31` = `rotl32(v,8) & 0xF` = `(v >> 24) & 0xF`; the evidence is in
+ * `port/code/cache.c`'s note (the renderer's mask convention, the enable/disable pair on
+ * 0x10000000, and every other `rlwinm` expression already in this layer). */
 static void o_fn_805ED5A0(CPUState* c, u32 len) {
     u32 r4;
     do {
         r4 = c->hid2;                                   /* mfhid2 r4                 @0x805ED5A0 */
-        r4 = (r4 >> 8) & 0x0Fu;                         /* rlwinm r4, r4, 8, 28, 31  @0x805ED5A4 */
+        r4 = (r4 >> 24) & 0x0Fu;                        /* rlwinm r4, r4, 8, 28, 31  @0x805ED5A4 */
     } while ((s32)r4 > (s32)len);                       /* cmpw r4, len ; bgt        @0x805ED5A8 */
+}
+
+/* ---- void fn_805ED400(void* dest, void* src, u32 blocks)   retail 0x805ED400, 9 instructions ----
+ * and  ---- void fn_805ED430(...)                           retail 0x805ED430, 9 instructions ----
+ * AP-FV. Two SPR writes each and nothing else. The model keeps them in two statics of its own
+ * because `cpu.c` has NO DMA register at all (`mtdmau`/`mtdmal` render as
+ * `ppc_fallback_instruction`, chunk `:16371`), so the comparison is between two transcriptions of
+ * ONE rendering - the AP-FR `dcbz` situation, stated so it is not mistaken for a model.
+ *
+ * THE TWO `rlwinm`s ARE THE RENDERER'S, not a fold: `rlwinm rA,rS,SH,MB,ME` is
+ * `rotl32(v,SH) & mask` with the mask counting MB..ME **from the MSB** (trap (TTT)), and each mask
+ * below is the one the chunk emits for that word (`:16351`, `:16358`). */
+static u32 s_o_dma_u;
+static u32 s_o_dma_l;
+
+static u32 o_rotl32(u32 value, u32 sh) {
+    sh &= 31u;
+    return sh ? ((value << sh) | (value >> (32u - sh))) : value;
+}
+
+static void o_fn_805ED400(CPUState* c, u32 dest, u32 src, u32 blocks) {
+    u32 r6, r4;
+    (void)c;
+    r6 = o_rotl32(blocks, 30u) & 0x0000001Fu;       /* rlwinm r6, r5, 30, 27, 31  @0x805ED400 */
+    r4 = src & 0x1FFFFFFFu;                         /* rlwinm r4, r4, 0, 3, 31    @0x805ED404 */
+    r6 = r6 | r4;                                   /* or     r6, r6, r4          @0x805ED408 */
+    s_o_dma_u = r6;                                 /* mtdmau r6                  @0x805ED40C */
+    r6 = o_rotl32(blocks, 2u) & 0x0000000Cu;        /* rlwinm r6, r5, 2, 28, 29   @0x805ED410 */
+    r6 = r6 | dest;                                 /* or     r6, r6, r3          @0x805ED414 */
+    r6 = r6 | 0x12u;                                /* ori    r6, r6, 0x12        @0x805ED418 */
+    s_o_dma_l = r6;                                 /* mtdmal r6                  @0x805ED41C */
+}
+
+static void o_fn_805ED430(CPUState* c, u32 dest, u32 src, u32 blocks) {
+    u32 r6, r3;
+    (void)c;
+    r6 = o_rotl32(blocks, 30u) & 0x0000001Fu;       /* rlwinm r6, r5, 30, 27, 31  @0x805ED430 */
+    r3 = dest & 0x1FFFFFFFu;                        /* rlwinm r3, r3, 0, 3, 31    @0x805ED434 */
+    r6 = r6 | r3;                                   /* or     r6, r6, r3          @0x805ED438 */
+    s_o_dma_u = r6;                                 /* mtdmau r6                  @0x805ED43C */
+    r6 = o_rotl32(blocks, 2u) & 0x0000000Cu;        /* rlwinm r6, r5, 2, 28, 29   @0x805ED440 */
+    r6 = r6 | src;                                  /* or     r6, r6, r4          @0x805ED444 */
+    r6 = r6 | 0x02u;                                /* ori    r6, r6, 0x02        @0x805ED448 */
+    s_o_dma_l = r6;                                 /* mtdmal r6                  @0x805ED44C */
 }
 
 /* ---- the driver ------------------------------------------------------------------------------ */
@@ -2237,6 +2289,20 @@ int main(void) {
              * that word and the second is the array it pointed at on entry. */
             o_fn_80090C58(&s_cpu, TLS_CASE_AC_PP, TLS_CASE_FOCUS_B, TLS_CASE_BLEND_REC,
                           tls_case_ac_count(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
+            /* AP-FV: the two DMA programmers. Their observable is the model's own DMA_U/DMA_L, so
+             * the driver publishes them into the same two words the port's platform accessors feed -
+             * zeroed by the case first, so a driver that forgot is a differing line. */
+            u32 src = 0u, dst = 0u;
+            src = tls_case_lcdma_src(index);
+            dst = tls_case_lcdma_dst(index);
+            if (fn == TLS_CASE_LCDMAOUT)
+                o_fn_805ED400(&s_cpu, dst, src, tls_case_lcdma_block(index));
+            else
+                o_fn_805ED430(&s_cpu, dst, src, tls_case_lcdma_block(index));
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x0u, s_o_dma_u);
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x4u, s_o_dma_l);
             ret = 0u;
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts

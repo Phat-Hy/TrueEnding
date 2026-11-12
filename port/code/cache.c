@@ -283,8 +283,32 @@ void DCZeroRange(void* addr_, u32 nBytes) {
  * It SPINS until the DMA queue is short enough. **THE TWO READINGS ARE THE SAME INSTRUCTION
  * SPELLED TWO WAYS, AND THE ARITHMETIC IS THE PROOF**: `extrwi rA,rS,nb,sh` is
  * `rlwinm rA,rS,sh+nb,32-nb,31`, so `extrwi r4,r4,4,4` is `rlwinm r4,r4,8,28,31` - which is exactly
- * what the retail word decodes to. That rotate puts HID2's bits **20..23** (the DMA queue length,
- * `DMAQL`) into the LOW nibble, i.e. `r4 = (HID2 >> 8) & 0xF`.
+ * what the retail word decodes to.
+ *
+ * **AP-FV CORRECTED THE EXTRACTION, AND THE OLD ONE WAS WRONG.** This body was landed with
+ * `r4 = (HID2 >> 8) & 0xF`, i.e. HID2's bits 8..11. The project's OWN rendering of that instruction
+ * (`build/recomp/generated/chunks/chunk_0378_text1_805EC1C0.c:17142`) is
+ * `gpr[4] = dolrecomp_rotl32(gpr[4], 8u) & 0x0000000Fu`, and `dolrecomp_rotl32` is
+ * `(v << n) | (v >> (32 - n))`, so the value is `(HID2 >> 24) & 0xF` - bits **24..27**. Three
+ * independent readings agree on the convention and one of them is not a reading at all:
+ *
+ *   1. the mask: the recompiler renders `rlwinm rX,rX,0,4,2` as `& 0xEFFFFFFF` (the CHUNK, at
+ *      `:13141` and `:16315`), i.e. the MB..ME range is counted FROM THE MSB and the mask is its
+ *      mirror in LSB numbering. The SAME body then does `mtspr HID2` to CLEAR one bit - and the LC
+ *      ENABLE sets exactly `0x10000000` (`oris r4,r4,0x100F`, and `TLS_HID2_LCE`). Only the MSB
+ *      reading makes the disable clear the enable's own bit: under an LSB reading `rlwinm ...,0,4,2`
+ *      would clear `0x8`, a bit the enable never touched;
+ *   2. every `rlwinm`-derived expression ALREADY LANDED in this layer follows that convention -
+ *      `rlwinm r5,r3,0,27,31` = `& 31`, `rlwinm r4,r4,27,5,31` = `>> 5`, `rlwinm r0,r0,28,4,31` =
+ *      `>> 4`, `rlwinm r9,r0,8,24,31` = `>> 24`, `rlwinm r8,r8,2,22,29` = `(x << 2) & 0x3FC` - so
+ *      this line was the SINGLE exception in the layer, not the rule;
+ *   3. the ISA's own `extrwi` definition: `extrwi rS,nb,sh` is bits `(32-nb-sh)..(31-sh)`, i.e.
+ *      `24..27` for `(4,4)`.
+ *
+ * **Trap (TTT): A `rlwinm`'s MASK IS MSB-NUMBERED AND ITS ROTATE IS A LEFT ROTATE, AND A FIELD
+ * ANOTHER BODY LEAVES ALONE CANNOT ARBITRATE IT - THE ENABLE/DISABLE PAIR CAN.** The lesson is not
+ * "shift by 24"; it is that this instruction was the only place in the layer where the mask's
+ * DIRECTION was guessable and nobody had checked it against a body that sets and clears the same bit.
  *
  * **THE LOOP CANNOT TERMINATE ON ITS OWN IN A MODEL** and that is the interesting part: it re-reads
  * HID2 every iteration and nothing inside it writes HID2, so `DMAQL > len` is a PERMANENT
@@ -298,6 +322,13 @@ void DCZeroRange(void* addr_, u32 nBytes) {
  *      queue length including 0 - i.e. a `len` with the top bit set never exits even on empty
  *      hardware. Derived, not driven.
  *
+ * **AND THE CORRECTION IS INVISIBLE TO THE COMPARISON, WHICH IS WHY IT SURVIVED TWO BATCHES**
+ * (trap (MMM)): the only branch that could tell `>>8` from `>>24` apart is the permanent spin, and
+ * the case set is confined to the cell that terminates for EVERY 4-bit extraction. What the case
+ * DOES now show is the extracted value itself - the case seeds the queue at bits 24..27 and the
+ * report prints `ql=`, so the line says what the body read. The evidence for the shift is the
+ * instruction stream and the enable/disable pair, not a verdict.
+ *
  * The case publishes the MODEL STATE (`HID2` before and after) into guest words, which is this
  * layer's rule for a body whose subject is a register rather than memory (§17.4).
  * ============================================================================================= */
@@ -305,6 +336,76 @@ void fn_805ED5A0(u32 len) {
     u32 r4;
     do {
         r4 = PPCMfhid2();                /* mfhid2 r4                  @0x805ED5A0 */
-        r4 = (r4 >> 8) & 0x0Fu;          /* rlwinm r4, r4, 8, 28, 31   @0x805ED5A4 */
+        r4 = (r4 >> 24) & 0x0Fu;         /* rlwinm r4, r4, 8, 28, 31   @0x805ED5A4 */
     } while ((s32)r4 > (s32)len);        /* cmpw r4, len ; bgt         @0x805ED5A8 */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS - `fn_805ED400` (LC -> RAM, 36 PPC
+ * bytes, 9 instructions, `src/OSCache.c:222`) and `fn_805ED430` (RAM -> LC, 36 B, 9, `:235`).
+ *
+ * They are the callees of `fn_805ED460`/`fn_805ED500` (`src/OSCache.c:248`/`:265`, COMPILED bodies
+ * already in the 990 tree), which is why they were the gate in front of `fn_8009A0F8` and
+ * `fn_8009A2C0`: the focus pair's closure names `fn_805ED460`, and `fn_805ED460` calls these two,
+ * so as long as they are in the 166 the focus pair cannot be linked.
+ *
+ * THE WHOLE OBSERVABLE IS TWO SPRs. In four instructions each they
+ *
+ *     DMA_U = (rotl32(blocks, 30) & 0x1F) | (src & 0x1FFFFFFF)          [0x805ED430: dest]
+ *     DMA_L = (rotl32(blocks,  2) & 0x0C) |  dest            | 0x12     [0x805ED430: src | 0x02]
+ *
+ * and then return. **NOTHING IS COPIED**, because the DMA engine is not modelled anywhere in this
+ * layer (trap (PP)) - and the two bodies differ in exactly two places, both of which the case has to
+ * be able to see: WHICH pointer is masked into `DMA_U` (source for 400, destination for 430) and
+ * which pointer goes into `DMA_L`, and the TRIGGER NIBBLE (0x12 vs 0x02).
+ *
+ * THE TWO `rlwinm`s ARE TRANSCRIBED FROM THE RETAIL WORDS, NOT FROM THE DECOMP'S MACROS
+ * (trap (NNN)). `src/OSCache.c` spells them `extrwi r6, blocks, 5, 25`, `clrlwi src, src, 3` and
+ * `clrlslwi r6, blocks, 30, 2`; `port_retail.py` prints the binary's own words:
+ *
+ *     805ED400  rlwinm r6, r5, 30, 27, 31      ->  (rotl32(blocks,30)) & 0x0000001F
+ *     805ED404  rlwinm r4, r4, 0, 3, 31        ->  src & 0x1FFFFFFF
+ *     805ED410  rlwinm r6, r5, 2, 28, 29       ->  (rotl32(blocks, 2)) & 0x0000000C
+ *
+ * and each mask is the one the project's own renderer emits for that word
+ * (`chunk_0378_text1_805EC1C0.c:16351`, `:16358`). **THE CONVENTION IS NOT NEGOTIABLE AND WAS
+ * ARBITRATED ONCE FOR THE WHOLE LAYER** - see `fn_805ED5A0`'s note: the mask counts MB..ME from the
+ * MSB and `dolrecomp_rotl32` is a LEFT rotate, so `rlwinm rA,rS,SH,MB,ME` is
+ * `((v << SH) | (v >> (32-SH))) & mask`. (Trap (TTT).)
+ *
+ * `rotl32(blocks, 30)` is written out rather than folded to `blocks >> 2` on purpose: the fold is
+ * correct and it hides WHICH instruction this is, and the whole point of this layer's style is that
+ * a reader can check one line against one retail word.
+ *
+ * Two readings agree instruction for instruction: this block and
+ * `python tools/port_retail.py 0x805ED400 36 --follow` / `0x805ED430 36 --follow`.
+ * ============================================================================================= */
+/* the renderer's `dolrecomp_rotl32`, transcribed - the rotate every `rlwinm` here is stated with */
+static u32 tls_rotl32(u32 value, u32 sh) {
+    sh &= 31u;
+    return sh ? ((value << sh) | (value >> (32u - sh))) : value;
+}
+
+void fn_805ED400(void* dest, void* src, u32 blocks) {
+    u32 r6, r4;
+    r6 = tls_rotl32(blocks, 30u) & 0x0000001Fu;   /* rlwinm r6, r5, 30, 27, 31  @0x805ED400 */
+    r4 = (u32)(uintptr_t)src & 0x1FFFFFFFu;       /* rlwinm r4, r4, 0, 3, 31    @0x805ED404 */
+    r6 = r6 | r4;                                 /* or     r6, r6, r4          @0x805ED408 */
+    tls_platform_set_dma_u(r6);                   /* mtdmau r6                  @0x805ED40C */
+    r6 = tls_rotl32(blocks, 2u) & 0x0000000Cu;    /* rlwinm r6, r5, 2, 28, 29   @0x805ED410 */
+    r6 = r6 | (u32)(uintptr_t)dest;               /* or     r6, r6, r3          @0x805ED414 */
+    r6 = r6 | 0x12u;                              /* ori    r6, r6, 0x12        @0x805ED418 */
+    tls_platform_set_dma_l(r6);                   /* mtdmal r6                  @0x805ED41C */
+}
+
+void fn_805ED430(void* dest, void* src, u32 blocks) {
+    u32 r6, r3;
+    r6 = tls_rotl32(blocks, 30u) & 0x0000001Fu;   /* rlwinm r6, r5, 30, 27, 31  @0x805ED430 */
+    r3 = (u32)(uintptr_t)dest & 0x1FFFFFFFu;      /* rlwinm r3, r3, 0, 3, 31    @0x805ED434 */
+    r6 = r6 | r3;                                 /* or     r6, r6, r3          @0x805ED438 */
+    tls_platform_set_dma_u(r6);                   /* mtdmau r6                  @0x805ED43C */
+    r6 = tls_rotl32(blocks, 2u) & 0x0000000Cu;    /* rlwinm r6, r5, 2, 28, 29   @0x805ED440 */
+    r6 = r6 | (u32)(uintptr_t)src;                /* or     r6, r6, r4          @0x805ED444 */
+    r6 = r6 | 0x02u;                              /* ori    r6, r6, 0x02        @0x805ED448 */
+    tls_platform_set_dma_l(r6);                   /* mtdmal r6                  @0x805ED44C */
 }

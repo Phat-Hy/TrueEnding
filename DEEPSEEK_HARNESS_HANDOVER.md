@@ -21959,3 +21959,72 @@ one-body closure. What is left of the root's closure: the 1 036-byte root itself
 `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) - both gated behind `fn_805ED460`, whose callee
 `fn_805ED400` is an ASM body **in the 166** that only moves DMA registers, i.e. a transcription that
 copies nothing - and `fn_800910D4` (1 456 B).
+
+#### 5c.46 AP-FV (BATCH 20) — **THE TWO LOCKED-CACHE DMA PROGRAMMERS LAND AND THE LINK MOVES FOR THE FIRST TIME IN NINE BATCHES: 166 → 164 distinct, `228 = RESOLVED 64 + still-missing 164` — and `fn_805ED5A0` IS CORRECTED, because a `rlwinm`'s mask is MSB-numbered and the pair of implementations had agreed on the wrong four bits for two batches.**
+
+`228 = RESOLVED 64 + still-missing 164` (**was 62 + 166**), `READY 156 / BLOCKED 3` (was 158 / 3;
+share 0.488 %, unchanged), link **164 distinct**, vectors **91 + 49 + 518**, units **5/5 + 19/19**,
+proto **51 = 51 + 0** with `28 call sites = 18 compatible + 10 refused`, data layer **609 = 382 + 224 +
+3** (**NO new symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 47
+kinds**. **No runner byte moved, so no gate is owed.**
+
+**THE BODIES.** `fn_805ED400` (LC → RAM) and `fn_805ED430` (RAM → LC), `src/OSCache.c:222`/`:235`, are
+**36 PPC bytes and 9 instructions each**, and they are the callees of `fn_805ED460`/`fn_805ED500` —
+COMPILED bodies in the 990 tree — which is what put them in front of the focus pair. Their whole
+observable is two SPRs:
+
+    DMA_U = (rotl32(blocks,30) & 0x1F) | ( p & 0x1FFFFFFF)      p = src for 400, dest for 430
+    DMA_L = (rotl32(blocks, 2) & 0x0C) | q | trigger            q = the other,  0x12 / 0x02
+
+**THE LINK MOVES BECAUSE THESE ARE CALLED FROM COMPILED C**, not from `asm` bodies — the first identity
+change since AP-FJ: `port_boot_order.py` reads 156 READY.
+
+**1. A `rlwinm` CONVENTION HAD TO BE ARBITRATED FIRST, AND THE PROJECT HAD ALREADY GOT IT WRONG ONCE.**
+These bodies are two `rlwinm`s each, and MB..ME's direction is not answerable from one instruction.
+It is answerable from a body that SETS a bit and one that CLEARS it: the LC enable does `oris r4,r4,0x100F`
+(HID2 |= 0x10000000) and the LC disable does `rlwinm r4,r4,0,4,2`, which the renderer emits as
+`& 0xEFFFFFFF` (`chunk_0378:13141`, `:16315`) — only the MSB-numbered reading makes the disable clear
+the enable's own bit. So `rlwinm rA,rS,SH,MB,ME` is `((rS << SH) | (rS >> (32-SH))) & mask`, mask
+counting MB..ME FROM THE MSB, and **every `rlwinm`-derived expression already landed in this layer
+follows it** — which is how the one exception was found.
+
+**2. `fn_805ED5A0` READ THE WRONG FOUR BITS AND `differing: 0` COULD NOT SEE IT.** It polls HID2 with
+`rlwinm r4,r4,8,28,31` and was landed (AP-FS, §26.2) as `(HID2 >> 8) & 0xF`; it is `(HID2 >> 24) & 0xF`.
+**Both implementations said `>> 8`, so they agreed** — the only branch that could separate the two is
+the permanent spin, and the case set is confined to the cell that terminates for every 4-bit extraction.
+**Trap (UUU): a pair of implementations cannot catch a SHARED misreading; only a third reading of the
+instruction can** — here the renderer plus the enable/disable pair. Corrected in FOUR places: the port,
+the oracle, the report's `ql=` field (**an expression copied into the report is a third copy** — (VVV)),
+and the case SEED, whose `q` axis was DEAD at bits 8..11 and now sits at bits 24..27: `ql=` read 0 on
+all 43 lines before and now reads 0..15 with the predicted **3 x 11 + 2 x 5 = 43**.
+
+**3. THE CASE SET, AND A THIRD IMPLEMENTATION OF EVERY LINE.** Two axes — a SPARSE block table
+(`0,1,2,3,4,127,128,0xFFFFFFFF`, because only bits 0..1 and 2..6 of the count reach the fields, so a
+dense `0..N` would exercise one field only) and the alignment of both addresses. Census predicted and
+matched: 2 048 / 47 = 43 ordinals per kind, blocks **6/6/6/5/5/5/5/5**, all four alignments. **Then all
+86 emitted lines were recomputed from the operands by a THIRD implementation** (30 lines of Python
+written from the retail words, not from either C side): **0 mismatches**. `test_lc_dma()` adds 9 hand
+checks, including that `blocks = 4` and `blocks = 132` program the SAME pair — the fields are lossy and
+the count is NOT `blocks * 32`.
+
+**4. THREE PLACES THE RUNNER AND THIS LAYER DIFFER, ALL NAMED.** The runner replaces both functions at
+FUNCTION level with `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)`
+(`recomp/replacements.c:7381`, `:7399`), so the retail bodies never execute there; here the
+transcription programs two SPRs and **moves nothing**, so a caller's locked-cache contents are whatever
+its case seeded — trap (PP) at its sharpest. `mtdmau`/`mtdmal` have NO cpu.c model (they render as
+`ppc_fallback_instruction`), so the oracle keeps two statics and the port two platform statics: the
+comparison is between two transcriptions of ONE rendering. And the tree's own types win and are NOT
+`const` (`include/revolution/os/OSCache.h:24`) — the first draft's `const void*` was a CONFLICTING
+DECLARATION that failed the platform build in one line.
+
+**5. WHAT IT REFUSED, DID NOT PLACE, WHAT IT INTRODUCED.** Refused: the transfer (no engine modelled —
+named, not hidden) and every input where `DMAQL > len` (a permanent spin, derived and not driven). Not
+placed: nothing. **No data symbol.** Introduced: the two bodies + `tls_rotl32` in `cache.c`, TWO prototypes with the tree's types, kinds **45/46**, the sparse block table and the
+alignment axis, `TLS_CASE_DMA_ST`/`_SRC`/`_DST`, two oracle models, two probe arms, one report arm, the
+platform's `tls_platform_dma_u/l`, `test_lc_dma()` (9 checks), two skip-list entries, the `fn_805ED5A0`
+correction in four places, and **three traps (TTT)/(UUU)/(VVV)**.
+
+**6. THE QUEUE NOW.** `164 missing, READY 156 / BLOCKED 3`, share 0.488 %. **The focus pair's gate is
+now only `fn_805ED460`, which is COMPILED** — so `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) are
+next, and after them `atn_Model_updateMatrices`'s closure is the 1 036-byte root plus `fn_800910D4`
+(1 456 B) = **2 bodies / 2 492 B**.

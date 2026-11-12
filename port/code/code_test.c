@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 45, 1, { 0x4050D5CD } },
-    { 46, 1, { 0x44A20E11 } },
-    { 47, 1, { 0x423B2FD8 } },
-    { 48, 4, { 0x00000000, 0x7FC00000, 0xCBFFFFFE, 0xC37E8000 } },
-    { 49, 13, { 0x00000000, 0x3EAD8969, 0x3F1A4A67, 0xBF38EFD6, 0x00000000, 0x3F2F4B9C, 0x3EBCB072, 0x3F20F494, 0x00000000, 0x3F2529B6, 0xBF35306A, 0xBE935896, 0x00000000 } },
-    { 50, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 51, 2, { 0x00000000, 0xDBE03E43 } },
-    { 52, 2, { 0x40081B48, 0x420F0607 } },
-    { 53, 1, { 0x00000000 } },
-    { 54, 1, { 0x40001204 } },
-    { 55, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 56, 1, { 0x0C000000 } },
-    { 58, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 59, 1, { 0x018AEBEC } },
-    { 60, 1, { 0xFFFFFFFF } },
-    { 61, 1, { 0x00000000 } },
-    { 72, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 73, 13, { 0x00000000, 0x44975387, 0x44980F3A, 0x448A2D69, 0xC4996626, 0x4355EF3F, 0x44A9033A, 0x4491D650, 0xC275FC16, 0xC2A0FBBC, 0xC31940C2, 0xC3081701, 0x42936E9D } },
-    { 74, 13, { 0x00000000, 0xC20AD6FD, 0xC009AC38, 0x42030237, 0xC206FA2A, 0x40006381, 0x420266EC, 0xC00C355B, 0x4202EAFE, 0x40041645, 0x400092E0, 0x420BA8BF, 0x40099F12 } },
+    { 47, 1, { 0xC28D11E0 } },
+    { 48, 1, { 0x7FC00000 } },
+    { 49, 1, { 0x423C7D39 } },
+    { 50, 4, { 0x00000000, 0x42DDE69A, 0xC20E992D, 0x4290C32D } },
+    { 51, 13, { 0x00000000, 0xBEC5306F, 0xBD6AD42E, 0x3F6BCBBD, 0x00000000, 0x3F4780F9, 0xBF0E0759, 0x3E95288F, 0x00000000, 0x3EFD1668, 0x3F547B48, 0x3E8446B4, 0x00000000 } },
+    { 52, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 53, 2, { 0x00000000, 0x9F9131A5 } },
+    { 54, 2, { 0xC20FE382, 0x40054CF9 } },
+    { 55, 1, { 0x00000000 } },
+    { 56, 1, { 0x7F800001 } },
+    { 57, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 58, 1, { 0x00000000 } },
+    { 60, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 61, 1, { 0x2E003D3A } },
+    { 62, 1, { 0xFFFFFFFF } },
+    { 63, 1, { 0x00000000 } },
+    { 74, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 75, 13, { 0x00000000, 0xC28F9575, 0x40951E5E, 0xBEF27ED6, 0x42D58BAE, 0xC355274D, 0xC307EB5F, 0x44A44B42, 0x437D12C2, 0xC30E8909, 0xC279A750, 0x4496C404, 0x433321C8 } },
-    { 84, 1, { 0x4004F3D2 } },
-    { 90, 1, { 0x4482E1DB } },
-    { 91, 1, { 0x449098D5 } },
-    { 92, 1, { 0x406AC0A7 } },
-    { 93, 4, { 0x00000000, 0xC48DFAAC, 0xC20E1A83, 0x448D9B65 } },
-    { 94, 13, { 0x00000000, 0xBF7C67AD, 0x3DEAF717, 0x3DF8873D, 0x00000000, 0xBE031105, 0xBF7C6397, 0xBDDCDA4A, 0x00000000, 0x3DDBAF39, 0xBDF98FBE, 0x3F7C9A9F, 0x00000000 } },
-    { 95, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 96, 2, { 0x00000000, 0x0A20A260 } },
-    { 97, 2, { 0xC2070CE7, 0xC00DA51A } },
-    { 98, 1, { 0x42037A65 } },
-    { 99, 1, { 0x00000000 } },
-    { 100, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 101, 1, { 0xC00DAF60 } },
-    { 103, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 104, 1, { 0x72D6652C } },
-    { 105, 1, { 0x00000002 } },
-    { 106, 1, { 0x81703006 } },
-    { 117, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 118, 13, { 0x00000000, 0x44676285, 0x442E6DDC, 0x43C5A4F5, 0x4370E138, 0x4413453F, 0x446E5547, 0x44AD77E4, 0x44B5B443, 0x434B0625, 0x4446607B, 0x44C1305C, 0x442AFD7E } },
-    { 119, 13, { 0x00000000, 0xC2025492, 0xC0016AC9, 0x420E7594, 0xC207E3E3, 0xC00CF7E6, 0x42032E0D, 0xC2067808, 0x420E3BC7, 0xC008467A, 0xC0092391, 0xC20A87BC, 0xC008BFEB } },
-    { 120, 13, { 0x00000000, 0xC601B9C3, 0xC60A0EB9, 0xC400E720, 0x44088F7C, 0x42023BFF, 0x420A9952, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000 } },
-    { 129, 1, { 0x40095E75 } },
+    { 76, 13, { 0x00000000, 0xC005415B, 0xC00086FE, 0x400D0245, 0xC00C8EE0, 0xC20F74BF, 0xC202FB12, 0x4000DF49, 0xC2026014, 0xC009CC63, 0xC008C666, 0x4203AA8D, 0x4207CA88 } },
+    { 77, 13, { 0x00000000, 0xC10D1913, 0xFF800000, 0x7F800000, 0x7FC00000, 0xC30FABF7, 0x7F800000, 0xFF800000, 0x7FC00000, 0x41049B1B, 0xFF800000, 0x7F800000, 0x7FC00000 } },
+    { 86, 1, { 0x7F800000 } },
+    { 94, 1, { 0x43103FC2 } },
+    { 95, 1, { 0x4504ED2D } },
+    { 96, 1, { 0x40A0CC4A } },
+    { 97, 4, { 0x00000000, 0xC49CDAAB, 0x4492F6E2, 0xC49808E7 } },
+    { 98, 13, { 0x00000000, 0xBF7C1194, 0xBDF118A8, 0x3E040249, 0x00000000, 0xBE092197, 0x3F7BA9D1, 0xBE0023FF, 0x00000000, 0xBDE56010, 0xBE0FD9DE, 0xBF7BD59D, 0x00000000 } },
+    { 99, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 100, 2, { 0x00000000, 0x93468924 } },
+    { 101, 2, { 0x42023FDB, 0xC000737E } },
+    { 102, 1, { 0x420343C9 } },
+    { 103, 1, { 0x00000000 } },
+    { 104, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 105, 1, { 0xC20ED554 } },
+    { 107, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 108, 1, { 0x443CD0B4 } },
+    { 109, 1, { 0x00000002 } },
+    { 110, 1, { 0x81703006 } },
+    { 121, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 122, 13, { 0x00000000, 0xC316BABB, 0xC4A01BA5, 0xC489CDA2, 0x42CBAEFA, 0x44894E13, 0x4507D956, 0x45198D8B, 0xC5198F5E, 0xC48C77A5, 0xC484CF74, 0x4298524E, 0x447E5C0B } },
+    { 123, 13, { 0x00000000, 0x420652CE, 0xC00D3BD5, 0xC20EDB30, 0xC00534CF, 0x40041BE2, 0x420269D9, 0x420BC964, 0x420A0573, 0xC0080C36, 0xC20B161D, 0xC203A0D8, 0x400C2E57 } },
+    { 124, 13, { 0x00000000, 0xC354B5F3, 0x429D704A, 0x40878464, 0x44926A3C, 0x449904E1, 0xC311A817, 0x447C29CD, 0xC50CC315, 0x449BDB65, 0xC2A69588, 0xC08E2AB0, 0x448C7D84 } },
+    { 133, 1, { 0x420F7BC9 } },
     /* 21 kind(s) covered */
 };
 
@@ -2604,6 +2604,67 @@ static void test_radar_accumulate3(void) {
        "arblend3: and the THIRD matrix is still poisoned - two records, not three");
 }
 
+/* =============================================================================================
+ * AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS - `fn_805ED400` (LC -> RAM) and
+ * `fn_805ED430` (RAM -> LC). 36 PPC bytes each, nine instructions, and their whole observable is
+ * the DMA_U/DMA_L pair, so this test states both words from the operands BY HAND (trap (XX)):
+ *
+ *     U = (rotl32(blocks,30) & 0x1F) | (pointer & 0x1FFFFFFF)     pointer = src for 400, dest for 430
+ *     L = (rotl32(blocks, 2) & 0x0C) | the other pointer | trigger  (0x12 / 0x02)
+ *
+ * with `dest = 0x8170EE00`, `src = 0x8170ED40` and `blocks = 4`:
+ *     rotl32(4,30) & 0x1F = (4 >> 2) & 0x1F = 1       rotl32(4,2) & 0x0C = 16 & 0x0C = 0
+ *     0x8170ED40 & 0x1FFFFFFF = 0x0170ED40            0x8170EE00 & 0x1FFFFFFF = 0x0170EE00
+ * so  fn_805ED400 -> U = 0x0170ED41, L = 0x8170EE12
+ * and fn_805ED430 -> U = 0x0170EE01, L = 0x8170ED42
+ *
+ * FOUR things are being proved, and the last is the one a "natural" transcription gets wrong:
+ *   1. WHICH pointer is masked into U - src for 400, dest for 430 - and which goes into L;
+ *   2. the TRIGGER: 0x12 for LC -> RAM, 0x02 for RAM -> LC (one nibble, and it is the only
+ *      difference between the two bodies that is not an operand choice);
+ *   3. the TOP THREE BITS of the masked pointer are CLEARED (`rlwinm ...,0,3,31` = `& 0x1FFFFFFF`),
+ *      so the field is the RAM offset and not the guest address;
+ *   4. THE FIELDS ARE LOSSY AND THE COUNT IS NOT `blocks * 32`: only blocks' bits 0..1 and 2..6
+ *      reach the words, so blocks = 4 and blocks = 132 program the SAME pair. That is the retail's
+ *      own arithmetic, and it is why the case table is sparse rather than 0..N.
+ * ============================================================================================= */
+static void test_lc_dma(void) {
+    const u32 dest = TLS_CASE_LCDMA_DST;          /* 0x8170EE00 */
+    const u32 src  = TLS_CASE_LCDMA_SRC;          /* 0x8170ED40 */
+
+    /* ---- fn_805ED400: LC -> RAM ------------------------------------------------------------- */
+    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
+    ok(tls_platform_dma_u() == 0x0170ED41u,
+       "lcdma: 400 with blocks 4 programs U = (rotl32(4,30)&0x1F) | (src & 0x1FFFFFFF) = 0x0170ED41");
+    ok(tls_platform_dma_l() == 0x8170EE12u,
+       "lcdma: 400 programs L = dest | 0x12 = 0x8170EE00 | 0x12 = 0x8170EE12 (LC -> RAM trigger)");
+
+    /* ---- fn_805ED430: RAM -> LC - the two pointers SWAP roles and the trigger changes ---------- */
+    fn_805ED430((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
+    ok(tls_platform_dma_u() == 0x0170EE01u,
+       "lcdma: 430 masks the DESTINATION into U: (1) | (0x8170EE00 & 0x1FFFFFFF) = 0x0170EE01");
+    ok(tls_platform_dma_l() == 0x8170ED42u,
+       "lcdma: 430 puts the SOURCE in L with the 0x02 trigger: 0x8170ED40 | 0x02 = 0x8170ED42");
+
+    /* ---- a saturated count: every field of both words is set ---------------------------------- */
+    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 0xFFFFFFFFu);
+    ok(tls_platform_dma_u() == 0x0170ED5Fu,
+       "lcdma: blocks 0xFFFFFFFF gives (0x1F) | 0x0170ED40 = 0x0170ED5F - the five-bit field saturates");
+    ok(tls_platform_dma_l() == 0x8170EE1Eu,
+       "lcdma: and L = (0x0C) | 0x8170EE00 | 0x12 = 0x8170EE1E - the two-bit field saturates too");
+
+    /* ---- the fields are LOSSY: 4 and 132 differ only above bit 7, so they must agree ----------- */
+    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
+    ok(tls_platform_dma_u() == 0x0170ED41u && tls_platform_dma_l() == 0x8170EE12u,
+       "lcdma: blocks 4 again - the pair is deterministic");
+    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 132u);
+    ok(tls_platform_dma_u() == 0x0170ED41u && tls_platform_dma_l() == 0x8170EE12u,
+       "lcdma: blocks 132 programs the SAME words as blocks 4 - only bits 0..6 of the count reach "
+       "the fields, so the count is NOT blocks*32");
+    ok(tls_platform_dma_u() != 0x8170EE12u,
+       "lcdma: and U is not L - the two words are not interchangeable");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -2720,7 +2781,9 @@ int main(void) {
      * pointer's advance is compared beside the thirty-six floats the body writes through it. */
     test_radar_accumulate3();
     tls_flush();
-
+    /* AP-FV: the two locked-cache DMA programmers - two SPR words each, stated from the operands. */
+    test_lc_dma();
+    tls_flush();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }
