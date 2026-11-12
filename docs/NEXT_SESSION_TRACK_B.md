@@ -1,17 +1,66 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> The banner below is the newest one (AP-FZ); anything older is in this file's history:
+> The banner below is the newest one (**AP-GC**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §33 (AP-FZ)**, §32 (AP-FY), §31 (AP-FX),
-> §30 (AP-FW), §29 (AP-FV),
+> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §36 (AP-GC)**, §35 (AP-GB), §34 (AP-GA),
+> §33 (AP-FZ), §32 (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV),
 > §28 (AP-FU), §27 (AP-FT), §26 (AP-FS), §25 (AP-FR), §24 (AP-FQ), §23 (AP-FP) and the earlier §1–§22.
-> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-FY at the END of that file (AP-FZ has
-> only in `docs/PHASE1_CODE_LAYER.md` §33 — but AP-FP
+> The platform layer's own record is **`docs/PHASE1_PLATFORM_MODEL.md` §13 (AP-GC)** — the DMA engine.
+> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GC at the END of that file** — but AP-FP
 > (BATCH 14) and AP-FQ (BATCH 15) have NO banner there at all**, because those two sessions recorded
 > themselves only in `docs/PHASE1_CODE_LAYER.md` §23/§24. Its front page is stale by many batches.
 > **Read the §5c.46 blocks from the END, newest last, or read this file.**
 
-> **§5c.46 AP-GB (BATCH 26, NEWEST): THE ENTRY CHAIN IS PRICED, AND "START THE GUEST" IS 11 BODIES /
+> **§5c.46 AP-GC (BATCH 27, NEWEST): THE LOCKED-CACHE DMA ENGINE IS MODELLED — AND MODELLING IT
+> CORRECTED BOTH BODIES' DIRECTION.** Item 0a is PAID. `tls_platform_set_dma_l` now runs
+> `tls_platform_lc_dma` SYNCHRONOUSLY (the transfer's home the brief named), so bytes move for the
+> first time in this layer's life. **AND THE TWO DIRECTION LABELS WERE INVERTED**: `DMA_U` is the
+> MAIN-MEMORY physical address (the 27-bit mask IS physical space) and `DMA_L` is the LOCKED CACHE,
+> so **`fn_805ED400` is a LOAD (main memory -> LC, nibble 0x12) and `fn_805ED430` a STORE (0x02)** -
+> the opposite of what `tls_platform.h`, `cache.c`, `tls_guest_api.h`, the kind enum and §29.1 all
+> said. Three readings settle it and NONE of them is the pair: the argument order at the call sites
+> (`lis r3,0xE000; addi r3,r3,0x1800` FIRST, the RAM cursor SECOND, retail 0x8009A184/0x8009A190 and
+> 0x8009A410/0x8009A41C — and the body masks its SECOND argument), the mask's WIDTH (27 bits is the
+> console's physical space; a 64 KiB cache offset needs 16), and the pipeline's dataflow. **Seven
+> batches of `differing: 0` were agreement about nine words, not about which pointer was which**
+> (**trap (KKKK)**, and **(LLLL)**: a model that moves no bytes cannot be WRONG about memory, so
+> `differing: 0` was true about an inverted direction). **THE TRIGGER IS FORCED, NOT CHOSEN**: `DMA_U`
+> carries five of the count's seven bits and the enable is `DMA_L` bit 1, so nothing can start until L
+> is written. Three consequences: the queue DRAINS (`HID2[DMAQL]` cleared - `fn_805ED5A0` cannot spin
+> after a transfer any more), the LC TAGS ARE NOT TOUCHED (they describe what is LOCKED; a DMA
+> overwrites bytes), and a run outside the scratchpad or into uncommitted memory is a NAMED FATAL.
+> **THE CASE SET CHANGED, EXACTLY AS THE BRIEF PREDICTED**: kinds 45/46 own two 0x1200-byte blocks
+> (`TLS_CASE_LCDMA_RAM` 0x81730000 and `TLS_CASE_LCDMA_LC` 0xE0004000), seeded WHOLE with two
+> independent patterns, because the untouched tail proves the LENGTH and the crossing pattern proves
+> the DIRECTION (the emitted lines show it: kind 45's `dr=` is constant `21479F45` on all 40 lines and
+> kind 46's `dc=` is constant `B1D5CBC5`); the old byte-alignment axis became a **32-byte block index**
+> (the low five bits of `DMAL` are FIELDS, so the old axis drove address-into-control corruption); and
+> the published state went from two words to six (`u= l= nb= lc= rm= xt=`) plus both digests, each
+> written by the DRIVER from its own decode. **`build/a5_third.py` recomputes all 80 lines from the
+> operands and the retail masks with 0 mismatches** (its first run read 48, all the INSTRUMENT), and
+> **`build/a5_mutations.py` measures the case set: 20 / 157 / (crash) / 74 / 157 differing.** **THE
+> FIRST SEED MADE THREE OF THE FIVE A CRASH** - a poison index word is a wild read for a blend that
+> scales it by 0x30 with no bound check - so the locked cache is now seeded with a VALID-BUT-DIFFERENT
+> record pattern PER BUFFER (**trap (MMMM)**; 0x1BA0 is 4 mod 28 off 0x1800, and one continuous
+> pattern brings the crash back). **THE FOCUS KINDS NOW RUN ON THE ENGINE**, which forced three
+> changes: the ROOT's cursors `def->0x20`/`->0x28` were **0** on the non-huge half (AP-FY) and a cursor
+> of 0 is a DMA of the IMAGE's first bytes — **the harness died with an access violation after 762
+> cases, located by backtrace** (`psq_load_value` <- `fn_8009A018` <- `fn_8009A2C0`) — so both
+> definition blocks now point at the seeded record arrays; **`fn_805ED460` moved** from
+> `port/platform/test_guest_stubs.c` to `port/code/focus_dma.c` so it can call the landed
+> `fn_805ED400` (trap (YYY) satisfied by the MOVE), **and it is EXCLUDED from the native link because
+> the tree already has that body** (`multiple definition of 'fn_805ED460'; OSCache.o first defined
+> here` — a GOOD failure, and the tree's own caller reaches the port's native, so the native build
+> goes through the guest's real code); and the records are seeded in main memory with the pattern
+> written TWICE so a correct transfer reproduces what AP-FW planted and **every compared value of
+> both kinds is unchanged**. Measured: `5/5 + 21/21` units (`focus_dma.c` is new), `91 + 49 + 578
+> passed 0 failed`, link **165 distinct**, `CALLED 164 = A160 + B1 + C2 + D1`, identity
+> **`229 = 64 + 165`**, **`NEWLY undefined: 0`**, **2048 / 0 over 51 kinds**, proto `55 = 55 + 0` with
+> `28 = 18 + 10`, **990/990**, native link **164 distinct, LINKED, `--run` exit 0**. **No runner byte
+> moved**, so **no gate is owed** (binary still `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`,
+> reconcile 2 887). Detail: `docs/PHASE1_CODE_LAYER.md` §36, `docs/PHASE1_PLATFORM_MODEL.md` §13.
+
+> **§5c.46 AP-GB (BATCH 26): THE ENTRY CHAIN IS PRICED, AND "START THE GUEST" IS 11 BODIES /
 > 3 496 B - ALL OF THEM INVISIBLE TO EVERY LINK-BASED TOOL.** 	ools/port_entry_chain.py walks the
 > RETAIL stream from the boot vector (0x80004050), follows every `bl`, and prices each body by
 > provenance and link state. Depth 1: **11 bodies**, of which **3 are asm with the specification on
@@ -258,16 +307,18 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved TWENTY-FOUR batches since AP-FC without touching it**: the code layer is now
+**And Phase 1 has moved TWENTY-FIVE batches since AP-FC without touching it**: the code layer is now
 **`229 = RESOLVED 64 + still-missing 165`** — **164 real bodies plus the CRT's `WinMain` fallback**
-(`189 = 24 implemented + 165`), **`READY 157 / BLOCKED 3`**, **91 + 49 + 566** vectors,
-**5/5 + 20/20** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`. **THE BOOT PATH HAS NO
+(`189 = 24 implemented + 165`), **`READY 157 / BLOCKED 3`**, **91 + 49 + 578** vectors,
+**5/5 + 21/21** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`. **THE BOOT PATH HAS NO
 MISSING SYMBOL LEFT** — `port_boot_order.py` prints no layer line at all and "of the missing: 0 are on
 the entry path". **AND SINCE AP-GA THE NATIVE BUILD EXISTS AND RUNS**: `port_native_link.py --run`
 links 990 objects + the port + 164 halt-on-reach stubs and executes the platform's boot sequence.
-**`atn_Model_updateMatrices` reads 0 bodies (AP-FY) and `atn_HUD_projectWorldPoints`'s closure is
-1 body / 476 B — ITS OWN ROOT, 0.342 % — which is the last body of the Phase 1 timeline and is
-writable NOW.**
+**AND SINCE AP-GC THAT BUILD'S FIRST REAL MEMORY SIDE EFFECT IS LIVE**: the locked-cache DMA moves
+bytes, the two focus kinds receive their records through it, and `atn_Model_updateMatrices`'s whole
+pipeline runs on it. **`atn_Model_updateMatrices` reads 0 bodies (AP-FY) and
+`atn_HUD_projectWorldPoints`'s closure is 1 body / 476 B — ITS OWN ROOT, 0.342 % — which is the last
+body of the Phase 1 timeline and is writable NOW.**
 
 ## State you inherit (verify, do not trust)
 
@@ -275,9 +326,9 @@ writable NOW.**
 |---|---|
 | runner | **2 259** enabled manifest rows (**335** commented: 113 `UNPROVEN`, 210 `HELD`), `port_split_bl.py --check-rows` **0 of 2 259**, reconcile clean (**2 887** rows defined), binary **`A305A6E731EE612E204EC48E9D67F31D88AA8E9A393D3F23E28CFA97C63648B6`**, manifests **`21DD1C9AED54B2BB80532B96C5DB04D10C74D308BF71C2A3C1B9F00D8BC515C7`** on both, 537 `port/native/fn_*.c` body files |
 | gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FZ rebuilt nothing the runner links |
-| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 20/20`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`566 passed, 0 failed`** · `link: 165 distinct` · `CALLED 164 = A 160 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` (`WinMain`) · **`229 = RESOLVED 64 + still-missing 165`** · **`NEWLY undefined: 0`** (AP-GA re-derived the baseline, and made it TRACKED: `port/link_baseline_ga.txt`, 229 names - the 228 lived in a gitignored artifact and was captured while the data layer still placed a FUNCTION) |
-| native link | `python tools/port_native_link.py [--run] [--call <symbol>]` → **pass 1 asks the LINKER for the gap (164 distinct, NO truncated line)**, **pass 2 stubs every gap symbol and LINKS**, and `--run` **executes the platform's boot sequence and prints it**: exit 0, entry 0x80004050, 10 sections, static end 0x808893B0, arena 0x8089B3C0..0x81700000, SDA 0x808856C0/0x808885A0, timebase 60750000 Hz, 164 stubs / 0 reached. **`--call` starts the guest at a named body** (`OSGetMEM1ArenaLo` → 0x8089B3C0; `fn_8061BB70` → `HALT: IOS_Close (not native yet)`). **THE FIRST NATIVE EXECUTION (AP-GA).** The old 548 → 166 → 164 ladder is history; the wall was ONE function placed as data, not a code model, and AP-FZ's (FFFF) is corrected (true for function symbols, false for data) |
-| code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies incl. `PSMTXConcat`), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c`, `town.c`, `strings.c`, `dungeon.c` (8 bodies + `mem_getAllocSize` + `mem_alloc`), `lockon.c`, `cache.c` (the HID0 trio, `fn_805ED2C0`, `DCZeroRange`, `fn_805ED5A0`, **`fn_805ED400`, `fn_805ED430`**), `depth.c`, `minimap.c`, **`focus.c` (6 bodies: `fn_8009A490`, `fn_8009A504`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`)**, `event_mgr.c`, `radar.c` (4 bodies), **`compass.c` (`fn_800910D4`)**, `tls_guest_call.c`, `code_test.c` (**566 checks**), `code_cases.h` (**51 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h`, `tls_guest_api.h` (**55 prototypes + 24 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked scratchpad, and now `tls_platform_dma_u/l`) |
+| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 21/21`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`578 passed, 0 failed`** · `link: 165 distinct` · `CALLED 164 = A 160 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` (`WinMain`) · **`229 = RESOLVED 64 + still-missing 165`** · **`NEWLY undefined: 0`** (AP-GA re-derived the baseline, and made it TRACKED: `port/link_baseline_ga.txt`, 229 names - the 228 lived in a gitignored artifact and was captured while the data layer still placed a FUNCTION). AP-GC added the 21st unit (`focus_dma.c`) and 12 checks |
+| native link | `python tools/port_native_link.py [--run] [--call <symbol>]` → **pass 1 asks the LINKER for the gap (164 distinct, NO truncated line)**, **pass 2 stubs every gap symbol and LINKS**, and `--run` **executes the platform's boot sequence and prints it**: exit 0, entry 0x80004050, 10 sections, static end 0x808893B0, arena 0x8089B3C0..0x81700000, SDA 0x808856C0/0x808885A0, timebase 60750000 Hz, 164 stubs / 0 reached. **`--call` starts the guest at a named body** (`OSGetMEM1ArenaLo` → 0x8089B3C0; `fn_8061BB70` → `HALT: IOS_Close (not native yet)`). **THE FIRST NATIVE EXECUTION (AP-GA).** The old 548 → 166 → 164 ladder is history; the wall was ONE function placed as data, not a code model, and AP-FZ's (FFFF) is corrected (true for function symbols, false for data). **AP-GC: the build's first REAL memory side effect is live** (the DMA engine), and `port/code/focus_dma.c` is on the skip list because the tree's `OSCache.o` already defines `fn_805ED460` - linking both is `multiple definition` (measured) |
+| code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies incl. `PSMTXConcat`), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c`, `town.c`, `strings.c`, `dungeon.c` (8 bodies + `mem_getAllocSize` + `mem_alloc`), `lockon.c`, `cache.c` (the HID0 trio, `fn_805ED2C0`, `DCZeroRange`, `fn_805ED5A0`, **`fn_805ED400` = LOAD, `fn_805ED430` = STORE** - AP-GC corrected both directions), `depth.c`, `minimap.c`, **`focus.c` (6 bodies: `fn_8009A490`, `fn_8009A504`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`)**, `event_mgr.c`, `radar.c` (4 bodies), **`compass.c` (`fn_800910D4`)**, `tls_guest_call.c`, **`focus_dma.c` (AP-GC: the harnesses' transcription of the tree's COMPILED `fn_805ED460`, excluded from the native link)**, `code_test.c` (**578 checks**), `code_cases.h` (**51 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h`, `tls_guest_api.h` (**55 prototypes + 24 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked scratchpad, `tls_platform_dma_u/l`, and AP-GC's decode + `tls_platform_lc_dma` engine + transfer counter) |
 | the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**51 kinds**) · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
 | the prototypes | `python tools/port_code_proto.py` → **55 implemented = 55 defined + 0** · call sites **28 = compatible 18 + refused 10 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`). The 6 argument-less refusals are `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211`, `:218`; the 4 new ones are `fn_805ED400`/`fn_805ED430` at `OSCache.c:55/58/72/75` — **"the unit has no visible prototype"**, which is a SCANNER limitation, not a type conflict (`include/revolution/os/OSCache.h:24` declares them and the tree compiles). **The AP-FL…AP-FY bodies have NO call site at all** (called only from `asm` bodies) — and the scanner is COMMENT-BLIND |
 | data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --map build/symbols.map --rsp build/defsym_args.rsp` → **census 609 = placed 381 + CODE 225 + unresolved 3** (AP-GA moved ONE symbol, `PlayRecordCallback_805F7050`, from DATA to CODE), **372 from the name + 9 from the map**, **11 suffix cross-checks: 11 agree / 0 conflict**, all 381 in MEM1, 381 lines in the rsp. The `6D73C09F…` value the earlier briefs quoted is **NOT reproducible by any tool in the tree** — treat the CENSUS as the fixed point. **`port/defsym_extra.txt` is TRACKED and must stay complete** (AP-FG trap (b)) |
@@ -289,7 +340,8 @@ writable NOW.**
 | cheapest closures | `bloom_processPasses` 2/1 460 · `fn_8022A930` 7/5 696 · `fn_80209960` 7/5 696 · **`atn_HUD_projectWorldPoints` 2 bodies / 1 512 B** · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies** |
 | image | `orig/main.dol` is the load source (retail, 8 178 976 B, entry 0x80004050, 10 sections, bss 0x807C66C0 + 0xC2CF0 = 0x808893B0). `build/SLSEXJ/main.elf` is the decomp's REBUILD and is **NOT the load source and NOT an address table** |
 | derived boot values | `_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, `_db_stack_addr` 0x8089B3B0, `__ArenaLo` 0x8089B3C0, `__ArenaHi` 0x81700000, `_SDA_BASE_` 0x808856C0 (r13), `_SDA2_BASE_` 0x808885A0 (r2) |
-| the locked scratchpad | **0xE0000000 + 64 KiB, mapped**; 512 tags of 32 B; `tls_platform_lc_dcbz_l` is cpu.c's `ppc_dcbz_l`; a machine check there is a NAMED FATAL. `dcbz` (NOT `_l`) has **no cpu.c model** — the reference is the chunk's inline rendering (§25.5). **HID2's queue field is bits 24..27 = `(HID2 >> 24) & 0xF`** (AP-FV corrected this; it was 8..11 for two batches) |
+| the locked scratchpad | **0xE0000000 + 64 KiB, mapped**; 512 tags of 32 B; `tls_platform_lc_dcbz_l` is cpu.c's `ppc_dcbz_l`; a machine check there is a NAMED FATAL. `dcbz` (NOT `_l`) has **no cpu.c model** — the reference is the chunk's inline rendering (§25.5). **HID2's queue field is bits 24..27 = `(HID2 >> 24) & 0xF`** (AP-FV corrected this; it was 8..11 for two batches) - **and AP-GC's engine DRAINS it on every transfer** |
+| the DMA engine (AP-GC) | `tls_platform_set_dma_l` decodes `DMA_U`/`DMA_L` and runs `tls_platform_lc_dma(lc, mem, blocks, load)` SYNCHRONOUSLY: `DMA_U` = the main-memory PHYSICAL address (27 bits) + count bits 2..6, `DMA_L` = the LOCKED CACHE + count bits 0..1 + enable (bit 1) + direction (bit 4, 1 = LOAD), `blocks` 7 bits with **0 = 128**, 32 bytes per block. `fn_805ED400` LOADS and `fn_805ED430` STORES - **the opposite of what every file said until AP-GC.** The tags are NOT touched by a transfer; a run outside the scratchpad or into uncommitted memory is a NAMED FATAL; `tls_platform_dma_transfers()` is the counter the case publishes as `xt=`. Detail: `docs/PHASE1_PLATFORM_MODEL.md` §13 |
 | endianness | `port_endian.py --scan` → `1051 + 10 + 79 == 1140` (pass 1), `51 + 13 + 10 == 74` (pass 2), `296 = 193 + 103 + 0` (pass 3); `port_build.py --be --endian-scan` → **990/990, 8 excluded** |
 | excluded units (8) | `memcpy.c`, `memset.c`, `msl_c.c`, `msl_cpp.c`, `OSError.c`, `__init_hardware.c`, `OSAlarm.c`, `OSContext.c` |
 | held rows | all 335 measured on this tree, 0 of 319 dispatch (AP-EW, two gates, ledger bit-identical). `hold_cause.py`'s buckets are SCREENING HINTS, not causes |
@@ -299,14 +351,14 @@ writable NOW.**
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next65 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next66 -Frames 900
 ```
 
 `TLS_*` is scrubbed by the script; take `logs_ap/HOST.lock`, delete it after, ONE `tls_runner` at a
 time (`Get-Process` first). **Accepted reference**: frame 180 AND frame 300 both read **321 000 blks**,
 frame 300 CPU low-teens / high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–35 s. **Every
 control in this series has read exactly that** (`base_next45` … `base_next54`, `base_next56`,
-`base_next59`, `base_next61`, `base_next64`; `base_next57`/`base_next58`/`base_next60`/`base_next62`/`base_next63` were
+`base_next59`, `base_next61`, `base_next64`, `base_next65`; `base_next57`/`base_next58`/`base_next60`/`base_next62`/`base_next63` were
 left unused by sessions that moved no runner byte): the newest read **321 000 at both frames**, shadow
 **0 page(s) differ**, exit 0, ~37 s, `[AuroraPublish]` 500 frame(s) / 233 draw(s) / 16 copy cmd(s) / failures 0. **A slow host is
 NOT a defect: the block counts and the shadow are the readings that do not move.** A 900-frame run
@@ -315,14 +367,14 @@ cannot read the handover or vtx2100: **READ THE FRAME ROWS**, not the RENDER/STA
 ## Then verify the inherit, and stop if any disagrees
 
 ```powershell
-git log --oneline -4                         # HEAD is THIS BRIEF'S own commit; under it are the AP-GA batch (BATCH 25), the AP-FZ batch 58c91481 and the AP-FY batch 098d8169. If those are not your top three, STOP and re-read this file.
+git log --oneline -4                         # HEAD is THIS BRIEF'S own commit; under it are the AP-GC batch (BATCH 27), the AP-GB batch (BATCH 26) and the AP-GA batch (BATCH 25). If those are not your top three, STOP and re-read this file.
 python tools/port_split_bl.py --check-rows   # 0 of 2259
 python tools/port_reconcile_rows.py          # clean (2887 rows defined)
 Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… on both
 Get-FileHash build\recomp\tls_runner.exe     # A305A6E7… = logs_ap\exe_batch72.sha256
 python tools/port_endian.py --scan           # 1140 / 74 / 296 and THREE identities that add up
 python tools/port_image.py                   # the retail DOL census, the stack derivation, the SDA pair
-python tools/port_platform.py                # 5/5 + 20/20, 91 + 49 + 566, link 165 distinct, CALLED 164 = A160+B1+C2+D1, identity 229 = 64 + 165, NEWLY undefined: 0
+python tools/port_platform.py                # 5/5 + 21/21, 91 + 49 + 578, link 165 distinct, CALLED 164 = A160+B1+C2+D1, identity 229 = 64 + 165, NEWLY undefined: 0
 python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (51 kinds)
 python tools/port_code_proto.py              # 55 = 55 + 0 ; call sites 28 = 18 + 10 refused ; 0 incompatibles
 python tools/port_chain.py atn_HUD_projectWorldPoints   # 1 body / 476 B — the last body of Phase 1
@@ -339,31 +391,35 @@ python tools/port_native_link.py --run --call fn_8061BB70        # HALT: IOS_Clo
 `TLS_NATIVE_CHARGE=1;TLS_NATIVE_CHECK=1;TLS_NATIVE_SELFTEST=1;TLS_NATIVE_LEDGER=1;TLS_NATIVE_REGS=1`.
 A bare invocation measures a different timeline that fails 3/3 plausibly. **No gate is owed for Phase
 1 work** — it is a compile pass rate and a census identity, not a picture. Any ROW batch still owes
-the full gate, and the next free exe_batch number is **73**.
+the full gate, and the next free exe_batch number is **73** (AP-GC moved no runner byte either).
 
 ## Next work, in order
 
-**0. ITEM (d) IS DONE: THE NATIVE BUILD LINKS, BOOTS AND CAN START AT A NAMED BODY. WHAT IT OWES NOW,
-IN THIS ORDER.**
+**0. ITEM (d) IS DONE AND ITS SECOND HALF IS PAID: THE NATIVE BUILD LINKS, BOOTS, STARTS AT A NAMED
+BODY, AND SINCE AP-GC ITS FIRST REAL MEMORY SIDE EFFECT IS LIVE. WHAT IT OWES NOW, IN THIS ORDER.**
 
-**0a. THE DMA MODEL FOR THE LOCKED CACHE — the right second half of item (d), and the next real
-model.** `fn_805ED400`/`fn_805ED430` (landed, AP-FV) program `DMA_U`/`DMA_L` and **move NO
-MEMORY**; `mtdmau`/`mtdmal` have no `cpu.c` model either (trap (PP)), so a caller reads whatever
-its case seeded. `recomp/replacements.c:7381`/`:7399` is the reference:
-`memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)`. **Decide WHERE the transfer lives** — the
-platform's `mtdmau` setter (trigger on the nibble, copy synchronously, then `fn_805ED5A0`'s spin
-sees an empty queue) is the honest place — and note that **a real transfer is a CASE-SET change as
-well as a model change**: kinds 45/46 pass `TLS_CASE_LCDMA_SRC`/`DST`, real MEM1 addresses 4 KiB
-apart, so a real 128-block transfer would run into other case blocks. Measure the 2 048-case
-consequence and say what it costs.
+**0a. THE DMA MODEL FOR THE LOCKED CACHE — PAID IN AP-GC (§36 of `PHASE1_CODE_LAYER.md`, §13 of
+`PHASE1_PLATFORM_MODEL.md`).** The transfer lives in `tls_platform_set_dma_l` and runs
+`tls_platform_lc_dma` SYNCHRONOUSLY; the case set was rebuilt (two 0x1200-byte blocks, two patterns,
+both digests, a 32-byte block index); the 2 048-case consequence was measured (`differing: 0`), the
+third implementation agrees on all 80 lines, and the mutations read 20 / 157 / (crash) / 74 / 157.
+**The measurement also corrected both bodies' DIRECTION** - `fn_805ED400` is a LOAD and
+`fn_805ED430` a STORE, and `DMA_U` holds main memory - which five files had backwards. Two follow-ons
+are left, both cheap and neither a model: **(i)** the runner's `blocks * 32` stand-in differs from the
+seven-bit field for any count above 127, and the retail can never pass one (`fn_805ED460` splits at
+128) - it is DERIVED and now DRIVEN by `blocks = 0xFFFFFFFF`; **(ii)** `fn_805ED5A0`'s permanent spin
+is now unreachable-after-a-DMA in this layer, which is stated and not papered over.
 
-**0b. THE OTHER SEVEN NAMES ON THE EXIT PATH (trap (GGGG)).** `exit` is fixed (the platform and
-`main` end through `ExitProcess`), but `abort`, `malloc`, `free`, `memcpy`, `memset`,
-`puts` and `strlen` are **defined by the 990 tree in the image**, so any host-side call to them
-binds to a GUEST body. `tls_platform_os.c` already avoids them by hand (`tls_memzero`/
+**0b. THE OTHER SEVEN NAMES ON THE EXIT PATH (trap (GGGG)) — THIS IS THE NEXT MODEL-SIZED ITEM.**
+`exit` is fixed (the platform and `main` end through `ExitProcess`), but `abort`, `malloc`, `free`,
+`memcpy`, `memset`, `puts` and `strlen` are **defined by the 990 tree in the image**, so any host-side
+call to them binds to a GUEST body. `tls_platform_os.c` already avoids them by hand (`tls_memzero`/
 `tls_memcopy`/`tls_streq`) and that is why it works. The next session should decide the RULE
 (rename in the platform layer? a link-time shim? exclude the units?) and measure how many host call
-sites are exposed today — `nm` on the objects plus a grep over `port/platform`/`port/code`.
+sites are exposed today — `nm` on the objects plus a grep over `port/platform`/`port/code`. Note that
+AP-GC added one more place a host name could hide: `port/code/focus_dma.c` is on the NATIVE link's
+skip list precisely because a tree object already defines its symbol, so **the reverse hazard is real
+too** - a port file CAN collide with the tree, and the link says so in one line.
 
 **0c. WHAT DOES "START THE GUEST" MEAN — DECIDED IN AP-GB (§35): ANSWER (a), AND IT IS BOUNDED.**
 `tools/port_entry_chain.py` walks the RETAIL stream from the boot vector: the chain is **11 bodies /
@@ -432,19 +488,20 @@ lands after it: everything in `port_code_price.py` is under 0.026 %.
 
 **3. THE THIRD READING IS STILL THE INSTRUMENT THAT CATCHES THE SHARED MISREADING** (trap (UUU)):
 `build/asm_diff.py` (two readings, mechanical), `tools/cite_diff.py` (citations, catches
-OMISSIONS), `build/a4_third.py` (a third implementation), `tools/port_retail.py` (the retail
+OMISSIONS), **`build/a5_third.py`** (a third implementation of the DMA kinds: the whole of a case -
+the two words, the decode and BOTH digests - recomputed from the operands and the retail masks),
+`build/a4_third.py` (a third implementation of a float kind), `tools/port_retail.py` (the retail
 rendering) and the renderer's own C in `build/recomp/generated/chunks/`. Use at least two per body.
+**AND THE INSTRUMENT ITSELF HAS TO BE MEASURED**: `a5_third.py`'s first run read 48 mismatches and
+every one was the instrument (it copied at array index 0 instead of at the block-index axis's
+offset), which is trap (XX) - "a new test's first failure is more often the test than the body".
 
-**4. THE DMA MODEL FOR THE LOCKED CACHE IS STILL UNPAID, AND IT IS STILL THE RIGHT SECOND HALF OF ITEM
-(d).** The focus pipeline is the first landed path that NEEDS one: `fn_805ED400`/`fn_805ED430` program
-`DMA_U`/`DMA_L` and **move NO MEMORY** (`mtdmau`/`mtdmal` have no `cpu.c` model either — trap (PP)),
-so a native build that reaches the pipeline reads whatever its caller seeded.
-`recomp/replacements.c:7381`/`:7399` is the reference: `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)`.
-**Decide where the transfer lives** - in the platform's `mtdmau` setter (trigger on the nibble, copy
-synchronously, and `fn_805ED5A0`'s spin then sees an empty queue) or nowhere - and note that putting
-it in the PLATFORM changes what the 2 048-case comparison for kinds 45/46 sees: those cases pass
-`TLS_CASE_LCDMA_SRC`/`DST` (real MEM1 addresses 4 KiB apart) and a real 128-block transfer would run
-into other case blocks. **A real transfer is a case-set change as well as a model change.**
+**4. THE DMA MODEL IS PAID (§36.4), AND WHAT IT TAUGHT IS THE PATTERN FOR THE NEXT MODEL.** A
+compensation that hides a side effect cannot be checked by `differing: 0` (trap (LLLL)), so the
+instruments that DID check it were: a third implementation that recomputes the effect, a mutation
+harness that breaks the model on purpose, and a caller that says which operand is which (trap (KKKK)).
+**The next model-sized item is 0b**, and it should be attacked the same way - a rule, a measurement of
+the exposed call sites, and a case that would fail if the rule were wrong.
 
 **5. DO NOT RE-OPEN**: the FP-guard class (AP-EP), the lazy-CR0 class (AP-ET), the appendable tail
 (AP-EV), the hold class (AP-EW), the endianness retrofit (AP-EY), the platform model (AP-EZ), the
@@ -464,7 +521,14 @@ the `nr=` recorder census, and the five-input range test that picks its two halv
 **AP-GA's resolution of it: the wall was ONE FUNCTION the data layer had placed, so do not "solve" it
 with `-mcmodel=large` (it links and jumps into PowerPC - (HHHH)), with a `movabs` thunk section, by
 stubbing the data layer, by lowering the guest addresses, or by re-adding
-`PlayRecordCallback_805F7050` to the data layer.** Also do not "restore" the platform's `exit(4)`
+`PlayRecordCallback_805F7050` to the data layer**, and **AP-GC's DMA engine: `DMA_U` IS MAIN MEMORY
+and `DMA_L` IS THE LOCKED CACHE, `fn_805ED400` is a LOAD and `fn_805ED430` a STORE, `blocks` is a
+SEVEN-bit field with 0 meaning 128, and the trigger is the `DMA_L` write (it carries two of the seven
+count bits) - do not "restore" the old direction labels anywhere, do not move the copy into the two
+bodies (they are nine retail words each and the engine is the machine's), do not take the count from
+`DMA_U` alone, do not let the harnesses read the case's locked-cache seeding while the oracle moves
+bytes, and do not put `focus_dma.c` on the native link (the tree's `OSCache.o` already defines
+`fn_805ED460` - `multiple definition`, measured)**. Also do not "restore" the platform's `exit(4)`
 (the tree defines `exit`, so that call runs the GUEST's exit - (GGGG)), and do not edit
 `port/link_baseline_ga.txt` to make an identity read what you want.
 
@@ -479,7 +543,12 @@ tools/port_retail.py <addr> <bytes>`** · **`python tools/port_native_link.py [-
 `truncated` line) · **`python build/asm_diff.py <src.c> <asm-name> <retail.txt> <base>`** (the TWO-READINGS mechanical
 `extlwi`/`extrwi`/`clrlwi`/`srwi`/`slwi`) · **`python tools/cite_diff.py <src> <func> <lo> <hi>`**
 (the citation audit, §31.2 - it caught nothing this batch and that is the measurement) · **
-`build/a4_third.py`** (the pattern for a THIRD implementation of a float kind, §31.3) · `python
+`build/a4_third.py`** (the pattern for a THIRD implementation of a float kind, §31.3) · **
+`python build/a5_third.py [build/probe_ok.out]`** (AP-GC: a THIRD implementation of the DMA kinds -
+the two register words, the 7-bit decode, the transfer and BOTH digests, recomputed from the operands
+and the retail masks; 0 mismatches on all 80 lines) · **`python build/a5_mutations.py`** (AP-GC: breaks
+the DMA model five ways and prints how many lines move - 20 / 157 / (crash) / 74 / 157 - so the case
+set's power is MEASURED and not assumed) · `python
 tools/port_boot_order.py` · `python
 tools/port_bytes.py` · `python tools/port_image.py` · `python tools/port_code_price.py` · `python
 tools/port_defsym.py --from … --from … --map build/symbols.map --rsp build/defsym_args.rsp` · `python
@@ -501,7 +570,7 @@ that found the `rlwinm` and the `>> 24` defects**) · **`build/asm_diff.py`**.
 `port_progress.py --coverage` · `price_fns.py` / `port_emit_batch.py --write` / `partial_gap.py` /
 `hold_retest.py` / `hold_cause.py`.
 
-## Traps (all measured; (A)–(E), (AA)–(IIII) are the code layer's)
+## Traps (all measured; (A)–(E), (AA)–(MMMM) are the code layer's)
 
 **(A) A FIXTURE TABLE IS ONLY VALID FOR THE CASE GENERATOR THAT PRODUCED IT** — re-emit; never
 hand-edit. Changing `TLS_CASE_KINDS` re-points EVERY row: measured four times (AP-FR, AP-FS, AP-FU,
@@ -655,6 +724,24 @@ carries `#define <plain> <mangled>` aliases (15 of them, all in `OSReset.c`) and
 (`port_platform.py`, which then called a 1 204-instruction asm body "NO body anywhere"). Any table
 keyed by a name needs the alias and the base name - and the base name must be consulted only when the
 table actually carries it (`fn_800D6898` must not become `fn`).
+**(KKKK) A FIELD'S ROLE IS NOT IN THE BODY THAT WRITES IT — IT IS IN THE CALLER THAT PASSES IT.**
+`fn_805ED400` masks its SECOND argument into `DMA_U`; WHICH pointer that argument is cannot be read off
+the nine retail words, and a port and an oracle transcribed from the same nine words therefore agree
+about nothing that matters here — and did, for seven batches, about a direction that was INVERTED.
+The arbitration was a caller's argument order (retail 0x8009A184/0x8009A190, 0x8009A410/0x8009A41C),
+the mask's WIDTH (27 bits is the console's physical space, not a 64 KiB cache offset) and the
+consumer's dataflow. **When a symbol's meaning is ambiguous, find a caller before you find a definition.**
+**(LLLL) A MODEL THAT MOVES NO BYTES CANNOT BE WRONG ABOUT MEMORY, AND THAT IS WHY IT SURVIVES REVIEW.**
+`differing: 0` was TRUE about a transfer that went the wrong way, because neither side moved anything.
+**When a compensation is paid, re-read every comment that excused it** — five of them said "the
+transfer is not modelled", and one of them (the direction) was the answer.
+**(MMMM) AN ENGINE'S CASE MUST SEED BOTH SIDES, AND A POISON INDEX IS A CRASH.** A transfer's length
+and direction are only observable if the bytes it did NOT copy hold a known different value, AND the
+consumer's index words must stay in range under EVERY failure — so the alternative pattern must be
+VALID, DIFFERENT, and planted on each buffer's OWN grid (`0x1BA0` is 4 mod 28 off `0x1800`, so one
+continuous pattern puts a weight where an index goes). Measured three ways: with `0xA5A5A5A5` three of
+five mutations CRASHED the harness; with one continuous valid pattern one still did; with per-buffer
+valid patterns two do, and both are the misaligned-destination class - AP-FX's (BBBB) again.
 
 **Carried and still true**: every instrument clean is not attribution-neutral; a charge delta may be
 pure attribution; never bisect with a hand-rolled replica of the gate; a 900-frame non-dispatch
@@ -677,11 +764,13 @@ state, and `--call fn_8061BB70` names the first stub reached at run time). What 
 
 One of: **a DMA model for the locked cache** with the transfer's home decided (the platform's `mtdmau`
 setter is the honest place) and the 2 048-case consequence for kinds 45/46 measured - item 0a, the
-right second half of item (d); **the ENTRY CHAIN decided and, if (a), begun** - what "start the guest"
+right second half of item (d) — **CLOSED IN AP-GC** (§36), together with a correction nobody ordered:
+both bodies' direction labels; **the ENTRY CHAIN decided and, if (a), begun** - what "start the guest"
 means, written down before any body is transliterated (item 0c), because the retail entry and `__start`
 are `asm` and `WinMain` has no C body anywhere; **the RULE for the seven other runtime names the tree
 defines** (`abort`, `malloc`, `free`, `memcpy`, `memset`, `puts`, `strlen`) and the exposed call sites
-measured (item 0b, trap (GGGG)); **`atn_HUD_projectWorldPoints` written** - 476 B, **0.342 %**,
+measured (item 0b, trap (GGGG)) — **this is the next model-sized item**; **`atn_HUD_projectWorldPoints`
+written** - 476 B, **0.342 %**,
 `src/game_hud.c`, the LAST body of the Phase 1 timeline, closure **1 body / 476 B: itself**; a
 `main`/`WinMain` written and measured against the 165; targeted content that dispatches
 previously-unreached rows with proof; or a new measured mechanism. **Re-pricing a REFUSED note is also
@@ -710,8 +799,24 @@ ten-row lattice, **the five recorders**, `o_atn_Model_updateMatrices` and its dr
 arm, one report arm, `test_model_update_matrices()` (14 checks), one skip-list entry, **three fixes to
 `build/asm_diff.py`**, and **three traps (CCCC)/(DDDD)/(EEEE)** - and **NO data symbol**, so the
 data-layer census stayed at `609 = 382 + 224 + 3`.
+AP-GC's answer: **refused the runner's `blocks * 32` as the MODEL** (it reads the count out of the
+register, so `blocks = 0xFFFFFFFF` transfers 4 GiB - 32; the two `rlwinm`s keep SEVEN bits, and
+`fn_805ED460` never passes more than 127 so the retail never reaches the difference), refused the
+`mtdmau` setter as the TRIGGER (it carries five of the count's seven bits), refused a third copy of
+the register encoding in the platform (the primitive takes DECODED arguments and has exactly two
+callers), refused to let the harnesses keep reading the case's locked-cache seeding while the oracle
+moved bytes (a silent split), and refused the engine's own two masks as the mutation target (the decode
+absorbs them - measured 0 differing, so the mutations aim where the fields are named); **placed no data
+symbol** (data layer stays `609 = 381 + 225 + 3`); introduced the engine, its decode, its counter and
+eight constants, the `HID2[DMAQL]` drain, `port/code/focus_dma.c` **and its native-link skip entry**,
+two case blocks with two patterns, the 32-byte block index, six published words and two digests,
+`test_lc_dma` 9 -> 20, the re-seeded focus and root case sets, `build/a5_third.py`,
+`build/a5_mutations.py`, and **three traps (KKKK)/(LLLL)/(MMMM)** plus **the correction of AP-FV's
+direction labels in five files** - and **moved no runner byte**, so the manifests, the binary hash, the
+2 048-case comparison and the 990/990 build are untouched.
+
 `python tools/port_platform.py` must read **5/5 AND N/N** units compiling, **N passed 0 failed on ALL
-THREE test sets** (`91` / `49` / `566` today), the link's distinct count with its provenance split, and
+THREE test sets** (`91` / `49` / `578` today), the link's distinct count with its provenance split, and
 **baseline = RESOLVED + still-missing** with `NEWLY undefined` as its own line;
 `port_code_check.py` must read `differing: 0`; `port_code_proto.py` must read **0 incompatibles**; and
 `python tools/port_build.py --be` must still read **990/990, 8 excluded**. No gate is owed as long as
@@ -723,5 +828,7 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-GA` are used; **`AP-GB` is free**. A second
-batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`.
+**Naming**: the section tags are a namespace — `AP-EE … AP-GC` are used; **`AP-GD` is free**. A second
+batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`. **The control tag for the
+next session is `base_next66`** (`base_next65` is AP-GC's, and it read 321 000 blks at frames 180 AND
+300, shadow 0 page(s) differ, exit 0, `[AuroraPublish]` 500 / 233 / 16 / failures 0).

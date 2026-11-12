@@ -2605,64 +2605,117 @@ static void test_radar_accumulate3(void) {
 }
 
 /* =============================================================================================
- * AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS - `fn_805ED400` (LC -> RAM) and
- * `fn_805ED430` (RAM -> LC). 36 PPC bytes each, nine instructions, and their whole observable is
- * the DMA_U/DMA_L pair, so this test states both words from the operands BY HAND (trap (XX)):
+ * AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS, RE-CASED BY AP-GC (BATCH 27) when the
+ * engine that moves the bytes was modelled. 36 PPC bytes each, nine instructions, and the whole of
+ * what they DO is the `DMA_U`/`DMA_L` pair - so every word below is stated from the operands BY HAND
+ * (trap (XX)): `lc = 0xE0004000`, `ram = 0x81730000`, and for blocks = 4
  *
- *     U = (rotl32(blocks,30) & 0x1F) | (pointer & 0x1FFFFFFF)     pointer = src for 400, dest for 430
- *     L = (rotl32(blocks, 2) & 0x0C) | the other pointer | trigger  (0x12 / 0x02)
+ *     U = (rotl32(4,30) & 0x1F) | (ram & 0x1FFFFFFF) = 1 | 0x01730000 = 0x01730001
+ *     L = (rotl32(4, 2) & 0x0C) | the locked-cache pointer | nibble
  *
- * with `dest = 0x8170EE00`, `src = 0x8170ED40` and `blocks = 4`:
- *     rotl32(4,30) & 0x1F = (4 >> 2) & 0x1F = 1       rotl32(4,2) & 0x0C = 16 & 0x0C = 0
- *     0x8170ED40 & 0x1FFFFFFF = 0x0170ED40            0x8170EE00 & 0x1FFFFFFF = 0x0170EE00
- * so  fn_805ED400 -> U = 0x0170ED41, L = 0x8170EE12
- * and fn_805ED430 -> U = 0x0170EE01, L = 0x8170ED42
+ * and the FIVE things this test proves, in the order the batch found them:
  *
- * FOUR things are being proved, and the last is the one a "natural" transcription gets wrong:
- *   1. WHICH pointer is masked into U - src for 400, dest for 430 - and which goes into L;
- *   2. the TRIGGER: 0x12 for LC -> RAM, 0x02 for RAM -> LC (one nibble, and it is the only
- *      difference between the two bodies that is not an operand choice);
- *   3. the TOP THREE BITS of the masked pointer are CLEARED (`rlwinm ...,0,3,31` = `& 0x1FFFFFFF`),
- *      so the field is the RAM offset and not the guest address;
- *   4. THE FIELDS ARE LOSSY AND THE COUNT IS NOT `blocks * 32`: only blocks' bits 0..1 and 2..6
- *      reach the words, so blocks = 4 and blocks = 132 program the SAME pair. That is the retail's
- *      own arithmetic, and it is why the case table is sparse rather than 0..N.
+ *   1. **WHICH FIELD IS WHICH.** `DMA_U` is the MAIN-MEMORY side masked to 27 bits - the physical
+ *      space - and `DMA_L` is the LOCKED CACHE. Both bodies mask the main-memory pointer, which is
+ *      why 400 and 430 program the SAME `U` and differ only in `L`'s nibble. AP-FV had this
+ *      backwards (docs §29.1 said U was the locked cache and called 400 "LC -> RAM"); the call site
+ *      arbitrates it and `port/code/cache.c` carries the three readings.
+ *   2. **THE DIRECTION.** 0x12 = bit 4 = LOAD (main memory -> locked cache) for 400, 0x02 = STORE
+ *      for 430 - and the test asserts the BYTES moved, in the right direction, for the right
+ *      length, with the destination past the end still poisoned.
+ *   3. **THE COUNT IS 7 BITS AND 0 IS 128.** Only blocks' bits 0..1 (into L) and 2..6 (into U)
+ *      reach the fields, so 0 and 128 program the same pair and decodes to 128 blocks = 4 096
+ *      bytes; 127 and 0xFFFFFFFF program another. `blocks * 32` - the runner's FUNCTION-level
+ *      stand-in - would say 0xFFFFFFE0 for the last one, i.e. 4 GiB - 32, which the field cannot
+ *      carry.
+ *   4. **THE ENGINE IS SYNCHRONOUS AND THE QUEUE DRAINS.** `HID2[DMAQL]` is `fn_805ED5A0`'s only
+ *      operand; a completed transfer leaves it 0.
+ *   5. **THE TOP THREE BITS OF THE MASKED POINTER ARE CLEARED** - visible in `U`, and the reason a
+ *      KSEG0 `0x81730000` and a KSEG1 `0xA1730000` are the same field.
  * ============================================================================================= */
 static void test_lc_dma(void) {
-    const u32 dest = TLS_CASE_LCDMA_DST;          /* 0x8170EE00 */
-    const u32 src  = TLS_CASE_LCDMA_SRC;          /* 0x8170ED40 */
+    const u32 lc  = TLS_CASE_LCDMA_LC;            /* 0xE0004000, 32-byte aligned */
+    const u32 ram = TLS_CASE_LCDMA_RAM;           /* the scratch region, 32-byte aligned */
+    struct tls_platform_dma d;
+    u32 u0, l0;
+    u32 i;
 
-    /* ---- fn_805ED400: LC -> RAM ------------------------------------------------------------- */
-    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
-    ok(tls_platform_dma_u() == 0x0170ED41u,
-       "lcdma: 400 with blocks 4 programs U = (rotl32(4,30)&0x1F) | (src & 0x1FFFFFFF) = 0x0170ED41");
-    ok(tls_platform_dma_l() == 0x8170EE12u,
-       "lcdma: 400 programs L = dest | 0x12 = 0x8170EE00 | 0x12 = 0x8170EE12 (LC -> RAM trigger)");
+    /* ---- 1. fn_805ED400 LOADS: U is main memory, L is the locked cache ------------------------ */
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 4u);
+    ok(tls_platform_dma_u() == 0x01730001u,
+       "lcdma: 400 programs U = (rotl32(4,30)&0x1F) | (ram & 0x1FFFFFFF) = 0x01730001");
+    ok(tls_platform_dma_l() == 0xE0004012u,
+       "lcdma: and L = lc | 0x12 = 0xE0004012 - the LOAD nibble, and L holds the LOCKED CACHE");
+    tls_platform_dma_decode(&d);
+    ok(d.blocks == 4u && d.bytes == 128u,
+       "lcdma: the decode reads 4 blocks = 128 bytes out of the two fields");
+    ok(d.lc == lc && d.mem == ram,
+       "lcdma: and the two addresses come back exactly - 0xE0004000 and 0x81730000");
+    ok(d.load == 1 && d.started == 1,
+       "lcdma: 400 is a LOAD (main memory -> locked cache) and its L write carries the enable");
 
-    /* ---- fn_805ED430: RAM -> LC - the two pointers SWAP roles and the trigger changes ---------- */
-    fn_805ED430((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
-    ok(tls_platform_dma_u() == 0x0170EE01u,
-       "lcdma: 430 masks the DESTINATION into U: (1) | (0x8170EE00 & 0x1FFFFFFF) = 0x0170EE01");
-    ok(tls_platform_dma_l() == 0x8170ED42u,
-       "lcdma: 430 puts the SOURCE in L with the 0x02 trigger: 0x8170ED40 | 0x02 = 0x8170ED42");
+    /* ---- 2. THE BYTES MOVE, IN THAT DIRECTION, AND NOT ONE WORD FURTHER ----------------------- */
+    for (i = 0; i < TLS_CASE_LCDMA_BYTES / 4u; ++i) {
+        store_word(ram + 4u * i, 0x11110000u + i);
+        store_word(lc  + 4u * i, 0xA5A5A5A5u);
+    }
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 4u);
+    ok(load_word(lc) == 0x11110000u && load_word(lc + 0x7cu) == 0x1111001fu,
+       "lcdma: four blocks = 128 bytes arrived in the locked cache - the first and the last of them");
+    ok(load_word(lc + 0x80u) == 0xA5A5A5A5u,
+       "lcdma: and word 32 did NOT - the length is 128 bytes, and the tail is still poison");
 
-    /* ---- a saturated count: every field of both words is set ---------------------------------- */
-    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 0xFFFFFFFFu);
-    ok(tls_platform_dma_u() == 0x0170ED5Fu,
-       "lcdma: blocks 0xFFFFFFFF gives (0x1F) | 0x0170ED40 = 0x0170ED5F - the five-bit field saturates");
-    ok(tls_platform_dma_l() == 0x8170EE1Eu,
-       "lcdma: and L = (0x0C) | 0x8170EE00 | 0x12 = 0x8170EE1E - the two-bit field saturates too");
+    /* ---- 3. fn_805ED430 STORES: the same U, the other nibble, the other way -------------------- */
+    for (i = 0; i < TLS_CASE_LCDMA_BYTES / 4u; ++i) {
+        store_word(lc  + 4u * i, 0x22220000u + i);
+        store_word(ram + 4u * i, 0xA5A5A5A5u);
+    }
+    fn_805ED430((void*)(uintptr_t)ram, (const void*)(uintptr_t)lc, 4u);
+    ok(tls_platform_dma_u() == 0x01730001u,
+       "lcdma: 430 programs the SAME U - it masks the main-memory side too, which is the point");
+    ok(tls_platform_dma_l() == 0xE0004002u,
+       "lcdma: and L = lc | 0x02 - the STORE nibble; the two pointers swapped ROLES, not fields");
+    tls_platform_dma_decode(&d);
+    ok(d.load == 0, "lcdma: 430 is a STORE (locked cache -> main memory)");
+    ok(load_word(ram) == 0x22220000u && load_word(ram + 0x7cu) == 0x2222001fu,
+       "lcdma: four blocks = 128 bytes went the other way, into main memory");
+    ok(load_word(ram + 0x80u) == 0xA5A5A5A5u,
+       "lcdma: and word 32 of that destination stayed poisoned");
 
-    /* ---- the fields are LOSSY: 4 and 132 differ only above bit 7, so they must agree ----------- */
-    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 4u);
-    ok(tls_platform_dma_u() == 0x0170ED41u && tls_platform_dma_l() == 0x8170EE12u,
-       "lcdma: blocks 4 again - the pair is deterministic");
-    fn_805ED400((void*)(uintptr_t)dest, (const void*)(uintptr_t)src, 132u);
-    ok(tls_platform_dma_u() == 0x0170ED41u && tls_platform_dma_l() == 0x8170EE12u,
-       "lcdma: blocks 132 programs the SAME words as blocks 4 - only bits 0..6 of the count reach "
-       "the fields, so the count is NOT blocks*32");
-    ok(tls_platform_dma_u() != 0x8170EE12u,
-       "lcdma: and U is not L - the two words are not interchangeable");
+    /* ---- 4. THE COUNT IS SEVEN BITS, AND 0 IS 128 --------------------------------------------- */
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 0u);
+    u0 = tls_platform_dma_u(); l0 = tls_platform_dma_l();
+    tls_platform_dma_decode(&d);
+    ok(d.blocks == 128u && d.bytes == 4096u,
+       "lcdma: blocks 0 decodes to 128 blocks = 4 096 bytes - 0 IS 128");
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 128u);
+    ok(tls_platform_dma_u() == u0 && tls_platform_dma_l() == l0,
+       "lcdma: and blocks 128 programs the SAME pair - 128 IS 0");
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 127u);
+    u0 = tls_platform_dma_u(); l0 = tls_platform_dma_l();
+    fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 0xFFFFFFFFu);
+    ok(tls_platform_dma_u() == u0 && tls_platform_dma_l() == l0,
+       "lcdma: blocks 127 and blocks 0xFFFFFFFF program the SAME pair - only bits 0..6 reach it");
+    tls_platform_dma_decode(&d);
+    ok(d.blocks == 127u && d.bytes == 4064u,
+       "lcdma: and the decode is 127 blocks = 4 064 bytes, NOT blocks * 32");
+    ok(d.bytes != 0xFFFFFFE0u,
+       "lcdma: the runner's `blocks * 32` stand-in would say 4 GiB - 32 here; the field cannot");
+
+    /* ---- 5. THE ENGINE IS SYNCHRONOUS AND THE QUEUE DRAINS ------------------------------------ */
+    {
+        u32 hid2_saved = PPCMfhid2();
+        unsigned n0 = tls_platform_dma_transfers();
+        PPCMthid2(hid2_saved | 0x0C000000u);            /* HID2[DMAQL] = 12 */
+        ok(((PPCMfhid2() >> 24) & 0x0Fu) == 12u,
+           "lcdma: the queue the spin reads is bits 24..27 - seeded to 12");
+        fn_805ED400((void*)(uintptr_t)lc, (const void*)(uintptr_t)ram, 1u);
+        ok(((PPCMfhid2() >> 24) & 0x0Fu) == 0u,
+           "lcdma: a transfer DRAINS HID2[DMAQL] - a synchronous engine leaves the queue empty");
+        ok(tls_platform_dma_transfers() == n0 + 1u,
+           "lcdma: and the engine counted exactly one transfer");
+        PPCMthid2(hid2_saved);
+    }
 }
 
 /* =============================================================================================
@@ -2696,10 +2749,16 @@ static void test_focus_pipeline(void) {
     const u32 dst  = TLS_CASE_FP_DST;
     const u32 pp   = TLS_CASE_FP_PP;
     const u32 src  = TLS_CASE_FOCUS_B;
-    const u32 lc0  = TLS_CASE_LCREC;                 /* 0xE0001800 */
-    const u32 lc1a = TLS_CASE_LCREC + 0x2A0u;        /* 0xE0001AA0, A0F8's second buffer */
-    const u32 lc1b = TLS_CASE_LCREC + 0x3A0u;        /* 0xE0001BA0, A2C0's second buffer */
-    const u32 cur  = TLS_CASE_FP_SRC;                /* 32-byte aligned */
+    const u32 lc0  = TLS_CASE_LCREC;                 /* 0xE0001800, the FIRST buffer's DMA dest */
+    const u32 lc1a = TLS_CASE_LCREC + 0x2A0u;        /* 0xE0001AA0, A0F8's second buffer         */
+    const u32 lc1b = TLS_CASE_LCREC + 0x3A0u;        /* 0xE0001BA0, A2C0's second buffer (unused) */
+    const u32 cur  = TLS_CASE_FP_SRC;                /* AP-GC: the DMA's SOURCE, 32-byte aligned */
+    /* AP-GC: THE RECORDS ARE PLANTED IN MAIN MEMORY AND ARRIVE BY DMA. A0F8's second run reads
+     * from the cursor advanced by 32 records = 32 * 0x14 = 0x280 bytes, so the second buffer's
+     * records are planted THERE. A2C0's would be at 32 * 0x1c = 0x380; this test does not drive its
+     * second buffer. The locked-cache buffers are POISONED below, so a transfer that does not
+     * happen is a wrong number rather than a stale match. */
+    const u32 rec1 = TLS_CASE_FP_SRC + 0x280u;
     u32 i;
 
     put_mtx(src + 0x00u, a);
@@ -2715,10 +2774,10 @@ static void test_focus_pipeline(void) {
        "fp: A0F8 count 0 returns before the prime - the destination is untouched");
 
     /* ---- 2. two records, the 0x14 stride, and the twelfth word ------------------------------- */
-    store_word(lc0 + 0x04u, 0u);  put_f32(lc0 + 0x08u, 2.0f);
-    store_word(lc0 + 0x0cu, 1u);  put_f32(lc0 + 0x10u, 3.0f);
-    store_word(lc0 + 0x18u, 2u);  put_f32(lc0 + 0x1cu, 1.0f);
-    store_word(lc0 + 0x20u, 3u);  put_f32(lc0 + 0x24u, 1.0f);
+    store_word(cur + 0x04u, 0u);  put_f32(cur + 0x08u, 2.0f);
+    store_word(cur + 0x0cu, 1u);  put_f32(cur + 0x10u, 3.0f);
+    store_word(cur + 0x18u, 2u);  put_f32(cur + 0x1cu, 1.0f);
+    store_word(cur + 0x20u, 3u);  put_f32(cur + 0x24u, 1.0f);
     for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
     fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 2u);
     ok(get_f32(dst + 0x00u) == 41.0f,
@@ -2730,19 +2789,25 @@ static void test_focus_pipeline(void) {
     ok(load_word(dst + 0x60u) == 0xA5A5A5A5u,
        "fp: count 2 leaves matrix 2 poisoned - the slice is exactly two records");
 
-    /* ---- 3. `table[0] = cursor & 31` MULTIPLIED by the stride, not a byte offset -------------- */
-    store_word(lc0 + 0x50u + 0x04u, 3u);  put_f32(lc0 + 0x50u + 0x08u, 1.0f);
-    store_word(lc0 + 0x50u + 0x0cu, 2u);  put_f32(lc0 + 0x50u + 0x10u, 2.0f);
+    /* ---- 3. `table[0] = cursor & 31` MULTIPLIED by the stride, not a byte offset --------------
+     * FIVE records, not one: the run's TRANSFER is `count * 0x14` bytes rounded up to 32-byte
+     * blocks, and `table = 4` reads at `lc0 + 0x50` - so a one-record run would copy 32 bytes and
+     * the record this check reads would never have arrived (AP-GC: the case has to make the axis
+     * reachable THROUGH the transfer, which is trap (MMM)'s shape in a new place). */
+    store_word(cur + 0x50u + 0x04u, 3u);  put_f32(cur + 0x50u + 0x08u, 1.0f);
+    store_word(cur + 0x50u + 0x0cu, 2u);  put_f32(cur + 0x50u + 0x10u, 2.0f);
     for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
-    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur + 4u, 1u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur + 4u, 5u);
     ok(get_f32(dst + 0x00u) == 87.0f,
        "fp: cursor+4 reads the record 4 SLOTS in (0xE0001850): d*1 + c*2 = 37 + 50 = 87");
     ok(get_f32(dst + 0x00u) != 41.0f,
        "fp: and NOT the aligned record - `(cursor & 31) * 0x14` is not a byte offset");
+    ok(load_word(dst + 4u * 0x30u) != 0xA5A5A5A5u,
+       "fp: and five records were blended - the run reached 100 bytes through the transfer");
 
     /* ---- 4. THE SECOND BUFFER: count 33 runs the loop twice ---------------------------------- */
-    store_word(lc1a + 0x04u, 1u);  put_f32(lc1a + 0x08u, 1.0f);
-    store_word(lc1a + 0x0cu, 0u);  put_f32(lc1a + 0x10u, 1.0f);
+    store_word(rec1 + 0x04u, 1u);  put_f32(rec1 + 0x08u, 1.0f);
+    store_word(rec1 + 0x0cu, 0u);  put_f32(rec1 + 0x10u, 1.0f);
     for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
     fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 32u);
     ok(load_word(dst + 32u * 0x30u) == 0xA5A5A5A5u,
@@ -2755,12 +2820,12 @@ static void test_focus_pipeline(void) {
        "fp: and matrix 0 still comes from the FIRST buffer's record 0 = 41");
 
     /* ---- 5. A2C0: the THREE-term blend and the POINTER-WORD destination ----------------------- */
-    store_word(lc0 + 0x04u, 0u);  put_f32(lc0 + 0x08u, 2.0f);
-    store_word(lc0 + 0x0cu, 1u);  put_f32(lc0 + 0x10u, 3.0f);
-    store_word(lc0 + 0x14u, 2u);  put_f32(lc0 + 0x18u, 5.0f);
-    store_word(lc0 + 0x20u, 1u);  put_f32(lc0 + 0x24u, 1.0f);
-    store_word(lc0 + 0x28u, 0u);  put_f32(lc0 + 0x2cu, 1.0f);
-    store_word(lc0 + 0x30u, 2u);  put_f32(lc0 + 0x34u, 1.0f);
+    store_word(cur + 0x04u, 0u);  put_f32(cur + 0x08u, 2.0f);
+    store_word(cur + 0x0cu, 1u);  put_f32(cur + 0x10u, 3.0f);
+    store_word(cur + 0x14u, 2u);  put_f32(cur + 0x18u, 5.0f);
+    store_word(cur + 0x20u, 1u);  put_f32(cur + 0x24u, 1.0f);
+    store_word(cur + 0x28u, 0u);  put_f32(cur + 0x2cu, 1.0f);
+    store_word(cur + 0x30u, 2u);  put_f32(cur + 0x34u, 1.0f);
     for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
     store_word(pp, dst);
     fn_8009A2C0((void*)(uintptr_t)pp, (const void*)(uintptr_t)src, cur, 2u);

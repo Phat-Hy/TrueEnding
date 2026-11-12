@@ -668,18 +668,75 @@ static void o_fn_805ED5A0(CPUState* c, u32 len) {
  *
  * THE TWO `rlwinm`s ARE THE RENDERER'S, not a fold: `rlwinm rA,rS,SH,MB,ME` is
  * `rotl32(v,SH) & mask` with the mask counting MB..ME **from the MSB** (trap (TTT)), and each mask
- * below is the one the chunk emits for that word (`:16351`, `:16358`). */
+ * below is the one the chunk emits for that word (`:16351`, `:16358`).
+ *
+ * **AP-GC MODELLED THE ENGINE HERE, AND CORRECTED WHAT EACH WORD HOLDS.** `DMA_U` is the
+ * MAIN-MEMORY address masked to 27 bits (the physical space) and `DMA_L` is the LOCKED-CACHE
+ * address plus the count's low two bits, the enable and the direction - so `fn_805ED400` LOADS
+ * (main memory -> locked cache, nibble 0x12) and `fn_805ED430` STORES (0x02). The three readings
+ * that settle it are on `port/code/cache.c`'s copy of the note; the decisive one is the CALL SITE,
+ * which passes `base[i]` = 0xE0001800-based as the FIRST argument and the RAM cursor as the
+ * SECOND, while the body masks the SECOND. The pair of implementations agreed on the inverted
+ * labels for seven batches because nothing moved bytes (trap (UUU)).
+ *
+ * THIS IS THE PLATFORM MODEL ON THE ORACLE'S SIDE, mirroring `tls_platform_set_dma_l` exactly: the
+ * write to L runs the engine, synchronously, and drains `HID2[DMAQL]` because a synchronous engine
+ * leaves the queue empty. It lives INSIDE the two bodies because they are where this model's
+ * register writes happen - `o_fn_805ED460` calls `o_fn_805ED400`, exactly as the tree's body does,
+ * so the focus kinds reach the transfer through the same nine instructions the guest does. */
 static u32 s_o_dma_u;
 static u32 s_o_dma_l;
+static unsigned s_o_dma_transfers;
 
 static u32 o_rotl32(u32 value, u32 sh) {
     sh &= 31u;
     return sh ? ((value << sh) | (value >> (32u - sh))) : value;
 }
 
+/* the decode, from the two published words - the oracle's OWN, so a decode that disagrees with the
+ * port's is a differing line rather than a shared assumption. AP-GC: `blocks` 0 IS 128. */
+#define O_DMA_L_START 0x00000002u
+#define O_DMA_L_LOAD  0x00000010u
+
+static u32 o_dma_blocks(void) {
+    u32 b = ((s_o_dma_u & 0x0000001Fu) << 2) | ((s_o_dma_l & 0x0000000Cu) >> 2);
+    return b ? b : 128u;
+}
+
+/* THE ENGINE: `blocks` 32-byte blocks between the main-memory physical address in U (reconstructed
+ * as KSEG0) and the locked-cache address in L, in the direction L's bit 4 names. Word-wise through
+ * the runner's own accessors, which is what makes the locked-cache side land in `s_o_locked` and
+ * the main-memory side in MEM1. */
+static void o_dma_run(CPUState* c, u32 lc, u32 mem, u32 blocks, int load) {
+    u32 bytes, i;
+    if (blocks == 0u)
+        blocks = 128u;
+    bytes = blocks * 32u;
+    if (load) {
+        for (i = 0; i < bytes; i += 4u)
+            mem_write32(c, lc + i, mem_read32(c, mem + i));
+    } else {
+        for (i = 0; i < bytes; i += 4u)
+            mem_write32(c, mem + i, mem_read32(c, lc + i));
+    }
+    c->hid2 &= ~0x0F000000u;                        /* HID2[DMAQL] - the queue drained */
+    ++s_o_dma_transfers;
+}
+
+/* `l` was just written: if the enable is in it, the engine runs (the trigger is FORCED to be the L
+ * write because U carries only five of the count's seven bits). */
+static void o_dma_l_written(CPUState* c) {
+    u32 blocks, lc, mem;
+    if ((s_o_dma_l & O_DMA_L_START) == 0u)
+        return;
+    blocks = o_dma_blocks();
+    lc = s_o_dma_l & ~0x0000001Fu;
+    mem = 0x80000000u | (s_o_dma_u & 0x1FFFFFE0u);
+    o_dma_run(c, lc, mem, blocks, (s_o_dma_l & O_DMA_L_LOAD) ? 1 : 0);
+}
+
 static void o_fn_805ED400(CPUState* c, u32 dest, u32 src, u32 blocks) {
     u32 r6, r4;
-    (void)c;
     r6 = o_rotl32(blocks, 30u) & 0x0000001Fu;       /* rlwinm r6, r5, 30, 27, 31  @0x805ED400 */
     r4 = src & 0x1FFFFFFFu;                         /* rlwinm r4, r4, 0, 3, 31    @0x805ED404 */
     r6 = r6 | r4;                                   /* or     r6, r6, r4          @0x805ED408 */
@@ -688,11 +745,11 @@ static void o_fn_805ED400(CPUState* c, u32 dest, u32 src, u32 blocks) {
     r6 = r6 | dest;                                 /* or     r6, r6, r3          @0x805ED414 */
     r6 = r6 | 0x12u;                                /* ori    r6, r6, 0x12        @0x805ED418 */
     s_o_dma_l = r6;                                 /* mtdmal r6                  @0x805ED41C */
+    o_dma_l_written(c);                             /* AP-GC: the engine                */
 }
 
 static void o_fn_805ED430(CPUState* c, u32 dest, u32 src, u32 blocks) {
     u32 r6, r3;
-    (void)c;
     r6 = o_rotl32(blocks, 30u) & 0x0000001Fu;       /* rlwinm r6, r5, 30, 27, 31  @0x805ED430 */
     r3 = dest & 0x1FFFFFFFu;                        /* rlwinm r3, r3, 0, 3, 31    @0x805ED434 */
     r6 = r6 | r3;                                   /* or     r6, r6, r3          @0x805ED438 */
@@ -701,6 +758,7 @@ static void o_fn_805ED430(CPUState* c, u32 dest, u32 src, u32 blocks) {
     r6 = r6 | src;                                  /* or     r6, r6, r4          @0x805ED444 */
     r6 = r6 | 0x02u;                                /* ori    r6, r6, 0x02        @0x805ED448 */
     s_o_dma_l = r6;                                 /* mtdmal r6                  @0x805ED44C */
+    o_dma_l_written(c);                             /* AP-GC: the engine                */
 }
 
 /* ---- the driver ------------------------------------------------------------------------------ */
@@ -2317,17 +2375,27 @@ int main(void) {
             ret = 0u;
         } else if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
             /* AP-FV: the two DMA programmers. Their observable is the model's own DMA_U/DMA_L, so
-             * the driver publishes them into the same two words the port's platform accessors feed -
-             * zeroed by the case first, so a driver that forgot is a differing line. */
-            u32 src = 0u, dst = 0u;
-            src = tls_case_lcdma_src(index);
-            dst = tls_case_lcdma_dst(index);
+             * the driver publishes them into the same words the port's platform accessors feed -
+             * zeroed by the case first, so a driver that forgot is a differing line.
+             *
+             * AP-GC: `fn_805ED400` takes the LOCKED CACHE first and main memory second (it LOADS),
+             * `fn_805ED430` takes main memory first and the locked cache second (it STORES) - the
+             * retail callers' own argument order. And FOUR more words are published, from THIS
+             * model's decode, because the engine now moves bytes: the block count, the two
+             * addresses and how many transfers this case ran. */
+            u32 lc = tls_case_lcdma_lc(index);
+            u32 ram = tls_case_lcdma_ram(index);
+            unsigned before = s_o_dma_transfers;
             if (fn == TLS_CASE_LCDMAOUT)
-                o_fn_805ED400(&s_cpu, dst, src, tls_case_lcdma_block(index));
+                o_fn_805ED400(&s_cpu, lc, ram, tls_case_lcdma_block(index));
             else
-                o_fn_805ED430(&s_cpu, dst, src, tls_case_lcdma_block(index));
+                o_fn_805ED430(&s_cpu, ram, lc, tls_case_lcdma_block(index));
             mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x0u, s_o_dma_u);
             mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x4u, s_o_dma_l);
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x8u, o_dma_blocks());
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0xcu, s_o_dma_l & ~0x0000001Fu);
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x10u, 0x80000000u | (s_o_dma_u & 0x1FFFFFE0u));
+            mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x14u, s_o_dma_transfers - before);
             ret = 0u;
             /* AP-FW: the focus pipeline. `dstp` is the destination ARRAY for A0F8 and the ADDRESS of
              * the pointer word for A2C0; `cursor` is the RAM address whose low five bits pick the

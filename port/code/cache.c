@@ -341,23 +341,48 @@ void fn_805ED5A0(u32 len) {
 }
 
 /* =============================================================================================
- * 5c.46 AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS - `fn_805ED400` (LC -> RAM, 36 PPC
- * bytes, 9 instructions, `src/OSCache.c:222`) and `fn_805ED430` (RAM -> LC, 36 B, 9, `:235`).
+ * 5c.46 AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS - `fn_805ED400` (36 PPC bytes,
+ * 9 instructions, `src/OSCache.c:222`) and `fn_805ED430` (36 B, 9, `:235`).
  *
  * They are the callees of `fn_805ED460`/`fn_805ED500` (`src/OSCache.c:248`/`:265`, COMPILED bodies
  * already in the 990 tree), which is why they were the gate in front of `fn_8009A0F8` and
  * `fn_8009A2C0`: the focus pair's closure names `fn_805ED460`, and `fn_805ED460` calls these two,
  * so as long as they are in the 166 the focus pair cannot be linked.
  *
- * THE WHOLE OBSERVABLE IS TWO SPRs. In four instructions each they
+ * In four instructions each they program the pair
  *
- *     DMA_U = (rotl32(blocks, 30) & 0x1F) | (src & 0x1FFFFFFF)          [0x805ED430: dest]
- *     DMA_L = (rotl32(blocks,  2) & 0x0C) |  dest            | 0x12     [0x805ED430: src | 0x02]
+ *     DMA_U = (rotl32(blocks, 30) & 0x1F) | ( MAIN MEMORY & 0x1FFFFFFF )
+ *     DMA_L = (rotl32(blocks,  2) & 0x0C) |  LOCKED CACHE | 0x12 (400, LOAD) / 0x02 (430, STORE)
  *
- * and then return. **NOTHING IS COPIED**, because the DMA engine is not modelled anywhere in this
- * layer (trap (PP)) - and the two bodies differ in exactly two places, both of which the case has to
- * be able to see: WHICH pointer is masked into `DMA_U` (source for 400, destination for 430) and
- * which pointer goes into `DMA_L`, and the TRIGGER NIBBLE (0x12 vs 0x02).
+ * and then return. **NOTHING IS COPIED BY THE GUEST** - the engine is not the guest. Since AP-GC the
+ * engine IS modelled, in the platform's `tls_platform_set_dma_l` (`tls_platform_ppc.c`), which is
+ * what executes when `mtdmal` is written here: the copy happens there, synchronously, and
+ * `DMA_U`/`DMA_L` are still the whole of what these two bodies do.
+ *
+ * **AP-GC CORRECTED WHICH ADDRESS EACH WORD HOLDS, AND THE LABELS AP-FV GAVE THE BODIES WERE
+ * INVERTED.** `fn_805ED400` is RAM -> LOCKED CACHE (a LOAD, nibble 0x12 with bit 4 set) and
+ * `fn_805ED430` is LOCKED CACHE -> RAM (a STORE, nibble 0x02). Three readings, all on disk, and the
+ * first is the one nothing had ever consulted:
+ *
+ *   1. THE CALL SITE'S ARGUMENT ORDER. `fn_8009A0F8` and `fn_8009A2C0` both call
+ *      `fn_805ED460(base[i], cursor - table[i], n * stride)` with `base[i]` = `0xE0001800`-based
+ *      (`lis r3,0xE000 ; addi r3,r3,0x1800 ; addi r0,r3,0x1AA0`, retail 0x8009A11C..0x8009A144)
+ *      and the cursor a main-memory record pointer (`lwzx r3,r3,r7` / `subf r4,r4,r0` at
+ *      0x8009A188/0x8009A18C). So the FIRST argument is the locked cache and the SECOND is RAM.
+ *      `fn_805ED400` masks its SECOND argument (`clrlwi src, src, 3`) into U and puts its FIRST into
+ *      L - i.e. **U is main memory and L is the locked cache**.
+ *   2. THE MASK'S WIDTH. `clrlwi ...,3` keeps 29 bits and the `0x1FFFFFFF` mask that follows keeps
+ *      27 - which is exactly the console's PHYSICAL space (`0x80000000 + phys`). A KSEG0
+ *      `0x81700000` and a KSEG1 `0xA1700000` are therefore the SAME field value, and that is only
+ *      true of a physical address. A locked-cache offset would need 16 bits, not 27.
+ *   3. THE PIPELINE'S DATAFLOW. The two focus bodies read their records OUT of `0xE0001800` after
+ *      the DMA returns (AP-FW §30.1). A DMA whose SOURCE were the locked cache would fill the two
+ *      buffers with whatever they already held; the pipeline exists to bring records in.
+ *
+ * **NOTHING OBSERVED THE INVERSION FOR SEVEN BATCHES** because the model moved no bytes: both sides
+ * of the 2 048-case comparison were transcribed from the same nine retail words and the direction
+ * was prose in a comment, never an arbitrated fact. It is trap (UUU) in a new place - the pair
+ * agreed, and only a CALLER could say which operand was which.
  *
  * THE TWO `rlwinm`s ARE TRANSCRIBED FROM THE RETAIL WORDS, NOT FROM THE DECOMP'S MACROS
  * (trap (NNN)). `src/OSCache.c` spells them `extrwi r6, blocks, 5, 25`, `clrlwi src, src, 3` and
@@ -376,6 +401,10 @@ void fn_805ED5A0(u32 len) {
  * `rotl32(blocks, 30)` is written out rather than folded to `blocks >> 2` on purpose: the fold is
  * correct and it hides WHICH instruction this is, and the whole point of this layer's style is that
  * a reader can check one line against one retail word.
+ *
+ * **THE FIELDS ARE LOSSY AND THE COUNT IS NOT `blocks * 32`.** Only bits 0..6 of `blocks` reach the
+ * two words (5 bits into U, 2 into L), and a count of 0 IS 128 - `fn_805ED460` relies on that: it
+ * passes `0` for a full 128-block run and steps the addresses by `0x1000` = 128 * 32.
  *
  * Two readings agree instruction for instruction: this block and
  * `python tools/port_retail.py 0x805ED400 36 --follow` / `0x805ED430 36 --follow`.

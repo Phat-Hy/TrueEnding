@@ -112,16 +112,69 @@ u32 tls_platform_lc_tag(int slot) {
     return s_lc_tag[slot];
 }
 
-/* 5c.46 AP-FV: the DMA queue registers - see tls_platform.h for what is and is NOT modelled. Two
- * statics, because the retail's `mtdmau`/`mtdmal` are two SPR writes and nothing else in this
- * project reads them; a caller that wants to observe them (the case driver) reads the accessors. */
+/* 5c.46 AP-FV: the DMA queue registers. 5c.46 AP-GC: and THE TRANSFER - see `tls_platform.h` for
+ * what each word holds, why U is main memory and L is the locked cache, and why the trigger is the
+ * L write. This block is the whole of the engine: ONE primitive that moves bytes, called from the
+ * register write that starts it and from the harness's transcription of the tree's `fn_805ED460`. */
 static u32 s_dma_u;
 static u32 s_dma_l;
+static unsigned s_dma_transfers;
 
 u32  tls_platform_dma_u(void)          { return s_dma_u; }
 void tls_platform_set_dma_u(u32 v)     { s_dma_u = v; }
 u32  tls_platform_dma_l(void)          { return s_dma_l; }
-void tls_platform_set_dma_l(u32 v)     { s_dma_l = v; }
+unsigned tls_platform_dma_transfers(void) { return s_dma_transfers; }
+
+void tls_platform_dma_decode(struct tls_platform_dma* out) {
+    u32 blocks = ((s_dma_u & TLS_DMA_U_COUNT) << 2) | ((s_dma_l & TLS_DMA_L_COUNT) >> 2);
+    if (blocks == 0u)
+        blocks = TLS_DMA_MAX_BLOCKS;              /* 0 IS 128 - `fn_805ED460` relies on it */
+    out->blocks = blocks;
+    out->bytes  = blocks * TLS_DMA_BLOCK_BYTES;
+    out->lc     = s_dma_l & ~(u32)TLS_DMA_L_CTRL;
+    out->mem    = TLS_GUEST_MEM1_BASE | (s_dma_u & TLS_DMA_U_ADDR);   /* the physical -> KSEG0 */
+    out->load   = (s_dma_l & TLS_DMA_L_LOAD) ? 1 : 0;
+    out->started = (s_dma_l & TLS_DMA_L_START) ? 1 : 0;
+}
+
+void tls_platform_lc_dma(u32 lc, u32 mem, u32 blocks, int load) {
+    u32 lca = lc & ~(u32)TLS_DMA_L_CTRL;   /* the low five bits are fields, never address */
+    u64 off, n;
+    if (blocks == 0u)
+        blocks = TLS_DMA_MAX_BLOCKS;
+    else if (blocks > TLS_DMA_MAX_BLOCKS)
+        tls_platform_halt("locked-cache DMA: the decoded block count is above 128 - the two fields "
+                          "carry 7 bits and this layer's decode produced more, which cannot happen "
+                          "from a transcription of the two retail masks");
+    n = (u64)blocks * TLS_DMA_BLOCK_BYTES;
+    if (lca < TLS_GUEST_LOCKED_BASE || lca >= TLS_GUEST_LOCKED_BASE + TLS_GUEST_LOCKED_SIZE)
+        tls_platform_halt("locked-cache DMA: the locked-cache address is outside the 64 KiB "
+                          "scratchpad this layer maps at 0xE0000000 (a KSEG0 address in the LX slot "
+                          "means the two words were transcribed the wrong way round)");
+    off = (u64)lca - TLS_GUEST_LOCKED_BASE;
+    if (off + n > (u64)TLS_GUEST_LOCKED_SIZE)
+        tls_platform_halt("locked-cache DMA: the transfer runs past the end of the 64 KiB locked "
+                          "scratchpad - this layer has no eviction model to absorb it");
+    if (!tls_host_guest_committed(mem) || !tls_host_guest_committed(mem + (u32)n - 1u))
+        tls_platform_halt("locked-cache DMA: the main-memory range is not committed host memory - "
+                          "a guest DMA to nothing is a wild write here, not a differing word");
+    if (load)
+        tls_platform_copy((void*)(uintptr_t)lca, (const void*)(uintptr_t)mem, (unsigned)n);
+    else
+        tls_platform_copy((void*)(uintptr_t)mem, (const void*)(uintptr_t)lca, (unsigned)n);
+    /* a SYNCHRONOUS engine leaves the queue empty - `fn_805ED5A0`'s only operand is this field */
+    s_hid2 &= ~TLS_HID2_DMAQL;
+    ++s_dma_transfers;
+}
+
+void tls_platform_set_dma_l(u32 v) {
+    struct tls_platform_dma d;
+    s_dma_l = v;
+    tls_platform_dma_decode(&d);
+    if (!d.started)
+        return;                       /* L written without the enable: the pair is armed only */
+    tls_platform_lc_dma(d.lc, d.mem, d.blocks, d.load);
+}
 
 void tls_platform_lc_dcbz_l(u32 ea, u32 cia) {
     u32 block = ea & ~31u;

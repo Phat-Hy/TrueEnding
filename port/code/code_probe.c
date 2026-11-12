@@ -395,20 +395,33 @@ int main(void) {
                                                                 : (const u32*)(uintptr_t)TLS_CASE_MD_IDX);
             ret = 0u;
             break;
-        /* ---- AP-FV: the two DMA programmers - their observable is the platform's SPR pair ---- */
+        /* ---- AP-FV: the two DMA programmers - the platform's SPR pair AND, since AP-GC, the
+         * transfer they start. `fn_805ED400` is the LOAD (locked cache first, main memory second,
+         * nibble 0x12); `fn_805ED430` is the STORE (main memory first, locked cache second, 0x02) -
+         * the retail callers' own argument order. The four extra published words come from the
+         * PLATFORM's decode, so the line compares the two decodes rather than one copied
+         * expression (trap (VVV)). ---- */
         case TLS_CASE_LCDMAOUT:
-        case TLS_CASE_LCDMAIN:
+        case TLS_CASE_LCDMAIN: {
+            struct tls_platform_dma d;
+            unsigned before = tls_platform_dma_transfers();
             if (fn == TLS_CASE_LCDMAOUT)
-                fn_805ED400((void*)(uintptr_t)tls_case_lcdma_dst(index),
-                            (void*)(uintptr_t)tls_case_lcdma_src(index),
+                fn_805ED400((void*)(uintptr_t)tls_case_lcdma_lc(index),
+                            (void*)(uintptr_t)tls_case_lcdma_ram(index),
                             tls_case_lcdma_block(index));
             else
-                fn_805ED430((void*)(uintptr_t)tls_case_lcdma_dst(index),
-                            (void*)(uintptr_t)tls_case_lcdma_src(index),
+                fn_805ED430((void*)(uintptr_t)tls_case_lcdma_ram(index),
+                            (void*)(uintptr_t)tls_case_lcdma_lc(index),
                             tls_case_lcdma_block(index));
-            store_word(TLS_CASE_DMA_ST + 0x0u, tls_platform_dma_u());
-            store_word(TLS_CASE_DMA_ST + 0x4u, tls_platform_dma_l());
+            tls_platform_dma_decode(&d);
+            store_word(TLS_CASE_DMA_ST + 0x00u, tls_platform_dma_u());
+            store_word(TLS_CASE_DMA_ST + 0x04u, tls_platform_dma_l());
+            store_word(TLS_CASE_DMA_ST + 0x08u, d.blocks);
+            store_word(TLS_CASE_DMA_ST + 0x0Cu, d.lc);
+            store_word(TLS_CASE_DMA_ST + 0x10u, d.mem);
+            store_word(TLS_CASE_DMA_ST + 0x14u, tls_platform_dma_transfers() - before);
             break;
+        }
         /* ---- AP-FW: the FOCUS PIPELINE - the double-buffered locked-cache slices --------------- */
         case TLS_CASE_FPA:
             /* `fn_8009A0F8` takes the destination ARRAY in r3. */

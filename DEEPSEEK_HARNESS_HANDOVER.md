@@ -22372,3 +22372,109 @@ entry calls `main` and `main` calls the engine. **That fan-out is the finding; i
 nothing - **no data symbol** (data layer still `609 = 381 + 225 + 3`), **no `port/` file touched**, **no
 runner byte**, `990/990`, 2 048 / 0 over 51 kinds, identity `229 = 64 + 165`. Introduced:
 `tools/port_entry_chain.py` and **trap (JJJJ)**.
+
+#### 5c.46 AP-GC (BATCH 27) — **THE LOCKED-CACHE DMA ENGINE: THE TRANSFER IS MODELLED, AND MODELLING IT CORRECTED THE DIRECTION OF BOTH BODIES — `fn_805ED400` IS A LOAD AND `fn_805ED430` A STORE, `DMA_U` IS MAIN MEMORY AND `DMA_L` THE LOCKED CACHE. THE TWO FOCUS KINDS NOW RECEIVE THEIR RECORDS THROUGH IT, WHICH IS WHAT FORCED `fn_805ED460` OUT OF THE SHARED HARNESS FILE.**
+
+Item 0a, the right second half of item (d), is paid. `fn_805ED400`/`fn_805ED430` have programmed
+`DMA_U`/`DMA_L` since AP-FV and moved nothing (trap (PP)); the engine now lives in the platform's
+`tls_platform_set_dma_l` — the place the brief named — and it runs **synchronously, one primitive,
+two callers**: the register write, and the harnesses' transcription of the tree's `fn_805ED460`, so
+the register encoding exists exactly once.
+
+**The correction is the batch's headline, and nothing could see it while no bytes moved.**
+`tls_platform.h` said `fn_805ED400` was "LC -> RAM" and that `DMA_U` took `src & 0x1FFFFFFF`. Both
+are wrong. `DMA_U` is the **main-memory physical address** (the 27-bit mask IS physical space, which
+is why `0x81700000` and `0xA1700000` are the same field) and `DMA_L` is the **locked cache** plus the
+count's low two bits, the enable and the direction; `0x12` is a LOAD and `0x02` a STORE. Three
+readings settle it: the argument order at the call sites (`fn_8009A0F8`/`fn_8009A2C0` pass
+`lis r3,0xE000; addi r3,r3,0x1800` FIRST and the RAM cursor SECOND, retail 0x8009A184/0x8009A190 and
+0x8009A410/0x8009A41C, and the body masks its SECOND argument), the mask's width, and the pipeline's
+dataflow. **Seven batches of port-vs-oracle agreement were agreement about nine words, not about
+which operand was which** — trap (UUU) in a new place, and the instrument that caught it was a caller.
+
+**The trigger is forced, not chosen:** `DMA_U` carries five of the count's seven bits and the enable
+is bit 1 of `DMA_L`, so the transfer is unrepresentable until L is written — which is why both bodies
+write U first. Three consequences: the **queue drains** (`HID2[DMAQL]` cleared, so `fn_805ED5A0`
+cannot spin after a transfer — its case still seeds the field by hand), the **LC tags are untouched**
+(they describe what is LOCKED, `dcbz_l`'s state; a DMA overwrites bytes), and a run outside the
+scratchpad or into uncommitted memory is a **named fatal** instead of a wild host write.
+
+**The case set had to change, exactly as the brief predicted.** Kinds 45/46 used to hand the bodies
+two scratch addresses 4 KiB apart, neither of them a locked-cache address. They now own
+`TLS_CASE_LCDMA_RAM` (0x81730000) and `TLS_CASE_LCDMA_LC` (0xE0004000), 0x1200 bytes each, seeded
+WHOLE with two independent patterns: the untouched tail proves the LENGTH, the crossing pattern proves
+the DIRECTION, and the emitted lines show it structurally — kind 45's `dr=` is the same `21479F45` on
+all 40 lines while `dc=` moves, kind 46's `dc=` is the same `B1D5CBC5` on all 40 while `dr=` moves. The old byte-alignment
+axis became a **32-byte block index** (the low five bits of `DMAL` are fields, so an unaligned pointer
+ORs its address into the count/enable/direction — the old axis drove exactly that corruption). The
+published state grew from two words to six (`u= l= nb= lc= rm= xt=`) plus both digests, each field
+written by the DRIVER from its own model's decode, so the comparison is between two decodes.
+
+**Instruments.** `build/a5_third.py` recomputes all **80** lines from the operands and the retail
+masks (the two `rlwinm`s, the 7-bit decode, the transfer, both FNV-1a digests) without reading either
+C side: **mismatches 0** — and its first run read **48**, all of them the instrument (it copied at
+array index 0 instead of at the block axis, so it disagreed only for `blk >= 1`). `build/a5_mutations.py`
+measures the case set: **M1** the decode's `0 IS 128` → **20 differing**; **M2** direction swapped →
+**157**; **M3** `DMAL`'s low five bits as address → **the harness crashes**; **M4** the count from
+`DMA_U` alone → **74**; **M5** the length `blocks` not `blocks * 32` → **157**.
+
+**AND THE FIRST SEED MADE THREE OF THE FIVE A CRASH.** Poisoning the locked cache with `0xA5A5A5A5`
+puts a poison INDEX word in front of a blend that scales it by `0x30` with no bound check, so a model
+error was a wild read instead of a differing line. The fix is AP-FX's own lesson: seed a
+VALID-BUT-DIFFERENT record pattern, **per buffer** (`0x1BA0` is 4 mod 28 off `0x1800`, so one
+continuous pattern puts a weight where an index goes — measured, the crash came back), and widen the
+window to `0x200` words. Two of the five are now differing lines; the remaining crash is the
+misaligned-destination class.
+
+**The focus kinds run on the engine now, and that forced three changes.** (1) The root's cursors:
+`atn_Model_updateMatrices` hands the pipeline `def->0x20`/`->0x28`, and AP-FY set them to **0** on the
+non-huge half — harmless while nothing moved, but a cursor of 0 is a DMA of the **IMAGE's first
+bytes**, and the harness died with an access violation after 762 cases, located by backtrace
+(`psq_load_value` <- `fn_8009A018` <- `fn_8009A2C0`); both definition blocks now point at the record
+arrays the case already seeds. (2) **`fn_805ED460` moved** out of `port/platform/test_guest_stubs.c`
+into `port/code/focus_dma.c` so it can call the landed `fn_805ED400` (trap (YYY) satisfied by the
+MOVE — `platform_test`/`boot_test` never reference it), **and it is excluded from the NATIVE link
+because the tree already has it**: inside `cache.c` the native link failed with `multiple definition
+of 'fn_805ED460'; OSCache.o first defined here` — a good failure, and the tree's own body calls the
+port's native, so the native build reaches the engine through the guest's real caller. (3) The records
+are seeded in main memory with the pattern written **twice** (offsets 0 and `32 * stride` words), so a
+correct transfer reproduces exactly what AP-FW planted and **every compared value of both kinds is
+unchanged**.
+
+**Numbers, all measured.** `port_platform.py` → `5/5 + 21/21` units (`focus_dma.c` is new),
+`91 + 49 + 578 passed 0 failed`, link **165 distinct**, `CALLED 164 = A 160 + B 1 + C 2 + D 1`,
+`REFERENCE-ONLY 0`, absent 1, identity **`229 = 64 + 165`**, `NEWLY undefined: 0`.
+`port_code_check.py` → **2048 ; differing: 0** (51 kinds). `port_code_proto.py` → 55 = 55 + 0,
+28 = 18 + 10, **0 incompatibles**. `port_build.py --be` → **990/990, 8 excluded**.
+`port_native_link.py --run` → pass 1 **164 distinct, no truncated line**, LINKED, **exit 0**.
+**No runner byte moved** (no `recomp/` or `port/native/` file touched), so **no gate is owed**: binary
+still `A305A6E7…`, manifests still `21DD1C9A…`, `0 of 2 259` rows, reconcile 2 887.
+
+**Refused**: the runner's `blocks * 32` as the MODEL (it reads the register, so `0xFFFFFFFF` is 137 GB;
+the seven-bit field is the model, and the runner's stand-in is named as differing above 127); the
+`mtdmau` setter as the trigger; a third copy of the register encoding in the platform; letting the
+harnesses keep the case's seeding while the oracle moved bytes; and the engine's own two masks as the
+mutation target (absorbed by the decode — measured 0 differing, so the mutations aim at the decode).
+**Not placed**: nothing — **no data symbol**, so the data layer stays `609 = 381 + 225 + 3`.
+**Introduced**: the engine, its decode, counter and five constants, the `HID2[DMAQL]` drain,
+`port/code/focus_dma.c` with its skip-list line, two case blocks and their patterns, the block-index
+axis, six published words and two digests, the rewritten `test_lc_dma` (9 → 20 checks) and the
+re-seeded focus/root case sets, `build/a5_third.py`, `build/a5_mutations.py`, and **three traps
+(KKKK)/(LLLL)/(MMMM)** plus the correction of AP-FV's direction labels in five places.
+
+**(KKKK) A FIELD'S ROLE IS NOT IN THE BODY THAT WRITES IT — IT IS IN THE CALLER THAT PASSES IT.**
+Nine retail words say which argument is masked; they cannot say which POINTER that argument is.
+Two transcriptions of those nine words therefore agree about nothing that matters here, and did for
+seven batches. The arbitration was a caller's argument order, the mask's WIDTH (27 bits is physical
+space, not a 64 KiB cache offset) and the consumer's dataflow.
+
+**(LLLL) A MODEL THAT MOVES NO BYTES CANNOT BE WRONG ABOUT MEMORY, AND THAT IS WHY IT SURVIVES
+REVIEW.** `differing: 0` was TRUE about a direction that was inverted. **When a compensation is paid,
+re-read every comment that excused it** — five of them said "the transfer is not modelled".
+
+**(MMMM) AN ENGINE'S CASE MUST SEED BOTH SIDES, AND A POISON INDEX IS A CRASH.** A transfer's length
+and direction are only observable if the bytes it did NOT copy are a known different value, and the
+consumer's index words must stay in range under EVERY failure — so the alternative pattern is valid,
+different, and planted on each buffer's OWN grid. Measured three ways: poison → three of five
+mutations crash; one continuous valid pattern → one crashes; per-buffer valid patterns → two, both the
+misaligned-destination class (AP-FX's (BBBB)).

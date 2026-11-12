@@ -147,24 +147,83 @@ u32  tls_platform_lc_valid_count(void);
 int  tls_platform_lc_valid(int slot);
 u32  tls_platform_lc_tag(int slot);
 
-/* 5c.46 AP-FV (BATCH 20): THE DMA QUEUE REGISTERS. `fn_805ED400` and `fn_805ED430`
- * (`src/OSCache.c:222`/`:235`) are nine instructions whose WHOLE OBSERVABLE is these two SPRs: mask
- * the block count into `DMA_U`'s low five bits and `DMA_L`'s bits 2..3, OR in the source (U) or the
- * destination (L) address, and set the trigger nibble - 0x12 for LC->RAM, 0x02 for RAM->LC. Nothing
- * in the 166 READS them, so modelling them is dead state for the game and the whole point for the
- * case: a kind whose subject is MODEL STATE publishes it into guest words (§17.4's rule).
+/* 5c.46 AP-FV (BATCH 20) / AP-GC (BATCH 27): THE LOCKED-CACHE DMA. `fn_805ED400` and
+ * `fn_805ED430` (`src/OSCache.c:222`/`:235`) are nine instructions each that program the two SPRs
+ * and return. **AP-GC MODELLED THE TRANSFER**, and modelling it forced the two fields' ROLES to be
+ * arbitrated instead of assumed - which is why the direction labels AP-FV wrote are inverted here.
  *
- * THE TRANSFER ITSELF IS NOT MODELLED, AND THAT IS A NAMED GAP RATHER THAN AN OVERSIGHT: the retail
- * programmed an engine that no transcription of the guest can supply. The RUNNER replaces
+ * WHAT EACH WORD HOLDS, and the three readings that settle it (docs §36.1):
+ *
+ *     DMA_U = (blocks >> 2 & 0x1F) | (MAIN MEMORY & 0x1FFFFFFF)   <- the 27-bit mask is a PHYSICAL
+ *     DMA_L = (blocks << 2 & 0x0C) | LOCKED CACHE | nibble        <- address, and L carries the LC
+ *
+ *   1. THE ARGUMENT ORDER AT THE CALL SITE. `fn_8009A0F8`/`fn_8009A2C0` call
+ *      `fn_805ED460(base[i], cursor - table[i], n*stride)` where `base[i]` IS `0xE0001800`-based
+ *      (`lis r3,0xE000 ; addi r3,r3,0x1800`) and the cursor is the RAM record pointer
+ *      (retail 0x8009A184..0x8009A190). `fn_805ED400` masks its SECOND argument (`clrlwi src,src,3`)
+ *      into U and puts its FIRST into L - so U is the RAM pointer and L is the locked cache.
+ *   2. THE MASK'S WIDTH. `clrlwi ...,3` keeps 29 bits and then `& 0x1FFFFFFF` keeps 27: that is the
+ *      size of the console's PHYSICAL space (`0x80000000 + phys` = KSEG0), and it is what makes a
+ *      KSEG0 `0x81700000` and a KSEG1 `0xA1700000` the SAME field. A locked-cache offset would need
+ *      16 bits, not 27.
+ *   3. THE PIPELINE'S DATAFLOW. The two bodies read their records out of `0xE0001800` AFTER the
+ *      DMA (`AP-FW` §30.1). A DMA whose *source* were the locked cache would fill the buffers with
+ *      whatever they already held - the pipeline exists to bring records IN.
+ *
+ * So `fn_805ED400` is RAM -> LOCKED CACHE (nibble 0x12 = bit 4 set = LOAD) and `fn_805ED430` is
+ * LOCKED CACHE -> RAM (nibble 0x02). **Nothing observed the difference for seven batches** because
+ * the model moved no bytes: both sides of the comparison agreed on the labels (trap (UUU)).
+ *
+ * THE TRANSFER LIVES HERE, IN THE SETTER, AND THE TRIGGER IS FORCED RATHER THAN CHOSEN: `DMA_U`
+ * alone carries only 5 of the count's 7 bits and `DMA_L`'s bits 2..3 carry the other two, so the
+ * engine cannot start until L has been written - and both bodies set bit 1 of their L word. The
+ * copy is SYNCHRONOUS: `tls_platform_lc_dma` moves the bytes before the write returns.
+ *
+ * THE TWO CONSEQUENCES, both stated rather than papered over:
+ *   - the queue DRAINS. `HID2[DMAQL]` (bits 24..27) is what `fn_805ED5A0` spins on, and a
+ *     synchronous engine leaves it empty, so this layer clears the field on every transfer. The
+ *     spin is therefore unreachable-after-a-DMA here; `fn_805ED5A0`'s case still drives a
+ *     hand-seeded queue, which is the only way it can be driven at all.
+ *   - the LC TAGS ARE NOT TOUCHED. `s_lc_tag`/`s_lc_valid` describe which main-memory blocks are
+ *     LOCKED there (`dcbz_l`'s territory). A DMA overwrites the locked cache's bytes - that is what
+ *     the focus pipeline wants - and does not lock or evict anything.
+ *
+ * The RUNNER does something different in kind and the difference is named: it replaces
  * 0x805ED400/0x805ED430 at FUNCTION level (`recomp/replacements.c:7381`, `:7399`) with
- * `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)` and 0x805ED5A0 with a no-op, so the retail
- * bodies never execute there either. The consequence for THIS layer is trap (PP) at its sharpest:
- * **the bytes are not moved**, so a caller's locked-cache contents are whatever the CASE seeded.
- * Recorded in `docs/PHASE1_CODE_LAYER.md` §29.3. */
+ * `memcpy(dst, src, (blocks == 0 ? 128 : blocks) * 32)`, which reads the count out of the REGISTER
+ * and therefore transfers `blocks*32` for a count above 128 instead of the 7-bit truncation. The
+ * two agree on every count the retail itself can pass (0..127, and 0 for a full 128-block run). */
+#define TLS_HID2_DMAQL        0x0F000000u   /* HID2[24..27] the DMA queue length the spin reads    */
+#define TLS_DMA_L_START       0x00000002u   /* DMAL[1]  the transfer starts on THIS write          */
+#define TLS_DMA_L_LOAD        0x00000010u   /* DMAL[4]  1 = main memory -> locked cache            */
+#define TLS_DMA_U_COUNT       0x0000001Fu   /* DMAU[0..4] the count's bits 2..6                    */
+#define TLS_DMA_L_COUNT       0x0000000Cu   /* DMAL[2..3] the count's bits 0..1                    */
+#define TLS_DMA_U_ADDR        0x1FFFFFE0u   /* DMAU[5..28] the PHYSICAL main-memory address        */
+#define TLS_DMA_L_CTRL        0x0000001Fu   /* DMAL[0..4] are fields, not address                  */
+#define TLS_DMA_BLOCK_BYTES   32u           /* `fn_805ED460`'s `(nBytes + 31) >> 5`                */
+#define TLS_DMA_MAX_BLOCKS    128u          /* a count of 0 IS 128 - `fn_805ED460` passes 0 for a
+                                             * full run and steps the addresses by 0x1000          */
+
+/* One decoded transfer - what the engine will do, read back out of the two published words. */
+struct tls_platform_dma {
+    u32 blocks;        /* 1..128                                                              */
+    u32 bytes;         /* blocks * 32                                                          */
+    u32 lc;            /* the locked-cache address (0xE0000000-based)                          */
+    u32 mem;           /* the main-memory address, reconstructed as KSEG0                      */
+    int load;          /* 1 = main memory -> locked cache, 0 = locked cache -> main memory      */
+    int started;       /* DMAL[1] - whether this write starts a transfer                       */
+};
+
 u32  tls_platform_dma_u(void);
 void tls_platform_set_dma_u(u32 v);
-u32  tls_platform_dma_l(void);
+u32  tls_platform_dma_l(void);            /* AP-GC: writing L is what RUNS the engine             */
 void tls_platform_set_dma_l(u32 v);
+void tls_platform_dma_decode(struct tls_platform_dma* out);   /* from the two published words */
+/* THE ENGINE, and the only place in this layer where DMA bytes move. `blocks == 0` is 128. It
+ * halts - naming the reason - rather than writing outside the 64 KiB scratchpad or into main memory
+ * the host has not committed: a guest DMA to nothing is a wild host write, not a differing word. */
+void tls_platform_lc_dma(u32 lc, u32 mem, u32 blocks, int load);
+unsigned tls_platform_dma_transfers(void);   /* the observable the code layer's kinds publish   */
 
 /* AP-FJ: the rest of `fn_805ED2C0`, each piece named rather than inlined, because each one is a
  * PLACE THE RUNNER AND THIS LAYER DIFFER IN KIND:

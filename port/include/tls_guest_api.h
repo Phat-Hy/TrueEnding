@@ -453,21 +453,26 @@ u32 fn_80476130(const void *self);
  * as `(HID2 >> 24) & 0xF` - CORRECTED by AP-FV; it was landed as `>> 8`, see cache.c) is GREATER
  * than `len`, compared SIGNED. A `len` with the top bit set never exits, and so does any
  * `DMAQL > len` - the retail relies on the DMA engine draining, which no transcription of the guest
- * can do, so the case set drives `len >= DMAQL` only. */
+ * can do. **AP-GC's engine is SYNCHRONOUS and DRAINS that field on every transfer**, so the spin is
+ * unreachable-after-a-DMA in this layer; the case set still drives `len >= DMAQL` only, and seeds
+ * the queue by hand, because that is the only way to drive the body at all. */
 void fn_80090834(void *dst, const void *a, const void *src, const u32 *idx, u32 count, const void *parent);
 void fn_800908FC(void *dst, const void *a, const void *b, u32 count, const void *parent);
 void fn_805ED5A0(u32 len);
 
 /* =============================================================================================
  * 5c.46 AP-FV (BATCH 20): THE TWO LOCKED-CACHE DMA PROGRAMMERS, `src/OSCache.c:222` and `:235`,
- * 36 PPC bytes and 9 instructions each, retail 0x805ED400 (LC -> RAM) and 0x805ED430 (RAM -> LC).
+ * 36 PPC bytes and 9 instructions each, retail 0x805ED400 (**LOAD**: main memory -> locked cache)
+ * and 0x805ED430 (**STORE**: locked cache -> main memory).
  *
  * They are the callees of `fn_805ED460`/`fn_805ED500` (COMPILED bodies in the 990 tree), i.e. the
  * last two names in front of the focus pair `fn_8009A0F8` / `fn_8009A2C0`.
  *
- * `dest`/`src` are GUEST addresses and `blocks` is a 32-byte block count. **Their entire observable
- * is the DMA_U/DMA_L pair** (`tls_platform_dma_u/l`); the transfer itself is not modelled, which is
- * trap (PP) at its sharpest and is stated in `port/platform/tls_platform.h` and §29.3.
+ * `dest`/`src` are GUEST addresses and `blocks` is a 32-byte block count. `dest` is the DESTINATION
+ * of the transfer in both bodies - the locked cache for 400, main memory for 430 - which is the
+ * argument order `fn_805ED460`'s callers use. **AP-GC MODELLED THE TRANSFER** (the platform's
+ * `tls_platform_set_dma_l`), so the observable is the DMA_U/DMA_L pair PLUS the bytes that arrive;
+ * **AP-GC ALSO CORRECTED THE TWO DIRECTION LABELS, WHICH WERE INVERTED** - see `port/code/cache.c`.
  *
  * THE TREE'S TYPES WIN AND THEY ARE NOT `const`: `include/revolution/os/OSCache.h:24` declares
  * `void fn_805ED400(void* dest, void* src, u32 blocks)`, and `src/OSCache.c:248`'s compiled
@@ -493,7 +498,15 @@ void fn_805ED430(void *dest, void *src, u32 blocks);
  *
  * COUNT 0 RETURNS IMMEDIATELY (`cmpwi r6, 0 ; beq`), and every comparison in the body is SIGNED, so
  * a count with the top bit set is NEGATIVE - it never stops and turns a `mulli` into a wild byte
- * count. Derived, not driven (AP-FM's unclamped count). */
+ * count. Derived, not driven (AP-FM's unclamped count).
+ *
+ * **AP-GC: THE RUN REALLY ARRIVES NOW.** These two are the first landed bodies whose behaviour
+ * depends on the locked-cache DMA moving bytes, and until AP-GC the buffers held whatever the CASE
+ * seeded (trap (PP)). `fn_805ED460` (the tree's compiled caller, transcribed for the two code
+ * harnesses in `port/code/focus_dma.c`) DMAs `count * stride` bytes from `cursor` rounded down to a
+ * 32-byte block, so a body reading a record past the end of its run reads the PREVIOUS buffer's
+ * leftovers - which is why the two blends index with the raw word rather than a bounded one, and
+ * why the case seeds the locked cache with a VALID alternative pattern rather than poison. */
 void fn_8009A0F8(void *dst, const void *src, u32 cursor, u32 count);
 void fn_8009A2C0(void *dstp, const void *src, u32 cursor, u32 count);
 

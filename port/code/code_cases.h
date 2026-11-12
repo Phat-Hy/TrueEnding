@@ -127,13 +127,31 @@
  * (which ends at +0xE88F) and AP-FR's `DCZ` (0xEA00), so it collides with nothing. */
 #define TLS_CASE_AC_PP       (TLS_CASE_SCRATCH + 0xE900u)   /* 4-byte guest pointer, seeded   */
 
-/* 5c.46 AP-FV (BATCH 20): the two DMA programers' published MODEL STATE. `fn_805ED400` and
- * `fn_805ED430` write DMA_U/DMA_L and NOTHING ELSE, so their whole observable is two words the
- * driver has to publish (§17.4's rule). `TLS_CASE_DMA_ST` is where; `TLS_CASE_LCDMA_SRC/DST` are the
- * addresses the case hands them - never dereferenced, because the transfer is not modelled. */
-#define TLS_CASE_DMA_ST      (TLS_CASE_SCRATCH + 0xED00u)   /* +0 = DMA_U, +4 = DMA_L         */
-#define TLS_CASE_LCDMA_SRC   (TLS_CASE_SCRATCH + 0xED40u)   /* the source/dest addresses      */
-#define TLS_CASE_LCDMA_DST   (TLS_CASE_SCRATCH + 0xEE00u)
+/* 5c.46 AP-FV (BATCH 20) / AP-GC (BATCH 27): the two DMA programmers' PUBLISHED MODEL STATE.
+ * `fn_805ED400`/`fn_805ED430` write DMA_U/DMA_L and nothing else; since AP-GC the platform's setter
+ * also RUNS the engine, so the case has two observables - the two register words AND what the
+ * transfer did to memory. Both are published here (§17.4's rule), by the DRIVER, from that side's
+ * own decode: a decode that disagrees between the port and the oracle is therefore a differing
+ * line and not a shared assumption (trap (VVV): the report must not re-derive the semantics).
+ *
+ *   +0x00 DMA_U              +0x04 DMA_L
+ *   +0x08 the decoded BLOCK COUNT (0 read as 128)
+ *   +0x0c the decoded LOCKED-CACHE address
+ *   +0x10 the decoded MAIN-MEMORY address
+ *   +0x14 how many transfers THIS case ran (0 or 1) - the engine's own counter, delta-ed
+ *
+ * The two memory blocks the transfer moves bytes between are `TLS_CASE_LCDMA_RAM` (main memory) and
+ * `TLS_CASE_LCDMA_LC` (the locked cache at 0xE0004000, just past the 16 KiB `TLS_CASE_LOCKED` digest
+ * window AP-FJ's LCEnable kind covers). Each is 0x1200 bytes, because the largest transfer any
+ * `blocks` value can name is 128 blocks = 4 096 bytes and the block-index axis adds up to 96 more.
+ * **THEY USED TO BE `TLS_CASE_LCDMA_SRC`/`DST`, 4 KiB apart in the scratch region, and that is
+ * exactly the case AP-GC could no longer use**: with a real transfer, a 128-block run would have
+ * written across other case blocks, and neither address was a locked-cache address at all. */
+#define TLS_CASE_DMA_ST      (TLS_CASE_SCRATCH + 0xED00u)   /* six words, published by the driver   */
+#define TLS_CASE_LCDMA_RAM   (TLS_CASE_SCRATCH + 0x30000u)  /* the main-memory side, 0x1200 bytes   */
+#define TLS_CASE_LCDMA_LC    0xE0004000u                    /* the locked-cache side, 0x1200 bytes  */
+#define TLS_CASE_LCDMA_BYTES 0x1200u                        /* 4 096 + 32 * 3 (the block axis)      */
+
 
 /* 5c.46 AP-FW (BATCH 21): the FOCUS PIPELINE's operands. `fn_8009A0F8`/`fn_8009A2C0` write
  * `count` matrices (up to 40 in this case set) into ONE destination block and read their records
@@ -147,16 +165,32 @@
  *                    the DIGEST covers what the body must NOT have written as well.
  *   TLS_CASE_FP_PP   the pointer word `fn_8009A2C0` reads and advances (A0F8 takes the array
  *                    directly) - trap (QQQ) in a second body.
- *   TLS_CASE_FP_SRC  the RAM the DMA would have read the records from. NOTHING copies it (the
- *                    transfer is not modelled), so it is poisoned and never compared: the records
- *                    live in TLS_CASE_LCREC. */
-#define TLS_CASE_LCREC      0xE0001800u                     /* 33 records x 2 buffers          */
-#define TLS_CASE_LCREC_WORDS 0x180u                         /* the seeded window, in words     */
+ *   TLS_CASE_FP_REC  AP-GC: the record array the TWO DMA RUNS read from, in MAIN MEMORY, and the
+ *                    cursor the bodies are handed is `TLS_CASE_FP_REC + align` so the transfer's
+ *                    source is the array base rounded DOWN. The bodies DMA it into the locked cache
+ *                    themselves; before AP-GC the case planted the records in the LOCKED CACHE and
+ *                    nothing moved (trap (PP)). The array carries the 33-record pattern TWICE, at
+ *                    offsets 0 and `32 * stride` words, because the second run's source is the
+ *                    cursor advanced by exactly 32 records - so the SECOND buffer still holds the
+ *                    same 33 records it held when the case planted them directly, and every
+ *                    compared value of the two kinds is unchanged.
+ *   TLS_CASE_FP_DST  the destination: 42 matrices (0x7E0) of poison inside a 0x800-byte block, so
+ *                    the DIGEST covers what the body must NOT have written as well.
+ *   TLS_CASE_FP_PP   the pointer word `fn_8009A2C0` reads and advances (A0F8 takes the array
+ *                    directly) - trap (QQQ) in a second body. */
+#define TLS_CASE_LCREC      0xE0001800u                     /* the DMA's destination buffers   */
+#define TLS_CASE_LCREC_WORDS 0x200u                         /* the seeded window, in words
+                                                             * (0x1BA0 + 33 x 28 bytes ends at
+                                                             * 0x1F3C, so 0x180 words is not
+                                                             * enough)                        */
 #define TLS_CASE_FP_DST      (TLS_CASE_SCRATCH + 0x20000u)  /* 0x800 bytes, poisoned           */
 #define TLS_CASE_FP_DSTWORDS 0x200u                         /* the whole block, for the digest */
 #define TLS_CASE_FP_PP       (TLS_CASE_SCRATCH + 0x20800u)  /* the pointer word (A2C0)         */
-#define TLS_CASE_FP_SRC      (TLS_CASE_SCRATCH + 0x20840u)  /* the un-copied DMA source        */
+#define TLS_CASE_FP_REC      (TLS_CASE_SCRATCH + 0x20840u)  /* AP-GC: the DMA's SOURCE array   */
+#define TLS_CASE_FP_RECWORDS 0x200u                         /* 2 x 33 records x 7 words        */
+#define TLS_CASE_FP_SRC      TLS_CASE_FP_REC                /* AP-FW's name for the cursor base */
 #define TLS_CASE_FP_MAXREC   33u
+
 
 /* 5c.46 AP-FX (BATCH 22): `fn_800910D4`'s ONE new operand - the RECORD ARRAY, whose stride is
  * **0x24**, not the 0x1c its three-term sibling uses. The body writes at most three records
@@ -390,9 +424,12 @@ enum tls_case_fn {
     TLS_CASE_ARBLEND3 = 44,      /* fn_80090C58 - *(u32*)pp = A*wA + B*wB + C*wC (0x80090C58) */
 
     /* ---- AP-FV (BATCH 20): the two LOCKED-CACHE DMA PROGRAMMERS, and the last names in front of
-     * the focus pair. Nine instructions each, whose whole observable is the DMA_U/DMA_L pair. */
-    TLS_CASE_LCDMAOUT = 45,      /* fn_805ED400 - LC -> RAM: U <= src,  L <= dest | 0x12 (0x805ED400) */
-    TLS_CASE_LCDMAIN  = 46,      /* fn_805ED430 - RAM -> LC: U <= dest, L <= src  | 0x02 (0x805ED430) */
+     * the focus pair. Nine instructions each, whose whole observable is the DMA_U/DMA_L pair plus,
+     * since AP-GC, the transfer the pair starts. **AP-GC CORRECTED BOTH LABELS:** `fn_805ED400`
+     * LOADS (main memory -> locked cache) and `fn_805ED430` STORES - `U` is the main-memory side and
+     * `L` the locked cache, which is why 400 is handed the locked cache FIRST. */
+    TLS_CASE_LCDMAOUT = 45,      /* fn_805ED400 - LOAD: U <= ram, L <= lc | 0x12 (0x805ED400) */
+    TLS_CASE_LCDMAIN  = 46,      /* fn_805ED430 - STORE: U <= ram, L <= lc | 0x02 (0x805ED430) */
 
     /* ---- AP-FW (BATCH 21): THE FOCUS PIPELINE - the last two leaves of the root's closure ----
      * Double-buffered locked-cache slices of at most 32 records, a DMA and a queue wait per
@@ -940,8 +977,8 @@ static unsigned int tls_case_ac_index(unsigned int index, unsigned int which) {
 /* =============================================================================================
  * 5c.46 AP-FV (BATCH 20): the two DMA programmers' case set. The body takes `(dest, src, blocks)`
  * and writes two words, so the two axes that matter are BLOCKS - which lands in BOTH fields, so a
- * table is needed rather than "0..N" - and the ALIGNMENT of the two addresses, because the two
- * bodies clear the TOP THREE BITS of one of them and the value that comes out is the observable.
+ * table is needed rather than "0..N" - and the ADDRESS of the two pointers, because the body clears
+ * the top three bits of one of them and the value that comes out is the observable.
  *
  * THE BLOCK TABLE IS SPARSE ON PURPOSE: `rotl32(blocks,30) & 0x1F` keeps blocks' bits 2..6 and
  * `rotl32(blocks,2) & 0x0C` keeps bits 0..1, so 0,1,2,3 only ever exercise the LOW field and
@@ -949,9 +986,26 @@ static unsigned int tls_case_ac_index(unsigned int index, unsigned int which) {
  * of the table (0 and 0xFFFFFFFF, where every field is saturated) and include 127/128 - the
  * boundary `fn_805ED460` itself branches on (`blocks < 128`).
  *
+ * **AP-GC CHANGED THE SECOND AXIS FROM A BYTE ALIGNMENT TO A 32-BYTE BLOCK INDEX, AND THE REASON IS
+ * THE TRANSFER.** With a copy to perform, an unaligned pointer is not a case the hardware can
+ * express: `DMA_L`'s bits 2..4 are the count's low two bits, the enable and the direction, so a
+ * pointer whose low five bits are not zero would have its address OR-ed together with the control
+ * bits - the old axis drove exactly that corruption and `blocks * 32` bytes from it. The axis is now
+ * WHICH 32-byte block of the two 0x1200-byte case blocks the run starts at (0..3), which exercises
+ * the same address bits the old axis did (5..28) while keeping every pointer legal, and it makes the
+ * transfer's destination observable: a model that ignored the low address bits transfers into block
+ * 0 and reads a different pattern.
+ *
  * THE RADIX IS MIXED AND THE DIVISOR IS THE MODULUS ABOVE IT (trap (AAA)): `blocks = m % 8`,
- * `align = (m / 8) % 4`. 2 048 / 47 gives 43 ordinals, so the predicted census is
- * **6 / 6 / 6 / 5 / 5 / 5 / 5 / 5** over the eight block values and the four alignments all occur.
+ * `blk = (m / 8) % 4`. 2 048 / 51 gives 40 ordinals per kind, so the predicted census is
+ * **5 / 5 / 5 / 5 / 5 / 5 / 5 / 5** over the eight block values and **10 / 10 / 10 / 10** over the
+ * four block indices.
+ *
+ * THE TWO CASE BLOCKS ARE SEEDED WITH DIFFERENT PATTERNS, WHOLE, EVERY CASE. The transfer moves
+ * `blocks * 32` bytes - up to 4 096 - from one to the other, so the untouched tail is what proves
+ * the LENGTH and the two patterns are what prove the DIRECTION: a run that went the wrong way, or
+ * wrote one block too many, differs in the digest, and a case that seeded only the copied bytes
+ * could not tell a correct transfer from no transfer at all.
  * ============================================================================================= */
 static const unsigned int tls_case_lcdma_blocks[8] = {
     0u, 1u, 2u, 3u, 4u, 127u, 128u, 0xFFFFFFFFu
@@ -959,15 +1013,24 @@ static const unsigned int tls_case_lcdma_blocks[8] = {
 static unsigned int tls_case_lcdma_block(unsigned int index) {
     return tls_case_lcdma_blocks[(index / (unsigned int)TLS_CASE_KINDS) % 8u];
 }
-static unsigned int tls_case_lcdma_align(unsigned int index) {
+static unsigned int tls_case_lcdma_blk(unsigned int index) {
     return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
 }
-static unsigned int tls_case_lcdma_src(unsigned int index) {
-    return TLS_CASE_LCDMA_SRC + tls_case_lcdma_align(index);
+/* the two 32-byte-aligned pointers. `fn_805ED400` masks the MAIN-MEMORY one into U and puts the
+ * locked-cache one in L; `fn_805ED430` swaps which argument each is, and the drivers pass them in
+ * the roles the retail callers do. */
+static unsigned int tls_case_lcdma_ram(unsigned int index) {
+    return TLS_CASE_LCDMA_RAM + 32u * tls_case_lcdma_blk(index);
 }
-static unsigned int tls_case_lcdma_dst(unsigned int index) {
-    return TLS_CASE_LCDMA_DST + 4u * tls_case_lcdma_align(index);
+static unsigned int tls_case_lcdma_lc(unsigned int index) {
+    return TLS_CASE_LCDMA_LC + 32u * tls_case_lcdma_blk(index);
 }
+/* the seeded patterns: two INDEPENDENT LCG streams, so no byte of one side can match the other */
+static unsigned int tls_case_lcdma_word(unsigned int side, unsigned int i) {
+    unsigned int s = 0x5EED0000u ^ ((side + 1u) * 2654435761u) ^ (i * 2246822519u);
+    return tls_case_lcg(&s);
+}
+
 
 /* =============================================================================================
  * 5c.46 AP-FW (BATCH 21): the FOCUS PIPELINE's case set - `fn_8009A0F8` and `fn_8009A2C0`.
@@ -983,13 +1046,18 @@ static unsigned int tls_case_lcdma_dst(unsigned int index) {
  *     2 048 / 49 gives 41 ordinals, so the predicted census is 6 / 5 / 5 / 5 / 5 / 5 / 5 / 5 over the
  *     eight counts and 24 / 17 over the two alignments.
  *
- * THE RECORDS LIVE IN THE LOCKED CACHE AND THE CASE WRITES THEM THERE. No DMA is modelled (trap
- * (PP)), so the RAM the body hands `fn_805ED460` is never read and the locked cache at 0xE0001800 /
- * 0xE0001AA0 / 0xE0001BA0 must already hold the record arrays. The pattern is seeded PER BUFFER with
- * period = the stride in words, which makes it INVARIANT under the record-base shift: record r's
- * word k is a function of (r, k) only, so `table = 0` and `table = 1` read DIFFERENT records with
- * the same layout, and a transcription that treated `cursor & 31` as a byte offset would read a
- * different pattern entirely.
+ * THE RECORDS ARRIVE BY DMA, AND THE CASE SEEDS THE RUNS' **SOURCE** - AP-GC PAID TRAP (PP) FOR
+ * THESE TWO KINDS. AP-FW planted the record arrays directly into the locked cache at 0xE0001800 /
+ * 0xE0001AA0 / 0xE0001BA0, because the engine moved no bytes and the RAM the bodies hand
+ * `fn_805ED460` was never read. Now it is: the case seeds `TLS_CASE_FP_REC` in MAIN MEMORY with the
+ * pattern written TWICE (at offsets 0 and `32 * stride` words, because the second run's source is the
+ * cursor advanced by exactly 32 records) and POISONS the two locked-cache buffers, so a transfer
+ * that does not happen is a differing line instead of a stale match. The pattern's period is the
+ * stride in words, which makes it INVARIANT under the record-base shift: record r's word k is a
+ * function of (r, k) only, so `table = 0` and `table = 1` read DIFFERENT records with the same
+ * layout, and a transcription that treated `cursor & 31` as a byte offset would read a different
+ * pattern entirely. **Every compared value is what AP-FW measured**, because a correct transfer puts
+ * exactly the bytes the case used to plant into exactly the addresses it used to plant them at.
  *
  * THE FIELD POSITIONS ARE THE TWO KINDS' OWN: stride 5 words puts the indices at k = 1, 3 and the
  * weights at k = 2, 4 (`+4/+8`, `+0xc/+0x10`); stride 7 puts them at k = 1, 3, 5 and k = 2, 4, 6.
@@ -2140,10 +2208,29 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             for (k2 = 0; k2 < 9; ++k2)
                 store(r24 + 4u * (unsigned int)k2, tls_case_md_recword(index, 9u, (unsigned int)r2, (unsigned int)k2));
         }
-        for (r2 = 0; r2 < 8; ++r2)
-            for (k2 = 0; k2 < 7; ++k2)
-                store(TLS_CASE_LCREC + 4u * ((unsigned int)r2 * 7u + (unsigned int)k2),
-                      tls_case_fp_word(index, TLS_CASE_FPB, (unsigned int)r2, (unsigned int)k2));
+        /* AP-GC: THE PIPELINE'S RECORDS ARRIVE BY DMA NOW. AP-FY seeded AP-FW's stride-7 pattern
+         * into the LOCKED CACHE, because the engine moved no bytes and `fn_8009A2C0` read its
+         * records from `0xE0001800` directly. The DMA's SOURCE is the record pointer the definition
+         * block carries, so the case now POISONS the locked cache - a transfer that does not happen
+         * is a differing line instead of a stale match - and points BOTH focus cursors at the two
+         * record arrays it already seeds for the radar leaves: `fn_8009A0F8` takes the 0x14 array
+         * and `fn_8009A2C0` the 0x1c one, the same strides. Both carry 0..3 INDEX words at the same
+         * field positions, so what the blend reads is what AP-FY read.
+         *
+         * MEASURED: this arm is what a cursor of 0 costs now. With the A2C0 cursor left at 0 the
+         * transfer is a DMA of the IMAGE's first bytes into the locked cache, the record's index
+         * word becomes arbitrary, and `0xE0000000 + idx * 0x30` is a wild read - the harness died
+         * with an access violation, not a differing line (trap (RR) in the engine's own case).
+         *
+         * AND THE CACHE IS SEEDED WITH A VALID-BUT-DIFFERENT PATTERN FOR THE SAME REASON: the blend
+         * indexes a matrix array at 0xE0000000 with the record's index word UNMASKED, so a poison
+         * word is a wild read and not a differing word. The alternative is AP-FW's stride-7
+         * generator on the NEXT case's stream - odd words are indices 0..3, even words are f32
+         * weights - so even a mis-strided read lands on an index at an odd word. */
+        for (i = 0; i < (int)TLS_CASE_LCREC_WORDS; ++i)
+            store(TLS_CASE_LCREC + 4u * (unsigned int)i,
+                  tls_case_fp_word(index + 1u, TLS_CASE_FPB,
+                                   (unsigned int)i / 7u, (unsigned int)i % 7u));
         /* `self` */
         for (i = 0; i < 0x220 / 4; ++i) store(TLS_CASE_MD_SELF + 4u * (unsigned int)i, 0xA5A5A5A5u);
         store(TLS_CASE_MD_SELF + 0x58u, TLS_CASE_MD_DST);          /* THE destination pointer word */
@@ -2171,16 +2258,16 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_MD_DEF + 0x14u, cnt);                       /* the copy loops' count        */
         store(TLS_CASE_MD_DEF + 0x18u, TLS_CASE_MD_IDX);           /* the loops' 8-byte records    */
         if (huge) {
-            store(TLS_CASE_MD_DEF + 0x1cu, armed ? cnt : 0u);      /* fn_800909B0's count          */
-            store(TLS_CASE_MD_DEF + 0x20u, TLS_CASE_MD_REC14);     /* ... its RECORD pointer       */
-            store(TLS_CASE_MD_DEF + 0x24u, armed ? cnt : 0u);      /* fn_80090C58's count          */
+            store(TLS_CASE_MD_DEF + 0x1cu, armed ? cnt : 0u);      /* fn_8009A0F8's count          */
+            store(TLS_CASE_MD_DEF + 0x20u, TLS_CASE_MD_REC14);     /* ... its CURSOR (AP-GC: the   */
+            store(TLS_CASE_MD_DEF + 0x24u, armed ? cnt : 0u);      /* DMA SOURCE, always seeded)   */
             store(TLS_CASE_MD_DEF + 0x28u, TLS_CASE_MD_REC1C);     /* ... its RECORD pointer       */
         } else {
             store(TLS_CASE_MD_DEF + 0x1cu, 0u);                    /* fn_8009A0F8 count 0          */
-            store(TLS_CASE_MD_DEF + 0x20u, 0u);                    /* ... its CURSOR               */
+            store(TLS_CASE_MD_DEF + 0x20u, TLS_CASE_MD_REC14);     /* ... its cursor (unused here) */
             store(TLS_CASE_MD_DEF + 0x24u, armed ? cnt : 0u);      /* fn_8009A2C0's count          */
-            store(TLS_CASE_MD_DEF + 0x28u, 0u);                    /* ... its CURSOR               */
-        }
+            store(TLS_CASE_MD_DEF + 0x28u, TLS_CASE_MD_REC1C);     /* ... its CURSOR: 0 would DMA  */
+        }                                                          /* the IMAGE into the LC        */
         store(TLS_CASE_MD_DEF + 0x2cu, armed ? cnt : 0u);          /* fn_800910D4's count          */
         store(TLS_CASE_MD_DEF + 0x30u, TLS_CASE_MD_REC24);         /* ... its RECORD pointer       */
         /* THE SECOND SUB-CONTEXT IS THE SAME LAYOUT WITH A DIFFERENT LOOP COUNT, so a body that took
@@ -2203,9 +2290,9 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_MD_DEF2 + 0x28u, TLS_CASE_MD_REC1C);
         } else {
             store(TLS_CASE_MD_DEF2 + 0x1cu, 0u);
-            store(TLS_CASE_MD_DEF2 + 0x20u, 0u);
+            store(TLS_CASE_MD_DEF2 + 0x20u, TLS_CASE_MD_REC14);
             store(TLS_CASE_MD_DEF2 + 0x24u, armed ? cnt : 0u);
-            store(TLS_CASE_MD_DEF2 + 0x28u, 0u);
+            store(TLS_CASE_MD_DEF2 + 0x28u, TLS_CASE_MD_REC1C);
         }
         store(TLS_CASE_MD_DEF2 + 0x2cu, armed ? cnt : 0u);
         store(TLS_CASE_MD_DEF2 + 0x30u, TLS_CASE_MD_REC24);
@@ -2220,42 +2307,70 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         return;
     }
     if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
-        /* AP-FV: the two DMA programmers dereference NOTHING, so the case is nothing but the three
-         * arguments - and the two published words, which are ZEROED here so a driver that forgot to
-         * publish them is a differing line rather than a stale match.
+        /* AP-FV: the two DMA programmers take three arguments and write two words; AP-GC added the
+         * transfer, so the case now OWNS the two memory blocks the run moves bytes between and
+         * seeds them WHOLE, with two independent patterns - what the copy leaves untouched is what
+         * proves the LENGTH, and which pattern ends up on the other side is what proves the
+         * DIRECTION (docs §36.3).
          *
          * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE EIGHTH TIME: ordinals 45 and 46 are
          * >= DTOR, so an arm below the range would run the closure's seeding, `return`, and leave
          * both sides reading the previous case's operands - and agreeing.
          *
-         * The three words after the published pair are deliberately NOT written: the case's source
-         * and destination addresses are never dereferenced (the transfer is not modelled - trap
-         * (PP)), so seeding memory there would suggest the body reads it. */
-        store(TLS_CASE_DMA_ST + 0x0u, 0xFFFFFFFFu);
-        store(TLS_CASE_DMA_ST + 0x4u, 0xFFFFFFFFu);
+         * The six published words are POISONED here so a driver that forgot to publish them is a
+         * differing line rather than a stale match. */
+        unsigned int i;
+        for (i = 0; i < TLS_CASE_LCDMA_BYTES / 4u; ++i) {
+            store(TLS_CASE_LCDMA_RAM + 4u * i, tls_case_lcdma_word(0u, i));
+            store(TLS_CASE_LCDMA_LC  + 4u * i, tls_case_lcdma_word(1u, i));
+        }
+        for (i = 0; i < 6u; ++i)
+            store(TLS_CASE_DMA_ST + 4u * i, 0xFFFFFFFFu);
         return;
     }
     if (fn == TLS_CASE_FPA || fn == TLS_CASE_FPB) {
-        /* AP-FW: the focus pipeline. The records are SEEDED INTO THE LOCKED CACHE (no DMA is
-         * modelled - trap (PP)), the source matrix array is the same four-matrix block AP-FR/AP-FT
-         * use, and the destination is a 0x800-byte poisoned block because the body writes up to 40
-         * matrices and the digest covers what it must not have written.
+        /* AP-FW: the focus pipeline, re-cased by AP-GC so the records ARRIVE BY DMA. The source
+         * matrix array is the same four-matrix block AP-FR/AP-FT use, and the destination is a
+         * 0x800-byte poisoned block because the body writes up to 40 matrices and the digest covers
+         * what it must not have written.
+         *
+         * THE RECORD ARRAY IS SEEDED IN MAIN MEMORY AND THE LOCKED-CACHE BUFFERS ARE POISONED:
+         * before AP-GC the case planted the arrays straight into the locked cache because nothing
+         * moved them. A correct transfer puts exactly those bytes back, so every compared value is
+         * unchanged - and a transfer that does NOT happen now shows up as poison.
          *
          * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE NINTH TIME: ordinals 47/48 are
          * >= DTOR, so an arm below the range would run the closure's seeding, `return`, and leave
          * both sides reading the previous case's operands - and agreeing. */
         unsigned int wf[TLS_CASE_WORDS];
         unsigned int stride = tls_case_fp_stride((unsigned int)fn);
-        unsigned int base0[2];
-        unsigned int b, r, k;
+        unsigned int sec, r, k, b;
         int j;
-        base0[0] = TLS_CASE_LCREC;
-        base0[1] = TLS_CASE_LCREC + ((fn == TLS_CASE_FPA) ? 0x2A0u : 0x3A0u);
-        for (b = 0; b < 2u; ++b)
+        for (sec = 0; sec < 2u; ++sec)
             for (r = 0; r < TLS_CASE_FP_MAXREC; ++r)
                 for (k = 0; k < stride; ++k)
-                    store(base0[b] + 4u * (r * stride + k),
+                    store(TLS_CASE_FP_REC + 4u * (sec * 32u * stride + r * stride + k),
                           tls_case_fp_word(index, (unsigned int)fn, r, k));
+        /* THE LOCKED CACHE IS SEEDED WITH A VALID-BUT-DIFFERENT RECORD PATTERN, NOT POISON, AND
+         * THAT IS LOAD-BEARING. The blend scales a record's INDEX word by 0x30 with NO bound check
+         * (`lwz r7, 4(r3) ; mulli`), so a statement that failed to arrive leaves an index that is a
+         * WILD READ: the harness CRASHES instead of printing a differing line. That is trap (RR)
+         * and AP-FX's (BBBB) in a new place - "seeding the whole block turns a crash into a
+         * differing word". MEASURED: with 0xA5A5A5A5 here, three of the five mutations in
+         * `build/a5_mutations.py` were read as a crash rather than as a differing line.
+         *
+         * EACH OF THE THREE BUFFERS IS SEEDED ON ITS OWN RECORD GRID, because the body reads from
+         * `base[i] + (cursor & 31) * stride` and the second buffer is NOT on the first's grid:
+         * 0x1BA0 - 0x1800 = 0x3A0 is 4 mod 28, so one continuous pattern would put a WEIGHT where
+         * the body reads an index and the crash would come back (measured - the first version of
+         * this seed did exactly that). */
+        for (b = 0; b < 3u; ++b) {
+            unsigned int recbase = TLS_CASE_LCREC + ((b == 0u) ? 0u : ((b == 1u) ? 0x2A0u : 0x3A0u));
+            for (r = 0; r < TLS_CASE_FP_MAXREC; ++r)
+                for (k = 0; k < stride; ++k)
+                    store(recbase + 4u * (r * stride + k),
+                          tls_case_fp_word(index + 1u, (unsigned int)fn, r, k));
+        }
         for (j = 0; j < 4; ++j) {
             unsigned int off = 0x30u * (unsigned int)j;
             tls_case_focusidx_words(index, 4u + (unsigned int)j, wf);
@@ -2264,7 +2379,6 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         for (i = 0; i < (int)TLS_CASE_FP_DSTWORDS; ++i)
             store(TLS_CASE_FP_DST + 4u * (unsigned int)i, 0xA5A5A5A5u);
         store(TLS_CASE_FP_PP, TLS_CASE_FP_DST);        /* A2C0 dereferences it; A0F8 ignores it */
-        store(TLS_CASE_FP_SRC, 0x5EED0000u);           /* never read: the DMA copies nothing */
         return;
     }
     if (fn >= TLS_CASE_DTOR) {
@@ -2673,12 +2787,20 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         return;
     }
     if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
-        /* AP-FV: the payload is the PUBLISHED MODEL STATE - the two SPR words the body programs -
-         * because the bodies touch no memory at all (§17.4's rule). `u=` and `l=` are the whole of
-         * what they do, and the two kinds differ in three places the line therefore shows: which
-         * address is masked into `u=`, which goes into `l=`, and the trigger nibble (0x12 / 0x02). */
-        n += __builtin_sprintf(line + n, " u=%08X l=%08X",
-                               read(TLS_CASE_DMA_ST + 0x0u), read(TLS_CASE_DMA_ST + 0x4u));
+        /* AP-FV: the payload starts with the PUBLISHED MODEL STATE - the two SPR words - and AP-GC
+         * added the DECODE the driver published beside them (`nb=` the block count, `lc=`/`rm=` the
+         * two addresses, `xt=` the number of transfers this case ran) plus a digest of EACH of the
+         * two memory blocks. The line therefore shows the whole of what the body plus the engine
+         * did, and nothing on it is re-derived here: an expression copied into the report is a third
+         * copy of the semantics (trap (VVV)), so `nb=`/`lc=`/`rm=` come out of guest words the
+         * DRIVER wrote from ITS OWN model's decode. */
+        n += __builtin_sprintf(line + n, " u=%08X l=%08X nb=%u lc=%08X rm=%08X xt=%u",
+                               read(TLS_CASE_DMA_ST + 0x00u), read(TLS_CASE_DMA_ST + 0x04u),
+                               read(TLS_CASE_DMA_ST + 0x08u), read(TLS_CASE_DMA_ST + 0x0Cu),
+                               read(TLS_CASE_DMA_ST + 0x10u), read(TLS_CASE_DMA_ST + 0x14u));
+        n += __builtin_sprintf(line + n, " dc=%08X dr=%08X",
+                               tls_case_digest(TLS_CASE_LCDMA_LC, TLS_CASE_LCDMA_BYTES / 4u, read),
+                               tls_case_digest(TLS_CASE_LCDMA_RAM, TLS_CASE_LCDMA_BYTES / 4u, read));
         __builtin_printf("%s\n", line);
         return;
     }

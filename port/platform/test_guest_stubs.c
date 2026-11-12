@@ -71,25 +71,17 @@ void  OSSetMEM2ArenaLo(void* addr) { s_stub_mem2_lo = (u32)(uintptr_t)addr; }
 
 
 /* ---------------------------------------------------------------------------------------------
- * 5c.46 AP-FW: `fn_805ED460` - the tree's own COMPILED body (`src/OSCache.c:248`), borrowed by the
- * focus pipeline exactly as AP-FK borrows GXTexture.c's three accessors and AP-FQ borrows
- * `atn_LH_Texture_destructAndFree`. The PORT links the tree's copy; this transcription exists so the
- * two harnesses, which have no 990 objects, can run the same call. It is a transcription of the
- * tree's C and calls the port's own `fn_805ED400` - the DMA's two SPR writes and, on THIS side, no
- * copy (trap (PP)).
+ * 5c.46 AP-FW put `fn_805ED460`'s transcription HERE. 5c.46 AP-GC MOVED IT OUT, to
+ * `port/code/cache.c`, next to the `fn_805ED400` it calls - because the locked-cache DMA now MOVES
+ * BYTES and a stand-in that only returned the queue length would leave the focus pipeline reading
+ * whatever the case seeded (trap (PP)) while the oracle's transcription moved them. See the note on
+ * the body itself.
+ *
+ * The trap that put it here in the first place, (YYY), is satisfied by the MOVE rather than by
+ * avoiding the call: `platform_test.exe` and `boot_test.exe` link THIS file and nothing from
+ * `port/code`, so a definition here that called `fn_805ED400` was an undefined reference - measured,
+ * and that is how the comment got written. Neither of those two harnesses references `fn_805ED460`,
+ * so removing it from this file costs them nothing; the two CODE harnesses link `port/code` and get
+ * the real one.
  * ------------------------------------------------------------------------------------------- */
-u32 fn_805ED460(void* dest, void* src, u32 nBytes) {
-    u32 blocks = (nBytes + 31u) >> 5;
-    u32 count = (blocks + 127u) >> 7;
-    /* THE RETURN IS THE WHOLE CONTRACT (AP-FQ's trap (HHH)): the caller hands this value straight to
-     * `fn_805ED5A0` as the queue length to wait for, so it is transcribed exactly - `(blocks+127)>>7`,
-     * one per 128-block run. THE SPR WRITES ARE NOT REPEATED HERE: `fn_805ED400` owns them, and only
-     * the code harness links it; `platform_test.exe`/`boot_test.exe` link THIS file and nothing from
-     * `port/code`, so calling it would be an undefined reference (measured - that is how this comment
-     * got written). Nothing in either of those harnesses observes DMA_U/DMA_L, and nothing anywhere
-     * observes the (unmodelled) transfer. */
-    (void)dest;
-    (void)src;
-    (void)blocks;
-    return count;
-}
+

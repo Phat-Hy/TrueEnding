@@ -463,3 +463,59 @@ function.
    `__fabs`: a missing prototype changes the codegen).
 4. **TWO OF THE FIVE "NEITHER" ARE PLATFORM, NOT GAME CODE** — `IOS_Close` and `IOS_Ioctl` are the Starlet
    IPC interface, i.e. the same class as the 23 `OS*` this session landed, not decompilation.
+## 13. AP-GC — THE LOCKED-CACHE DMA ENGINE, AND THE PLATFORM PRIMITIVE THAT MOVES BYTES
+
+Part 6 of `port/platform/tls_platform.h` used to end with "THE TRANSFER ITSELF IS NOT MODELLED". It is
+now. This section records what the platform owns, why the trigger is the `DMAL` write, and the three
+consequences a reader of the layer has to know.
+
+### 13.1 THE DECODE
+
+```
+DMA_U = (blocks >> 2 & 0x1F) | ( MAIN MEMORY & 0x1FFFFFFF )   physical address, 27 bits
+DMA_L = (blocks << 2 & 0x0C) |  LOCKED CACHE | nibble         0x10 = LOAD (main memory -> LC)
+blocks = ((DMA_U & 0x1F) << 2) | ((DMA_L >> 2) & 3)           and 0 IS 128
+```
+
+The engine is `tls_platform_lc_dma(lc, mem, blocks, load)` - SYNCHRONOUS, one call per run, `blocks`
+32-byte blocks, `blocks == 0` meaning 128. `tls_platform_set_dma_u` only stores;
+`tls_platform_set_dma_l` stores and then runs the engine if `DMAL[1]` is set, because `DMA_U` carries
+only five of the count's seven bits and the enable lives in `DMA_L` - **the trigger is forced by the
+field layout, not chosen**. `tls_platform_dma_decode` publishes the decode for the code layer's case
+drivers, and `tls_platform_dma_transfers` is the counter they publish as `xt=`.
+
+### 13.2 THE THREE CONSEQUENCES
+
+1. **The queue drains.** `HID2[DMAQL]` (bits 24..27) is cleared on every transfer: a synchronous
+   engine has an empty queue. `fn_805ED5A0` therefore cannot spin after a DMA in this layer, and its
+   case still seeds the field by hand because that is the only way to drive the body at all.
+2. **The LC tags are NOT touched.** `s_lc_tag`/`s_lc_valid` describe which main-memory blocks are
+   LOCKED there - that is `dcbz_l`'s state. A DMA overwrites the locked cache's BYTES, which is
+   exactly what the focus pipeline wants, and locks or evicts nothing.
+3. **Bad ranges are named fatals, not host writes.** A run that leaves the 64 KiB scratchpad, or
+   whose main-memory side is not committed host memory (`tls_host_guest_committed`), calls
+   `tls_platform_halt` with the reason. Neither is reachable from the port's own case set; both are
+   reachable from a hand-written case, which is who they are for.
+
+### 13.3 WHERE IT DIFFERS FROM THE RUNNER, AND WHY THE RUNNER IS NOT THE MODEL HERE
+
+`recomp/replacements.c:7381`/`:7399` replaces the two bodies at FUNCTION level with
+`memcpy(dst, src, (lines == 0 ? 128 : lines) * 32)` - it reads the count out of the REGISTER, so
+`blocks = 0xFFFFFFFF` would transfer 0xFFFFFFE0 bytes. The two retail `rlwinm`s keep SEVEN BITS, so the
+field is the model and the runner's stand-in agrees only for the counts the retail itself can pass
+(0..127, and 0 for a full 128-block run - `fn_805ED460` never passes anything else). That difference is
+now DRIVEN by the case set (`blocks = 0xFFFFFFFF` decodes to 127 blocks = 4 064 bytes) and stated in
+`port/code/cache.c` and §36 of `docs/PHASE1_CODE_LAYER.md`.
+
+**AP-GC also corrected the DIRECTION**: `fn_805ED400` is a LOAD (main memory -> locked cache) and
+`fn_805ED430` a STORE, and `DMA_U` holds the main-memory side. Three readings settle it - the argument
+order at `fn_8009A0F8`/`fn_8009A2C0`'s call sites, the 27-bit mask (physical space, not a 64 KiB cache
+offset), and the pipeline's dataflow - none of which a byte-less model had ever had to consult. The
+platform header carries the full derivation.
+
+### 13.4 WHAT IT REFUSED
+
+The `mtdmau` setter as the trigger (it cannot see two of the seven count bits); asynchrony of any kind
+(this layer has no scheduler behind the guest's own spins); a second copy of the register encoding for
+the harnesses' `fn_805ED460` (they call the same primitive with decoded arguments); and touching the
+LC tag model from the transfer (§13.2 item 2).

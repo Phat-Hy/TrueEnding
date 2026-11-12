@@ -229,7 +229,13 @@ def main():
     objs = sorted(glob.glob(os.path.join(ROOT, 'build', 'port_be', '*.o')))
     srcs = sorted(glob.glob(os.path.join(ROOT, 'port', 'code', '*.c')))
     srcs = [s for s in srcs if os.path.basename(s) not in
-            ('code_test.c', 'code_probe.c', 'oracle_ref.c')]
+            ('code_test.c', 'code_probe.c', 'oracle_ref.c',
+             # AP-GC: the two CODE HARNESSES' transcription of the tree's compiled `fn_805ED460`.
+             # The native build must NOT take it: `build/port_be/OSCache.o` already defines that
+             # body, and linking both is `multiple definition of 'fn_805ED460'` (measured). The
+             # tree's own body calls the port's landed `fn_805ED400`, so the native build reaches
+             # the DMA engine through the guest's real caller with nothing duplicated.
+             'focus_dma.c')]
     srcs += sorted(glob.glob(os.path.join(ROOT, 'port', 'platform', '*.c')))
     srcs = [s for s in srcs if os.path.basename(s) not in
             ('platform_test.c', 'boot_test.c', 'test_guest_stubs.c')]
