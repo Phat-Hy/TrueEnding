@@ -223,7 +223,7 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -243,6 +243,10 @@ def fixture_table_lines(per_kind=3):
             #    `test_focus_matrices()`, which computes the product from the operands by hand.
             # 32 TLS_CASE_ALLOC (AP-FN) is a CALL LOG like 12 - `n= lost= fn/r3/r4/r5/r6/r7 ...` - and
             #    its proof is the 2 048-case comparison plus `code_test.c`'s `test_allocator()`.
+            # 34 TLS_CASE_MEMALLOC (AP-FP) is the same shape one level up - named words (`fl=`, `m=`,
+            #    `g3c=`, `gcc=`), a digest, a chain node and an EIGHT-slot call log - and its proof is
+            #    the 2 048-case comparison plus `code_test.c`'s `test_mem_alloc()`, which states the
+            #    constructor-to-guard-to-walk interlock against the retail's own numbers.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

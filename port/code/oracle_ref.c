@@ -1432,6 +1432,112 @@ l_dispatch:
     o_town_updateInteractionPoints(c, self, c->gpr[30]); /* bl 0x80083AD4    @0x80084DAC */
 }
 
+/* ---- u32 mem_alloc(u32 request, u32 kind) - 440 PPC bytes, retail 0x80084320 ------------------
+ * The THIRD copy of the constructor, and the only one whose tail is the ALLOCATOR. Modelled from
+ * `python tools/port_retail.py 0x80084320 440 --follow` with the retail register numbers, so the
+ * one structural difference from `o_mem_getAllocSize` above is visible: r30 holds the KIND (the
+ * caller's r4) and r29 the REQUEST (the caller's r3), and the dispatch hand-off is
+ *
+ *     lwz r5, 4(r3)   <- ctx[4], threaded through as the allocator's arg3
+ *     or  r4, r29, r29
+ *     or  r6, r30, r30
+ *     bl  0x800832AC  <- the return of THIS call is the body's return
+ *
+ * The two zero-fill loops are the retail's own idiom: the block count is `((end + 15) - start) >> 4`
+ * and the SECOND `bc 4,0` of each loop re-tests the CR0 the `cmplw` set, because the `subf` between
+ * them carries Rc=0 (word 7C090050) and therefore does NOT touch CR0 - so the loop RUNS. */
+static u32 o_mem_alloc(CPUState* c, u32 request, u32 kind) {
+    u32 self = 0x807C709Cu;
+    u32 save29 = request;                               /* the retail's r29, spilled in the frame */
+    u32 save30 = kind;                                  /* the retail's r30                       */
+    u32 r3, r4, r5, r6, r7, r8, r9, r0;
+    int i;
+
+    c->gpr[30] = kind;                                  /* or   r30, r4, r4    @0x80084334 */
+    c->gpr[29] = request;                               /* or   r29, r3, r3    @0x8008433C */
+    if ((s8)mem_read8(c, 0x8087EF08u) != 0)             /* lbz ; extsb. ; bne  @0x80084340 */
+        goto l_dispatch;
+
+    r8 = 0x807C0000u;                                   /* lis r8, lbl_807C709C@ha @0x8008434C */
+    r5 = 0x80778598u;                                   /* lis/addi lbl_80778598   @0x80084350 */
+    r7 = 0u;
+    r9 = self + 0x58u;
+    r3 = self + 0xc8u;
+    r4 = 0x80732048u;                                   /* lis/addi lbl_80732048   @0x80084360 */
+    r6 = 0x20u;
+    r0 = 8u;
+    mem_write32(c, self + 0x0u, r7);                    /* stw r7, 28828(r8)   @0x8008437C */
+    mem_write32(c, self + 0x4u, r6);
+    mem_write32(c, self + 0x38u, r5);
+    mem_write32(c, self + 0x3cu, r7);
+    mem_write32(c, self + 0x40u, r4);
+    mem_write32(c, self + 0x44u, r0);
+    mem_write32(c, self + 0x50u, r7);
+    mem_write32(c, self + 0x54u, r7);
+    mem_write32(c, self + 0x48u, r7);
+    mem_write32(c, self + 0x4cu, r7);
+    if (r9 < r3) {                                      /* cmplw r9,r3 ; bge  @0x800843A4 */
+        u32 n = ((r3 + 15u) - r9) >> 4;                 /* addi/subf/rlwinm   @0x800843A8 */
+        for (i = 0; i < (int)n; ++i) {
+            mem_write32(c, r9 + 0x8u, r7);
+            mem_write32(c, r9 + 0xcu, r7);
+            mem_write32(c, r9 + 0x0u, r7);
+            mem_write32(c, r9 + 0x4u, r7);
+            r9 += 0x10u;
+        }
+    }
+    r7 = self + 0xe8u;                                  /* addi r7, r31, 232   @0x800843D4 */
+    r3 = self + 0x138u;                                 /* addi r3, r31, 312   @0x800843D8 */
+    r6 = 0x80778560u;                                   /* lis/addi lbl_80778560  @0x800843DC */
+    r4 = 0x80732088u;                                   /* lis/addi lbl_80732088  @0x800843E0 */
+    r5 = 0u;
+    r0 = 6u;
+    mem_write32(c, self + 0xc8u, r6);
+    mem_write32(c, self + 0xccu, r5);
+    mem_write32(c, self + 0xd0u, r4);
+    mem_write32(c, self + 0xd4u, r0);
+    mem_write32(c, self + 0xe0u, r5);
+    mem_write32(c, self + 0xe4u, r5);
+    mem_write32(c, self + 0xd8u, r5);
+    mem_write32(c, self + 0xdcu, r5);
+    if (r7 < r3) {                                      /* cmplw r7,r3 ; bge  @0x80084418 */
+        u32 n = ((r3 + 15u) - r7) >> 4;
+        for (i = 0; i < (int)n; ++i) {
+            mem_write32(c, r7 + 0x8u, r5);
+            mem_write32(c, r7 + 0xcu, r5);
+            mem_write32(c, r7 + 0x0u, r5);
+            mem_write32(c, r7 + 0x4u, r5);
+            r7 += 0x10u;
+        }
+    }
+    o_field_initContext(c, self + 0x138u);              /* bl 0x80084E50 x5  @0x80084448 */
+    o_field_initContext(c, self + 0x150u);
+    o_field_initContext(c, self + 0x168u);
+    o_field_initContext(c, self + 0x180u);
+    o_field_initContext(c, self + 0x198u);
+    mem_write32(c, self + 0x1b0u, 0u);                  /* stw r0, 432(r31)  @0x80084474 */
+    o_fn_80082CAC(c, self);                             /* bl 0x80082CAC     @0x8008447C */
+    mem_write32(c, 0x807C7090u, s_o_chain_head);        /* __register_global_object @0x80084498 */
+    mem_write32(c, 0x807C7094u, 0x80082BE0u);
+    mem_write32(c, 0x807C7098u, self);
+    s_o_chain_head = 0x807C7090u;
+    mem_write8(c, 0x8087EF08u, 1u);                     /* li r0,1 ; stb     @0x800844A0 */
+
+l_dispatch:
+    /* THE TWO ARGUMENT REGISTERS ARE CALLEE-SAVED, so the retail's r29/r30 still hold the CALLER's
+     * values here - and this model has to say so: `o_fn_80084EE8` -> `o_fn_8022AB18` writes
+     * `c->gpr[29] = size`, so reading `c->gpr[29]` for the request after a constructor run is a
+     * number the constructor left behind (measured: the request came out as the LAST block size, 0
+     * for a zero-span arena). The spills above are the frame slots the retail's epilogue reloads. */
+    c->gpr[29] = save29;
+    c->gpr[30] = save30;
+    c->gpr[3] = self;                                   /* lis/addi r3, 0x709C @0x800844A4/AC */
+    c->gpr[4] = save29;                                 /* or   r4, r29, r29   @0x800844A8 */
+    c->gpr[6] = save30;                                 /* or   r6, r30, r30   @0x800844B0 */
+    c->gpr[5] = mem_read32(c, c->gpr[3] + 0x4u);        /* lwz  r5, 4(r3)      @0x800844B4 */
+    return o_fn_800832AC(c, c->gpr[3], save29, c->gpr[5], save30);   /* bl 0x800832AC */
+}
+
 /* ---- void fn_805ED2C0(void) - 204 PPC bytes, retail 0x805ED2C0 -------------------------------
  * Each instruction as the RUNNER renders it: `dcbt` emits nothing, `dcbst`/`mtdbat3l`/`mtdbat3u`
  * are the instruction fallback (pc advance, no state), and `dcbz_l` is `ppc_dcbz_l` - the real
@@ -1693,6 +1799,11 @@ int main(void) {
              * stub the port reaches through `tls_guest_call5`, plus the returned value. */
             ret = o_fn_800832AC(&s_cpu, TLS_CASE_ALLOC_OBJ, tls_case_alloc_request(index),
                                 tls_case_alloc_arg3(index), tls_case_alloc_kind(index));
+        } else if (fn == TLS_CASE_MEMALLOC) {
+            /* AP-FP: the third copy of the constructor plus the allocator's tail. The case owns the
+             * cold/warm split, the poison and the answering set (`tls_case_write`), so this arm is
+             * only the two argument registers - exactly as the retail body takes them. */
+            ret = o_mem_alloc(&s_cpu, tls_case_ma_request(index), tls_case_ma_kind(index));
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven

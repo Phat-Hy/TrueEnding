@@ -360,6 +360,27 @@ u32 fn_800D6898(void *self, void *obj, u32 index);
  * The VALUES are the part the layer owes, and `port/platform/tls_platform_boot.h`'s
  * `tls_boot_apply_arena()` is where they are published. */
 
+/* =============================================================================================
+ * 5c.46 AP-FP (BATCH 14): ONE PROTOTYPE, AND IT IS THE THIRD COPY OF A BODY ALREADY HERE TWICE.
+ *
+ * `mem_alloc(request, kind)` - 440 PPC bytes, retail **0x80084320**, 110 instructions, the ONLY body
+ * left in front of `atn_HUD_projectWorldPoints`'s closure beyond `atn_Lockon_updateTargetTextures`
+ * (`mem_alloc` -> `fn_800832AC`, both native after this batch).
+ *
+ * The tree declares it `void mem_alloc(void)` in every unit that mentions it (1 216 `bl mem_alloc`
+ * sites, all of them `asm` bodies `port_split.py` removed) and its own definition in
+ * `src/game_field.c` is `asm void mem_alloc(void)`, so - exactly like `mem_getAllocSize` - those
+ * declarations are INERT and the two slots here are the BODY's:
+ *   r3 = the requested SIZE (handed to `fn_800832AC` as its `request`, compared UNSIGNED with
+ *        0x60/0x40 there),
+ *   r4 = the CLASS (`kind`, the value `fn_800832AC` special-cases as 0xd/0xe/0x9).
+ * It RETURNS the allocator's answer: the epilogue does not touch r3, so `mem_alloc`'s return value
+ * IS `fn_800832AC`'s. The other two copies return nothing, which is why this is `u32` rather than
+ * `void` - the value is a case's compared output.
+ *
+ * NOT a re-derivation: `dungeon.c` says which registers hold what and quotes the retail words. */
+u32 mem_alloc(u32 request, u32 kind);
+
 #ifdef __cplusplus
 }
 #endif

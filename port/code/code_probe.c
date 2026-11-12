@@ -266,6 +266,14 @@ int main(void) {
                               tls_case_alloc_arg3(index),
                               tls_case_alloc_kind(index));
             break;
+        /* ---- AP-FP: the third copy of the constructor, and the allocator's only RETURN --------- */
+        case TLS_CASE_MEMALLOC:
+            /* The singleton is HARDCODED in the body (`lis/addi 0x807C709C`), exactly as in
+             * `mem_getAllocSize`, so the case seeds that address and nothing is passed in but the
+             * two argument registers. `tls_case_write` owns the cold/warm split, the poison and the
+             * answering set, so both sides read the same case. */
+            ret = mem_alloc(tls_case_ma_request(index), tls_case_ma_kind(index));
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

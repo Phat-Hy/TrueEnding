@@ -67,6 +67,11 @@
 #define TLS_CASE_ALLOC_FN(k) (TLS_CASE_SCRATCH + 0xF400u + (u32)(k) * 0x10u)  /* 7 method addrs   */
 #define TLS_CASE_ALLOC_N     7u
 #define TLS_CASE_ALLOC_MAXCALL 5u     /* the longest walk is 0x38,0xc8,0x138,0x150,0x168 */
+/* AP-FP: `mem_alloc`'s log is LONGER than the allocator's own, and the extra slots are the point:
+ * a COLD case first runs the constructor's arena slicer, which makes two `bctrl`s of its own (one
+ * per carved block), and only then reaches the allocator's walk (up to five). 2 + 5 = 7, so eight
+ * slots always print, and a case that recorded fewer than it should is a visible zero tail. */
+#define TLS_CASE_MEMALLOC_MAXCALL 8u
 
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
@@ -203,7 +208,12 @@ enum tls_case_fn {
     TLS_CASE_ALLOC = 32,         /* fn_800832AC                    (retail 0x800832AC)     */
     /* AP-FO: the INDEXED sibling of fn_8009A490 - `out[i] = parent * (B[idx[i]] * A[i])` */
     TLS_CASE_FOCUSIDX = 33,      /* fn_8009A504                    (retail 0x8009A504)     */
-    TLS_CASE_KINDS = 34
+    /* AP-FP: the THIRD copy of the field context's constructor - the same 0x1cc bytes as kind 25,
+     * with the ALLOCATOR for a tail instead of the town dispatch, and the only copy that RETURNS
+     * anything. Its subject is the interlock the constructor creates: the two words the allocator
+     * tests as "guards" (+0x3c/+0xcc) are the two block POINTERS `fn_80082CAC` carves. */
+    TLS_CASE_MEMALLOC = 34,      /* mem_alloc                      (retail 0x80084320)     */
+    TLS_CASE_KINDS = 35
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -349,6 +359,91 @@ static unsigned int tls_case_alloc_answers(unsigned int index) {  /* seven bits,
  * NEVER zero, so a body that dropped the slot is a differing word in the log and not a coincidence. */
 static unsigned int tls_case_alloc_arg3(unsigned int index) {
     return 0x20u + ((index / (unsigned int)TLS_CASE_KINDS) % 5u) * 0x11u;
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FP: `mem_alloc`'s case set - an EXPLICIT LATTICE over the ordinal `m = index / KINDS`,
+ * and it is not the allocator's lattice with a different entry point.
+ *
+ * The body has TWO halves and the lattice drives both:
+ *   1. `if ((s8)flag == 0)` - the 33 stores, the two zero-fill loops, the five `field_initContext`s,
+ *      the arena slicer and the registration. COLD cases let it run and POISON the context first,
+ *      so every word it is supposed to write is a difference if it does not;
+ *   2. the allocator dispatch, which is where the interlock lives: `fn_80082CAC` writes the two
+ *      carved block pointers at **ctx+0x3c and ctx+0xcc**, and `fn_800832AC` later tests THOSE TWO
+ *      WORDS as the guards on the +0x38/+0xc8 containers. A cold, ordinary-class, request <= 0x40
+ *      case therefore records FIVE dispatches (2 slicer + 3 allocator), not three.
+ *
+ *   m  0.. 5  COLD, class 0,     request = r[0..5]  (0x10 0x40 0x41 0x60 0x61 0xFFFFFFF0)
+ *             -> crosses BOTH unsigned boundaries (<=0x60, <=0x40) while the two guards are the
+ *                slicer's own non-zero pointers: n = 5, 5, 4, 4, 3, 3
+ *   m  6..11  COLD, class 0xd/0xe/0x9 twice each (request 0x10, then 0xFF)
+ *             -> the three single-container shortcuts, which ignore the mode and the request
+ *   m 12..13  COLD, class 0, request 0x00 / 0x3F: the low end of both boundaries
+ *   m 14..31  WARM (flag set), the {mode x guards x request} lattice, one cell per ordinal:
+ *               mode    = (m-14) % 3            (0, 1, 2 - 2 is "neither", which reads NO guard)
+ *               guards  = 3 if ((m-14)/3)%2      (both carved, or neither)
+ *               request = r[((m-14)/6) % 3]      (0x10, 0x40, 0x41)
+ *             -> 18 cells, 16 DISTINCT behaviours: the two mode-2 cells are the same run, because
+ *                both guard tests live inside the mode==0 and mode==1 arms. Stated rather than
+ *                hidden - counting the emitted `n=` shapes is what says so (AP-FN trap (AAA)).
+ *   m 32..38  WARM, mode 0, both guards, request 0x10, ONE container answering: bit (m-32)
+ *             -> the stop position of the five-step walk, one container at a time
+ *   m 39..41  WARM, class 0xd/0xe/0x9, request 0x1000, nothing answering
+ *   m 42..47  WARM, mode 0, both guards, the six-request boundary ladder again
+ *   m 48..57  COLD, class 0, request 0x10 - ten cases whose ARENA PAIR differs
+ *             (`tls_case_arena_pair` reads the same ordinal), i.e. the slicer's four MEM1 and
+ *             three MEM2 behaviours reached THROUGH `mem_alloc`, which is the half a direct
+ *             `fn_800832AC` case cannot see.
+ *
+ * 58 ordinals is what 2 048 / 35 gives (index = 34 + 35m <= 2047 -> m <= 57), and the lattice is
+ * sized to it rather than to a round number.
+ * ============================================================================================= */
+static unsigned int tls_case_ma_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+/* 1 = the constructor RUNS (the flag is cold) */
+static unsigned int tls_case_ma_cold(unsigned int index) {
+    unsigned int m = tls_case_ma_ord(index);
+    return (m < 14u || m >= 48u) ? 1u : 0u;
+}
+static unsigned int tls_case_ma_request(unsigned int index) {
+    static const unsigned int r[6] = { 0x10u, 0x40u, 0x41u, 0x60u, 0x61u, 0xFFFFFFF0u };
+    unsigned int m = tls_case_ma_ord(index);
+    if (m < 6u)  return r[m];
+    if (m < 12u) return ((m - 6u) & 1u) ? 0xFFu : 0x10u;
+    if (m < 14u) return ((m - 12u) & 1u) ? 0x3Fu : 0x00u;
+    if (m < 32u) return r[((m - 14u) / 6u) % 3u];
+    if (m < 39u) return 0x10u;
+    if (m < 42u) return 0x1000u;
+    if (m < 48u) return r[m - 42u];
+    return 0x10u;
+}
+static unsigned int tls_case_ma_kind(unsigned int index) {
+    static const unsigned int k[3] = { 0xdu, 0xeu, 0x9u };
+    unsigned int m = tls_case_ma_ord(index);
+    if (m >= 6u && m < 12u) return k[(m - 6u) / 2u];   /* 0xd 0xd 0xe 0xe 0x9 0x9 */
+    if (m >= 39u && m < 42u) return k[m - 39u];
+    return 0x0u;                                       /* a class that is none of the three */
+}
+static unsigned int tls_case_ma_mode(unsigned int index) {
+    unsigned int m = tls_case_ma_ord(index);
+    if (m < 14u || m >= 32u) return 0u;
+    return (m - 14u) % 3u;
+}
+static unsigned int tls_case_ma_guards(unsigned int index) {   /* bit 0 = +0x3c, bit 1 = +0xcc */
+    unsigned int m = tls_case_ma_ord(index);
+    if (m < 14u) return 0u;                            /* the constructor writes both */
+    if (m < 32u) return (((m - 14u) / 3u) % 2u) ? 3u : 0u;
+    if (m < 39u) return 3u;
+    if (m < 42u) return 0u;
+    if (m < 48u) return 3u;
+    return 0u;
+}
+static unsigned int tls_case_ma_answers(unsigned int index) {  /* bit k = container k answers */
+    unsigned int m = tls_case_ma_ord(index);
+    if (m >= 32u && m < 39u) return 1u << (m - 32u);
+    return 0u;
 }
 
 /* =============================================================================================
@@ -824,6 +919,82 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_ALLOC_OBJ + 0x1b0u, 0u);                         /* NO mutex (see above)  */
         return;
     }
+    if (fn == TLS_CASE_MEMALLOC) {
+        /* AP-FP: `mem_alloc`, the THIRD copy of the singleton's constructor plus the allocator tail.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE MEASURED REASON THE MATRIX AND
+         * FOCUS ARMS DO: ordinal 34 is >= DTOR, so an arm below that range would run the closure's
+         * seeding, `return`, and leave the singleton holding the PREVIOUS case's words - and both
+         * sides would agree on those and print `differing: 0` (AP-FF trap (c), AP-FK trap (b),
+         * AP-FM trap (VV), three times in this file already).
+         *
+         * THE CONTEXT IS POISONED ON THE COLD PATH AND PLANTED ON THE WARM ONE, and the asymmetry is
+         * the case, not a convenience:
+         *   COLD - the constructor is supposed to write 0x00..0x1b3 byte for byte, so a surviving
+         *          poison word is a store the body omitted. The only words that legitimately keep
+         *          the poison are +0x1b4..+0x1cb (the mutex BODY), which nothing reads while the
+         *          mutex POINTER at +0x1b0 is 0 - and the case keeps it 0, because `OSLockMutex` is a
+         *          platform transcription on the port's side and a recorded event on the model's.
+         *   WARM  - the constructor must not run at all, so the seven region pointers have to be
+         *          VALID before the allocator dereferences them (a poison there is a wild read), and
+         *          the two guard words, the mode word and the answering set are the case's inputs.
+         *
+         * The three vtables and the two item tables are planted on BOTH paths, from the SAME values
+         * the DTOR arm uses - the item entries stay small because their sums are byte counts the
+         * stub's 0x2000-byte slices must hold, and slot +0xc of the field-context vtable is the
+         * allocation stub, which is the one method that always ANSWERS. */
+        static const unsigned int voff[7] = { 0x38u, 0xc8u, 0x138u, 0x150u, 0x168u, 0x180u, 0x198u };
+        unsigned int hot = (tls_case_ma_cold(index) == 0u) ? 1u : 0u;
+        unsigned int guards = tls_case_ma_guards(index);
+        unsigned int k;
+
+        tls_case_calls_reset();
+        s_alloc_ans = tls_case_ma_answers(index);
+
+        for (i = 0; i < 8; ++i) {
+            unsigned int x = 1u + (w[i] & 3u);
+            unsigned int y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732048 + 8u * (unsigned int)i + 4u, y);
+        }
+        for (i = 0; i < 6; ++i) {
+            unsigned int x = 1u + (w[i] & 3u);
+            unsigned int y = 1u + ((w[i] >> 8) & 1u);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i, x);
+            store(TLS_G_LBL_80732088 + 8u * (unsigned int)i + 4u, y);
+        }
+        for (i = 0; i < 8; ++i)
+            store(TLS_G_LBL_807785D8 + 4u * (unsigned int)i,
+                  (i == 3) ? TLS_CASE_CAC_ALLOC : (0x80084E00u + 4u * (unsigned int)i));
+        for (i = 0; i < 8; ++i)
+            store(0x80778598u + 4u * (unsigned int)i, 0x80082A00u + 4u * (unsigned int)i);
+        for (i = 0; i < 8; ++i)
+            store(0x80778560u + 4u * (unsigned int)i, 0x80082B00u + 4u * (unsigned int)i);
+
+        for (i = 0; i < (int)TLS_G_CTX_SIZE / 4; ++i)
+            store(TLS_G_LBL_807C709C + 4u * (unsigned int)i, hot ? 0u : 0xA5A5A5A5u);
+        if (hot) {
+            for (k = 0; k < TLS_CASE_ALLOC_N; ++k) {
+                store(TLS_G_LBL_807C709C + voff[k], TLS_CASE_ALLOC_VT(k));
+                store(TLS_CASE_ALLOC_VT(k) + 0x0u, 0xA11C0000u);
+                store(TLS_CASE_ALLOC_VT(k) + 0xcu, TLS_CASE_ALLOC_FN(k));
+            }
+            store(TLS_G_LBL_807C709C + 0x0u, tls_case_ma_mode(index));
+            store(TLS_G_LBL_807C709C + 0x3cu, guards & 1u);
+            store(TLS_G_LBL_807C709C + 0xccu, (guards >> 1) & 1u);
+        }
+        store(TLS_G_LBL_807C709C + 0x1b0u, 0u);                         /* NO mutex, either path */
+        store(TLS_G_LBL_8087EF08, hot ? 0x01000000u : 0u);              /* the flag BYTE at +0   */
+        /* the destructor-chain node, poisoned either way: the cold path's three stores are then
+         * visible in the line, and the WARM path's silence about it is visible too */
+        store(TLS_G_LBL_807C7090, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 4u, 0xA5A5A5A5u);
+        store(TLS_G_LBL_807C7090 + 8u, 0xA5A5A5A5u);
+        /* the two sub-allocation buffers the slicer memsets into */
+        for (i = 0; i < 0x100; ++i)
+            store(TLS_CASE_DUNGEON_MEM + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -1079,6 +1250,41 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
             n += __builtin_sprintf(line + n, " %08X/%08X/%08X/%08X/%08X/%08X",
                                    s_call_fn[k], s_call_r3[k], s_call_r4[k], s_call_r5[k],
                                    s_call_r6[k], s_call_r7[k]);
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_MEMALLOC) {
+        /* AP-FP: an EXACT-equality arm, not a range, and it is placed before the closure's interval
+         * on purpose - `TLS_CASE_MEMALLOC` is 34 and every ordinal-range arm in this function ends
+         * at 26, so a range arm could not reach it and the generic table could not describe it: the
+         * payload is a mix of named words, a digest, a return and an eight-slot LOG.
+         *
+         * THE TWO WORDS THE BRIEF ASKED FOR ARE PRINTED, because they are the whole finding:
+         *   `g3c`/`gcc` are ctx+0x3c and ctx+0xcc, the two words `fn_800832AC` tests as guards -
+         *   and after a constructor run they hold the two BLOCK POINTERS `fn_80082CAC` carved
+         *   (0x81709000 / 0x8170A000, i.e. two 0x2000-byte slices of the stub's buffer), which is
+         *   why a cold case walks five containers instead of three. A case that planted them to 0
+         *   and then ran the constructor shows the constructor's values, not the planted ones - the
+         *   line is where that is visible instead of inferred.
+         * `m` is the mode word at ctx+0, `ret` (the third field of every line) is the allocator's
+         * answer, and `dig` covers the 0x1cc bytes so a single wrong store fails without the log
+         * having to be read. */
+        unsigned int k;
+        n += __builtin_sprintf(line + n, " fl=%02X m=%08X g3c=%08X gcc=%08X",
+                               (read(TLS_G_LBL_8087EF08) >> 24) & 0xFFu,
+                               read(TLS_G_LBL_807C709C + 0x0u),
+                               read(TLS_G_LBL_807C709C + 0x3cu),
+                               read(TLS_G_LBL_807C709C + 0xccu));
+        n += __builtin_sprintf(line + n, " chain=%08X/%08X/%08X",
+                               read(TLS_G_LBL_807C7090), read(TLS_G_LBL_807C7090 + 0x4u),
+                               read(TLS_G_LBL_807C7090 + 0x8u));
+        n += __builtin_sprintf(line + n, " dig=%08X n=%u lost=%u",
+                               tls_case_digest(TLS_G_LBL_807C709C, TLS_G_CTX_SIZE / 4u, read),
+                               s_call_n, s_call_lost);
+        for (k = 0; k < (unsigned int)TLS_CASE_MEMALLOC_MAXCALL; ++k)
+            n += __builtin_sprintf(line + n, " %08X/%08X/%08X/%08X/%08X",
+                                   s_call_fn[k], s_call_r3[k], s_call_r4[k], s_call_r5[k],
+                                   s_call_r6[k]);
         __builtin_printf("%s\n", line);
         return;
     }

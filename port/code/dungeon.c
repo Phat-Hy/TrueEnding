@@ -881,3 +881,157 @@ l_dispatch:
     town_updateInteractionPoints((void*)(uintptr_t)ctx,
                                  (void*)(uintptr_t)r30);   /* lis/or r4,r30 ; bl 0x80083AD4 */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-FP (BATCH 14): `mem_alloc` - 440 PPC bytes, 110 instructions, retail 0x80084320, the
+ * THIRD COPY of the field-context singleton's constructor, and the body `atn_Lockon_-
+ * updateTargetTextures` waits on (the closure pricer's chain is `that -> mem_alloc -> fn_800832AC`).
+ *
+ * THE THREE COPIES, and why keeping all three is the point:
+ *   `fn_80082970`      (retail 0x80082970)  out of line, dispatched through town_updateInteractionPoints
+ *   `mem_getAllocSize` (retail 0x80084C24)  inlined + that same town dispatch          [AP-FJ]
+ *   `mem_alloc`        (retail 0x80084320)  inlined + the ALLOCATOR dispatch          [this batch]
+ * The 0x1cc bytes each builds are identical by construction, and `code_test.c` compares them.
+ *
+ * TWO READINGS, and they agree instruction for instruction:
+ *   1. the `asm` block, `src/game_field.c:206-324`;
+ *   2. `python tools/port_retail.py 0x80084320 440 --follow` - 110 instructions in
+ *      [0x80084320, 0x800844D8) with the tail's one `bl` named against `build/symbols.map`.
+ * `build/asm_diff.py` is the mechanical form of that comparison (AP-FN's instrument).
+ *
+ * THE ONE THING THIS BODY HAS THAT THE SECOND COPY DOES NOT is the tail, and it is not a detail:
+ *
+ *     lwz  r5, 4(r3)          r5 = ctx[4]      <- the 0x20 item limit the constructor stored
+ *     or   r4, r29, r29       r4 = the caller's request
+ *     or   r6, r30, r30       r6 = the caller's KIND
+ *     bl   0x800832AC         fn_800832AC(ctx, request, ctx[4], kind)
+ *     <epilogue>              r3 is NOT touched after the call
+ *
+ * so `mem_alloc` RETURNS the allocator's answer (a guest pointer or 0) - the only one of the three
+ * copies that returns anything at all.
+ *
+ * AND THE INTERLOCK THIS BODY PROVES, which is why the next batch's body is priced at 440 B rather
+ * than 1 812 B: `fn_80082CAC` (the arena slicer the constructor calls) writes its two
+ * sub-allocation results at **ctx+0x3c and ctx+0xcc** (retail `bctrl` @0x80082F80 / `stw r3,
+ * 60(r30)` @0x80082F84 and `bctrl` @0x800831E8 / `stw r3, 204(r30)` @0x800831EC - checked in the
+ * retail text, not inferred). Those two words are EXACTLY the "guards" `fn_800832AC` tests before it
+ * tries the +0x38 and +0xc8 containers (`lwz r0, 60(r29)` / `lwz r0, 204(r29)` at 0x800833A0 /
+ * 0x800833EC). **So after a successful constructor run the two small containers are ALWAYS tried** -
+ * `ctx[0x3c]`/`ctx[0xcc]` are not flags a caller sets, they are the block POINTERS the slicer
+ * carved. A cold-flag case of this kind therefore makes FIVE recorded dispatches, not three, and
+ * that five is the retail's behaviour rather than a defect.
+ *
+ * THE SECOND GUARD BRANCH IS NOT ITS ARITHMETIC'S, and this is the trap of the batch. Both loops are
+ *
+ *     cmplw r9, r3 ; bc 4,0 -> skip        (lo < hi : the loop's own guard)
+ *     addi  r0, r3, 15
+ *     subf  r0, r9, r0                     ** Rc = 0 ** (word 7C090050 at 0x800843AC)
+ *     rlwinm r0, r0, 28, 4, 31             (= >> 4, the block COUNT)
+ *     mtctr r0
+ *     bc 4,0 -> skip                       <- re-tests the CR0 the `cmplw` above set
+ *
+ * The `subf` has Rc=0, so it does NOT set CR0: the second `bc 4,0` is a redundant re-test of
+ * `lo < hi`, it is NOT taken, and **the loop runs** (7 and 5 blocks). A transcription that read the
+ * second branch as "skip if (hi + 15 - lo) >= 0" would drop both zero-fill loops - in `mem_alloc`,
+ * in `mem_getAllocSize`, and in `fn_80082970`'s model - and every one of those copies would still
+ * AGREE with the others, which is why the Rc bit is the instrument and not the comparison.
+ * (Third reading: the raw word out of `build/guest_image.mem1`. The `asm` block's two `bge`s and
+ * `port_retail.py`'s two `bc 4,0`s are the first two readings and neither one can see Rc.)
+ * ============================================================================================= */
+u32 mem_alloc(u32 request, u32 kind) {
+    u32 r30 = kind;                                  /* or   r30, r4, r4             @0x80084334 */
+    u32 r29 = request;                               /* or   r29, r3, r3             @0x8008433C */
+    u8* ctx = (u8*)&lbl_807C709C;                    /* lis/addi r31, r8, 0x709C     @0x8008434C */
+    u32 r31 = (u32)(uintptr_t)ctx;
+    u32 r3, r4, r5, r6, r7, r8, r9, r0;
+    int i;
+
+    if ((s8)lbl_8087EF08 != 0)                       /* lbz ; extsb. ; bne  @0x80084340 */
+        goto l_dispatch;
+
+    r8 = (u32)(uintptr_t)&lbl_807C709C;              /* lis r8, lbl_807C709C@ha      @0x8008434C */
+    r5 = (u32)(uintptr_t)&lbl_80778598;              /* lis/addi lbl_80778598@ha/@l  @0x80084350/68 */
+    r7 = 0u;                                         /* li   r7, 0                   @0x80084358 */
+    r9 = r31 + 0x58u;                                /* addi r9, r31, 88             @0x8008435C */
+    r3 = r31 + 0xc8u;                                /* addi r3, r31, 200            @0x80084364 */
+    r4 = (u32)(uintptr_t)&lbl_80732048;              /* lis/addi lbl_80732048@ha/@l  @0x80084360/6C */
+    r6 = 0x20u;                                      /* li   r6, 32                  @0x80084370 */
+    r0 = 8u;                                         /* li   r0, 8                   @0x80084374 */
+
+    tls_be32_st(ctx + 0x0u, r7);                     /* stw r7, 28828(r8)            @0x8008437C */
+    tls_be32_st(ctx + 0x4u, r6);                     /* stw r6, 4(r31)               @0x80084380 */
+    tls_be32_st(ctx + 0x38u, r5);                    /* stw r5, 56(r31)              @0x80084384 */
+    tls_be32_st(ctx + 0x3cu, r7);                    /* stw r7, 60(r31)              @0x80084388 */
+    tls_be32_st(ctx + 0x40u, r4);                    /* stw r4, 64(r31)              @0x8008438C */
+    tls_be32_st(ctx + 0x44u, r0);                    /* stw r0, 68(r31)              @0x80084390 */
+    tls_be32_st(ctx + 0x50u, r7);                    /* stw r7, 80(r31)              @0x80084394 */
+    tls_be32_st(ctx + 0x54u, r7);                    /* stw r7, 84(r31)              @0x80084398 */
+    tls_be32_st(ctx + 0x48u, r7);                    /* stw r7, 72(r31)              @0x8008439C */
+    tls_be32_st(ctx + 0x4cu, r7);                    /* stw r7, 76(r31)              @0x800843A0 */
+
+    /* cmplw r9, r3 ; bc 4,0 -> skip @0x800843A4 ; count = ((r3 + 15) - r9) >> 4 = 7 */
+    if (r9 < r3) {
+        r0 = r3 + 15u;                               /* addi r0, r3, 15              @0x800843A8 */
+        r0 = r0 - r9;                                /* subf r0, r9, r0   (Rc=0)     @0x800843AC */
+        r0 = r0 >> 4;                                /* rlwinm r0, 28, 4, 31         @0x800843B0 */
+        for (i = 0; i < (int)r0; ++i) {              /* mtctr ; bc 4,0 (same CR0) ; bdnz @0x800843B4 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x8u), r7);    /* stw r7, 8(r9)  @0x800843BC */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0xcu), r7);    /* stw r7, 12(r9) @0x800843C0 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x0u), r7);    /* stw r7, 0(r9)  @0x800843C4 */
+            tls_be32_st((u8*)(uintptr_t)(r9 + 0x4u), r7);    /* stw r7, 4(r9)  @0x800843C8 */
+            r9 += 0x10u;                                     /* addi r9, r9, 16 @0x800843CC */
+        }
+    }
+
+    r7 = r31 + 0xe8u;                                /* addi r7, r31, 232            @0x800843D4 */
+    r3 = r31 + 0x138u;                               /* addi r3, r31, 312            @0x800843D8 */
+    r6 = (u32)(uintptr_t)&lbl_80778560;              /* lis/addi lbl_80778560@ha/@l  @0x800843DC/EC */
+    r4 = (u32)(uintptr_t)&lbl_80732088;              /* lis/addi lbl_80732088@ha/@l  @0x800843E0/F0 */
+    r5 = 0u;                                         /* li   r5, 0                   @0x800843E4 */
+    r0 = 6u;                                         /* li   r0, 6                   @0x800843E8 */
+
+    tls_be32_st(ctx + 0xc8u, r6);                    /* stw r6, 200(r31)             @0x800843F8 */
+    tls_be32_st(ctx + 0xccu, r5);                    /* stw r5, 204(r31)             @0x800843FC */
+    tls_be32_st(ctx + 0xd0u, r4);                    /* stw r4, 208(r31)             @0x80084400 */
+    tls_be32_st(ctx + 0xd4u, r0);                    /* stw r0, 212(r31)             @0x80084404 */
+    tls_be32_st(ctx + 0xe0u, r5);                    /* stw r5, 224(r31)             @0x80084408 */
+    tls_be32_st(ctx + 0xe4u, r5);                    /* stw r5, 228(r31)             @0x8008440C */
+    tls_be32_st(ctx + 0xd8u, r5);                    /* stw r5, 216(r31)             @0x80084410 */
+    tls_be32_st(ctx + 0xdcu, r5);                    /* stw r5, 220(r31)             @0x80084414 */
+
+    /* cmplw r7, r3 ; bc 4,0 -> skip @0x80084418 ; count = ((r3 + 15) - r7) >> 4 = 5 */
+    if (r7 < r3) {
+        r0 = r3 + 15u;                               /* addi r0, r3, 15              @0x8008441C */
+        r0 = r0 - r7;                                /* subf r0, r7, r0   (Rc=0)     @0x80084420 */
+        r0 = r0 >> 4;                                /* rlwinm r0, 28, 4, 31         @0x80084424 */
+        for (i = 0; i < (int)r0; ++i) {
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x8u), r5);    /* stw r5, 8(r7)  @0x80084430 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0xcu), r5);    /* stw r5, 12(r7) @0x80084434 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x0u), r5);    /* stw r5, 0(r7)  @0x80084438 */
+            tls_be32_st((u8*)(uintptr_t)(r7 + 0x4u), r5);    /* stw r5, 4(r7)  @0x8008443C */
+            r7 += 0x10u;                                     /* addi r7, r7, 16 @0x80084440 */
+        }
+    }
+
+    field_initContext((void*)(uintptr_t)(r31 + 0x138u));   /* addi r3,r31,312 ; bl @0x80084448 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x150u));   /* @0x80084450 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x168u));   /* @0x80084458 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x180u));   /* @0x80084460 */
+    field_initContext((void*)(uintptr_t)(r31 + 0x198u));   /* @0x80084468 */
+    tls_be32_st(ctx + 0x1b0u, 0u);                   /* li r0,0 ; stw r0, 432(r31)   @0x80084474 */
+    fn_80082CAC((void*)(uintptr_t)r31);              /* or r3,r31 ; bl fn_80082CAC   @0x8008447C */
+    /* __register_global_object(&lbl_807C709C, dungeon_destroyContext, &lbl_807C7090) @0x80084498 */
+    tls_register_global_object((void*)(uintptr_t)r31,
+                               (void*)(uintptr_t)TLS_ADDR_DESTROY_CONTEXT,
+                               (u8*)&lbl_807C7090);
+    *(u8*)&lbl_8087EF08 = 1u;                        /* li r0,1 ; stb r0,-26552(r13) @0x800844A0 */
+
+l_dispatch:
+    r3 = (u32)(uintptr_t)ctx;                        /* lis/addi r3, 0x709C          @0x800844A4/AC */
+    r4 = r29;                                        /* or   r4, r29, r29            @0x800844A8 */
+    r6 = r30;                                        /* or   r6, r30, r30            @0x800844B0 */
+    r5 = tls_be32_ld(ctx + 0x4u);                    /* lwz  r5, 4(r3)               @0x800844B4 */
+    return fn_800832AC((void*)(uintptr_t)r3, r4, r5, r6);   /* bl fn_800832AC         @0x800844B8 */
+    /* the epilogue (@0x800844BC..0x800844D4) restores r29/r30/r31/lr and does NOT touch r3: the
+     * allocator's return value IS this body's return value. */
+}

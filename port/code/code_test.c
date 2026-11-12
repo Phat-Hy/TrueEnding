@@ -205,46 +205,46 @@ static const fixture s_fixture[] = {
     { 28, 13, { 0x00000000, 0x4362AA3F, 0xC3179446, 0xC493ED1F, 0x42947300, 0x429E89F0, 0xC30CA645, 0xC485945F, 0x42C464E8, 0x450B066A, 0xC4931F21, 0x42DB70FA, 0xC129B954 } },
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
-    { 34, 1, { 0x4469A2E1 } },
-    { 35, 1, { 0x44809342 } },
-    { 36, 1, { 0x424125B8 } },
-    { 37, 4, { 0x00000000, 0xC49B15CE, 0x449A5FF2, 0xC2942CA7 } },
-    { 38, 13, { 0x00000000, 0xBC2F1254, 0xBD1A1308, 0xBF7FCDE0, 0x00000000, 0x3F7FF909, 0x3C1BD807, 0xBC350D71, 0x00000000, 0x3C228912, 0xBF7FCEA7, 0x3D19A446, 0x00000000 } },
-    { 39, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 40, 2, { 0x00000000, 0xE64603A8 } },
-    { 41, 2, { 0xC00172BF, 0xC000E112 } },
-    { 42, 1, { 0x400CB15D } },
+    { 35, 1, { 0x449E1141 } },
+    { 36, 1, { 0x4511B9E6 } },
+    { 37, 1, { 0x420B6EDE } },
+    { 38, 4, { 0x00000000, 0xC294F0A7, 0xC4802DFC, 0xC519FC61 } },
+    { 39, 13, { 0x00000000, 0xBF7C4091, 0x3DE9611D, 0xBE01D910, 0x00000000, 0x3E03DAAF, 0x3F7C2467, 0xBDEC783D, 0x00000000, 0x3DE4D5E0, 0xBE053941, 0xBF7C350D, 0x00000000 } },
+    { 40, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 41, 2, { 0x00000000, 0x080F7D59 } },
+    { 42, 2, { 0x42028476, 0x400CB15D } },
     { 43, 1, { 0x00000000 } },
-    { 44, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 45, 1, { 0xC0041918 } },
-    { 47, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 48, 1, { 0x054BF65B } },
-    { 49, 1, { 0xFFFFFFFF } },
-    { 50, 1, { 0x00000000 } },
-    { 61, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 62, 13, { 0x00000000, 0x430701A0, 0x42105C9E, 0xC145F060, 0xC0CA641A, 0xC07CF90F, 0x430AA7A4, 0xC3158F0E, 0xC1334B76, 0xC30A2E67, 0x448A3B59, 0xC497A37F, 0xC335796B } },
-    { 63, 13, { 0x00000000, 0x420B111A, 0x40092DB1, 0xC203CB5C, 0x4202EF0B, 0xC20678EE, 0xC20FEB75, 0xC20B8650, 0x4008A56F, 0xC0009402, 0x40014379, 0xC2029684, 0x400D3013 } },
-    { 64, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC1E63E9F, 0xBF9053F2, 0x417617D5, 0x437F6518, 0x400D390F, 0x400DD322, 0x40043819, 0xC040C2A4 } },
-    { 68, 1, { 0x44929119 } },
-    { 69, 1, { 0x45183B68 } },
-    { 70, 1, { 0x4239AEF2 } },
-    { 71, 4, { 0x00000000, 0x429711AA, 0x449A2DDC, 0x448E1618 } },
-    { 72, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000 } },
-    { 73, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 74, 2, { 0x00000000, 0xE2E42D2A } },
-    { 75, 2, { 0xC0085759, 0xC009D8E4 } },
-    { 76, 1, { 0xC009192F } },
-    { 77, 1, { 0x00000000 } },
-    { 78, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 44, 1, { 0x400153E2 } },
+    { 45, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 46, 1, { 0x00000000 } },
+    { 48, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 49, 1, { 0x832F10BE } },
+    { 50, 1, { 0xFFFFFFFF } },
+    { 51, 1, { 0x00000000 } },
+    { 62, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 63, 13, { 0x00000000, 0xBEAF643F, 0x429DFB7B, 0x42919721, 0xC27DFF9D, 0xC0013DB1, 0xC283D64D, 0xC3551E00, 0x42DBFB04, 0x41093561, 0x428D6356, 0x43525571, 0xC299EEF7 } },
+    { 64, 13, { 0x00000000, 0x420BC887, 0x400CEC3A, 0x40000E51, 0xC00CF37C, 0xC206B8AB, 0xC00D760E, 0x40058615, 0x40002070, 0x400D390F, 0x400DD322, 0x40043819, 0xC000C2A4 } },
+    { 65, 13, { 0x00000000, 0x412A3871, 0xC28B370D, 0xC1471C05, 0x4494095E, 0x448667FA, 0x4484FA40, 0xC49288E8, 0x44A10B88, 0xBFCF498A, 0xC4A8E5D0, 0x408E575D, 0xC297E93B } },
+    { 70, 1, { 0xC5137213 } },
+    { 71, 1, { 0x45054797 } },
+    { 72, 1, { 0x7FC00001 } },
+    { 73, 4, { 0x00000000, 0xC4836895, 0xC2CBEC70, 0x42939060 } },
+    { 74, 13, { 0x00000000, 0x3EB0A526, 0xBF20C638, 0xBF329193, 0x00000000, 0xBF3742C3, 0x3E9BF259, 0xBF20D8C0, 0x00000000, 0x3F1B679B, 0x3F375305, 0xBEB061A4, 0x00000000 } },
+    { 75, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 76, 2, { 0x00000000, 0xA695208C } },
+    { 77, 2, { 0xC00D1913, 0xC001CB56 } },
+    { 78, 1, { 0x4005A0A1 } },
     { 79, 1, { 0x00000000 } },
-    { 81, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 82, 1, { 0x5E0B2858 } },
-    { 83, 1, { 0x00000002 } },
-    { 84, 1, { 0x81703006 } },
-    { 95, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 96, 13, { 0x00000000, 0x436F6084, 0x431F9398, 0x42FA45D8, 0x4344AAFC, 0xC000C22F, 0x420E89C2, 0x40013E39, 0xC20ED244, 0xFF800000, 0x7F800000, 0x7FC00000, 0xFF800000 } },
-    { 97, 13, { 0x00000000, 0x42072A18, 0x4009A697, 0x420B930A, 0x400566E1, 0xC20BD2CC, 0xC001EFBB, 0xC20FA1DE, 0x42069FA5, 0x400DCCC0, 0xC206D91F, 0x400153F2, 0xC004A2A9 } },
+    { 80, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 81, 1, { 0xC2063B6C } },
+    { 83, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 84, 1, { 0x52EBB177 } },
+    { 85, 1, { 0x00000002 } },
+    { 86, 1, { 0x81703006 } },
+    { 97, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
+    { 99, 13, { 0x00000000, 0x4005EB76, 0x4202EC5D, 0x42070218, 0xC2079E97, 0x40012B0A, 0x420E1EE1, 0xC00D2ACC, 0xC20367BB, 0xC202B9DE, 0x420ED7A5, 0xC008A4C0, 0x4203D11F } },
+    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
     /* 20 kind(s) covered */
 };
 
@@ -1724,10 +1724,188 @@ static void test_allocator(void) {
        "allocator: the embedded mutex at self+0x1b4 came back BALANCED");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FP: `mem_alloc` - the THIRD copy of the constructor, and the INTERLOCK that four
+ * sessions of notes described as an unexplained 5-vs-3.
+ *
+ * The body is `fn_80082970`/`mem_getAllocSize`'s 0x1cc bytes with a different tail:
+ *
+ *     fn_800832AC(&lbl_807C709C, r29 (the request), ctx[4], r30 (the kind))
+ *
+ * and its return value is that call's. What nothing had written down is that **the two words
+ * `fn_800832AC` tests as "guards" are not flags at all**: `fn_80082CAC` - the arena slicer the
+ * CONSTRUCTOR calls - stores its two sub-allocation results at ctx+0x3c and ctx+0xcc (retail
+ * `bctrl` 0x80082F80 + `stw r3, 60(r30)` 0x80082F84 and `bctrl` 0x800831E8 + `stw r3, 204(r30)`
+ * 0x800831EC), and `fn_800832AC` re-reads exactly those two words at 0x800833A0 / 0x800833EC before
+ * trying the +0x38 / +0xc8 containers. So a constructor run GUARANTEES both small containers are
+ * tried, and a cold `mem_alloc` of an ordinary class with a request <= 0x40 makes **five** recorded
+ * dispatches: two from the slicer (0x138 and 0x150), then +0x38, +0xc8, and +0x138 where the field
+ * context's allocation stub finally answers.
+ *
+ * That five is the retail's. The notes recorded five against a model's three and could not say
+ * which was right; the retail instruction stream says five, and this test states it as numbers:
+ * every dispatch's function and target, the two carved block pointers, and the return value - all
+ * computed from the operands (two item tables of eight and six `(x=2, y=1)` entries give block sums
+ * 8*68 = 0x220 and 6*68 = 0x198, so the third slice is the answer).
+ * ============================================================================================= */
+static void test_mem_alloc(void) {
+    static unsigned char snap[TLS_G_CTX_SIZE];
+    unsigned char* ctx = (unsigned char*)(uintptr_t)TLS_G_LBL_807C709C;
+    int i, same;
+    u32 v;
+
+    ok((u32)(uintptr_t)ctx == 0x807C709Cu, "mem_alloc: the singleton is the address the body hardcodes");
+
+    /* the three vtables and the two item tables, planted exactly as the case generator plants them */
+    for (i = 0; i < 8; ++i)
+        put_word(TLS_G_LBL_807785D8 + 4u * (u32)i,
+                 (i == 3) ? TLS_CASE_CAC_ALLOC : (0x80084E00u + 4u * (u32)i));
+    for (i = 0; i < 8; ++i) put_word(0x80778598u + 4u * (u32)i, 0x80082A00u + 4u * (u32)i);
+    for (i = 0; i < 8; ++i) put_word(0x80778560u + 4u * (u32)i, 0x80082B00u + 4u * (u32)i);
+    for (i = 0; i < 8; ++i) {
+        put_word(TLS_G_LBL_80732048 + 8u * (u32)i, 2u);           /* x */
+        put_word(TLS_G_LBL_80732048 + 8u * (u32)i + 4u, 1u);      /* y */
+    }
+    for (i = 0; i < 6; ++i) {
+        put_word(TLS_G_LBL_80732088 + 8u * (u32)i, 2u);
+        put_word(TLS_G_LBL_80732088 + 8u * (u32)i + 4u, 1u);
+    }
+
+    /* ---- 1. THE COLD PATH ------------------------------------------------------------------- */
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0xA5u;      /* POISON: every store shows */
+    put_word(TLS_G_LBL_807C7090 + 0u, 0xA5A5A5A5u);
+    put_word(TLS_G_LBL_807C7090 + 4u, 0xA5A5A5A5u);
+    put_word(TLS_G_LBL_807C7090 + 8u, 0xA5A5A5A5u);
+    tls_case_calls_reset();
+    s_alloc_ans = 0u;
+    v = mem_alloc(0x10u, 0x0u);
+
+    ok(*(u8*)&lbl_8087EF08 == 1u, "mem_alloc: the constructor set the one-shot flag (stb, one BYTE)");
+    ok(get_word(TLS_G_LBL_807C709C + 0x00u) == 0u &&
+       get_word(TLS_G_LBL_807C709C + 0x04u) == 0x20u,
+       "mem_alloc: +0x00 cleared and +0x04 is the 0x20 item limit");
+    ok(get_word(TLS_G_LBL_807C709C + 0x38u) == TLS_G_LBL_80778598 &&
+       get_word(TLS_G_LBL_807C709C + 0xc8u) == TLS_G_LBL_80778560,
+       "mem_alloc: the two small containers hold their vtables");
+    /* THE TWO GUARD WORDS ARE THE CARVED BLOCKS, not flags: each is one 0x2000-byte slice of the
+     * stub's buffer, taken in the slicer's order (the +0x138 block first, then +0x150). */
+    ok(get_word(TLS_G_LBL_807C709C + 0x3cu) == TLS_CASE_DUNGEON_MEM,
+       "mem_alloc: ctx+0x3c is the FIRST carved block (the slicer's +0x138 result), not a flag");
+    ok(get_word(TLS_G_LBL_807C709C + 0xccu) == TLS_CASE_DUNGEON_MEM + 0x2000u,
+       "mem_alloc: ctx+0xcc is the SECOND carved block (the slicer's +0x150 result)");
+    ok(get_word(TLS_G_LBL_807C7090 + 4u) == 0x80082BE0u &&
+       get_word(TLS_G_LBL_807C7090 + 8u) == TLS_G_LBL_807C709C,
+       "mem_alloc: the destructor-chain node is registered with the GUEST destructor address");
+
+    /* FIVE dispatches: [0] the slicer's 0x138 block, [1] its 0x150 block, [2..4] the allocator. */
+    ok(s_call_n == 5u, "mem_alloc: a cold run makes FIVE recorded dispatches (2 slicer + 3 allocator)");
+    ok(s_call_fn[0] == TLS_CASE_CAC_ALLOC && s_call_r3[0] == TLS_G_LBL_807C709C + 0x138u &&
+       s_call_r4[0] == 0x220u,
+       "mem_alloc: the slicer asks the +0x138 field context for 8*(1*(2<<5) + (1<<2)) = 0x220 bytes");
+    ok(s_call_fn[1] == TLS_CASE_CAC_ALLOC && s_call_r3[1] == TLS_G_LBL_807C709C + 0x150u &&
+       s_call_r4[1] == 0x198u,
+       "mem_alloc: and the +0x150 one for 6*(1*(2<<5) + (1<<2)) = 0x198 bytes");
+    ok(s_call_fn[2] == 0x80082A0Cu && s_call_r3[2] == TLS_G_LBL_807C709C + 0x38u &&
+       s_call_r4[2] == 0x10u && s_call_r5[2] == 0x20u && s_call_r6[2] == 0x0u,
+       "mem_alloc: +0x38 IS tried (its guard is the carved block), with request/arg3/kind in r4/r5/r6");
+    ok(s_call_fn[3] == 0x80082B0Cu && s_call_r3[3] == TLS_G_LBL_807C709C + 0xc8u,
+       "mem_alloc: +0xc8 is tried too, and only because request 0x10 <= 0x40");
+    ok(s_call_fn[4] == TLS_CASE_CAC_ALLOC && s_call_r3[4] == TLS_G_LBL_807C709C + 0x138u,
+       "mem_alloc: +0x138 answers, so the walk STOPS there and never reaches +0x150/+0x168");
+    ok(v == TLS_CASE_DUNGEON_MEM + 2u * 0x2000u,
+       "mem_alloc: the return is that answer - the THIRD slice, after the slicer took two");
+
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) snap[i] = ctx[i];
+
+    /* ---- 2. THE THREE COPIES BUILD THE SAME 0x1cc BYTES --------------------------------------
+     * From a ZEROED context, because the poison above is deliberately left in the words no copy
+     * writes (+0x1b4..+0x1cb, the mutex BODY) and comparing that run with the others would be
+     * comparing the two starting states. */
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+    tls_case_calls_reset();
+    (void)mem_alloc(0x10u, 0x0u);
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) snap[i] = ctx[i];
+
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+    *(u8*)&lbl_8087EF08 = 0u;
+    tls_case_calls_reset();                    /* the same two slices, so the same two pointers */
+    mem_getAllocSize((void*)(uintptr_t)TLS_CASE_DUNGEON);
+    same = 1;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) if (ctx[i] != snap[i]) same = 0;
+    ok(same, "mem_alloc and mem_getAllocSize build the SAME 0x1cc bytes (the second and third copies)");
+
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+    *(u8*)&lbl_8087EF08 = 0u;
+    tls_case_calls_reset();
+    fn_80082970((void*)(uintptr_t)TLS_G_LBL_807C709C);
+    same = 1;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) if (ctx[i] != snap[i]) same = 0;
+    ok(same, "and fn_80082970 builds the SAME 0x1cc bytes (all three copies agree)");
+
+    /* ---- 3. THE WARM PATH rebuilds nothing, and its dispatches are the GUARDS' ---------------
+     * THE SENTINEL IS THE MODE WORD, so it does two jobs at once: +0x00 survives (the constructor
+     * did not run) AND the allocator READS it - 0xDEADBEEF is neither 0 nor 1, which is the arm
+     * that goes straight to +0x150 and stops there because the field context's stub answers. */
+    *(u8*)&lbl_8087EF08 = 1u;
+    put_word(TLS_G_LBL_807C709C + 0x00u, 0xDEADBEEFu);
+    put_word(TLS_G_LBL_807C709C + 0x04u, 0xDEADBEEFu);
+    tls_case_calls_reset();
+    (void)mem_alloc(0x10u, 0x0u);
+    ok(get_word(TLS_G_LBL_807C709C + 0x00u) == 0xDEADBEEFu &&
+       get_word(TLS_G_LBL_807C709C + 0x04u) == 0xDEADBEEFu,
+       "mem_alloc: the WARM path rebuilds nothing (+0x00/+0x04 sentinels survive)");
+    ok(s_call_n == 1u && s_call_fn[0] == TLS_CASE_CAC_ALLOC &&
+       s_call_r3[0] == TLS_G_LBL_807C709C + 0x150u,
+       "mem_alloc: a mode word that is NEITHER 0 nor 1 goes straight to +0x150 - i.e. the WARM "
+       "path's mode was READ, not rebuilt to the constructor's 0");
+    /* mode 0, both guards still the carved blocks, request 0x10: +0x38, +0xc8, then +0x138
+     * answers -> three, and NO slicer call because the constructor did not run. */
+    put_word(TLS_G_LBL_807C709C + 0x00u, 0u);
+    tls_case_calls_reset();
+    (void)mem_alloc(0x10u, 0x0u);
+    ok(s_call_n == 3u && s_call_fn[0] == 0x80082A0Cu && s_call_fn[1] == 0x80082B0Cu &&
+       s_call_fn[2] == TLS_CASE_CAC_ALLOC,
+       "mem_alloc: WARM, mode 0, request 0x10 walks +0x38, +0xc8 and stops at the answering +0x138");
+
+    /* ---- 4. THE UNSIGNED BOUNDARIES, THROUGH mem_alloc --------------------------------------- */
+    tls_case_calls_reset();
+    (void)mem_alloc(0x41u, 0x0u);
+    ok(s_call_n == 2u && s_call_fn[0] == 0x80082A0Cu && s_call_fn[1] == TLS_CASE_CAC_ALLOC &&
+       s_call_r4[0] == 0x41u,
+       "mem_alloc: request 0x41 still tries +0x38 (0x41 <= 0x60) but skips +0xc8 (0x41 > 0x40)");
+    tls_case_calls_reset();
+    (void)mem_alloc(0x61u, 0x0u);
+    ok(s_call_n == 1u && s_call_fn[0] == TLS_CASE_CAC_ALLOC && s_call_r4[0] == 0x61u,
+       "mem_alloc: request 0x61 skips BOTH small containers (0x61 > 0x60) and goes to +0x138");
+    tls_case_calls_reset();
+    (void)mem_alloc(0xFFFFFFF0u, 0x0u);
+    ok(s_call_n == 1u && s_call_fn[0] == TLS_CASE_CAC_ALLOC,
+       "mem_alloc: 0xFFFFFFF0 is LARGER than both boundaries (cmplwi is unsigned)");
+
+    /* ---- 5. THE CLASS SHORTCUTS BYPASS THE MODE AND THE GUARDS ------------------------------- */
+    tls_case_calls_reset();
+    (void)mem_alloc(0x1000u, 0xdu);
+    ok(s_call_n == 1u && s_call_r3[0] == TLS_G_LBL_807C709C + 0x168u &&
+       s_call_fn[0] == TLS_CASE_CAC_ALLOC,
+       "mem_alloc: kind 0xd is the +0x168 container ALONE, and its answer is the return");
+    tls_case_calls_reset();
+    (void)mem_alloc(0x1000u, 0xeu);
+    ok(s_call_n == 1u && s_call_r3[0] == TLS_G_LBL_807C709C + 0x180u,
+       "mem_alloc: kind 0xe is the +0x180 container ALONE");
+    tls_case_calls_reset();
+    (void)mem_alloc(0x1000u, 0x9u);
+    ok(s_call_n == 1u && s_call_r3[0] == TLS_G_LBL_807C709C + 0x198u,
+       "mem_alloc: kind 0x9 is the +0x198 container ALONE");
+
+    *(u8*)&lbl_8087EF08 = 0u;
+    for (i = 0; i < (int)TLS_G_CTX_SIZE; ++i) ctx[i] = 0u;
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
-
     if (!tls_boot_map_regions()) {
         __builtin_printf("code test: MEM1/MEM2 could not be mapped\n");
         return 2;
@@ -1742,7 +1920,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FO) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FP) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -1809,6 +1987,10 @@ int main(void) {
     /* AP-FN: the allocator's dispatch ORDER, against a table written from the retail instruction
      * stream - and its two unsigned boundaries and its mutex pair. */
     test_allocator();
+    tls_flush();
+    /* AP-FP: the third copy of the constructor, the allocator's only RETURN, and the interlock that
+     * makes a cold run's walk five containers long instead of three. */
+    test_mem_alloc();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

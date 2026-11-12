@@ -2374,3 +2374,147 @@ misses") arriving in a DIFFERENT tool, three batches after the last hole in this
 HOLE MOVES INTO YOUR STYLE.** The tool cannot be relaxed without re-opening the `#define` defect, so
 the rule is the port's: one-line signatures, brace on the same line, and re-run `port_chain.py` on the
 new body IMMEDIATELY - before it is priced, not after.
+
+## 23. AP-FP (BATCH 14): THE THIRD COPY OF THE CONSTRUCTOR - `mem_alloc` (440 B), the 5-vs-3 answered, and a `bc` whose CR0 a `subf` with Rc=0 never set
+
+`mem_alloc` is `src/game_field.c:206`'s `asm` body, **110 instructions, 440 PPC bytes, retail
+0x80084320** (the address is not in `build/symbols.map` either: it is the slot between
+`fn_80084110`+0x210 and `mem_free`, and its size matches the `asm` block's instruction count exactly).
+It is `mem_getAllocSize`'s body with a different tail - the **third** copy of the field-context
+singleton's constructor in this retail - and it is the ONLY body left in front of
+`atn_HUD_projectWorldPoints`'s closure beyond `atn_Lockon_updateTargetTextures`.
+
+```
+python tools/port_platform.py         -> 5/5 + 16/16, 91 + 49 + 415 passed, link 166, 228 = 62 + 166
+python tools/port_code_check.py       -> 2048 ; differing: 0      (35 kinds, was 34)
+python tools/port_code_proto.py       -> 39 implemented = 39 defined + 0 ; 24 = 18 + 6 refused
+                                         mem_alloc: 285 (void) declarations, 0 compatible, 0 INCOMPATIBLE
+python tools/port_chain.py mem_alloc  -> 0 bodies to write
+python tools/port_chain.py atn_HUD_projectWorldPoints
+                                      -> 15 bodies / 7 204 B      (was 16 / 7 644)
+python tools/port_chain.py atn_Lockon_updateTargetTextures
+                                      -> 1 body / 628 B           (was 2 / 1 068)
+python tools/port_build.py --be       -> 990/990, 8 excluded
+python tools/port_defsym.py           -> 604 = 377 + 224 + 3, NEWLY undefined: 0  (no new symbol)
+```
+
+The three copies, now adjacent in `port/code/dungeon.c`:
+
+```
+fn_80082970      retail 0x80082970   out of line, tail = town_updateInteractionPoints, returns self
+mem_getAllocSize retail 0x80084C24   inlined,     tail = town_updateInteractionPoints, returns nothing
+mem_alloc        retail 0x80084320   inlined,     tail = fn_800832AC(ctx, request, ctx[4], kind),
+                                     and the EPILOGUE DOES NOT TOUCH r3 - so it returns the allocator's
+                                     answer, which is the only return value any of the three has
+```
+
+### 23.1 THE "GUARDS" ARE NOT FLAGS - THEY ARE THE TWO BLOCKS THE SLICER CARVED
+
+Four sessions of notes recorded, as an open question, that a `mem_alloc` attempt produced **five
+recorded dispatches against the oracle's three** "while the post-call digest of the 0x1cc context was
+IDENTICAL", and could not say which side was right. The retail says five, and the mechanism is not a
+quirk of the case set:
+
+```
+fn_80082CAC  (the arena slicer the CONSTRUCTOR calls)
+   bctrl                          @0x80082F80     <- the +0x138 field context's allocation method
+   stw   r3, 60(r30)              @0x80082F84     -> ctx + 0x3c
+   bctrl                          @0x800831E8
+   stw   r3, 204(r30)             @0x800831EC     -> ctx + 0xcc
+
+fn_800832AC  (the ALLOCATOR)
+   lwz   r0, 60(r29)              @0x800833A0     <- the +0x38 container's "guard"
+   lwz   r0, 204(r29)             @0x800833EC     <- the +0xc8 container's "guard"
+```
+
+Those two words are **the block pointers the slicer carved**, written three to four instructions after
+the two `bctrl`s that produced them. So after a successful constructor run they are always NON-ZERO,
+and the +0x38 and +0xc8 containers are always tried. A cold `mem_alloc` of an ordinary class with a
+request `<= 0x40` makes **five** dispatches: the slicer's two (+0x138, +0x150), then +0x38, +0xc8, and
++0x138 where the field context's allocation slot finally answers and the walk stops.
+
+The case set's shape census says so without reading a single digest (`n=` column, 58 cases):
+
+```
+n=1: 4   n=2: 11   n=3: 15   n=4: 6   n=5: 22
+```
+
+and the request ladder inside the cold path is the arithmetic, case by case: request `0x10` and `0x40`
+give 5 (both guarded containers fit), `0x41` and `0x60` give 4 (the `+0xc8` arm needs `<= 0x40`),
+`0x61` and `0xFFFFFFF0` give 3 (both `cmplwi`s are UNSIGNED, so the giant request is the LARGEST).
+
+### 23.2 THE SECOND `bc 4,0` BRANCHES ON A CR0 THAT `subf` DID NOT SET
+
+Both zero-fill loops are compiled as
+
+```
+cmplw  r9, r3 ; bc 4,0 -> skip        the loop's own guard: lo < hi
+addi   r0, r3, 15
+subf   r0, r9, r0                     ** Rc = 0 **   (word 7C090050 at 0x800843AC)
+rlwinm r0, r0, 28, 4, 31              >> 4: the 16-byte block COUNT (7 and 5)
+mtctr  r0
+bc 4,0 -> skip                        <- re-tests the CR0 the `cmplw` set
+```
+
+A `subf` with `Rc = 0` does not touch CR0, so the second branch re-tests `lo < hi` - it is **not
+taken**, and the loops run. A transcription that read it as "skip if `(hi + 15 - lo) >= 0`" would drop
+both zero-fills in `mem_alloc`, in `mem_getAllocSize` AND in `fn_80082970`'s model, and all three
+copies would still AGREE with each other: the digest cannot see it. The instrument is the **Rc bit in
+the raw word**, and that is the third reading - the `asm` block's two `bge`s (reading 1) and
+`port_retail.py`'s two `bc 4,0`s (reading 2) both show the branch without showing whether CR0 was
+reloaded in between. `build/asm_diff.py` cannot see it either: both readings drop the branch in the
+same place.
+
+**The trap (DDD): A CONDITIONAL BRANCH'S CONDITION IS THE LAST INSTRUCTION THAT SET CR0, NOT THE LAST
+ARITHMETIC ONE.** `subf`/`addi`/`rlwinm`/`mtctr` are all "between" the compare and the branch, and only
+one of them has an Rc bit - check it in the encoding, not in the mnemonic.
+
+### 23.3 THE 5-vs-3, RESTATED AS TWO INDEPENDENT DEFECTS
+
+The retail explanation is 23.1. But this batch's FIRST run reproduced the same *shape* of
+disagreement for a second, unrelated reason, and it is worth recording because it is a model defect
+the earlier note could not have named:
+
+`o_fn_800002AB18` (the block allocator, reached from the slicer) writes `c->gpr[29] = size`. In
+`o_mem_alloc` the request lives in **r29**, so reading `c->gpr[29]` at the tail - as the retail's own
+`or r4, r29, r29` does - hands the allocator **whatever block size the constructor last used** instead
+of the caller's request. Measured: 18 of the 58 kind-34 cases printed a differing `r4` column with an
+IDENTICAL `dig`, `fl`, `m`, `g3c`, `gcc` and `ret`, i.e. exactly the signature AP-FN recorded. The
+port's C-local `r29` was right; the model was reading a clobbered register. The fix is AP-FH trap (a)'s
+rule applied to an argument register rather than to a saved one: **the retail's r29/r30 are
+callee-saved, so the model keeps them in C locals and puts them back after the calls.**
+
+**The trap (EEE): A MODEL THAT READS AN ARGUMENT REGISTER AFTER A CALL IS READING THE CALLEE'S
+SCRATCH.** `o_mem_getAllocSize` does the same thing with `c->gpr[30]` and passes only because nothing
+on its path writes r30 - i.e. it is one added call away from the same defect.
+
+### 23.4 THE LATTICE, AND WHY IT IS NOT THE ALLOCATOR'S
+
+58 ordinals is what 2 048 / 35 gives (`index = 34 + 35m <= 2047 -> m <= 57`), and the set is an
+explicit lattice over `m` rather than four modulo axes (AP-FN trap (AAA)):
+
+| `m` | what it drives |
+|---|---|
+| 0..5 | COLD, class 0, the six-request ladder (`0x10 0x40 0x41 0x60 0x61 0xFFFFFFF0`) |
+| 6..11 | COLD, class `0xd`/`0xe`/`0x9` twice each (the three single-container shortcuts) |
+| 12..13 | COLD, class 0, request `0x00`/`0x3F` - the low end of both boundaries |
+| 14..31 | WARM, the `{mode x guards x request}` lattice: mode `= (m-14)%3`, guards `3` on every other cell, request `r[((m-14)/6)%3]` - 18 cells, 16 distinct (mode 2 reads NO guard, so its two cells are the same run) |
+| 32..38 | WARM, mode 0, both guards, ONE container answering: the stop position of the five-step walk |
+| 39..41 | WARM, class `0xd`/`0xe`/`0x9`, nothing answering |
+| 42..47 | WARM, mode 0, both guards, the six-request ladder again |
+| 48..57 | COLD, class 0, ten cases whose ARENA PAIR differs - the slicer's four MEM1 and three MEM2 behaviours reached THROUGH `mem_alloc` |
+
+The comparison payload is `ret` + `fl` + `m` + `g3c` + `gcc` + the chain node + a digest of the 0x1cc
+bytes + an **eight**-slot call log (the allocator's own log is five; a cold case adds the slicer's two).
+The two guard words are printed BY NAME, not left to the digest, because they are the finding: after a
+cold run the line reads `g3c=81709000 gcc=8170B000` - the two 0x2000-byte slices - and after a warm
+one `g3c=00000001 gcc=00000001` - the planted flags. Same field, two completely different meanings, and
+the line says which case it is.
+
+The cold path also POISONS the context instead of zeroing it, so every one of the constructor's 33
+stores is a difference if it is missing; the only words that legitimately keep the poison are
+`+0x1b4..+0x1cb` (the mutex BODY), which nothing reads while the mutex POINTER at `+0x1b0` is 0.
+
+**The trap (FFF): TWO KINDS OF THING IN ONE FIELD.** `ctx+0x3c` is a flag to the case generator and a
+block pointer to the body. A compared region that prints the field without saying which case produced
+it would agree on both meanings.
