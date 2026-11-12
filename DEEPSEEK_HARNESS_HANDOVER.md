@@ -22746,3 +22746,42 @@ of it was a verdict column nobody read.**
 > unchanged** (no `src/` change). **No runner byte moved** — binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`,
 > reconcile 2 887 — so **no gate is owed**; the control is `base_next69` (321 000 blks at frames 180 AND 300, shadow 0
 > page(s) differ, exit 0, 34.6 s). Detail: `docs/PHASE1_CODE_LAYER.md` §40.
+
+---
+
+> **§5c.46 AP-GH (BATCH 32): THE PRICE OF `main` HAS BEEN WRONG IN EVERY BRIEF SINCE AP-GB, AND WHAT IT COSTS IS NOT ITS SIZE.**
+> `main` is **0x80479A18, `size:0x488` = 1 160 B, 290 instructions** (the chunk agrees: `chunk_0285_text1_804781C0.c :
+> 290 instruction(s) in [0x80479A18, 0x80479EA0)`), and AP-FX's `fn_800910D4` is **1 456 B / 364 instructions** while AP-FU's
+> `fn_80090C58` is 1 148 B / 287 — so `main` is **74 instructions and 296 bytes SMALLER than a body that already landed**.
+> The "2.4x the largest body this layer has landed" that has discouraged it for three sessions is FALSE and was never
+> re-measured.
+>
+> **A NEW INSTRUMENT PRICES THE MECHANISM, NOT THE SIZE**: `tools/port_body_price.py <symbol>` reports direct `bl` sites
+> split native / in-the-link-gap / NEITHER, `bctrl` indirect-dispatch sites, the `stmw` frame width, and every
+> `.sdata`/`.sda21` address split placed / unplaced — and it is CALIBRATED on three landed bodies first
+> (`atn_HUD_projectWorldPoints` 119 insns / 5 targets / 0 gap / 0 indirect / 0 GPR / 0 unplaced; `fn_800910D4` 364 / 0 / 0 /
+> 0 / 0 / 0; `atn_Lockon_updateTargetTextures` 157 / 4 / 0 / 0 / 0 / 0).
+>
+> **`main`'s reading**: **34 `bl` sites to 29 distinct targets — 8 already native, ZERO in the link's gap, 21 NEITHER**;
+> **5 `bctrl` sites** (0x80479AC0, 0x80479B38, 0x80479B7C, 0x80479BF4, 0x80479E70); **`stmw r14, 0x58(r1)` = 18 GPRs saved**
+> where every landed body saves 0; and **37 data sites / 15 distinct addresses / 14 UNPLACED** (0x8087EE90, EE94, EE98, EEB8,
+> EEE0, EF70, EFE8, F0A8, F4E8, F530, F534, F538, F540, F9A0 — the fifteenth is `lbl_8087EFB4`, which AP-GG placed).
+>
+> **AND ZERO OF ITS 29 TARGETS IS IN THE GAP, WHICH IS TRAP (PPPP) AGAIN**: `main` is an `asm` body no compiled unit calls,
+> so the link has never seen its 21 unwritten callees and writing it PULLS THEM IN — the derived prediction is **`164 -> 185
+> distinct`** on the first link after it lands. The 3 823-body closure is `port_chain.py`'s, not the linker's: **a body can be
+> worth 3 823 bodies to the crawl and zero to the link until it is written.**
+>
+> **THE INSTRUMENT HAD TWO DEFECTS AND ONE WRONG WORD FOUND BOTH** (`strlen` reading NEITHER): **`nm` is not on PATH**, so
+> the call's `OSError` became an EMPTY SET and every callee of every body read NEITHER in a table that still looked like
+> evidence — **trap (XXXX): a tool whose input set can be empty must REFUSE, not report** (it now uses
+> `tools/w64devkit/bin/nm.exe` and refuses if the binary, the tool or the symbol list is missing); and the **ALIAS RULE one
+> level down again (trap (IIII))** — `bl 0x80091684` is `fn_80091684` in `symbols.map` and **`atn_Model_updateMatrices`** in
+> `config/symbols.txt`, and resolving by ONE name made every landed body read 0 already-native.
+>
+> **The batch REFUSED to write `main`**, because with the price in hand it is one 290-instruction body (smaller than one
+> already landed) plus 21 callees to place or stub, 5 indirect sites to case, an 18-register frame and 14 data symbols — a
+> batch of its own WITH A STARTING POINT, which is exactly what AP-GF gave the HUD body, and that body then landed in ONE
+> session against an estimate of two. **No runner byte moved** (binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`,
+> reconcile 2 887, 5/5 + 23/23, 91 + 49 + 611, link 164, `229 = 65 + 164`, `NEWLY undefined: 0`), so **no gate is owed**.
+> Detail: `docs/PHASE1_CODE_LAYER.md` §41.

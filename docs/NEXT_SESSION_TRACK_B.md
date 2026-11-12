@@ -11,7 +11,40 @@
 > themselves only in `docs/PHASE1_CODE_LAYER.md` §23/§24. Its front page is stale by many batches.
 > **Read the §5c.46 blocks from the END, newest last, or read this file.**
 
-> **§5c.46 AP-GG (BATCH 31, NEWEST): THE LAST BODY OF THE PHASE 1 TIMELINE IS WRITTEN AND
+> **§5c.46 AP-GH (BATCH 32, NEWEST): THE PRICE OF `main` HAS BEEN WRONG IN EVERY BRIEF SINCE AP-GB, AND
+> WHAT IT COSTS IS NOT ITS SIZE.** `main` is **0x80479A18, `size:0x488` = 1 160 B, 290 instructions** -
+> and AP-FX's `fn_800910D4` is **1 456 B / 364 instructions**, so `main` is **74 instructions and
+> 296 bytes SMALLER than a body that already landed**. "2.4x the largest body this layer has landed" is
+> FALSE and had discouraged it for three sessions. **NEW INSTRUMENT**: `tools/port_body_price.py` prices
+> a body's MECHANISM (direct `bl` targets split native / in-the-link-gap / NEITHER, `bctrl` indirect
+> dispatch sites, the `stmw` frame width, and every .sdata/.sda21 address split placed / unplaced),
+> CALIBRATED on three landed bodies first - `atn_HUD_projectWorldPoints` 119 insns / 5 targets / 0 gap /
+> 0 indirect / 0 GPR / 0 unplaced, `fn_800910D4` 364 / 0 / 0 / 0 / 0 / 0,
+> `atn_Lockon_updateTargetTextures` 157 / 4 / 0 / 0 / 0 / 0. **`main`'s reading**: **34 `bl` sites to 29
+> distinct targets, only 8 already native, ZERO in the link's gap, 21 NEITHER**; **5 `bctrl` sites**
+> (0x80479AC0, B38, B7C, BF4, E70); **`stmw r14` - 18 GPRs saved**, where every landed body saves 0; and
+> **37 data sites / 15 distinct addresses / 14 UNPLACED** (0x8087EE90, EE94, EE98, EEB8, EEE0, EF70,
+> EFE8, F0A8, F4E8, F530, F534, F538, F540, F9A0 - the fifteenth is `lbl_8087EFB4`, placed by AP-GG).
+> **AND ZERO OF ITS 29 TARGETS IS IN THE GAP, WHICH IS TRAP (PPPP) AGAIN**: `main` is an `asm` body no
+> compiled unit calls, so the link has never seen its 21 unwritten callees, and writing it PULLS THEM
+> IN - the derived prediction is **`164 -> 185 distinct`** on the first link after it lands. The 3 823-body
+> closure is `port_chain.py`'s, not the linker's: **a body can be worth 3 823 bodies to the crawl and zero
+> to the link until it is written.** **THE INSTRUMENT HAD TWO DEFECTS AND ONE WRONG WORD FOUND BOTH**
+> (`strlen` reading NEITHER): `nm` is NOT on PATH, so the call's `OSError` became an EMPTY SET and every
+> callee of every body read NEITHER in a table that still looked like evidence - **trap (XXXX): a tool
+> whose input set can be empty must REFUSE, not report** (it now uses `tools/w64devkit/bin/nm.exe` and
+> refuses if the binary, the tool or the symbol list is missing); and the ALIAS RULE one level down
+> again (**trap (IIII)**) - `bl 0x80091684` is `fn_80091684` in `symbols.map` and
+> **`atn_Model_updateMatrices`** in `config/symbols.txt`, and resolving by ONE name made every landed
+> body read 0 already-native. **This batch REFUSED to write `main`**: with the price in hand it is one
+> 290-instruction body plus 21 callees to place or stub, 5 indirect sites to case, an 18-register frame
+> and 14 data symbols - a batch of its own WITH A STARTING POINT, which is exactly what AP-GF gave the
+> HUD body and that body then landed in one session. **No runner byte moved** (binary `A305A6E7...`,
+> manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887, 5/5 + 23/23, 91 + 49 + 611, link 164,
+> `229 = 65 + 164`, `NEWLY undefined: 0`), so **no gate is owed**. Detail: `docs/PHASE1_CODE_LAYER.md`
+> §41.
+
+> **§5c.46 AP-GG (BATCH 31): THE LAST BODY OF THE PHASE 1 TIMELINE IS WRITTEN AND
 > MEASURED - and the two things its case could not see were both its own.** `atn_HUD_projectWorldPoints`
 > (476 B, 119 instructions, retail **0x8009F4AC**, `src/game_hud.c:1412`) is LANDED, in a new unit
 > `port/code/hud.c`, one statement per retail word, **119 of 119 instructions cited** (`cite_diff`) and
@@ -668,9 +701,12 @@ emitted by a THIRD implementation from its own eight-row lattice, and measured b
 all of it in `docs/PHASE1_CODE_LAYER.md` §40. Its closure is **0 bodies** and the ROOT's is **0**.
 **AP-GF PRICED IT AT TWO BATCHES AND IT WAS ONE**, because the ROOT's eleven planted blocks were
 extracted into ONE shared function (`tls_case_md_seed`) instead of copied: the case set was the batch
-and the body was the easy half. **WHAT IS LEFT IS `main`** (0x80479A18, **1 160 B / 318 asm lines at
-`src/game_event_cutscene_actor.c:463`**, closure **3 823 bodies**) - item 0c's remaining debt, 2-3
-batches of its own. The whole remaining price list is **0.146 %** of measured dispatch and every name
+and the body was the easy half. **WHAT IS LEFT IS `main`, AND AP-GH (BATCH 32) MEASURED IT**:
+**290 instructions - SMALLER than `fn_800910D4`'s 364**, so "2.4x the largest body" was false - with
+**21 unwritten callees that are in NO link gap today** (writing it PULLS THEM IN: `164 -> 185` is the
+derived prediction), **5 `bctrl` sites**, an **18-register frame** (`stmw r14`) and **14 data
+symbols**. `python tools/port_body_price.py main` prints all of it, calibrated against three landed
+bodies first. That is one batch WITH A STARTING POINT, not three. The whole remaining price list is **0.146 %** of measured dispatch and every name
 in it is **under 0.026 %**: finishing it moves a number that has not moved the thing anyone watches.
 
 **1. THE MECHANISM IS PROVEN END TO END EIGHTEEN TIMES — REPEAT IT, AND DO NOT RE-DERIVE IT.** Eight
@@ -1064,6 +1100,13 @@ which does NOT write LR, so the body's saved LR is its caller's caller's. The de
 function that lost BOTH arguments while its own ADDRESS is taken into a table. A body can be reachable,
 argument-bearing and invisible to every call-based instrument at once; the tells are the config's
 `size:0x4`, the chunk's own `b`, and `port_code_proto.py`'s REFUSED call-site line.
+**(XXXX) AN INSTRUMENT THAT DEGRADES TO AN EMPTY SET STILL PRINTS A MEASUREMENT.** `port_body_price.py`
+called `nm`, the call failed with `OSError` because `nm` is not on PATH, the exception became an empty
+set - and the report then said every callee of every body was "NEITHER", in a table with a header, a
+calibration row and columns, i.e. in the SHAPE of evidence. The tell was one absurd word (`strlen`
+reading NEITHER). **A tool whose input set can be empty must REFUSE, not report**, and the CALIBRATION
+step (three ALREADY-LANDED bodies, whose reading is known) is what turns "these numbers look
+plausible" into "these numbers are a measurement".
 
 **Carried and still true**: every instrument clean is not attribution-neutral; a charge delta may be
 pure attribution; never bisect with a hand-rolled replica of the gate; a 900-frame non-dispatch
@@ -1188,7 +1231,7 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-GG` are used; **`AP-GH` is free**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-GH` are used; **`AP-GI` is free**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`. **The control tag for the
 next session is `base_next70`** (`base_next69` is AP-GG's and read 321 000 blks at frames 180 AND 300,
 shadow 0 page(s) differ, exit 0, 34.6 s — and AP-GG moved no runner byte, so it is the tag to REUSE if

@@ -5286,3 +5286,97 @@ in the image, and the decompiled caller is a C function that lost BOTH its argum
 address is taken into a TABLE at `src/game_hud.c:874`. A body can be reachable, argument-bearing and
 invisible to every call-based instrument at once; the instruments that see it are the symbol config
 (`size:0x4` is the tell), the chunk's own `b`, and `port_code_proto.py`'s REFUSED call-site line.
+
+## 41. AP-GH (BATCH 32): THE PRICE OF `main` HAS BEEN WRONG IN EVERY BRIEF SINCE AP-GB - and what it costs is not its size
+
+Item 0c's remaining debt is `main`, and every brief since AP-GB has priced it the same way: **"1 160 B /
+318 asm lines, closure 3 823 bodies, **2.4x the largest body this layer has landed**"**. The last clause
+is FALSE, and the reason it stayed false is that the project had no instrument that measures what makes
+a body expensive - `port_chain.py` counts bodies and `port_code_price.py` counts dispatch time, and
+neither says why one 1 160-byte body is one batch and another is three.
+
+```
+python tools/port_body_price.py --calibrate
+
+body                              insns  bltgt   gap  indir GPRsaved  unplaced
+atn_HUD_projectWorldPoints          119      5     0      0        0         0
+fn_800910D4                         364      0     0      0        0         0
+atn_Lockon_updateTargetTextures     157      4     0      0        0         0
+main                                290     29     0      5       18        14
+```
+
+### 41.1 THE NUMBER WAS WRONG IN BOTH DIRECTIONS
+
+`main` is **0x80479A18, `size:0x488` = 1 160 B, 290 instructions** - measured, and the chunk agrees
+(`chunk_0285_text1_804781C0.c : 290 instruction(s) in [0x80479A18, 0x80479EA0)`). **AP-FX's
+`fn_800910D4` is 1 456 B / 364 instructions and AP-FU's `fn_80090C58` is 1 148 B / 287**, so `main` is
+NOT 2.4x the largest landed body: it is **74 instructions and 296 bytes SMALLER than `fn_800910D4`**.
+It is the third-largest Phase-1 body, not the largest. The claim was never re-measured, and the body
+it discouraged for three sessions is smaller than one that landed.
+
+### 41.2 WHAT IT ACTUALLY COSTS, MEASURED FOUR WAYS
+
+`tools/port_body_price.py <symbol>` prices the MECHANISM:
+
+* **DIRECT `bl`** - 34 sites to **29 distinct targets**: **8 already native** (`fn_80071D60`,
+  `mem_getAllocSize`, `fn_800BFAC4`, `sky_renderStub`, `fn_805A6BD8`, `fn_805A6D14`, `OSGetTime`,
+  `strlen`), **0 in the link's gap**, **21 NEITHER**.
+* **INDIRECT DISPATCH** - **5 `bctrl` sites** (0x80479AC0, 0x80479B38, 0x80479B7C, 0x80479BF4,
+  0x80479E70): a call whose target is a REGISTER. The layer models that with `tls_guest_call`, so its
+  price is case work, not a body - but each site needs a case that controls what the register holds.
+* **THE FRAME** - `stmw r14, 0x58(r1)`: **18 GPRs saved (r14..r31)**. Every landed body saves **0**;
+  `main` is the first body in this layer whose frame holds more than two registers.
+* **DATA REFERENCES** - 37 sites, **15 distinct addresses, 14 NOT placed**: 0x8087EE90, EE94, EE98,
+  EEB8, EEE0, EF70, EFE8, F0A8, F4E8, F530, F534, F538, F540, F9A0 - and the fifteenth,
+  **`lbl_8087EFB4`, is already placed, by AP-GG**. So `main` is the data layer's biggest single
+  addition since AP-FG (twelve) and it is priced to the address.
+
+### 41.3 AND ZERO OF ITS 29 TARGETS IS IN THE LINK'S GAP - WHICH IS TRAP (PPPP) AGAIN
+
+The 3 823-body closure is `port_chain.py`'s, not the LINK's. `main` is an `asm` body that **no compiled
+unit calls**, so not one of its 21 unwritten callees appears in `build/link_undefined_platform.txt`
+today: the link has never seen them. **Writing `main` PULLS ALL 21 INTO THE GAP**, so the prediction is
+`164 -> 185 distinct` unless those bodies are written or stubbed first - and that is a derived number,
+checkable on the first link after `main` lands. It is the sharpest illustration yet of why the closure
+and the gap are two different measurements: a body can be worth 3 823 bodies to the crawl and zero to
+the linker until it is written.
+
+### 41.4 THE INSTRUMENT'S OWN TWO DEFECTS, FOUND BY ONE WRONG WORD
+
+Both were caught because `strlen` and `strcpy` read **NEITHER** - an absurd verdict for CRT symbols,
+and the absurdity is the instrument (trap (XX)):
+
+1. **`nm` IS NOT ON PATH.** The tool called `nm` and caught `OSError` into an EMPTY SET, so **every
+   callee of every body read "NEITHER"** and the summary table still looked like a measurement. The
+   toolchain's own `tools/w64devkit/bin/nm.exe` is what the other tools use, and the tool now REFUSES
+   to report if that binary, the native executable, or the symbol list is missing.
+   **Trap (XXXX): an instrument that degrades to an empty set still prints a measurement** - the same
+   shape as AP-GG's mutation that CRASHED instead of differing, and as AP-GF's `--check-addresses` that
+   was described in a docstring and never written.
+2. **THE ALIAS RULE, ONE LEVEL DOWN AGAIN (trap (IIII)).** `bl 0x80091684` is `fn_80091684` in
+   `symbols.map` and **`atn_Model_updateMatrices`** in `config/symbols.txt`, and the PORT defines the
+   latter - so a verdict on ONE name is wrong about half the time. MEASURED: with the map's name only,
+   **every landed body read 0 already-native**; resolving the address to its whole candidate set reads
+   `atn_HUD_projectWorldPoints` 3 native / 2 NEITHER (the two ABI save/restore helpers, which the layer
+   deliberately does not model) and `atn_Lockon_updateTargetTextures` 2 / 2.
+
+### 41.5 WHAT THIS BATCH DID NOT DO, AND WHY IT IS THE RIGHT STOPPING POINT
+
+**It did not write `main`.** With the price in hand the work is now bounded and itemised rather than
+guessed at: one body of 290 instructions (smaller than one already landed), 21 callees to place or
+stub, 5 indirect dispatch sites to case, an 18-register frame, and 14 data symbols. That is a batch of
+its own with a starting point, which is exactly what AP-GF gave the HUD body - and the HUD body then
+landed in ONE session, against AP-GF's estimate of two.
+
+**No runner byte moved**, no port file changed and no data symbol was placed, so **no gate is owed**:
+binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887, `port_platform.py`
+untouched at 5/5 + 23/23, 91 + 49 + 611, link 164 distinct, identity `229 = 65 + 164`,
+`NEWLY undefined: 0`. **Introduced**: `tools/port_body_price.py` (the mechanism pricer, calibrated on
+three landed bodies), this section, a handover banner, and **trap (XXXX)**.
+
+**(XXXX) AN INSTRUMENT THAT DEGRADES TO AN EMPTY SET STILL PRINTS A MEASUREMENT.** The mechanism pricer
+called `nm`, the call failed with `OSError` because `nm` is not on PATH, the exception became an empty
+set, and the report then said every callee of every body was "NEITHER" - in a table with columns, a
+header and a calibration row, i.e. in the shape of evidence. The tell was one absurd word (`strlen`
+NEITHER). **A tool whose input set can be empty must REFUSE, not report** - and the calibration step is
+what turns "these numbers look plausible" into "these numbers are a measurement".
