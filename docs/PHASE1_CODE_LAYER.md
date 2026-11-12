@@ -2917,3 +2917,90 @@ The two `game_focus.c` callers and `fn_800910D4` are NOT landed: the first two n
 1 456 B / 0.002 %. `fn_800909B0` (680 B) and `fn_80090C58` (1 148 B) are the remaining radar bodies -
 170 and 287 instructions of `stfs`/`fmuls` bookkeeping, each with a 1-body closure, and they are the
 next batch's obvious contents.
+
+## 27. AP-FT (BATCH 18): THE ACCUMULATING RADAR LEAF - `fn_800909B0` (680 B, 170 instructions), the first SCALAR body in the layer, and THE TWO HALVES OF ONE BODY DO NOT SHARE A REGISTER ASSIGNMENT
+
+`atn_Model_updateMatrices`'s closure was **6 bodies / 5 240 B** after AP-FS. This batch takes its
+biggest non-root leaf - **680 PPC bytes, 170 instructions** - and the closure is **5 bodies /
+4 560 B**:
+
+```
+python tools/port_platform.py     -> 5/5 + 19/19 units, 91 + 49 + 493 passed, link 166 distinct
+                                    228 = RESOLVED 62 + still-missing 166, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (44 kinds, was 43)
+python tools/port_code_proto.py   -> 48 implemented = 48 defined + 0 ; 24 = 18 + 6 refused
+python tools/port_chain.py atn_Model_updateMatrices -> 5 bodies / 4 560 B   (was 6 / 5 240)
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+`fn_800909B0(dst, src, rec, count)` is `src/game_radar.c:541`, retail 0x800909B0, and it is the first
+body in the layer with **no `PSMTXConcat` at all** - per 0x14-byte record:
+
+```
+dst = src[ rec[+0x04] * 0x30 ] * rec[+0x08]  +  src[ rec[+0x0c] * 0x30 ] * rec[+0x10]
+```
+
+twenty-four `lfs`/`fmuls` triples, twelve `stfs`, twelve `lfs`/`fadds`/`stfs` - all SCALAR single
+precision. **The FIRST term OVERWRITES the destination** (through the body's own stack temp and six
+`psq_st` pairs) and **the SECOND is added to what that wrote**, not to the caller's contents; the
+test drives a destination pre-filled with 100 and requires 41, not 141.
+
+### 27.1 THE FINDING: A REGISTER ASSIGNMENT BELONGS TO AN INSTRUCTION SEQUENCE, NOT TO A BODY
+
+The port is a literal transcription, instruction by instruction. The ORACLE is table-driven - twelve
+`(product register, matrix offset)` pairs, because the products are all computed before any `fadds`
+runs and which internal register each lands in is therefore unobservable. **That reasoning is correct
+and the first table was still wrong**, and the comparison said so in three words:
+
+```
+port      ... C9B 1B89DD 410F8D54 449024B7 ...      (words 7, 10, 11 differ)
+reference ... C9B 1B89DD 410CFB40 429A6052 ...
+```
+
+MWCC **reassigns across the two halves of the same body**. In the first half slot 9's product is
+`f27` (`fmuls f27, f7, f8` @0x80090A5C); in the second half `f27` is the **WEIGHT**
+(`lfs f27, 16(r5)` @0x80090AD8) and slot 9's product is `f11` (`fmuls f11, f31, f27` @0x80090B48).
+
+| slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| first half | 9 | 10 | 11 | 12 | 13 | 29 | 30 | 31 | 28 | 27 | 0 | 7 |
+| **second half** | **28** | **26** | **25** | **24** | **0** | **7** | **8** | **9** | **10** | **11** | **12** | **13** |
+
+so a table copied from the first half **destroys the weight register** part-way through and corrupts
+every later slot. **Trap (OOO): a register assignment is a property of an INSTRUCTION SEQUENCE, not
+of a body** - and it is exactly the sort of thing a literal transcription gets right for free and a
+derivation gets wrong.
+
+### 27.2 THE SECOND FAILURE WAS THE SAME TRAP ONE LEVEL DOWN
+
+With a correct second table, ONE slot still differed - slot 4. The model loaded each matrix element
+into `f0` as its scratch, and in the second half **`f0` IS slot 4's product register**
+(`fmuls f0, f0, f27` @0x80090B20, `fadds f0, f31, f0` @0x80090B58). Every iteration after slot 4
+overwrote it. The fix is a register that appears in NEITHER table (`f20`). **Trap (PPP): a scratch
+register is not free because the retail used it as one - check it against every table entry the
+sequence has.**
+
+Both defects were in the ORACLE, both were found by the comparison, and the port - written the long
+way - was right both times. That is the pair doing its job: **it is not a vote, it is a check, and
+the expensive side can be the correct one.**
+
+### 27.3 THE BATCH'S OWN TEST DRAFT HAD A COMMUTATIVITY HOLE
+
+The first expectation for "the two indices are not interchangeable" swapped the index PAIR **and**
+both weights: `b[0]*3 + a[0]*2` against `a[0]*2 + b[0]*3` - the same 41 by commutativity. Swapping
+only the indices (weights held) gives `b[0]*2 + a[0]*3 = 26 + 3 = 29`, which is a real
+discriminator. **A "swapped" case must swap ONE axis**, or it is an identity dressed as a test - a
+new sub-shape of trap (XX), caught this time before compiling by reading the numbers.
+
+### 27.4 THE LOOP IS GUARDED, SO COUNT 0 IS DRIVEN
+
+`mtctr r6` / `cmpwi r6, 0` / `ble` above the body, plus the `bdnz` below, so count 0 is SAFE - the
+third body in this closure with that shape, against two (`fn_80099F74`, `fn_8009A018`) that need the
+guard they do not have. The census matches the formula: **12 / 12 / 11 / 11** over the 46 ordinals.
+
+### 27.5 WHAT IT DID NOT DO
+
+`fn_80090C58` (1 148 B, 287 instructions) is the last radar leaf and is NOT landed; `fn_8009A0F8` and
+`fn_8009A2C0` are still gated behind `fn_805ED400` (asm, **in the 166**); `fn_800910D4` (1 456 B) is
+untouched. The closure is **5 bodies / 4 560 B**: the 1 036-byte root (0.784 %) plus those four.

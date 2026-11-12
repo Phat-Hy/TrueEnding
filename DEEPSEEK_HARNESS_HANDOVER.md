@@ -21839,3 +21839,61 @@ not be reached; (NNN) `extrwi` is `rlwinm` and the two readings do not look alik
 `fn_8009A0F8` (456) and `fn_8009A2C0` (464). **The two remaining radar bodies are 170 and 287
 instructions of `stfs`/`fmuls` bookkeeping with 1-body closures - the next batch's obvious contents -
 and the two focus callers are gated behind `fn_805ED400`, an ASM body IN the 166.**
+
+#### 5c.46 AP-FT (BATCH 18) — **THE ACCUMULATING RADAR LEAF LANDS: `fn_800909B0` (680 B, 170 instructions), the layer's first SCALAR body — `atn_Model_updateMatrices`'s closure 6 bodies / 5 240 B → 5 / 4 560 B — and THE TWO HALVES OF ONE BODY DO NOT SHARE A REGISTER ASSIGNMENT.**
+
+`228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3` (share 0.488 %, **unchanged**), link
+166 distinct, vectors **91 + 49 + 493**, units **5/5 + 19/19**, proto **48 = 48 + 0** with `24 call
+sites = 18 compatible + 6 refused`, data layer **609 = 382 + 224 + 3** (`6D73C09F…`, **NO new
+symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 44 kinds**. **No
+runner byte moved, so no gate is owed.**
+
+**THE BODY.** `fn_800909B0(dst, src, rec, count)` is `src/game_radar.c:541`, retail 0x800909B0, and
+the first body in this layer with NO `PSMTXConcat`: per 0x14-byte record,
+`dst = src[rec[+4]*0x30]*rec[+8] + src[rec[+0xc]*0x30]*rec[+0x10]`, i.e. twenty-four
+`lfs`/`fmuls` triples, twelve `stfs`, and twelve `lfs`/`fadds`/`stfs` - all SCALAR single precision.
+**The first term OVERWRITES the destination** (through the body's own stack temp and six `psq_st`
+pairs) and **the second is added to what that wrote**, not to the caller's contents; the tracked test
+pre-fills the destination with 100 and requires 41, not 141. The loop is GUARDED (`mtctr` +
+`cmpwi` + `ble` above, `bdnz` below), so **count 0 is SAFE and driven** - the third body in this
+closure with that shape - and the census matches the formula: **12 / 12 / 11 / 11** over 46 ordinals.
+
+**1. THE FINDING: A REGISTER ASSIGNMENT BELONGS TO AN INSTRUCTION SEQUENCE, NOT TO A BODY.** The port
+is literal; the ORACLE is table-driven (twelve `(product register, matrix offset)` pairs), on the
+correct argument that every product is computed before any `fadds` runs, so which internal register
+each lands in is unobservable. **That argument is right and the first table was still wrong.** MWCC
+reassigns across the two halves of the SAME body: in the first half slot 9's product is `f27`
+(@0x80090A5C); in the second half `f27` is the WEIGHT (@0x80090AD8) and slot 9's product is `f11`
+(@0x80090B48). The table read
+
+    first half   9 10 11 12 13 29 30 31 28 27  0  7      (slots 0..11)
+    second half 28 26 25 24  0  7  8  9 10 11 12 13
+
+so a table copied from the first half **destroys the weight register** part-way through and corrupts
+every later slot - measured as words 7, 10 and 11 differing. **Trap (OOO).**
+
+**2. THE SECOND FAILURE WAS THE SAME TRAP ONE LEVEL DOWN.** With a correct second table ONE slot
+still differed: the model loaded each element into `f0` as scratch, and in the second half **`f0` IS
+slot 4's product register** (@0x80090B20), so every later iteration overwrote it. The fix is a
+register in NEITHER table (`f20`). **Trap (PPP): a scratch register is not free because the retail
+used it as one.** Both defects were in the ORACLE and the literal port was right both times: **the
+pair is not a vote, it is a check, and the expensive side can be the correct one.**
+
+**3. THE BATCH'S OWN TEST DRAFT HAD A COMMUTATIVITY HOLE.** The first "the two indices are not
+interchangeable" expectation swapped the index PAIR *and* both weights - `b[0]*3 + a[0]*2` against
+`a[0]*2 + b[0]*3` - the same 41 by commutativity. Swapping only the indices (weights held) gives
+`b[0]*2 + a[0]*3 = 29`. **A "swapped" case must swap ONE axis**, or it is an identity dressed as a
+test - a new sub-shape of trap (XX), caught before compiling by reading the numbers.
+
+**4. WHAT IT REFUSED, DID NOT PLACE, WHAT IT INTRODUCED.** Refused: nothing new (the case set drives
+count 0..3 and the destination is poisoned whole). Not placed: nothing. **No data symbol.** Introduced:
+the body in `port/code/radar.c`, ONE prototype, kind **43**, the two-axis lattice, `test_radar_
+accumulate()` (9 checks), the emitter's skip-list entry, and **two traps (OOO)/(PPP)**.
+
+**5. THE QUEUE NOW.** `166 missing, READY 158 / BLOCKED 3`, share 0.488 %. The head's closure is
+**10 bodies / 5 716 B** and `atn_Model_updateMatrices`'s own closure is **5 bodies / 4 560 B**: its
+1 036-byte root (0.784 %) plus `fn_80090C58` (1 148 B), `fn_800910D4` (1 456 B) and the two
+`game_focus.c` callers `fn_8009A0F8`/`fn_8009A2C0` (456 + 464 B), which are gated behind
+`fn_805ED400` - an ASM body **in the 166** that only moves DMA registers, i.e. a transcription that
+copies nothing. `fn_80090C58` is the last radar leaf and the next batch's obvious contents: 287
+instructions of the same scalar shape, and it shares this batch's case design.

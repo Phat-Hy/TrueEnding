@@ -87,6 +87,10 @@ static u32 o_fn_8022AB18(CPUState* c, u32 ptr, u32 size);
  * declaration here. */
 static u32 o_mem_alloc(CPUState* c, u32 request, u32 kind);
 
+/* AP-FT: `fn_800909B0`'s model sits at the END of this file (it is the largest model in it, 170
+ * instructions) and the driver below calls it, so it needs a declaration here. */
+static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count);
+
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
 static void cpu_setup(void) {
@@ -2218,6 +2222,13 @@ int main(void) {
             mem_write32(&s_cpu, TLS_CASE_MODEL + 0x8u, len);
             s_cpu.hid2 = PPC_HID2_PSE | PPC_HID2_LSQE;
             ret = 0u;
+        } else if (fn == TLS_CASE_ARBLEND) {
+            /* AP-FT: the accumulating radar leaf - scalar arithmetic, no `PSMTXConcat`. Its second
+             * half reads the destination the first half wrote, so the case's poison is irrelevant
+             * for count >= 1 and decisive for count 0. */
+            o_fn_800909B0(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_B, TLS_CASE_BLEND_REC,
+                          tls_case_ar_count(index));
+            ret = 0u;
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
@@ -2260,3 +2271,90 @@ int main(void) {
     return 0;
 }
 
+
+/* ---- `fn_800909B0(dst, src, rec, count)` - the third radar leaf, retail 0x800909B0 ----------
+ * SCALAR single-precision, not `PSMTXConcat`: per 0x14-byte record, twelve `lfs`/`fmuls`/`stfs`
+ * triples write `src[rec[+4]] * rec[+8]` into the destination, and twelve
+ * `lfs`/`fmuls`/`fadds`/`stfs` triples ADD `src[rec[+0xc]] * rec[+0x10]` to it.
+ *
+ * THE RETAIL'S REGISTER JUGGLING IS NOT LOAD-BEARING, AND THAT IS WHY THIS READING IS DRIVEN BY A
+ * TABLE RATHER THAN BY 170 HAND-WRITTEN LINES: every product is computed before any `fadds` runs, so
+ * which f24..f31/f0/f7 each product lands in is INTERNAL. What IS observable is which matrix offset
+ * each product reads and which destination word it is stored to - and the tables below are the
+ * retail's own mapping, read out of the instruction stream, with the register numbers kept in them
+ * so a reader can compare them against `port_retail.py`. A port that read the wrong offset, or
+ * published slot k to the wrong word, differs; a port that used a different internal register would
+ * not, and could not. */
+static const struct { u8 reg; u8 off; } s_ar_prod[12] = {
+    /* the retail's twelve `fmuls`, in slot order, with the register each product lands in:
+     *   slot 0  f9  <- m[0]   @0x800909D0     slot 6  f30 <- m[6]   @0x80090A54
+     *   slot 1  f10 <- m[1]   @0x80090A24     slot 7  f31 <- m[7]   @0x80090A4C
+     *   slot 2  f11 <- m[2]   @0x80090A2C     slot 8  f28 <- m[8]   @0x80090A64
+     *   slot 3  f12 <- m[3]   @0x80090A34     slot 9  f27 <- m[9]   @0x80090A5C
+     *   slot 4  f13 <- m[4]   @0x80090A3C     slot 10 f0  <- m[10]  @0x80090A74
+     *   slot 5  f29 <- m[5]   @0x80090A44     slot 11 f7  <- m[11]  @0x80090A6C  */
+    { 9u, 0u }, { 10u, 4u }, { 11u, 8u }, { 12u, 12u }, { 13u, 16u }, { 29u, 20u },
+    { 30u, 24u }, { 31u, 28u }, { 28u, 32u }, { 27u, 36u }, { 0u, 40u }, { 7u, 44u }
+};
+static void o_stfs(CPUState* c, u8 d, u32 ea) {
+    f32 v = (f32)c->fpr[d];
+    u32 bits;
+    __builtin_memcpy(&bits, &v, 4);
+    mem_write32(c, ea, bits);                    /* stfs: dolrecomp_f32_to_bits(fpr[d]) */
+}
+
+/* THE SECOND HALF'S REGISTER ASSIGNMENT IS DIFFERENT, AND THAT IS THE FINDING OF THIS MODEL. MWCC
+ * reassigns across the two halves - slot 9's product is f27 in the FIRST half (@0x80090A5C) and f11
+ * in the SECOND (@0x80090B48), and f27 is the WEIGHT register there - so a table copied from the
+ * first half destroys the weight and silently corrupts the last two slots. This model's FIRST
+ * version did exactly that and the comparison caught it in slots 7, 10 and 11 (see §27);
+ * `port/code/radar.c` was right because it was transcribed instruction by instruction.
+ *   slot 0 f28, 1 f26, 2 f25, 3 f24, 4 f0, 5 f7, 6 f8, 7 f9, 8 f10, 9 f11, 10 f12, 11 f13
+ * and the accumulator the retail uses for slots 4..11 is f0, which collides with slot 4's OWN
+ * product - the retail reads it as `fadds f0, f31, f0` (@0x80090BA0), i.e. f31 holds the destination
+ * word and f0 the product. This model uses f31 for all twelve accumulators, which is the same
+ * arithmetic without the collision, and no second-half product is in f31. */
+static const u8 s_ar_prod2[12] = { 28u, 26u, 25u, 24u, 0u, 7u, 8u, 9u, 10u, 11u, 12u, 13u };
+
+static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count) {
+    u32 r1 = 0x81000000u;                    /* the frame temp the retail uses at r1+0x38 */
+    u32 ctr = count;
+    u32 k;
+
+    if (count == 0u)                         /* cmpwi r6, 0 ; ble  @0x800909B8 */
+        return;
+    do {
+        u32 r0 = mem_read32(c, rec + 4u);              /* lwz r0, 4(r5)     @0x800909BC */
+        u32 m;
+        o_lfs(c, 8, rec + 8u);                         /* lfs f8, 8(r5) = w1 @0x800909C4 */
+        r0 = r0 * 0x30u;                               /* mulli r0, r0, 0x30 */
+        m = src + r0;                                  /* add r6, r4, r0     @0x800909C8 */
+
+        for (k = 0u; k < 12u; ++k) {                   /* the twelve lfs / fmuls triples */
+            o_lfs(c, 20, m + s_ar_prod[k].off);         /* lfs f20, <off>(r6) - or lfsx for m[0] */
+            ppc_fmuls(c, s_ar_prod[k].reg, 20u, 8u);    /* fmuls f<reg>, f20, f8 */
+            o_stfs(c, s_ar_prod[k].reg, r1 + 0x38u + 4u * k);   /* stfs f<reg>, 56+4k(r1) */
+        }
+        for (k = 0u; k < 0x30u; k += 8u) {             /* six psq_l / psq_st pairs -> the dst */
+            ppc_psq_load(c, (u8)(1u + k / 8u), r1 + 0x38u + k, false, 0u, false, 0u);
+            ppc_psq_store(c, (u8)(1u + k / 8u), dst + k, false, 0u, false, 0u);
+        }
+
+        r0 = mem_read32(c, rec + 12u);                 /* lwz r0, 12(r5)     @0x80090AD4 */
+        o_lfs(c, 27, rec + 16u);                       /* lfs f27, 16(r5) = w2 @0x80090AD8 */
+        r0 = r0 * 0x30u;
+        m = src + r0;                                  /* add r6, r4, r0     @0x80090AE0 */
+        for (k = 0u; k < 12u; ++k) {                   /* the second twelve, same slots */
+            o_lfs(c, 20, m + s_ar_prod[k].off);
+            ppc_fmuls(c, s_ar_prod2[k], 20u, 27u);       /* fmuls f<reg>, f20, f27 */
+            o_stfs(c, s_ar_prod[k].reg, r1 + 0x8u + 4u * k);    /* stfs f<reg>, 8+4k(r1) */
+        }
+        for (k = 0u; k < 12u; ++k) {                   /* dst[k] = fadds(dst[k], product_k) */
+            o_lfs(c, 31, dst + 4u * k);                /* lfs f31, 4k(r3) */
+            ppc_fadds(c, 31, 31, s_ar_prod2[k]);       /* fadds f31, f31, f<reg> */
+            o_stfs(c, 31, dst + 4u * k);               /* stfs f31, 4k(r3) */
+        }
+        rec += 0x14u;                                  /* addi r5, r5, 0x14  @0x80090B40 */
+        dst += 0x30u;                                  /* addi r3, r3, 0x30  @0x80090B4C */
+    } while (--ctr != 0u);                             /* bc 16, 0, 0x80090A00 @0x80090B50 */
+}

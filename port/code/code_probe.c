@@ -357,6 +357,16 @@ int main(void) {
             PPCMthid2(0xA0000000u);
             break;
         }
+        /* ---- AP-FT: the ACCUMULATING radar leaf ------------------------------------------------ */
+        case TLS_CASE_ARBLEND:
+            /* `dst[i] = src[idx1[i]]*w1[i] + src[idx2[i]]*w2[i]` - SCALAR arithmetic, no
+             * `PSMTXConcat`, and the destination is read back by the second half (which accumulates
+             * onto what the first half wrote, not onto what the case poisoned). */
+            fn_800909B0((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        (const void*)(uintptr_t)TLS_CASE_BLEND_REC,
+                        tls_case_ar_count(index));
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

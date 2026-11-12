@@ -282,7 +282,10 @@ enum tls_case_fn {
     TLS_CASE_RADARMV = 40,       /* fn_80090834 - dst[i] = parent * (src[idx[i]] * a[i]) (0x80090834) */
     TLS_CASE_RADARB  = 41,       /* fn_800908FC - dst[i] = parent * (     b[i]     * a[i]) (0x800908FC) */
     TLS_CASE_DMAWAIT = 42,       /* fn_805ED5A0 - spin while HID2's DMAQL > len, SIGNED (0x805ED5A0) */
-    TLS_CASE_KINDS = 43
+
+    /* ---- AP-FT (BATCH 18): the ACCUMULATING radar leaf -------------------------------------- */
+    TLS_CASE_ARBLEND = 43,       /* fn_800909B0 - dst = src[idx1]*w1 + src[idx2]*w2 (0x800909B0) */
+    TLS_CASE_KINDS = 44
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -734,6 +737,29 @@ static unsigned int tls_case_dm_hid2(unsigned int index) {
      * `psq_check_enabled` raises an illegal instruction without them), and DMAQL is bits 20..23
      * which is `(HID2 >> 8) & 0xF` after the body's own `rlwinm r4, r4, 8, 28, 31`. */
     return 0xA0000000u | ((tls_case_dm_qlen(index) & 0xFu) << 8);
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FT (BATCH 18): `fn_800909B0`'s case set. The SAME two axes as AP-FS's siblings -
+ * `count = m % 4` (0..3, and **0 is safe because the loop is GUARDED**: `mtctr` + `cmpwi` + `ble`
+ * at 0x800909B4, plus the `bdnz` at the bottom) and the index PAIR from a four-tuple table at
+ * `(m / 4) % 4` - so the pair is a full 4 x 4 lattice over the 46 ordinals that 2 048 / 44 gives.
+ * **THE DIVISOR IS THE PREVIOUS AXIS'S MODULUS** (AP-FN trap (AAA)): `count = m % 4` and the tuple
+ * divides by 4, so no two cells collapse.
+ *
+ * BOTH INDICES ADDRESS THE SAME FOUR-MATRIX ARRAY, which is what makes a swapped pair or a doubled
+ * one a differing number: {0,1} and {1,0} give `m0*w1 + m1*w2` against `m1*w1 + m0*w2`, and only a
+ * case that draws both can tell a body that reads `rec[+4]`/`rec[+0xc]` from one that reads them
+ * the other way round. The record's two WEIGHTS are RAW WORDS, so every eighth case hands an
+ * `fmuls` a NaN, an infinity or a denormal out of the shared specials table.
+ * ============================================================================================= */
+static unsigned int tls_case_ar_count(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;             /* 0..3, and 0 is IMPORTANT */
+}
+static unsigned int tls_case_ar_index(unsigned int index, unsigned int which) {
+    static const unsigned char pair[4][2] = { { 0u, 1u }, { 3u, 2u }, { 2u, 0u }, { 1u, 3u } };
+    unsigned int m = (index / (unsigned int)TLS_CASE_KINDS) / 4u;
+    return (unsigned int)pair[m % 4u][which & 1u];
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1524,6 +1550,36 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_MODEL + 0x8u, 0u);
         return;
     }
+    if (fn == TLS_CASE_ARBLEND) {
+        /* AP-FT: the accumulating radar leaf. The record array is the SAME 0x14-stride layout AP-FR's
+         * two blend loops use (`+4` index, `+8` weight, `+0xc` index, `+0x10` weight) - the retail
+         * really does share it across the three bodies - and the source is ONE four-matrix array,
+         * because both indices address the same base. The destination is the same 36-word poisoned
+         * block, so count 0 must leave all of it at 0xA5A5A5A5.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE SIXTH TIME: ordinal 43 is >= DTOR,
+         * so an arm below the range would run the closure's seeding, `return`, and leave both sides
+         * reading the previous case's operands - and agreeing. */
+        unsigned int wf[TLS_CASE_WORDS];
+        unsigned int count = tls_case_ar_count(index);
+        int k;
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focusidx_words(index, 4u + (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+        }
+        for (k = 0; k < (int)count; ++k) {
+            unsigned int rec = TLS_CASE_BLEND_REC + 0x14u * (unsigned int)k;
+            for (i = 0; i < 5; ++i) store(rec + 4u * (unsigned int)i, 0xA5A5A5A5u);
+            store(rec + 0x04u, tls_case_ar_index(index, 0u));      /* idx1 -> src + idx*0x30 */
+            store(rec + 0x08u, tls_case_bl_weight(index, 0u));     /* w1                     */
+            store(rec + 0x0cu, tls_case_ar_index(index, 1u));      /* idx2                   */
+            store(rec + 0x10u, tls_case_bl_weight(index, 1u));     /* w2                     */
+        }
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -2049,6 +2105,10 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     else if (fn == TLS_CASE_RADARMV)    { addr = TLS_CASE_FOCUS_OUT;
                                           count = (int)TLS_CASE_FOCUS_WORDS; }
     else if (fn == TLS_CASE_RADARB)     { addr = TLS_CASE_FOCUS_OUT;
+                                          count = (int)TLS_CASE_FOCUS_WORDS; }
+    /* AP-FT: the accumulating leaf writes `count` (0..3) matrices into the same region, and count 0
+     * must leave all 36 words poisoned - so the region is all three, as every sibling's is. */
+    else if (fn == TLS_CASE_ARBLEND)    { addr = TLS_CASE_FOCUS_OUT;
                                           count = (int)TLS_CASE_FOCUS_WORDS; }
 
     for (i = 0; i < count; ++i)

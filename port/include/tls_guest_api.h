@@ -457,6 +457,20 @@ void fn_80090834(void *dst, const void *a, const void *src, const u32 *idx, u32 
 void fn_800908FC(void *dst, const void *a, const void *b, u32 count, const void *parent);
 void fn_805ED5A0(u32 len);
 
+/* =============================================================================================
+ * 5c.46 AP-FT (BATCH 18): `fn_800909B0(dst, src, rec, count)` - the third `game_radar.c` leaf, 680
+ * PPC bytes, 170 instructions, retail 0x800909B0. FOUR slots, the record array last.
+ *
+ * It is the one body in this closure that uses NO `PSMTXConcat`: per 0x14-byte record it computes
+ * `dst = src[rec[+4]]*rec[+8] + src[rec[+0xc]]*rec[+0x10]` with twenty-four `fmuls`, twelve
+ * `fadds` and twenty-four `stfs`, i.e. `dst[i] = round(round(m1*w1) + round(m2*w2))` per word.
+ * The first half OVERWRITES the destination (through a stack temp and six `psq_st` pairs) and the
+ * second ACCUMULATES onto what that wrote - not onto what the destination held on entry.
+ *
+ * COUNT 0 IS SAFE (`mtctr r6` / `cmpwi r6, 0` / `ble` at 0x800909B4, plus the `bdnz` at the bottom),
+ * so the case generator drives 0..3 and the destination is poisoned whole. */
+void fn_800909B0(void *dst, const void *src, const void *rec, u32 count);
+
 #ifdef __cplusplus
 }
 #endif
