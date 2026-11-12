@@ -3898,3 +3898,69 @@ names, five macro expansions, the `lis` halfword); and **three traps (CCCC)/(DDD
 `164 missing, READY 156 / BLOCKED 3`, share 0.488 %, `NEWLY undefined: 0`. **`atn_Model_updateMatrices`
 reads ZERO bodies and `atn_HUD_projectWorldPoints` reads ONE: itself, 476 B, 0.342 %.** That is the
 last body of the Phase 1 timeline. Everything else left in `port_code_price.py` is under 0.026 %.
+
+## 33. AP-FZ (BATCH 24): THE FIRST NATIVE LINK ATTEMPT - the gap is exactly the 164, the DATA layer is already a command line, and the wall is a RELOCATION, not a body
+
+Phase 1 had never linked an executable out of its 55 proven bodies: `port/code` and `port/platform`
+are linked only by three HARNESS programs whose `main` is a test. Item (d) is "make the native build
+execute", so the first question is not a DMA engine or a GX hook - it is **can one native executable
+be linked at all, and what does it still need.** `python tools/port_native_link.py` answers it in one
+run, and the answer is a ladder:
+
+```
+undefined symbols the 990 tree leaves: 164
+data layer: 382 --defsym option(s) from build/defsym_args.rsp
+pass 1: link 990 object(s) + 25 source(s), no stubs
+pass 1: 219 undefined reference line(s), 163 distinct symbol(s) - these ARE the gap
+pass 2: link again with a stub per gap symbol
+LINK FAILED: relocation truncated to fit: IMAGE_REL_AMD64_REL32 against
+             `PlayRecordCallback_805F7050' defined in *ABS* section
+```
+
+### 33.1 THE LADDER, AND WHY EACH RUNG IS A MEASUREMENT
+
+1. **548 distinct undefined** when the 990 transformed units are linked alone with nothing else
+   (605 reference lines). That is what "the tree" means by itself: it has no data layer and no
+   runtime.
+2. **548 -> 166** by feeding the DATA layer that `port_defsym.py` has been deriving all along:
+   `build/defsym_args.rsp`, 382 `--defsym name=0xADDR` options. **They had never been passed to a
+   LINK**, because the three harnesses link only the port and the port needs none of them. Two more
+   (`_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, both derived by `port_image.py`) close it.
+3. **166 -> 164 distinct, and they are EXACTLY the set `port_code_price.py` ranks** (163 or 164
+   depending on whether one stub file is counted): the native build's gap is not mysterious, it is
+   the same 164 bodies the whole crawl has been about. **That is the strongest confirmation the price
+   list has ever had**: an independent instrument - the linker - names the same set.
+4. **And then a wall that is not about bodies at all.** `--defsym` places a guest address in the ABS
+   section, and x86-64 code that takes its ADDRESS emits `IMAGE_REL_AMD64_REL32`, a 32-bit
+   PC-relative form that cannot reach `0x8xxxxxxx`. `OSReset.o` taking the address of
+   `PlayRecordCallback_805F7050` is the first instance.
+
+### 33.2 WHAT THE WALL MEANS, STATED PLAINLY
+
+**The guest data layer cannot be LINKER-FIXED.** `--defsym lbl_X=0x80xxxxxx` is a device for a
+DEAD-symbol model, not for a program that dereferences those addresses: the platform layer maps MEM1
+AT its guest address (0x80000000), so the symbol's value is right, but every reference to it must be
+a 64-bit absolute relocation and the compiler is emitting a 32-bit relative one.
+`-mcmodel=large` alone does not change it, so the next session's first question is a BUILD-FLAG and
+code-model question - `-mno-direct-extern-access`, `-fno-pic`/`-no-pie`, or MSVC's `/LARGEADDRESSAWARE`
+equivalent - and it is not a transliteration question. **Nothing in the 164 is what stops the link;
+the link stops one layer below them.**
+
+### 33.3 WHAT IT INTRODUCED, AND WHAT IT REFUSED
+
+**Introduced**: `tools/port_native_link.py` - a two-pass link probe that ASKS THE LINKER for the gap
+(pass 1, no stubs), generates one stub per gap symbol (pass 2) where a stub RECORDS and HALTS rather
+than returning a value the guest could mistake for an answer (the rule `tls_guest_call.h` already
+states for an unbound indirect call), links the 990 units + `port/code` + `port/platform` + a
+generated `main` through a RESPONSE FILE (990 objects plus stubs is past the command line), and
+prints the remaining undefined set.
+
+**Refused**: guessing an entry point. **The retail entry `0x80004050` and the whole `__start`
+scaffold above `WinMain` are `asm` bodies, and `WinMain` itself has no C body anywhere in the tree**
+(it is one of the five `unresolved` symbols). A native `main` can therefore run the boot sequence the
+platform layer owns - map, load, bootinfo, arena - and must STOP there. Starting the guest needs a
+decision the project has not taken, and the probe says so in its own output rather than pretending.
+
+**Not placed**: nothing. **No data symbol**, so the data layer stayed at `609 = 382 + 224 + 3`.
+**No runner byte moved** and no `port/` file changed, so `port_platform.py`'s identity, the 2 048-case
+comparison and the 990/990 build are all untouched by this batch.
