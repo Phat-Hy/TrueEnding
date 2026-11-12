@@ -1,15 +1,46 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> The banner below is the newest one (**AP-GI**); anything older is in this file's history:
+> ## START HERE (the state, in six lines)
+>
+> 1. **The runner is untouched.** Binary `A305A6E7…`, manifests `21DD1C9A…` on both copies, `0 of 2 259`
+>    rows, reconcile 2 887. **No gate is owed** for any Phase 1 work while no `recomp/` or
+>    `port/native/` byte moves — and the last four batches (AP-GJ, AP-GK, AP-GL) moved none.
+> 2. **The code layer reads `229 = RESOLVED 65 + still-missing 164`** on the tracked baseline, the LINK
+>    reads **181 distinct / `CALLED 180 = A176 + B1 + C2 + D1`**, `NEWLY undefined 17`, and the native
+>    build links **180 stubs**, `--run` exit 0, `--entry` HALTing at `__init_cpp_exceptions` by name.
+> 3. **27 units, `91 + 49 + 675` vectors, `2048 / differing 0` over 57 kinds, `989/989` with 9
+>    excluded, `61 = 61 + 0` protos, `640 = 395+242+3` data.** Verify, do not trust (the command list
+>    is below and every number is printed by one of them).
+> 4. **Phase 1's timeline is DONE**: `atn_HUD_projectWorldPoints`, `atn_Model_updateMatrices` and the
+>    game's own `main` are landed, and `main`'s three cheapest callees landed after it — `mem_free` +
+>    `field_initGridPoints` (107 instructions each, AP-GJ), `msl_releaseRefCount` (30, AP-GK),
+>    `LCDisable` (10, AP-GL). **`atn_Model_updateAnimation` is therefore UNBLOCKED and is the job.**
+> 5. **It is a MULTI-SESSION body and you should NOT land it in one**: 4 392 B ≈ 1 100 instructions,
+>    69 `bl`s to 25 targets (10 now native, 0 in the gap, 15 NEITHER), 9 indirect sites, 15 unplaced
+>    data words. Take ONE slice per session and prove it the layer's way (transliteration + oracle +
+>    case + third reading + mutations + §-record + banner).
+> 6. **The three traps that will bite you first**: (JJJJJ) `asm_diff` compares TEXT and a transliteration
+>    fails on SEMANTICS — it passed a wrong `lis r3, -8192`; (IIIII/GGGGG) a case index or a derived
+>    count is a function of `TLS_CASE_KINDS` — write the EXPRESSION; (UUU) `differing: 0` is evidence
+>    about the PAIR, so the THIRD reading is what catches a shared misreading.
+>
+> **First five commands, in this order** (the rest of the verify list is at "Then verify the inherit"):
+> `python tools/port_platform.py`, `python tools/port_code_check.py`, `python build/a6_shape.py
+> build/code_check/probe.out`, `python tools/port_code_proto.py`, `python tools/port_native_link.py
+> --run`. If any disagrees with lines 2–3 above, **stop and re-derive before writing code**.
+
+> The banner below is the newest one (**AP-GL**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §42 (AP-GI)**, then §41 (AP-GH), §40
-> (AP-GG), §39 (AP-GF), §38 (AP-GE), §37 (AP-GD), §36 (AP-GC), §35 (AP-GB), §34 (AP-GA), §33 (AP-FZ),
-> §32 (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV), §28 (AP-FU), §27 (AP-FT), §26 (AP-FS), §25
-> (AP-FR), §24 (AP-FQ), §23 (AP-FP) and the earlier §1–§22.
+> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §45 (AP-GL)**, then §44 (AP-GK), §43
+> (AP-GJ), §42 (AP-GI), §41 (AP-GH), §40 (AP-GG), §39 (AP-GF), §38 (AP-GE), §37 (AP-GD), §36 (AP-GC),
+> §35 (AP-GB), §34 (AP-GA), §33 (AP-FZ), §32 (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV), §28
+> (AP-FU), §27 (AP-FT), §26 (AP-FS), §25 (AP-FR), §24 (AP-FQ), §23 (AP-FP) and the earlier §1–§22.
 > The platform layer's own record is **`docs/PHASE1_PLATFORM_MODEL.md` §13 (AP-GC)** — the DMA engine,
-> plus AP-GI's `tls_platform_set_virtual_time_step` in `port/platform/tls_platform.h` part 3.
-> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GI at the END of that file** — read
+> plus AP-GI's `tls_platform_set_virtual_time_step` and AP-GL's `tls_platform_lc_dcbi` /
+> `tls_platform_lc_seed_valid` in `port/platform/tls_platform.h`.
+> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GL at the END of that file** — read
 > them from the END, newest last, or read this file.
+
 
 > **§5c.46 AP-GL (BATCH 36, NEWEST): `LCDisable` LANDS - TEN INSTRUCTIONS - AND THE THIRD READING
 > CAUGHT AN ADDRESS THE DISASSEMBLY DIFF COULD NOT SEE.** `LCDisable`, retail **0x805ED3D0**, 40 B,
@@ -74,7 +105,7 @@
 > `rd=` refusal). **SIX MUTATIONS: 37 / 37 / 37 / 37 / 37, and M6 a CRASH** - dropping the `+0x1B0`
 > store makes the free dereference the case's poison, so **that word is an INPUT of the tail, not an
 > output of the init** (trap (EEEEE)). **WHAT MOVED, ALL MEASURED**: link **184 -> 182 distinct**,
-> `CALLED 181 = A176 + B1 + C3 + D1`, `NEWLY undefined 20 -> 18`; data layer **643 = 395+245+3 ->
+> `CALLED 181 = A176 + B1 + C3 + D1`, `NEWLY undefined 17 -> 18`; data layer **643 = 395+245+3 ->
 > 641 = 395+243+3**; units 24 -> **25**, checks 638 -> **655**; `port_boot_order.py` **READY 165 /
 > BLOCKED 16**, share 0.526 %; `port_code_price.py` **182 = 181 + WinMain**; `port_native_link.py
 > --run` **181 stubs**, exit 0, `--entry` still HALTS at `__init_cpp_exceptions`; `port_build.py --be`
@@ -123,10 +154,10 @@
 > 245 + 3`**; units 23 -> **24**, checks 611 -> **638**; `port_code_price.py` **184 = 183 + `WinMain`,
 > share 0.146 % -> 0.541 %** (26 checked / 0 FAILED); `port_boot_order.py` **184 missing, READY 164 /
 > BLOCKED 19, and 21 OF THE MISSING ARE NOW ON THE ENTRY PATH (was 1)**; `port_native_link.py` pass 1
-> **184 distinct, LINKED, 183 stubs, `--run` exit 0**, `--entry` still HALTS at
+> **184 distinct, LINKED, 180 stubs, `--run` exit 0**, `--entry` still HALTS at
 > `__init_cpp_exceptions`, and **`--run --call guest_main` RUNS THE GAME'S OWN `main`** and halts at
 > `taskManager_initSystem (not native yet)`; `port_build.py --be` **989/989 with 9 excluded**;
-> `port_host_names.py --check` PASS; `port_code_proto.py` **58 = 58 + 0**. **A THIRD IMPLEMENTATION OF
+> `port_host_names.py --check` PASS; `port_code_proto.py` **61 = 61 + 0**. **A THIRD IMPLEMENTATION OF
 > EVERY FIELD** (`build/a8_third.py`, reading neither C file and both outputs) reads **74 compared, 0
 > mismatched**, and **NINE MUTATIONS** read **37 / 37 / 37 / 24 / 37 / 37 / 37 / 24 / 12** — with M3's
 > prediction wrong (13 vs 37) and **M4 reading 0 FIRST because it patched one of the TWO arms that
@@ -665,27 +696,31 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved TWENTY-EIGHT batches since AP-FC without touching it**: the code layer is now
+**And Phase 1 has moved THIRTY-ONE batches since AP-FC without touching it**: the code layer is now
 **`229 = RESOLVED 65 + still-missing 164`** on the TRACKED baseline — **164 real bodies plus the CRT's
-`WinMain` fallback** — while the LINK itself reads **184 distinct** because `main` landed and pulled its
-20 unwritten callees in (**`NEWLY undefined (20)`, all named**). **`READY 164 / BLOCKED 19`**,
-**91 + 49 + 638** vectors, **5/5 + 24/24** units, **989/989** (9 excluded), **0 incompatibles**.
+`WinMain` fallback** — while the LINK itself reads **181 distinct** because `main` landed and pulled its
+20 unwritten callees in, three of which are now paid (**`NEWLY undefined (17)`**, all named).
+**`READY 165 / BLOCKED 15`**, **91 + 49 + 675** vectors, **5/5 + 27/27** units, **989/989** (9
+excluded), **0 incompatibles**, **61 = 61 + 0** protos, **`2048 / differing 0`** over **57 kinds**.
 **AND SINCE AP-GA THE NATIVE BUILD EXISTS AND RUNS**: `port_native_link.py --run` links 989 objects +
-the port + **183** halt-on-reach stubs and executes the platform's boot sequence, exit 0.
+the port + **180** halt-on-reach stubs and executes the platform's boot sequence, exit 0.
 **AND SINCE AP-GC THAT BUILD'S FIRST REAL MEMORY SIDE EFFECT IS LIVE**: the locked-cache DMA moves
 bytes, the two focus kinds receive their records through it, and `atn_Model_updateMatrices`'s whole
-pipeline runs on it. **AND SINCE AP-GE IT RUNS THE GUEST'S OWN START-UP**: `--entry` walks the DOL's
-`.ctors` (101 constructors) and halts at `__init_cpp_exceptions`, the first, BY NAME — a body that is in
-no gap, no price list and no closure. **AND SINCE AP-GF THOSE SAME TOOLS RESOLVE THE DECOMP'S NAMES
-CORRECTLY**: the decomp's own linker config, not the rebuild's ELF, is the address table.
+pipeline runs on it — **and since AP-GL the body that EMPTIES that cache is native too**
+(`LCDisable`: 512 `dcbi`s and one HID2 bit, sharing AP-GC's tag array). **AND SINCE AP-GE IT RUNS THE
+GUEST'S OWN START-UP**: `--entry` walks the DOL's `.ctors` (101 constructors) and halts at
+`__init_cpp_exceptions`, the first, BY NAME — a body that is in no gap, no price list and no closure.
+**AND SINCE AP-GF THOSE SAME TOOLS RESOLVE THE DECOMP'S NAMES CORRECTLY**: the decomp's own linker
+config, not the rebuild's ELF, is the address table.
 **AND SINCE AP-GI IT RUNS THE GAME'S OWN `main`**: `--run --call guest_main` executes
 `port/code/main.c` — 290 instructions, its 18-register frame, its clock reads, its lazy-init arms and
 its first `bl` — and halts at **`taskManager_initSystem (not native yet)`**, the first of the 21 callees
 AP-GH's price table named and no link had ever seen.
-**`atn_HUD_projectWorldPoints` and `atn_Model_updateMatrices` both read 0 bodies, and `main` is
-LANDED**: Phase 1's timeline is DONE, and what is left in the price list is the 20 callees `main`
-calls — `atn_Model_updateAnimation` (4 392 B, 0.292 %) is the largest and
-`mem_free`/`field_initGridPoints`/`msl_releaseRefCount` are worth three bodies at once.
+**`atn_HUD_projectWorldPoints` and `atn_Model_updateMatrices` both read 0 bodies, `main` is LANDED, and
+its three cheapest callees followed it**: `mem_free` + `field_initGridPoints` (the SAME 107
+instructions at a 0x5A0 offset, AP-GJ), `msl_releaseRefCount` (30 instructions, AP-GK) and `LCDisable`
+(10, AP-GL). Phase 1's timeline is DONE and **`atn_Model_updateAnimation` (4 392 B, 0.292 %) is
+UNBLOCKED, off the BLOCKED list, and is the next job** — as a multi-session body, one slice at a time.
 
 ## State you inherit (verify, do not trust)
 
@@ -743,9 +778,9 @@ Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… o
 Get-FileHash build\recomp\tls_runner.exe     # A305A6E7… = logs_ap\exe_batch72.sha256
 python tools/port_endian.py --scan           # 1140 / 74 / 296 and THREE identities that add up
 python tools/port_image.py                   # the retail DOL census, the stack derivation, the SDA pair
-python tools/port_platform.py                # 5/5 + 24/24, 91 + 49 + 638, link 184 distinct, CALLED 183 = A178+B1+C3+D1, identity 229 = 65 + 164, NEWLY undefined: 20 (all named)
-python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (54 kinds)
-python build/a6_shape.py build/code_check/probe.out   # SHAPE CENSUS: PASS (54 kinds at 37/38 ; kind 53's census, it= and lost= checked against the formula)
+python tools/port_platform.py                # 5/5 + 24/24, 91 + 49 + 675, link 181 distinct, CALLED 183 = A178+B1+C3+D1, identity 229 = 65 + 164, NEWLY undefined: 20 (all named)
+python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (57 kinds)
+python build/a6_shape.py build/code_check/probe.out   # SHAPE CENSUS: PASS (57 kinds, per-kind/38 ; kind 53's census, it= and lost= checked against the formula)
 python build/a6_third.py                     # THIRD READING: 74 compared, 0 mismatched
 python build/a6_mutations.py                 # 8 / 26 / 37 / 37 / 37 differing (the case set's POWER)
 python build/a6_stride_third.py              # predicted 26 of 37 — the measurement, DERIVED
@@ -769,12 +804,12 @@ python tools/cite_diff.py port/code/lcdisable.c 0x805ED3D0 0x805ED3D0 0x805ED3F4
 python build/asm_diff.py src/OSCache.c LCDisable build/retail_lcdisable_sorted.txt 0x805ED3D0        # 10 = 10, 2 name-vs-encoding
 python build/asm_diff.py src/game_field.c mem_free build/retail_mem_free_sorted.txt 0x800844D8       # 107 = 107, 18 name-vs-encoding
 python build/asm_diff.py src/game_field.c field_initGridPoints build/retail_field_initGridPoints_sorted.txt 0x80084A78   # 107 = 107
-python tools/port_code_proto.py              # 58 = 58 + 0 ; call sites 29 = 18 + 11 refused ; 0 incompatibles
+python tools/port_code_proto.py              # 61 = 61 + 0 ; call sites 29 = 18 + 11 refused ; 0 incompatibles
 python tools/port_chain.py atn_HUD_projectWorldPoints   # 0 bodies — LANDED (AP-GG)
 python tools/port_chain.py atn_Model_updateMatrices     # 0 bodies to write
 python tools/port_chain.py main                         # 3 823 bodies — the CRAWL's number, not the link's
 python tools/port_chain.py InitMetroTRK_BBA             # 133 bodies — REFUSED as an entry-chain batch
-python tools/port_boot_order.py              # 184 missing (183 + the CRT's WinMain), READY 164 / BLOCKED 19 ; 21 ON the entry path (main's callees) ; 100 of 184 called somewhere
+python tools/port_boot_order.py              # 184 missing (183 + the CRT's WinMain), READY 165 / BLOCKED 15 ; 21 ON the entry path (main's callees) ; 100 of 184 called somewhere
 python tools/port_entry_chain.py             # 11 bodies ; __init_user native ; .ctors 101 / 13 native / 88 INVISIBLE
 python tools/port_code_price.py              # the ranked 184 (183 bodies + WinMain), each with its ADDRESS
 python tools/port_code_price.py --check-addresses   # 26 checked / 0 FAILED - `blr` at addr+size-4, not just "a label exists"
@@ -800,16 +835,22 @@ the full gate, and the next free exe_batch number is **73** (AP-GC moved no runn
 
 **0. WHAT THIS BRIEF INHERITS IS A CHANGED SHAPE: PHASE 1'S TIMELINE IS STILL DONE, THE ENTRY CHAIN'S
 LAST BODY IS WRITTEN, AND WHAT IS NOW ON THE TABLE IS ITS 20 CALLEES.** AP-GI landed `main`
-(`guest_main`, `port/code/main.c`), so the code layer's gap is **184 distinct** and **21 of the missing
+(`guest_main`, `port/code/main.c`), so the code layer's gap is **181 distinct** and **17 of the missing
 are ON THE ENTRY PATH** (was 1) - `main` is on it and its callees are in the gap, which is the first
 time the entry path has had more than one body in front of it. The order below is what that implies.
 
-**1. THE TWENTY CALLEES OF `main`: TWO ARE LANDED (AP-GJ), SO THE BOUNDED PAIR IS PAID AND THE TABLE
-BELOW IS WHY IT WAS CHOSEN.** `mem_free` and `field_initGridPoints` are DEFINED now
-(`port/code/field.c`, kind 54, 107 = 107 instructions each, `differing: 0`, six mutations), and they
-took two of the three blockers off `atn_Model_updateAnimation`. **`msl_releaseRefCount` (0x806952C4,
-120 B, NO direct callees, 2 `bctrl` sites) is the third and is now the cheapest thing left on that
-chain.** The rest of the table is unchanged and is still the measurement to choose from.
+**1. `atn_Model_updateAnimation` — UNBLOCKED, AND TO BE TAKEN ONE SLICE AT A TIME.** All THREE of its
+blockers are now native: `mem_free` + `field_initGridPoints` (AP-GJ, 107 instructions each),
+`msl_releaseRefCount` (AP-GK, 30) and `LCDisable` (AP-GL, 10). The body itself is
+**0x800BDBC8, 4 392 B ≈ 1 100 instructions, 0.292 % — the largest single item left** — with
+**69 `bl` sites to 25 targets (10 now native, 0 in the gap, 15 NEITHER), 9 INDIRECT dispatch sites and
+15 UNPLACED data words**: a multi-session body by every measure, and item 2's rule applies — take the
+cheapest SLICE, not the body. **`mem_realloc` (0x800846FC, `size:0x1B8` = 440 B) is the next cheapest
+thing known**: 8 `bl`s to 4 targets ALL NATIVE, no indirect, ONE data word already placed — but it is a
+THIRD copy of the 107-instruction allocator with a **DIFFERENT FRAME** (`stwu -32`, three saved
+registers r29/r30/r31, TWO arguments, and its tail passes `r30` as `fn_800832AC`'s fourth argument
+instead of a literal 0), so it is NOT a citation shift and needs its own batch. The table below is
+still the measurement to choose from.
 `python tools/port_body_price.py <symbol>` prices the MECHANISM and
 `python tools/port_chain.py <symbol>` the closure. Reading the eight that matter, in the order the
 mechanism argues for:
