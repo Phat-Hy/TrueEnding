@@ -266,3 +266,45 @@ void DCZeroRange(void* addr_, u32 nBytes) {
         addr += 32u;                     /* addi r3, r3, 32            @0x805ED240 */
     } while ((ctr -= 1u) != 0u);         /* bc 16, 0, loop = bdnz      @0x805ED244 */
 }
+
+
+/* =============================================================================================
+ * 5c.46 AP-FS (BATCH 17): `fn_805ED5A0` - 20 PPC bytes, 5 instructions, retail 0x805ED5A0,
+ * `src/OSCache.c:282`. It is the ONLY body in `atn_Model_updateMatrices`'s closure that both
+ * `fn_8009A0F8` and `fn_8009A2C0` need, which is why it is landed before either of them.
+ *
+ *     soft:
+ *     805ED5A0  mfhid2   r4
+ *     805ED5A4  rlwinm   r4, r4, 8, 28, 31   <- the assembler's `extrwi r4, r4, 4, 4`
+ *     805ED5A8  cmpw     r4, r3              <- SIGNED
+ *     805ED5AC  bc       12, 1, 0x805ED5A0   <- `bgt`: loop while r4 > len
+ *     805ED5B0  blr
+ *
+ * It SPINS until the DMA queue is short enough. **THE TWO READINGS ARE THE SAME INSTRUCTION
+ * SPELLED TWO WAYS, AND THE ARITHMETIC IS THE PROOF**: `extrwi rA,rS,nb,sh` is
+ * `rlwinm rA,rS,sh+nb,32-nb,31`, so `extrwi r4,r4,4,4` is `rlwinm r4,r4,8,28,31` - which is exactly
+ * what the retail word decodes to. That rotate puts HID2's bits **20..23** (the DMA queue length,
+ * `DMAQL`) into the LOW nibble, i.e. `r4 = (HID2 >> 8) & 0xF`.
+ *
+ * **THE LOOP CANNOT TERMINATE ON ITS OWN IN A MODEL** and that is the interesting part: it re-reads
+ * HID2 every iteration and nothing inside it writes HID2, so `DMAQL > len` is a PERMANENT
+ * condition - the retail relies on a DMA engine draining the queue asynchronously, which no
+ * transcription of the GUEST can do. Two consequences, both stated rather than papered over:
+ *
+ *   1. the case set drives `len >= DMAQL` only, where the body makes exactly ONE pass and returns.
+ *      Driving `DMAQL > len` would hang the harness (AP-FR trap (JJJ)'s family: a hang is worse
+ *      than a failure), and it is DERIVED here instead;
+ *   2. `cmpw` is SIGNED, so `len = 0x80000000` is NEGATIVE and `DMAQL > (s32)len` holds for every
+ *      queue length including 0 - i.e. a `len` with the top bit set never exits even on empty
+ *      hardware. Derived, not driven.
+ *
+ * The case publishes the MODEL STATE (`HID2` before and after) into guest words, which is this
+ * layer's rule for a body whose subject is a register rather than memory (§17.4).
+ * ============================================================================================= */
+void fn_805ED5A0(u32 len) {
+    u32 r4;
+    do {
+        r4 = PPCMfhid2();                /* mfhid2 r4                  @0x805ED5A0 */
+        r4 = (r4 >> 8) & 0x0Fu;          /* rlwinm r4, r4, 8, 28, 31   @0x805ED5A4 */
+    } while ((s32)r4 > (s32)len);        /* cmpw r4, len ; bgt         @0x805ED5A8 */
+}

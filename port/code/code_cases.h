@@ -274,7 +274,15 @@ enum tls_case_fn {
     TLS_CASE_BLEND3 = 37,        /* fn_8009A018 - out = A*wA + B*wB + C*wC (retail 0x8009A018) */
     TLS_CASE_DCZERO = 38,        /* DCZeroRange - 32-byte blocks from an UNALIGNED start (0x805ED220) */
     TLS_CASE_EVMGR  = 39,        /* fn_80476130 - self->[4] ? self->[4]->[0x6c] : 0 (0x80476130) */
-    TLS_CASE_KINDS = 40
+
+    /* ---- AP-FS (BATCH 17): the RADAR TIER of the same closure, plus the DMA queue spin ---------
+     * Three more of `atn_Model_updateMatrices`'s leaves. Their own shares are 0.000 % / 0.000 % /
+     * 0.004 % - they are taken because the ROOT (1 036 B, 0.784 %) cannot be written until every
+     * name in its closure is native, and each of these prices as a ONE-BODY closure. */
+    TLS_CASE_RADARMV = 40,       /* fn_80090834 - dst[i] = parent * (src[idx[i]] * a[i]) (0x80090834) */
+    TLS_CASE_RADARB  = 41,       /* fn_800908FC - dst[i] = parent * (     b[i]     * a[i]) (0x800908FC) */
+    TLS_CASE_DMAWAIT = 42,       /* fn_805ED5A0 - spin while HID2's DMAQL > len, SIGNED (0x805ED5A0) */
+    TLS_CASE_KINDS = 43
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -668,6 +676,64 @@ static unsigned int tls_case_ev_word68(unsigned int index) {
     unsigned int w[TLS_CASE_WORDS];
     tls_case_words(index * 5u + 3u, w);
     return w[0] | 1u;                    /* never equal to the +0x6c word, by construction */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FS (BATCH 17): the RADAR tier's two case sets and the DMA spin's.
+ *
+ * THE RADAR LOOPS ARE TEST-FIRST AND THEIR BOUND IS UNSIGNED, so - unlike AP-FR's blend loops -
+ * **count 0 is a NORMAL CASE that writes nothing** and must be driven: it is the one input that
+ * separates `while (i < count)` from a do-while, and the destination is poisoned whole so a body
+ * that runs once too often is a differing word. `cmplw` (unsigned) is also why a count with the top
+ * bit set is NOT driven: it is a bound of ~2^32 matrices, i.e. a hang, not a failure.
+ *
+ * THE LATTICE IS MIXED RADIX over the two axes that matter: `count = m % 4` and the index PERMUTATION
+ * row `= (m / 4) % 4` - the divisor is the modulus of the axis above it, which is AP-FN trap
+ * (AAA)'s rule and AP-FR trap (LLL)'s instrument. 2 048 / 43 gives 47 ordinals, so all 16 cells
+ * occur. The permutation matters for `fn_80090834` and is IGNORED by `fn_800908FC` (which takes no
+ * index array), so the two kinds share the generator and one of them cannot see half of it - stated
+ * rather than "fixed" by giving them different generators, because a shared operand set is what
+ * lets a wrong body show up as a differing word in a known position.
+ * ============================================================================================= */
+static unsigned int tls_case_rd_count(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;             /* 0..3, and 0 is IMPORTANT */
+}
+static unsigned int tls_case_rd_index(unsigned int index, unsigned int k) {
+    static const unsigned char perm[4][4] = {
+        { 0u, 1u, 2u, 3u }, { 3u, 1u, 0u, 2u }, { 2u, 3u, 1u, 0u }, { 1u, 0u, 3u, 2u }
+    };
+    return (unsigned int)perm[(index / (unsigned int)TLS_CASE_KINDS / 4u) % 4u][k & 3u];
+}
+
+/* `fn_805ED5A0`: HID2 and `len`. THE ONLY TERMINATING INPUTS ARE `len >= DMAQL`, because the body
+ * re-reads HID2 every iteration and nothing in it writes HID2 - the retail relies on a DMA engine
+ * draining the queue, which no transcription of the guest can do. So the two axes are `DMAQL` (0..15)
+ * and `len = 15 + 0..3`.
+ *
+ * **`len` IS NOT `DMAQL + k`, AND THE REASON IS THAT THE HARNESS MUST NOT BE ABLE TO HANG.** With
+ * `len = DMAQL + k` a correct extraction returns, but a WRONG one - the top nibble of the seed is
+ * 0xA, i.e. 10 - would read `q > len` and spin for ever, which the comparison tool shows as a stall
+ * rather than as a failure (AP-FR trap (JJJ): a hang is worse than a fail). At `len >= 15` EVERY
+ * 4-bit extraction terminates, so no future edit to the extraction can hang the 2 048-case run.
+ *
+ * THE PRICE IS NAMED RATHER THAN HIDDEN: this kind therefore CANNOT discriminate WHICH four bits the
+ * body reads - the only branch that could tell them apart is a permanent spin. What it does prove is
+ * that the body TERMINATES on every cell the two callers can reach and leaves HID2 alone (the line
+ * prints `after=` beside `hid2=`), and the extraction itself is one line under the retail word it
+ * transcribes. This is AP-FI's lesson ("a reference that no-ops is not a model") applied from the
+ * other side: a case set that cannot reach the discriminating branch does not get to claim it. */
+static unsigned int tls_case_dm_qlen(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 16u;
+}
+static unsigned int tls_case_dm_len(unsigned int index) {
+    unsigned int m = index / (unsigned int)TLS_CASE_KINDS;
+    return 15u + (m / 16u) % 4u;                                   /* >= any 4-bit extraction */
+}
+static unsigned int tls_case_dm_hid2(unsigned int index) {
+    /* PSE and LSQE stay set: every other kind's `psq_l` needs them (the oracle's
+     * `psq_check_enabled` raises an illegal instruction without them), and DMAQL is bits 20..23
+     * which is `(HID2 >> 8) & 0xF` after the body's own `rlwinm r4, r4, 8, 28, 31`. */
+    return 0xA0000000u | ((tls_case_dm_qlen(index) & 0xFu) << 8);
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1423,6 +1489,41 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
         store(TLS_CASE_EVMGR_SELF + 0x08u, tls_case_ev_word(index) ^ 0xFFFFFFFFu);
         return;
     }
+    if (fn == TLS_CASE_RADARMV || fn == TLS_CASE_RADARB) {
+        /* AP-FS: the two radar loops reuse the AP-FM/AP-FO operand blocks - four source matrices in
+         * each of A and B, one parent, four index words, and the same 36-word POISONED destination.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE FIFTH TIME: ordinals 40 and 41 are
+         * >= DTOR, so an arm below the range would run the closure's seeding, `return`, and leave
+         * both sides reading the previous case's operands - and agreeing.
+         *
+         * The poison is what makes a body that writes one matrix too many (or too few) a differing
+         * word: count 0 must leave all 36 words at 0xA5A5A5A5. */
+        unsigned int wf[TLS_CASE_WORDS];
+        int k;
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focusidx_words(index, (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_A + off + 4u * (unsigned int)i, wf[i]);
+            tls_case_focusidx_words(index, 4u + (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+            store(TLS_CASE_FOCUS_IDX + 4u * (unsigned int)k, tls_case_rd_index(index, (unsigned int)k));
+        }
+        tls_case_focusidx_words(index, 8u, wf);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_P + 4u * (unsigned int)i, wf[i]);
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
+    if (fn == TLS_CASE_DMAWAIT) {
+        /* AP-FS: this body's subject is HID2, and the DRIVER seeds it (the case cannot: `store`
+         * writes guest memory, and HID2 is a modelled SPR). The three words here are the published
+         * model state, zeroed first so a driver that forgot to publish is a differing line. */
+        store(TLS_CASE_MODEL + 0x0u, 0u);
+        store(TLS_CASE_MODEL + 0x4u, 0u);
+        store(TLS_CASE_MODEL + 0x8u, 0u);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -1773,6 +1874,18 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
+    if (fn == TLS_CASE_DMAWAIT) {
+        /* AP-FS: the DMA queue spin's subject is a MODELLED REGISTER, so the payload is the published
+         * model state (§17.4's rule): the HID2 the driver seeded, the HID2 the body left behind, and
+         * the `len` it was given. `after == before` is the whole body's effect on the register - it
+         * reads HID2 and writes nothing - and `len` is printed so the terminating cell is readable. */
+        n += __builtin_sprintf(line + n, " hid2=%08X after=%08X len=%08X ql=%u",
+                               read(TLS_CASE_MODEL + 0x0u), read(TLS_CASE_MODEL + 0x4u),
+                               read(TLS_CASE_MODEL + 0x8u),
+                               (read(TLS_CASE_MODEL + 0x4u) >> 8) & 0x0Fu);
+        __builtin_printf("%s\n", line);
+        return;
+    }
     /* AP-FK: `TLS_CASE_DEPTHGET` is a contiguous word list (the return field plus the fifteen-word
      * slot window), so it is NOT part of this branch even though its ordinal is above DTOR - it
      * falls through to the generic arm below, where `kind_region_base`/`count` describe it. The
@@ -1930,6 +2043,13 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
                                           count = (int)TLS_CASE_BLEND_WORDS; }
     else if (fn == TLS_CASE_BLEND3)     { addr = TLS_CASE_BLEND_OUT;
                                           count = (int)TLS_CASE_BLEND_WORDS; }
+    /* AP-FS: the radar loops write `count` (0..3) matrices into the same three-matrix region, and
+     * count 0 must leave all 36 words poisoned - so the region is all three, as AP-FM/AP-FR's are.
+     * 36 words is more than a fixture row holds, which is why both are on the emitter's skip list. */
+    else if (fn == TLS_CASE_RADARMV)    { addr = TLS_CASE_FOCUS_OUT;
+                                          count = (int)TLS_CASE_FOCUS_WORDS; }
+    else if (fn == TLS_CASE_RADARB)     { addr = TLS_CASE_FOCUS_OUT;
+                                          count = (int)TLS_CASE_FOCUS_WORDS; }
 
     for (i = 0; i < count; ++i)
         n += __builtin_sprintf(line + n, " %08X", read(addr + 4u * (unsigned int)i));

@@ -230,7 +230,8 @@ def fixture_table_lines(per_kind=3):
             int(f[2], 16)
         except ValueError:
             continue
-        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38):
+        if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
+                    40, 41, 42):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -266,6 +267,12 @@ def fixture_table_lines(per_kind=3):
             # 38 TLS_CASE_DCZERO (AP-FR) prints six named words and a DIGEST over a 96-word block
             #    (`b0= b1= b2= b8= past= dig=`), so it is not a word list either. Its proof is the
             #    2 048-case comparison plus `code_test.c`'s `test_zero_range()`.
+            # 40 TLS_CASE_RADARMV and 41 TLS_CASE_RADARB (AP-FS) are the same 36-word shape as 31 and
+            #    36/37 - the radar loops write `count` (0..3) of three matrices and count 0 must leave
+            #    all thirty-six poisoned. Their proof is `code_test.c`'s `test_radar_loops()`.
+            # 42 TLS_CASE_DMAWAIT (AP-FS) prints the published MODEL state (`hid2= after= len= ql=`),
+            #    not memory at all. Its proof is `code_test.c`'s `test_dma_wait()`, which states the
+            #    terminating cells and DERIVES (without driving) the two that never return.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

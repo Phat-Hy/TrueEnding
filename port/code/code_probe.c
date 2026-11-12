@@ -319,6 +319,44 @@ int main(void) {
         case TLS_CASE_EVMGR:
             ret = fn_80476130((const void*)(uintptr_t)TLS_CASE_EVMGR_SELF);
             break;
+        /* ---- AP-FS: the radar tier of the same closure, and the DMA queue spin ------------------ */
+        case TLS_CASE_RADARMV:
+            /* `dst[i] = parent * (src[idx[i]] * a[i])` - the source is INDEXED, so the case's
+             * permutation is what separates this body from its sibling below. */
+            fn_80090834((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        (const u32*)(uintptr_t)TLS_CASE_FOCUS_IDX,
+                        tls_case_rd_count(index),
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+            break;
+        case TLS_CASE_RADARB:
+            /* `dst[i] = parent * (b[i] * a[i])` - both sources advance and there is NO index array,
+             * so this kind ignores `TLS_CASE_FOCUS_IDX` (the case still writes it; stated in
+             * code_cases.h rather than "fixed" by splitting the generator). */
+            fn_800908FC((void*)(uintptr_t)TLS_CASE_FOCUS_OUT,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_A,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        tls_case_rd_count(index),
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_P);
+            break;
+        case TLS_CASE_DMAWAIT: {
+            /* The subject is HID2, so the DRIVER seeds it and publishes the model state. The
+             * restore is the FULL baseline (PSE | LSQE = 0xA0000000) rather than the LCENABLE arm's
+             * PSE-only 0x20000000, because the oracle's `psq_check_enabled` raises an illegal
+             * instruction for a non-indexed `psq_l` without LSQE - and every matrix kind that runs
+             * after this one uses them. Nothing compares HID2 after this point, so the LCENABLE
+             * arm's narrower restore stays as it is. */
+            u32 hid2 = tls_case_dm_hid2(index);
+            u32 len = tls_case_dm_len(index);
+            PPCMthid2(hid2);
+            fn_805ED5A0(len);
+            store_word(TLS_CASE_MODEL + 0x0u, hid2);
+            store_word(TLS_CASE_MODEL + 0x4u, PPCMfhid2());
+            store_word(TLS_CASE_MODEL + 0x8u, len);
+            PPCMthid2(0xA0000000u);
+            break;
+        }
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

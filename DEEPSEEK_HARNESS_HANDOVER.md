@@ -21772,3 +21772,70 @@ its 1 036-byte root (0.784 %, 1.6x the whole remaining 166) plus 8 leaves — `f
 (200), `fn_800908FC` (180) and `fn_805ED5A0` (20, a HID2 spin whose `len` with the top bit set never
 exits). The four game_radar.c bodies are 0.000 % and the two game_focus.c ones are 0.014 % / 0.005 %,
 so **the root's closure is now the whole of the remaining work in this branch of the tree**.
+
+#### 5c.46 AP-FS (BATCH 17) — **THE RADAR TIER AND THE DMA SPIN: `fn_80090834` (200 B), `fn_800908FC` (180 B) and `fn_805ED5A0` (20 B) — 400 PPC bytes, `atn_Model_updateMatrices`'s closure 9 bodies / 5 640 B → 6 / 5 240 B — and a kind that CANNOT be made discriminating without hanging the harness.**
+
+`228 = RESOLVED 62 + still-missing 166`, `READY 158 / BLOCKED 3` (share 0.488 %, **unchanged**), link
+166 distinct, vectors **91 + 49 + 484**, units **5/5 + 19/19**, proto **47 = 47 + 0** with `24 call
+sites = 18 compatible + 6 refused`, data layer **609 = 382 + 224 + 3** (`6D73C09F…`, **NO new
+symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 43 kinds**. **No
+runner byte moved, so no gate is owed.**
+
+**THE BATCH IS CHOSEN BY DEPENDENCY, NOT BY SHARE.** The two `game_focus.c` callers
+(`fn_8009A0F8` 0.014 %, `fn_8009A2C0` 0.005 %) rank above every body here, and both price as
+`fn_805ED460` - a COMPILED C body whose callee `fn_805ED400` is an ASM body **in the 166**. Taking
+them first means landing a DMA-register body through a compiled intermediary. These three are
+**one-body closures** whose only callee is `PSMTXConcat`, and `fn_805ED5A0` is what both callers need
+anyway - so after this batch the focus pair's closure is `fn_805ED460` and nothing else.
+
+**1. THE TWO RADAR LOOPS ARE THE SAME LOOP WITH ONE OPERAND DIFFERENT, AND THE REGISTER ORDER IS THE
+SPECIFICATION.** `fn_80090834` is `dst[i] = parent * (src[idx[i]] * a[i])` (6 slots, source INDEXED);
+`fn_800908FC` is `dst[i] = parent * (b[i] * a[i])` (5 slots, both advancing). The FIRST
+`PSMTXConcat` operand is the left factor - `(src+idx*0x30, a+i*0x30, tmp)` for one, `(b+i*0x30,
+a+i*0x30, tmp)` for the other - and both then pass `(parent, tmp, tmp2)`. The test states it as a
+NUMBER: with `a = 1..12`, `b = 13..24`, `parent = {2,3,5,7,…}`, out[0] is `2*218 + 3*278 + 5*338 =
+2960`, and the swapped order would be `3752`.
+
+**2. COUNT 0 IS SAFE HERE AND IT IS DRIVEN** - `cmplw ; blt` is test-first with an UNSIGNED bound,
+the exact opposite of AP-FR's blend loops (`mtctr` + `bdnz`). The census says so: **12 / 12 / 12 / 11**
+over the 47 ordinals, i.e. count 0 is a cell that exists. The destination is poisoned whole, so one
+iteration too many is a differing word.
+
+**3. THE DMA SPIN CANNOT BE MADE DISCRIMINATING WITHOUT HANGING THE HARNESS, AND THE CASE SET SAYS
+SO.** `mfhid2` / `rlwinm r4,r4,8,28,31` / `cmpw` (SIGNED) / `bgt` - it re-reads HID2 every iteration
+and nothing writes HID2, so `DMAQL > len` is a PERMANENT spin in any model. With `len = DMAQL + k` a
+CORRECT extraction returns but a WRONG one (the seed's top nibble is 0xA = 10) would spin, which the
+tool shows as a stall rather than a failure. So the case set drives `DMAQL` 0..15 against `len` 15..18:
+at `len >= 15` every 4-bit extraction terminates. **The price is named rather than hidden - this kind
+proves the body terminates and leaves HID2 alone, and it CANNOT prove which four bits it reads**,
+because the only branch that could tell them apart is the spin. Its census was predicted and matched
+too: 3 cases per queue length and 2 for the last (3 x 15 + 2 = 47).
+
+**4. `extrwi` IS `rlwinm`, AND THE TWO READINGS OF ONE INSTRUCTION DO NOT LOOK ALIKE.** `extrwi
+rA,rS,nb,sh` = `rlwinm rA,rS,sh+nb,32-nb,31`, so `extrwi r4,r4,4,4` is `rlwinm r4,r4,8,28,31` - the
+retail word exactly. A reader who expects the mnemonic sees a different instruction and may "fix" a
+body that is already right.
+
+**5. THE FIRST FIXTURE FAILURE WAS THE STALE TABLE (second batch running), AND ONE OF THIS BATCH'S OWN
+ASSERTIONS WAS A PLACEHOLDER.** `TLS_CASE_KINDS` 40 → 43 re-pointed every fixture row again and
+`--write-fixtures` fixed it in one command (21 kinds covered either way - all three new kinds are on
+the skip list). Worse: the first draft of `test_radar_loops()` contained an assertion reading
+`"= 2 * (13 * 1)... wait, 13 not 1"` - a placeholder where the hand computation should have been.
+It was caught by RE-READING the test before compiling. **Trap (XX) says a new test's first failure is
+usually the test; this batch's lesson is that the failure can arrive BEFORE the first run, and the
+instrument is the same: read the expectation, do not trust it.**
+
+**6. WHAT IT REFUSED, WHAT IT DID NOT PLACE, WHAT IT INTRODUCED.** Refused: driving `DMAQL > len` or
+a `len` with the top bit set (permanent spins), and an unsigned count with the top bit set. Not
+placed: nothing. **No data symbol.** Introduced: three bodies (`port/code/radar.c` new, `cache.c`),
+THREE prototypes, kinds **40..42**, two generators with their lattices, `test_radar_loops()` (11
+checks) and `test_dma_wait()` (4), the emitter's skip-list entries, and **three traps: (MMM) a case
+set that cannot reach the discriminating branch must say so - and if the only way is a hang, it must
+not be reached; (NNN) `extrwi` is `rlwinm` and the two readings do not look alike.**
+
+**7. THE QUEUE NOW.** `166 missing, READY 158 / BLOCKED 3`, share 0.488 %. The head's closure is
+**10 bodies / 5 716 B** and `atn_Model_updateMatrices`'s own closure is **6 bodies / 5 240 B**: its
+1 036-byte root (0.784 %) plus `fn_800910D4` (1 456 B), `fn_80090C58` (1 148), `fn_800909B0` (680),
+`fn_8009A0F8` (456) and `fn_8009A2C0` (464). **The two remaining radar bodies are 170 and 287
+instructions of `stfs`/`fmuls` bookkeeping with 1-body closures - the next batch's obvious contents -
+and the two focus callers are gated behind `fn_805ED400`, an ASM body IN the 166.**

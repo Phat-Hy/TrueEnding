@@ -436,6 +436,27 @@ void DCZeroRange(void *addr, u32 nBytes);
  * hands it `r30` and stores the answer). */
 u32 fn_80476130(const void *self);
 
+/* =============================================================================================
+ * 5c.46 AP-FS (BATCH 17): THREE PROTOTYPES - the two `game_radar.c` matrix-slice loops and the DMA
+ * queue spin. As always, every call site of these is a `bl` inside an `asm` body and the tree's
+ * declarations are `(void)`/inert, so the SLOTS are the bodies':
+ *
+ *   fn_80090834(dst, a, src, idx, count, parent)   dst[i] = parent * ( src[ idx[i] ] * a[i] )
+ *   fn_800908FC(dst, a, b, count, parent)          dst[i] = parent * (      b[i]     * a[i] )
+ *
+ * - six and five integer registers, `count` a UNSIGNED bound tested before the body (`cmplw`), so a
+ * count of 0 is a normal case and writes nothing. `fn_80090834`'s fifth slot is the INDEX array,
+ * one WORD per output matrix, scaled by a signed `mulli ..., 0x30` with no bounds check.
+ *
+ * `fn_805ED5A0(len)` takes one register and returns nothing (`asm void fn_805ED5A0(register u32
+ * len)` in `src/OSCache.c:282`): it spins while HID2's DMA queue length (`HID2[20:23]`, read as
+ * `(HID2 >> 8) & 0xF`) is GREATER than `len`, compared SIGNED. A `len` with the top bit set never
+ * exits, and so does any `DMAQL > len` - the retail relies on the DMA engine draining, which no
+ * transcription of the guest can do, so the case set drives `len >= DMAQL` only. */
+void fn_80090834(void *dst, const void *a, const void *src, const u32 *idx, u32 count, const void *parent);
+void fn_800908FC(void *dst, const void *a, const void *b, u32 count, const void *parent);
+void fn_805ED5A0(u32 len);
+
 #ifdef __cplusplus
 }
 #endif

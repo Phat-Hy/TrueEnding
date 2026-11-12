@@ -2792,3 +2792,128 @@ lattice defect and AP-FQ's byte-at-the-wrong-offset; this batch's census was *pr
 including the one cell where the ninth block is not reached). A census with the right number of
 buckets says the set does not reach zero; a census that matches its formula says the set reaches
 the arm it names.
+
+## 26. AP-FS (BATCH 17): THE RADAR TIER AND THE DMA SPIN - three more closure leaves (400 PPC bytes), a kind that CANNOT be made discriminating without hanging the harness, and the count 0 that is now SAFE
+
+`atn_Model_updateMatrices`'s closure was **9 bodies / 5 640 B** after AP-FR. This batch takes the
+three that are worth least by share and most by dependency - **400 PPC bytes** - and the closure is
+**6 bodies / 5 240 B**:
+
+| body | src unit | PPC B | share | retail | closure |
+|---|---|---|---|---|---|
+| `fn_80090834` | `game_radar.c:432` | 200 | 0.000 % | 0x80090834 | **1 body** (PSMTXConcat only) |
+| `fn_800908FC` | `game_radar.c:489` | 180 | 0.000 % | 0x800908FC | **1 body** (PSMTXConcat only) |
+| `fn_805ED5A0` | `OSCache.c:282` | 20 | 0.004 % | 0x805ED5A0 | **1 body** |
+
+```
+python tools/port_platform.py     -> 5/5 + 19/19 units, 91 + 49 + 484 passed, link 166 distinct
+                                     228 = RESOLVED 62 + still-missing 166, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (43 kinds, was 40)
+python tools/port_code_proto.py   -> 47 implemented = 47 defined + 0 ; 24 = 18 + 6 refused
+                                     0 INCOMPATIBLE; each of the three reads "(void) 2 inert"
+python tools/port_chain.py atn_Model_updateMatrices -> 6 bodies / 5 240 B   (was 9 / 5 640)
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**THE BATCH IS CHOSEN BY DEPENDENCY, NOT BY SHARE, AND THAT IS THE WHOLE ARGUMENT.** The two
+`game_focus.c` callers (`fn_8009A0F8` 0.014 %, `fn_8009A2C0` 0.005 %) outrank every body here by
+measured share - and both of them price as `fn_805ED460`, a COMPILED C body whose callee
+`fn_805ED400` is an ASM body **that is in the 166**. So taking them first means landing a DMA-register
+body through a compiled intermediary, while these three price as **one-body closures** whose only
+callee is `PSMTXConcat` (native since AP-FL). `fn_805ED5A0` is taken in the same batch because both
+callers need it too: **after this batch the focus pair's closure is `fn_805ED460` and nothing else.**
+
+### 26.1 THE TWO RADAR LOOPS ARE THE SAME LOOP WITH ONE OPERAND DIFFERENT
+
+```
+fn_80090834 :  dst[i] = parent * ( src[ idx[i] ] * a[i] )     6 slots, the source INDEXED
+fn_800908FC :  dst[i] = parent * (      b[i]     * a[i] )     5 slots, both sources advancing
+```
+
+**THE REGISTER ORDER INSIDE EACH `PSMTXConcat` IS THE SPECIFICATION.** `fn_80090834` passes
+`(src + idx*0x30, a + i*0x30, tmp)`, so the product is `src[idx] * a[i]`; `fn_800908FC` passes
+`(b + i*0x30, a + i*0x30, tmp)`, so it is `b[i] * a[i]` - a DIFFERENT matrix first - and then both
+pass `(parent, tmp, tmp2)`, so the parent multiplies on the LEFT. The tracked test states it as a
+NUMBER: with `a = 1..12`, `b = 13..24` and `parent = {2,3,5,7,...}` the first word of the result is
+`2*218 + 3*278 + 5*338 = 2960`, while the swapped order would give `2*110 + 3*314 + 5*518 = 3752`.
+Both are small integers, so the check cannot pass by rounding.
+
+**COUNT 0 IS SAFE HERE AND IT IS DRIVEN.** `cmplw r28, r26 ; blt` is a TEST-FIRST loop with an
+UNSIGNED bound - the exact opposite of AP-FR's two blend loops, which are `mtctr` + `bdnz` and need
+an external guard. So the case generator drives count **0, 1, 2, 3** (the destination is poisoned
+whole, so a body that runs one iteration too many is a differing word), and the census confirms it:
+**12 / 12 / 12 / 11** cases over the 47 ordinals, i.e. count 0 is a cell that EXISTS.
+
+### 26.2 A KIND THAT CANNOT BE MADE DISCRIMINATING WITHOUT HANGING THE HARNESS
+
+`fn_805ED5A0` is five instructions:
+
+```
+805ED5A0  mfhid2  r4
+805ED5A4  rlwinm  r4, r4, 8, 28, 31      <- the assembler's `extrwi r4, r4, 4, 4`
+805ED5A8  cmpw    r4, r3                 <- SIGNED
+805ED5AC  bc      12, 1, 0x805ED5A0      <- `bgt`: loop while r4 > len
+```
+
+**THE TWO READINGS ARE THE SAME INSTRUCTION SPELLED TWO WAYS, AND THE ARITHMETIC IS THE PROOF**:
+`extrwi rA,rS,nb,sh` is `rlwinm rA,rS,sh+nb,32-nb,31`, so `extrwi r4,r4,4,4` is
+`rlwinm r4,r4,8,28,31` - exactly the retail word. That rotate puts HID2's bits **20..23** (the DMA
+queue length) into the low nibble, i.e. `r4 = (HID2 >> 8) & 0xF`.
+
+**THE LOOP CANNOT TERMINATE ON ITS OWN IN A MODEL.** It re-reads HID2 every iteration and nothing
+inside it writes HID2; the retail relies on a DMA engine draining the queue asynchronously, which no
+transcription of the guest can do. So `DMAQL > len` is a PERMANENT spin. Two consequences:
+
+- **`len` IS NOT `DMAQL + k`, AND THE REASON IS THAT THE HARNESS MUST NOT BE ABLE TO HANG.** With
+  `len = DMAQL + k` a correct extraction returns - but a WRONG one does not: the top nibble of the
+  seed is `0xA`, i.e. 10, so a body reading the wrong four bits would spin for `len < 10`, which
+  the comparison tool shows as a STALL and not as a failure (AP-FR trap (JJJ): a hang is worse than
+  a fail). At **`len >= 15`** every 4-bit extraction terminates, so no future edit to the
+  extraction can hang the 2 048-case run. The case set drives `DMAQL` 0..15 against `len` 15..18;
+- **THE PRICE IS NAMED RATHER THAN HIDDEN: this kind CANNOT discriminate WHICH four bits the body
+  reads**, because the only branch that could tell them apart is the permanent spin. What it proves
+  is that the body TERMINATES on every cell the two callers can reach and leaves HID2 alone (the
+  line prints `hid2=` beside `after=` and `ql=`). This is AP-FI's lesson - "a reference that no-ops
+  is not a model" - from the other side: **a case set that cannot reach the discriminating branch
+  does not get to claim it.** The extraction is one line, directly under the retail word it
+  transcribes, and the truth about its coverage is written next to it.
+
+The case's **census was predicted and matched**: `DMAQL` 0..15 over the 47 ordinals gives 3 cases per
+value and 2 for the last (**3 x 15 + 2 = 47**), which is what the run printed.
+
+### 26.3 THE FIRST FIXTURE FAILURE WAS THE STALE TABLE, AND ONE OF THIS BATCH'S OWN ASSERTIONS WAS A PLACEHOLDER
+
+`TLS_CASE_KINDS` 40 -> 43 re-pointed every fixture row at another kind for the SECOND batch running
+(AP-FR's trap (A) measured the first), and `--write-fixtures` fixed it in one command: 21 kinds
+covered either way, because all three new kinds are on the emitter's skip list (two print 36 words,
+one prints the model state).
+
+Less comfortably: the first draft of `test_radar_loops()` contained an assertion whose text was
+`"= 2 * (13 * 1)... wait, 13 not 1"` - a placeholder where the hand computation should have been,
+written in the same edit as the function. It was caught by RE-READING the test before compiling, and
+the replacement computes `t = b * a` word by word in the comment. **Trap (XX) says the first failure
+of a new test is usually the test; this batch's lesson is that the failure can also arrive BEFORE the
+first run, and the instrument is the same one - reading the expectation rather than trusting it.**
+
+### 26.4 THE TRAPS THIS BATCH ADDS
+
+**(MMM) A CASE SET THAT CANNOT REACH THE DISCRIMINATING BRANCH MUST SAY SO - AND IF THE ONLY WAY TO
+REACH IT IS A HANG, IT MUST NOT BE REACHED.** `fn_805ED5A0`'s interesting input (`DMAQL > len`) is an
+infinite loop in any model, so the case set is deliberately confined to `len >= 15` and the loss of
+discrimination is stated in the generator, the body, the doc and the test. The alternative - `len =
+DMAQL + k` - makes the case set able to hang the comparison tool on a plausible future edit, which
+would be a defect introduced by a test.
+
+**(NNN) `extrwi` IS `rlwinm` WITH `SH = sh + nb` AND `MB = 32 - nb`, AND THE TWO READINGS OF THE SAME
+INSTRUCTION WILL NOT LOOK ALIKE.** `extrwi r4,r4,4,4` assembles to `rlwinm r4,r4,8,28,31`; a reader
+who assumes the retail will print the mnemonic sees a different instruction and may "fix" a body that
+is already right. Settle it with the identity, not with the mnemonic.
+
+### 26.5 WHAT IT DID NOT DO
+
+The two `game_focus.c` callers and `fn_800910D4` are NOT landed: the first two need `fn_805ED460`
+(compiled) and therefore `fn_805ED400` (asm, **in the 166**), which is its own batch; the third is
+1 456 B / 0.002 %. `fn_800909B0` (680 B) and `fn_80090C58` (1 148 B) are the remaining radar bodies -
+170 and 287 instructions of `stfs`/`fmuls` bookkeeping, each with a 1-body closure, and they are the
+next batch's obvious contents.

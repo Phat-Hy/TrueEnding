@@ -535,6 +535,108 @@ static u32 o_fn_80476130(CPUState* c, u32 self) {
     return mem_read32(c, r3 + 108u);                /* lwz r3, 108(r3)    @0x8047613C */
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FS (BATCH 17): the radar tier and the DMA spin, read a SECOND time against cpu.c.
+ *
+ * The two loops keep the retail's register numbers and its callee-saved save/restore (`stwu` /
+ * `mflr` / `_savegpr_22` .. `_restgpr_22` is `stmw r22, ...` / `lmw r22, ...` for this purpose): the
+ * model works in `c->gpr[]`, so a modelled callee must preserve r22..r31 exactly as the ABI helper
+ * does (AP-FH trap (a)). The port has no guest stack and uses C locals instead - the same split
+ * AP-FM recorded for `fn_8009A490`.
+ *
+ * The 48-byte copy out is six `psq_l` / `psq_st` pairs through the body's own stack temp. The asm
+ * interleaves them; the order is NOT observable because the temp and the destination never alias,
+ * so both sides take them in offset order and the difference is stated rather than hidden.
+ * ============================================================================================= */
+static void o_psq_copy48(CPUState* c, u32 dst, u32 src) {
+    u32 k;
+    for (k = 0u; k < 0x30u; k += 8u) {              /* psq_l fN, k(rT) ; psq_st fN, k(rD) */
+        ppc_psq_load(c, (u8)(1u + k / 8u), src + k, false, 0u, false, 0u);
+        ppc_psq_store(c, (u8)(1u + k / 8u), dst + k, false, 0u, false, 0u);
+    }
+}
+
+/* ---- void fn_80090834(u32 dst, u32 a, u32 src, u32 idx, u32 count, u32 parent)  @0x80090834 --- */
+static void o_fn_80090834(CPUState* c, u32 dst, u32 a, u32 src, u32 idx, u32 count, u32 parent) {
+    u32 save[10];
+    u32* g = c->gpr;
+    u32 r1 = 0x81000000u;                    /* the frame the body would carve: a scratch temp */
+    u32 i;
+
+    for (i = 0; i < 10u; ++i) save[i] = g[22 + i];      /* _savegpr_22 (stmw r22 / stw r11) */
+    g[22] = dst;                             /* mr r22, r3  @0x80090834+0x10 */
+    g[23] = a;                               /* mr r23, r4 */
+    g[24] = src;                             /* mr r24, r5 */
+    g[25] = idx;                             /* mr r25, r6 */
+    g[26] = count;                           /* mr r26, r7 */
+    g[27] = parent;                          /* mr r27, r8 */
+    g[28] = 0u;                              /* li r28, 0   - i        @0x80090834+0x24 */
+    g[31] = 0u;                              /* li r31, 0   - i * 0x30 */
+    g[30] = 0u;                              /* li r30, 0   - i * 4    */
+    while (g[28] < g[26]) {                  /* cmplw r28, r26 ; blt (UNSIGNED, test-first) */
+        g[0] = mem_read32(c, g[25] + g[30]);            /* lwzx r0, r25, r30 */
+        g[4] = g[23] + g[31];                           /* add r4, r23, r31  */
+        g[5] = r1 + 0x8u;                               /* addi r5, r1, 0x8  */
+        g[0] = (u32)((s32)g[0] * 0x30);                 /* mulli r0, r0, 0x30 */
+        g[3] = g[24] + g[0];                            /* add r3, r24, r0   */
+        o_PSMTXConcat(c, g[3], g[4], g[5]);             /* bl PSMTXConcat: src[idx] * a */
+        g[3] = g[27];                                   /* mr r3, r27        */
+        g[4] = r1 + 0x8u;                               /* addi r4, r1, 0x8  */
+        g[5] = r1 + 0x38u;                              /* addi r5, r1, 0x38 */
+        o_PSMTXConcat(c, g[3], g[4], g[5]);             /* bl PSMTXConcat: parent * that */
+        g[3] = g[22] + g[31];                           /* add r3, r22, r31  */
+        o_psq_copy48(c, g[3], r1 + 0x38u);              /* the six psq_l / psq_st pairs */
+        g[28] = g[28] + 1u;                             /* addi r28, r28, 0x1  */
+        g[31] = g[31] + 0x30u;                          /* addi r31, r31, 0x30 */
+        g[30] = g[30] + 4u;                             /* addi r30, r30, 0x4  */
+    }
+    for (i = 0; i < 10u; ++i) g[22 + i] = save[i];      /* _restgpr_22 (lmw r22 / lwz r11) */
+}
+
+/* ---- void fn_800908FC(u32 dst, u32 a, u32 b, u32 count, u32 parent)   retail 0x800908FC -------- */
+static void o_fn_800908FC(CPUState* c, u32 dst, u32 a, u32 b, u32 count, u32 parent) {
+    u32 save[8];
+    u32* g = c->gpr;
+    u32 r1 = 0x81000000u;
+    u32 i;
+
+    for (i = 0; i < 8u; ++i) save[i] = g[24 + i];       /* _savegpr_24 */
+    g[24] = dst;                             /* mr r24, r3 */
+    g[25] = a;                               /* mr r25, r4 */
+    g[26] = b;                               /* mr r26, r5 */
+    g[27] = count;                           /* mr r27, r6 */
+    g[28] = parent;                          /* mr r28, r7 */
+    g[29] = 0u;                              /* li r29, 0  - i */
+    g[31] = 0u;                              /* li r31, 0  - i * 0x30 */
+    while (g[29] < g[27]) {                  /* cmplw r29, r27 ; blt */
+        g[3] = g[26] + g[31];                           /* add r3, r26, r31  - B FIRST */
+        g[4] = g[25] + g[31];                           /* add r4, r25, r31  */
+        g[5] = r1 + 0x8u;                               /* addi r5, r1, 0x8  */
+        o_PSMTXConcat(c, g[3], g[4], g[5]);             /* bl PSMTXConcat: b[i] * a[i] */
+        g[3] = g[28];                                   /* mr r3, r28        */
+        g[4] = r1 + 0x8u;                               /* addi r4, r1, 0x8  */
+        g[5] = r1 + 0x38u;                              /* addi r5, r1, 0x38 */
+        o_PSMTXConcat(c, g[3], g[4], g[5]);             /* bl PSMTXConcat: parent * that */
+        g[3] = g[24] + g[31];                           /* add r3, r24, r31  */
+        o_psq_copy48(c, g[3], r1 + 0x38u);
+        g[29] = g[29] + 1u;                             /* addi r29, r29, 0x1  */
+        g[31] = g[31] + 0x30u;                          /* addi r31, r31, 0x30 */
+    }
+    for (i = 0; i < 8u; ++i) g[24 + i] = save[i];       /* _restgpr_24 */
+}
+
+/* ---- void fn_805ED5A0(u32 len)   retail 0x805ED5A0, 5 instructions -----------------------------
+ * The loop re-reads HID2 every iteration, so in a model where nothing drains the queue it is an
+ * infinite loop for `DMAQL > len`; the case set never drives that (see code_cases.h). `cmpw` is
+ * SIGNED, which is why a `len` with the top bit set never exits. */
+static void o_fn_805ED5A0(CPUState* c, u32 len) {
+    u32 r4;
+    do {
+        r4 = c->hid2;                                   /* mfhid2 r4                 @0x805ED5A0 */
+        r4 = (r4 >> 8) & 0x0Fu;                         /* rlwinm r4, r4, 8, 28, 31  @0x805ED5A4 */
+    } while ((s32)r4 > (s32)len);                       /* cmpw r4, len ; bgt        @0x805ED5A8 */
+}
+
 /* ---- the driver ------------------------------------------------------------------------------ */
 static void store_word(u32 addr, u32 bits) { mem_write32(&s_cpu, addr, bits); }static u32 load_word(u32 addr) { return mem_read32(&s_cpu, addr); }
 
@@ -2092,6 +2194,30 @@ int main(void) {
             ret = 0u;
         } else if (fn == TLS_CASE_EVMGR) {
             ret = o_fn_80476130(&s_cpu, TLS_CASE_EVMGR_SELF);
+        } else if (fn == TLS_CASE_RADARMV) {
+            /* AP-FS: the indexed radar loop. The permutation comes from the shared generator, so a
+             * wrong index is a differing word in a known position - and count 0 is the case that
+             * proves the loop is test-first. */
+            o_fn_80090834(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
+                          TLS_CASE_FOCUS_IDX, tls_case_rd_count(index), TLS_CASE_FOCUS_P);
+            ret = 0u;
+        } else if (fn == TLS_CASE_RADARB) {
+            o_fn_800908FC(&s_cpu, TLS_CASE_FOCUS_OUT, TLS_CASE_FOCUS_A, TLS_CASE_FOCUS_B,
+                          tls_case_rd_count(index), TLS_CASE_FOCUS_P);
+            ret = 0u;
+        } else if (fn == TLS_CASE_DMAWAIT) {
+            /* AP-FS: the DMA spin. HID2 is the operand; the model state is published into the same
+             * three words the port writes, and the baseline is restored to PSE | LSQE because the
+             * `psq_l` of every later matrix kind needs LSQE here. */
+            u32 hid2 = tls_case_dm_hid2(index);
+            u32 len = tls_case_dm_len(index);
+            s_cpu.hid2 = hid2;
+            o_fn_805ED5A0(&s_cpu, len);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x0u, hid2);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x4u, s_cpu.hid2);
+            mem_write32(&s_cpu, TLS_CASE_MODEL + 0x8u, len);
+            s_cpu.hid2 = PPC_HID2_PSE | PPC_HID2_LSQE;
+            ret = 0u;
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
