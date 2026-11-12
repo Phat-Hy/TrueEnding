@@ -1056,8 +1056,18 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
      * added ABOVE DTOR inherits this arm's last `else`, prints TEXALLOC's words, and AGREES on both
      * sides. The three AP-FL kinds are above the interval by construction, so they can only reach
      * the generic arm - and a kind that reaches neither is a compile-time hole, because the generic
-     * arm's table below is the only place a region can come from. */
-    if (fn >= TLS_CASE_DTOR && fn <= TLS_CASE_TEXALLOC) {
+     * arm's table below is the only place a region can come from.
+     *
+     * AP-FN (MEASURED - AP-FL'S INTERVAL WAS ONE KIND TOO NARROW): the interval was written
+     * `.. TLS_CASE_TEXALLOC` (22), but this block HANDLES `TLS_CASE_MEMGET` (25) and
+     * `TLS_CASE_LCENABLE` (26) - so both fell OUT of the arm that describes them and printed
+     * `%04u %02d %08X` with no payload at all, i.e. `0032 25 00000000`, for every case since AP-FJ.
+     * Both sides printed the same three fields, so `differing: 0` never noticed: THE TWO
+     * CONSTRUCTOR TRANSCRIPTIONS' 0x1cc-BYTE OUTPUTS WERE NOT COMPARED BY THE 2 048-CASE RUN AT
+     * ALL. The bound is now the last kind the block actually handles (`TLS_CASE_LCENABLE`), and the
+     * interval's END is a named constant so the next kind added to the block moves it. Closing a
+     * range is only a fix if it is closed over the arm's OWN kinds. */
+    if (fn >= TLS_CASE_DTOR && fn <= TLS_CASE_LCENABLE) {
         /* AP-FG: the closure's five kinds. Each prints the words a person needs to diagnose a
          * differing digest, plus `n`/`lost` for the guest-call log - and NOT the log itself, whose
          * 5 registers per entry would not fit a line. `lbl_807C709C` is 0x1cc bytes = 115 words. */

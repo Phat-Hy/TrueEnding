@@ -2266,3 +2266,49 @@ the EMBEDDED mutex at `self + 0x1b4` comes back balanced).
   recorded event. The comparison keeps `+0x1b0` zero; the tracked test drives the real mutex.
 * **Refused: nothing**, and this batch introduced **no data symbol** and no mechanism beyond
   `build/asm_diff.py` (an instrument, not a transliteration aid).
+
+### 21.5 AP-FL'S CLOSED INTERVAL WAS ONE KIND TOO NARROW - TWO KINDS HAD BEEN COMPARING ONLY `ret`
+
+While pricing the next body this session, one line of `tls_case_report` was re-read rather than trusted,
+and it was wrong:
+
+```
+if (fn >= TLS_CASE_DTOR && fn <= TLS_CASE_TEXALLOC) {   /* 18..22 */
+    if (fn == TLS_CASE_MEMGET) { ... }                   /* 25 - DEAD */
+    else if (fn == TLS_CASE_LCENABLE) { ... }            /* 26 - DEAD */
+```
+
+**The block HANDLES two kinds above its own upper bound.** AP-FL closed the interval at `TEXALLOC` (22)
+to stop new kinds inheriting the `else`, which was right, but the block's arms for `MEMGET` (25) and
+`LCENABLE` (26) - added by AP-FJ - fell outside it. Both kinds therefore printed
+
+```
+0032 25 00000000
+0033 26 00000000
+```
+
+i.e. **the index, the kind and the return value and NOTHING ELSE**, for every case since AP-FJ.
+`differing: 0` kept reading clean because the port and the oracle printed the same three fields -
+**the two constructor transcriptions' 0x1cc-byte outputs, the one-shot flag, the destructor-chain node,
+the locked-cache tag array and both digests were not compared by the 2 048-case run at all.** The
+tracked tests (`test_mem_get_alloc_size`, `test_locked_cache`) still proved the bodies, which is why
+nothing failed: the comparison had been silently reduced to a `ret` check for two of its 33 kinds.
+
+The fix is the bound `TLS_CASE_LCENABLE` - **the last kind the block actually handles** - and the
+measurement that it worked is the emitted line, which now carries the payload:
+
+```
+0025 25 00000000 fl=01 chain=A5A5A5A5/... dig=170B05BF n=14 lost=0     (warm: flag set, skipped)
+0058 25 00000000 fl=01 chain=807C7090/80082BE0/807C709C dig=E53A5EF5 n=16 lost=0
+0026 26 00000000 msr=00001000 hid2=100F0000 lcv=512 lct=5D5375C5 dig=76EFDDC5 n=0 lost=0
+```
+
+**and `differing: 0` HOLDS with the payloads compared**, so AP-FJ's bodies and AP-J's oracle were right
+and only the report was wrong. That is worth stating precisely: the defect was in the INSTRUMENT, it
+survived two batches, and the only thing that found it was reading a line that had no payload in it.
+
+**The trap (AP-FN, (BBB)): A CLOSED RANGE MUST BE CLOSED OVER THE KINDS THE BLOCK HANDLES, NOT OVER
+THE LAST ONE THE AUTHOR REMEMBERED.** AP-FL's fix removed one hole (a new kind inheriting an `else`)
+and created another (two existing kinds falling out of their own arm), and the identity stayed green
+through both. The general rule: whenever a range arm is closed, enumerate what the arm CONTAINS - the
+`DTOR .. LCENABLE` interval is 18..26 and it is 18..26 because that is what is inside it.

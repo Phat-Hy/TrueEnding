@@ -399,6 +399,15 @@ could agree `ret == 0` on both sides. It is now the CLOSED pair (`DESTROY`, `REL
 now closed**: the write arm by ORDERING (AP-FL), the report arm by a CLOSED INTERVAL (AP-FL), the
 driver by a PAIR plus a loud default (AP-FM). Every new kind must still be read in the EMITTED LINE —
 closing a range makes a wrong arm FAIL rather than agree; it does not make it right.
+**(BBB) A CLOSED RANGE MUST BE CLOSED OVER THE KINDS THE BLOCK HANDLES, NOT OVER THE LAST ONE THE
+AUTHOR REMEMBERED.** AP-FL closed `tls_case_report`'s interval at `TEXALLOC` (22) while the block
+itself handles `MEMGET` (25) and `LCENABLE` (26) — so **both kinds printed `index kind ret` and NOTHING
+ELSE for two batches**, and `differing: 0` stayed clean because the port and the oracle printed the
+same three fields. The two constructor transcriptions' 0x1cc-byte outputs, the flag, the chain node, the
+locked-cache tags and both digests were NOT compared by the 2 048-case run at all. Found by READING a
+line that had no payload in it while pricing the next body; fixed to `DTOR .. LCENABLE` and the payload
+lines reappeared WITH `differing: 0` still holding. **Closing a range removes one hole and can create
+another; enumerate what the arm contains.**
 **(AAA) A CASE GENERATOR BUILT FROM INDEPENDENT-LOOKING MODULO AXES IS A LATTICE, AND TWO PERIODS
 THAT SHARE A FACTOR COLLAPSE IT.** AP-FN's first allocator cases used class `m % 6` and mode
 `(m / 2) % 3` — both period 6 in `m` — so (mode 0, ordinary class), the ONLY pair that walks all five
