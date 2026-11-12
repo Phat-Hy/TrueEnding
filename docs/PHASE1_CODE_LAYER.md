@@ -4582,3 +4582,124 @@ different, and planted on each buffer's OWN grid (`0x1BA0` is 4 mod 28 off `0x18
 ways: with poison, three of five mutations crashed the harness instead of differing; with one
 continuous valid pattern, one of them did; with per-buffer valid patterns, two of five are crashes and
 both are the misaligned-destination class (AP-FX's (BBBB)).
+
+## 37. AP-GD (BATCH 28): THE HOST NAMES - trap (GGGG) WAS 7/8 WRONG ABOUT ITS OWN ATTRIBUTION, and the one name that WAS the tree's is now impossible instead of merely avoided
+
+Item 0b. The brief asked for a RULE for the seven runtime names the tree was said to define
+(`abort`, `malloc`, `free`, `memcpy`, `memset`, `puts`, `strlen`, plus `exit`) and a measurement of the
+exposed call sites. **The measurement says the premise was wrong seven-eighths of the time**, and the
+eighth was worse than recorded.
+
+```
+python tools/port_host_names.py --check -> CHECK: PASS - the host infrastructure binds to no tree body
+python tools/port_platform.py           -> 5/5 + 21/21 units, 91 + 49 + 578 passed, link 165 distinct
+                                           identity 229 = RESOLVED 64 + still-missing 165
+                                           NEWLY undefined: 0
+python tools/port_code_check.py         -> 2048 ; differing: 0
+python tools/port_code_proto.py         -> 55 = 55 + 0 ; 28 = 18 + 10 ; 0 incompatibles
+python tools/port_build.py --be         -> 989/989, 9 excluded, 1 stale object PRUNED
+python tools/port_endian.py --scan      -> 1140 / 74 / 296 - UNCHANGED (the unit contributed nothing)
+python tools/port_native_link.py --run  -> pass 1: 164 distinct, no truncated line ; LINKED ; exit 0
+python tools/port_defsym.py             -> 609 = 381 + 225 + 3 - UNCHANGED
+```
+
+**No runner byte moved** (binary `A305A6E7...`, both manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887), so no gate is owed.
+
+### 37.1 THE CORRECTION: SEVEN OF THE EIGHT WERE NEVER THE TREE'S
+
+`nm` over the 989 tree objects names **2 870 external symbols, and exactly ONE of the eight is among
+them: `exit`** (`build/port_be/init_user.o`). The other seven live in `memcpy.c`, `memset.c` and
+`msl_c.c` - which are **EXCLUDED units** (`port/exclude.txt`), so they are not compiled and the tree
+cannot define them; those calls bind to the MinGW CRT.
+
+So AP-GA's line - "`nm --defined-only build/native.exe` lists **eight** of them as defined **BY THE
+TREE**" - read a binary that contains BOTH the tree and the CRT and attributed every `T` to the tree.
+**Trap (GGGG) is corrected, and the correction is the rule: the seven are protected by ONE TEXT FILE,
+not by any code discipline.** Delete `msl_c.c` from `port/exclude.txt` and `abort`, `malloc`, `free`,
+`puts` and `strlen` become guest bodies at once. `tools/port_host_names.py` now asserts that the four
+protecting units are still listed, so the mechanism cannot be undone by a silent edit.
+
+### 37.2 THE EIGHTH WAS WORSE THAN RECORDED: `exit` WAS DEAD CODE THAT SHADOWED THE CRT
+
+`src/init_user.c` exports exactly one external symbol (`exit`; `__init_user` is an `asm` body this
+pipeline REMOVES and `__init_cpp` is static), and **no object under `build/port_be` has an undefined
+reference to `exit`** (measured, per object). So the guest's `exit` was dead code with one effect: it
+**shadowed the MinGW CRT's `exit`**. `init_user.o` is linked explicitly; `libmingw32.a` is an ARCHIVE
+whose members are pulled only for symbols nothing else defines - so the guest's body won, and the
+CRT's own `__tmainCRTStartup` -> `exit` call ran GUEST code. **AP-GA's fix removed the PORT's call to
+`exit`; it could not remove the CRT's**, which is why its SIGSEGV was one `return` away.
+
+`build/host_exit_probe.c` reduces that to two lines - a program that returns from `main`, with
+`_dtors` pointed at 0:
+
+| | the binary's `exit` | a `main` that RETURNS |
+|---|---|---|
+| before (`init_user.c` compiled) | `T exit` at **0x140011310**, in the port's own object region | **exit code 0xC0000005** |
+| after (excluded) | `T exit` at **0x140002ae88**, the CRT's member | **exit code 0** |
+
+And in the real build: `build/native.exe`'s `exit` moved from `0x140011310` to `0x140002ae88`. **The
+hazard is gone rather than managed** - a `return` from `main` is now safe, which is why the
+ExitProcess discipline is a belt rather than the only brace.
+
+THE COST OF THE EXCLUSION IS ZERO, MEASURED. `exit` was DEFINED, not UNDEFINED, and nothing in the
+tree calls it - so removing the definition adds no symbol to the link's gap: **165 distinct, 164
+CALLED, identity `229 = 64 + 165`, `NEWLY undefined: 0` are all unchanged**, as are the 2 048-case
+comparison and the data layer's `609 = 381 + 225 + 3`. The port writes `__init_user` itself when the
+entry chain is paid (item 0c), and the unit costs it nothing because the object already exports
+nothing else.
+
+### 37.3 THE RULE (three checks, in `tools/port_host_names.py`)
+
+- **R1 - host infrastructure must not reference a name the TREE defines and the PORT does not.**
+  "Host infrastructure" is `port/platform/tls_platform_*.o`: the only host code in the native link.
+  A reference from `port/code/*` is the GUEST's own call and MUST stay - `dungeon.c`'s `memset` is the
+  guest calling the guest's memset, so binding it to the tree is faithfulness, not a defect. Measured
+  today: 56 host references, **0** of them served by the tree.
+- **R2 - the seven are protected by `port/exclude.txt`**, and the four protecting units
+  (`memcpy.c`, `memset.c`, `msl_c.c`, `init_user.c`) are asserted to be listed.
+- **R3 - the `exit` path.** No guest body shadows the CRT's `exit` any more, and both host exit paths
+  (the platform's default halt, the generated `main`) end through `ExitProcess`.
+
+### 37.4 THE TRAP THIS BATCH FOUND ABOUT ITS OWN INSTRUMENT: A CENSUS THAT MOVES AND A LINK THAT DOES NOT
+
+`tools/port_build.py` writes into `build/port_be` with `makedirs(exist_ok=True)` and **never removed
+anything**, while every consumer GLOBS the directory (`port_native_link.py` links
+`build/port_be/*.o`). So the first run of this batch's own fix read **989/989, 9 excluded - and the
+native link still had the guest's `exit`**, because `init_user.o` was still on disk. A census that
+moves while the link does not is the worst kind of green: it *looks* measured. `port_build.py` now
+PRUNES the objects no included unit produces (by name, so unrelated artifacts survive) and prints
+what it removed - measured: `pruned 1 stale object(s) ... init_user.o`.
+
+### 37.5 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: the "rename in the platform layer" answer (a rename cannot reach the CRT's internal
+callers - the shadow is what has to go); a link-time shim (a duplicate definition is a link error, and
+`--defsym` cannot override an object); declaring the seven "handled" because the LINK is green (the
+protection is one text file, so it is now asserted); and counting `port/code`'s references as defects
+(they are the guest's own calls). **Not placed**: nothing - **no data symbol** (data layer stays
+`609 = 381 + 225 + 3`). **Introduced**: `init_user.c` in `port/exclude.txt` with its justification,
+the stale-object PRUNE in `tools/port_build.py`, `tools/port_host_names.py` (R1/R2/R3, `--check`),
+`build/host_exit_probe.c` (the two-line before/after), and **two traps (NNNN)/(OOOO)**. The exclusion
+moved the build census: **990/8 -> 989/9**.
+
+### 37.6 THE QUEUE NOW
+
+Unchanged in every count that prices work: **165 missing (164 + `WinMain`), `READY 157 / BLOCKED 3`,
+0.488 %, `229 = 64 + 165`**. What changed is that the native link no longer contains a guest body in
+the host runtime's place. **The next model-sized item is the ENTRY CHAIN (item 0c)**, whose first
+sub-batch is `__init_user` + `InitMetroTRK_BBA` (180 B) - and `init_user.c` is now the one unit whose
+body the port MUST write rather than borrow.
+
+**(NNNN) A CENSUS THAT MOVES WHILE THE LINK DOES NOT IS THE WORST KIND OF GREEN.** `port_build.py`
+wrote into a directory it never cleaned and every consumer globs it, so a unit that joined
+`port/exclude.txt` kept its object and kept defining its symbols. The build said 989/9; the link said
+990 and still had the guest's `exit`. **A directory that is a build OUTPUT and a LINK INPUT must be
+pruned, and the prune must print** - "the number moved" is not evidence when the artifact did not.
+
+**(OOOO) A SYMBOL THAT IS DEFINED BUT NEVER CALLED IS STILL LOAD-BEARING, BECAUSE IT SHADOWS.** The
+guest's `exit` had no callers anywhere in the tree and made no difference to any census - and it was
+the reason a `return` from `main` ran PowerPC-era C. **When an excluded unit is justified by "the host
+provides this", check the reverse too: a tree body that shares a name with the host runtime is not
+unused, it is an override.** The instrument is `nm` over the tree objects PLUS the link's own
+resolution, never `nm` on the linked binary - a binary cannot tell you where a symbol came from.

@@ -43,6 +43,35 @@ def main():
         print('compiler not found: %s' % args.cc)
         return 2
 
+    # 5c.46 AP-GD (BATCH 28): PRUNE STALE OBJECTS. The out directory is never cleaned and every
+    # consumer globs it (`port_native_link.py` links `build/port_be/*.o`), so a unit that LEAVES the
+    # compilation set - by joining `port/exclude.txt`, most obviously - keeps its object and keeps
+    # DEFINING its symbols in every link. MEASURED: adding `init_user.c` to the exclusion list changed
+    # the census (990 -> 989, 8 -> 9) while the native link still had the guest's `exit`, because
+    # `build/port_be/init_user.o` was still on disk. A census that moves and a link that does not is
+    # the worst kind of green. The prune is by NAME (the object an INCLUDED unit would produce), so an
+    # unrelated artifact in the directory survives.
+    excluded = set()
+    ex_path = os.path.join('port', 'exclude.txt')
+    if os.path.exists(ex_path):
+        for line in open(ex_path, encoding='utf-8'):
+            line = line.split('#', 1)[0].strip()
+            if line:
+                excluded.add(line)
+    pruned = []
+    expected = set(f[:-2] + '.o' for f in files if f not in excluded)
+    for f in sorted(os.listdir(args.out)):
+        if not f.endswith('.o') or f in expected:
+            continue
+        try:
+            os.remove(os.path.join(args.out, f))
+            pruned.append(f)
+        except OSError:
+            pass
+    if pruned:
+        print('pruned %d stale object(s) no longer produced by %s: %s'
+              % (len(pruned), args.src, ', '.join(pruned[:8]) + (' ...' if len(pruned) > 8 else '')))
+
     ok = 0
     fail = 0
     skipped = 0

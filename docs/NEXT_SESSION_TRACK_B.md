@@ -1,17 +1,50 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> The banner below is the newest one (**AP-GC**); anything older is in this file's history:
+> The banner below is the newest one (**AP-GD**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §36 (AP-GC)**, §35 (AP-GB), §34 (AP-GA),
+> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §37 (AP-GD), §36 (AP-GC)**, §35 (AP-GB), §34 (AP-GA),
 > §33 (AP-FZ), §32 (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV),
 > §28 (AP-FU), §27 (AP-FT), §26 (AP-FS), §25 (AP-FR), §24 (AP-FQ), §23 (AP-FP) and the earlier §1–§22.
 > The platform layer's own record is **`docs/PHASE1_PLATFORM_MODEL.md` §13 (AP-GC)** — the DMA engine.
-> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GC at the END of that file** — but AP-FP
+> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GD at the END of that file** — but AP-FP
 > (BATCH 14) and AP-FQ (BATCH 15) have NO banner there at all**, because those two sessions recorded
 > themselves only in `docs/PHASE1_CODE_LAYER.md` §23/§24. Its front page is stale by many batches.
 > **Read the §5c.46 blocks from the END, newest last, or read this file.**
 
-> **§5c.46 AP-GC (BATCH 27, NEWEST): THE LOCKED-CACHE DMA ENGINE IS MODELLED — AND MODELLING IT
+> **§5c.46 AP-GD (BATCH 28, NEWEST): THE HOST-NAME RULE, AND TRAP (GGGG) WAS 7/8 WRONG ABOUT ITS OWN
+> ATTRIBUTION.** Item 0b is PAID. `nm` over the **989** tree objects names **2 870 external symbols and
+> exactly ONE of the eight is among them: `exit`** (`build/port_be/init_user.o`). The other seven live
+> in `memcpy.c`, `memset.c` and `msl_c.c`, which are **EXCLUDED units** - so the tree CANNOT define
+> them and those calls bind to the MinGW CRT. **`nm` on the LINKED BINARY contains BOTH the tree and
+> the CRT, and AP-GA attributed every `T` to the tree**; the eight-name list was a reading of
+> `build/native.exe`, not of the tree. **THE SEVEN ARE PROTECTED BY ONE TEXT FILE**
+> (`port/exclude.txt`) and not by any code discipline, so `tools/port_host_names.py` now asserts that
+> the four protecting units are still listed. **AND THE EIGHTH WAS WORSE THAN RECORDED**:
+> `init_user.c` exports exactly one symbol (`exit` - `__init_user` is an `asm` body this pipeline
+> REMOVES and `__init_cpp` is static) and **no tree object has an undefined reference to it**, so the
+> guest's `exit` was DEAD CODE whose only effect was to **SHADOW the CRT's `exit`**: `init_user.o` is
+> linked explicitly and `libmingw32.a` is an ARCHIVE, so the CRT member is never pulled and the CRT's
+> own `__tmainCRTStartup` -> `exit` call ran GUEST code. **AP-GA removed the PORT's call; it could not
+> remove the CRT's**, which is why its SIGSEGV was one `return` away. **THE FIX IS THE EXCLUSION**:
+> `init_user.c` is now in `port/exclude.txt`, so the CRT gets its own `exit` back and the hazard is
+> GONE rather than managed - `build/native.exe`'s `exit` moved from `0x140011310` (the guest's own
+> object) to `0x140002ae88` (the CRT's), and `build/host_exit_probe.c` - a program that returns from
+> `main` with `_dtors` at 0 - went from **exit code 0xC0000005** to **exit code 0**. **THE COST IS
+> ZERO, MEASURED**: `exit` was DEFINED and never referenced, so the link's gap does not move - **165
+> distinct, `CALLED 164 = A160+B1+C2+D1`, identity `229 = 64 + 165`, `NEWLY undefined: 0`**, 2 048 / 0
+> over 51 kinds, data layer `609 = 381 + 225 + 3`, proto `55 = 55 + 0` with `28 = 18 + 10`, native link
+> 164 + LINKED + exit 0, endian `1140 / 74 / 296` - **all unchanged**; the build census moves
+> **990/8 -> 989/9**. **AND THE BATCH FOUND A TRAP IN ITS OWN INSTRUMENT (trap (NNNN))** :
+> `port_build.py` never cleaned its output directory and every consumer GLOBS it, so the first run read
+> `989/989, 9 excluded` while the native link STILL had the guest's `exit` - a census that moves while
+> the link does not is the worst kind of green; the build now PRUNES stale objects and prints them.
+> **The rule is three checks** (R1: host infrastructure must not reference a tree-defined name the port
+> does not define - measured 56 host references, **0** served by the tree; R2: the protecting units are
+> still excluded; R3: no guest body shadows the CRT's `exit` and both host exit paths end through
+> `ExitProcess`) - and `python tools/port_host_names.py --check` reads **PASS**. **No runner byte moved**
+> (binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`, reconcile 2 887), so **no gate is
+> owed**. Detail: `docs/PHASE1_CODE_LAYER.md` §37.
+> **§5c.46 AP-GC (BATCH 27): THE LOCKED-CACHE DMA ENGINE IS MODELLED — AND MODELLING IT
 > CORRECTED BOTH BODIES' DIRECTION.** Item 0a is PAID. `tls_platform_set_dma_l` now runs
 > `tls_platform_lc_dma` SYNCHRONOUSLY (the transfer's home the brief named), so bytes move for the
 > first time in this layer's life. **AND THE TWO DIRECTION LABELS WERE INVERTED**: `DMA_U` is the
@@ -307,10 +340,10 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved TWENTY-FIVE batches since AP-FC without touching it**: the code layer is now
+**And Phase 1 has moved TWENTY-SIX batches since AP-FC without touching it**: the code layer is now
 **`229 = RESOLVED 64 + still-missing 165`** — **164 real bodies plus the CRT's `WinMain` fallback**
 (`189 = 24 implemented + 165`), **`READY 157 / BLOCKED 3`**, **91 + 49 + 578** vectors,
-**5/5 + 21/21** units, `990/990`, **0 incompatibles**, `NEWLY undefined: 0`. **THE BOOT PATH HAS NO
+**5/5 + 21/21** units, **989/989** (9 excluded), **0 incompatibles**, `NEWLY undefined: 0`. **THE BOOT PATH HAS NO
 MISSING SYMBOL LEFT** — `port_boot_order.py` prints no layer line at all and "of the missing: 0 are on
 the entry path". **AND SINCE AP-GA THE NATIVE BUILD EXISTS AND RUNS**: `port_native_link.py --run`
 links 990 objects + the port + 164 halt-on-reach stubs and executes the platform's boot sequence.
@@ -329,6 +362,7 @@ body of the Phase 1 timeline and is writable NOW.**
 | Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 21/21`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`578 passed, 0 failed`** · `link: 165 distinct` · `CALLED 164 = A 160 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` (`WinMain`) · **`229 = RESOLVED 64 + still-missing 165`** · **`NEWLY undefined: 0`** (AP-GA re-derived the baseline, and made it TRACKED: `port/link_baseline_ga.txt`, 229 names - the 228 lived in a gitignored artifact and was captured while the data layer still placed a FUNCTION). AP-GC added the 21st unit (`focus_dma.c`) and 12 checks |
 | native link | `python tools/port_native_link.py [--run] [--call <symbol>]` → **pass 1 asks the LINKER for the gap (164 distinct, NO truncated line)**, **pass 2 stubs every gap symbol and LINKS**, and `--run` **executes the platform's boot sequence and prints it**: exit 0, entry 0x80004050, 10 sections, static end 0x808893B0, arena 0x8089B3C0..0x81700000, SDA 0x808856C0/0x808885A0, timebase 60750000 Hz, 164 stubs / 0 reached. **`--call` starts the guest at a named body** (`OSGetMEM1ArenaLo` → 0x8089B3C0; `fn_8061BB70` → `HALT: IOS_Close (not native yet)`). **THE FIRST NATIVE EXECUTION (AP-GA).** The old 548 → 166 → 164 ladder is history; the wall was ONE function placed as data, not a code model, and AP-FZ's (FFFF) is corrected (true for function symbols, false for data). **AP-GC: the build's first REAL memory side effect is live** (the DMA engine), and `port/code/focus_dma.c` is on the skip list because the tree's `OSCache.o` already defines `fn_805ED460` - linking both is `multiple definition` (measured) |
 | code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies incl. `PSMTXConcat`), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c`, `town.c`, `strings.c`, `dungeon.c` (8 bodies + `mem_getAllocSize` + `mem_alloc`), `lockon.c`, `cache.c` (the HID0 trio, `fn_805ED2C0`, `DCZeroRange`, `fn_805ED5A0`, **`fn_805ED400` = LOAD, `fn_805ED430` = STORE** - AP-GC corrected both directions), `depth.c`, `minimap.c`, **`focus.c` (6 bodies: `fn_8009A490`, `fn_8009A504`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`)**, `event_mgr.c`, `radar.c` (4 bodies), **`compass.c` (`fn_800910D4`)**, `tls_guest_call.c`, **`focus_dma.c` (AP-GC: the harnesses' transcription of the tree's COMPILED `fn_805ED460`, excluded from the native link)**, `code_test.c` (**578 checks**), `code_cases.h` (**51 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h`, `tls_guest_api.h` (**55 prototypes + 24 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked scratchpad, `tls_platform_dma_u/l`, and AP-GC's decode + `tls_platform_lc_dma` engine + transfer counter) |
+| the host names | `python tools/port_host_names.py [--check]` -> **CHECK: PASS**: 2 870 tree-defined external names, 56 host-infrastructure references, **0** of them served by the tree; only **`exit`** of AP-GA's eight is tree-defined, and it no longer is - `build/native.exe`'s `exit` is the **CRT's** again (`0x140002ae88`), proven behaviourally by `build/host_exit_probe.c` (a `main` that returns: **0xC0000005** before, **0** after) |
 | the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**51 kinds**) · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
 | the prototypes | `python tools/port_code_proto.py` → **55 implemented = 55 defined + 0** · call sites **28 = compatible 18 + refused 10 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`). The 6 argument-less refusals are `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211`, `:218`; the 4 new ones are `fn_805ED400`/`fn_805ED430` at `OSCache.c:55/58/72/75` — **"the unit has no visible prototype"**, which is a SCANNER limitation, not a type conflict (`include/revolution/os/OSCache.h:24` declares them and the tree compiles). **The AP-FL…AP-FY bodies have NO call site at all** (called only from `asm` bodies) — and the scanner is COMMENT-BLIND |
 | data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --map build/symbols.map --rsp build/defsym_args.rsp` → **census 609 = placed 381 + CODE 225 + unresolved 3** (AP-GA moved ONE symbol, `PlayRecordCallback_805F7050`, from DATA to CODE), **372 from the name + 9 from the map**, **11 suffix cross-checks: 11 agree / 0 conflict**, all 381 in MEM1, 381 lines in the rsp. The `6D73C09F…` value the earlier briefs quoted is **NOT reproducible by any tool in the tree** — treat the CENSUS as the fixed point. **`port/defsym_extra.txt` is TRACKED and must stay complete** (AP-FG trap (b)) |
@@ -342,8 +376,8 @@ body of the Phase 1 timeline and is writable NOW.**
 | derived boot values | `_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, `_db_stack_addr` 0x8089B3B0, `__ArenaLo` 0x8089B3C0, `__ArenaHi` 0x81700000, `_SDA_BASE_` 0x808856C0 (r13), `_SDA2_BASE_` 0x808885A0 (r2) |
 | the locked scratchpad | **0xE0000000 + 64 KiB, mapped**; 512 tags of 32 B; `tls_platform_lc_dcbz_l` is cpu.c's `ppc_dcbz_l`; a machine check there is a NAMED FATAL. `dcbz` (NOT `_l`) has **no cpu.c model** — the reference is the chunk's inline rendering (§25.5). **HID2's queue field is bits 24..27 = `(HID2 >> 24) & 0xF`** (AP-FV corrected this; it was 8..11 for two batches) - **and AP-GC's engine DRAINS it on every transfer** |
 | the DMA engine (AP-GC) | `tls_platform_set_dma_l` decodes `DMA_U`/`DMA_L` and runs `tls_platform_lc_dma(lc, mem, blocks, load)` SYNCHRONOUSLY: `DMA_U` = the main-memory PHYSICAL address (27 bits) + count bits 2..6, `DMA_L` = the LOCKED CACHE + count bits 0..1 + enable (bit 1) + direction (bit 4, 1 = LOAD), `blocks` 7 bits with **0 = 128**, 32 bytes per block. `fn_805ED400` LOADS and `fn_805ED430` STORES - **the opposite of what every file said until AP-GC.** The tags are NOT touched by a transfer; a run outside the scratchpad or into uncommitted memory is a NAMED FATAL; `tls_platform_dma_transfers()` is the counter the case publishes as `xt=`. Detail: `docs/PHASE1_PLATFORM_MODEL.md` §13 |
-| endianness | `port_endian.py --scan` → `1051 + 10 + 79 == 1140` (pass 1), `51 + 13 + 10 == 74` (pass 2), `296 = 193 + 103 + 0` (pass 3); `port_build.py --be --endian-scan` → **990/990, 8 excluded** |
-| excluded units (8) | `memcpy.c`, `memset.c`, `msl_c.c`, `msl_cpp.c`, `OSError.c`, `__init_hardware.c`, `OSAlarm.c`, `OSContext.c` |
+| endianness | `port_endian.py --scan` → `1051 + 10 + 79 == 1140` (pass 1), `51 + 13 + 10 == 74` (pass 2), `296 = 193 + 103 + 0` (pass 3); `port_build.py --be --endian-scan` → **989/989, 9 excluded**, and the build PRUNES stale objects (AP-GD, trap (NNNN): it never cleaned its output directory while every consumer globs it) |
+| excluded units (9) | `memcpy.c`, `memset.c`, `msl_c.c`, `msl_cpp.c`, `OSError.c`, `__init_hardware.c`, `OSAlarm.c`, `OSContext.c`, **`init_user.c`** (AP-GD: it exports only `exit`, which nothing in the tree calls and which SHADOWED the CRT's - `tools/port_host_names.py` asserts all four protecting units are still listed) |
 | held rows | all 335 measured on this tree, 0 of 319 dispatch (AP-EW, two gates, ledger bit-identical). `hold_cause.py`'s buckets are SCREENING HINTS, not causes |
 | row board | **content-blocked**: `partial_gap.py` reads 0 appendable rows on all 165 remaining partial functions. The lever is targeted input or a save-state |
 | dispatch-weighted progress | `port_progress.py --coverage`: every piece **29.11 %** (60.03 % without the idle loop), some piece **40.34 %** (83.20 %) — unchanged by every Phase 1 session, because Phase 1 is not the runner |
@@ -351,14 +385,14 @@ body of the Phase 1 timeline and is writable NOW.**
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next66 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next67 -Frames 900
 ```
 
 `TLS_*` is scrubbed by the script; take `logs_ap/HOST.lock`, delete it after, ONE `tls_runner` at a
 time (`Get-Process` first). **Accepted reference**: frame 180 AND frame 300 both read **321 000 blks**,
 frame 300 CPU low-teens / high-teens ms, shadow **0 page(s) differ**, exit 0, ~30–35 s. **Every
 control in this series has read exactly that** (`base_next45` … `base_next54`, `base_next56`,
-`base_next59`, `base_next61`, `base_next64`, `base_next65`; `base_next57`/`base_next58`/`base_next60`/`base_next62`/`base_next63` were
+`base_next59`, `base_next61`, `base_next64`, `base_next65`, `base_next66`; `base_next57`/`base_next58`/`base_next60`/`base_next62`/`base_next63` were
 left unused by sessions that moved no runner byte): the newest read **321 000 at both frames**, shadow
 **0 page(s) differ**, exit 0, ~37 s, `[AuroraPublish]` 500 frame(s) / 233 draw(s) / 16 copy cmd(s) / failures 0. **A slow host is
 NOT a defect: the block counts and the shadow are the readings that do not move.** A 900-frame run
@@ -382,6 +416,9 @@ python tools/port_chain.py atn_Model_updateMatrices     # 0 bodies to write
 python tools/port_boot_order.py              # 165 missing (164 + the CRT's WinMain), 157 READY / 3 BLOCKED ; NO layer line ; 0 on the entry path
 python tools/port_code_price.py              # the ranked 165 (164 bodies + WinMain)
 python tools/port_build.py --src port/generated/c_only_be --out build\port_be --be --endian-scan   # 990/990, 8 excluded
+python tools/port_host_names.py --check    # PASS: no host-infrastructure reference is served by a tree body,
+                                             # the four protecting units are still EXCLUDED, no guest body
+                                             # shadows the CRT's exit, both host exit paths use ExitProcess
 python tools/port_native_link.py --run       # pass 1: 164 distinct, NO truncated line ; LINKED ; the boot report, exit 0
 python tools/port_native_link.py --run --call OSGetMEM1ArenaLo   # guest call -> 0x8089B3C0
 python tools/port_native_link.py --run --call fn_8061BB70        # HALT: IOS_Close (not native yet), exit 4
@@ -410,16 +447,21 @@ seven-bit field for any count above 127, and the retail can never pass one (`fn_
 128) - it is DERIVED and now DRIVEN by `blocks = 0xFFFFFFFF`; **(ii)** `fn_805ED5A0`'s permanent spin
 is now unreachable-after-a-DMA in this layer, which is stated and not papered over.
 
-**0b. THE OTHER SEVEN NAMES ON THE EXIT PATH (trap (GGGG)) — THIS IS THE NEXT MODEL-SIZED ITEM.**
-`exit` is fixed (the platform and `main` end through `ExitProcess`), but `abort`, `malloc`, `free`,
-`memcpy`, `memset`, `puts` and `strlen` are **defined by the 990 tree in the image**, so any host-side
-call to them binds to a GUEST body. `tls_platform_os.c` already avoids them by hand (`tls_memzero`/
-`tls_memcopy`/`tls_streq`) and that is why it works. The next session should decide the RULE
-(rename in the platform layer? a link-time shim? exclude the units?) and measure how many host call
-sites are exposed today — `nm` on the objects plus a grep over `port/platform`/`port/code`. Note that
-AP-GC added one more place a host name could hide: `port/code/focus_dma.c` is on the NATIVE link's
-skip list precisely because a tree object already defines its symbol, so **the reverse hazard is real
-too** - a port file CAN collide with the tree, and the link says so in one line.
+**0b. THE OTHER SEVEN NAMES ON THE EXIT PATH — PAID IN AP-GD (§37), AND THE TRAP WAS WRONG.**
+`nm` over the 989 tree objects names 2 870 external symbols and **exactly one of the eight is among
+them: `exit`**; the other seven live in `memcpy.c`, `memset.c` and `msl_c.c`, which are EXCLUDED units,
+so those calls bind to the CRT and always did. **The seven are protected by ONE TEXT FILE**
+(`port/exclude.txt`) and not by any code discipline, so `tools/port_host_names.py --check` asserts the
+four protecting units are still listed (R2), that no host-infrastructure object references a
+tree-defined name the port does not define (R1 - measured: 56 host references, 0 served by the tree),
+and that no guest body shadows the CRT's `exit` while both host exit paths end through `ExitProcess`
+(R3). **And the eighth was worse than recorded**: the guest's `exit` was dead code (no tree object
+calls it) whose only effect was to SHADOW the CRT's, so the CRT's own `__tmainCRTStartup` -> `exit`
+ran guest code - AP-GA removed the PORT's call but not the CRT's. Adding `init_user.c` to the
+exclusion removed the shadow: `native.exe`'s `exit` moved from `0x140011310` to `0x140002ae88`, and a
+program that returns from `main` went from **0xC0000005** to **0**. **The cost is zero** - `exit` was
+defined and never referenced, so the gap, the identity, the 2 048 cases and the data layer all stay
+put; only the build census moves (**990/8 -> 989/9**). **The next model-sized item is 0c.**
 
 **0c. WHAT DOES "START THE GUEST" MEAN — DECIDED IN AP-GB (§35): ANSWER (a), AND IT IS BOUNDED.**
 `tools/port_entry_chain.py` walks the RETAIL stream from the boot vector: the chain is **11 bodies /
@@ -546,7 +588,10 @@ tools/port_retail.py <addr> <bytes>`** · **`python tools/port_native_link.py [-
 `build/a4_third.py`** (the pattern for a THIRD implementation of a float kind, §31.3) · **
 `python build/a5_third.py [build/probe_ok.out]`** (AP-GC: a THIRD implementation of the DMA kinds -
 the two register words, the 7-bit decode, the transfer and BOTH digests, recomputed from the operands
-and the retail masks; 0 mismatches on all 80 lines) · **`python build/a5_mutations.py`** (AP-GC: breaks
+and the retail masks; 0 mismatches on all 80 lines) · **`python tools/port_host_names.py [--check]`** (AP-GD: the three host-name rules - R1 host
+infrastructure must not bind to a tree body, R2 the exclusion list still protects the seven, R3 no guest
+body shadows the CRT's `exit`; it reads **PASS** and is one line in the verify list) · **
+`python build/a5_mutations.py`** (AP-GC: breaks
 the DMA model five ways and prints how many lines move - 20 / 157 / (crash) / 74 / 157 - so the case
 set's power is MEASURED and not assumed) · `python
 tools/port_boot_order.py` · `python
@@ -703,7 +748,12 @@ is why `OSReset.o` calling `PlayRecordCallback_805F7050` truncated. `-mno-direct
 (see (HHHH)). **So the wall was never "the guest data layer": it was ONE FUNCTION the data layer had
 placed** - measured on AP-FZ's first link (§33) and settled in AP-GA (§34).
 **(GGGG) THE DECOMPILED TREE DEFINES THE HOST RUNTIME'S OWN NAMES, SO THE HOST RUNTIME CALLS GUEST
-BODIES BY NAME.** `nm --defined-only build/native.exe` lists **eight** of them as defined BY THE TREE:
+BODIES BY NAME.** *(AP-GD CORRECTED THE ATTRIBUTION: of the eight names this trap lists, **only `exit`
+is tree-defined** - the other seven live in `memcpy.c`/`memset.c`/`msl_c.c`, which are EXCLUDED, so they
+never could be. The eight-name list was read off `nm` on the LINKED BINARY, which contains both the tree
+and the CRT. `exit` is now excluded too, so the trap's instance set is empty - but its LESSON is
+exactly right and the seven are still one deleted line away, which is why `port_host_names.py` asserts
+the exclusion list.)* `nm --defined-only build/native.exe` lists **eight** of them as defined BY THE TREE:
 `exit`, `abort`, `malloc`, `free`, `memcpy`, `memset`, `puts`, `strlen`. Measured: the first native
 program booted, returned from `main`, and the CRT called `exit` - which the linker had resolved to the
 GUEST's `exit` (`src/init_user.c:28`), walking the guest `_dtors` chain at `0x8072D440` and calling its
@@ -724,6 +774,18 @@ carries `#define <plain> <mangled>` aliases (15 of them, all in `OSReset.c`) and
 (`port_platform.py`, which then called a 1 204-instruction asm body "NO body anywhere"). Any table
 keyed by a name needs the alias and the base name - and the base name must be consulted only when the
 table actually carries it (`fn_800D6898` must not become `fn`).
+**(NNNN) A CENSUS THAT MOVES WHILE THE LINK DOES NOT IS THE WORST KIND OF GREEN.** `port_build.py`
+wrote into an output directory it never cleaned, and every consumer GLOBS that directory
+(`port_native_link.py` links `build/port_be/*.o`), so a unit that joined `port/exclude.txt` kept its
+object and kept DEFINING its symbols. Measured: the build read `989/989, 9 excluded` while the native
+link still had the guest's `exit`. **A directory that is a build OUTPUT and a LINK INPUT must be
+pruned, and the prune must PRINT** - "the number moved" is not evidence when the artifact did not.
+**(OOOO) A SYMBOL THAT IS DEFINED BUT NEVER CALLED IS STILL LOAD-BEARING, BECAUSE IT SHADOWS.** The
+guest's `exit` had no callers anywhere in the tree and moved no census at all, and it was the reason a
+`return` from `main` ran PowerPC-era C. **When an excluded unit is justified by "the host provides
+this", check the reverse too: a tree body sharing a name with the host runtime is not unused, it is an
+OVERRIDE.** The instrument is `nm` over the TREE OBJECTS plus the link's own resolution - never `nm` on
+the linked binary, which cannot tell you where a symbol came from.
 **(KKKK) A FIELD'S ROLE IS NOT IN THE BODY THAT WRITES IT — IT IS IN THE CALLER THAT PASSES IT.**
 `fn_805ED400` masks its SECOND argument into `DMA_U`; WHICH pointer that argument is cannot be read off
 the nine retail words, and a port and an oracle transcribed from the same nine words therefore agree
@@ -769,7 +831,9 @@ both bodies' direction labels; **the ENTRY CHAIN decided and, if (a), begun** - 
 means, written down before any body is transliterated (item 0c), because the retail entry and `__start`
 are `asm` and `WinMain` has no C body anywhere; **the RULE for the seven other runtime names the tree
 defines** (`abort`, `malloc`, `free`, `memcpy`, `memset`, `puts`, `strlen`) and the exposed call sites
-measured (item 0b, trap (GGGG)) — **this is the next model-sized item**; **`atn_HUD_projectWorldPoints`
+measured (item 0b, trap (GGGG)) — **CLOSED IN AP-GD** (§37): the rule is three mechanical
+checks, the seven are protected by `port/exclude.txt` and that is now ASSERTED, and the one that was
+really the tree's (`exit`) is gone from the tree rather than avoided; **`atn_HUD_projectWorldPoints`
 written** - 476 B, **0.342 %**,
 `src/game_hud.c`, the LAST body of the Phase 1 timeline, closure **1 body / 476 B: itself**; a
 `main`/`WinMain` written and measured against the 165; targeted content that dispatches
@@ -815,11 +879,24 @@ two case blocks with two patterns, the 32-byte block index, six published words 
 direction labels in five files** - and **moved no runner byte**, so the manifests, the binary hash, the
 2 048-case comparison and the 990/990 build are untouched.
 
+AP-GD's answer: **refused the "rename in the platform layer" answer** (a rename cannot reach the
+CRT's internal callers - the SHADOW is what has to go), refused a link-time shim (a duplicate
+definition is a link error and `--defsym` cannot override an object), refused to call the seven
+"handled" because the link is green (the protection is one text file, so it is now asserted), and
+refused to count `port/code`'s references as defects (they are the guest's own calls: `dungeon.c`'
+s `memset` is the guest calling the guest's); **placed no data symbol** (data layer stays
+`609 = 381 + 225 + 3`); introduced `init_user.c` in `port/exclude.txt` with its justification, the
+stale-object PRUNE in `tools/port_build.py`, `tools/port_host_names.py` (R1/R2/R3, `--check`),
+`build/host_exit_probe.c` (the two-line before/after), and **two traps (NNNN)/(OOOO)** plus **the
+correction of trap (GGGG)** - and **moved no runner byte**, so the binary hash, the manifests, the
+2 048-case comparison and the identity are untouched (only the BUILD census moved, 990/8 -> 989/9).
+
 `python tools/port_platform.py` must read **5/5 AND N/N** units compiling, **N passed 0 failed on ALL
 THREE test sets** (`91` / `49` / `578` today), the link's distinct count with its provenance split, and
 **baseline = RESOLVED + still-missing** with `NEWLY undefined` as its own line;
 `port_code_check.py` must read `differing: 0`; `port_code_proto.py` must read **0 incompatibles**; and
-`python tools/port_build.py --be` must still read **990/990, 8 excluded**. No gate is owed as long as
+`python tools/port_build.py --be` must still read **989/989, 9 excluded** (and print its prune), and
+`python tools/port_host_names.py --check` must read **PASS**. No gate is owed as long as
 no runner byte moves — if one does, the full batch rules apply: gate PASS with `--check-rows` clean
 under the five `TLS_NATIVE_*` vars, zero `[NativeCheck]` of every kind, no `[NativeLeak]`,
 `[NativeMem] … 0 differing` and 0 non-RAM, `[NativeFifo]` with a non-zero stream(s) compared and
@@ -828,7 +905,7 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-GC` are used; **`AP-GD` is free**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-GD` are used; **`AP-GE` is free**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`. **The control tag for the
-next session is `base_next66`** (`base_next65` is AP-GC's, and it read 321 000 blks at frames 180 AND
-300, shadow 0 page(s) differ, exit 0, `[AuroraPublish]` 500 / 233 / 16 / failures 0).
+next session is `base_next67`** (`base_next66` is AP-GD's and read 321 000 blks at frames 180 AND 300,
+shadow 0 page(s) differ, exit 0 - and AP-GC's `base_next65` read the same).

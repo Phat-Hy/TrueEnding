@@ -17,3 +17,16 @@ __init_hardware.c
 # `OSSwitchFPUContext`); on x86-64 the OS layer provides real threads and no PPC exception model.
 OSAlarm.c
 OSContext.c
+# 5c.46 AP-GD (BATCH 28): `init_user.c` exports EXACTLY ONE external symbol, `exit` - its
+# `__init_user` is an `asm` body this pipeline already REMOVES and `__init_cpp` is static - and **no
+# object under build/port_be has an undefined reference to it** (measured: `tools/port_host_names.py`,
+# and a per-object `nm --undefined-only` census). So the guest's `exit` is DEAD CODE whose only effect
+# was to SHADOW the MinGW CRT's `exit`: `init_user.o` is linked explicitly, `libmingw32.a` is an
+# archive whose members are pulled only for symbols nothing else defines, so the guest's body won and
+# the CRT's own `__tmainCRTStartup` -> `exit` call ran GUEST code. That is AP-GA's SIGSEGV, and it is
+# structural rather than a mistake in its own `main`. Excluding the unit removes the shadow, so the
+# CRT gets its own `exit` back and the hazard is GONE rather than managed. The port writes
+# `__init_user` itself when the entry chain is paid (item 0c) - the unit costs it nothing.
+# MEASURED before/after in `build/host_exit_probe.c`: a program that returns from `main` died with
+# 0xC0000005 in the guest walk and now exits 0 through the CRT.
+init_user.c
