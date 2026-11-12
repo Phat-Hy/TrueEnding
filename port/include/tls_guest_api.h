@@ -634,6 +634,54 @@ void atn_HUD_projectWorldPoints(void *self, void *obj);
 extern u8 lbl_8087EFB4;    /* a pointer WORD: the struct the concat arm and the ROOT read  */
 extern u8 lbl_8087EF40;    /* a pointer WORD: the global matrix array the loop fills       */
 
+/* =============================================================================================
+ * 5c.46 AP-GI (BATCH 33): THE GAME'S `main` - `src/game_event_cutscene_actor.c:463`, retail
+ * **0x80479A18, `size:0x488` = 1 160 B, 290 instructions**, `port/code/main.c`.
+ *
+ * THE SYMBOL IS `guest_main`, AND THE RETAIL'S NAME IS REFUSED ON PURPOSE: the host CRT owns
+ * `main` and `tools/port_native_link.py`'s boot harness DEFINES it, so a second definition does not
+ * link. No compiled unit in the tree references the guest `main` - its only caller is the
+ * `bl main` at 0x800041B0 inside `__start`, an `asm` scaffold with no C body - so nothing is lost
+ * except `--call main`.
+ *
+ * **ONE DECLARATION IS HERE AND TWENTY-FIVE ARE NOT, AND THAT IS MEASURED.** `port_native_link.py`
+ * emits `void <name>(void) { halt; }` for every name in the link's gap and compiles that file with
+ * this header FORCE-INCLUDED, so a prototype with parameters here is a `conflicting types` ERROR on
+ * the stub - 38 diagnostics on the first link after `main` landed. This header is the LAYER'S API:
+ * the bodies the port IMPLEMENTS. `main`'s 21 callees and its 19 data symbols are declared in
+ * `port/code/main.c`, where they are USED, because every one of them is a REFERENCE and not an
+ * implementation: 20 of the 21 are new names in that link's gap (AP-GH's prediction, measured one
+ * link later) and the 21st, `strcpy`, is the CRT's.
+ * ============================================================================================= */
+void guest_main(void);
+
+/* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
+ * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
+ * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;
+ * `lbl_8087EFB4` was already placed by AP-GG), `lbl_807C8A98` is the `lis`-based two-word vtable,
+ * and the four `lbl_80775B*` are `lis`/`addi` object/string addresses the `.sda21` scan cannot see
+ * - so the body's data REFERENCES are 37 sites / 19 distinct addresses, and the "14 unplaced" in
+ * AP-GH's table is the instrument's blind spot rather than the count. */
+extern u8 lbl_8087EE90;    /* a pointer WORD: `fn_80047DCC`'s argument                      */
+extern u8 lbl_8087EE94;    /* a pointer WORD: g_TaskManager - `[0]` count, `[8]` entry array */
+extern u8 lbl_8087EE98;    /* a pointer WORD: read five times as a call argument              */
+extern u8 lbl_8087EEB8;    /* a pointer WORD: `fn_80069E50`'s argument                        */
+extern u8 lbl_8087EEE0;    /* a pointer WORD: `fn_80071D60`'s argument                        */
+extern u8 lbl_8087EF70;    /* a pointer WORD: `fn_800A5554`'s argument                        */
+extern u8 lbl_8087EFE8;    /* a pointer WORD: the two light calls' argument                   */
+extern u8 lbl_8087F0A8;    /* a pointer WORD: the struct with +8/+0x10/+0x14/+0x30/+0x4c      */
+extern u8 lbl_8087F4E8;    /* a pointer WORD: its object's +0x84 is compared with 1           */
+extern u8 lbl_8087F530;    /* a pointer WORD: three call arguments                            */
+extern u8 lbl_8087F534;    /* a pointer WORD: THE CLOCK STRUCT - six 64-bit deltas land here  */
+extern u8 lbl_8087F538;    /* a BYTE FLAG: the two lazy-init guards, read and written         */
+extern u8 lbl_8087F540;    /* a pointer WORD: its object's +0x1eb4 takes the one float store  */
+extern u8 lbl_8087F9A0;    /* a pointer WORD: the home-menu call's argument                   */
+extern u8 lbl_807C8A98;    /* the TWO-WORD VTABLE the lazy-init writes and both dispatches read */
+extern u8 lbl_80775B30;    /* a 0x10-byte object address the work block stores into a frame   */
+extern u8 lbl_80775B60;    /* a 0x10-byte object address, same                                */
+extern u8 lbl_80775B98;    /* a 0x14-byte object address, same                                */
+extern u8 lbl_80775BC8;    /* a 0x1e-byte string the work block's strlen/strcpy read          */
+
 #ifdef __cplusplus
 }
 #endif

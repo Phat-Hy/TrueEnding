@@ -206,49 +206,52 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 53, 1, { 0xC298D30B } },
-    { 54, 1, { 0x44A2CAE1 } },
-    { 55, 1, { 0x406DB619 } },
-    { 56, 4, { 0x00000000, 0x7FC00001, 0xCC000000, 0xC37E0000 } },
-    { 57, 13, { 0x00000000, 0xBD676DE6, 0xBD06E17C, 0x3F7F73B6, 0x00000000, 0xBF7F9533, 0xBBC9F56E, 0xBD68619E, 0x00000000, 0x3C035F54, 0xBF7FDB37, 0xBD053C07, 0x00000000 } },
-    { 58, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 59, 2, { 0x00000000, 0x28240BCB } },
-    { 60, 2, { 0x420A4760, 0x4004D33F } },
-    { 61, 1, { 0x00000000 } },
-    { 62, 1, { 0xC202CDDC } },
-    { 63, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 64, 1, { 0x4C000000 } },
-    { 66, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 67, 1, { 0x5F15AD53 } },
-    { 68, 1, { 0xFFFFFFFF } },
-    { 69, 1, { 0x00000000 } },
-    { 80, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 81, 13, { 0x00000000, 0xC491DCD4, 0x449534FC, 0x44906D2C, 0xC374C5A1, 0xC497E76C, 0x449B6432, 0x44960941, 0xC33533E4, 0x43267DE9, 0xC30309D0, 0xC4AC268C, 0xC48E5818 } },
-    { 82, 13, { 0x00000000, 0x400CFDC5, 0xC0015460, 0x420E7C3F, 0x42035C92, 0x420ED2C9, 0xC00CBD94, 0x40018BE3, 0x420A7FE6, 0x4203160D, 0x40054008, 0xC20E63C7, 0xC20A4E7A } },
-    { 83, 13, { 0x00000000, 0xC4291E31, 0x43DE66D6, 0xC42D927E, 0x413674A3, 0xC3DCF824, 0xC4131C15, 0xC3AAF705, 0xC2182D4B, 0xC43AD46C, 0xC29E979F, 0xC42EC650, 0xC260B726 } },
-    { 92, 1, { 0xC0093C4A } },
-    { 106, 1, { 0xC4975105 } },
-    { 107, 1, { 0x4499AE52 } },
-    { 108, 1, { 0x4203543C } },
-    { 109, 4, { 0x00000000, 0xC2D940A8, 0xC49E0CBC, 0x448E524F } },
-    { 110, 13, { 0x00000000, 0xBC737E5C, 0x3F7FF4AC, 0xBC36FC43, 0x00000000, 0x3D414E77, 0xBC2B4F46, 0xBF7FB364, 0x00000000, 0xBF7FAFBB, 0xBC7BD847, 0xBD40A2EE, 0x00000000 } },
-    { 111, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 112, 2, { 0x00000000, 0x66A83D70 } },
-    { 113, 2, { 0x40010117, 0x420A2B8A } },
-    { 114, 1, { 0xC20614D5 } },
-    { 115, 1, { 0x00000000 } },
-    { 116, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 117, 1, { 0xC202AF50 } },
-    { 119, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 120, 1, { 0xFF1A4567 } },
-    { 121, 1, { 0x00000002 } },
-    { 122, 1, { 0x81703006 } },
-    { 133, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 134, 13, { 0x00000000, 0x41B2549C, 0x43FD6057, 0xC342218E, 0x41A6E372, 0xC4D5DFD6, 0xC4AFF5C0, 0xC4BE9726, 0xC49ED25C, 0x44DF429D, 0x44B114E0, 0x44CAF5D1, 0x44A66D6F } },
-    { 135, 13, { 0x00000000, 0x4005C922, 0xC20FB619, 0x420A28A4, 0x40085BB3, 0x420FED76, 0x4001065D, 0x420A5418, 0xC20EC897, 0x420A4D0A, 0x4000D8E1, 0x400C9CCC, 0x400831BB } },
+    { 53, 1, { 0x00000000 } },
+    { 54, 1, { 0x405B09E0 } },
+    { 55, 1, { 0x415CBAAC } },
+    { 56, 1, { 0x7FC00001 } },
+    { 57, 4, { 0x00000000, 0x4121924A, 0xC48ACA62, 0x449496AE } },
+    { 58, 13, { 0x00000000, 0x3EC3F64C, 0xBF21BBE0, 0x3F2C9009, 0x00000000, 0x3F36A618, 0xBE85D584, 0xBF266CFE, 0x00000000, 0x3F164010, 0x3F3AD0ED, 0x3EB38FCE, 0x00000000 } },
+    { 59, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 60, 2, { 0x00000000, 0x4BED857C } },
+    { 61, 2, { 0xC008C0E3, 0xC20630E6 } },
+    { 62, 1, { 0x42021A31 } },
+    { 63, 1, { 0x00000000 } },
+    { 64, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 65, 1, { 0x4000CFFC } },
+    { 67, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 68, 1, { 0xD0F370D8 } },
+    { 69, 1, { 0xFFFFFFFF } },
+    { 70, 1, { 0x00000000 } },
+    { 81, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 82, 13, { 0x00000000, 0xC0CDFB9E, 0x41529BB9, 0xC31B3EF7, 0xC3531FB6, 0x428489F1, 0xC26C85D8, 0x448C0E93, 0x446FF08F, 0x4492CD0B, 0xC299D2E9, 0x42885762, 0x4497D624 } },
+    { 83, 13, { 0x00000000, 0xC2034D66, 0x4206858D, 0xC20EE988, 0xC004FF47, 0xC00533FA, 0xC2023311, 0x400D513C, 0xC005FB6B, 0x400C59CE, 0x400596D5, 0x400D7A30, 0x400D47CF } },
+    { 84, 13, { 0x00000000, 0x4510BE6B, 0x4220F204, 0xC275323B, 0x449749AB, 0x44893502, 0xC356B418, 0xC4A28B1A, 0xC1155FFC, 0xC5110430, 0xC49C2AFA, 0x3F475347, 0xC4A75DD1 } },
+    { 93, 1, { 0x415C87F1 } },
+    { 107, 1, { 0x00000000 } },
+    { 108, 1, { 0xC29D4F54 } },
+    { 109, 1, { 0x4514397B } },
+    { 110, 1, { 0x406A4D27 } },
+    { 111, 4, { 0x00000000, 0x44A35C89, 0xC48D1351, 0x430BC5AC } },
+    { 112, 13, { 0x00000000, 0xBF7FFF7D, 0x3B808060, 0x00000000, 0x00000000, 0x3B808060, 0x3F7FFF7F, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xBF7FFFFE, 0x00000000 } },
+    { 113, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 114, 2, { 0x00000000, 0x2A5930D2 } },
+    { 115, 2, { 0x4198C951, 0x41D0727C } },
+    { 116, 1, { 0xC0089747 } },
+    { 117, 1, { 0x00000000 } },
+    { 118, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 119, 1, { 0x00000000 } },
+    { 121, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 122, 1, { 0xA4F533BA } },
+    { 123, 1, { 0x00000002 } },
+    { 124, 1, { 0x81703006 } },
+    { 135, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 136, 13, { 0x00000000, 0xC2852E25, 0x420B8307, 0xC288EB9F, 0xBD422D00, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001 } },
-    { 145, 1, { 0xC005E4E5 } },
-    /* 21 kind(s) covered */
+    { 137, 13, { 0x00000000, 0x42026380, 0x420300DF, 0x4005D8B2, 0x4203E069, 0x400C2EB4, 0x400D0A83, 0xC203AE06, 0xC20B2DAD, 0x40083328, 0x42037C67, 0x400C4E9A, 0xC20A4D31 } },
+    { 138, 13, { 0x00000000, 0x449A89CE, 0x4492EE89, 0x414D998F, 0xC481B8CE, 0xC4808DA9, 0xC494A602, 0xC4A4FBA6, 0xC2A1AD9C, 0x414B8B8A, 0xC255AFD6, 0x44962ED5, 0x449A72D0 } },
+    { 147, 1, { 0x400D4867 } },
+    { 161, 1, { 0x00000000 } },
+    /* 22 kind(s) covered */
 };
 
 
@@ -3362,10 +3365,169 @@ static void test_hud_project_world_points(void) {
        "restored: both `.bss` pointer words hold the image's own values again");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GI (BATCH 33): `test_guest_main` - the game's `main` (retail 0x80479A18, 290
+ * instructions) driven ONCE, by hand, through the same case the two harnesses compare.
+ *
+ * WHAT IT ASSERTS, AND WHY EACH ONE IS A NUMBER A PERSON CAN CHECK:
+ *   1. THE NINETEEN DEFSYM PLACEMENTS, by ADDRESS - the instrument AP-GG used. A wrong placement
+ *      makes `&lbl_X != 0xX` here rather than a differing line far away.
+ *   2. THE 18-WORD `stmw` SAVE, THE SAVED SP AND THE LR SLOT. The case POISONED all 0xa8 bytes of
+ *      the modelled frame, so "the body wrote exactly these words" is a comparison and not a
+ *      coincidence: 0x81803000 at -0xa0 (the `stwu`), 0x800041B4 at +4 (`__start`'s `bl main` is
+ *      at 0x800041B0, so its return address is the next instruction), and eighteen ZEROS at
+ *      -0x48..-0x0c (the declared entry registers - AP-GE's precedent).
+ *   3. THE SIX 64-BIT DELTAS, as hand-computed integers. The clock is `base + k*step` with base
+ *      0x00000010FFFFFF00 and step 0x40000000, so the six reads of one iteration are
+ *      0x11_3FFFFF00, 0x11_7FFFFF00, 0x11_BFFFFF00, 0x11_FFFFFF00, 0x12_3FFFFF00, 0x12_7FFFFF00 and
+ *      the three `subfc`/`subfe` pairs are (lo 0x40000000, hi 0), (0x40000000, 0) and
+ *      (0x40000000, **1**) - the third one carries, which is what makes the borrow chain visible.
+ *      THE DELTAS ARE ITERATION-INVARIANT, so two iterations leave the same six words as one.
+ *   4. THE CALL LOG: 45 calls for row 0 with no tasks (`1 + 2 * 22`), the FIRST FOUR named, and the
+ *      LAST one named. The count is the formula, not a measurement copied from the run.
+ *   5. THE TWO LAZY-INIT ARMS: with the flag clear the body BUILDS `{0x8047A424, 0x8047A410}` at
+ *      `lbl_807C8A98`; with the flag SET the case's own `{0x80500100, 0x80500110}` survives and the
+ *      dispatches call the case's addresses instead. Two different observables, one bit.
+ *   6. THE FLOAT STORE on the row where `lbl_8087F540` is non-zero: `1.5f` = 0x3FC00000.
+ *   7. THE TASK LOOP: `g_TaskManager[0] = 1` adds one `bctrl` per iteration, and the entry's own
+ *      object is the call's `r4` - so the loop's two walks are distinguishable.
+ *   8. THE OBJECT-ADDRESS WORDS ARE NOT FOLLOWED: nothing in this test reads a zero task entry
+ *      (that is the block `port/code/main.c` refuses to drive).
+ * **IT RESTORES EVERY IMAGE WORD IT PLANTS** (trap (RRRR)) and asserts the restoration.
+ * ============================================================================================= */
+static void test_guest_main(void) {
+    static const u32 s_addr[16] = {
+        0x8087EE90u, 0x8087EE94u, 0x8087EE98u, 0x8087EEB8u,
+        0x8087EEE0u, 0x8087EF70u, 0x8087EFB4u, 0x8087EFE8u,
+        0x8087F0A8u, 0x8087F4E8u, 0x8087F530u, 0x8087F534u,
+        0x8087F538u, 0x8087F540u, 0x8087F9A0u, 0x807C8A98u
+    };
+    u32 saved[16];
+    unsigned int i;
+
+    /* ---- 1. the nineteen placements, by ADDRESS ---- */
+    ok((u32)(uintptr_t)&lbl_8087EE90 == 0x8087EE90u &&
+       (u32)(uintptr_t)&lbl_8087EE94 == 0x8087EE94u &&
+       (u32)(uintptr_t)&lbl_8087EE98 == 0x8087EE98u &&
+       (u32)(uintptr_t)&lbl_8087EEB8 == 0x8087EEB8u,
+       "the four `.sda21` words lbl_8087EE90/94/98/B8 are placed at their own addresses");
+    ok((u32)(uintptr_t)&lbl_8087EEE0 == 0x8087EEE0u &&
+       (u32)(uintptr_t)&lbl_8087EF70 == 0x8087EF70u &&
+       (u32)(uintptr_t)&lbl_8087EFE8 == 0x8087EFE8u &&
+       (u32)(uintptr_t)&lbl_8087F0A8 == 0x8087F0A8u,
+       "and so are lbl_8087EEE0/EF70/EFE8/F0A8");
+    ok((u32)(uintptr_t)&lbl_8087F4E8 == 0x8087F4E8u &&
+       (u32)(uintptr_t)&lbl_8087F530 == 0x8087F530u &&
+       (u32)(uintptr_t)&lbl_8087F534 == 0x8087F534u &&
+       (u32)(uintptr_t)&lbl_8087F538 == 0x8087F538u &&
+       (u32)(uintptr_t)&lbl_8087F540 == 0x8087F540u &&
+       (u32)(uintptr_t)&lbl_8087F9A0 == 0x8087F9A0u,
+       "and lbl_8087F4E8/F530/F534/F538/F540/F9A0 - six more from the same scan");
+    ok((u32)(uintptr_t)&lbl_807C8A98 == 0x807C8A98u,
+       "lbl_807C8A98 is the `lis`-based two-word vtable, at its address");
+    ok((u32)(uintptr_t)&lbl_80775B30 == 0x80775B30u &&
+       (u32)(uintptr_t)&lbl_80775B60 == 0x80775B60u &&
+       (u32)(uintptr_t)&lbl_80775B98 == 0x80775B98u &&
+       (u32)(uintptr_t)&lbl_80775BC8 == 0x80775BC8u,
+       "and the four `lis`/`addi` addresses (B30/B60/B98/BC8) the `.sda21` scan cannot see");
+
+    for (i = 0; i < 16u; ++i) saved[i] = load_word(s_addr[i]);
+
+    /* ---- 2. ROW 0, no tasks: the widest path ---- */
+    tls_case_write(53u, store_word);          /* m = 0 -> row 0, tasks 0 */
+    tls_platform_set_time(TLS_TIME_VIRTUAL, 60750000u);
+    tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+    tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+    guest_main();
+
+    /* the frame: the `stwu`'s saved SP, the LR slot, and the 18 saved GPRs */
+    ok(load_word(TLS_CASE_MAIN_FRAME) == 0x81803000u,
+       "the `stwu r1,-160(r1)` stored the caller's SP 0x81803000 at -0xa0");
+    ok(load_word(TLS_CASE_MAIN_FRAME + 0xA4u) == 0x800041B4u,
+       "the LR slot holds __start's `bl main` return address, 0x800041B4");
+    for (i = 0; i < 18u; ++i) {
+        if (load_word(TLS_CASE_MAIN_FRAME + 0x58u + 4u * i) != 0u) break;
+    }
+    ok(i == 18u,
+       "all eighteen `stmw r14..r31` words are 0 - the DECLARED entry registers - over the WHOLE "
+       "extent, so a save that started at the wrong offset leaves poison and fails here");
+
+    /* the clock: six reads, three deltas, all six words hand-computed */
+    ok(load_word(TLS_CASE_MAIN_TR + 0x2Cu) == 0x40000000u &&
+       load_word(TLS_CASE_MAIN_TR + 0x28u) == 0u,
+       "delta 1 (t3 - t2) is lo 0x40000000 hi 0 - one step, no borrow");
+    ok(load_word(TLS_CASE_MAIN_TR + 0x5Cu) == 0x40000000u &&
+       load_word(TLS_CASE_MAIN_TR + 0x58u) == 0u,
+       "delta 2 (t5 - t4) is lo 0x40000000 hi 0 - the borrow is INSIDE the pair");
+    ok(load_word(TLS_CASE_MAIN_TR + 0x14u) == 0x40000000u &&
+       load_word(TLS_CASE_MAIN_TR + 0x10u) == 1u,
+       "delta 3 (t6 - t1) is lo 0x40000000 hi 1 - FIVE steps, which crosses into the high word: a "
+       "model that swapped subfc's operands cannot produce this");
+
+    /* the call log: the count is the FORMULA (1 + 2 * 22), and the ends are named */
+    ok(s_mn_n == 45u && s_mn_lost == 0u,
+       "45 calls: taskManager_initSystem once, then 22 per iteration over two iterations");
+    ok(s_mn_fn[0] == 0x8047A4C8u && s_mn_fn[1] == 0x8047A424u &&
+       s_mn_fn[2] == 0x80479EA0u && s_mn_fn[3] == 0x80500100u,
+       "the first four calls are taskManager_initSystem, the built vtable's word 0 (0x8047A424), "
+       "fn_80479EA0, and the vtable fn_80479EA0 handed back through the FRAME (the case's 0x80500100)");
+    ok(s_mn_fn[44] == 0x80570CFCu,
+       "the last call is homeMenu_returnToWiiMenu - the chain's end, and the loop's last write");
+
+    /* the lazy-init arm: with the flag clear the body BUILDS the two words */
+    ok(load_word(0x807C8A98u) == 0x8047A424u && load_word(0x807C8A9Cu) == 0x8047A410u,
+       "init_done = 0: the body built {fn_8047A424, fn_8047A410} at lbl_807C8A98");
+    ok(load_word(0x8087F538u) >> 24 == 1u,
+       "and the BYTE flag lbl_8087F538 is 1 - the second iteration's arm tests it and skips");
+
+    /* ---- 3. the f540 arm: the one float store ---- */
+    tls_case_write(215u, store_word);         /* m = 3 -> row 3, the f540 bit */
+    tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+    tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+    guest_main();
+    ok(load_word(TLS_CASE_MAIN_F540 + 0x1EB4u) == 0x3FC00000u,
+       "row 3: `stfs f1, 7860(r3)` wrote 1.5f = 0x3FC00000 - the only float store in the body");
+
+    /* ---- 4. the init_done arm: the case's vtable must SURVIVE ---- */
+    tls_case_write(107u, store_word);         /* m = 1 -> row 1, init_done */
+    tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+    tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+    guest_main();
+    ok(load_word(0x807C8A98u) == TLS_CASE_MAIN_VT0FN,
+       "init_done = 1: the case's planted FUNCTION word survives - a body that ignored the flag "
+       "would overwrite it with fn_8047A424 and fail here");
+    ok(s_mn_fn[1] == TLS_CASE_MAIN_VT0FN,
+       "and the dispatch calls the CASE's function (0x80500100), not the body's own 0x8047A424");
+
+    /* ---- 5. the fog/item arm SKIPPED: four fewer calls, and the count says so ---- */
+    tls_case_write(161u, store_word);         /* m = 2 -> row 2, the fog/item bit */
+    tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+    tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+    guest_main();
+    ok(s_mn_n == 41u,
+       "row 2: 41 calls, not 45 - the fog and item calls are skipped on BOTH iterations");
+
+    /* ---- 6. THE TASK LOOP: one task adds one `bctrl` per iteration ---- */
+    tls_case_write(485u, store_word);         /* m = 8 -> row 0, tasks = 1 */
+    tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+    tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+    guest_main();
+    ok(s_mn_n == 47u,
+       "tasks = 1: 47 calls (45 + one task dispatch per iteration), and `lost` is still 0");
+    ok(s_mn_fn[23] == TLS_CASE_MAIN_VT0FN && s_mn_r4[23] == TLS_CASE_MAIN_OBJ,
+       "the task dispatch calls the ENTRY's object slot (+4) and passes the object itself in r4");
+    ok(s_mn_r3[23] == TLS_CASE_MAIN_TASKS + 0x04u,
+       "and r3 is the entry + 4 - `addi r3, r15, 4` at 0x80479E64");
+
+    /* ---- 7. put the image's own words back (trap (RRRR)) ---- */
+    for (i = 0; i < 16u; ++i) store_word(s_addr[i], saved[i]);
+    ok(load_word(0x8087F538u) == saved[12] && load_word(0x807C8A98u) == saved[15],
+       "restored: the flag byte and the vtable word hold the image's own values again");
+}
+
 int main(void) {
     tls_boot_state st;
-    int64_t c1;
-    if (!tls_boot_map_regions()) {
+    int64_t c1;    if (!tls_boot_map_regions()) {
         __builtin_printf("code test: MEM1/MEM2 could not be mapped\n");
         return 2;
     }
@@ -3379,6 +3541,9 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
+    /* AP-GI: the FRAME WRITER - `fn_80479EA0`/`fn_8047A158` store a pointer into the CALLER'S
+     * FRAME, which is a guest address, so their recorders write through this hook. */
+    tls_case_set_writer(store_word);
     __builtin_printf("=== code layer test (AP-FA .. AP-GE) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
@@ -3502,6 +3667,11 @@ int main(void) {
     /* AP-GG: THE LAST BODY OF THE PHASE 1 TIMELINE - the copy-out/copy-back ORDER, the two arms of
      * the loop, and the two pointer WORDS at the image's own `.bss` addresses. */
     test_hud_project_world_points();
+    tls_flush();
+    /* AP-GI: THE GAME'S `main` - the 18-word `stmw` save, the clock's six 64-bit deltas, the two
+     * lazy-init arms, the task loop and the whole 29-callee call log. LAST, because it plants
+     * NINETEEN words at the image's own addresses; it restores them, and nothing else reads them. */
+    test_guest_main();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

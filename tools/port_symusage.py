@@ -113,6 +113,8 @@ class Usage:
     def __init__(self, blob):
         self.blob = blob
         self._decl = set(declaration_spans(blob))
+        # AP-GI: the `bl`/`b`/`bla` target set, empty until `set_asm_text` is given the RETAIL text.
+        self._bl = frozenset()
         # AP-GA: THE TREE RENAMES ITS SYMBOLS WITH `#define`, ONE LINE ABOVE THE USE. `port_split.py`
         # mangles a guest symbol whose name collides with something the host headers also declare
         # (`PlayRecordCallback` -> `PlayRecordCallback_805F7050`) and injects the alias, so the TEXT
@@ -133,13 +135,37 @@ class Usage:
         pat = re.compile(r'\b' + re.escape(form) + r'\s*\(')
         return any(m.start() not in self._decl for m in pat.finditer(self.blob))
 
+    def _asm_called(self, form):
+        """AP-GI: A `bl <name>` IN AN `asm` BLOCK IS A CALL, AND `_called` CANNOT SEE IT.
+
+        The `name(` regex above only finds a call written as C. A body reached ONLY from an `asm`
+        block appears in the RETAIL text as `bl fn_800A5554` - no parenthesis - so the classifier
+        called it REFERENCE-ONLY and `port_defsym.py` PLACED IT AS DATA at its own address.
+        MEASURED on `main`'s 20 callees: 13 were placed as data (`PROVIDE(fn_800A5554 = ...)`),
+        which is AP-GA's wall one level down - in the native link a CALL to a `--defsym` absolute
+        address is a REL32 that cannot reach 0x8xxxxxxx, so the link truncates instead of failing.
+
+        This is trap (PPPP)'s shape in the CLASSIFIER: **a body can be called by an instruction and
+        not by an expression**, and a name-shaped instrument that only knows C sees nothing. `b` and
+        `bla` are included because a tail branch is an entry too (AP-GG's (WWWW): the retail's only
+        entry to one body in this tree is a `b`).
+
+        THE TARGETS ARE PRECOMPUTED IN ONE PASS (`set_asm_text`), not searched per name: the retail
+        text is 48 MB and a per-name regex over it is minutes of work for a set membership test."""
+        return form in self._bl
+
+    def set_asm_text(self, text):
+        """Build the `bl`/`b`/`bla` target set from the RETAIL text (`src/`), once."""
+        self._bl = frozenset(re.findall(r'(?:^|[\s;{}])b(?:la|l)?\s+([A-Za-z_]\w*)',
+                                        text, re.MULTILINE))
+
     def _present(self, form):
         return re.search(r'\b' + re.escape(form) + r'\b', self.blob) is not None
 
     def classify(self, names):
         for n in names:
             forms = [n] + self.spellings.get(n, [])   # the mangled name FIRST, then every alias
-            if any(self._called(f) for f in forms):
+            if any(self._called(f) or self._asm_called(f) for f in forms):
                 self.called.append(n)
             elif any(self._present(f) for f in forms):
                 self.referenced.append(n)

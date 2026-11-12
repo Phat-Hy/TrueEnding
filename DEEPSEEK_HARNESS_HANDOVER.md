@@ -22785,3 +22785,116 @@ of it was a verdict column nobody read.**
 > session against an estimate of two. **No runner byte moved** (binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`,
 > reconcile 2 887, 5/5 + 23/23, 91 + 49 + 611, link 164, `229 = 65 + 164`, `NEWLY undefined: 0`), so **no gate is owed**.
 > Detail: `docs/PHASE1_CODE_LAYER.md` §41.
+
+---
+
+> **§5c.46 AP-GI (BATCH 33): THE GAME'S `main` LANDS - AND THE TWO INSTRUMENTS THAT COULD NOT SEE ITS
+> CALLEES HAD THE SAME HOLE.** `main` (retail **0x80479A18**, `size:0x488` = 1 160 B, **290
+> instructions**, `src/game_event_cutscene_actor.c:463`) is WRITTEN, COMPARED, AUDITED, EMITTED BY A
+> THIRD IMPLEMENTATION AND MEASURED BY NINE MUTATIONS, in `port/code/main.c` - one statement per retail
+> word with its `@0x` citation. **`build/asm_diff.py`: 290 = 290 instructions, 65 printed
+> "differences" and ALL 65 are NAME-vs-ENCODING** (`bl <name>` vs `bl <decimal>`, `lis rX,<sym>@ha` vs
+> `lis rX,<decimal>`, `lwz rX,lbl_Y` vs `lwz rX,-disp(r13)`). **`tools/cite_diff.py`: 290 cited, 0
+> uncited** - its first run read 34 uncited and every one was a collapsed `lis`/`addi` pair or a
+> `cmpwi`/`bc` pair written as a RANGE, so the citations are now explicit pairs.
+>
+> **THE ONE STATEMENT WITHOUT A RETAIL WORD IS THE LOOP BOUND.** `main` is `for (;;)` - no epilogue, no
+> `lmw`, no `blr`, both back-edges jump to 0x80479A84 - so both models run **two** iterations and stop
+> AT the back-edge, and the report prints `it=2`. Two is not arbitrary: the two lazy-init arms test
+> their flag on every iteration, so two iterations drive "clear -> build" AND "set -> skip" in every
+> case for free. **THE `stmw` SAVES THE ENTRY REGISTERS**: all 18 of r14..r31 are still `__start`'s at
+> 0x80479A24 (r14/r15 are its two boot arguments), so both models DECLARE them 0 (AP-GE's precedent)
+> and the case POISONS all 0xa8 bytes of the modelled frame, which is what keeps the SAVE ITSELF a
+> compared field. The LR slot is NOT declared: `bl main` is at 0x800041B0, so the saved word is
+> **0x800041B4**.
+>
+> **THE CASE IS THE CALL LOG, NOT MEMORY - 96 SLOTS OF IT.** Five bits, eight rows
+> (`row = m % 8`, `tasks = (m / 8) % 4`, 2 048/54 = **37 ordinals**, census 13/8/8/8, **32 of 32
+> cells**): `init_done`, the fog/item gate, the one `stfs`, the `fn_8004D258` arm, and the `cntlzw`
+> pair that becomes `fn_80071D60`'s second argument. The payload is
+> `it= n= lost= lg= fw= sp= lr= tw= v0= v1= fl= ft=` - an FNV digest over every (function, r3..r7) in
+> order, the 0xa8-byte frame, the 0x60-byte clock struct, the two words at `lbl_807C8A98`, the byte
+> flag and the one float store. **`init_done` is driven with a DIFFERENT value on purpose**: if the
+> case planted the words the body builds, a body that ignored the flag would write identical values and
+> agree (trap (UUUU)'s family).
+>
+> **THE CLOCK IS NOW AN INPUT.** `main` stores six 64-bit deltas, and with a STILL virtual clock every
+> delta is 0 by construction and the three `subfc`/`subfe` pairs subtract a value from itself - the
+> operand ORDER would be unobservable. The platform gained ONE opt-in setter,
+> `tls_platform_set_virtual_time_step(u32)` (base, step 0x40000000 from 0x00000010FFFFFF00), chosen so
+> a carry happens INSIDE one iteration; the deltas are iteration-invariant. Step 0 - every body landed
+> before this one - is bit-for-bit the old behaviour.
+>
+> **AND THE TWO INSTRUMENTS THAT COULD NOT SEE ITS CALLEES HAD THE SAME HOLE.** `main` is an `asm`
+> body no compiled unit calls, so the link had never seen its 21 unwritten callees (AP-GH's (PPPP),
+> measured). Writing it pulled them in - and **`port_defsym.py` placed THIRTEEN OF THEM AS DATA**
+> (`PROVIDE(fn_800A5554 = 0x800A5554)`), because its classifier reads the tree with every `asm` body
+> REMOVED and replaced by a comment: `bl fn_800A5554` survives as prose, `fn_800A5554(` does not
+> exist, and the classifier's fall-through is "place it as data" - **AP-GA's wall one level down**.
+> `port_platform.py`'s split had the SAME hole and read all 20 as REFERENCE-ONLY (DATA). The fix is one
+> rule in one place: the `bl`/`b`/`bla` target set, built once from the RETAIL text
+> (`port_symusage.Usage.set_asm_text`), passed by both tools. **Trap (YYYY).**
+>
+> **AND THE PREDICTION WAS 185; THE MEASUREMENT IS 184.** AP-GH derived `164 -> 185` from "21 NEITHER
+> callees". `strcpy` is not in `build/native.exe` because nothing referenced it yet, so the price tool
+> read it NEITHER - but it is a CRT name and the first link that calls it pulls it from `libmingw32.a`.
+> **The price tool's NEITHER is a statement about the CURRENT binary, not about the CRT's archive**, and
+> it over-predicts by one for every host name.
+>
+> **A THIRD IMPLEMENTATION OF EVERY FIELD**: `build/a8_third.py` recomputes `n=`, `lg=`, `fw=`/`sp=`/
+> `lr=`, `tw=`, `v0=`/`v1=`, `fl=` and `ft=` from the lattice and the retail's structure, reading
+> NEITHER C file, over BOTH outputs: **74 compared, 0 mismatched**. Its first run read 0 of 37 on `lg=`
+> only, and its own first two defects were the instrument's (happy trap (XX) again): it hashed only the
+> used log slots instead of all 96, and it wrote the clock's high and low halves the wrong way round.
+> **NINE MUTATIONS**: 37 / 37 / 37 / 24 / 37 / 37 / 37 / 24 / 12. **M3's prediction was 13 and the
+> measurement 37** (inverting the flag test also makes the NON-init rows skip the build); **M4 READ 0
+> FIRST (trap (QQQQ))**: it patched one of the TWO arms that write the same global byte - an EQUIVALENT
+> PROGRAM - and with both patched it read 24, while the docstring's first arithmetic for that 24 said
+> 21 (rows 0..4 occur FIVE times, rows 5..7 four).
+>
+> **THE ONE BLOCK THE CASE CANNOT DRIVE**: a ZERO task entry reaches the 20-instruction init block at
+> 0x80479DBC and then executes `lwz r12, 4(0)` - a wild read the two models cannot agree on. The case
+> gives every entry a non-zero object, so that block's seven callees (`strlen`,
+> `field_initGridPoints`, `mem_free`, `mem_getAllocSize`, `strcpy`, `sky_renderStub`,
+> `msl_releaseRefCount`) are REFERENCED and never EXECUTED (trap (MMM)), and the mutation harness
+> records it as a hole it cannot measure rather than as a pass.
+>
+> **WHAT MOVED, ALL MEASURED**: the link's gap **164 -> 184 distinct** (+20 code names),
+> `CALLED 183 = A178 + B1 + C3 + D1`, `REFERENCE-ONLY (DATA) 0`, `absent 1`; the tracked baseline is
+> UNTOUCHED at `229 = RESOLVED 65 + still-missing 164` and **`NEWLY undefined (20)` is its own line
+> naming all twenty - the first time it has not been 0, and it is the mechanism working**. The data
+> layer `611 = 383 + 225 + 3` -> **`643 = 395 + 245 + 3`**. Units 23 -> **24**, checks 611 -> **638**
+> (`test_guest_main`, 27 checks, whose FIRST failure was its own assumption - it asserted the case's
+> TABLE CONTENTS where the body calls the WORD: trap (ZZZZ)). `port_code_price.py` **184 = 183 +
+> `WinMain`, share 0.146 % -> 0.541 %**, provenance config 17 -> 26, 26 checked / 0 FAILED.
+> `port_boot_order.py` **184 missing, READY 164 / BLOCKED 19, and 21 OF THE MISSING ARE NOW ON THE
+> ENTRY PATH** (was 1) - `main` is on it and its callees are in the gap, and the BLOCKED set names its
+> blockers. `port_native_link.py` pass 1 **184 distinct, LINKED, 183 stubs, `--run` exit 0**, `--entry`
+> still HALTS at `__init_cpp_exceptions`, and **`--run --call guest_main` EXECUTES THE GAME'S OWN
+> `main` and halts at `taskManager_initSystem (not native yet)`** - the first time this project has run
+> the game's frame loop at all. `port_build.py --be` **989/989 with 9 excluded, UNCHANGED** (no `src/`
+> change), `port_host_names.py --check` PASS, `port_code_proto.py` **58 = 58 + 0** with 29 = 18 + 11.
+>
+> **REFUSED**: the zero-entry block (a wild read at address 4); the SYMBOL `main` (the host CRT owns it
+> and the boot harness defines it - no compiled unit references the guest `main`, so only `--call main`
+> is lost and the port's body is `guest_main`); a still clock; `<string.h>` in the body (the tree's
+> `types.h` declares `memset`/`memcpy` with u32 counts and the CRT's are size_t - trap (DDDDD)); the 25
+> callee prototypes in `tls_guest_api.h` (the stub generator force-includes it and emits `void X(void)`
+> - 38 `conflicting types` diagnostics, trap (BBBBB)); the four function addresses as SYMBOLS (a
+> symbol's address is a HOST address in the two harnesses, so the stored frame words would disagree -
+> they are macros); and trading the price tool's NEITHER for the CRT (see 185 vs 184).
+> **PLACED** nineteen data symbols, twelve of them new. **INTRODUCED** `port/code/main.c`, kind 53 with
+> its eight rows and 96-slot log, the 25 recorders, `tls_case_set_writer`, the two clock constants,
+> `o_guest_main`/`o_cntlzw`, `test_guest_main`, `tls_platform_set_virtual_time_step`,
+> `build/a8_third.py`, `build/a8_mutations.py`, the 54-kind updates to `a6_shape`/`a6_third`/
+> `a6_mutations`/`a6_stride_third`/`a7_third` (the stride tool's ordinal range was `range(38)` and
+> counted an ordinal that no longer exists), the `bl`-target rule in `port_symusage.py` and its two
+> callers, and SIX traps - **(YYYY)** an `asm`-only callee is ABSENT from a tree that removes `asm`
+> bodies and gets PLACED AS DATA, **(ZZZZ)** the word at a global is the call TARGET and not a pointer
+> to a table, **(AAAAA)** a mutation that patches one of two writes to the same global is an EQUIVALENT
+> PROGRAM, **(BBBBB)** a prototype in the API header is a compile error in the stub generator,
+> **(CCCCC)** a predicted count must come from the occurrence table and not from arithmetic in prose,
+> and **(DDDDD)** `<string.h>` on a guest body is a conflicting declaration.
+> **NO RUNNER BYTE MOVED** - nothing under `recomp/` or `port/native/` was touched - so **no gate is
+> owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887. Detail:
+> `docs/PHASE1_CODE_LAYER.md` §42.

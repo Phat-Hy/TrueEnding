@@ -555,7 +555,15 @@ enum tls_case_fn {
      * Its report arm is `cnt= g0= gl= dg= d0= dd= nr= w5c= rd= la= lt=` (see the arm). */
     TLS_CASE_HUDPROJ = 52,       /* atn_HUD_projectWorldPoints (retail 0x8009F4AC) */
 
-    TLS_CASE_KINDS = 53
+    /* 5c.46 AP-GI (BATCH 33): THE GAME'S `main`. Retail 0x80479A18, 1 160 B, 290 instructions,
+     * `src/game_event_cutscene_actor.c:463`. **THE CASE IS 96 CALL-SITE LOG ENTRIES, NOT MEMORY**: the
+     * body's observable is the sequence of 29 callees with their argument registers, and the only
+     * memory it writes is one 0x60-byte clock struct, the 0xa8-byte frame (18 saved GPRs + the LR
+     * slot + five temps) and the two-word vtable the lazy-init arm builds. Its report arm is
+     * `it= n= lost= lg= fw= tw= v0= v1= fl= ft=` (see the arm). */
+    TLS_CASE_MAIN = 53,          /* guest_main (retail `main`, 0x80479A18) */
+
+    TLS_CASE_KINDS = 54
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -1681,6 +1689,253 @@ static unsigned int tls_case_init_slot(unsigned int index, unsigned int k) {
     return TLS_CASE_INIT_FN(k);
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GI (BATCH 33): THE GAME'S `main` - THE BLOCKS, THE ROW LATTICE AND THE 25 RECORDERS.
+ *
+ * `guest_main` (retail 0x80479A18, 290 instructions) is the frame loop, and **its observable is a
+ * CALL SEQUENCE**: 29 distinct callees, 34 `bl` sites and 5 `bctrl` sites, and the only memory it
+ * writes is one 0x60-byte clock struct, its own 0xa8-byte frame and the two-word vtable the
+ * lazy-init arm builds. Not one of its callees is landed (AP-GH measured 21 of the 29 as
+ * "NEITHER"), and three of the twenty-one are bodies in their own right - so the case cannot be a
+ * memory diff of the callees' work. It is a LOG of (function, r3..r7) per call, exactly the AP-FD
+ * shape, at 96 slots because a case makes up to 91 calls (2 iterations x 30 + 2 tasks + the
+ * prologue's own call).
+ *
+ * THE 19 POINTER/BYTE WORDS AT THEIR OWN IMAGE ADDRESSES ARE THE CASE'S INPUT, and planting them is
+ * the point: the body loads each one with `lwz rX, -disp(r13)` and the two models read the SAME
+ * word, so a wrong DEFSYM PLACEMENT in either link is a differing line rather than a silent split
+ * (AP-GG's `lbl_8087EFB4`/`lbl_8087EF40` argument, at fifteen times the width). **Trap (RRRR)
+ * applies to the whole arm**: these are FIXED IMAGE ADDRESSES, so the 2 048-case run writes over
+ * the loaded image - `code_test.c`'s `test_guest_main()` therefore runs FIRST, restores what it
+ * plants, and nothing else in this layer reads any of the nineteen.
+ *
+ * THE FRAME IS POISONED THROUGH `TLS_CASE_MAIN_FRAME`, NOT THROUGH A SCRATCH BLOCK, because the
+ * modelled `r1` is a guest address the body hands to two callees (AP-FY part 7). It is 0xa8 bytes:
+ * [0x81802F60, 0x81803008) - the `stwu`'s saved SP at -0xa0, the 18 `stmw` words at -0x48..-0x0c,
+ * the LR slot at +4 and five temps.
+ * ============================================================================================= */
+#define TLS_CASE_MAIN_TR      (TLS_CASE_SCRATCH + 0x40000u)  /* 0x100: lbl_8087F534's struct    */
+#define TLS_CASE_MAIN_MGR     (TLS_CASE_SCRATCH + 0x40200u)  /* 0x40: g_TaskManager            */
+#define TLS_CASE_MAIN_TASKS   (TLS_CASE_SCRATCH + 0x40300u)  /* 0x60: 4 entries x 0x14         */
+#define TLS_CASE_MAIN_OBJ     (TLS_CASE_SCRATCH + 0x40400u)  /* 0x40: two task objects         */
+#define TLS_CASE_MAIN_VT0     (TLS_CASE_SCRATCH + 0x40500u)  /* 0x10: fn_80479EA0's answer      */
+#define TLS_CASE_MAIN_VT1     (TLS_CASE_SCRATCH + 0x40600u)  /* 0x10: fn_8047A158's answer      */
+#define TLS_CASE_MAIN_F0A8    (TLS_CASE_SCRATCH + 0x40700u)  /* 0x60: lbl_8087F0A8's struct     */
+#define TLS_CASE_MAIN_F4E8    (TLS_CASE_SCRATCH + 0x40800u)  /* 0x90: lbl_8087F4E8's struct     */
+#define TLS_CASE_MAIN_F540    (TLS_CASE_SCRATCH + 0x41000u)  /* 0x1ec0: lbl_8087F540's struct   */
+#define TLS_CASE_MAIN_BUF     (TLS_CASE_SCRATCH + 0x43000u)  /* 0x100: field_initGridPoints'    */
+#define TLS_CASE_MAIN_ALLOC   (TLS_CASE_SCRATCH + 0x43200u)  /* 0x40: mem_free's                */
+#define TLS_CASE_MAIN_VTAB    (TLS_CASE_SCRATCH + 0x43300u)  /* 0x10: lbl_807C8A98, planted     */
+#define TLS_CASE_MAIN_PT      (TLS_CASE_SCRATCH + 0x43400u)  /* 0x10: what lbl_8087EFB4 points at */
+#define TLS_CASE_MAIN_MISC    (TLS_CASE_SCRATCH + 0x43500u)  /* 0x200: eight argument blocks    */
+#define TLS_CASE_MAIN_FRAME   0x81802F60u                    /* THE MODELLED r1 - not scratch   */
+#define TLS_CASE_MAIN_FRAME_W 42u                            /* 0xa8 bytes = 42 words           */
+#define TLS_CASE_MAIN_VT0FN   0x80500100u                    /* the fn the case's vtables hold  */
+#define TLS_CASE_MAIN_VT1FN   0x80500110u
+
+/* **THE CLOCK IS AN INPUT, AND ITS STEP IS WHAT MAKES `subfc`/`subfe` OBSERVABLE.** The body reads
+ * `OSGetTime` six times per iteration and stores six 64-bit deltas. With a STILL clock every delta
+ * is 0 by construction and the operand ORDER of the three subfc/subfe pairs cannot be seen at all.
+ * The base and the step are the same two numbers on both sides (the platform's
+ * `tls_platform_set_virtual_time`/`_step` for the port, a modelled counter for the oracle), and the
+ * step is chosen so that carries happen INSIDE one iteration: base lo `0xFFFFFF00` + `0x40000000`
+ * carries into the high word on the first read, and again on the fifth - so at least one of the
+ * three deltas has a NON-ZERO high half and the borrow chain differs between pairs. */
+#define TLS_CASE_MAIN_TICK_BASE  0x00000010FFFFFF00ull
+#define TLS_CASE_MAIN_TICK_STEP  0x40000000u
+
+/* **THE ROW LATTICE: FIVE BITS, EIGHT ROWS, AND `tasks` AS THE SECOND AXIS.** 2 048 / 54 gives
+ * **37 ordinals** (index = 53 + 54m <= 2 047 -> m <= 36), so `row = m % 8` and
+ * `tasks = (m / 8) % 4` - the divisor is the modulus above it (trap (AAA)) - and the census is
+ * 13 / 8 / 8 / 8 over the four task counts with **32 of 32 (row, count) cells** reached (m = 32..36
+ * are the five extras, all at count 0).
+ *
+ * THE FIVE BITS ARE THE FOUR LIVE BRANCHES PLUS ONE ARM, one bit each:
+ *   bit 0  `init_done` - `lbl_8087F538`'s byte. 0 = the body BUILDS the vtable at `lbl_807C8A98`
+ *          (and the second iteration then finds the flag SET, so both paths run in every case);
+ *          1 = the case planted a DIFFERENT vtable there, so a body that rebuilt would overwrite
+ *          it AND call the wrong function. **This is the cell that makes the flag test observable**
+ *          - with the flag clear the rebuild writes identical words and nothing would differ
+ *          (trap (UUUU)'s family: a guard whose two arms write the same value is not driven).
+ *   bit 1  `*(lbl_8087F4E8 + 0x84) == 1` - 1 SKIPS the fog/item arm. Both arms of the `bc 12,2`.
+ *   bit 2  `*(lbl_8087F540) != 0` - the one `stfs` in the body.
+ *   bit 3  `*(lbl_8087F0A8 + 8) != 0` - the `fn_8004D258` arm, and its r6/r8 arguments.
+ *   bit 4  `*(lbl_8087F0A8 + 0x30) == 30` - the `cntlzw` pair at 0x80479D80, whose value is 1 or 0
+ *          and is `fn_80071D60`'s second argument, so the branch is a LOGGED ARGUMENT and not a
+ *          branch: 0x30 == 30 is the only input that makes the `srwi` produce 1.
+ * **A ZERO TASK ENTRY IS NOT A ROW.** It reaches the block at 0x80479DBC (the `strlen`/allocate/
+ * `strcpy`/`sky_renderStub` initialisation) and then falls into `lwz r12, 4(0)` at 0x80479E60 - a
+ * wild read. The case therefore gives EVERY entry a non-zero object pointer, the seven callees in
+ * that block are referenced but never executed, and the hole is measured by the mutation harness
+ * rather than hidden (see `port/code/main.c`'s header and trap (MMM)). */
+#define TLS_CASE_MAIN_ROWS 8u
+static const unsigned char tls_case_mn_rowbits[TLS_CASE_MAIN_ROWS][5] = {
+    { 0u, 0u, 0u, 0u, 0u },   /* 0: nothing armed - the widest path (all four live arms RUN) */
+    { 1u, 0u, 0u, 0u, 0u },   /* 1: init_done                                                  */
+    { 0u, 1u, 0u, 0u, 0u },   /* 2: the fog/item arm SKIPPED                                    */
+    { 0u, 0u, 1u, 0u, 0u },   /* 3: the float store RUNS                                        */
+    { 0u, 0u, 0u, 1u, 0u },   /* 4: fn_8004D258 RUNS                                            */
+    { 0u, 0u, 0u, 0u, 1u },   /* 5: fn_80071D60's r4 == 1                                       */
+    { 1u, 1u, 1u, 1u, 1u },   /* 6: all set                                                     */
+    { 1u, 0u, 1u, 0u, 1u }    /* 7: a MIXED row - no two bits are collinear                     */
+};
+static unsigned int tls_case_mn_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_MAIN_ROWS;
+}
+static unsigned int tls_case_mn_tasks(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_MAIN_ROWS) % 4u;
+}
+static unsigned int tls_case_mn_bit(unsigned int index, unsigned int k) {
+    return (unsigned int)tls_case_mn_rowbits[tls_case_mn_row(index)][k % 5u];
+}
+
+/* ---- THE 96-SLOT CALL LOG. A SECOND LOG, not the town one: `main` makes up to 91 calls and the
+ * 16-slot log's report is printed in full by four other kinds, so widening THAT one would have
+ * changed their lines. The stub below writes both. */
+#define TLS_CASE_MAIN_MAXCALL 96
+static unsigned int s_mn_fn[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_r3[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_r4[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_r5[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_r6[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_r7[TLS_CASE_MAIN_MAXCALL];
+static unsigned int s_mn_n;
+static unsigned int s_mn_lost;
+/* THE FRAME WRITER. `fn_80479EA0`/`fn_8047A158` store a POINTER into the CALLER'S FRAME, so the
+ * recorder needs a guest store and the two programs each install their own (the probe's
+ * `tls_be32_st` on mapped MEM1; the oracle's `mem_write32` into `s_ram`). One hook, one copy. */
+static void (*s_mn_wr)(unsigned int addr, unsigned int bits);
+static void tls_case_set_writer(void (*wr)(unsigned int addr, unsigned int bits)) { s_mn_wr = wr; }
+
+static void tls_mn_reset(void) {
+    int i;
+    for (i = 0; i < TLS_CASE_MAIN_MAXCALL; ++i) {
+        s_mn_fn[i] = 0u; s_mn_r3[i] = 0u; s_mn_r4[i] = 0u;
+        s_mn_r5[i] = 0u; s_mn_r6[i] = 0u; s_mn_r7[i] = 0u;
+    }
+    s_mn_n = 0u;
+    s_mn_lost = 0u;
+}
+static void tls_mn_rec(unsigned int fn, unsigned int r3, unsigned int r4,
+                       unsigned int r5, unsigned int r6, unsigned int r7) {
+    if (s_mn_n < (unsigned int)TLS_CASE_MAIN_MAXCALL) {
+        s_mn_fn[s_mn_n] = fn; s_mn_r3[s_mn_n] = r3; s_mn_r4[s_mn_n] = r4;
+        s_mn_r5[s_mn_n] = r5; s_mn_r6[s_mn_n] = r6; s_mn_r7[s_mn_n] = r7;
+    } else {
+        ++s_mn_lost;
+    }
+    ++s_mn_n;
+}
+static unsigned int tls_mn_digest(void) {
+    unsigned int h = 2166136261u, k;
+    for (k = 0; k < (unsigned int)TLS_CASE_MAIN_MAXCALL; ++k) {
+        h ^= s_mn_fn[k]; h *= 16777619u;
+        h ^= s_mn_r3[k]; h *= 16777619u;
+        h ^= s_mn_r4[k]; h *= 16777619u;
+        h ^= s_mn_r5[k]; h *= 16777619u;
+        h ^= s_mn_r6[k]; h *= 16777619u;
+        h ^= s_mn_r7[k]; h *= 16777619u;
+    }
+    h ^= s_mn_n; h *= 16777619u;
+    h ^= s_mn_lost; h *= 16777619u;
+    return h;
+}
+
+/* ---- THE 25 RECORDERS. Every one of `main`'s 29 callees that has no body in the tree is one of
+ * these: it records (fn, r3..r7) and returns a CASE-PLANTED value where the body reads one. They
+ * must NOT call the code layer (trap (YYY)) and they must not be clever - the body's branches are
+ * driven by the BLOCKS, so a recorder that decided something would be a second case. The four that
+ * are never called (`field_initGridPoints`, `mem_free`, `msl_releaseRefCount`, `sky_renderStub`) are
+ * defined anyway: their addresses are in the body's text, so the LINK needs them - and that is
+ * exactly the 20-name growth AP-GH predicted for the native build.
+ *
+ * THE ARGUMENTS `main` PASSES IN REGISTERS IT NEVER READS are recorded as they are: a `void(void)`
+ * callee has no argument registers of its own, so `taskManager_initSystem` records zeros and the
+ * statement is in the report. */
+void taskManager_initSystem(void) {
+    tls_mn_rec(0x8047A4C8u, 0u, 0u, 0u, 0u, 0u);
+}
+void fn_80479EA0(void *ctx, void *out, u32 flag) {
+    tls_mn_rec(0x80479EA0u, (unsigned int)(uintptr_t)ctx, (unsigned int)(uintptr_t)out, flag, 0u, 0u);
+    if (s_mn_wr) s_mn_wr((unsigned int)(uintptr_t)out, TLS_CASE_MAIN_VT0);
+}
+void fn_8047A158(void *ctx, void *out, u32 flag) {
+    tls_mn_rec(0x8047A158u, (unsigned int)(uintptr_t)ctx, (unsigned int)(uintptr_t)out, flag, 0u, 0u);
+    if (s_mn_wr) s_mn_wr((unsigned int)(uintptr_t)out, TLS_CASE_MAIN_VT1);
+}
+void fn_805A6BD8(void *p) {
+    tls_mn_rec(0x805A6BD8u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+f32 fn_805A6D14(void) {
+    /* the ONE callee whose answer travels in f1 (`stfs f1, 7860(r3)` at 0x80479C2C). Its value is a
+     * case constant, and it is FINITE so that the store is a bit-preserving word copy and not a NaN
+     * policy question (trap (TTTT)). */
+    tls_mn_rec(0x805A6D14u, 0u, 0u, 0u, 0u, 0u);
+    return 1.5f;
+}
+void fn_800A5554(void *p) {
+    tls_mn_rec(0x800A5554u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void atn_Model_updateAnimation(void *p) {
+    tls_mn_rec(0x800BDBC8u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void atn_Fog_apply(void *p) {
+    tls_mn_rec(0x800D2494u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_8004D124(void *p) {
+    tls_mn_rec(0x8004D124u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_800D2D7C(void *p) {
+    tls_mn_rec(0x800D2D7Cu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void atn_Task_pause(void *p) {
+    tls_mn_rec(0x800D2AD8u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_8044073C(void *p) {
+    tls_mn_rec(0x8044073Cu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_8004D258(void *a, u32 b, u32 c, u32 d, u32 e, u32 f) {
+    tls_mn_rec(0x8004D258u, (unsigned int)(uintptr_t)a, b, c, d, e);
+}
+void fn_80069E50(void *a, u32 b) {
+    tls_mn_rec(0x80069E50u, (unsigned int)(uintptr_t)a, b, 0u, 0u, 0u);
+}
+void fn_800BFAC4(void *p) {
+    tls_mn_rec(0x800BFAC4u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_80047DCC(void *p) {
+    tls_mn_rec(0x80047DCCu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_800CE6E0(void *p) {
+    tls_mn_rec(0x800CE6E0u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_800CECF0(void *p) {
+    tls_mn_rec(0x800CECF0u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void archive_mountCheckStatus(void *p) {
+    tls_mn_rec(0x805A6BDCu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void fn_80071D60(void *a, u32 b) {
+    tls_mn_rec(0x80071D60u, (unsigned int)(uintptr_t)a, b, 0u, 0u, 0u);
+}
+void homeMenu_returnToWiiMenu(void *p) {
+    tls_mn_rec(0x80570CFCu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void *field_initGridPoints(u32 n) {
+    tls_mn_rec(0x80084A78u, n, 0u, 0u, 0u, 0u);
+    return (void*)(uintptr_t)TLS_CASE_MAIN_BUF;
+}
+void *mem_free(u32 n) {
+    tls_mn_rec(0x800844D8u, n, 0u, 0u, 0u, 0u);
+    return (void*)(uintptr_t)TLS_CASE_MAIN_ALLOC;
+}
+void msl_releaseRefCount(void *p) {
+    tls_mn_rec(0x806952C4u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+void sky_renderStub(void *p) {
+    tls_mn_rec(0x800DCA6Cu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
+}
+
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
  * counter. AP-FQ needed it because this kind's log is longer than a line can print (a case can make
  * 2 slicer calls + up to 3 `mem_alloc` walks of 3 + up to 3 frees = 14), and a log that is only
@@ -1785,6 +2040,11 @@ static unsigned int tls_case_guest_stub(unsigned int addr, unsigned int r3, unsi
                                         unsigned int r5, unsigned int r6, unsigned int r7) {
     int slot;
     tls_case_call_rec(addr, r3, r4, r5, r6, r7);
+    /* AP-GI: the SAME five registers into `main`'s 96-slot log, because `main` is the first kind
+     * whose bctrl sites are part of its payload and the town log is 16 slots. Both programs reach
+     * this stub for a bctrl (the port through `tls_guest_call5`, the oracle by calling it), so the
+     * two logs cannot drift. */
+    tls_mn_rec(addr, r3, r4, r5, r6, r7);
     if (addr == TLS_CASE_CAC_ALLOC) {
         unsigned int p = TLS_CASE_DUNGEON_MEM + s_arena_calls * TLS_CASE_DUNGEON_MEMSZ;
         ++s_arena_calls;
@@ -2084,6 +2344,91 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_MAIN) {
+        /* AP-GI: `guest_main`'s blocks. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
+         * fifteenth time (traps (VV)/(TT)): ordinal 53 is above every closed interval in this
+         * function, so an arm placed lower would run some other kind's seeding, `return`, and leave
+         * both sides reading the previous case's operands - and AGREE.
+         *
+         * FOUR THINGS IT DOES THAT ARE THE CASE AND NOT BOOKKEEPING:
+         *   (1) IT POISONS EVERY BLOCK WHOLE, including the 0xa8-byte FRAME at its real modelled
+         *       address - so the 18 `stmw` words, the LR slot and the five temps are compared as
+         *       "poison or the body's write", which is what makes a 17-register save a differing
+         *       line instead of an invisible one.
+         *   (2) IT PLANTS THE NINETEEN IMAGE WORDS AT THEIR OWN ADDRESSES. The body reads each with
+         *       `lwz rX,-disp(r13)`; both models read the SAME word, so a wrong defsym placement in
+         *       either link is a differing line (AP-GG's argument, at fifteen times the width).
+         *       **THIS IS A GLOBAL SIDE EFFECT (trap (RRRR))**: the loaded image is written, so
+         *       `code_test.c`'s `test_guest_main()` runs FIRST and restores what it plants.
+         *   (3) IT GIVES EVERY TASK ENTRY A NON-ZERO OBJECT POINTER. Entry zero would run the
+         *       block at 0x80479DBC and then execute `lwz r12, 4(0)` - a wild read the two models
+         *       cannot agree on. That block is therefore referenced but never driven (trap (MMM)).
+         *   (4) IT DRIVES THE `init_done` BIT WITH A **DIFFERENT** VTABLE. If the case planted the
+         *       same two words the body builds, a body that ignored the flag would write identical
+         *       values and agree; it plants `VT0FN`/`VT1FN`, so a rebuild shows up twice - in
+         *       `v0=`/`v1=` and in the recorded function of the two dispatches. */
+        unsigned int i;
+        unsigned int tasks = tls_case_mn_tasks(index);
+        unsigned int inited = tls_case_mn_bit(index, 0u);
+        tls_case_calls_reset();
+        tls_mn_reset();
+        for (i = 0; i < 0x100u; i += 4u) store(TLS_CASE_MAIN_TR + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x040u; i += 4u) store(TLS_CASE_MAIN_MGR + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x060u; i += 4u) store(TLS_CASE_MAIN_TASKS + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x040u; i += 4u) store(TLS_CASE_MAIN_OBJ + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x010u; i += 4u) store(TLS_CASE_MAIN_VT0 + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x010u; i += 4u) store(TLS_CASE_MAIN_VT1 + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x060u; i += 4u) store(TLS_CASE_MAIN_F0A8 + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x090u; i += 4u) store(TLS_CASE_MAIN_F4E8 + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x1EC0u; i += 4u) store(TLS_CASE_MAIN_F540 + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x100u; i += 4u) store(TLS_CASE_MAIN_BUF + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x040u; i += 4u) store(TLS_CASE_MAIN_ALLOC + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x010u; i += 4u) store(TLS_CASE_MAIN_VTAB + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x010u; i += 4u) store(TLS_CASE_MAIN_PT + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x200u; i += 4u) store(TLS_CASE_MAIN_MISC + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0xA8u; i += 4u) store(TLS_CASE_MAIN_FRAME + i, 0xA5A5A5A5u);
+        /* the nineteen image words */
+        store(0x8087EE90u, TLS_CASE_MAIN_MISC + 0x000u);
+        store(0x8087EE94u, TLS_CASE_MAIN_MGR);
+        store(0x8087EE98u, TLS_CASE_MAIN_MISC + 0x040u);
+        store(0x8087EEB8u, TLS_CASE_MAIN_MISC + 0x080u);
+        store(0x8087EEE0u, TLS_CASE_MAIN_MISC + 0x0C0u);
+        store(0x8087EF70u, TLS_CASE_MAIN_MISC + 0x100u);
+        store(0x8087EFB4u, TLS_CASE_MAIN_PT);
+        store(0x8087EFE8u, TLS_CASE_MAIN_MISC + 0x140u);
+        store(0x8087F0A8u, TLS_CASE_MAIN_F0A8);
+        store(0x8087F4E8u, TLS_CASE_MAIN_F4E8);
+        store(0x8087F530u, TLS_CASE_MAIN_MISC + 0x180u);
+        store(0x8087F534u, TLS_CASE_MAIN_TR);
+        store(0x8087F540u, tls_case_mn_bit(index, 2u) ? TLS_CASE_MAIN_F540 : 0u);
+        store(0x8087F9A0u, TLS_CASE_MAIN_MISC + 0x1C0u);
+        /* the BYTE flag, written as the high byte of a word so the store callback stays a WORD
+         * store; the three low bytes are zeroed and nothing reads them */
+        store(0x8087F538u, inited ? 0x01000000u : 0u);
+        /* `init_done`: `lbl_807C8A98` holds a FUNCTION POINTER (the body loads its CONTENTS into
+         * r12 and calls it), so the case plants a call target, not a table pointer - and its `+4`
+         * word is a second slot the body stores but never reads, which is why a body that ignored
+         * the flag would overwrite BOTH the word and that slot. */
+        store(0x807C8A98u, inited ? TLS_CASE_MAIN_VT0FN : 0u);
+        store(0x807C8A9Cu, 0xA5A5A5A5u);
+        /* the vtables the two frame-writing callees hand back, and the object behind each entry */
+        store(TLS_CASE_MAIN_VT0 + 0x0u, TLS_CASE_MAIN_VT0FN);
+        store(TLS_CASE_MAIN_VT1 + 0x0u, TLS_CASE_MAIN_VT1FN);
+        for (i = 0; i < 4u; ++i)
+            store(TLS_CASE_MAIN_TASKS + 0x14u * i, TLS_CASE_MAIN_OBJ + 0x10u * (i & 1u));
+        store(TLS_CASE_MAIN_OBJ + 0x04u, TLS_CASE_MAIN_VT0FN);
+        store(TLS_CASE_MAIN_OBJ + 0x14u, TLS_CASE_MAIN_VT1FN);
+        store(TLS_CASE_MAIN_MGR + 0x00u, tasks);
+        store(TLS_CASE_MAIN_MGR + 0x08u, TLS_CASE_MAIN_TASKS);
+        /* the struct whose fields are the body's branch inputs and logged arguments */
+        store(TLS_CASE_MAIN_F0A8 + 0x08u, tls_case_mn_bit(index, 3u) ? (0x08000000u | index) : 0u);
+        store(TLS_CASE_MAIN_F0A8 + 0x10u, 0x10000000u ^ index);
+        store(TLS_CASE_MAIN_F0A8 + 0x14u, 0x14000000u + index);
+        store(TLS_CASE_MAIN_F0A8 + 0x30u, tls_case_mn_bit(index, 4u) ? 30u : 31u);
+        store(TLS_CASE_MAIN_F0A8 + 0x4Cu, 0x4C000000u + index);
+        store(TLS_CASE_MAIN_F4E8 + 0x84u, tls_case_mn_bit(index, 1u) ? 1u : 0u);
+        return;
+    }
     if (fn == TLS_CASE_HUDPROJ) {
         /* AP-GG: `atn_HUD_projectWorldPoints`'s nine blocks (the layout is in the block comment at
          * `TLS_CASE_HP_SELF`). THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the fourteenth time
@@ -3069,6 +3414,45 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_MAIN) {
+        /* AP-GI: `guest_main`'s payload, and every field is one of the four things this body can get
+         * wrong:
+         *
+         *   `row=`/`tk=`  LABELS (shared by the generator, so they are readable and not compared).
+         *   `it=`         the harness's iteration count - the ONE statement in either model with no
+         *                 retail word (see `port/code/main.c`). Printed so the bound is visible.
+         *   `n=`/`lost=`  how many calls the body made and whether the 96-slot log overflowed. A
+         *                 case makes at most 91, so `lost=` is 0 unless a model calls MORE than the
+         *                 retail - which is the failure mode a count catches.
+         *   `lg=`         a digest over the WHOLE log: every slot's six fields, the count and the
+         *                 overflow. **THIS IS THE BODY'S PRIMARY OBSERVABLE** - the order of the 29
+         *                 callees and every argument register. A partly printed log would agree on
+         *                 its tail (AP-FF trap (c)), which is why it is a digest.
+         *   `fw=`         a digest of the 0xa8-byte FRAME: the saved SP, the 18 `stmw` words, the
+         *                 LR slot and the five temps. The case POISONED it, so this is "the body
+         *                 wrote exactly these words" rather than "these words were already there".
+         *   `sp=`/`lr=`   the two words the prologue writes (`MAIN_R1_IN` and `MAIN_LR`), printed
+         *                 raw so a re-derivation can check them by hand.
+         *   `tw=`         a digest of the 0x60-byte clock struct - six 64-bit deltas plus their
+         *                 stores, which is where the `subfc`/`subfe` arithmetic is compared.
+         *   `v0=`/`v1=`   the two words at `lbl_807C8A98`: the body's own build, or the case's
+         *                 planted vtable when `init_done` says the flag was already set.
+         *   `fl=`         that byte flag as a word, so the `stb` is observed.
+         *   `ft=`         the one float store, as BITS (a guest float is its big-endian bytes). */
+        n += __builtin_sprintf(line + n, " row=%u tk=%u it=2 n=%u lost=%u lg=%08X",
+                               tls_case_mn_row(index), tls_case_mn_tasks(index),
+                               s_mn_n, s_mn_lost, tls_mn_digest());
+        n += __builtin_sprintf(line + n, " fw=%08X sp=%08X lr=%08X",
+                               tls_case_digest(TLS_CASE_MAIN_FRAME, TLS_CASE_MAIN_FRAME_W, read),
+                               read(TLS_CASE_MAIN_FRAME),
+                               read(TLS_CASE_MAIN_FRAME + 0xA4u));
+        n += __builtin_sprintf(line + n, " tw=%08X", tls_case_digest(TLS_CASE_MAIN_TR, 24u, read));
+        n += __builtin_sprintf(line + n, " v0=%08X v1=%08X fl=%08X ft=%08X",
+                               read(0x807C8A98u), read(0x807C8A98u + 0x4u), read(0x8087F538u),
+                               read(TLS_CASE_MAIN_F540 + 0x1EB4u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_HUDPROJ) {
         /* AP-GG: the HUD body's payload, and every field is one of the four things this body can get
          * wrong:

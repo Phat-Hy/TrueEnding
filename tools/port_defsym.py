@@ -115,7 +115,18 @@ def main():
                 seen.add(m.group(1))
                 names.append(m.group(1))
     tree = read_tree(here / 'port' / 'generated' / 'c_only_be')
+    # AP-GI: **AND THE RETAIL TEXT, BECAUSE THE TRANSFORMED TREE CANNOT SPELL A CALL THAT IS AN
+    # INSTRUCTION.** `port_split` REMOVES every `asm` body and leaves one comment per body
+    # (`/* [port_split] asm function `X` ... removed */`), so a body reached only from another `asm`
+    # block is PRESENT in the transformed text as a COMMENT and ABSENT as a call. MEASURED on
+    # `main`'s 20 callees: all 20 were classified REFERENCE-ONLY and 13 were placed as data -
+    # `PROVIDE(fn_800A5554 = 0x800A5554)` - which is AP-GA's wall one level down: in the native link
+    # a CALL to a `--defsym` absolute address is a REL32 that cannot reach 0x8xxxxxxx, so the link
+    # truncates instead of failing loudly. The RETAIL text still has the `bl`, so its target set is
+    # the second input to the same classifier; every other name's classification is unchanged
+    # unless it too is a `bl` target, which would be a name that should never have been data.
     usage = port_symusage.Usage(tree)
+    usage.set_asm_text(read_tree(here / 'src'))
     called_set, referenced_set, absent_set = usage.classify(names)
     called_set = set(called_set)
     placed, unresolved, code = [], [], []

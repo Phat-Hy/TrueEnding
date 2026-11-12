@@ -87,6 +87,13 @@ BOOL OSRestoreInterrupts(BOOL level) {
 static enum tls_platform_time_source s_time_source = TLS_TIME_REAL;
 static u32  s_timebase_hz;                 /* 0 = DERIVE from the boot info block */
 static u64  s_virtual_ticks;
+/* 5c.46 AP-GI: HOW FAR A READ OF THE VIRTUAL CLOCK MOVES IT. 0 = it does not (the behaviour every
+ * landed body has seen since AP-EZ, bit for bit). A case sets it when a body's observable IS the
+ * difference between two reads: `main` stores six reads and subtracts each from the next, so with a
+ * still clock all six deltas are 0 BY CONSTRUCTION and the operand order of `subfc`/`subfe` is not
+ * observable at all - the case set would be comparing a constant with itself. The step is an INPUT
+ * of the case, the same class as the arena pair and the four boot parameters. */
+static u32  s_virtual_step;
 
 void tls_platform_set_time(enum tls_platform_time_source src, u32 hz) {
     s_time_source = src;
@@ -111,10 +118,16 @@ void tls_platform_advance(u64 ticks) { s_virtual_ticks += ticks; }
 
 void tls_platform_set_virtual_time(u64 ticks) { s_virtual_ticks = ticks; }
 
+/* AP-GI: the case drives the clock's RATE, so a body's own differences of two reads are inputs. */
+void tls_platform_set_virtual_time_step(u32 step) { s_virtual_step = step; }
+
 OSTime tls_platform_raw_time(void) {
     u64 ns, whole, part;
     u32 hz;
-    if (s_time_source == TLS_TIME_VIRTUAL) return (OSTime)s_virtual_ticks;
+    if (s_time_source == TLS_TIME_VIRTUAL) {
+        if (s_virtual_step) s_virtual_ticks += (u64)s_virtual_step;
+        return (OSTime)s_virtual_ticks;
+    }
     ns = tls_host_monotonic_ns();
     if (ns == 0u) return 0;
     whole = ns / 1000000000ull;

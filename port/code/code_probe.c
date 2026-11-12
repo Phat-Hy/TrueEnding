@@ -66,6 +66,10 @@ int main(void) {
      * two sub-allocation buffers (the `TLS_CASE_CAC_ALLOC` slot). */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
+    /* AP-GI: the FRAME WRITER the two frame-writing recorders need (`fn_80479EA0`/`fn_8047A158`
+     * store a pointer into the caller's frame, which is a guest address). This program's writer is
+     * the same `tls_be32_st` the seeding uses. */
+    tls_case_set_writer(store_word);
     /* AP-FG: the ARENA MODEL. `OSArena.c` compiles in the tree and its statics start at
      * `(void *)-1` / 0, so a body that reads them before the boot path publishes the real pair
      * computes a 1-byte span. `tls_boot_apply_arena` is the publish the layer owes; the four values
@@ -458,6 +462,23 @@ int main(void) {
              * differing line. */
             atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
                                        (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+            ret = 0u;
+            break;
+        /* ---- AP-GI: THE GAME'S `main` ----------------------------------------------------------- */
+        case TLS_CASE_MAIN:
+            /* `guest_main(void)` - the retail's `main`, 290 instructions. It takes no argument and
+             * returns nothing, so the compared line is the CALL LOG it fills, its own frame and the
+             * clock struct.
+             *
+             * THE CLOCK IS PINNED FROM THE CASE, before the body runs: `tls_platform_set_time`
+             * switches to the virtual source and `tls_platform_set_virtual_time`/`_step` pin the
+             * base and the rate. The oracle sets the same two numbers in its own driver arm, so the
+             * six reads per iteration agree; with the DEFAULT (no step) every 64-bit delta would be
+             * 0 by construction and the three `subfc`/`subfe` pairs would be unobservable. */
+            tls_platform_set_time(TLS_TIME_VIRTUAL, 60750000u);
+            tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
+            tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
+            guest_main();
             ret = 0u;
             break;
         default:

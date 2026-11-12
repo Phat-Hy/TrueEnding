@@ -210,7 +210,33 @@ def build_and_run_test(objs, code_objs=()):
             # `NEWLY undefined` mechanism: the batch that adds a reader is the one that has to place
             # what it reads, and `port/defsym_extra.txt` is the tracked authority for it.
             '-Wl,--defsym,lbl_8087EFB4=0x8087EFB4',
-            '-Wl,--defsym,lbl_8087EF40=0x8087EF40']
+            '-Wl,--defsym,lbl_8087EF40=0x8087EF40',
+            # AP-GI (BATCH 33): `main`'s NINETEEN DATA ADDRESSES - the SIXTH copy of the data layer's
+            # list, and the one the CODE TEST links against. Fourteen are the `.sda21` pointer words
+            # `port_body_price.py` priced, one is the BYTE flag at 0x8087F538, one is the `lis`-based
+            # two-word vtable at 0x807C8A98, and four are the `lis`/`addi` object/string addresses
+            # (0x80775B30/B60/B98/BC8) that the `.sda21` scan cannot see. All nineteen are NEW
+            # undefined names the first time `port/code/main.c` is linked - which is trap (PPPP) and
+            # AP-GH's own `164 -> 185` prediction, measured one link later.
+            '-Wl,--defsym,lbl_8087EE90=0x8087EE90',
+            '-Wl,--defsym,lbl_8087EE94=0x8087EE94',
+            '-Wl,--defsym,lbl_8087EE98=0x8087EE98',
+            '-Wl,--defsym,lbl_8087EEB8=0x8087EEB8',
+            '-Wl,--defsym,lbl_8087EEE0=0x8087EEE0',
+            '-Wl,--defsym,lbl_8087EF70=0x8087EF70',
+            '-Wl,--defsym,lbl_8087EFE8=0x8087EFE8',
+            '-Wl,--defsym,lbl_8087F0A8=0x8087F0A8',
+            '-Wl,--defsym,lbl_8087F4E8=0x8087F4E8',
+            '-Wl,--defsym,lbl_8087F530=0x8087F530',
+            '-Wl,--defsym,lbl_8087F534=0x8087F534',
+            '-Wl,--defsym,lbl_8087F538=0x8087F538',
+            '-Wl,--defsym,lbl_8087F540=0x8087F540',
+            '-Wl,--defsym,lbl_8087F9A0=0x8087F9A0',
+            '-Wl,--defsym,lbl_807C8A98=0x807C8A98',
+            '-Wl,--defsym,lbl_80775B30=0x80775B30',
+            '-Wl,--defsym,lbl_80775B60=0x80775B60',
+            '-Wl,--defsym,lbl_80775B98=0x80775B98',
+            '-Wl,--defsym,lbl_80775BC8=0x80775BC8']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok
@@ -271,6 +297,14 @@ def link_identity(objs, code_objs=()):
                           for f in sorted(os.listdir(os.path.join(ROOT, 'port', 'generated', 'c_only_be')))
                           if f.endswith('.c'))
     usage = port_symusage.Usage(tree_text)
+    # AP-GI: THE SAME `bl` RULE `port_defsym.py` NOW USES, AND FOR THE SAME MEASURED REASON.
+    # `port_split` removes every `asm` body from the transformed tree and leaves one comment per
+    # body, so a body called only from another `asm` block is PRESENT as a comment and ABSENT as a
+    # call - MEASURED on `main`'s 20 callees: this split classified all twenty as REFERENCE-ONLY
+    # (DATA) before the retail text was added as the second input. The retail text has the `bl`.
+    usage.set_asm_text('\n'.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8', errors='replace').read()
+                                 for f in sorted(os.listdir(os.path.join(ROOT, 'src')))
+                                 if f.endswith('.c')))
     called_set, referenced_set, absent_set = usage.classify(distinct)
     called_set = set(called_set)
     data = [n for n in distinct if n not in called_set and n in set(referenced_set)]

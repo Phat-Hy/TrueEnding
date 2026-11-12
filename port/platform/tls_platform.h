@@ -269,6 +269,9 @@ void   tls_platform_set_time(enum tls_platform_time_source src, u32 hz);
 u32    tls_platform_timebase_hz(void);
 void   tls_platform_advance(u64 ticks);    /* virtual source: the boot harness's frame schedule */
 void   tls_platform_set_virtual_time(u64 ticks);
+/* AP-GI: the case's clock RATE - how far one read of the virtual clock moves it. 0 = still, which
+ * is the behaviour every body landed before `main` has seen, so this is opt-in and bit-invisible. */
+void   tls_platform_set_virtual_time_step(u32 step);
 OSTime tls_platform_raw_time(void);        /* OSGetTime without OSGetTime's symbol name       */
 
 /* ---- the 8 PPC SPR accessors: DECLARED HERE FOR THE SAME REASON `__fabs` IS DECLARED IN

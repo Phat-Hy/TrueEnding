@@ -112,3 +112,50 @@ _ctors
 #  placed if `build/` is ever wiped (AP-FA trap (d), AP-FG's lesson).
 lbl_8087EFB4
 lbl_8087EF40
+
+# ==================================================================================================
+# 5c.46 AP-GI (BATCH 33): main's NINETEEN DATA ADDRESSES.
+#
+# port/code/main.c (the retail's main, 0x80479A18, 290 instructions) reads or writes nineteen
+# data symbols, and SEVENTEEN of them were not referenced by any compiled unit before this batch - so
+# the link names each one the first time the body is linked. This file is what keeps them placed if
+# uild/ is ever wiped (AP-FA trap (d), AP-FG's lesson).
+#
+# FOURTEEN are .sda21 POINTER WORDS (the form 	ools/port_body_price.py counts, which is why its
+# table says "14 unplaced" and this list has nineteen entries - the instrument's blind spot, stated):
+#    lbl_8087EE90  fn_80047DCC's argument                lbl_8087F4E8  +0x84 compared with 1
+#    lbl_8087EE94  g_TaskManager: [0] count, [8] array   lbl_8087F530  three call arguments
+#    lbl_8087EE98  five call arguments                   lbl_8087F534  THE CLOCK STRUCT
+#    lbl_8087EEB8  fn_80069E50's argument                lbl_8087F540  +0x1eb4 takes the stfs
+#    lbl_8087EEE0  fn_80071D60's argument                lbl_8087F9A0  the home-menu argument
+#    lbl_8087EF70  fn_800A5554's argument                lbl_8087F0A8  +8/+0x10/+0x14/+0x30/+0x4c
+#    lbl_8087EFE8  the two light calls' argument
+#  ONE is a BYTE FLAG the body both tests and writes:
+#    lbl_8087F538  the two lazy-init guards (lbz + xtsb. at 0x80479A84 / 0x80479B40)
+#  ONE is a lis-based TWO-WORD VTABLE the lazy-init arm builds and both dispatch sites read:
+#    lbl_807C8A98  { fn_8047A424, fn_8047A410 }
+#  FOUR are lis/ddi object/string addresses, i.e. NOT .sda21 and therefore outside the price
+#  tool's scan - they are data all the same, and the case plants their content at their addresses:
+#    lbl_80775B30 (0x10 B)   lbl_80775B60 (0x10 B)   lbl_80775B98 (0x14 B)
+#    lbl_80775BC8 (0x1E B, the string the work block's strlen/strcpy read)
+#  None of the nineteen is reachable from a compiled unit (the body is an sm block that
+#  port_split removed), which is exactly why they show up as NEWLY undefined on the first link.
+lbl_8087EE90
+lbl_8087EE94
+lbl_8087EE98
+lbl_8087EEB8
+lbl_8087EEE0
+lbl_8087EF70
+lbl_8087EFE8
+lbl_8087F0A8
+lbl_8087F4E8
+lbl_8087F530
+lbl_8087F534
+lbl_8087F538
+lbl_8087F540
+lbl_8087F9A0
+lbl_807C8A98
+lbl_80775B30
+lbl_80775B60
+lbl_80775B98
+lbl_80775BC8

@@ -110,7 +110,34 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # read the same two words, and the real port reaches them through `&lbl_...`, which is what
            # makes a wrong defsym placement a differing line rather than a silent split.
            '-Wl,--defsym,lbl_8087EFB4=0x8087EFB4',
-           '-Wl,--defsym,lbl_8087EF40=0x8087EF40']
+           '-Wl,--defsym,lbl_8087EF40=0x8087EF40',
+           # AP-GI (BATCH 33): `main`'s NINETEEN DATA ADDRESSES. Fourteen are the `.sda21` pointer
+           # words AP-GH's `port_body_price.py` priced (0x8087EE90 .. 0x8087F9A0), one is the BYTE
+           # flag at 0x8087F538, `lbl_807C8A98` is a `lis`-based two-word vtable, and the four
+           # `lbl_80775B*` are `lis`/`addi` object/string addresses the `.sda21` scan cannot see -
+           # so the body's data REFERENCES are 37 sites / 19 distinct addresses, and the price
+           # table's "14 unplaced" counts only the form it scans. Each is `lbl_<ADDR>`, so the
+           # address IS the name; the case plants the values at these addresses and the tracked
+           # test restores them (trap (RRRR)).
+           '-Wl,--defsym,lbl_8087EE90=0x8087EE90',
+           '-Wl,--defsym,lbl_8087EE94=0x8087EE94',
+           '-Wl,--defsym,lbl_8087EE98=0x8087EE98',
+           '-Wl,--defsym,lbl_8087EEB8=0x8087EEB8',
+           '-Wl,--defsym,lbl_8087EEE0=0x8087EEE0',
+           '-Wl,--defsym,lbl_8087EF70=0x8087EF70',
+           '-Wl,--defsym,lbl_8087EFE8=0x8087EFE8',
+           '-Wl,--defsym,lbl_8087F0A8=0x8087F0A8',
+           '-Wl,--defsym,lbl_8087F4E8=0x8087F4E8',
+           '-Wl,--defsym,lbl_8087F530=0x8087F530',
+           '-Wl,--defsym,lbl_8087F534=0x8087F534',
+           '-Wl,--defsym,lbl_8087F538=0x8087F538',
+           '-Wl,--defsym,lbl_8087F540=0x8087F540',
+           '-Wl,--defsym,lbl_8087F9A0=0x8087F9A0',
+           '-Wl,--defsym,lbl_807C8A98=0x807C8A98',
+           '-Wl,--defsym,lbl_80775B30=0x80775B30',
+           '-Wl,--defsym,lbl_80775B60=0x80775B60',
+           '-Wl,--defsym,lbl_80775B98=0x80775B98',
+           '-Wl,--defsym,lbl_80775BC8=0x80775BC8']
 
 
 def run(cmd, **kw):
