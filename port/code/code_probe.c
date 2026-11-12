@@ -514,6 +514,14 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GO: THE ONE-FIELD SETTER WITH A DEFAULT ------------------------------------------ */
+        case TLS_CASE_MODELSET:
+            /* `fn_800BDB40(self, value)` - 6 instructions: the field is written FIRST, and only a
+             * ZERO argument is replaced by the `.sda21` default `lbl_8087EFB8`. The case's aliasing
+             * axis makes that ORDER a compared word (see code_cases.h). */
+            fn_800BDB40((void *)(uintptr_t)tls_case_gom_self(index), tls_case_gom_value(index));
+            ret = 0u;
+            break;
         /* ---- AP-GN: THE GX DRIVER's TWO-BIT FIELD ------------------------------------------------ */
         case TLS_CASE_GXGAMMA:
             /* `fn_80615400(arg)` - 5 instructions and no return: it reads `__GXData`, inserts the

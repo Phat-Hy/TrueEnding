@@ -212,61 +212,64 @@ static const fixture s_fixture[] = {
     { 56, 1, { 0x00000000 } },
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
-    { 59, 1, { 0xC49FB8F8 } },
-    { 60, 1, { 0x451BB683 } },
-    { 61, 1, { 0x4206B468 } },
-    { 62, 4, { 0x00000000, 0x4481BEB7, 0xC28A41EC, 0xC48BEAA2 } },
-    { 63, 13, { 0x00000000, 0xBCEB7328, 0xBD0A0E94, 0xBF7FBFAC, 0x00000000, 0x3F7F76C6, 0x3D69570A, 0xBCFAEED2, 0x00000000, 0x3D6D5703, 0xBF7F7047, 0x3D030FA9, 0x00000000 } },
-    { 64, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 65, 2, { 0x00000000, 0x72F8E5F1 } },
-    { 66, 2, { 0xC004A4BE, 0xC00D0505 } },
-    { 67, 1, { 0x00000000 } },
-    { 68, 1, { 0x400D38EA } },
-    { 69, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 70, 1, { 0x00000000 } },
-    { 72, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 73, 1, { 0x09823B91 } },
-    { 74, 1, { 0xFFFFFFFF } },
-    { 75, 1, { 0x00000000 } },
-    { 86, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 87, 13, { 0x00000000, 0xC474A75B, 0x4314351E, 0xC49475CE, 0x448537A7, 0xC49646F7, 0xC478E386, 0xC34F6DA3, 0x40AB0BF4, 0x4521F14E, 0x45156C50, 0x42DFE603, 0x448C6FD9 } },
-    { 88, 13, { 0x00000000, 0xC00D86DF, 0xC202A6B2, 0xC20E5669, 0xC0082CB4, 0xC00CF083, 0x42065C06, 0xC20203AD, 0x40051128, 0xC20EC267, 0xC202DC9A, 0x42038331, 0xC20B22DC } },
-    { 89, 13, { 0x00000000, 0xC3570E69, 0x4300E98E, 0xC0300AD3, 0xC27BB8A8, 0xC49166D4, 0x450ADF62, 0xC096B02D, 0xC516B9DA, 0x3F6C4216, 0x449B541C, 0x42AEA366, 0xC49E9789 } },
-    { 98, 1, { 0x42071DF0 } },
-    { 112, 1, { 0x00000000 } },
+    { 59, 1, { 0x00000000 } },
+    { 60, 1, { 0x448DDF50 } },
+    { 61, 1, { 0x448DC2B7 } },
+    { 62, 1, { 0x4238AD3D } },
+    { 63, 4, { 0x00000000, 0xBF8518C0, 0xC2E78FF2, 0x4311D382 } },
+    { 64, 13, { 0x00000000, 0x7FC00001, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000 } },
+    { 65, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 66, 2, { 0x00000000, 0x94A05FA2 } },
+    { 67, 2, { 0x41A55B41, 0x42097BAC } },
+    { 68, 1, { 0x42034BF7 } },
+    { 69, 1, { 0x00000000 } },
+    { 70, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 71, 1, { 0x00000000 } },
+    { 73, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 74, 1, { 0x745E6632 } },
+    { 75, 1, { 0xFFFFFFFF } },
+    { 76, 1, { 0x00000000 } },
+    { 87, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 88, 13, { 0x00000000, 0xCC8D86F2, 0xCE82A6B2, 0xCE8E5669, 0xCC882CC4, 0xC40CF958, 0xC602240B, 0xC60DC813, 0xC4076487, 0x400D86DF, 0x4202A6B2, 0x7FC00000, 0x7F800000 } },
+    { 89, 13, { 0x00000000, 0xC20B09D0, 0x420752EF, 0xC0006382, 0xC20BCCF9, 0xC0049204, 0x420BF593, 0x400DFDD6, 0xC20E1B3D, 0xC005A378, 0xC2021077, 0xC008336A, 0x420FCBC1 } },
+    { 90, 13, { 0x00000000, 0xC4907912, 0xC30E4276, 0xC0D26BE2, 0x448119D9, 0x4489A571, 0x449B3278, 0xC487CBC5, 0xC227ED7E, 0x4481FF5C, 0x435AE558, 0xC2A2102A, 0xC48B13E3 } },
+    { 99, 1, { 0xC00D6997 } },
     { 113, 1, { 0x00000000 } },
     { 114, 1, { 0x00000000 } },
     { 115, 1, { 0x00000000 } },
     { 116, 1, { 0x00000000 } },
     { 117, 1, { 0x00000000 } },
-    { 118, 1, { 0x44906739 } },
-    { 119, 1, { 0x4549DC96 } },
-    { 120, 1, { 0x437F0001 } },
-    { 121, 4, { 0x00000000, 0xC495C6D7, 0x4484553B, 0x4487C91E } },
-    { 122, 13, { 0x00000000, 0xBD7394FB, 0x3E017D36, 0x3F7D7CF9, 0x00000000, 0x3B6544C2, 0x3F7DF15D, 0xBE018196, 0x00000000, 0xBF7F8B9A, 0xBB84F054, 0xBD736FB0, 0x00000000 } },
-    { 123, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 124, 2, { 0x00000000, 0xFC33F1BC } },
-    { 125, 2, { 0xC0016023, 0xC009C726 } },
-    { 126, 1, { 0xC0059771 } },
-    { 127, 1, { 0x00000000 } },
-    { 128, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 129, 1, { 0xC004B33C } },
-    { 131, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 132, 1, { 0xCB02D76D } },
-    { 133, 1, { 0x00000002 } },
-    { 134, 1, { 0x81703006 } },
-    { 145, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 146, 13, { 0x00000000, 0xC48CE6D2, 0x44B2553D, 0xC51E84A2, 0x42278E9B, 0x44A2EE89, 0xC28BEFD6, 0x448FF5BF, 0xBEEF5438, 0xC4A7EC2E, 0xC2995602, 0xC480BE6A, 0xC1BD7D86 } },
-    { 147, 13, { 0x00000000, 0xC20BE126, 0xC004864D, 0xC0017348, 0xC0087E07, 0xC20323BA, 0xC00DDFD1, 0xC00996FC, 0xC000062B, 0xC207658E, 0xC203AF95, 0x40013BF0, 0x40009E8F } },
+    { 118, 1, { 0x00000000 } },
+    { 119, 1, { 0x00000000 } },
+    { 120, 1, { 0x437F0000 } },
+    { 121, 1, { 0x45147DC2 } },
+    { 122, 1, { 0x420FFD96 } },
+    { 123, 4, { 0x00000000, 0x41E16630, 0x42E1A174, 0xC3538F22 } },
+    { 124, 13, { 0x00000000, 0xBF7BDDD7, 0x3E08E775, 0x3DF3AE25, 0x00000000, 0xBDF1BD14, 0xBF7C0485, 0x3E05446A, 0x00000000, 0x3E09C312, 0x3DE977C3, 0x3F7BFD0B, 0x00000000 } },
+    { 125, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 126, 2, { 0x00000000, 0x81A0E51E } },
+    { 127, 2, { 0xC009F85D, 0xC20A9E18 } },
+    { 128, 1, { 0x80000000 } },
+    { 129, 1, { 0x00000000 } },
+    { 130, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 131, 1, { 0x00000000 } },
+    { 133, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 134, 1, { 0x0BDBC176 } },
+    { 135, 1, { 0x00000002 } },
+    { 136, 1, { 0x81703006 } },
+    { 147, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 148, 13, { 0x00000000, 0x44826E5E, 0xC4971F1B, 0x428A5BFD, 0x41D4FB86, 0x44A408D9, 0xC4A5875D, 0x42A6C28B, 0xC4A0FDF7, 0x45127ABE, 0xC50DF668, 0x43109FFB, 0xC5173F1F } },
-    { 157, 1, { 0x41735131 } },
-    { 171, 1, { 0x00000000 } },
-    { 172, 1, { 0x00000000 } },
+    { 149, 13, { 0x00000000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000 } },
+    { 150, 13, { 0x00000000, 0xC1ED0557, 0xC1A5EDCC, 0xC20DE021, 0xC2950A89, 0xC4CA92FA, 0xC4CD3C2A, 0xC4A3F1CB, 0xC4A3AD4C, 0xC46DCFBB, 0xC475BF2B, 0xC43D98FE, 0xC3CB958B } },
+    { 159, 1, { 0x420B1583 } },
     { 173, 1, { 0x00000000 } },
     { 174, 1, { 0x00000000 } },
     { 175, 1, { 0x00000000 } },
     { 176, 1, { 0x00000000 } },
-    /* 27 kind(s) covered */
+    { 177, 1, { 0x00000000 } },
+    { 178, 1, { 0x00000000 } },
+    { 179, 1, { 0x00000000 } },
+    /* 28 kind(s) covered */
 };
 
 
@@ -3885,6 +3888,76 @@ static void test_gx_gamma(void) {
     ok(tls_be32_ld((const void *)&__GXData) == ptr,
        "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GO (BATCH 39): `test_model_value_setter` - `fn_800BDB40` (retail 0x800BDB40, 24 B, 6
+ * instructions): write the value at `self+0x2FC`; if it was ZERO, write the `.sda21` default
+ * `lbl_8087EFB8` instead.
+ *
+ * THE ORDER IS THE TEST. On an ordinary object `field = value ? value : global` is indistinguishable
+ * from the retail's `store; if (value) return; load; store` - so the case that matters is the one
+ * where the field IS the global (self = 0x8087EFB8 - 0x2FC):
+ *
+ *     aliased, value 0, global 0x11111111  ->  the first store ZEROES the global, the default then
+ *                                             reads 0, so the word ends 0. A body that read the
+ *                                             default first would leave 0x11111111.
+ *     aliased, value 5                     ->  5 (the `bnelr` arm).
+ *     ordinary, value 0, global 0x11111111 ->  0x11111111 in the field, the global untouched.
+ *     ordinary, value 0x2A                 ->  0x2A in the field.
+ * ============================================================================================= */
+static void test_model_value_setter(void) {
+    u32 i;
+    u32 g_saved = tls_be32_ld((const void *)&lbl_8087EFB8);
+    const u32 obj = TLS_CASE_GOM_OBJ;
+    const u32 alias = TLS_CASE_GOM_PTR - TLS_CASE_GOM_OFF;
+
+    ok((u32)(uintptr_t)&lbl_8087EFB8 == 0x8087EFB8u,
+       "lbl_8087EFB8 is at 0x8087EFB8 - the `lwz r0, -26376(r13)` default");
+
+    for (i = 0; i < 8u; ++i)
+        tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF - 0x0Cu + 4u * i), 0xBEEF0000u | i);
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF), 0xDEADDEADu);
+    tls_be32_st((void *)&lbl_8087EFB8, 0x11111111u);
+
+    fn_800BDB40((void *)(uintptr_t)obj, 0x0000002Au);
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF)) == 0x0000002Au,
+       "an ORDINARY object takes the argument: 0x2A lands in the field");
+    ok(tls_be32_ld((const void *)&lbl_8087EFB8) == 0x11111111u,
+       "and the default global is untouched - the `bnelr` arm returned before the load");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF), 0xDEADDEADu);
+    fn_800BDB40((void *)(uintptr_t)obj, 0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF)) == 0x11111111u,
+       "a ZERO argument takes the DEFAULT: the field becomes the global's 0x11111111");
+
+    tls_be32_st((void *)&lbl_8087EFB8, 0x22222222u);
+    fn_800BDB40((void *)(uintptr_t)obj, 0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF)) == 0x22222222u,
+       "and the default is READ, not baked in: a different global gives a different field");
+
+    /* THE ROW THAT MEASURES THE ORDER: the field IS the global. */
+    tls_be32_st((void *)&lbl_8087EFB8, 0x11111111u);
+    fn_800BDB40((void *)(uintptr_t)alias, 0u);
+    ok(tls_be32_ld((const void *)&lbl_8087EFB8) == 0x00000000u,
+       "ALIASED with a zero argument: the first store ZEROES the global and the default then reads "
+       "0 - the answer is 0, not 0x11111111. A body that read the default FIRST would answer "
+       "0x11111111 here, and NOWHERE ELSE");
+
+    tls_be32_st((void *)&lbl_8087EFB8, 0x11111111u);
+    fn_800BDB40((void *)(uintptr_t)alias, 5u);
+    ok(tls_be32_ld((const void *)&lbl_8087EFB8) == 5u,
+       "ALIASED with a NON-zero argument: the single store leaves 5 - the `bnelr` arm");
+
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF + 0x04u))
+           == (0xBEEF0000u | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_GOM_OFF - 0x04u))
+           == (0xBEEF0000u | 2u),
+       "the words on each side of the field still hold the poison: the store is ONE word at +0x2FC");
+
+    tls_be32_st((void *)&lbl_8087EFB8, g_saved);          /* restore the image's word (trap (RRRR)) */
+    ok(tls_be32_ld((const void *)&lbl_8087EFB8) == g_saved,
+       "the default global was restored after the test planted it");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4049,6 +4122,9 @@ int main(void) {
     tls_flush();
     /* AP-GN: the GX driver's two-bit field - the smallest body in the layer (20 B, 5 instructions). */
     test_gx_gamma();
+    tls_flush();
+    /* AP-GO: the one-field setter whose DEFAULT is a global - and the store-before-test ordering. */
+    test_model_value_setter();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

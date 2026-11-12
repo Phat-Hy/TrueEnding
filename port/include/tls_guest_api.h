@@ -708,6 +708,20 @@ extern u8 __GXData;
  * removed), so this line moves the inert count 0 -> 5 and breaks nothing. */
 void fn_80615400(u32 gamma);
 
+/* 5c.46 AP-GO (BATCH 39): `fn_800BDB40` - retail 0x800BDB40, 24 B, 6 instructions,
+ * `src/game_model.c:217`, `port/code/game_model.c`. The one-field setter: write the value at
+ * `self+0x2FC`; if it was ZERO, write the `.sda21` global `lbl_8087EFB8` instead. **THE FIRST STORE
+ * HAPPENS BEFORE THE TEST**, which is invisible except on an object whose field aliases that global.
+ * **THE TREE DECLARES IT `(void)` AND IT TAKES TWO ARGUMENTS** (r3 = the object, r4 = the value); the
+ * declarations are INERT by `port_code_proto.py`'s definition, so this line only moves that count. */
+void fn_800BDB40(void *self, u32 value);
+
+/* 5c.46 AP-GO: `fn_800BDB40`'s ONE data address - `lbl_8087EFB8`, the `.sda21` global the body reads
+ * as its DEFAULT when the argument is 0 (`lwz r0, -26376(r13)`; _SDA_BASE_ 0x808856C0 - 0x6708).
+ * Already placed by the 990-tree data layer (it is one of the words `atn_Model_updateAnimation`'s own
+ * price table lists), and named by the code layer for the first time here. */
+extern u8 lbl_8087EFB8;
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

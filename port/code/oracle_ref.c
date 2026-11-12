@@ -2595,6 +2595,26 @@ static void o_fn_80615400(CPUState* c, u32 gamma) {
 }
 
 
+/* =============================================================================================
+ * AP-GO: `fn_800BDB40` - retail 0x800BDB40, 6 instructions. A SECOND READING whose ORDER is written
+ * exactly as the retail's, because the order IS the batch: `cmpwi` (on the REGISTER), the `stw` of
+ * the argument, the `bnelr`, and then the default's `lwz`/`stw`. A reader who "simplifies" it to
+ * `field = value ? value : global` gets every ordinary row right and the aliased ones wrong, which is
+ * what mutation M1 measures.
+ * ============================================================================================= */
+static void o_fn_800BDB40(CPUState* c, u32 self_, u32 value) {
+    u32 r0, r3 = self_, r4 = value;
+
+    (void)(r4 == 0u);                                    /* cmpwi r4, 0           @0x800BDB40 */
+    mem_write32(c, r3 + 0x2FCu, r4);                     /* stw  r4, 0x2fc(r3)    @0x800BDB44 */
+    if (r4 != 0u)                                        /* bnelr                 @0x800BDB48 */
+        return;
+    r0 = mem_read32(c, 0x8087EFB8u);                     /* lwz  r0, -26376(r13)  @0x800BDB4C */
+    mem_write32(c, r3 + 0x2FCu, r0);                     /* stw  r0, 0x2fc(r3)    @0x800BDB50 */
+    /*                                                              blr                    @0x800BDB54 */
+}
+
+
 int main(void) {
     unsigned int index;
 
@@ -2964,6 +2984,11 @@ int main(void) {
              * 0x80888718 and seeded the word at +0x23C, so this side reads the same two words the
              * port's body does and the compared value is the guest memory it left behind. */
             o_fn_80615400(&s_cpu, tls_case_gx_value(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_MODELSET) {
+            /* AP-GO: `fn_800BDB40` - the case planted the default global at the image's own
+             * 0x8087EFB8 and owns the object, including the ALIASED pointer half the rows use. */
+            o_fn_800BDB40(&s_cpu, tls_case_gom_self(index), tls_case_gom_value(index));
             ret = 0u;
         } else if (fn == TLS_CASE_CLAMP) {
             /* AP-GM: `runtime_clampDouble` - the case wrote the input DOUBLE at TLS_CASE_CLAMP_X and

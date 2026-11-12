@@ -154,7 +154,11 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # does not change: it is the CODE layer naming a symbol it now reads, exactly as AP-GE did
            # for `_ctors` and AP-GI for the four `lbl_80775B*`. The case plants a pointer to its OWN
            # object at this address, so `fn_80615400`'s `stw` lands in case memory.
-           '-Wl,--defsym,__GXData=0x80888718']
+           '-Wl,--defsym,__GXData=0x80888718',
+           # AP-GO (BATCH 39): the `.sda21` DEFAULT that `fn_800BDB40` falls back to when its
+           # argument is 0. Already placed by the data layer; this line is the code layer NAMING it,
+           # as for __GXData in AP-GN.
+           '-Wl,--defsym,lbl_8087EFB8=0x8087EFB8']
 
 
 def run(cmd, **kw):

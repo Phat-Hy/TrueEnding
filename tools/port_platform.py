@@ -249,7 +249,11 @@ def build_and_run_test(objs, code_objs=()):
             # 0x80888718). THE EIGHTH copy of the data layer's list, and the one the CODE TEST links
             # against; the symbol is already placed by the 990 tree (AP-EX), so this line moves no
             # census - it is what lets `port/code/gx_framebuf.c` and `test_gx_gamma` name it.
-            '-Wl,--defsym,__GXData=0x80888718']
+            '-Wl,--defsym,__GXData=0x80888718',
+            # AP-GO (BATCH 39): the `.sda21` DEFAULT `fn_800BDB40` falls back to when its argument is
+            # 0 (`lwz r0, -26376(r13)` = 0x8087EFB8). Already placed by the 990 tree, so no census
+            # moves; this is the NINTH copy of the data layer's list, for the code test.
+            '-Wl,--defsym,lbl_8087EFB8=0x8087EFB8']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

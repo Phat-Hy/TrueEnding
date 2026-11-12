@@ -6369,3 +6369,116 @@ instance of (OOOOO) written down as its own finding.
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was edited - so **no gate is
 owed**: binary still `A305A6E7...`, manifests still `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887,
 control not run (the unused tag is `base_next74`).
+
+## 48. AP-GO (BATCH 39): A 24-BYTE SETTER WITH A GLOBAL DEFAULT - and the STORE-BEFORE-TEST ordering that no ordinary object can see
+
+`fn_800BDB40`, retail **0x800BDB40**, `size:0x18` = **24 B**, **6 instructions**,
+`src/game_model.c:217`, now `port/code/game_model.c`: no frame, no callee, no indirect dispatch, one
+data address. The third of the sub-40-byte leaves on `atn_Model_updateAnimation`'s chain.
+
+```
+0x800BDB40  cmpwi r4, 0                  ; is the value zero?   (on the REGISTER)
+0x800BDB44  stw   r4, 0x2FC(r3)          ; THE FIELD IS WRITTEN FIRST
+0x800BDB48  bnelr                        ; value != 0 -> done
+0x800BDB4C  lwz   r0, lbl_8087EFB8       ; the DEFAULT, out of a `.sda21` global
+0x800BDB50  stw   r0, 0x2FC(r3)          ; ... into the same field
+0x800BDB54  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 30/30 units (game_model.c is a NEW unit)
+                                     91 + 49 + 715 passed (was 703: +9 test_model_value_setter, +3 fixtures)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (60 kinds, was 59)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 59 16 of 16 (v,g,al) cells
+python build/asm_diff.py          -> 6 = 6 instructions, 24 bytes, DIFFERENCES 2 (bnelr / sda21)
+python tools/cite_diff.py         -> 6 cited / 0 uncited
+python build/a14_third.py         -> THIRD READING (kind 59): 68 compared, 0 mismatched ;
+                                     sensitivity: "fetch the default first" is wrong on 8 of 68
+python build/a14_mutations.py     -> 4 / 5 / 18 / 5 / 34 / 34 differing (six, see 48.2)
+python tools/port_code_proto.py   -> 64 = 64 + 0 ; fn_800BDB40: 4 INERT (void) declarations
+                                     ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 641 = 396 + 242 + 3      (UNCHANGED)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a third time)
+```
+
+**THE ORDERING IS THE BATCH.** `cmpwi` reads the REGISTER, so `store; if (v != 0) return; load; store`
+and `field = v ? v : global` write the same word on every object the game passes. They differ on
+exactly one input class: **an object whose field ALIASES the global** (`self = 0x8087EFB8 - 0x2FC`).
+There the first store ZEROES the word the default then reads, so the retail answers 0 while a
+"fetch the default first" body answers the planted value. **The case carries that aliasing as a third
+axis**, which is what turns an ordering that no ordinary object can see into a compared word - and
+mutation M1 measures exactly the four rows where it shows.
+
+### 48.1 (TTTTT) A MUTATION THAT DOES NOT MOVE THE STATEMENT IT NAMES READS 0 - and `0` IS NOT EVIDENCE THE CASE IS BLIND
+
+`build/a14_mutations.py`'s M1 first moved the `lwz` above the `bnelr` instead of above the `stw`: a
+no-op, because the load has no side effect and the store still ran first. It read **differing 0**
+against a derived prediction of **4**. A 0-differing mutation has two possible causes - the case cannot
+see it, or the patch changed nothing that matters - **and only the derived prediction can tell them
+apart**. With the `lwz` moved above the `stw` the measurement is **4**, as the lattice says. **The
+mutation harness's own failure mode is silence; a prediction is what gives the silence a meaning.**
+
+### 48.2 (UUUUU) A CENSUS INVARIANT BETWEEN TWO COMPARED FIELDS MUST ACCOUNT FOR THE PATHS WHERE THEY LEGITIMATELY COINCIDE
+
+`build/a6_shape.py`'s first invariant for kind 59 was "`w=` and `gr=` agree IFF the aliasing axis is
+set" - and it failed on **5 rows**. The reason is the body: on an ordinary row with `v = 0` the field
+is written FROM the global, so the two words coincide for a reason that has nothing to do with
+aliasing. The corrected invariant is `(w == gr) == (al == 1 or v == 0)`, which is derived from the
+lattice rather than from the aliasing story. **An invariant is a claim about the case set, and it
+needs the same derivation the expectations do** - the same lesson as (LLL)/(NNNNN) at one remove: the
+census's formula for the expected cells ALSO had to use the case's `v` VALUES rather than its `v`
+INDEX, and that cost a run.
+
+### 48.3 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`v= g= al= w= nb= gr=`:
+* **`w=`** the field after the call, read through the ALIASED pointer on half the rows;
+* **`gr=`** the DEFAULT GLOBAL after the call - the field on the aliased rows, so `gr=` is where the
+  store-before-test ordering shows;
+* **`nb=`** the poisoned neighbour at `+0x300` - the store is 4 bytes and must not reach it;
+* the three axes are the argument (0, 1, 0xFFFFFFFF, 0x7FFFFFFF), the planted global (0x11111111 /
+  0x22222222) and the aliasing (0 / 1): 16 cells, all reached, and the two extras land on
+  `(v=0,g=0,al=0)` and `(v=1,g=0,al=0)`.
+
+`4 / 5 / 18 / 5 / 34 / 34`: **M1** the default fetched before the store (4 - only the aliased
+`v = 0` rows); **M2** the default becomes a literal 0 (5 - only the ordinary `v = 0` rows); **M3** the
+`bnelr` guard inverted (18 - every ordinary row flips, every aliased row answers the same either way);
+**M4** the default reads the object's own field (5 - it is already 0 by then); **M5** both stores move
+to +0x300 (34 - every case, which is what `nb=` is for); **M6** both stores dropped (34, for the
+opposite reason).
+
+**The third reading** (`build/a14_third.py`) is 68 compared / 0 mismatched, sees all 16 cells, and
+carries its own sensitivity line: the "fetch the default first" reading is wrong on **8 of 68** lines
+(4 cases per file) - the same reading M1 is.
+
+### 48.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 29 -> **30**; checks 703 -> **715**; `port_code_check` **2048 / differing 0 over 60
+kinds**; `a6_shape` PASS with kind 59's 16 of 16 cells; proto **64 = 64 + 0** with **4 inert**
+`(void)` declarations; `port_chain`'s closure **181 -> 180**. **UNMOVED**: the link (181 / CALLED
+180), the boot-order census (165 / 15), the data layer **641 = 396+242+3**, `port_build --be`
+(989/989), host names, the native link's 180 stubs, `--entry`'s halt. **This is (OOOOO) a third time**:
+of the four cheap leaves the chain has named, the two that have landed are bodies the tree-based tools
+cannot see.
+
+**REFUSED**: a case that plants the real `__GXData`/`lbl_8087EFB8` content and leaves it (both tests
+save and restore, trap (RRRR)); a separate kind for the `v = 0` path; and calling the body a
+"constructor" - it is a setter with a default, and the map has no name for it.
+
+**PLACED**: nothing new. `lbl_8087EFB8` has been in the data layer since AP-GG's list; this batch adds
+it to the code layer's two defsym lists (and to the header) because the port now NAMES it - the same
+pattern as AP-GN's `__GXData`.
+
+**NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads, unchanged.
+
+**INTRODUCED**: `port/code/game_model.c`, **kind 59** (60 kinds), `build/a14_third.py`,
+`build/a14_mutations.py`, the 60-kind update to the a6 census (with the `(w == gr) == (al or v == 0)`
+invariant), `test_model_value_setter` (9 checks), the re-emitted fixture table, the header prototype
+and `lbl_8087EFB8` extern, the two defsym additions, and **two traps (TTTTT)/(UUUUU)**.
+
+**No runner byte moved**, so **no gate is owed**; binary `A305A6E7...`, manifests `21DD1C9A...`,
+`0 of 2 259` rows, reconcile 2 887, control not run (the unused tag is `base_next74`).

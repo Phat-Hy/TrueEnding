@@ -596,7 +596,13 @@ enum tls_case_fn {
      * Its report arm is `pat= seed= w= lo= hi=` (see the arm). */
     TLS_CASE_GXGAMMA = 58,       /* fn_80615400 (retail 0x80615400) */
 
-    TLS_CASE_KINDS = 59
+    /* 5c.46 AP-GO (BATCH 39): `fn_800BDB40` - retail 0x800BDB40, 24 B, **6 instructions**,
+     * `src/game_model.c:217`. A one-field setter with a DEFAULT: `*(self+0x2FC) = value`, and if the
+     * value was 0, `*(self+0x2FC) = lbl_8087EFB8`. NO frame, NO callee, NO indirect.
+     * Its report arm is `v= g= al= w= nb= gr=` (see the arm). */
+    TLS_CASE_MODELSET = 59,      /* fn_800BDB40 (retail 0x800BDB40) */
+
+    TLS_CASE_KINDS = 60
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2639,12 +2645,82 @@ static unsigned int tls_case_gx_seed(unsigned int index) {
     return tls_case_gx_pz(index) ? TLS_CASE_GX_S1 : TLS_CASE_GX_S0;
 }
 
+
+/* =============================================================================================
+ * 5c.46 AP-GO: `fn_800BDB40` - THE BLOCK AND THE LATTICE.
+ *
+ * The body writes ONE field and may overwrite it with a global's word. Three things the case owns:
+ *
+ *   (1) THE OBJECT at `TLS_CASE_GOM_OBJ`, with the field at `+0x2FC` and a poisoned neighbour at
+ *       `+0x300` (the store is 4 bytes, so the neighbour must survive).
+ *   (2) THE GLOBAL `lbl_8087EFB8` - a real image address, already placed - planted with the
+ *       lattice's `g=` value. It is the DEFAULT the body reads when the argument is 0.
+ *   (3) **THE ALIASING AXIS**, and it is the batch's point: on the `al = 1` rows the object pointer
+ *       is `0x8087EFB8 - 0x2FC`, so `self+0x2FC` IS the global. The retail stores the argument
+ *       FIRST and reads the default AFTER, so on those rows with `v = 0` the first store ZEROES the
+ *       global and the answer is 0 - while a body that read the default first would answer `g=`.
+ *       **An ordering that no ordinary object can see becomes a compared word.**
+ *
+ * The other two axes are the ARGUMENT (0, 1, 0xFFFFFFFF, 0x7FFFFFFF) and the GLOBAL (`0x11111111`
+ * or `0x22222222`): 4 x 2 x 2 = 16 cells, and 34 ordinals over 16 cells is 2 each plus two extra,
+ * so cells (v=0,g=0,al=0) and (v=1,g=0,al=0) get a third row.
+ * ============================================================================================= */
+#define TLS_CASE_GOM_OBJ    (TLS_CASE_SCRATCH + 0x49000u)  /* the object the setter writes       */
+#define TLS_CASE_GOM_OFF    0x2FCu                         /* the field                           */
+#define TLS_CASE_GOM_PTR    0x8087EFB8u                    /* `lbl_8087EFB8`, the DEFAULT global  */
+#define TLS_CASE_GOM_ALIAS  (TLS_CASE_GOM_PTR - TLS_CASE_GOM_OFF)  /* self whose field IS the global */
+#define TLS_CASE_GOM_G0     0x11111111u
+#define TLS_CASE_GOM_G1     0x22222222u
+
+static const unsigned int tls_case_gom_v[4] = {
+    0x00000000u, 0x00000001u, 0xFFFFFFFFu, 0x7FFFFFFFu,
+};
+
+static unsigned int tls_case_gom_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;
+}
+static unsigned int tls_case_gom_value(unsigned int index) {
+    return tls_case_gom_v[tls_case_gom_row(index)];
+}
+static unsigned int tls_case_gom_g(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 4u) % 2u;
+}
+static unsigned int tls_case_gom_global(unsigned int index) {
+    return tls_case_gom_g(index) ? TLS_CASE_GOM_G1 : TLS_CASE_GOM_G0;
+}
+static unsigned int tls_case_gom_al(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 2u;
+}
+static unsigned int tls_case_gom_self(unsigned int index) {
+    return tls_case_gom_al(index) ? TLS_CASE_GOM_ALIAS : TLS_CASE_GOM_OBJ;
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_MODELSET) {
+        /* AP-GO: `fn_800BDB40`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-first time
+         * (traps (VV)/(TT)).
+         *
+         * THREE THINGS:
+         *   (1) IT POISONS EIGHT WORDS AROUND THE FIELD and then the field itself, so the report's
+         *       `nb=` is a neighbour that must survive a 4-byte store (trap (WWWW));
+         *   (2) IT PLANTS THE DEFAULT GLOBAL at the image's own `lbl_8087EFB8`, which is what the
+         *       body reads when the argument is 0 - the case owns that word, not the image;
+         *   (3) on the `al = 1` rows the OBJECT POINTER is `0x8087EFB8 - 0x2FC`, so the field the
+         *       body writes IS the global. The retail stores the argument BEFORE it reads the
+         *       default, so a `v = 0` aliased row zeroes the very word the default comes from. */
+        unsigned int i;
+        for (i = 0; i < 8u; ++i)
+            store(TLS_CASE_GOM_OBJ + TLS_CASE_GOM_OFF - 0x0Cu + 4u * i, 0xBEEF0000u | i);
+        store(TLS_CASE_GOM_OBJ + TLS_CASE_GOM_OFF, 0xDEADDEADu);
+        store(TLS_CASE_GOM_PTR, tls_case_gom_global(index));
+        return;
+    }
     if (fn == TLS_CASE_GXGAMMA) {
         /* AP-GN: `fn_80615400`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twentieth time
          * (traps (VV)/(TT)).
@@ -3828,6 +3904,25 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_MODELSET) {
+        /* AP-GO: `fn_800BDB40`'s payload. The body returns nothing and writes one word, so:
+         *
+         *   `w=`   the field AFTER the call - read through `tls_case_gom_self()`, which is the
+         *          ALIASED address on half the rows, so this field and `gr=` are the same word there.
+         *   `gr=`  the DEFAULT GLOBAL after the call. On the aliased `v = 0` rows this is where the
+         *          body's STORE-BEFORE-TEST ordering shows: the first store zeroes it, the default
+         *          then reads 0, and a body that read the default FIRST would answer `g=`.
+         *   `nb=`  the poisoned neighbour at `+0x300`: the store is 4 bytes and must not reach it.
+         * `v=`/`g=`/`al=` are the case's own labels (the argument, the planted default, aliasing). */
+        n += __builtin_sprintf(line + n, " v=%08X g=%08X al=%u w=%08X nb=%08X gr=%08X",
+                               tls_case_gom_value(index), tls_case_gom_global(index),
+                               tls_case_gom_al(index),
+                               read(tls_case_gom_self(index) + TLS_CASE_GOM_OFF),
+                               read(TLS_CASE_GOM_OBJ + TLS_CASE_GOM_OFF + 0x04u),
+                               read(TLS_CASE_GOM_PTR));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_GXGAMMA) {
         /* AP-GN: `fn_80615400`'s payload. The body returns nothing, so the observable is the WORD it
          * leaves behind - and every field is one of the three things it can get wrong:
