@@ -147,7 +147,14 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # unsigned offset is 2^31 - in the reverse of their natural order). The probe reads the
            # IMAGE's own bytes through this symbol, the oracle plants the same bits from its own
            # measured copy, and `build/a12_third.py` re-derives them from orig/main.dol a third time.
-           '-Wl,--defsym,lbl_807667C0=0x807667C0']
+           '-Wl,--defsym,lbl_807667C0=0x807667C0',
+           # AP-GN (BATCH 38): the GX driver's state-block POINTER - the `.sda21` form (`lwz r4, 376(r2)`,
+           # i.e. 0x80888718). It has been placed by the 990-tree data layer since AP-EX
+           # (`build/symbols.map` has it BY NAME, size 4), so this is NOT a data move and the census
+           # does not change: it is the CODE layer naming a symbol it now reads, exactly as AP-GE did
+           # for `_ctors` and AP-GI for the four `lbl_80775B*`. The case plants a pointer to its OWN
+           # object at this address, so `fn_80615400`'s `stw` lands in case memory.
+           '-Wl,--defsym,__GXData=0x80888718']
 
 
 def run(cmd, **kw):

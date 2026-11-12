@@ -693,6 +693,21 @@ u32 runtime_clampDouble(f64 x);
  * - the two big ones in the REVERSE of their natural order. Placed by this batch. */
 extern u8 lbl_807667C0;
 
+/* 5c.46 AP-GN (BATCH 38): the GX driver's state block POINTER - `.sda21` (`lwz r4, 376(r2)`, i.e.
+ * 0x80888718 = _SDA2_BASE_ 0x808885A0 + 376), placed by the 990-tree data layer since AP-EX
+ * (`symbols.map` has it by NAME, 0x80888718, size 4), and named by the code layer for the first
+ * time here. `port/code/gx_framebuf.c`'s ONE instruction that touches it is `lwz r4, __GXData`, and
+ * the case plants a pointer to ITS OWN object there, so the word the body writes is case memory. */
+extern u8 __GXData;
+
+/* 5c.46 AP-GN: `fn_80615400` - retail 0x80615400, 20 B, 5 instructions, `src/GXFrameBuf.c:572`,
+ * `port/code/gx_framebuf.c`. A two-bit FIELD INSERT: the word at `__GXData+0x23C` keeps everything
+ * except bits 7..8, which become bits 14..15 of the argument (`rlwimi r0, r3, 7, 23, 24`).
+ * **THE TREE'S DECLARATION IS `(void)` IN FIVE UNITS AND IT TAKES r3**: all five are INERT by
+ * `port_code_proto.py`'s definition (their call sites are inside `asm` bodies that `port_split.py`
+ * removed), so this line moves the inert count 0 -> 5 and breaks nothing. */
+void fn_80615400(u32 gamma);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

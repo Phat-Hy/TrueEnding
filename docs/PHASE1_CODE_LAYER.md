@@ -6200,3 +6200,172 @@ three defsym additions, the `port_body_price.py` placed-set fix, and **five trap
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was edited - so **no gate is
 owed**: binary still `A305A6E7...`, manifests still `21DD1C9A...`, `0 of 2 259` rows, reconcile
 2 887, control `base_next70`.
+
+## 47. AP-GN (BATCH 38): THE SMALLEST BODY IN THE LAYER LANDS - 20 B, 5 instructions - and BOTH readings of `rlwimi` were wrong in the same place, which is why the second one is mechanical
+
+`fn_80615400`, retail **0x80615400**, `size:0x14` = **20 B**, **5 instructions**,
+`src/GXFrameBuf.c:572`, now `port/code/gx_framebuf.c`: **no frame, no callee, no branch, one data
+address** (`__GXData`, the `.sda21` pointer at 0x80888718 = `_SDA2_BASE_` + 376). It is the second of
+the three sub-40-byte leaves `port_chain.py` named on `atn_Model_updateAnimation`'s chain, and the
+smallest body this layer has landed - 20 B against AP-GL's `LCDisable` at 40.
+
+**IT IS A TWO-BIT FIELD INSERT INTO THE GX DRIVER'S STATE BLOCK**: read `__GXData`, take the word at
+`+0x23C`, `rlwimi r0, r3, 7, 23, 24`, store it back. Nothing else - no FIFO write, no TEV state, no
+shader; the whole proof is the word it leaves behind. (AGENTS.md's renderer rule is about
+`recomp/gfx_d3d11.c`'s hand-rolled layer and does not reach a guest counter field.)
+
+```
+python tools/port_platform.py     -> 5/5 + 29/29 units (gx_framebuf.c is a NEW unit)
+                                     91 + 49 + 703 passed (was 690: +10 test_gx_gamma, +3 fixtures)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (59 kinds, was 58)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 58 8 of 8 argument patterns,
+                                     16 of 16 (pattern, seed) cells, and the w ^ seed invariant
+python build/asm_diff.py          -> 5 = 5 instructions, 20 bytes, DIFFERENCES 1 (see 47.3)
+python tools/cite_diff.py         -> 5 cited / 0 uncited
+python build/a13_third.py         -> THIRD READING (kind 58): 68 compared, 0 mismatched ;
+                                     sensitivity: the MSB-numbered fold is wrong on 42 of 68
+python build/a13_mutations.py     -> 21 / 17 / 17 / 12 / 34 / 21 differing (six, see 47.4)
+python tools/port_code_proto.py   -> 63 = 63 + 0 ; fn_80615400: 5 INERT (void) declarations
+                                     ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 641 = 396 + 242 + 3      (UNCHANGED - see 47.5)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_native_link.py --entry -> .ctors 101 ; HALT at __init_cpp_exceptions
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - make (OOOOO) of it)
+```
+
+**THE FIELD IS THE ARGUMENT'S BITS 0..1, AT THE WORD'S BITS 7..8**, and this is the batch's one
+substantive reading:
+
+    rlwimi rA, rS, SH, MB, ME  =  rA with bits MB..ME (MSB-numbered, INCLUSIVE) replaced by the same
+                                  bits of rotl(rS, SH)
+
+    mask(23, 24) = bits 23..24 MSB  =  LSB bits 8..7  =  0x00000180
+    a LEFT rotate by 7 puts a source LSB bit i at LSB bit i+7, so the two destination bits 7 and 8
+    receive the source's LSB bits 0 and 1
+
+    word = (word & ~0x180) | ((r3 & 3) << 7)
+
+**AND THE RETAIL CANNOT SEE ITS OWN FIELD.** Four of the five call sites (`GXInit.c:1092`,
+`game_script.c:3037`, `game_drv_gx_tex_cache.c:1203`, `game_drv_audio_dsp.c:259`) pass `li r3, 0`;
+the fifth (`game_script.c:3117`) passes `lwz r3, 0x30(r3)`, a loaded word whose low bits nothing in
+the image constrains. **A body that cleared bits 7..8 unconditionally would be indistinguishable from
+the correct one on four of the five retail call sites** - so the mapping is a fact the LATTICE
+measures, not one the game demonstrates. That is the batch's answer to "why case work for a
+five-instruction body".
+
+### 47.1 (RRRRR) A ROTATE'S DIRECTION FLIPS WHEN YOU NUMBER BITS FROM THE MSB - and the fold that follows is the NATURAL one, not the clever one
+
+The first version of `port/code/gx_framebuf.c` wrote **`(((gamma >> 14) & 3) << 7)`**, from a
+derivation that read `rlwimi` in MSB numbering and concluded "destination MSB 23 takes source MSB 16"
+= `r3`'s LSB bit 15. **That is a rotate in the wrong direction**: a LEFT rotate moves a source LSB bit
+`i` to LSB `i+7`, i.e. a destination MSB bit `k` receives the source's MSB bit **`k+SH`, not `k-SH`** -
+so destination MSB 23 takes source MSB 30 = LSB bit 1. The answer is the *plain* `(r3 & 3) << 7`,
+which is what the SDK's `SET_REG_FIELD(..., 2, 7, gamma)` would write and what a reader would guess.
+
+**What caught it was not `asm_diff`** (it reads 5 = 5 with one difference and that difference is
+cosmetic - 47.3), **and not `cite_diff`** (5 cited / 0 uncited, because the statement is cited). It was
+**the oracle**: `port/code/oracle_ref.c` renders the instruction MECHANICALLY, as the ISA states it -
+
+    r0 = (r0 & ~0x00000180u) | (o_rotl32(gamma, 7u) & 0x00000180u);
+
+- and the comparison read **17 differing lines** on the first run. **A hand fold of `rlwimi` is a
+derivation with a DIRECTION in it, and the direction is exactly what a hand gets wrong**; the mechanical
+rendering has no direction to get wrong, which is why the two readings exist. The test's `0x00004000`
+row (and the case's pattern 4) is there so that this specific bug cannot come back unnoticed.
+
+### 47.2 (SSSSS) A LINE IS NOT A CASE: the mutation harness counts CASES, the third reading counts LINES
+
+`build/a13_mutations.py`'s first predictions were **42 / 34 / 34 / 24 / 68 / 42** and every measured
+value was **exactly half**: `21 / 17 / 17 / 12 / 34 / 21`. The cause is a unit, not an arithmetic: the
+harness compares the probe's 2 048 lines with the oracle's PAIRWISE, so `differing` is a count of
+**cases** with a line in each file; `build/a13_third.py` walks BOTH output files and reports **68**
+lines for the same **34** cases. Both numbers are right and neither is the other's double.
+**A prediction is only as good as the unit it was summed in**, and this is (NNNNN)'s family a third
+time - after "the multiplicity is not uniform" (AP-GM) comes "the count is per pair, not per file".
+
+### 47.3 THE INSTRUMENTS, AND THE ONE DIFFERENCE `asm_diff` PRINTS
+
+`asm_diff` reads **5 = 5 instructions, 20 bytes, DIFFERENCES 1**, and the one difference is the
+*symbol*: the `src` block writes `lwz r4, __GXData` (the assembler resolves the `.sda21` symbol) and
+the retail renderer prints the encoded displacement `lwz r4, 376(r2)`. `asm_diff`'s canonicaliser maps
+NAMES to numbers for `bl` targets (AP-FY) but not for `.sda21` loads, so this one is the instrument
+speaking rather than the transcription. **`cite_diff` reads 5 cited / 0 uncited** - every instruction
+has its `@0x`.
+
+**AND THE WHOLE BATCH IS INVISIBLE TO THE TREE-BASED TOOLS, AGAIN (make (OOOOO) of it)**:
+`fn_80615400` is not in `build/link_undefined_platform.txt`, is not in `port_boot_order.py`'s 181, and
+its five retail callers are all inside `asm` bodies that `port_split.py` removed - so **landing it moves
+no link number (181), no boot-order number (165 / 15), and no data-layer number (641)**. The two
+instruments that see it are the retail-text ones: `port_chain.py`'s closure moves **182 -> 181**, and
+`port_body_price.py` prices it at **20 B, 5 instructions, 0 callees**. AP-GM found this split; this
+batch is its second, cleaner instance: two of the three sub-40-byte leaves now landed are bodies the
+link has never heard of.
+
+### 47.4 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`pat= arg= seed= w= lo= hi=` - and the compared words are the whole body:
+
+* **`w=`** the word at `__GXData+0x23C` after the call. Its bits 7..8 are the argument's bits 0..1 and
+  every other bit is the seed, so a wrong source bit, a wrong destination bit and a clobbered word are
+  three different values.
+* **`lo=`/`hi=`** the words just below and above - the case's poison (`0xC0DE0002` / `0xC0DE0004`) -
+  which must survive: the store is one word at +0x23C. **M5 (the store moved to +0x238) moves all 34
+  cases**, which is what makes these two fields worth printing.
+* **the case also plants the POINTER WORD** at the image's own 0x80888718, because the body's first
+  instruction is `lwz r4, __GXData`; without it the `stw` would land in the image's `.bss` (or fault
+  at 0). The pointer itself is NOT printed - the case wrote it (trap (VVV)).
+* **the second axis is the SEED** (`0x00000000` or `0xA5A5A5A5`): with 0 the insert only SETS; with
+  0xA5 both field bits are already set, so a body that ORs instead of inserting cannot clear them, and
+  every other bit of the word is set so a clobbering body is visible. 16 of 16 `(pattern, seed)` cells
+  are reached, and `build/a6_shape.py` checks the **structural invariant** `(w ^ seed) & ~0x180 == 0`
+  on every line - the insert's SHAPE, which no re-derivation of the source bits is needed for.
+
+`21 / 17 / 17 / 12 / 34 / 21`: **M1** the MSB-numbered fold (21 - this batch's own first bug); **M2**
+`(arg >> 16) & 3` (17); **M3** `(arg & 3) << 9` (17 - right source bits, wrong destination); **M4** the
+masked insert becomes an OR (12 - only the 0xA5 seed rows can see a missing clear); **M5** the store
+moved to +0x238 (34 - every case); **M6** the store dropped (21 - only the rows where the insert
+changes something). The predictions are sums over the pattern table with each pattern's own
+multiplicity (patterns 0 and 1 occur five times, 2..7 four times, over 34 ordinals).
+
+**The third reading** (`build/a13_third.py`) is 68 compared / 0 mismatched over both files and
+**derives the mask from MB and ME** (`mask(23,24)` walked bit by bit, asserted `= 0x180`) rather than
+taking `0x180` from anywhere, so a batch whose port and oracle folded the same wrong mask would still
+be caught. Its own sensitivity line: **the MSB-numbered fold is wrong on 42 of 68 lines**.
+
+### 47.5 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 28 -> **29**; checks 690 -> **703** (10 in `test_gx_gamma`, 3 in the re-emitted
+fixture table); `port_code_check` **2048 / differing 0 over 59 kinds**; `a6_shape` PASS with kind 58's
+8 of 8 patterns and 16 of 16 cells; proto **63 = 63 + 0** with **5 inert** `(void)` declarations for
+this symbol; `port_chain`'s closure **182 -> 181**. **UNMOVED, AND SAID SO**: the link (181 distinct /
+CALLED 180), the boot-order census (165 / 15), the data layer **641 = 396+242+3** (the one symbol this
+body reads, `__GXData`, has been placed since AP-EX and is now only *named* by the code layer),
+`port_body_price`'s counts for the ROOT's 25 direct targets (12 native / 13 NEITHER - this body is a
+`d2`, so only the closure moves), `port_build --be` (989/989, 9 excluded), `port_host_names`, the
+native link's 180 stubs, exit 0, and `--entry`'s halt at `__init_cpp_exceptions`.
+
+**REFUSED**: naming the body `GXSetDispCopyGamma` (the map has no name for it and the neighbours only
+make it LIKELY - the layer keeps `fn_80615400`); a case that seeds the REAL `__GXData` block (the case
+owns a scratch object, and the test restores the image's pointer word - trap (RRRR)); a separate kind
+for "clear the field" (one kind, one lattice); and re-deriving `w=` in the a6 census (that is the third
+reading's job - the census checks the insert's SHAPE only).
+
+**PLACED**: nothing new. `__GXData` was already placed by the 990-tree data layer; this batch adds it
+to the code layer's two defsym lists so the probe and the tracked test can NAME it, which is the
+AP-GE/AP-GI pattern for a symbol the code layer starts reading.
+
+**NOT PLACED**: nothing this body reads. **The 11 data words `atn_Model_updateAnimation` itself reads
+are still unplaced**, and that body is still not written.
+
+**INTRODUCED**: `port/code/gx_framebuf.c`, **kind 58** (59 kinds), `build/a13_third.py`,
+`build/a13_mutations.py`, the 59-kind update to the a6 census (with the `w ^ seed` invariant and the
+`arg=` label), `test_gx_gamma` (10 checks), the re-emitted fixture table, the header prototype and
+`__GXData` extern, the two defsym additions, and **three traps (RRRRR)/(SSSSS)** plus the second
+instance of (OOOOO) written down as its own finding.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was edited - so **no gate is
+owed**: binary still `A305A6E7...`, manifests still `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887,
+control not run (the unused tag is `base_next74`).

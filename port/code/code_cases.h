@@ -590,7 +590,13 @@ enum tls_case_fn {
      * NO callees, NO indirect dispatch. Its report arm is `pat= pz= x= cv= fo=` (see the arm). */
     TLS_CASE_CLAMP = 57,         /* runtime_clampDouble (retail 0x80695D84) */
 
-    TLS_CASE_KINDS = 58
+    /* 5c.46 AP-GN (BATCH 38): `fn_80615400` - retail 0x80615400, 20 B, **5 instructions**,
+     * `src/GXFrameBuf.c:572`. A two-bit FIELD INSERT into the word at `__GXData+0x23C`: bits 7..8
+     * become bits 14..15 of the argument (`rlwimi r0,r3,7,23,24`). NO frame, NO callee, NO branch.
+     * Its report arm is `pat= seed= w= lo= hi=` (see the arm). */
+    TLS_CASE_GXGAMMA = 58,       /* fn_80615400 (retail 0x80615400) */
+
+    TLS_CASE_KINDS = 59
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2566,12 +2572,98 @@ static unsigned int tls_case_clamp_pz(unsigned int index) {
 static unsigned int tls_case_clamp_poison(unsigned int index) {
     return tls_case_clamp_pz(index) ? TLS_CASE_CLAMP_Z1 : TLS_CASE_CLAMP_Z0;
 }
+
+
+/* =============================================================================================
+ * 5c.46 AP-GN: `fn_80615400` - THE BLOCK AND THE LATTICE.
+ *
+ * The body is `void f(u32)` that reads `__GXData`, takes the word at `+0x23C`, replaces bits 7..8
+ * with bits 14..15 of the argument, and stores it back. So the case owns THREE things:
+ *
+ *   (1) THE POINTER WORD `__GXData` at the image's own `.sda21` address 0x80888718. It is placed
+ *       by the data layer already, and the case points it at ITS OWN object - which is what makes
+ *       the body's `stw` land in case memory instead of the image's `.bss`.
+ *   (2) THE SEED WORD at `+0x23C` - the SECOND axis, `0x00000000` or `0xA5A5A5A5`. Both are needed:
+ *       with `0x00000000` the insert of 0 and the insert of 3 are the only two readings, while with
+ *       `0xA5A5A5A5` the field's bits are ALREADY SET, so a body that ORs instead of inserting
+ *       (leaving 0xA5A5A5A5 where the correct one clears to 0xA5A5A425) is a differing word - and
+ *       every other bit of the word is set too, so a body that CLOBBERS the word instead of
+ *       preserving it cannot hide.
+ *   (3) THE ARGUMENT, eight patterns chosen so that each of the wrong readings is visible. The
+ *       field is the argument's bits 0..1 (`rotl(r3,7)`'s bits 7..8), so:
+ *
+ *        idx  argument    field  what the pattern is FOR
+ *         0  00000000    0      the clearing case
+ *         1  00000001    1      the field's LOW bit  -> word bit 7 (0x80)
+ *         2  00000002    2      the field's HIGH bit -> word bit 8 (0x100)
+ *         3  00000003    3      both -> 0x180, which restores the 0xA5 seed exactly
+ *         4  00004000    0      **an MSB-numbered fold of `rlwimi` reads THIS bit as the field**
+ *                               (AP-GN's own first version did: `(r3 >> 14) & 3`)
+ *         5  0000C000    0      ... and 3 here, so that reading cannot hide
+ *         6  00010000    0      `(r3 >> 16) & 3` reads this one instead
+ *         7  FFFFFFFF    3      everything set: only bits 7..8 of the word may change
+ *
+ *       and the fourth wrong reading, `((r3 & 3) << 9)` (right source bits, wrong destination),
+ *       differs on patterns 1..3 and 7.
+ *  With 8 patterns x 2 seeds and 35 ordinals, patterns 0..2 get a third row - the same
+ *  non-uniform multiplicity AP-GM's (NNNNN) records.
+ * ============================================================================================= */
+#define TLS_CASE_GX_OBJ    (TLS_CASE_SCRATCH + 0x48000u)   /* the fake __GXData object      */
+#define TLS_CASE_GX_OFF    0x23Cu                          /* the word the body rewrites     */
+#define TLS_CASE_GX_PTR    0x80888718u                     /* `__GXData` itself (.sda21)     */
+#define TLS_CASE_GX_PATS   8u
+#define TLS_CASE_GX_S0     0x00000000u                     /* seed axis: the field clear     */
+#define TLS_CASE_GX_S1     0xA5A5A5A5u                     /* seed axis: the field SET       */
+
+static const unsigned int tls_case_gx_pat[TLS_CASE_GX_PATS] = {
+    0x00000000u,   /* nothing                                         */
+    0x00000001u,   /* r3 bit 0 -> the field's LOW bit (word bit 7)     */
+    0x00000002u,   /* r3 bit 1 -> the field's HIGH bit (word bit 8)    */
+    0x00000003u,   /* both -> 0x180                                    */
+    0x00004000u,   /* r3 bit 14 - an MSB-numbered fold reads THIS one  */
+    0x0000C000u,   /* r3 bits 14,15                                    */
+    0x00010000u,   /* r3 bit 16 - a `>> 16` reading reads this one     */
+    0xFFFFFFFFu,   /* everything                                       */
+};
+
+static unsigned int tls_case_gx_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_GX_PATS;
+}
+static unsigned int tls_case_gx_value(unsigned int index) {
+    return tls_case_gx_pat[tls_case_gx_row(index)];
+}
+static unsigned int tls_case_gx_pz(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_GX_PATS) % 2u;
+}
+static unsigned int tls_case_gx_seed(unsigned int index) {
+    return tls_case_gx_pz(index) ? TLS_CASE_GX_S1 : TLS_CASE_GX_S0;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_GXGAMMA) {
+        /* AP-GN: `fn_80615400`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twentieth time
+         * (traps (VV)/(TT)).
+         *
+         * IT PLANTS THE POINTER WORD AT THE IMAGE'S OWN ADDRESS, because the body's first
+         * instruction is `lwz r4, __GXData`: if the case did not, the body would dereference
+         * whatever the image's `.bss` holds (zero, from the loader) and the `stw` would fault on a
+         * guest address of 0. Both drivers then read the word the body wrote out of CASE memory.
+         *
+         * IT POISONS EIGHT WORDS AROUND THE TARGET and then seeds the target itself, so the report's
+         * `lo=` and `hi=` - the word BELOW and ABOVE +0x23C - are poison survivors: a `stw` that
+         * moved or widened is a differing word rather than an assumption (trap (WWWW)). */
+        unsigned int i;
+        for (i = 0; i < 8u; ++i)
+            store(TLS_CASE_GX_OBJ + 0x230u + 4u * i, 0xC0DE0000u | i);
+        store(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF, tls_case_gx_seed(index));
+        store(TLS_CASE_GX_PTR, TLS_CASE_GX_OBJ);
+        return;
+    }
     if (fn == TLS_CASE_CLAMP) {
         /* AP-GM: `runtime_clampDouble`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
          * nineteenth time (traps (VV)/(TT)).
@@ -3736,6 +3828,31 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_GXGAMMA) {
+        /* AP-GN: `fn_80615400`'s payload. The body returns nothing, so the observable is the WORD it
+         * leaves behind - and every field is one of the three things it can get wrong:
+         *
+         *   `w=`   the word at `__GXData+0x23C` after the call. Bits 7..8 are the argument's bits
+         *          14..15 and EVERY OTHER BIT IS THE SEED, so a wrong source bit, a wrong
+         *          destination bit and a clobbered word are three different values.
+         *   `lo=`/`hi=`  the words at +0x238 and +0x240, i.e. just below and above. They are the
+         *          case's poison and must SURVIVE: the store is 4 bytes at +0x23C and nothing else.
+         * `pat=`/`arg=`/`seed=` are the case's own labels (which pattern, the argument's VALUE, the
+         * seed word). `arg=` exists so that the third reading can work from the printed input instead
+         * of sharing the pattern table - the same reason kind 57 prints `x=`.
+         *
+         * THE POINTER WORD IS NOT PRINTED: the case wrote it, so printing it would compare the case
+         * with itself (trap (VVV)); what it is FOR is that a wrong read of `__GXData` lands the store
+         * elsewhere, and then `w=` is the poison instead of the answer. */
+        n += __builtin_sprintf(line + n, " pat=%u arg=%08X seed=%08X w=%08X lo=%08X hi=%08X",
+                               tls_case_gx_row(index), tls_case_gx_value(index),
+                               tls_case_gx_seed(index),
+                               read(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF),
+                               read(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF - 0x04u),
+                               read(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF + 0x04u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_CLAMP) {
         /* AP-GM: `runtime_clampDouble`'s payload. Every compared field is one of the three things
          * this body can get wrong:

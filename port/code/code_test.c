@@ -211,59 +211,62 @@ static const fixture s_fixture[] = {
     { 55, 1, { 0x00000000 } },
     { 56, 1, { 0x00000000 } },
     { 57, 1, { 0x00000000 } },
-    { 58, 1, { 0x42D40B50 } },
-    { 59, 1, { 0x4511B5FB } },
-    { 60, 1, { 0x4247A7EE } },
-    { 61, 4, { 0x00000000, 0x40198200, 0x4498307A, 0xC0C968D0 } },
-    { 62, 13, { 0x00000000, 0xBF7DED7D, 0xBE020779, 0x39B32468, 0x00000000, 0x39B30710, 0xBBAF925E, 0xBF7FFF0E, 0x00000000, 0x3E020779, 0xBF7DEC8A, 0x3BAF93AE, 0x00000000 } },
-    { 63, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 64, 2, { 0x00000000, 0xD3336C40 } },
-    { 65, 2, { 0x400D9307, 0xC20334BA } },
-    { 66, 1, { 0xC00D0505 } },
+    { 58, 1, { 0x00000000 } },
+    { 59, 1, { 0xC49FB8F8 } },
+    { 60, 1, { 0x451BB683 } },
+    { 61, 1, { 0x4206B468 } },
+    { 62, 4, { 0x00000000, 0x4481BEB7, 0xC28A41EC, 0xC48BEAA2 } },
+    { 63, 13, { 0x00000000, 0xBCEB7328, 0xBD0A0E94, 0xBF7FBFAC, 0x00000000, 0x3F7F76C6, 0x3D69570A, 0xBCFAEED2, 0x00000000, 0x3D6D5703, 0xBF7F7047, 0x3D030FA9, 0x00000000 } },
+    { 64, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 65, 2, { 0x00000000, 0x72F8E5F1 } },
+    { 66, 2, { 0xC004A4BE, 0xC00D0505 } },
     { 67, 1, { 0x00000000 } },
-    { 68, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 69, 1, { 0x400DB300 } },
-    { 71, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 72, 1, { 0x8FE6DD74 } },
-    { 73, 1, { 0xFFFFFFFF } },
-    { 74, 1, { 0x00000000 } },
-    { 85, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 86, 13, { 0x00000000, 0x42A1106E, 0x4230D296, 0x4291F98C, 0xC2268B53, 0xC40AC23E, 0xC36AD435, 0x42FA7E98, 0x440BF0D6, 0x44D66707, 0x44877F8B, 0x44DF7F72, 0x44771611 } },
-    { 87, 13, { 0x00000000, 0x420A9F72, 0x42027829, 0x40006374, 0x40083843, 0x420F80C6, 0x400D616D, 0x420353E8, 0xC000A627, 0xC009ED5A, 0xC20BDCF1, 0x420A319C, 0xC203A04B } },
-    { 88, 13, { 0x00000000, 0xCC8D86F2, 0xCE82A6B2, 0xCE8E5669, 0xCC882CC4, 0xC40CF958, 0xC602240B, 0xC60DC813, 0xC4076487, 0x400D86DF, 0x4202A6B2, 0x7FC00000, 0x7F800000 } },
-    { 97, 1, { 0x4009D615 } },
-    { 111, 1, { 0x00000000 } },
+    { 68, 1, { 0x400D38EA } },
+    { 69, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 70, 1, { 0x00000000 } },
+    { 72, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 73, 1, { 0x09823B91 } },
+    { 74, 1, { 0xFFFFFFFF } },
+    { 75, 1, { 0x00000000 } },
+    { 86, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 87, 13, { 0x00000000, 0xC474A75B, 0x4314351E, 0xC49475CE, 0x448537A7, 0xC49646F7, 0xC478E386, 0xC34F6DA3, 0x40AB0BF4, 0x4521F14E, 0x45156C50, 0x42DFE603, 0x448C6FD9 } },
+    { 88, 13, { 0x00000000, 0xC00D86DF, 0xC202A6B2, 0xC20E5669, 0xC0082CB4, 0xC00CF083, 0x42065C06, 0xC20203AD, 0x40051128, 0xC20EC267, 0xC202DC9A, 0x42038331, 0xC20B22DC } },
+    { 89, 13, { 0x00000000, 0xC3570E69, 0x4300E98E, 0xC0300AD3, 0xC27BB8A8, 0xC49166D4, 0x450ADF62, 0xC096B02D, 0xC516B9DA, 0x3F6C4216, 0x449B541C, 0x42AEA366, 0xC49E9789 } },
+    { 98, 1, { 0x42071DF0 } },
     { 112, 1, { 0x00000000 } },
     { 113, 1, { 0x00000000 } },
     { 114, 1, { 0x00000000 } },
     { 115, 1, { 0x00000000 } },
-    { 116, 1, { 0x4492F08A } },
-    { 117, 1, { 0x44970105 } },
-    { 118, 1, { 0x4269E2C0 } },
-    { 119, 4, { 0x00000000, 0x450E416B, 0xC484FC46, 0x44848704 } },
-    { 120, 13, { 0x00000000, 0x3F800000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xBF7FFDFC, 0xBC007FFF, 0x00000000, 0x80000000, 0x3C007FFF, 0xBF7FFDFC, 0x00000000 } },
-    { 121, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 122, 2, { 0x00000000, 0x3882FE5A } },
-    { 123, 2, { 0xC00DF569, 0x400D3FB4 } },
-    { 124, 1, { 0xC004C07F } },
-    { 125, 1, { 0x00000000 } },
-    { 126, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 116, 1, { 0x00000000 } },
+    { 117, 1, { 0x00000000 } },
+    { 118, 1, { 0x44906739 } },
+    { 119, 1, { 0x4549DC96 } },
+    { 120, 1, { 0x437F0001 } },
+    { 121, 4, { 0x00000000, 0xC495C6D7, 0x4484553B, 0x4487C91E } },
+    { 122, 13, { 0x00000000, 0xBD7394FB, 0x3E017D36, 0x3F7D7CF9, 0x00000000, 0x3B6544C2, 0x3F7DF15D, 0xBE018196, 0x00000000, 0xBF7F8B9A, 0xBB84F054, 0xBD736FB0, 0x00000000 } },
+    { 123, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 124, 2, { 0x00000000, 0xFC33F1BC } },
+    { 125, 2, { 0xC0016023, 0xC009C726 } },
+    { 126, 1, { 0xC0059771 } },
     { 127, 1, { 0x00000000 } },
-    { 129, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 130, 1, { 0x36CD184C } },
-    { 131, 1, { 0x00000002 } },
-    { 132, 1, { 0x81703006 } },
-    { 143, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 144, 13, { 0x00000000, 0x428B51E9, 0x420FD244, 0x4288F803, 0x421313A9, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xCE8BCC7C, 0xCC84579F, 0xCE8E5A65, 0xCE8AC880 } },
-    { 145, 13, { 0x00000000, 0xC00483C8, 0xC2035487, 0x4207083A, 0x420B7A51, 0x40096F7C, 0x400104AB, 0x420B520E, 0x4001B215, 0x42065C70, 0xC206450F, 0x420B6F22, 0xC00D2419 } },
+    { 128, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 129, 1, { 0xC004B33C } },
+    { 131, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 132, 1, { 0xCB02D76D } },
+    { 133, 1, { 0x00000002 } },
+    { 134, 1, { 0x81703006 } },
+    { 145, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 146, 13, { 0x00000000, 0xC48CE6D2, 0x44B2553D, 0xC51E84A2, 0x42278E9B, 0x44A2EE89, 0xC28BEFD6, 0x448FF5BF, 0xBEEF5438, 0xC4A7EC2E, 0xC2995602, 0xC480BE6A, 0xC1BD7D86 } },
-    { 155, 1, { 0xC000C0DF } },
-    { 169, 1, { 0x00000000 } },
-    { 170, 1, { 0x00000000 } },
+    { 147, 13, { 0x00000000, 0xC20BE126, 0xC004864D, 0xC0017348, 0xC0087E07, 0xC20323BA, 0xC00DDFD1, 0xC00996FC, 0xC000062B, 0xC207658E, 0xC203AF95, 0x40013BF0, 0x40009E8F } },
+    { 148, 13, { 0x00000000, 0x44826E5E, 0xC4971F1B, 0x428A5BFD, 0x41D4FB86, 0x44A408D9, 0xC4A5875D, 0x42A6C28B, 0xC4A0FDF7, 0x45127ABE, 0xC50DF668, 0x43109FFB, 0xC5173F1F } },
+    { 157, 1, { 0x41735131 } },
     { 171, 1, { 0x00000000 } },
     { 172, 1, { 0x00000000 } },
     { 173, 1, { 0x00000000 } },
-    /* 26 kind(s) covered */
+    { 174, 1, { 0x00000000 } },
+    { 175, 1, { 0x00000000 } },
+    { 176, 1, { 0x00000000 } },
+    /* 27 kind(s) covered */
 };
 
 
@@ -3798,6 +3801,90 @@ static void test_clamp_double(void) {
     ok(tls_be32_ld((const void *)(uintptr_t)TLS_CASE_CLAMP_R1) == 0xA5A5A5A5u,
        "the word at r1+0x10 survived - the `stfd` wrote 8 bytes at r1+8 and not past r1+0x0F");
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GN (BATCH 38): `test_gx_gamma` - `fn_80615400` (retail 0x80615400, 20 B, 5
+ * instructions), the smallest body in the layer.
+ *
+ * THE WORD IS THE WHOLE OBSERVABLE, and the numbers below are hand-computed from the instruction
+ * (`rlwimi r0, r3, 7, 23, 24`: the word keeps everything except bits 7..8, which become the
+ * argument's bits 0..1 - a LEFT rotate by 7 puts r3's bit 0 at word bit 7) and from the seed
+ * 0xA5A5A5A5:
+ *
+ *     gamma 0x00000001 -> 0xA5A5A4A5   (field = 1 -> word bit 7)
+ *     gamma 0x00000002 -> 0xA5A5A525   (field = 2 -> word bit 8)
+ *     gamma 0x00000003 -> 0xA5A5A5A5   (field = 3: the seed happens to be the answer)
+ *     gamma 0x00000000 -> 0xA5A5A425   (field 0 CLEARS both - an OR would leave 0xA5A5A5A5)
+ *     gamma 0x00004000 -> 0xA5A5A425   (bits 14..15 are NOT the field)
+ *     gamma 0x00010000 -> 0xA5A5A425   (nor are bits 16..17)
+ *
+ * The 0x4000 row is the one that failed this batch's first version: a fold derived in MSB numbering
+ * reads that bit as the field (`(r3 >> 14) & 3`) and writes 0xA5A5A4A5. The 0x10000 row fails
+ * `(r3 >> 16) & 3`, and the 0x00000003 row fails `(r3 & 3) << 9`. The seed 0x00000000 run shows the
+ * insert SETS what was clear (0 -> 0x180), and the neighbours prove the store is one word wide.
+ * ============================================================================================= */
+static void test_gx_gamma(void) {
+    u32 i;
+    u32 ptr;
+
+    ok((u32)(uintptr_t)&__GXData == 0x80888718u,
+       "the `__GXData` pointer word is placed at 0x80888718 (it is `lwz r4, 376(r2)`: "
+       "0x808885A0 + 376)");
+
+    ptr = tls_be32_ld((const void *)&__GXData);          /* the image's own word, saved  */
+    tls_be32_st((void *)&__GXData, TLS_CASE_GX_OBJ);     /* point it at case memory      */
+    for (i = 0; i < 8u; ++i)
+        tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + 0x230u + 4u * i), 0xC0DE0000u | i);
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0u);
+    fn_80615400(0x00000003u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0x00000180u,
+       "from a ZERO word, 0x00000003 writes 0x00000180: the insert SETS bits 7..8");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00000000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A425u,
+       "from 0xA5A5A5A5, 0x00000000 CLEARS bits 7..8 and nothing else (0xA5A5A425) - an OR would "
+       "leave 0xA5A5A5A5");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00000001u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A4A5u,
+       "the argument's bit 0 is the field's LOW bit: 0xA5A5A4A5");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00000002u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A525u,
+       "the argument's bit 1 is the field's HIGH bit: 0xA5A5A525 - the source bits are r3's 0..1, "
+       "NOT 14..15 and NOT 15..16");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00000003u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A5A5u,
+       "both source bits set writes the seed back unchanged (0xA5A5A5A5): the field is exactly "
+       "0x00000180");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00004000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A425u,
+       "0x00004000 writes 0xA5A5A425 - an MSB-numbered fold of `rlwimi` reads r3's bit 14 as the "
+       "field and writes 0xA5A5A4A5 (this batch's own first version did)");
+
+    tls_be32_st((void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF), 0xA5A5A5A5u);
+    fn_80615400(0x00010000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF)) == 0xA5A5A425u,
+       "0x00010000 writes 0xA5A5A425 - a `(r3 >> 16) & 3` reading would write 0xA5A5A4A5 here");
+
+    ok(tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF - 0x04u))
+           == (0xC0DE0000u | 2u) &&
+       tls_be32_ld((const void *)(uintptr_t)(TLS_CASE_GX_OBJ + TLS_CASE_GX_OFF + 0x04u))
+           == (0xC0DE0000u | 4u),
+       "the words just below and above +0x23C still hold the poison: the store is ONE word");
+
+    tls_be32_st((void *)&__GXData, ptr);                 /* put the image's word back    */
+    ok(tls_be32_ld((const void *)&__GXData) == ptr,
+       "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -3959,6 +4046,9 @@ int main(void) {
     tls_flush();
     /* AP-GM: MSL's saturating double -> u32 cast - the FOUR arms and the three constants. */
     test_clamp_double();
+    tls_flush();
+    /* AP-GN: the GX driver's two-bit field - the smallest body in the layer (20 B, 5 instructions). */
+    test_gx_gamma();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

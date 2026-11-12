@@ -2572,6 +2572,29 @@ l_clamp_end:
     return r3;                                           /* blr                   @0x80695DDC */
 }
 
+/* =============================================================================================
+ * AP-GN: `fn_80615400` - retail 0x80615400, 5 instructions. A SECOND READING whose `rlwimi` is the
+ * INSTRUMENT'S rendering, not the port's folded one:
+ *
+ *     `rlwimi rA, rS, SH, MB, ME` = rA with bits MB..ME (MSB-numbered, inclusive) replaced by the
+ *     same bits of `rotl(rS, SH)` - so here `(r0 & ~0x180) | (o_rotl32(r3, 7) & 0x180)`.
+ *
+ * `port/code/gx_framebuf.c` writes the FOLD of that expression, `(((r3 >> 14) & 3) << 7)`, so the
+ * two sides disagree about the algebra and agree about the function - which is the whole point of
+ * having two readings. The `.sda21` load is resolved to the image's own address (0x80888718 =
+ * _SDA2_BASE_ 0x808885A0 + 376), exactly as every other `-N(r13)` load in this file is.
+ * ============================================================================================= */
+static void o_fn_80615400(CPUState* c, u32 gamma) {
+    u32 r0, r4;
+
+    r4 = mem_read32(c, 0x80888718u);                     /* lwz  r4, __GXData     @0x80615400 */
+    r0 = mem_read32(c, r4 + 0x23Cu);                     /* lwz  r0, 0x23c(r4)    @0x80615404 */
+    r0 = (r0 & ~0x00000180u) | (o_rotl32(gamma, 7u) & 0x00000180u);  /* rlwimi r0,r3,7,23,24 @0x80615408 */
+    mem_write32(c, r4 + 0x23Cu, r0);                     /* stw  r0, 0x23c(r4)    @0x8061540C */
+    /*                                                              blr                    @0x80615410 */
+}
+
+
 int main(void) {
     unsigned int index;
 
@@ -2935,7 +2958,14 @@ int main(void) {
              * same two dispatches through the SHARED recording stub (the port reaches them through
              * `tls_guest_call5`). */
             o_msl_releaseRefCount(&s_cpu, TLS_CASE_MSL_OBJ);
-            ret = 0u;        } else if (fn == TLS_CASE_CLAMP) {
+            ret = 0u;
+        } else if (fn == TLS_CASE_GXGAMMA) {
+            /* AP-GN: `fn_80615400` - the case planted the `__GXData` POINTER at the image's own
+             * 0x80888718 and seeded the word at +0x23C, so this side reads the same two words the
+             * port's body does and the compared value is the guest memory it left behind. */
+            o_fn_80615400(&s_cpu, tls_case_gx_value(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_CLAMP) {
             /* AP-GM: `runtime_clampDouble` - the case wrote the input DOUBLE at TLS_CASE_CLAMP_X and
              * BOTH drivers load f1 from those same 8 bytes: `mem_read64` + memcpy here (the emitted
              * chunk's own `tls_ldf64` shape), `tls_bef64_ld` in the probe. The frame the body writes

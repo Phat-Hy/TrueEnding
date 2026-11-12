@@ -244,7 +244,12 @@ def build_and_run_test(objs, code_objs=()):
             # tracked authority is `port/defsym_extra.txt`. `test_clamp_double` reads all three words
             # back through this symbol and asserts their bit patterns, so a wrong placement fails the
             # tracked test before it can reach a case.
-            '-Wl,--defsym,lbl_807667C0=0x807667C0']
+            '-Wl,--defsym,lbl_807667C0=0x807667C0',
+            # AP-GN (BATCH 38): the GX driver's state-block POINTER, `.sda21` form (`lwz r4, 376(r2)` =
+            # 0x80888718). THE EIGHTH copy of the data layer's list, and the one the CODE TEST links
+            # against; the symbol is already placed by the 990 tree (AP-EX), so this line moves no
+            # census - it is what lets `port/code/gx_framebuf.c` and `test_gx_gamma` name it.
+            '-Wl,--defsym,__GXData=0x80888718']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

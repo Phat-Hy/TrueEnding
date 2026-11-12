@@ -514,6 +514,15 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GN: THE GX DRIVER's TWO-BIT FIELD ------------------------------------------------ */
+        case TLS_CASE_GXGAMMA:
+            /* `fn_80615400(arg)` - 5 instructions and no return: it reads `__GXData`, inserts the
+             * argument's bits 14..15 into bits 7..8 of the word at +0x23C and stores it back. The
+             * case planted the pointer at the image's own 0x80888718 and seeded the word, so the
+             * report's `w=` is the answer and `lo=`/`hi=` are the store's extent. */
+            fn_80615400(tls_case_gx_value(index));
+            ret = 0u;
+            break;
         /* ---- AP-GM: MSL's SATURATING DOUBLE -> u32 CAST ------------------------------------------ */
         case TLS_CASE_CLAMP: {
             /* `runtime_clampDouble(f64)` - 23 instructions, a DOUBLE in f1 and a u32 in r3, which
