@@ -577,7 +577,14 @@ enum tls_case_fn {
      * `row= cnt= n= lost= lg= c4= c8= d0= d1=` (see the arm). */
     TLS_CASE_MSL = 55,           /* msl_releaseRefCount (retail 0x806952C4) */
 
-    TLS_CASE_KINDS = 56
+    /* 5c.46 AP-GL (BATCH 36): `LCDisable` - retail 0x805ED3D0, 40 B, **10 instructions**,
+     * `src/OSCache.c:207`. 512 `dcbi`s over the whole locked cache and then ONE bit of HID2 cleared
+     * (`rlwinm r4,r4,0,4,2` WRAPS: the kept bits are 4..31 and 0..2, so only MSB bit 3 = 0x10000000
+     * goes). NO callees, NO indirect dispatch, NO frame, NO data - the smallest body in the layer.
+     * Its report arm is `hid2= nv= dc= ` (see the arm). */
+    TLS_CASE_LCDISABLE = 56,     /* LCDisable (retail 0x805ED3D0) */
+
+    TLS_CASE_KINDS = 57
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2448,12 +2455,52 @@ static unsigned int tls_case_msl_cnt(unsigned int index) {
     return 1u + ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
 }
 
-/* Write the operands of case `index` into guest memory through `store`. */
+
+/* =============================================================================================
+ * 5c.46 AP-GL: `LCDisable` - THE BLOCK AND THE LATTICE.
+ *
+ * The body has NO input the case can vary (it takes no argument, reads no record): its whole state is
+ * the PLATFORM's - the HID2 register and the locked cache's 512 valid bits. So the lattice is over the
+ * INPUT STATE the case seeds, not over a branch:
+ *   bit 0  HID2's OTHER bits: 0, or 0x0F0F0000. **HID2's LCE bit is set on EVERY row**, because
+ *          clearing a bit that is already clear is INVISIBLE - the first version of this lattice had
+ *          LCE as a bit and hid2= read 0 on every row, i.e. the axis was a no-op. With LCE always
+ *          seeded, a body that fails to clear it reads 0x10000000 (bit 0 = 0) and a body that clears
+ *          the WRONG mask leaves something other than 0x00000000 / 0x0F0F0000.
+ * The payload is the THREE words the drivers publish into the block - HID2, the valid count and the
+ * `dcbi` count - so a body that walked 511 blocks or cleared the wrong mask bit differs.
+ * ============================================================================================= */
+#define TLS_CASE_LC_BLOCKS   512u
+#define TLS_CASE_LC_ST       (TLS_CASE_SCRATCH + 0x46000u)  /* 3 words: hid2, valid count, dcbi count */
+#define TLS_CASE_LC_OTHER    0x0F0F0000u                    /* bit 0 = 0 or these, on top of LCE      */
+
+static unsigned int tls_case_lc_bit(unsigned int index, unsigned int k) {
+    return ((unsigned int)(index / (unsigned int)TLS_CASE_KINDS) >> k) & 1u;
+}
+static unsigned int tls_case_lc_slots(unsigned int index) {
+    return (((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u) * 128u;
+}/* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_LCDISABLE) {
+        /* AP-GL: `LCDisable`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the eighteenth time
+         * (traps (VV)/(TT)).
+         *
+         * THE BODY HAS NO INPUT OF ITS OWN, so the case seeds the PLATFORM's state instead: HID2's
+         * LCE bit (bit 0) and the locked cache's valid bits (bit 1 -> 0/128/256/384 slots). The
+         * driver does the seeding on the PORT side (it is platform API) and the ORACLE side plants
+         * its own model's array - and both then publish the three words into TLS_CASE_LC_ST, which is
+         * what the report compares. The block is poisoned here so a driver that forgot to publish
+         * reads as POISON rather than as a stale value. */
+        unsigned int i;
+        tls_case_calls_reset();
+        tls_mn_reset();
+        for (i = 0; i < 0x10u; i += 4u) store(TLS_CASE_LC_ST + i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn == TLS_CASE_MSL) {
         /* AP-GK: `msl_releaseRefCount`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
          * seventeenth time (traps (VV)/(TT)).
@@ -3581,6 +3628,25 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_LCDISABLE) {
+        /* AP-GL: `LCDisable`'s payload - the THREE words the drivers publish, and nothing else,
+         * because the body has no return value and no memory of its own:
+         *
+         *   `hid2=`  HID2 after the call. The body clears exactly ONE bit of it (MSB bit 3 =
+         *            0x10000000) because `rlwinm r4,r4,0,4,2` WRAPS - a re-derivation that reads it
+         *            as "clear bits 2..4" clears three and this field names it.
+         *   `nv=`    how many of the 512 locked-cache slots are STILL VALID. The body invalidates all
+         *            of them, so this is 0 - and a body that stopped at 511 leaves 1.
+         *   `dc=`    how many `dcbi`s ran: **512**, the loop's count. 512 and 511 are indistinguishable
+         *            in `nv=` (both leave the array empty), which is why the count is published.
+         * `row=`/`slots=` are the case's own labels: the HID2 bit and the seeded valid count. */
+        n += __builtin_sprintf(line + n, " lce=%u slots=%u hid2=%08X nv=%08X dc=%08X",
+                               tls_case_lc_bit(index, 0u), tls_case_lc_slots(index),
+                               read(TLS_CASE_LC_ST + 0x0u), read(TLS_CASE_LC_ST + 0x4u),
+                               read(TLS_CASE_LC_ST + 0x8u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_MSL) {
         /* AP-GK: `msl_releaseRefCount`'s payload, and every field is one of the three things this
          * body can get wrong:

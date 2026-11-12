@@ -143,6 +143,16 @@ extern "C" {
 
 void tls_platform_lc_reset(void);                 /* tags/valid clear; the region is NOT zeroed   */
 void tls_platform_lc_dcbz_l(u32 ea, u32 cia);     /* one `dcbz_l` - cpu.c's ppc_dcbz_l, transcribed */
+/* 5c.46 AP-GL: `LCDisable`'s `dcbi`. ONE call per `dcbi` instruction, and it does exactly what the
+ * instruction does to THIS layer's model: it INVALIDATES the locked-cache block that `ea` addresses
+ * (`s_lc_valid` -> 0 and its tag -> 0). The counter is published because the body's only observable
+ * besides the HID2 write is HOW MANY blocks it walked: `LCDisable` issues 512 of them over the whole
+ * 16 KiB, and a case that read the tag array without the counter could not tell 512 from 511. */
+void tls_platform_lc_dcbi(u32 ea);
+u32  tls_platform_lc_dcbi_calls(void);
+/* AP-GL: the case's SEEDING primitive - mark the first locks slots valid, each with a tag of its own
+ * index so that a body which invalidated the WRONG slots leaves a valid one behind and the count says so. */
+void tls_platform_lc_seed_valid(u32 blocks);
 u32  tls_platform_lc_valid_count(void);
 int  tls_platform_lc_valid(int slot);
 u32  tls_platform_lc_tag(int slot);

@@ -664,6 +664,11 @@ extern u8 lbl_8087EF40;    /* a pointer WORD: the global matrix array the loop f
  * `src/msl_cpp.c`, `port/code/msl_cpp.c`. It is a LANDED body now, so its prototype lives HERE (the
  * layer's API); `main.c` no longer declares it. Two counters (+4 secondary, +8 primary) and a vtable
  * dispatch per counter that reaches zero (slots 4 then 2). */
+/* AP-GL: the locked cache's disable - retail 0x805ED3D0, 40 B, 10 instructions, `src/OSCache.c:207`,
+ * `port/code/lcdisable.c`. NO callees, NO indirect dispatch, NO frame, NO data: 512 `dcbi`s over the
+ * whole locked cache and ONE HID2 bit cleared (`rlwinm r4,r4,0,4,2` wraps, so only 0x10000000 goes). */
+void LCDisable(void);
+
 void msl_releaseRefCount(void *p);
 
 void guest_main(void);

@@ -513,7 +513,26 @@ int main(void) {
              * shared recording stub sees them and the report's log is the structural observable. */
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
-            break;        default:
+            break;        /* ---- AP-GL: THE LOCKED CACHE'S DISABLE --------------------------------------------------- */
+        case TLS_CASE_LCDISABLE: {
+            /* The body has no argument and no return; what it does is to the PLATFORM's state, so the
+             * case seeds that state and then publishes the three observed words into its block. The
+             * oracle plants its OWN model's array from the same two bits and publishes the same three
+             * words - the comparison is three words of memory, exactly as kind 12 compares MSR/HID2. */
+            unsigned int slots = tls_case_lc_slots(index);
+            unsigned int hid2 = TLS_HID2_LCE | (tls_case_lc_bit(index, 0u) ? TLS_CASE_LC_OTHER : 0u);
+            unsigned int k;
+            tls_platform_lc_reset();
+            PPCMthid2(hid2);
+            tls_platform_lc_seed_valid(slots);
+            (void)k;
+            LCDisable();
+            store_word(TLS_CASE_LC_ST + 0x0u, PPCMfhid2());
+            store_word(TLS_CASE_LC_ST + 0x4u, tls_platform_lc_valid_count());
+            store_word(TLS_CASE_LC_ST + 0x8u, tls_platform_lc_dcbi_calls());
+            ret = 0u;
+            break;
+        }        default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly
              * for its own half (`ORACLE: no arm for kind ...`). */

@@ -5873,3 +5873,92 @@ count moved 54 -> 55 -> 56 they silently selected OTHER KINDS and seven checks f
 about the clock and the fog arm. They are now `KIND53_M(m)`, i.e. `TLS_CASE_MAIN + TLS_CASE_KINDS * m`,
 and the same shape was used for kind 55's test from the start. **A number that is a function of a
 constant is written as that function, or every later batch pays for it** - and this one paid twice.
+
+## 45. AP-GL (BATCH 36): `LCDisable` - TEN INSTRUCTIONS, AND THE THIRD READING CAUGHT AN ADDRESS THE DISASSEMBLY DIFF COULD NOT SEE
+
+`LCDisable`, retail **0x805ED3D0**, `size:0x28` = 40 B, **10 instructions**, `src/OSCache.c:207`, now
+`port/code/lcdisable.c`: **no direct callees, no indirect dispatch, no frame, no data reference** - the
+smallest body this layer has landed by every measure, and the last one-word callee on
+`atn_Model_updateAnimation`'s chain that needed nothing else first.
+
+```
+python tools/port_platform.py     -> 5/5 + 27/27 units (lcdisable.c is a NEW unit)
+                                     91 + 49 + 675 passed (was 667: +8 checks)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1
+python tools/port_code_check.py   -> 2048 ; differing: 0      (57 kinds, was 56)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 56 lce= census 18/17 and 32 of 32 cells
+python build/asm_diff.py          -> 10 = 10 instructions, 40 bytes, DIFFERENCES 2 (mfhid2/mthid2)
+python tools/cite_diff.py         -> 10 cited / 0 uncited
+python build/a11_third.py         -> THIRD READING (kind 56): 70 compared, 0 mismatched
+python build/a11_mutations.py     -> 35 / 17 / 24 / 35 differing
+python tools/port_code_proto.py   -> 61 = 61 + 0 ; 29 = 18 + 11 refused ; 0 incompatibles
+python tools/port_defsym.py       -> 640 = 395 + 242 + 3 (UNCHANGED)
+python tools/port_build.py --be   -> 989/989, 9 excluded (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_native_link.py --entry -> .ctors 101 ; HALT at __init_cpp_exceptions
+```
+
+**The link's gap does NOT move (181), and that is stated rather than glossed**: no linked body calls
+`LCDisable` yet - it is on `atn_Model_updateAnimation`'s chain, and that body is not written. The
+batch's value is that the chain's cheapest leaf is BANKED and TESTED before the body that needs it, at
+a cost of 40 bytes and one platform primitive.
+
+**No runner byte moved**, so **no gate is owed**; control `base_next70`.
+
+### 45.1 (JJJJJ) `lis rX, -N` LOADS -N SHIFTED, NOT ITS SIGN EXTENSION - AND `asm_diff` CANNOT SEE IT
+
+The first version of `port/code/lcdisable.c` wrote `r3 = 0xFFFFE000u` for `lis r3, -8192`, reading the
+signed 16-bit immediate as if `lis` sign-extended it. **It does not: it puts the immediate in the HIGH
+half, so `lis r3, -8192` is exactly `0xE0000000`** - the locked cache's base, which is the whole point
+of the instruction.
+
+**`build/asm_diff.py` read 10 = 10 with 2 differences and neither was this**, because the operand TEXT
+in the `asm` block is `-8192` in both the source and the retail: the difference is in the VALUE, not the
+string. **`build/a11_third.py` found it**: it recomputes `nv=` from the retail's own block addresses,
+read `nv=00000080` (128 of 512 slots still valid) on 16 lines, and that is the offset arithmetic
+falling outside the array - because a walk starting at `0xFFFFE000` does not cover `[0xE0000000,
+0xE0004000)`. The fix moved 16 lines to agreement.
+
+**THE LESSON IS THE LAYER'S OWN PREMISE RESTATED**: a disassembly diff compares TEXT, and a
+transliteration's defects are in the SEMANTICS - which is what the three readings exist for. `asm_diff`
+plus `cite_diff` plus `differing: 0` would all have passed with the wrong base.
+
+### 45.2 (KKKKK) A LATTICE AXIS THAT IS A "CLEARABLE BIT" MUST BE SET ON EVERY ROW
+
+The lattice's first version had `bit 0 = HID2's LCE set or not`, and `hid2=` read **0 on every line**:
+clearing a bit that is already clear is INVISIBLE, so the axis was a no-op. The fix is to seed LCE on
+**every** row and make the axis the OTHER bits: `bit 0 = 0x0F0F0000 or 0`, so the report's `hid2=` reads
+`0x00000000` or `0x0F0F0000` and three different wrong bodies are each visible -
+a body that does not clear LCE reads `0x10000000`/`0x1F0F0000`, one that clears bits 2..4 reads
+something else, one that clobbers HID2 reads `0`. **A mutation drove the first version to 0 differing
+on that axis and the fixed one to 17.**
+
+### 45.3 (LLLLL) AN ORDINAL CENSUS IS PER KIND, NOT PER MODULUS
+
+`build/a6_shape.py`'s formula helper computed kind 52's (row, count) census and the checks for kinds
+53/54/56 reused it. With `TLS_CASE_KINDS = 57` the ordinals are `k + 57*m < 2048`, so kind 52 has **36**
+of them and kind 53 has **35** - and the census check failed with `KIND 53 tk CENSUS OFF THE FORMULA`
+while both the case and the formula were correct. The helper now takes the kind. **This is the third
+batch in a row where a derived count was reused from a different consumer** (AP-GI's (CCCCC) was the
+same shape in the doc line) and the rule is the same: derive it from the thing you are checking.
+
+### 45.4 THE PLATFORM PIECE, AND THE FOUR MUTATIONS
+
+`tls_platform_lc_dcbi(ea)` invalidates one locked-cache block in AP-GC's `s_lc_valid`/`s_lc_tag` and
+counts the calls; `tls_platform_lc_seed_valid(n)` is the case's seeding primitive (each seeded slot gets
+a tag of its own index, so a body that invalidated the WRONG slots leaves a valid one behind).
+**`dc=` is the count because 512 and 511 are indistinguishable in `nv=`** - both leave the array empty,
+which is why the count is published.
+
+`35 / 17 / 24 / 35`: M1 (the trip count 511) moves every line; M2 (the "clear bits 2..4" mask) moves the
+17 rows whose other-bits bit is set; M3 (the stride 64) moves the 24 rows whose seeded extent reaches
+past block 255; M4 (the `mthid2` dropped) moves every line, because every row seeds LCE.
+
+**REFUSED**: a separate kind for the `dcbi` primitive (it is a platform service, not a guest body - the
+case compares the three WORDS the drivers publish, kind 12's idiom); a case that seeds all 512 slots one
+by one (the primitive does it and the tags are what makes a wrong-slot invalidation visible).
+**PLACED**: nothing. **INTRODUCED**: `port/code/lcdisable.c`, the two platform primitives and the
+counter, kind **56**, `build/a11_third.py`, `build/a11_mutations.py`, the 57-kind updates, the
+per-kind census helper, `test_lc_disable` (8 checks), the header prototype, and **four traps
+(JJJJJ)/(KKKKK)/(LLLLL)**.

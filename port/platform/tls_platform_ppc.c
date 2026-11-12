@@ -85,9 +85,13 @@ void tls_platform_set_decrementer(u32 v) { s_dec = v; }
  * ============================================================================================= */
 static u32 s_lc_tag[TLS_LOCKED_CACHE_BLOCKS];
 static u8  s_lc_valid[TLS_LOCKED_CACHE_BLOCKS];
+/* AP-GL: how many dcbis the layer has executed - LCDisable walks 512 blocks and the count is the
+ * only way a case can tell 512 from 511 without reading an array it would have to seed 512 slots of. */
+static unsigned s_lc_dcbi_calls;
 
 void tls_platform_lc_reset(void) {
     unsigned i;
+    s_lc_dcbi_calls = 0u;
     for (i = 0; i < TLS_LOCKED_CACHE_BLOCKS; ++i) {
         s_lc_tag[i] = 0u;
         s_lc_valid[i] = 0u;
@@ -174,6 +178,31 @@ void tls_platform_set_dma_l(u32 v) {
     if (!d.started)
         return;                       /* L written without the enable: the pair is armed only */
     tls_platform_lc_dma(d.lc, d.mem, d.blocks, d.load);
+}
+
+u32 tls_platform_lc_dcbi_calls(void) { return (u32)s_lc_dcbi_calls; }
+
+void tls_platform_lc_seed_valid(u32 blocks) {
+    u32 i;
+    if (blocks > TLS_LOCKED_CACHE_BLOCKS) blocks = TLS_LOCKED_CACHE_BLOCKS;
+    for (i = 0; i < blocks; ++i) {
+        s_lc_valid[i] = 1u;
+        s_lc_tag[i] = i;
+    }
+}
+
+void tls_platform_lc_dcbi(u32 ea) {
+    /* `dcbi` on a guest address inside the locked cache INVALIDATES that 32-byte block. The address
+     * the retail passes is `0xFFFFE000 + i*32` - the KSEG2 sign-extension of 0xE0000000 - so the
+     * offset is taken modulo the 64 KiB region, which is what `dcbz_l` does with its own `(block >> 5)
+     * & 511` and what makes the two agree about which slots exist. */
+    u32 off = (ea - 0xE0000000u) & (TLS_GUEST_LOCKED_SIZE - 1u);
+    u32 slot = off >> 5;
+    ++s_lc_dcbi_calls;
+    if (slot < TLS_LOCKED_CACHE_BLOCKS) {
+        s_lc_valid[slot] = 0u;
+        s_lc_tag[slot] = 0u;
+    }
 }
 
 void tls_platform_lc_dcbz_l(u32 ea, u32 cia) {

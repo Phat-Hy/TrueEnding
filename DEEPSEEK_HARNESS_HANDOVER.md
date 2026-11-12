@@ -23002,3 +23002,45 @@ of it was a verdict column nobody read.**
 > paid twice.
 > **NO RUNNER BYTE MOVED** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile
 > 2 887), so **no gate is owed**; control `base_next70`. Detail: `docs/PHASE1_CODE_LAYER.md` §44.
+
+---
+
+> **§5c.46 AP-GL (BATCH 36): `LCDisable` LANDS - TEN INSTRUCTIONS - AND THE THIRD READING CAUGHT AN ADDRESS THE DISASSEMBLY DIFF COULD NOT SEE.** `LCDisable`, retail **0x805ED3D0**, 40 B, **10 instructions**, `src/OSCache.c:207`, now **`port/code/lcdisable.c`**:
+> **no direct callees, no indirect dispatch, no frame, no data reference** - the smallest body this
+> layer has landed by every measure. `asm_diff` **10 = 10 / 40 bytes, 2 differences** (`mfhid2`/
+> `mthid2` spelled as `mfspr`/`mtspr`) and `cite_diff` **10 cited / 0 uncited**.
+>
+> **IT IS 512 `dcbi`s OVER THE WHOLE LOCKED CACHE AND THEN ONE HID2 BIT.** `rlwinm r4, r4, 0, 4, 2` has
+> MB > ME, so the kept range WRAPS (4..31 and 0..2) and **exactly one bit goes: MSB bit 3 =
+> 0x10000000**, `TLS_HID2_LCE`. The platform gained the `dcbi` primitive (`tls_platform_lc_dcbi`
+> invalidates one block in AP-GC's `s_lc_valid`/`s_lc_tag` and COUNTS the calls) and a seeding
+> primitive, so the DMA engine and this body agree about the same 512 slots: the transfer fills them,
+> this empties them. **`dc=` is the count because 512 and 511 are indistinguishable in `nv=`** - both
+> leave the array empty.
+>
+> **(JJJJJ) THE FIRST VERSION WROTE `r3 = 0xFFFFE000` FOR `lis r3, -8192`, AND IT IS WRONG**: `lis`
+> puts the signed 16-bit immediate in the HIGH half, so it is exactly **0xE0000000**, the locked
+> cache's base - not its sign extension. **`asm_diff` read 10 = 10 with 2 differences and neither was
+> this**, because the operand TEXT is `-8192` in both streams: the defect is in the VALUE.
+> **`build/a11_third.py` found it** - it recomputes `nv=` from the retail's own block addresses, read
+> `nv=00000080` (128 of 512 slots still valid) on 16 lines, and that is a walk starting at `0xFFFFE000`
+> not covering `[0xE0000000, 0xE0004000)`. **A disassembly diff compares TEXT, and a transliteration's
+> defects are in the SEMANTICS** - which is what the three readings exist for.
+> **(KKKKK) A LATTICE AXIS THAT IS A "CLEARABLE BIT" MUST BE SET ON EVERY ROW**: the first lattice had
+> `bit 0 = HID2's LCE or not` and `hid2=` read 0 on every line - clearing a clear bit is invisible. The
+> axis is now the OTHER bits (0 or 0x0F0F0000) with LCE seeded always, so "does not clear", "clears the
+> wrong mask" and "clobbers HID2" are three different readings. **(LLLLL) AN ORDINAL CENSUS IS PER KIND**:
+> with `TLS_CASE_KINDS = 57` kind 52 has 36 ordinals and kind 53 has 35, so the census helper now takes
+> the kind - the third batch in a row where a derived count was reused from a different consumer.
+>
+> **FOUR MUTATIONS: 35 / 17 / 24 / 35** (M1 the trip count 511; M2 the "clear bits 2..4" mask = 17 rows,
+> the ones whose other-bits bit is set; M3 the stride 64 = 24 rows; M4 the `mthid2` dropped = every line).
+> **WHAT MOVED**: units 26 -> **27**, checks 667 -> **675**, proto **61 = 61 + 0**, `port_code_check`
+> **2048 / 0 over 57 kinds**, census PASS with kind 56's 32 of 32 cells, `port_defsym` **640 = 395+242+3
+> (UNCHANGED)**, `port_build --be` **989/989 with 9 excluded (UNCHANGED)**, `port_host_names` PASS,
+> native link **180 stubs**, exit 0, `--entry` still HALTS at `__init_cpp_exceptions`.
+> **THE LINK'S GAP DOES NOT MOVE (181), STATED RATHER THAN GLOSSED**: no linked body calls `LCDisable`
+> yet - it is on `atn_Model_updateAnimation`'s chain and that body is not written. The value is that the
+> chain's cheapest leaf is banked and tested BEFORE the body that needs it, at 40 bytes.
+> **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile
+> 2 887), so **no gate is owed**; control `base_next70`. Detail: `docs/PHASE1_CODE_LAYER.md` §45.

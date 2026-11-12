@@ -117,6 +117,7 @@ static void o_atn_HUD_projectWorldPoints(CPUState* c, u32 self_, u32 obj_);
 static u32 o_mem_free(CPUState* c, u32 arg);
 static u32 o_field_initGridPoints(CPUState* c, u32 arg);
 static void o_msl_releaseRefCount(CPUState* c, u32 p);
+static void o_LCDisable(CPUState* c);
 /* AP-GI: THE GAME'S main - 290 instructions, or (;;), and the only model that runs a LOOP BOUND
  * (two iterations, the harness's one statement with no retail word). Its clock counter is a case
  * input, pinned by the driver arm below. */
@@ -2462,6 +2463,47 @@ l_msl_end:
     r1 = r1 + 0x10u;                                     /* addi r1, r1, 16       @0x80695334 */
     (void)r1;                                            /* blr                   @0x80695338 */
 }
+
+/* =============================================================================================
+ * AP-GL: `LCDisable` - retail 0x805ED3D0, 10 instructions. Model of the body and of the THREE things
+ * it changes, because the oracle does not link the platform that owns them:
+ *   s_o_hid2      the HID2 register (the body clears ONE bit of it - see the `rlwinm` note in
+ *                 `port/code/lcdisable.c`: MB=4, ME=2 WRAPS, so only MSB bit 3 (0x10000000) goes)
+ *   s_o_lc_valid  the locked cache's 512 valid bits, the same array AP-GC's DMA engine fills
+ *   s_o_lc_dcbi   how many `dcbi`s ran - the only way a case can tell 512 from 511, because both
+ *                 leave the array EMPTY
+ * The three are published into the case's block by the driver arm, exactly as kind 12 publishes
+ * MSR/HID2, so the two programs compare three words of memory and not a platform API.
+ * ============================================================================================= */
+static u32 s_o_hid2;
+static u8  s_o_lc_valid[TLS_CASE_LC_BLOCKS];
+static u32 s_o_lc_dcbi;
+
+static void o_LCDisable(CPUState* c) {
+    u32 r3 = 0xE0000000u;                                /* lis  r3, -8192        @0x805ED3D0 */
+    u32 r4 = 512u;                                       /* li   r4, 512          @0x805ED3D4 */
+    u32 ctr = r4;                                        /* mtctr r4              @0x805ED3D8 */
+    (void)c;
+    do {
+        u32 off = (r3 - 0xE0000000u) & 0xFFFFu;          /* dcbi 0, r3            @0x805ED3DC */
+        u32 slot = off >> 5;
+        ++s_o_lc_dcbi;
+        if (slot < TLS_CASE_LC_BLOCKS)
+            s_o_lc_valid[slot] = 0u;
+        r3 = r3 + 32u;                                   /* addi r3, r3, 32       @0x805ED3E0 */
+    } while (--ctr != 0u);                               /* bdnz 0x805ED3DC       @0x805ED3E4 */
+    r4 = s_o_hid2;                                       /* mfhid2 r4             @0x805ED3E8 */
+    r4 = r4 & ~0x10000000u;                              /* rlwinm r4,r4,0,4,2    @0x805ED3EC */
+    s_o_hid2 = r4;                                       /* mthid2 r4             @0x805ED3F0 */
+    /*                                                              blr                    @0x805ED3F4 */
+}
+
+static u32 o_lc_valid_count(void) {
+    u32 n = 0u, i;
+    for (i = 0; i < TLS_CASE_LC_BLOCKS; ++i)
+        if (s_o_lc_valid[i]) ++n;
+    return n;
+}
 int main(void) {
     unsigned int index;
 
@@ -2814,6 +2856,19 @@ int main(void) {
              * same two dispatches through the SHARED recording stub (the port reaches them through
              * `tls_guest_call5`). */
             o_msl_releaseRefCount(&s_cpu, TLS_CASE_MSL_OBJ);
+            ret = 0u;        } else if (fn == TLS_CASE_LCDISABLE) {
+            /* AP-GL: `LCDisable` - the case seeds the ORACLE's own locked-cache array and its HID2
+             * word from the same two bits the probe's arm seeds the PLATFORM from, then publishes the
+             * same three words into the case's block (kind 12's idiom: the comparison is memory). */
+            unsigned int slots = tls_case_lc_slots(index), k;
+            s_o_hid2 = 0x10000000u | (tls_case_lc_bit(index, 0u) ? TLS_CASE_LC_OTHER : 0u);
+            for (k = 0; k < TLS_CASE_LC_BLOCKS; ++k) s_o_lc_valid[k] = 0u;
+            for (k = 0; k < slots; ++k) s_o_lc_valid[k] = 1u;
+            s_o_lc_dcbi = 0u;
+            o_LCDisable(&s_cpu);
+            mem_write32(&s_cpu, TLS_CASE_LC_ST + 0x0u, s_o_hid2);
+            mem_write32(&s_cpu, TLS_CASE_LC_ST + 0x4u, o_lc_valid_count());
+            mem_write32(&s_cpu, TLS_CASE_LC_ST + 0x8u, s_o_lc_dcbi);
             ret = 0u;        } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
