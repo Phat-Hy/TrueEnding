@@ -530,6 +530,26 @@ void fn_800909B0(void *dst, const void *src, const void *rec, u32 count);
  * and is driven, exactly as its three siblings' is. */
 void fn_80090C58(void *dstp, const void *src, const void *rec, u32 count);
 
+/* =============================================================================================
+ * 5c.46 AP-FX (BATCH 22): `fn_800910D4(dstp, src, rec, count)` - `src/game_compass.c:66`, 1 456 PPC
+ * bytes, 364 instructions, retail 0x800910D4. The largest single leaf left, and the last name in
+ * `atn_Model_updateMatrices`'s closure that is not the root.
+ *
+ * `fn_80090C58` with a FOURTH term and a wider record: stride 0x24 with the four index/weight pairs
+ * at `+0x04/+0x08`, `+0x0c/+0x10`, `+0x14/+0x18` and `+0x1c/+0x20`. Per record,
+ * `dst = A*wA + B*wB + C*wC + D*wD` where each `X = src[rec[+off]]`, the A term OVERWRITES the
+ * destination (through a stack temp and six `psq_st` pairs) and the other three accumulate in order.
+ *
+ * **The destination is not an argument** - `dstp` is the ADDRESS of a 4-byte guest pointer, reloaded
+ * four times per record and stored back advanced by 0x30 (trap (QQQ)'s third body) - so it is
+ * `(void*)` for the tree's benefit and its VALUE is a guest address, never a host pointer.
+ *
+ * COUNT <= 0 IS SAFE AND SIGNED (`mtctr r6` / `cmpwi r6, 0` / `bc 4,1` = `ble` @0x8009116C), so this
+ * body's guard is `(s32)count <= 0` and NOT `count == 0u`: a count with the top bit set returns
+ * without an iteration in the retail, and the `== 0u` spelling its three siblings use would loop
+ * 2^31 times. Nothing drives that cell (trap (MMM)) - it is derived, not driven. */
+void fn_800910D4(void *dstp, const void *src, const void *rec, u32 count);
+
 #ifdef __cplusplus
 }
 #endif

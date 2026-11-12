@@ -169,7 +169,7 @@ void fn_800909B0(void* dst_, const void* src_, const void* rec_, u32 count) {
                                               * emitted after all twelve stores. */
     u32 r0, r6;
 
-    if (count == 0u)                         /* cmpwi r6, 0 ; ble          @0x800909B8 */
+    if ((s32)count <= 0)                         /* cmpwi r6, 0 ; ble          @0x800909B8 */
         return;
     do {
         /* ---- the FIRST matrix: overwrite the destination ------------------------------- */
@@ -337,7 +337,7 @@ void fn_80090C58(void* dstp_, const void* src_, const void* rec_, u32 count) {
         f26, f27, f28, f29, f30, f31;
     u32 r0, r6, r7, r9;
 
-    if (count == 0u)                         /* cmpwi r6, 0 ; bc 4,1 (ble)                @0x80090CF0 */
+    if ((s32)count <= 0)                         /* cmpwi r6, 0 ; bc 4,1 (ble)                @0x80090CF0 */
         return;
     do {
         /* ---- the FIRST term is COMPUTED here and PUBLISHED at the end of this block ---------- */

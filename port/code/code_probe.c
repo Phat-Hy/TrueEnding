@@ -377,6 +377,16 @@ int main(void) {
                         (const void*)(uintptr_t)TLS_CASE_BLEND_REC,
                         tls_case_ac_count(index));
             break;
+        /* ---- AP-FX: the FOUR-term leaf. Same shapes as its three-term sibling, wider record ---- */
+        case TLS_CASE_ARBLEND4:
+            /* `*(u32*)pp = A*wA + B*wB + C*wC + D*wD`, `*(u32*)pp += 0x30` per 0x24-byte record.
+             * r3 is the ADDRESS of the caller's pointer word (trap (QQQ)), the four source matrices
+             * are TLS_CASE_FOCUS_B and the records are the kind's OWN block at stride 0x24. */
+            fn_800910D4((void*)(uintptr_t)TLS_CASE_AC_PP,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        (const void*)(uintptr_t)TLS_CASE_A4_REC,
+                        tls_case_a4_count(index));
+            break;
         /* ---- AP-FV: the two DMA programmers - their observable is the platform's SPR pair ---- */
         case TLS_CASE_LCDMAOUT:
         case TLS_CASE_LCDMAIN:

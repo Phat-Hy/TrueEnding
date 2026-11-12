@@ -158,6 +158,24 @@
 #define TLS_CASE_FP_SRC      (TLS_CASE_SCRATCH + 0x20840u)  /* the un-copied DMA source        */
 #define TLS_CASE_FP_MAXREC   33u
 
+/* 5c.46 AP-FX (BATCH 22): `fn_800910D4`'s ONE new operand - the RECORD ARRAY, whose stride is
+ * **0x24**, not the 0x1c its three-term sibling uses. The body writes at most three records
+ * (count 0..3) = 0x6C bytes, and `TLS_CASE_BLEND_REC` is only 0x60 before the next case block
+ * starts, so this kind gets its own block. 0xEF00..0xEFFF is free (AP-FV's `TLS_CASE_DMA_ST` is at
+ * 0xED00 and never dereferenced past +4; AP-FN's allocator object starts at 0xF000).
+ *
+ * THE WHOLE 0x100 BYTES ARE SEEDED, NOT JUST THE THREE RECORDS THE BODY USES. MEASURED: with only
+ * the three records planted, mutating the port's `r5 += 0x24` to the sibling's `0x1c` made the
+ * probe read a record's fields out of the UNSEEDED tail - so the index word was the poison
+ * 0xA5A5A5A5, the pointer went wild, and the run CRASHED instead of printing a differing word
+ * (trap (RRR): a poisoned pointer field is a hang, not a failure). Seeded whole, a wrong stride
+ * lands inside the block and reads a valid index 0..3, so the same mutation is a DIFFERING WORD.
+ * 0x100 / 4 = 64 words; `word / 9` and `word % 9` lay a 9-word record (one spare + eight fields)
+ * over the whole block, i.e. 7.1 records of pattern. */
+#define TLS_CASE_A4_REC      (TLS_CASE_SCRATCH + 0xEF00u)   /* 0x100 bytes, seeded whole       */
+#define TLS_CASE_A4_WORDS    64u
+#define TLS_CASE_A4_RECS     3u
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -343,7 +361,13 @@ enum tls_case_fn {
      * the ADDRESS of a pointer word). */
     TLS_CASE_FPA = 47,           /* fn_8009A0F8 - stride 0x14, 2-term blend  (retail 0x8009A0F8) */
     TLS_CASE_FPB = 48,           /* fn_8009A2C0 - stride 0x1c, 3-term blend, pointer dst (0x8009A2C0) */
-    TLS_CASE_KINDS = 49
+
+    /* ---- AP-FX (BATCH 22): THE FOUR-TERM LEAF, and the last name in `atn_Model_updateMatrices`'s
+     * closure that is not the root. `fn_800910D4` is `fn_80090C58`'s body one term wider and its
+     * subject is exactly that: a FOURTH index/weight pair at record `+0x1c/+0x20` inside a 0x24-byte
+     * record, which the three-term sibling's 0x1c stride cannot even express. */
+    TLS_CASE_ARBLEND4 = 49,      /* fn_800910D4 - *(u32*)pp = A*wA + B*wB + C*wC + D*wD (0x800910D4) */
+    TLS_CASE_KINDS = 50
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -951,6 +975,70 @@ static unsigned int tls_case_fp_word(unsigned int index, unsigned int fn, unsign
     }
     tls_case_words(index * 13u + fn * 5u + (k / 2u) * 7u + r * 2u, w);
     return w[0];                                                    /* a raw f32 word */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FX (BATCH 22): `fn_800910D4`'s case set - the FOUR-TERM accumulation.
+ *
+ * The same two axes as its siblings (`count = m % 4`, and 0 IS SAFE because this loop is GUARDED)
+ * with the index axis widened from a PAIR (AP-FT) and a TRIPLE (AP-FU) to a QUADRUPLE, because the
+ * body has four terms. 2 048 / 50 gives **40 ordinals** (index = 49 + 50m <= 2047 -> m <= 39), so
+ * `m / 4` runs 0..9 and the predicted census is **10 / 10 / 10 / 10** over the four counts, with
+ * every one of the ten tuples occurring exactly four times (once per count).
+ *
+ * THE RADIX IS MIXED AND THE DIVISOR IS THE MODULUS ABOVE IT (AP-FN trap (AAA)): `count = m % 4`,
+ * `tuple = (m / 4) % 10`.
+ *
+ * THE RECORD'S ROW DEPENDS ON THE RECORD (`(m + 3r) % 10`), and that is the one thing this
+ * generator has to get right that its siblings did not: **THE RECORD STRIDE IS 0x24 AND THE
+ * SIBLING'S IS 0x1c**. If every record carried the SAME indices and weights, then a body with the
+ * wrong stride would read a neighbouring record's words - which, under an identical repeat, hold
+ * the same values again - and agree. Three DIFFERENT rows make a wrong stride read a different
+ * index/weight and produce a different number, so the stride is observable at count >= 2 (trap
+ * (WWW)'s family: a case that does not make the axis bite cannot see the term).
+ *
+ * THE TEN TUPLES ARE BUILT SO THAT EVERY POSITION CARRIES A `3` (position A in rows 1/4/9, B in
+ * 2/4/7, C in 3/6, D in 0/5), and four rows repeat an index across two terms with DIFFERENT weights
+ * (rows 4, 6, 8 and 9) - AP-FT's discriminator, which separates "the term is missing" from "its
+ * weight is zero". The FOURTH position differs from the THIRD in every row, so a transcription that
+ * read the third pair twice differs on every single case.
+ *
+ * THE WEIGHTS ARE SEPARATE LCG STREAMS PER RECORD (`index * 17 + 4 + 4r + term` - a base no other
+ * generator in this file uses, since `*3`..`*13` are taken), so every eighth case hands one of the
+ * sixteen `fmuls` a NaN, an infinity, a denormal or a +-0 from the shared specials table.
+ *
+ * COUNT 0 IS DRIVEN AND IS THE RICHEST CELL: nothing is written, all thirty-six destination words
+ * keep their poison, and the caller's pointer word keeps the value the case put there. A body that
+ * ran one iteration too many differs in all thirty-seven compared words.
+ * ============================================================================================= */
+static unsigned int tls_case_a4_count(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;             /* 0..3, and 0 is IMPORTANT */
+}
+static unsigned int tls_case_a4_index(unsigned int index, unsigned int rec, unsigned int term) {
+    static const unsigned char tup[10][4] = {
+        { 0u, 1u, 2u, 3u }, { 3u, 2u, 1u, 0u }, { 1u, 3u, 0u, 2u }, { 2u, 0u, 3u, 1u },
+        { 3u, 3u, 2u, 0u }, { 0u, 2u, 1u, 3u }, { 1u, 1u, 3u, 2u }, { 2u, 3u, 0u, 0u },
+        { 0u, 0u, 2u, 1u }, { 3u, 1u, 1u, 2u }
+    };
+    unsigned int m = (index / (unsigned int)TLS_CASE_KINDS) / 4u;
+    return (unsigned int)tup[(m + 3u * (rec % TLS_CASE_A4_RECS)) % 10u][term % 4u];
+}
+static unsigned int tls_case_a4_weight(unsigned int index, unsigned int rec, unsigned int term) {
+    unsigned int w[TLS_CASE_WORDS];
+    tls_case_words(index * 17u + 4u + 4u * (rec % TLS_CASE_A4_RECS) + (term % 4u), w);
+    return w[0];
+}
+/* One word of the record block, laid out as `word / 9` = the record and `word % 9` = the field:
+ * 0 is the record's unused first word, then the four index/weight pairs. Used to seed the WHOLE
+ * block (see `TLS_CASE_A4_REC`) so a body with the wrong STRIDE reads a valid index out of the
+ * neighbouring pattern instead of walking off into poison. */
+static unsigned int tls_case_a4_word(unsigned int index, unsigned int word) {
+    unsigned int k = word % 9u;
+    if (k == 0u)
+        return 0xA5A5A5A5u;                                    /* the record's spare word */
+    if ((k & 1u) != 0u)
+        return tls_case_a4_index(index, word / 9u, (k - 1u) / 2u);
+    return tls_case_a4_weight(index, word / 9u, (k / 2u) - 1u);
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1808,6 +1896,38 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_ARBLEND4) {
+        /* AP-FX: the FOUR-term leaf. The same four-matrix source block and the same 36-word poisoned
+         * destination as AP-FU's three-term kind, the same pointer word (`TLS_CASE_AC_PP`, seeded
+         * here so a kind-49 case never inherits a kind-44 case's value) - and a RECORD ARRAY OF ITS
+         * OWN, at stride 0x24 with FOUR index/weight pairs at +0x04/+0x08, +0x0c/+0x10,
+         * +0x14/+0x18 and +0x1c/+0x20.
+         *
+         * THE STRIDE IS WHY THE BLOCK IS NEW: three 0x24 records are 0x6C bytes and AP-FR's
+         * `TLS_CASE_BLEND_REC` is 0x60 before the next block starts, so reusing it would write into
+         * `TLS_CASE_BLEND_SRC` and the source matrices would be the case's own record data.
+         *
+         * ALL THREE RECORDS ARE WRITTEN even when `count` is smaller, for AP-FU's reason: a record
+         * the body must not read is a memory the case should not leave stale, so a body that read
+         * one record too many writes a real blend into a matrix the compared region shows.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE TENTH TIME: ordinal 49 is >= DTOR,
+         * so an arm below the range would run the closure's seeding, `return`, and leave both sides
+         * reading the previous case's operands - and agreeing. */
+        unsigned int wf[TLS_CASE_WORDS];
+        int r, k;
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focusidx_words(index, 4u + (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+        }
+        for (r = 0; r < (int)TLS_CASE_A4_WORDS; ++r)
+            store(TLS_CASE_A4_REC + 4u * (unsigned int)r, tls_case_a4_word(index, (unsigned int)r));
+        store(TLS_CASE_AC_PP, TLS_CASE_FOCUS_OUT);                 /* the pointer the body advances */
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
         /* AP-FV: the two DMA programmers dereference NOTHING, so the case is nothing but the three
          * arguments - and the two published words, which are ZEROED here so a driver that forgot to
@@ -2218,7 +2338,7 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         __builtin_printf("%s\n", line);
         return;
     }
-    if (fn == TLS_CASE_ARBLEND3) {
+    if (fn == TLS_CASE_ARBLEND3 || fn == TLS_CASE_ARBLEND4) {
         /* AP-FU: THIRTY-SIX words plus the caller's POINTER WORD, which is the one thing this kind
          * has that its three siblings do not: the body does not advance an argument through the
          * loop, it advances the word its argument POINTS AT (`stw r0, 0(r3)` at 0x8009103C). A body
@@ -2226,9 +2346,15 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
          * floats agreed - so `pp` is printed FIRST, where a diff is the first field after the
          * return, and it is 0x8170E000 + count*0x30 on both sides by construction.
          *
-         * 37 words does not fit a fixture row (`fixture.bits[16]`), so this kind is on the
-         * emitter's skip list and its bit-exact proof is `code_test.c`'s `test_radar_accumulate3()`,
-         * which computes both the three-term blend and the advanced pointer from the operands. */
+         * AP-FX: the FOUR-term kind shares this arm because its payload is the same shape and the
+         * same two blocks - `pp` and the 36-word destination. What differs between the kinds is the
+         * RECORD the body read (stride 0x1c vs 0x24, three index/weight pairs vs four), and that is
+         * the case's, not the report's: printing it would be comparing the case with itself.
+         *
+         * 37 words does not fit a fixture row (`fixture.bits[16]`), so both kinds are on the
+         * emitter's skip list and their bit-exact proof is `code_test.c`'s
+         * `test_radar_accumulate3()` / `test_compass_accumulate4()`, which compute the blends and the
+         * advanced pointer from the operands. */
         unsigned int k;
         n += __builtin_sprintf(line + n, " pp=%08X", read(TLS_CASE_AC_PP));
         for (k = 0; k < TLS_CASE_FOCUS_WORDS; ++k)

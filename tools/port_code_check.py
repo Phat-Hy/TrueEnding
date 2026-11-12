@@ -231,7 +231,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -282,6 +282,10 @@ def fixture_table_lines(per_kind=3):
             #    (`u=`, `l=`), not memory: the two DMA programmers write two SPRs and nothing else.
             #    Their proof is the 2 048-case comparison plus `code_test.c`'s `test_lc_dma()`, which
             #    states both words for both bodies from the operands by hand.
+            # 49 TLS_CASE_ARBLEND4 (AP-FX) is 44's payload one term wider: `pp=` plus thirty-six
+            #    words, i.e. the same 37-word shape that does not fit `fixture.bits[16]`. Its proof
+            #    is `code_test.c`'s `test_compass_accumulate4()`, which computes the FOUR-term blend,
+            #    the 0x24 record stride and the advanced pointer from the operands.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

@@ -92,6 +92,8 @@ static u32 o_mem_alloc(CPUState* c, u32 request, u32 kind);
 static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count);
 /* AP-FU: the same for `fn_80090C58` - 287 instructions, and it is the LAST model in the file. */
 static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count);
+/* AP-FX: `fn_800910D4` - 364 instructions, the largest model in the file (289 in the loop body). */
+static void o_fn_800910D4(CPUState* c, u32 pp, u32 src, u32 rec, u32 count);
 /* AP-FW: the focus pipeline, the tree's n_805ED460 and its two callees. */
 static u32 o_fn_805ED460(CPUState* c, u32 dest, u32 src, u32 nBytes);
 static void o_fn_8009A0F8(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
@@ -2294,6 +2296,15 @@ int main(void) {
             o_fn_80090C58(&s_cpu, TLS_CASE_AC_PP, TLS_CASE_FOCUS_B, TLS_CASE_BLEND_REC,
                           tls_case_ac_count(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_ARBLEND4) {
+            /* AP-FX: the FOUR-term leaf, and the same operand SHAPES as its three-term sibling with
+             * a wider record: the destination is the pointer word at TLS_CASE_AC_PP, the four source
+             * matrices are TLS_CASE_FOCUS_B, and the records are TLS_CASE_A4_REC at stride 0x24
+             * (its own block, because 0x1c's block is 0x60 bytes and three 0x24 records need 0x6C
+             * of room BEFORE the next case block starts). */
+            o_fn_800910D4(&s_cpu, TLS_CASE_AC_PP, TLS_CASE_FOCUS_B, TLS_CASE_A4_REC,
+                          tls_case_a4_count(index));
+            ret = 0u;
         } else if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
             /* AP-FV: the two DMA programmers. Their observable is the model's own DMA_U/DMA_L, so
              * the driver publishes them into the same two words the port's platform accessors feed -
@@ -2414,7 +2425,7 @@ static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count) {
     u32 ctr = count;
     u32 k;
 
-    if (count == 0u)                         /* cmpwi r6, 0 ; ble  @0x800909B8 */
+    if ((s32)count <= 0)                         /* cmpwi r6, 0 ; ble  @0x800909B8 */
         return;
     do {
         u32 r0 = mem_read32(c, rec + 4u);              /* lwz r0, 4(r5)     @0x800909BC */
@@ -2479,7 +2490,7 @@ static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count) {
     u32 r0, r6, r7, r9, k;
     u32 ctr = count;
 
-    if (count == 0u)                                 /* cmpwi r6, 0 ; bc 4,1 (ble)  @0x80090CF0 */
+    if ((s32)count <= 0)                                 /* cmpwi r6, 0 ; bc 4,1 (ble)  @0x80090CF0 */
         return;
     do {
         /* ---- the FIRST term: 12 lfs/fmuls triples, written to r1+0x68 and published by psq ----- */
@@ -2696,6 +2707,338 @@ static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count) {
         r0 = r6 + 0x30u;                             /* addi  r0, r6, 48     @0x80091038 */
         mem_write32(c, r3, r0);                      /* stw   r0, 0(r3)      @0x8009103C */
     } while (--ctr != 0u);                           /* bc 16, 0, 0x80090CF4 @0x80091040 */
+}
+
+
+/* ---- void fn_800910D4(void* pp, const void* src, const void* rec, u32 count) -----------------
+ * 5c.46 AP-FX (BATCH 22). `fn_80090C58` with a FOURTH term and a wider record (0x24, not 0x1c):
+ *
+ *     A = src + rec[+0x04]*0x30   wA = rec[+0x08]
+ *     B = src + rec[+0x0c]*0x30   wB = rec[+0x10]
+ *     C = src + rec[+0x14]*0x30   wC = rec[+0x18]
+ *     D = src + rec[+0x1c]*0x30   wD = rec[+0x20]
+ *     dst = A*wA (OVERWRITE) + B*wB + C*wC + D*wD, and *(u32*)r3 advances by 0x30 per record.
+ *
+ * ONE LINE PER INSTRUCTION WITH EXPLICIT REGISTER NUMBERS, for AP-FU's reason and one more: this
+ * body has FOUR assignment regions in one iteration and MWCC fused them (the B term's products are
+ * computed in the A term's block, C's while B is added, D's while C is added), so five registers
+ * carry two meanings each:
+ *
+ *   f8   wA -> B[0]*wB -> C[1]*wC -> D[1]*wD
+ *   f0   A[0] -> wC -> C[2]*wC -> wD -> D[5]*wD -> the last region's scratch
+ *   f28  wB -> B[9]*wB (the LAST read of wB, @0x80091260)
+ *   f15  A[1]*wA -> dst[1] -> C[6]*wC -> D[5]*wD -> dst[11] -> D[0]*wD
+ *   f12  B[4]*wB -> C[4]*wC -> D[3]*wD -> D[4]*wD -> the C region's dst[11] scratch
+ *
+ * AP-FT lost two batches to a TABLE of slots for exactly this (`f28` was the weight and then the
+ * ninth product, in one body); a table cannot express a reassignment, so this model does not decide
+ * anything - it just executes the stream.
+ *
+ * The four temps are the retail's own frame: r1+0x98 (A, published by six `psq_st` pairs - the ONLY
+ * one read back), r1+0x68 (B), r1+0x38 (C) and r1+0x08 (D), the last three DEAD. `r1 = 0x81000000`
+ * is MEM1 above the image, the choice AP-FT/AP-FU made; nothing in the case generator places
+ * anything there. */
+static void o_fn_800910D4(CPUState* c, u32 pp, u32 src, u32 rec, u32 count) {
+    u32 r1 = 0x81000000u;                            /* the frame: temps at r1+0x98/+0x68/+0x38/+0x08 */
+    u32 r3 = pp, r4 = src, r5 = rec;
+    u32 r0, r6, r7, r9, k;
+    u32 ctr = count;
+
+    if ((s32)count <= 0)                             /* cmpwi r6, 0 ; bc 4,1 (ble)  @0x8009116C */
+        return;
+    do {
+        /* ---- the A term's twelve products, interleaved with the B term's ----------------------- */
+        r6 = mem_read32(c, r5 + 4u);                 /* lwz   r6, 4(r5)      @0x80091170 */
+        r0 = mem_read32(c, r5 + 12u);                /* lwz   r0, 12(r5)     @0x80091174 */
+        r6 = r6 * 0x30u;                             /* mulli r6, r6, 48     @0x80091178 */
+        o_lfs(c, 8, r5 + 8u);                        /* lfs   f8, 8(r5)   wA @0x8009117C */
+        r7 = mem_read32(c, r3);                      /* lwz   r7, 0(r3)   dst @0x80091180 */
+        o_lfs(c, 28, r5 + 16u);                      /* lfs   f28, 16(r5) wB @0x80091184 */
+        r6 = r4 + r6;                                /* add   r6, r4, r6 = A @0x80091188 */
+        o_lfs(c, 7, r6 + 4u);                        /* lfs   f7, 4(r6)      @0x8009118C */
+        r0 = r0 * 0x30u;                             /* mulli r0, r0, 48     @0x80091190 */
+        o_lfs(c, 0, r6 + 0u);                        /* lfs   f0, 0(r6)      @0x80091194 */
+        ppc_fmuls(c, 15u, 7u, 8u);                   /* fmuls f15, f7, f8    @0x80091198 */
+        o_lfs(c, 7, r6 + 12u);                       /* lfs   f7, 12(r6)     @0x8009119C */
+        ppc_fmuls(c, 16u, 0u, 8u);                   /* fmuls f16, f0, f8    @0x800911A0 */
+        o_lfs(c, 0, r6 + 8u);                        /* lfs   f0, 8(r6)      @0x800911A4 */
+        ppc_fmuls(c, 24u, 7u, 8u);                   /* fmuls f24, f7, f8    @0x800911A8 */
+        o_lfs(c, 7, r6 + 20u);                       /* lfs   f7, 20(r6)     @0x800911AC */
+        ppc_fmuls(c, 25u, 0u, 8u);                   /* fmuls f25, f0, f8    @0x800911B0 */
+        o_lfs(c, 0, r6 + 16u);                       /* lfs   f0, 16(r6)     @0x800911B4 */
+        ppc_fmuls(c, 22u, 7u, 8u);                   /* fmuls f22, f7, f8    @0x800911B8 */
+        o_lfs(c, 7, r6 + 28u);                       /* lfs   f7, 28(r6)     @0x800911BC */
+        ppc_fmuls(c, 23u, 0u, 8u);                   /* fmuls f23, f0, f8    @0x800911C0 */
+        o_lfs(c, 0, r6 + 24u);                       /* lfs   f0, 24(r6)     @0x800911C4 */
+        ppc_fmuls(c, 20u, 7u, 8u);                   /* fmuls f20, f7, f8    @0x800911C8 */
+        o_lfs(c, 7, r6 + 36u);                       /* lfs   f7, 36(r6)     @0x800911CC */
+        r9 = r4 + r0;                                /* add   r9, r4, r0 = B @0x800911D0 */
+        ppc_fmuls(c, 21u, 0u, 8u);                   /* fmuls f21, f0, f8    @0x800911D4 */
+        ppc_fmuls(c, 18u, 7u, 8u);                   /* fmuls f18, f7, f8    @0x800911D8 */
+        o_lfs(c, 0, r6 + 32u);                       /* lfs   f0, 32(r6)     @0x800911DC */
+        ppc_fmuls(c, 19u, 0u, 8u);                   /* fmuls f19, f0, f8    @0x800911E0 */
+        o_lfs(c, 7, r6 + 44u);                       /* lfs   f7, 44(r6)     @0x800911E4 */
+        o_lfs(c, 0, r6 + 40u);                       /* lfs   f0, 40(r6)     @0x800911E8 */
+        ppc_fmuls(c, 7u, 7u, 8u);                    /* fmuls f7, f7, f8 (11)@0x800911EC */
+
+        o_lfs(c, 9, r9 + 32u);                       /* lfs   f9, 32(r9)     @0x800911F0 */
+        ppc_fmuls(c, 0u, 0u, 8u);                    /* fmuls f0, f0, f8 (10)@0x800911F4 */
+        ppc_fmuls(c, 29u, 9u, 28u);                  /* fmuls f29, f9, f28   @0x800911F8 */
+        o_lfs(c, 8, r9 + 28u);                       /* lfs   f8, 28(r9)     @0x800911FC */
+        o_lfs(c, 10, r9 + 24u);                      /* lfs   f10, 24(r9)    @0x80091200 */
+        ppc_fmuls(c, 30u, 8u, 28u);                  /* fmuls f30, f8, f28   @0x80091204 */
+        o_lfs(c, 9, r9 + 20u);                       /* lfs   f9, 20(r9)     @0x80091208 */
+        ppc_fmuls(c, 31u, 10u, 28u);                 /* fmuls f31, f10, f28  @0x8009120C */
+        ppc_fmuls(c, 13u, 9u, 28u);                  /* fmuls f13, f9, f28   @0x80091210 */
+        o_lfs(c, 8, r9 + 16u);                       /* lfs   f8, 16(r9)     @0x80091214 */
+        o_lfs(c, 11, r9 + 12u);                      /* lfs   f11, 12(r9)    @0x80091218 */
+        ppc_fmuls(c, 12u, 8u, 28u);                  /* fmuls f12, f8, f28   @0x8009121C */
+        o_lfs(c, 10, r9 + 8u);                       /* lfs   f10, 8(r9)     @0x80091220 */
+        o_lfs(c, 9, r9 + 4u);                        /* lfs   f9, 4(r9)      @0x80091224 */
+        o_lfs(c, 8, r4 + r0);                        /* lfsx  f8, r4, r0 =B[0] @0x80091228 */
+        ppc_fmuls(c, 11u, 11u, 28u);                 /* fmuls f11, f11, f28  @0x8009122C */
+        o_lfs(c, 26, r9 + 44u);                      /* lfs   f26, 44(r9)    @0x80091230 */
+        o_lfs(c, 27, r9 + 40u);                      /* lfs   f27, 40(r9)    @0x80091234 */
+        ppc_fmuls(c, 10u, 10u, 28u);                 /* fmuls f10, f10, f28  @0x80091238 */
+        ppc_fmuls(c, 9u, 9u, 28u);                   /* fmuls f9, f9, f28    @0x8009123C */
+        o_stfs(c, 16, r1 + 0x98u + 0u);              /* stfs  f16, 152(r1)   @0x80091240 */
+        ppc_fmuls(c, 8u, 8u, 28u);                   /* fmuls f8, f8, f28    @0x80091244 */
+        o_lfs(c, 17, r9 + 36u);                      /* lfs   f17, 36(r9)    @0x80091248 */
+        o_stfs(c, 15, r1 + 0x98u + 4u);              /* stfs  f15, 156(r1)   @0x8009124C */
+        ppc_fmuls(c, 26u, 26u, 28u);                 /* fmuls f26, f26, f28  @0x80091250 */
+        ppc_fmuls(c, 27u, 27u, 28u);                 /* fmuls f27, f27, f28  @0x80091258 */
+        o_stfs(c, 25, r1 + 0x98u + 8u);              /* stfs  f25, 160(r1)   @0x8009125C */
+        ppc_fmuls(c, 28u, 17u, 28u);                 /* fmuls f28, f17, f28 - LAST read of wB @0x80091260 */
+        o_stfs(c, 24, r1 + 0x98u + 12u);             /* stfs  f24, 164(r1)   @0x80091264 */
+        o_stfs(c, 23, r1 + 0x98u + 16u);             /* stfs  f23, 168(r1)   @0x80091270 */
+        o_stfs(c, 22, r1 + 0x98u + 20u);             /* stfs  f22, 172(r1)   @0x80091274 */
+        o_stfs(c, 21, r1 + 0x98u + 24u);             /* stfs  f21, 176(r1)   @0x80091280 */
+        o_stfs(c, 20, r1 + 0x98u + 28u);             /* stfs  f20, 180(r1)   @0x80091284 */
+        o_stfs(c, 19, r1 + 0x98u + 32u);             /* stfs  f19, 184(r1)   @0x80091290 */
+        o_stfs(c, 18, r1 + 0x98u + 36u);             /* stfs  f18, 188(r1)   @0x80091294 */
+        o_stfs(c, 0,  r1 + 0x98u + 40u);             /* stfs  f0,  192(r1)   @0x800912A0 */
+        o_stfs(c, 7,  r1 + 0x98u + 44u);             /* stfs  f7,  196(r1)   @0x800912A4 */
+        for (k = 0u; k < 0x30u; k += 8u) {           /* the six psq_l / psq_st pairs -> the dst */
+            ppc_psq_load(c, (u8)(1u + k / 8u), r1 + 0x98u + k, false, 0u, false, 0u);
+            ppc_psq_store(c, (u8)(1u + k / 8u), r7 + k, false, 0u, false, 0u);
+        }
+
+        /* the B term's twelve products to their DEAD temp */
+        o_stfs(c, 8,  r1 + 0x68u + 0u);              /* stfs  f8,  104(r1)   @0x800912B4 */
+        o_stfs(c, 9,  r1 + 0x68u + 4u);              /* stfs  f9,  108(r1)   @0x800912B8 */
+        o_stfs(c, 10, r1 + 0x68u + 8u);              /* stfs  f10, 112(r1)   @0x800912BC */
+        o_stfs(c, 11, r1 + 0x68u + 12u);             /* stfs  f11, 116(r1)   @0x800912C0 */
+        o_stfs(c, 12, r1 + 0x68u + 16u);             /* stfs  f12, 120(r1)   @0x800912C4 */
+        o_stfs(c, 13, r1 + 0x68u + 20u);             /* stfs  f13, 124(r1)   @0x800912C8 */
+        o_stfs(c, 31, r1 + 0x68u + 24u);             /* stfs  f31, 128(r1)   @0x800912CC */
+        o_stfs(c, 30, r1 + 0x68u + 28u);             /* stfs  f30, 132(r1)   @0x800912D0 */
+        o_stfs(c, 29, r1 + 0x68u + 32u);             /* stfs  f29, 136(r1)   @0x800912D4 */
+
+        /* ---- the B term is ADDED to what A wrote, while the C term is multiplied -------------- */
+        r6 = mem_read32(c, r3);                      /* lwz   r6, 0(r3)   dst @0x800912D8 */
+        r0 = mem_read32(c, r5 + 20u);                /* lwz   r0, 20(r5)     @0x800912DC */
+        o_lfs(c, 7, r6 + 0u);                        /* lfs   f7, 0(r6)      @0x800912E0 */
+        r0 = r0 * 0x30u;                             /* mulli r0, r0, 48     @0x800912E4 */
+        o_lfs(c, 0, r5 + 24u);                       /* lfs   f0, 24(r5)  wC @0x800912E8 */
+        ppc_fadds(c, 7u, 7u, 8u);                    /* fadds f7, f7, f8     @0x800912EC */
+        o_stfs(c, 28, r1 + 0x68u + 36u);             /* stfs  f28, 140(r1)   @0x800912F0 */
+        o_stfs(c, 7, r6 + 0u);                       /* stfs  f7, 0(r6)      @0x800912F4 */
+        r7 = r4 + r0;                                /* add   r7, r4, r0 = C @0x800912F8 */
+        o_lfs(c, 7, r4 + r0);                        /* lfsx  f7, r4, r0 =C[0] @0x800912FC */
+        o_lfs(c, 15, r6 + 4u);                       /* lfs   f15, 4(r6)     @0x80091300 */
+        ppc_fmuls(c, 7u, 7u, 0u);                    /* fmuls f7, f7, f0     @0x80091304 */
+        o_lfs(c, 8, r7 + 4u);                        /* lfs   f8, 4(r7)      @0x80091308 */
+        ppc_fadds(c, 16u, 15u, 9u);                  /* fadds f16, f15, f9   @0x8009130C */
+        o_lfs(c, 9, r7 + 44u);                       /* lfs   f9, 44(r7)     @0x80091310 */
+        o_lfs(c, 15, r7 + 40u);                      /* lfs   f15, 40(r7)    @0x80091314 */
+        ppc_fmuls(c, 8u, 8u, 0u);                    /* fmuls f8, f8, f0     @0x80091318 */
+        o_stfs(c, 16, r6 + 4u);                      /* stfs  f16, 4(r6)     @0x8009131C */
+        ppc_fmuls(c, 20u, 9u, 0u);                   /* fmuls f20, f9, f0    @0x80091320 */
+        ppc_fmuls(c, 19u, 15u, 0u);                  /* fmuls f19, f15, f0   @0x80091324 */
+        o_lfs(c, 9, r7 + 36u);                       /* lfs   f9, 36(r7)     @0x80091328 */
+        o_lfs(c, 16, r6 + 8u);                       /* lfs   f16, 8(r6)     @0x8009132C */
+        ppc_fmuls(c, 18u, 9u, 0u);                   /* fmuls f18, f9, f0    @0x80091330 */
+        o_lfs(c, 15, r7 + 32u);                      /* lfs   f15, 32(r7)    @0x80091334 */
+        ppc_fadds(c, 16u, 16u, 10u);                 /* fadds f16, f16, f10  @0x80091338 */
+        ppc_fmuls(c, 17u, 15u, 0u);                  /* fmuls f17, f15, f0   @0x8009133C */
+        o_lfs(c, 9, r7 + 24u);                       /* lfs   f9, 24(r7)     @0x80091340 */
+        o_stfs(c, 16, r6 + 8u);                      /* stfs  f16, 8(r6)     @0x80091344 */
+        ppc_fmuls(c, 15u, 9u, 0u);                   /* fmuls f15, f9, f0    @0x80091348 */
+        o_lfs(c, 10, r7 + 28u);                      /* lfs   f10, 28(r7)    @0x8009134C */
+        o_lfs(c, 21, r6 + 12u);                      /* lfs   f21, 12(r6)    @0x80091350 */
+        ppc_fmuls(c, 16u, 10u, 0u);                  /* fmuls f16, f10, f0   @0x80091354 */
+        o_lfs(c, 10, r7 + 16u);                      /* lfs   f10, 16(r7)    @0x80091358 */
+        ppc_fadds(c, 11u, 21u, 11u);                 /* fadds f11, f21, f11  @0x8009135C */
+        o_lfs(c, 22, r7 + 20u);                      /* lfs   f22, 20(r7)    @0x80091360 */
+        ppc_fmuls(c, 10u, 10u, 0u);                  /* fmuls f10, f10, f0   @0x80091364 */
+        o_stfs(c, 11, r6 + 12u);                     /* stfs  f11, 12(r6)    @0x80091368 */
+        ppc_fmuls(c, 11u, 22u, 0u);                  /* fmuls f11, f22, f0   @0x8009136C */
+        o_lfs(c, 9, r7 + 12u);                       /* lfs   f9, 12(r7)     @0x80091370 */
+        o_lfs(c, 22, r6 + 16u);                      /* lfs   f22, 16(r6)    @0x80091374 */
+        ppc_fmuls(c, 9u, 9u, 0u);                    /* fmuls f9, f9, f0     @0x80091378 */
+        o_lfs(c, 21, r7 + 8u);                       /* lfs   f21, 8(r7)     @0x8009137C */
+        ppc_fadds(c, 12u, 22u, 12u);                 /* fadds f12, f22, f12  @0x80091380 */
+        ppc_fmuls(c, 0u, 21u, 0u);                   /* fmuls f0, f21, f0 - LAST read of wC @0x80091384 */
+        o_stfs(c, 7,  r1 + 0x38u + 0u);              /* stfs  f7,  56(r1)    @0x80091388 */
+        o_stfs(c, 12, r6 + 16u);                     /* stfs  f12, 16(r6)    @0x8009138C */
+        o_lfs(c, 12, r6 + 20u);                      /* lfs   f12, 20(r6)    @0x80091390 */
+        o_stfs(c, 27, r1 + 0x68u + 40u);             /* stfs  f27, 144(r1)   @0x80091394 */
+        ppc_fadds(c, 12u, 12u, 13u);                 /* fadds f12, f12, f13  @0x80091398 */
+        o_stfs(c, 26, r1 + 0x68u + 44u);             /* stfs  f26, 148(r1)   @0x8009139C */
+        o_stfs(c, 12, r6 + 20u);                     /* stfs  f12, 20(r6)    @0x800913A0 */
+        o_lfs(c, 12, r6 + 24u);                      /* lfs   f12, 24(r6)    @0x800913A4 */
+        o_stfs(c, 8,  r1 + 0x38u + 4u);              /* stfs  f8,  60(r1)    @0x800913A8 */
+        ppc_fadds(c, 12u, 12u, 31u);                 /* fadds f12, f12, f31  @0x800913AC */
+        o_stfs(c, 0,  r1 + 0x38u + 8u);              /* stfs  f0,  64(r1)    @0x800913B0 */
+        o_stfs(c, 12, r6 + 24u);                     /* stfs  f12, 24(r6)    @0x800913B4 */
+        o_lfs(c, 12, r6 + 28u);                      /* lfs   f12, 28(r6)    @0x800913B8 */
+        o_stfs(c, 9,  r1 + 0x38u + 12u);             /* stfs  f9,  68(r1)    @0x800913BC */
+        ppc_fadds(c, 12u, 12u, 30u);                 /* fadds f12, f12, f30  @0x800913C0 */
+        o_stfs(c, 10, r1 + 0x38u + 16u);             /* stfs  f10, 72(r1)    @0x800913C4 */
+        o_stfs(c, 12, r6 + 28u);                     /* stfs  f12, 28(r6)    @0x800913C8 */
+        o_lfs(c, 12, r6 + 32u);                      /* lfs   f12, 32(r6)    @0x800913CC */
+        o_stfs(c, 11, r1 + 0x38u + 20u);             /* stfs  f11, 76(r1)    @0x800913D0 */
+        ppc_fadds(c, 12u, 12u, 29u);                 /* fadds f12, f12, f29  @0x800913D4 */
+        o_stfs(c, 15, r1 + 0x38u + 24u);             /* stfs  f15, 80(r1)    @0x800913D8 */
+        o_stfs(c, 12, r6 + 32u);                     /* stfs  f12, 32(r6)    @0x800913DC */
+        o_lfs(c, 12, r6 + 36u);                      /* lfs   f12, 36(r6)    @0x800913E0 */
+        o_stfs(c, 16, r1 + 0x38u + 28u);             /* stfs  f16, 84(r1)    @0x800913E4 */
+        ppc_fadds(c, 12u, 12u, 28u);                 /* fadds f12, f12, f28  @0x800913E8 */
+        o_stfs(c, 17, r1 + 0x38u + 32u);             /* stfs  f17, 88(r1)    @0x800913EC */
+        o_stfs(c, 12, r6 + 36u);                     /* stfs  f12, 36(r6)    @0x800913F0 */
+        o_lfs(c, 12, r6 + 40u);                      /* lfs   f12, 40(r6)    @0x800913F4 */
+        o_stfs(c, 18, r1 + 0x38u + 36u);             /* stfs  f18, 92(r1)    @0x800913F8 */
+        ppc_fadds(c, 12u, 12u, 27u);                 /* fadds f12, f12, f27  @0x800913FC */
+        o_stfs(c, 19, r1 + 0x38u + 40u);             /* stfs  f19, 96(r1)    @0x80091400 */
+        o_stfs(c, 12, r6 + 40u);                     /* stfs  f12, 40(r6)    @0x80091404 */
+        o_lfs(c, 12, r6 + 44u);                      /* lfs   f12, 44(r6)    @0x80091408 */
+        o_stfs(c, 20, r1 + 0x38u + 44u);             /* stfs  f20, 100(r1)   @0x8009140C */
+        ppc_fadds(c, 12u, 12u, 26u);                 /* fadds f12, f12, f26  @0x80091410 */
+        o_stfs(c, 12, r6 + 44u);                     /* stfs  f12, 44(r6)    @0x80091414 */
+
+        /* ---- the C term is ADDED, while the D term is multiplied ------------------------------ */
+        r6 = mem_read32(c, r3);                      /* lwz   r6, 0(r3)   dst @0x80091418 */
+        o_lfs(c, 12, r6 + 0u);                       /* lfs   f12, 0(r6)     @0x8009141C */
+        ppc_fadds(c, 7u, 12u, 7u);                   /* fadds f7, f12, f7    @0x80091420 */
+        o_stfs(c, 7, r6 + 0u);                       /* stfs  f7, 0(r6)      @0x80091424 */
+        o_lfs(c, 7, r6 + 4u);                        /* lfs   f7, 4(r6)      @0x80091428 */
+        ppc_fadds(c, 7u, 7u, 8u);                    /* fadds f7, f7, f8     @0x8009142C */
+        o_stfs(c, 7, r6 + 4u);                       /* stfs  f7, 4(r6)      @0x80091430 */
+        o_lfs(c, 7, r6 + 8u);                        /* lfs   f7, 8(r6)      @0x80091434 */
+        r0 = mem_read32(c, r5 + 28u);                /* lwz   r0, 28(r5)     @0x80091438 */
+        ppc_fadds(c, 7u, 7u, 0u);                    /* fadds f7, f7, f0     @0x8009143C */
+        o_lfs(c, 0, r5 + 32u);                       /* lfs   f0, 32(r5)  wD @0x80091440 */
+        r0 = r0 * 0x30u;                             /* mulli r0, r0, 48     @0x80091444 */
+        o_stfs(c, 7, r6 + 8u);                       /* stfs  f7, 8(r6)      @0x80091448 */
+        o_lfs(c, 8, r6 + 12u);                       /* lfs   f8, 12(r6)     @0x8009144C */
+        r7 = r4 + r0;                                /* add   r7, r4, r0 = D @0x80091450 */
+        o_lfs(c, 21, r7 + 44u);                      /* lfs   f21, 44(r7)    @0x80091454 */
+        ppc_fadds(c, 12u, 8u, 9u);                   /* fadds f12, f8, f9    @0x80091458 */
+        o_lfs(c, 7, r4 + r0);                        /* lfsx  f7, r4, r0 =D[0] @0x8009145C */
+        ppc_fmuls(c, 24u, 21u, 0u);                  /* fmuls f24, f21, f0   @0x80091460 */
+        o_lfs(c, 21, r7 + 40u);                      /* lfs   f21, 40(r7)    @0x80091464 */
+        o_stfs(c, 12, r6 + 12u);                     /* stfs  f12, 12(r6)    @0x80091468 */
+        ppc_fmuls(c, 7u, 7u, 0u);                    /* fmuls f7, f7, f0     @0x8009146C */
+        o_lfs(c, 13, r6 + 16u);                      /* lfs   f13, 16(r6)    @0x80091470 */
+        ppc_fmuls(c, 23u, 21u, 0u);                  /* fmuls f23, f21, f0   @0x80091474 */
+        o_lfs(c, 8, r7 + 4u);                        /* lfs   f8, 4(r7)      @0x80091478 */
+        ppc_fadds(c, 22u, 13u, 10u);                 /* fadds f22, f13, f10  @0x8009147C */
+        o_lfs(c, 12, r7 + 12u);                      /* lfs   f12, 12(r7)    @0x80091480 */
+        o_lfs(c, 9, r7 + 8u);                        /* lfs   f9, 8(r7)      @0x80091484 */
+        ppc_fmuls(c, 8u, 8u, 0u);                    /* fmuls f8, f8, f0     @0x80091488 */
+        o_lfs(c, 13, r7 + 16u);                      /* lfs   f13, 16(r7)    @0x8009148C */
+        ppc_fmuls(c, 10u, 12u, 0u);                  /* fmuls f10, f12, f0   @0x80091490 */
+        ppc_fmuls(c, 12u, 13u, 0u);                  /* fmuls f12, f13, f0   @0x80091494 */
+        o_stfs(c, 22, r6 + 16u);                     /* stfs  f22, 16(r6)    @0x80091498 */
+        ppc_fmuls(c, 9u, 9u, 0u);                    /* fmuls f9, f9, f0     @0x8009149C */
+        o_lfs(c, 13, r6 + 20u);                      /* lfs   f13, 20(r6)    @0x800914A0 */
+        o_stfs(c, 7, r1 + 0x08u + 0u);               /* stfs  f7,  8(r1)     @0x800914A4 */
+        ppc_fadds(c, 22u, 13u, 11u);                 /* fadds f22, f13, f11  @0x800914A8 */
+        o_lfs(c, 11, r7 + 32u);                      /* lfs   f11, 32(r7)    @0x800914AC */
+        o_lfs(c, 13, r7 + 36u);                      /* lfs   f13, 36(r7)    @0x800914B0 */
+        o_stfs(c, 22, r6 + 20u);                     /* stfs  f22, 20(r6)    @0x800914B4 */
+        ppc_fmuls(c, 21u, 11u, 0u);                  /* fmuls f21, f11, f0   @0x800914B8 */
+        ppc_fmuls(c, 22u, 13u, 0u);                  /* fmuls f22, f13, f0   @0x800914BC */
+        o_lfs(c, 25, r6 + 24u);                      /* lfs   f25, 24(r6)    @0x800914C0 */
+        o_lfs(c, 13, r7 + 28u);                      /* lfs   f13, 28(r7)    @0x800914C4 */
+        ppc_fadds(c, 25u, 25u, 15u);                 /* fadds f25, f25, f15  @0x800914C8 */
+        o_lfs(c, 11, r7 + 24u);                      /* lfs   f11, 24(r7)    @0x800914CC */
+        ppc_fmuls(c, 13u, 13u, 0u);                  /* fmuls f13, f13, f0   @0x800914D0 */
+        o_lfs(c, 15, r7 + 20u);                      /* lfs   f15, 20(r7)    @0x800914D4 */
+        o_stfs(c, 25, r6 + 24u);                     /* stfs  f25, 24(r6)    @0x800914D8 */
+        ppc_fmuls(c, 11u, 11u, 0u);                  /* fmuls f11, f11, f0   @0x800914DC */
+        ppc_fmuls(c, 0u, 15u, 0u);                   /* fmuls f0, f15, f0 - LAST read of wD @0x800914E0 */
+        o_lfs(c, 25, r6 + 28u);                      /* lfs   f25, 28(r6)    @0x800914E4 */
+        o_stfs(c, 8, r1 + 0x08u + 4u);               /* stfs  f8,  12(r1)    @0x800914E8 */
+        ppc_fadds(c, 15u, 25u, 16u);                 /* fadds f15, f25, f16  @0x800914EC */
+        o_stfs(c, 9, r1 + 0x08u + 8u);               /* stfs  f9,  16(r1)    @0x800914F0 */
+        o_stfs(c, 15, r6 + 28u);                     /* stfs  f15, 28(r6)    @0x800914F4 */
+        o_lfs(c, 15, r6 + 32u);                      /* lfs   f15, 32(r6)    @0x800914F8 */
+        o_stfs(c, 10, r1 + 0x08u + 12u);             /* stfs  f10, 20(r1)    @0x800914FC */
+        ppc_fadds(c, 15u, 15u, 17u);                 /* fadds f15, f15, f17  @0x80091500 */
+        o_stfs(c, 12, r1 + 0x08u + 16u);             /* stfs  f12, 24(r1)    @0x80091504 */
+        o_stfs(c, 15, r6 + 32u);                     /* stfs  f15, 32(r6)    @0x80091508 */
+        o_lfs(c, 15, r6 + 36u);                      /* lfs   f15, 36(r6)    @0x8009150C */
+        o_stfs(c, 0, r1 + 0x08u + 20u);              /* stfs  f0,  28(r1)    @0x80091510 */
+        ppc_fadds(c, 15u, 15u, 18u);                 /* fadds f15, f15, f18  @0x80091514 */
+        o_stfs(c, 11, r1 + 0x08u + 24u);             /* stfs  f11, 32(r1)    @0x80091518 */
+        o_stfs(c, 15, r6 + 36u);                     /* stfs  f15, 36(r6)    @0x8009151C */
+        o_lfs(c, 15, r6 + 40u);                      /* lfs   f15, 40(r6)    @0x80091520 */
+        o_stfs(c, 13, r1 + 0x08u + 28u);             /* stfs  f13, 36(r1)    @0x80091524 */
+        ppc_fadds(c, 15u, 15u, 19u);                 /* fadds f15, f15, f19  @0x80091528 */
+        o_stfs(c, 21, r1 + 0x08u + 32u);             /* stfs  f21, 40(r1)    @0x8009152C */
+        o_stfs(c, 15, r6 + 40u);                     /* stfs  f15, 40(r6)    @0x80091530 */
+        o_lfs(c, 15, r6 + 44u);                      /* lfs   f15, 44(r6)    @0x80091534 */
+        o_stfs(c, 22, r1 + 0x08u + 36u);             /* stfs  f22, 44(r1)    @0x80091538 */
+        ppc_fadds(c, 15u, 15u, 20u);                 /* fadds f15, f15, f20  @0x8009153C */
+        o_stfs(c, 23, r1 + 0x08u + 40u);             /* stfs  f23, 48(r1)    @0x80091540 */
+        o_stfs(c, 15, r6 + 44u);                     /* stfs  f15, 44(r6)    @0x80091544 */
+
+        /* ---- the D term is ADDED, the record advances, and the pointer word is last ---------- */
+        r6 = mem_read32(c, r3);                      /* lwz   r6, 0(r3)   dst @0x80091548 */
+        o_stfs(c, 24, r1 + 0x08u + 44u);             /* stfs  f24, 52(r1)    @0x8009154C */
+        o_lfs(c, 15, r6 + 0u);                       /* lfs   f15, 0(r6)     @0x80091550 */
+        ppc_fadds(c, 7u, 15u, 7u);                   /* fadds f7, f15, f7    @0x80091554 */
+        o_stfs(c, 7, r6 + 0u);                       /* stfs  f7, 0(r6)      @0x80091558 */
+        o_lfs(c, 7, r6 + 4u);                        /* lfs   f7, 4(r6)      @0x8009155C */
+        ppc_fadds(c, 7u, 7u, 8u);                    /* fadds f7, f7, f8     @0x80091560 */
+        o_stfs(c, 7, r6 + 4u);                       /* stfs  f7, 4(r6)      @0x80091564 */
+        o_lfs(c, 7, r6 + 8u);                        /* lfs   f7, 8(r6)      @0x80091568 */
+        ppc_fadds(c, 7u, 7u, 9u);                    /* fadds f7, f7, f9     @0x8009156C */
+        o_stfs(c, 7, r6 + 8u);                       /* stfs  f7, 8(r6)      @0x80091570 */
+        o_lfs(c, 7, r6 + 12u);                       /* lfs   f7, 12(r6)     @0x80091574 */
+        ppc_fadds(c, 7u, 7u, 10u);                   /* fadds f7, f7, f10    @0x80091578 */
+        o_stfs(c, 7, r6 + 12u);                      /* stfs  f7, 12(r6)     @0x8009157C */
+        o_lfs(c, 7, r6 + 16u);                       /* lfs   f7, 16(r6)     @0x80091580 */
+        ppc_fadds(c, 7u, 7u, 12u);                   /* fadds f7, f7, f12    @0x80091584 */
+        o_stfs(c, 7, r6 + 16u);                      /* stfs  f7, 16(r6)     @0x80091588 */
+        o_lfs(c, 7, r6 + 20u);                       /* lfs   f7, 20(r6)     @0x8009158C */
+        r5 += 0x24u;                                 /* addi  r5, r5, 36     @0x80091590 */
+        ppc_fadds(c, 0u, 7u, 0u);                    /* fadds f0, f7, f0     @0x80091594 */
+        o_stfs(c, 0, r6 + 20u);                      /* stfs  f0, 20(r6)     @0x80091598 */
+        o_lfs(c, 0, r6 + 24u);                       /* lfs   f0, 24(r6)     @0x8009159C */
+        ppc_fadds(c, 0u, 0u, 11u);                   /* fadds f0, f0, f11    @0x800915A0 */
+        o_stfs(c, 0, r6 + 24u);                      /* stfs  f0, 24(r6)     @0x800915A4 */
+        o_lfs(c, 0, r6 + 28u);                       /* lfs   f0, 28(r6)     @0x800915A8 */
+        ppc_fadds(c, 0u, 0u, 13u);                   /* fadds f0, f0, f13    @0x800915AC */
+        o_stfs(c, 0, r6 + 28u);                      /* stfs  f0, 28(r6)     @0x800915B0 */
+        o_lfs(c, 0, r6 + 32u);                       /* lfs   f0, 32(r6)     @0x800915B4 */
+        ppc_fadds(c, 0u, 0u, 21u);                   /* fadds f0, f0, f21    @0x800915B8 */
+        o_stfs(c, 0, r6 + 32u);                      /* stfs  f0, 32(r6)     @0x800915BC */
+        o_lfs(c, 0, r6 + 36u);                       /* lfs   f0, 36(r6)     @0x800915C0 */
+        ppc_fadds(c, 0u, 0u, 22u);                   /* fadds f0, f0, f22    @0x800915C4 */
+        o_stfs(c, 0, r6 + 36u);                      /* stfs  f0, 36(r6)     @0x800915C8 */
+        o_lfs(c, 0, r6 + 40u);                       /* lfs   f0, 40(r6)     @0x800915CC */
+        ppc_fadds(c, 0u, 0u, 23u);                   /* fadds f0, f0, f23    @0x800915D0 */
+        o_stfs(c, 0, r6 + 40u);                      /* stfs  f0, 40(r6)     @0x800915D4 */
+        o_lfs(c, 0, r6 + 44u);                       /* lfs   f0, 44(r6)     @0x800915D8 */
+        ppc_fadds(c, 0u, 0u, 24u);                   /* fadds f0, f0, f24    @0x800915DC */
+        o_stfs(c, 0, r6 + 44u);                      /* stfs  f0, 44(r6)     @0x800915E0 */
+
+        r6 = mem_read32(c, r3);                      /* lwz   r6, 0(r3)      @0x800915E4 */
+        r0 = r6 + 0x30u;                             /* addi  r0, r6, 48     @0x800915E8 */
+        mem_write32(c, r3, r0);                      /* stw   r0, 0(r3)      @0x800915EC */
+    } while (--ctr != 0u);                           /* bc 16, 0, 0x80091170 @0x800915F0 */
 }
 
 

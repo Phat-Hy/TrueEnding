@@ -22093,3 +22093,86 @@ transcription, `test_focus_pipeline()` (14 checks), two skip-list entries, and *
 ROOT (0.784 %) and `fn_800910D4` (1 456 B) - and the head's is **3 bodies / 2 968 B**. **Everything
 else in both closures is native.** Next: `fn_800910D4`, then the root; once the root is paid
 `atn_HUD_projectWorldPoints` reads ZERO bodies and its own 476-byte root becomes writable.
+
+
+#### 5c.46 AP-FX (BATCH 22) — **THE FOUR-TERM LEAF LANDS AND THE CLOSURE IS DOWN TO THE ROOT ALONE: `fn_800910D4` (1 456 B, 364 instructions) takes `atn_Model_updateMatrices`'s closure 2 bodies / 2 492 B -> 1 / 1 036 B and `atn_HUD_projectWorldPoints`'s 3 / 2 968 B -> 2 / 1 512 B, a transcription is audited to 289 of 289 citations for the first time, and `ble`-as-`== 0` is found and corrected in the TWO landed bodies that had it.**
+
+`228 = RESOLVED 64 + still-missing 164` (unchanged: the body is called only from `asm`), `READY
+156 / BLOCKED 3` (share 0.488 %), link 164 distinct, vectors **91 + 49 + 551**, units **5/5 + 20/20**
+(`port/code/compass.c` is a NEW unit), proto **54 = 54 + 0** with `28 call sites = 18 compatible + 10
+refused`, data layer **609 = 382 + 224 + 3** (**NO new symbol**), `990/990`, **`NEWLY undefined: 0`**,
+**2048 cases / 0 differing over 50 kinds**. **No runner byte moved, so no gate is owed.**
+
+**THE BODY.** `fn_800910D4(pp, src, rec, count)` is `src/game_compass.c:66`, retail 0x800910D4, and it
+is `fn_80090C58` ONE TERM WIDER with a wider record: per **0x24-byte** record,
+`A = src[rec[+4]]*rec[+8]`, `B = src[rec[+0xc]]*rec[+0x10]`, `C = src[rec[+0x14]]*rec[+0x18]`,
+`D = src[rec[+0x1c]]*rec[+0x20]`; A OVERWRITES the destination (through a stack temp and six `psq_st`
+pairs), B/C/D accumulate in that order, and `*(u32*)r3` - the ADDRESS of the caller's pointer word,
+reloaded four times - advances by 0x30 per record (trap (QQQ), third body with that shape).
+
+**1. THE PROSE GIVES NO HELP AND THE STRIDE IS THE SPECIFICATION.** 364 lines of scalar
+`lfs`/`fmuls`/`fadds`/`stfs` name no term. What fixes the count at FOUR is `addi r5, r5, 36` at
+0x80091590: a 0x24 record is four index/weight pairs after a spare word, and the sibling's 0x1c record
+is three. **The four `fadds` regions are NOT four passes** - MWCC fused them (B's products computed in
+A's block, C's while B is added, D's while C is added), so five registers carry two meanings each
+(`f8` is wA then B[0]*wB then C[1]*wC then D[1]*wD; `f0` is A[0] then wC then C[2]*wC then wD then
+D[5]*wD then the last region's scratch; `f28` is wB then B[9]*wB). Three of the four stack temps are
+DEAD and transcribed anyway.
+
+**2. THE CITATION INSTRUMENT AT FULL STRENGTH: 289 OF 289.** AP-FU built it (trap (SSS)); this batch
+ran it as a script over the loop-body range and got a cleaner result than AP-FU could claim:
+`python tools/cite_diff.py port/code/compass.c 0x800910D4 0x80091170 0x800915F0` -> **289 retail
+instructions, 0 uncited, 0 cited outside the range.** The first run read 5 uncited and they were the
+`psq_l` loads of the six consolidated pairs, because the comment abbreviated them into a range
+(`@0x80091254, :6C, :7C, ...`) - **which a regex sees as ONE citation**. Writing all six out took it
+to zero: a citation abbreviated into a range is not a citation.
+
+**3. THE CASE SET.** `TLS_CASE_KINDS` 49 -> 50, kind **49**; 2 048 / 50 gives **40 ordinals**, so
+`count = m % 4` and a **QUADRUPLE** index table at `(m / 4) % 10`. Census predicted from the formula
+and matched: **10 / 10 / 10 / 10** over the counts, 4 per tuple, `pp = 0x8170E000 + count*0x30` on all
+40 lines (0 violations), the `12*count written / rest poison` shape (0 violations), and **31 distinct
+36-word payloads = 30 non-zero counts + the one the ten count-0 lines share**. The record's row
+depends on the RECORD (`(m + 3r) % 10`) because a shared row would let a wrong stride read the same
+values again. **The whole 0x100-byte record block is seeded**, not just the three driven records.
+
+**4. THE THIRD IMPLEMENTATION, AND THE NaN POLICY.** AP-FV's instrument applied to a body:
+`build/a4_third.py` re-derives all 40 lines (1 480 words) from the operands with its own f32
+arithmetic - **0 mismatches**. Its first run read 11, every one NaN-vs-NaN with a flipped sign:
+`cpu.c`'s `binary_fp` substitutes the POSITIVE canonical NaN for an invalid operation while x86's
+default is negative. **Trap (AAAA): a third implementation of a float body must copy the MODEL's NaN
+policy, not the host's** - the 11 were the instrument's (trap (XX) in a new place).
+
+**5. FOUR MUTATIONS, AND ONE THAT IS A CRASH.** `differing: 0` is evidence about the PAIR (trap
+(UUU)), so the case set was tested by mutating the port: the D term reading the C pair -> **28** lines
+(all kind 49, counts 1/2/3); the pointer store dropped -> **30**; the C term's `fadds` dropped ->
+**30**; one iteration too many -> **30** (the guard still stops count 0); the record stride 0x24 ->
+0x1c -> **the probe run FAILS with no differing line**. That last one is the finding: **a record that
+alternates an INDEX word and a FLOAT word cannot be made safe under a wrong stride** - a misaligned
+read is a float used as an index, so **trap (BBBB)**: the detection is a crash, which is loud but is
+not a differing word. Seeding the whole block still buys the real thing: "one iteration too many" now
+reads a valid record 3 and DIFFERS instead of crashing.
+
+**6. `ble` IS NOT `== 0`, AND TWO LANDED BODIES HAD IT.** The new guard is `if ((s32)count <= 0)`
+because the retail is `cmpwi` + `bc 4,1` = **`ble`** (trap (II)), a SIGNED test. A census of every
+`if (count == 0u)` in `port/code` found four and **only two are wrong**: `fn_800909B0` (AP-FT) and
+`fn_80090C58` (AP-FU) both spell a `ble` as `== 0`, while AP-FW's `fn_8009A0F8`/`fn_8009A2C0` spell a
+`bc 12,2` (**`beq`**) and are right. Nothing that can be driven sees the difference - on 0..3 the two
+are the same function and on 0x80000000 the retail returns while `== 0` would loop 2^31 times, i.e.
+**the separating cell is a HANG and is not driven** (trap (MMM)). The two bodies' own COMMENTS already
+said `ble`: **an expression copied into a comment is a third copy (trap (VVV)) and it had drifted from
+the code under it.** Corrected in four places (both ports, both models); the 2 048-case run and all
+three tracked test sets are unchanged. **Trap (ZZZ): an early-out written `== 0` is not the
+instruction's `ble`.**
+
+**7. WHAT IT REFUSED, DID NOT PLACE, WHAT IT INTRODUCED.** Refused: every count with the top bit set,
+and every record index outside 0..3. Not placed: nothing. **No data symbol.** Introduced: the body in
+`port/code/compass.c` (a NEW unit), ONE prototype, kind **49**, `TLS_CASE_A4_REC` / `_WORDS`,
+`tls_case_a4_count/_index/_weight/_word`, `o_fn_800910D4` (one line per instruction) and its driver
+arm, one probe arm, the report arm for 44+49, `test_compass_accumulate4()` (**19 checks**), one
+skip-list entry, `tools/cite_diff.py` + `build/a4_third.py` + `build/a4_census.py`, the `ble`
+correction in four places, and **three traps (ZZZ)/(AAAA)/(BBBB)**.
+
+**8. THE QUEUE NOW.** `atn_Model_updateMatrices`'s closure is **1 body / 1 036 B - THE ROOT ITSELF,
+0.784 %, the last body of weight in the project (1.6x the entire 164).** `atn_HUD_projectWorldPoints`'s
+is **2 bodies / 1 512 B** and reads ZERO bodies once the root is paid, which is when its own 476-byte
+root (0.342 %) becomes writable. Everything else in `port_code_price.py` is under 0.026 %.

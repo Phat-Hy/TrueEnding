@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 49, 1, { 0xC4994DF0 } },
-    { 50, 1, { 0x450F127C } },
-    { 51, 1, { 0x421CFDDE } },
-    { 52, 4, { 0x00000000, 0x4298EF9A, 0xC298BECE, 0x4310EF42 } },
-    { 53, 13, { 0x00000000, 0xBB8F8FBF, 0xBF7FFF4B, 0x3ACBB93B, 0x00000000, 0x3F7E00EA, 0xBB88194B, 0x3DFF21E2, 0x00000000, 0xBDFF1DCA, 0x3B08D5E2, 0x3F7E0166, 0x00000000 } },
-    { 54, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 55, 2, { 0x00000000, 0xA3062507 } },
-    { 56, 2, { 0xFF800000, 0x7FC00000 } },
-    { 57, 1, { 0x00000000 } },
-    { 58, 1, { 0x42037AC8 } },
-    { 59, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 60, 1, { 0x420241C9 } },
-    { 62, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 63, 1, { 0x34867088 } },
-    { 64, 1, { 0xFFFFFFFF } },
-    { 65, 1, { 0x00000000 } },
-    { 76, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 77, 13, { 0x00000000, 0xC10D1913, 0xFF800000, 0x7F800000, 0x7FC00000, 0xC30FABF7, 0x7F800000, 0xFF800000, 0x7FC00000, 0x41049B1B, 0xFF800000, 0x7F800000, 0x7FC00000 } },
-    { 78, 13, { 0x00000000, 0x420FA539, 0x40000D44, 0x400CB7D3, 0xC00D5B16, 0xC00D577D, 0xC00D32B8, 0x4207D6B7, 0xC000C4AA, 0xC20EAC01, 0xC20F156C, 0x400811DB, 0x40081D7E } },
-    { 79, 13, { 0x00000000, 0x43601AC0, 0x45136878, 0x4311E317, 0x44AA61E8, 0x44895C3B, 0xC48A9F1F, 0x40B2406D, 0x448DB2D9, 0x449B5A0E, 0xC28BC6F0, 0x429135FC, 0x4492B669 } },
-    { 88, 1, { 0xC20BE126 } },
-    { 98, 1, { 0x40A9CB40 } },
-    { 99, 1, { 0x4507530E } },
-    { 100, 1, { 0x4244D843 } },
-    { 101, 4, { 0x00000000, 0x3FB90A2F, 0x429E1E3A, 0x3EDCBE00 } },
-    { 102, 13, { 0x00000000, 0x3CBB7782, 0x3F7FEEBE, 0x3ADABA92, 0x00000000, 0x3F7DB5AA, 0xBCBBA2BD, 0x3E06A43C, 0x00000000, 0x3E06A52D, 0xBAB19D45, 0xBF7DC6E8, 0x00000000 } },
-    { 103, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 104, 2, { 0x00000000, 0x18646FE8 } },
-    { 105, 2, { 0x420E04FF, 0xC009CE52 } },
-    { 106, 1, { 0x4000479D } },
-    { 107, 1, { 0x00000000 } },
-    { 108, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 109, 1, { 0xC2034958 } },
-    { 111, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 112, 1, { 0x94E4821B } },
-    { 113, 1, { 0x00000002 } },
-    { 114, 1, { 0x81703006 } },
-    { 125, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 126, 13, { 0x00000000, 0xC48B427B, 0x4477C7CC, 0xC2F1F418, 0xC5137504, 0xC4866ADC, 0xC3594C64, 0xC4A113D8, 0xC49433F5, 0x450C4772, 0xC49B9235, 0xC3492E2E, 0xC27FE8C1 } },
-    { 127, 13, { 0x00000000, 0xC206A8DA, 0xC2066271, 0x4203F91C, 0xC20FC1CB, 0x4005ACAE, 0xC0040C35, 0xC00DB010, 0x4207442F, 0xC20F23C2, 0xC0051039, 0xC0087C44, 0xC0045AD3 } },
+    { 50, 1, { 0xC491F76B } },
+    { 51, 1, { 0x44C08CC5 } },
+    { 52, 1, { 0x420F8744 } },
+    { 53, 4, { 0x00000000, 0xC2CA00CA, 0x4475F0B3, 0x448E3CDF } },
+    { 54, 13, { 0x00000000, 0x3F7CBB02, 0xBDF79893, 0xBDD47A93, 0x00000000, 0xBDDE36CB, 0xBF7CB23D, 0x3DF13404, 0x00000000, 0xBDEEE5B7, 0xBDD7116D, 0xBF7CD3B9, 0x00000000 } },
+    { 55, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 56, 2, { 0x00000000, 0xC2CF9EB8 } },
+    { 57, 2, { 0xC005CAEF, 0x400C7B82 } },
+    { 58, 1, { 0x40084BCD } },
+    { 59, 1, { 0x00000000 } },
+    { 60, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 61, 1, { 0x40091908 } },
+    { 63, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 64, 1, { 0xE5FFEBBC } },
+    { 65, 1, { 0xFFFFFFFF } },
+    { 66, 1, { 0x00000000 } },
+    { 77, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 78, 13, { 0x00000000, 0x44885359, 0xC13D10BE, 0x4312AA74, 0xC293ACD6, 0x44929D96, 0x428199E5, 0x44941728, 0xC2DA473E, 0xC49668C5, 0xC49FBBE8, 0x431AD773, 0x42044B0D } },
+    { 79, 13, { 0x00000000, 0xC20E7F2A, 0x40002481, 0xC00533EC, 0xC20E9E5B, 0x40083FFE, 0x42076745, 0x4001AFE0, 0x400821BF, 0xC001C412, 0xC2071449, 0xC0011114, 0xC20EC963 } },
+    { 80, 13, { 0x00000000, 0x4E870BBA, 0x4E8A0DDE, 0x4E861BA5, 0x4E8F18C1, 0x4606412E, 0x46097FC6, 0x460551F8, 0x460E4478, 0xC2870729, 0xC21221CF, 0xC2869F43, 0xC28CBBC6 } },
+    { 89, 1, { 0x400DC19D } },
+    { 100, 1, { 0x448E9F39 } },
+    { 101, 1, { 0x4509BB66 } },
+    { 102, 1, { 0x423C036C } },
+    { 103, 4, { 0x00000000, 0xC4961B95, 0x451D6B54, 0xC4963577 } },
+    { 104, 13, { 0x00000000, 0xBF7FDFC3, 0x3880F942, 0x3D007849, 0x00000000, 0x3880F942, 0xBF7FFF80, 0x3B807849, 0x00000000, 0x3D007849, 0x3B807849, 0x3F7FDF41, 0x00000000 } },
+    { 105, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 106, 2, { 0x00000000, 0xDC15634A } },
+    { 107, 2, { 0xC009A3B9, 0x4008F9C4 } },
+    { 108, 1, { 0x4202CA0F } },
+    { 109, 1, { 0x00000000 } },
+    { 110, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 111, 1, { 0x00000000 } },
+    { 113, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 114, 1, { 0xFA47544B } },
+    { 115, 1, { 0x00000002 } },
+    { 116, 1, { 0x81703006 } },
+    { 127, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 128, 13, { 0x00000000, 0xC00844CF, 0xC20BEBE2, 0xC207F9D9, 0x3F8832C8, 0xFF800000, 0xFF800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000 } },
-    { 137, 1, { 0x4004A2ED } },
+    { 129, 13, { 0x00000000, 0x42064338, 0x4000AD37, 0xC20AA92A, 0x420A4681, 0xC004EDEC, 0x4207105B, 0x420209FE, 0xC202A945, 0x400009E0, 0xC20EB3BF, 0xC2032E12, 0x40057649 } },
+    { 130, 13, { 0x00000000, 0xC28FFCE8, 0xC292E212, 0xC35BAD39, 0x449CE8D1, 0xC3588D22, 0xC5138F32, 0xC2AF3E6E, 0xC4978E36, 0xC312F26A, 0xC511431C, 0xC092720E, 0xC4A8D293 } },
+    { 139, 1, { 0x400C066F } },
     /* 21 kind(s) covered */
 };
 
@@ -2778,6 +2778,173 @@ static void test_focus_pipeline(void) {
        "fp: A2C0 count 0 leaves the pointer word at its seeded value");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-FX (BATCH 22): `fn_800910D4` - the FOUR-TERM accumulation, checked against arithmetic a
+ * reader can do without either implementation (trap (XX): every expectation below is a small
+ * integer computed BY HAND from the operands, so a rounding difference cannot hide in it).
+ *
+ * Operands: a = 1..12 (matrix 0), b = 13..24 (1), c = 25..36 (2), d = 37..48 (3); weights 2 / 3 / 5 / 7.
+ *
+ * THE SIX THINGS THE BODY COULD GET WRONG, and the check for each:
+ *   1. THE FIRST TERM OVERWRITES. A destination pre-filled with 100 answers 425, not 525 - the A
+ *      term publishes through its own stack temp and six `psq_st` pairs.
+ *   2. THE FOUR TERMS ARE ADDED IN ORDER, ONTO WHAT THE FIRST WROTE. Swapping only idxC and idxD
+ *      (weights held) gives 401; swapping only idxA and idxB gives 413. Both differ from 425, so
+ *      neither swap is a commutativity (AP-FT's own hole).
+ *   3. THE FOURTH TERM EXISTS AND IS NOT THE THIRD AGAIN. 425 = 2 + 39 + 125 + 259: the 259 is
+ *      d[0]*7, and a body that read the third pair twice would answer 2 + 39 + 125 + 125 = 291.
+ *   4. A ZERO WEIGHT LEAVES THE TERM IN. wD = 0 gives 166 = 2 + 39 + 125 + 0, i.e. the term is
+ *      COMPUTED and added; "the term is missing" is a different number from "its weight is zero".
+ *   5. THE RECORD STRIDE IS 0x24, NOT THE SIBLING'S 0x1c. The second record is planted at +0x24 and
+ *      its answer (76) is checked; its twelfth word (120) too.
+ *   6. THE POINTER ADVANCES BY 0x30 PER RECORD AND IS STORED BACK. After count 0 it is untouched;
+ *      after count 1 it is dst+0x30; after count 2 it is dst+0x60 - and the matrices the body did
+ *      NOT write stay poisoned.
+ * ============================================================================================= */
+static void test_compass_accumulate4(void) {
+    static const f32 a[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };         /* idx 0 */
+    static const f32 b[12] = { 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };  /* idx 1 */
+    static const f32 c[12] = { 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 };  /* idx 2 */
+    static const f32 d[12] = { 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48 };  /* idx 3 */
+    const u32 dst = TLS_CASE_FOCUS_OUT;
+    const u32 pp  = TLS_CASE_AC_PP;
+    const u32 rec = TLS_CASE_A4_REC;
+    u32 i;
+
+    put_mtx(TLS_CASE_FOCUS_B + 0x00u, a);
+    put_mtx(TLS_CASE_FOCUS_B + 0x30u, b);
+    put_mtx(TLS_CASE_FOCUS_B + 0x60u, c);
+    put_mtx(TLS_CASE_FOCUS_B + 0x90u, d);
+
+    /* ---- count 0: the guarded loop writes NOTHING, and the POINTER IS INSIDE THE LOOP ---------- */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 0u);
+    ok(load_word(dst) == 0xA5A5A5A5u && load_word(dst + 0x8Cu) == 0xA5A5A5A5u,
+       "compass4: count 0 leaves all 36 words poisoned (mtctr + cmpwi + ble, and the bdnz below)");
+    ok(load_word(pp) == dst,
+       "compass4: count 0 leaves the CALLER'S POINTER WORD alone - the store is inside the loop");
+
+    /* ---- one record: idxA 0 wA 2, idxB 1 wB 3, idxC 2 wC 5, idxD 3 wD 7 ----------------------- */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u, 2u);
+    put_f32(rec + 0x18u, 5.0f);
+    store_word(rec + 0x1cu, 3u);
+    put_f32(rec + 0x20u, 7.0f);
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 425.0f,
+       "compass4: out[0] = a[0]*2 + b[0]*3 + c[0]*5 + d[0]*7 = 2 + 39 + 125 + 259 = 425");
+    ok(get_f32(dst + 0x04u) == 442.0f,
+       "compass4: out[1] = a[1]*2 + b[1]*3 + c[1]*5 + d[1]*7 = 4 + 42 + 130 + 266 = 442");
+    ok(get_f32(dst + 0x2Cu) == 612.0f,
+       "compass4: out[11] = 12*2 + 24*3 + 36*5 + 48*7 = 24 + 72 + 180 + 336 = 612");
+    ok(get_f32(dst + 0x00u) != 291.0f,
+       "compass4: and NOT 291 - the FOURTH pair is a fourth matrix, not the third read twice");
+    ok(load_word(dst + 0x30u) == 0xA5A5A5A5u,
+       "compass4: count 1 leaves matrix 1 poisoned - one iteration, not two");
+    ok(load_word(pp) == dst + 0x30u,
+       "compass4: the caller's pointer word is advanced by 0x30 (stw r0, 0(r3) @0x800915EC)");
+
+    /* ---- the SAME record with the destination PRE-FILLED: the first term OVERWRITES -------------- */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) put_f32(dst + 4u * i, 100.0f);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 425.0f,
+       "compass4: a destination pre-filled with 100 is OVERWRITTEN by the first term -> 425");
+    ok(get_f32(dst + 0x00u) != 525.0f,
+       "compass4: and NOT 100 + 425 - the first term publishes through its temp, it does not accumulate");
+
+    /* ---- swap ONLY idxC and idxD, the two weights held: 2 + 39 + 37*5 + 25*7 = 401 ------------- */
+    store_word(rec + 0x14u, 3u);                        /* idxC = 3 (d) */
+    put_f32(rec + 0x18u, 5.0f);                         /* wC   = 5     */
+    store_word(rec + 0x1cu, 2u);                        /* idxD = 2 (c) */
+    put_f32(rec + 0x20u, 7.0f);                         /* wD   = 7     */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 401.0f,
+       "compass4: swapping ONLY the third and fourth INDICES gives 2 + 39 + 185 + 175 = 401, not 425");
+    ok(get_f32(dst + 0x00u) != 425.0f,
+       "compass4: and NOT 425 - terms 3 and 4 are not interchangeable");
+
+    /* ---- swap ONLY idxA and idxB: 13*2 + 1*3 + 125 + 259 = 413 --------------------------------- */
+    store_word(rec + 0x04u, 1u);                        /* idxA = 1 (b) */
+    put_f32(rec + 0x08u, 2.0f);                         /* wA   = 2     */
+    store_word(rec + 0x0cu, 0u);                        /* idxB = 0 (a) */
+    put_f32(rec + 0x10u, 3.0f);                         /* wB   = 3     */
+    store_word(rec + 0x14u, 2u);                        /* idxC = 2 (c) */
+    put_f32(rec + 0x18u, 5.0f);                         /* wC   = 5     */
+    store_word(rec + 0x1cu, 3u);                        /* idxD = 3 (d) */
+    put_f32(rec + 0x20u, 7.0f);                         /* wD   = 7     */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 413.0f,
+       "compass4: swapping ONLY the first two INDICES gives 26 + 3 + 125 + 259 = 413, not 425");
+
+    /* ---- the FOURTH WEIGHT IS ZERO: 2 + 39 + 125 + 0 = 166 ------------------------------------- */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u, 2u);
+    put_f32(rec + 0x18u, 5.0f);
+    store_word(rec + 0x1cu, 3u);
+    put_f32(rec + 0x20u, 0.0f);                         /* wD = 0, the TERM still runs */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 166.0f,
+       "compass4: wD = 0 gives 2 + 39 + 125 + 0 = 166 - the term is computed and added, not skipped");
+
+    /* ---- TWO records: the 0x24 STRIDE and the SECOND pointer advance ---------------------------
+     * record 0 as first planted (idxA 0/2, idxB 1/3, idxC 2/5, idxD 3/7) -> 425;
+     * record 1 at +0x24: idxA 3 wA 1, idxB 2 wB 1, idxC 0 wC 1, idxD 1 wD 1
+     *   -> d[0]*1 + c[0]*1 + a[0]*1 + b[0]*1 = 37 + 25 + 1 + 13 = 76,
+     *      and out[23] = 48 + 36 + 12 + 24 = 120. */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u, 2u);
+    put_f32(rec + 0x18u, 5.0f);
+    store_word(rec + 0x1cu, 3u);
+    put_f32(rec + 0x20u, 7.0f);
+    store_word(rec + 0x24u + 0x04u, 3u);
+    put_f32(rec + 0x24u + 0x08u, 1.0f);
+    store_word(rec + 0x24u + 0x0cu, 2u);
+    put_f32(rec + 0x24u + 0x10u, 1.0f);
+    store_word(rec + 0x24u + 0x14u, 0u);
+    put_f32(rec + 0x24u + 0x18u, 1.0f);
+    store_word(rec + 0x24u + 0x1cu, 1u);
+    put_f32(rec + 0x24u + 0x20u, 1.0f);
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_800910D4((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 2u);
+    ok(get_f32(dst + 0x00u) == 425.0f,
+       "compass4: record 0 is still 425 with two records");
+    ok(get_f32(dst + 0x30u) == 76.0f,
+       "compass4: record 1 (stride 0x24) gives d[0] + c[0] + a[0] + b[0] = 37 + 25 + 1 + 13 = 76");
+    ok(get_f32(dst + 0x30u + 0x2Cu) == 120.0f,
+       "compass4: and its twelfth word is 48 + 36 + 12 + 24 = 120");
+    ok(load_word(pp) == dst + 0x60u,
+       "compass4: two records advance the caller's pointer word to dst + 0x60");
+    ok(load_word(dst + 0x60u) == 0xA5A5A5A5u,
+       "compass4: and the THIRD matrix is still poisoned - two records, not three");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -2795,7 +2962,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FW) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FX) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -2900,6 +3067,10 @@ int main(void) {
     /* AP-FW: the focus pipeline - the double-buffered locked-cache slices, the pointer-word
      * destination, and the `(cursor & 31) * stride` record, all as hand-computed integers. */
     test_focus_pipeline();
+    tls_flush();
+    /* AP-FX: the FOUR-term leaf - the 0x24 record stride, the fourth index/weight pair, the
+     * pointer word's advance, and the first term's OVERWRITE, all as hand-computed integers. */
+    test_compass_accumulate4();
     tls_flush();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
