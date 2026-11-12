@@ -4703,3 +4703,182 @@ the reason a `return` from `main` ran PowerPC-era C. **When an excluded unit is 
 provides this", check the reverse too: a tree body that shares a name with the host runtime is not
 unused, it is an override.** The instrument is `nm` over the tree objects PLUS the link's own
 resolution, never `nm` on the linked binary - a binary cannot tell you where a symbol came from.
+
+## 38. AP-GE (BATCH 29): THE ENTRY CHAIN RUNS - `__init_user` + `__init_cpp` walk the DOL's `.ctors` (101 constructors, 88 of them invisible to every tool), the native build stops at the FIRST of them BY NAME, and item 0c's first sub-batch was half-priced
+
+Item 0c, the half AP-GB left decided but unpaid. AP-GB's order was "`__init_user` + `InitMetroTRK_BBA`
+(180 B) first, then `main`". **The 180 B is two bodies that are not the same size at all**, and the
+measurement that separates them is a closure, not a byte count.
+
+```
+python tools/port_chain.py InitMetroTRK_BBA        -> 133 bodies to write (trk.c, wpad_core.c)
+python tools/port_chain.py main                    -> 3 823 bodies to write
+python tools/port_chain.py __init_user             -> 1 body / 72 B (`__init_cpp`, same unit)
+python tools/port_entry_chain.py                   -> the chain is 11 bodies; `__init_user` now reads
+                                                      `native` instead of `INVISIBLE`
+python tools/port_platform.py                      -> 5/5 + 22/22 units, 91 + 49 + 594 passed
+                                                      link 165 distinct, CALLED 164 = A160+B1+C2+D1
+                                                      identity 229 = 64 + 165, NEWLY undefined: 0
+python tools/port_code_check.py                    -> 2048 ; differing: 0 over 52 kinds
+python build/a6_shape.py                           -> shape census PASS, 52 kinds, 39/40 each
+python build/a6_third.py                           -> 78 lines recomputed from the operands, 0 mismatched
+python build/a6_mutations.py                       -> 8 / 27 / 39 / 39 / 39 differing
+python tools/port_code_proto.py                    -> 56 = 56 + 0 ; 28 = 18 + 10 ; 0 incompatibles
+python tools/port_defsym.py                        -> 610 = 382 + 225 + 3 (was 609 = 381 + 225 + 3)
+python tools/port_build.py --be                    -> 989/989, 9 excluded (UNCHANGED: init_user.c stays out)
+python tools/port_host_names.py --check            -> CHECK: PASS
+python tools/port_native_link.py --run             -> pass 1: 164 distinct, no truncated line; LINKED; exit 0
+python tools/port_native_link.py --entry           -> HALTS at __init_cpp_exceptions (0x80696578)
+```
+
+**No runner byte moved** (binary `A305A6E7...`, both manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887), so no gate is owed.
+
+### 38.1 THE PRICE: `InitMetroTRK_BBA` IS 148 B AND A 133-BODY CLOSURE THE RETAIL DOES NOT ENTER
+
+`port_chain.py InitMetroTRK_BBA` prices the body AP-GB put first in the sub-batch at **133 bodies** -
+the whole MetroTRK debugger plus five `wpad_core.c` functions. It is not a start-up path: it is a
+debugger attachment, and the retail only calls it on a branch.
+
+Decoded from the retail stream of `__start` (`tools/port_retail.py 0x80004050 360 --follow`):
+
+```
+80004194  bl    __get_debug_bba              ; lbz r3, -23088(r13)  - one SDA byte
+80004198  cmplwi r3, 1
+8000419C  bc    4,2, 0x800041A4              ; bne -> SKIP the next call
+800041A0  bl    InitMetroTRK_BBA
+800041A4  bl    __init_user
+800041A8  or    r3, r14, r14
+800041AC  or    r4, r15, r15
+800041B0  bl    main
+800041B4  b     exit
+```
+
+and the byte that gate reads is written by `__set_debug_bba` (`stb r0,-23088(r13)`, r0 = 1), which
+`__start` calls **only when the boot-type word is 4** (`li r5,2 ; bl __set_debug_bba`, reached from
+`cmplwi r7,4 ; bne` at 0x800040D0-0x800040DC). So on an ordinary boot the flag stays 0, the gate at
+0x8000419C is taken, and **`InitMetroTRK_BBA` is never entered** - and its 133 bodies are not on the
+entry path at all. `main`'s 3 823-body closure is the same kind of number one level out: the body is
+1 160 B and a session of its own; what it CALLS is the game.
+
+**THE PRICE IS THEREFORE ASYMMETRIC AND THE BRIEF'S SUB-BATCH SPLITS**: `__init_user` is 104 B of real
+body (32 + 72, one excluded unit, no closure to write) and is PAID here; `InitMetroTRK_BBA` is REFUSED
+BY MEASUREMENT at 133 bodies for a branch the disc does not take, and it joins `OSInit` (no body on
+disk) as a named, priced, later batch. That is the answer to item 0c's (a), and it costs one session
+rather than a quarter.
+
+### 38.2 THE TABLE: `__init_cpp` CALLS 101 BODIES THAT NO CALL-BASED INSTRUMENT CAN SEE
+
+`__init_cpp` (retail 0x805F88E0, 18 instructions) computes `_ctors` from a `lis`/`addi` pair -
+`lis r31,0x8073 ; addi r31,r31,-11616` = **0x8072D2A0** - and walks it: *load, test, call, advance*.
+
+0x8072D2A0 is **data2 of `orig/main.dol`** (the section table puts `text1`'s END there), 416 bytes =
+104 words at file offset 0x7293A0. Read out of the image (`build/ctors_probe.py`,
+`python tools/port_entry_chain.py`):
+
+```
+101 non-zero words, all inside the loaded image; the first is 0x80696578 __init_cpp_exceptions;
+the first NULL is at 0x8072D434 (word 101); the same table has 2 dtors.
+0x80696578 __init_cpp_exceptions
+0x800082AC fn_800082AC
+0x8003E688 fn_8003E688
+...
+```
+
+**Not one of the 101 is in the link's 165-name gap, and not one is in `port_code_price.py`.** 13 of
+them ARE defined in `build/native.exe` (the tree compiled them), and **88 are INVISIBLE** - no gap
+entry, no price share, no closure edge, because a body reached through a table of POINTERS is not
+reached by a `bl` anywhere in the image. The instruments that see them are the two that read DATA or
+run: `build/ctors_probe.py` / `port_entry_chain.py`'s new section, and the native build itself.
+
+**Trap (PPPP).** This is trap (MM) - "an address-taken callee is invisible to a call-based closure" -
+a level further out: here the ADDRESS is not taken by code, it is STORED in a data section the linker
+script names and nothing else mentions. `_ctors` is the shadow symbol (`symbols.map` line 18413, size
+0), which is why the data layer places it by MAP rather than by a `<name>_<ADDR>` suffix.
+
+### 38.3 THE TWO BODIES, AND THE CASES THAT PROVE THE WALK
+
+`port/code/init_user.c` is a new unit: `__init_user` (8 instructions, a frame around one call) and
+`static __init_cpp` (18). `init_user.c` STAYS in `port/exclude.txt` (AP-GD removed the `exit` shadow);
+this unit defines `__init_user` and `__init_cpp` and **does not re-export `exit`**, which
+`port_host_names.py --check` (R3) re-asserts and reads PASS.
+
+Kind 51 (`TLS_CASE_INITUSER`, `TLS_CASE_KINDS` 51 -> 52) drives it with a **mixed-radix lattice over
+the two things a table walk can get wrong** (trap (AAA): the divisor is the modulus above it):
+
+* `n = m % 5` - how many entries the walk must CALL (0..4). **`n = 0` is the cell that separates
+  `test-first` from `do-while`**, and it is driven.
+* `mid = (m / 5) % 2` - a **zero planted at slot 1** with more entries BELOW it: the walk must stop
+  there and call exactly one. A counter-driven walk calls all of them.
+* the word one past the terminator is **0xDEADBEEF**, so an advance-before-test spelling calls it and
+  the log names it.
+
+The payload is not memory (`n= lost= lr= clr= r31= lg=`): **two call-log fields, three FRAME words and
+an FNV digest over all 16 log slots**. The three frame words are `__init_user`'s own write (its LR
+slot, 0x800041A8), `__init_cpp`'s LR slot (0x805F88D0 - the address the `bl` installs, which the
+oracle had to model as a WRITE it had forgotten) and the saved r31 (0). They are poisoned by the case,
+which is what makes "the frame was built" a compared field. **This is the first kind whose two models
+must agree on the FRAME ADDRESS** (`TLS_CASE_INIT_FRAME` = 0x81801000): every other temp in this layer
+is transient, but these words are the payload, and trap (CCCC) forbids a shared frame only because two
+models in ONE address space alias each other - these never coexist.
+
+Measured: `2048 / differing: 0` over **52 kinds**; the shape census (a new `build/a6_shape.py`) reads 52
+kinds at 39/40 cases, no unexpected bare-payload kind, and kind 51's cell census **4 x 9 + 3** over
+(n, mid) with the observed call census **8 / 19 / 4 / 4 / 4** - which is the formula's, not a guess.
+
+**A THIRD IMPLEMENTATION** (`build/a6_third.py`) recomputes every field of all 39 lines - the table,
+the walk, the log, the FNV digest and the three frame words - from the two axes and the retail's own
+structure, reading neither C implementation: **78 lines, 0 mismatched.**
+
+**FIVE MUTATIONS** (`build/a6_mutations.py`) measure the case set: `test-first -> do-while` **8** (the
+eight `n = 0` cells - a branch-dependent mutation gives a differing set with the branch's SHAPE, trap
+(XXX)), `stride 4 -> 8` **27**, inverted test **39**, dropped r31 save **39**, `__init_cpp` LR reverted
+to the caller's **39**.
+
+**AND THE FIRST MUTATION READ 0 DIFFERING, CORRECTLY (trap (QQQQ))**: "advance before the call" is an
+EQUIVALENT program, because the target is already in `r12` when the `addi` runs - the calls are
+identical and only a final `r31` nothing prints moves. A mutation that changes nothing observable is a
+measurement of the MUTATION. The observable form of the same error is the STRIDE, which is what M2
+breaks; and the derivation `build/a6_stride_third.py` predicts the 27 from the table formula, cell by
+cell, so the number is checked rather than trusted.
+
+### 38.4 THE NATIVE BUILD NOW WALKS THE GUEST'S OWN START-UP, AND NAMES WHERE IT STOPS
+
+`python tools/port_native_link.py --entry` - a new mode, `--call __init_user` plus the `.ctors`
+census - and `--call` now installs a **name-resolving guest-call resolver**: the generated `main`
+carries the DOL's 101-entry table (addr, name) read out of the image, so an unbound guest call prints
+the SYMBOL rather than a hex address. Measured:
+
+```
+native: .ctors 0x8072D2A0: 101 constructor(s) in the DOL; first __init_cpp_exceptions (0x80696578);
+        the walk stops at the first NULL
+native: guest call __init_user() ...
+[TLS PLATFORM] HALT: guest call to __init_cpp_exceptions (0x80696578): a .ctors entry, so a body
+                  reachable only through the table - no body in this build
+```
+
+That is the first time this project has executed the guest's own C-runtime start-up, walked the disc's
+own constructor table, and stopped at a body it could NAME. `--run`, `--call OSGetMEM1ArenaLo`
+(0x8089B3C0) and `--call fn_8061BB70` (`HALT: IOS_Close (not native yet)`, exit 4) all still read what
+they read in AP-GA/AP-GB.
+
+### 38.5 WHAT MOVED, WHAT DID NOT, AND THE FOURTH TRAP
+
+* **The data layer moved by ONE**: `609 = 381 + 225 + 3` -> **`610 = 382 + 225 + 3`**. `_ctors` is the
+  first non-`lbl_` data symbol the code layer has placed since AP-GA removed one, it places from the
+  MAP bucket (9 -> 10), and the `NEWLY undefined (1): _ctors` line `port_platform.py` printed before
+  `port_defsym.py` ran is exactly the mechanism working as designed.
+* **The unit count moved by one** (21 -> 22 in the code layer) and the test count by sixteen
+  (578 -> 594).
+* **The transform build did not move**: 989/989 with 9 excluded - `init_user.c` stays excluded, so the
+  tree still does not define `__init_user` or `exit`.
+* **The link did not move**: 165 distinct, CALLED 164 = A160+B1+C2+D1, identity 229 = 64 + 165,
+  `NEWLY undefined: 0`. The path is `port_platform.py` (writes the link's list) -> `port_defsym.py`
+  (places `_ctors`) -> `port_platform.py` again (reads 0 new).
+
+**Trap (RRRR): A CASE THAT SEEDS A FIXED IMAGE ADDRESS IS A GLOBAL SIDE EFFECT.** Kind 51's table is
+at the DOL's own address, which is right (the address is the body's), so the 2 048-case run WRITES
+over the loaded image's `.ctors` - and `code_test.c`'s `test_init_user()`, which reads the disc's
+census, was placed at the END of the suite and read the last planted table instead: **5 checks failed
+with the previous case's entries still in place.** It now runs FIRST, for exactly the reason AP-FG's
+`test_dungeon_closure()` does, and it restores the words it overwrites.

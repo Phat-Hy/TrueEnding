@@ -22543,3 +22543,71 @@ excluded unit is justified by "the host provides this", check the reverse too: a
 with the host runtime is not unused, it is an OVERRIDE. And the instrument is `nm` over the TREE OBJECTS
 plus the link's own resolution — never `nm` on the linked binary, which cannot tell you where a symbol
 came from.
+
+#### 5c.46 AP-GE (BATCH 29) — **THE ENTRY CHAIN RUNS: `__init_user` + `__init_cpp` walk the DOL's `.ctors` (101 CONSTRUCTORS, 88 of them invisible to every tool), the native build stops at the FIRST of them BY NAME, and item 0c's first sub-batch was HALF-PRICED.**
+
+Item 0c, the half AP-GB decided and left unpaid. Its order was "`__init_user` + `InitMetroTRK_BBA`
+(180 B) first, then `main`", and **the 180 B is two bodies that are nothing alike**.
+
+**`InitMetroTRK_BBA` IS REFUSED BY MEASUREMENT.** `port_chain.py InitMetroTRK_BBA` prices it at **133
+bodies** (the whole MetroTRK debugger plus five `wpad_core.c` functions) — and the retail does not even
+enter it: `__start` decodes as `bl __get_debug_bba ; cmplwi r3,1 ; bc 4,2 (bne)` **skipping** `bl
+InitMetroTRK_BBA` at 0x800041A0, and the flag that gate reads (`lbz r3,-23088(r13)`, one SDA byte) is
+written by `__set_debug_bba`, which `__start` calls **only when the boot-type word is 4**
+(0x800040D0–0x800040DC). `main` is 1 160 B with a **3 823-body** closure — a session of its own. What is
+left is the only piece that is bounded: **`__init_user` (32 B) and its `static __init_cpp` (72 B)**,
+one excluded unit, closure **1 body**.
+
+**AND THE PAIR IS NOT A CALL GRAPH — IT IS A TABLE WALK.** `__init_cpp` computes `_ctors` from a
+`lis`/`addi` pair (`0x8073`, then `-11616`) = **0x8072D2A0**, which is **data2 of `orig/main.dol`**
+(416 bytes, 104 words, file offset 0x7293A0 — `text1` ENDS there), and calls every non-zero word.
+MEASURED off the image: **101 non-zero function pointers**, the first `__init_cpp_exceptions`
+(0x80696578), the first NULL at **0x8072D434** (word 101). **Not one of the 101 is in the link's
+165-name gap, the price list or any closure**: 13 happen to be compiled into the tree and **88 are
+INVISIBLE**, because a body reached through a table of POINTERS is not reached by a `bl` anywhere in
+7.2 MB of text — **(PPPP)**, trap (MM) one level further out, where the address is not taken by code but
+STORED in a data section. `tools/port_entry_chain.py` now prints that census, `build/ctors_probe.py`
+derived it, `port/code/code_test.c`'s `test_init_user()` re-measures it off the LOADED image (101 /
+first 0x80696578 / NULL at word 101) and restores the words it overwrites — **and it had to move BEFORE
+`test_fixture()`, because kind 51's case writes the image's own `.ctors` and the first run read the
+previous case's table (5 checks failed; (RRRR): a case that seeds a FIXED IMAGE ADDRESS is a global
+side effect)**.
+
+**THE NATIVE BUILD NOW WALKS THE GUEST'S OWN START-UP.** `python tools/port_native_link.py --entry`
+prints `.ctors 0x8072D2A0: 101 constructor(s) ... first __init_cpp_exceptions` and then **`HALT: guest
+call to __init_cpp_exceptions (0x80696578): a .ctors entry, so a body reachable only through the table -
+no body in this build`**. `--call` now installs a **name-resolving resolver** built from the image's own
+table, so the first body the guest reaches is a SYMBOL rather than a hex address — the first time this
+project has executed the guest's own C-runtime start-up, walked the disc's own constructor table, and
+stopped at a body it could name. `--run` (exit 0), `--call OSGetMEM1ArenaLo` (0x8089B3C0) and `--call
+fn_8061BB70` (`HALT: IOS_Close (not native yet)`, exit 4) all still read what they read.
+
+**THE CASE SET** is kind 51 (`TLS_CASE_KINDS` 51 → 52), a mixed-radix lattice over the two things a
+table walk can get wrong (the divisor is the modulus above it): `n = m % 5` entries CALLED — **0 is the
+driven cell that separates `test-first` from `do-while`** — and `mid = (m / 5) % 2`, a **zero planted at
+slot 1 with entries below it**, so a counter-driven walk calls them all; the word one past the
+terminator is 0xDEADBEEF. The payload is `n= lost= lr= clr= r31= lg=` — two log fields, **the three
+FRAME words the bodies write** (poisoned by the case, so "the frame was built" is a compared field), and
+an FNV digest over all 16 log slots. **This is the first kind whose two models must agree on the FRAME
+ADDRESS** (0x81801000): (CCCC) forbids a shared frame only because two models in one address space alias
+each other, and these never coexist. Measured: **`2048 / differing: 0` over 52 kinds**; the shape census
+(`build/a6_shape.py`) reads 52 kinds at 39/40 with **no unexpected bare-payload kind** and kind 51's call
+census **8 / 19 / 4 / 4 / 4** against the formula's cells **4×9 + 3**; a **third implementation**
+(`build/a6_third.py`) recomputes every field of all 39 lines from the two axes — **78 lines, 0
+mismatched**; **five mutations** (`build/a6_mutations.py`) read **8 / 27 / 39 / 39 / 39**, and **the
+first one — "advance before the call" — read 0 differing CORRECTLY ((QQQQ))**: `r12` already holds the
+target, so it is an EQUIVALENT program and the observable form of that error is the STRIDE, which is
+what M2 breaks and what `build/a6_stride_third.py` derives from the table formula cell by cell.
+
+**THE CROSS-CHECKS**: `build/asm_diff.py` on `__init_user` — **8 instructions, DIFFERENCES 0**;
+`tools/cite_diff.py` — **26 of 26 instructions cited, 0 uncited** (its first run read 25: a comment had
+abbreviated `mtctr`/`bctrl` into one range, which a regex sees as one citation — (SSS)/(VVV) again).
+
+**WHAT MOVED**: the data layer by ONE, `609 = 381 + 225 + 3` → **`610 = 382 + 225 + 3`** (`_ctors`, MAP
+bucket 9 → 10; the first non-`lbl_` data symbol since AP-GA removed one), and `NEWLY undefined (1):
+_ctors` is exactly the mechanism working before `port_defsym.py` placed it. 22/22 code units,
+**91 + 49 + 594**, link **165 distinct**, CALLED **164 = A160+B1+C2+D1**, identity **229 = 64 + 165**, **0
+incompatibles**, **56 = 56 + 0**, **989/989 with 9 excluded**, `port_host_names.py --check` **PASS**,
+native link **164 distinct, LINKED, `--run` exit 0**. **NO RUNNER BYTE MOVED**, so **no gate is owed**:
+binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`, reconcile 2 887. **Three traps:
+(PPPP)/(QQQQ)/(RRRR).** Detail: `docs/PHASE1_CODE_LAYER.md` §38.

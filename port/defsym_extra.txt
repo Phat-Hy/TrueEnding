@@ -78,3 +78,18 @@ lbl_80880B8C
 lbl_80880B90
 lbl_80880B94
 lbl_80880B98
+
+#  AP-GE (BATCH 29): THE ENTRY CHAIN's ONE symbol, and the first NON-`lbl_` data symbol the code
+#  layer has placed since AP-GA removed `PlayRecordCallback_805F7050`. It is `_ctors`, the DOL's own
+#  data2 section (0x8072D2A0..0x8072D440, 416 bytes at file offset 0x7293A0), and the retail gives it
+#  a NAME (symbols.map line 18413, size 0) because it is a LINKER-SCRIPT symbol, so it places from the
+#  map and not from a suffix.
+#
+#  WHAT IT IS FOR: `__init_cpp` (`src/init_user.c:21`, retail 0x805F88E0) computes this address from a
+#  `lis`/`addi` pair and calls every non-zero word in the table. MEASURED off `orig/main.dol`: 101 of
+#  the 104 words are function pointers, the first is 0x80696578 (`__init_cpp_exceptions`) and the first
+#  NULL is at 0x8072D434. NOT ONE of the 101 is in the link's gap or in `port_code_price.py`, because a
+#  body reachable only through a TABLE is invisible to every name-based instrument - which is why this
+#  symbol is the entry chain's missing half and not a detail. `build/ctors_probe.py` prints the census;
+#  `port/code/code_test.c`'s `test_init_user()` re-measures it from the loaded image.
+_ctors

@@ -100,6 +100,37 @@ def symbol_sizes():
     return out
 
 
+# AP-GE (BATCH 29): THE DOL's `.ctors` SECTION - data2, 0x8072D2A0..0x8072D440 (416 bytes), and its
+# own file offset in `orig/main.dol` (the DOL's section table is the authority: text1 ENDS at
+# 0x8072D2A0 and data2 begins there, so the table is immediately above 7.2 MB of code).
+CTORS = 0x8072D2A0
+CTORS_FILE_OFF = 0x7293A0
+CTORS_WORDS = 104
+
+
+def ctor_census():
+    """The `.ctors` pointer list, big-endian, out of the RETAIL image; stops at the first NULL.
+
+    A table walk is not a call graph: these 101 addresses are function pointers STORED IN DATA, so
+    no `bl` in the image names them (`grep` over the 7.2 MB of text finds zero references to any of
+    them) and every call-based instrument in this project is blind to them by construction.
+    """
+    dol = os.path.join(ROOT, 'orig', 'main.dol')
+    if not os.path.exists(dol):
+        return []
+    raw = open(dol, 'rb').read()
+    out = []
+    for i in range(CTORS_WORDS):
+        off = CTORS_FILE_OFF + 4 * i
+        if off + 4 > len(raw):
+            break
+        v = (raw[off] << 24) | (raw[off + 1] << 16) | (raw[off + 2] << 8) | raw[off + 3]
+        if v == 0:
+            break
+        out.append(v)
+    return out
+
+
 def read_inventory():
     """name -> unit, from `port/generated/asm_inventory.tsv` (`unit name offset size ...`)."""
     inv = {}
@@ -246,6 +277,43 @@ def main():
     c_tree = [r for r in rows if r[2] == 'C in the tree']
     print('  C bodies already in the tree: %d (%s)'
           % (len(c_tree), ', '.join(r[3] for r in c_tree[:8]) + (' ...' if len(c_tree) > 8 else '')))
+
+    # =========================================================================================
+    # AP-GE (BATCH 29): THE CHAIN'S SECOND HALF - THE `.ctors` TABLE, WHICH IS NOT A CHAIN.
+    #
+    # The walk above follows `bl`, which is the right instrument for a call graph. The guest's
+    # C-runtime start-up is NOT one: `__init_cpp` (retail 0x805F88E0, 72 B) computes `_ctors` from a
+    # `lis`/`addi` pair and calls every non-zero word in the table. **101 function POINTERS live in
+    # DOL data2, and not one of them is named by any `bl` in the image** - so they are invisible to
+    # this walk, to the link's gap, to the closure pricer and to the price list, while being the
+    # first 101 bodies the guest executes after its own start-up. `python tools/port_native_link.py
+    # --entry` is the instrument that reaches the first of them: it HALTS and names it.
+    # =========================================================================================
+    ctors = ctor_census()
+    if ctors:
+        print('')
+        print('=== the .ctors table (DOL data2 0x%08X): %d non-zero word(s) ===' % (CTORS, len(ctors)))
+        print('  the walk stops at the first NULL: 0x%08X (word %d)'
+              % (CTORS + 4 * len(ctors), len(ctors)))
+        counts = collections.Counter()
+        for addr in ctors:
+            name = syms.get(addr, ('fn_%08X' % addr, 0))[0]
+            forms = forms_of(name) + ['%s_%08X' % (f, addr) for f in forms_of(name)]
+            if name in PROBE_OWN:
+                link = 'INVISIBLE (probe)'
+            elif any(f in gap for f in forms):
+                link = 'gap (stub HALTS)'
+            elif any(f in image for f in forms):
+                link = 'native'
+            else:
+                link = 'INVISIBLE'
+            counts[link] += 1
+        for addr in ctors[:3]:
+            name = syms.get(addr, ('fn_%08X' % addr, 0))[0]
+            print('  0x%08X  %s' % (addr, name))
+        print('  ... of the %d: %s' % (len(ctors), dict(counts)))
+        print('  THE FIRST BODY THE GUEST RUNS AFTER `__init_user`: %s (0x%08X)'
+              % (syms.get(ctors[0], ('fn_%08X' % ctors[0], 0))[0], ctors[0]))
     return 0
 
 

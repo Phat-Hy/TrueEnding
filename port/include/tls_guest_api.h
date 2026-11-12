@@ -585,6 +585,27 @@ void fn_800910D4(void *dstp, const void *src, const void *rec, u32 count);
  * copies, and `port/code/code_cases.h` supplies the recorders the two harnesses link instead. */
 void atn_Model_updateMatrices(void *self, const void *a, const u32 *idx);
 
+/* =============================================================================================
+ * 5c.46 AP-GE (BATCH 29): THE ENTRY CHAIN'S LAST TWO BODIES BEFORE `main`.
+ *
+ * `__init_user` (retail 0x805F88C0, 32 B, 8 instructions) is the guest's own C-runtime start-up:
+ * `__start` calls it at 0x800041A4, three instructions before `bl main`. Its tree is
+ * `src/init_user.c`, which is in `port/exclude.txt` - because its OTHER export, `exit`, shadowed
+ * the CRT's (AP-GD) - so the port is the only definition in the native link, and this declaration
+ * is the only promise about it. `port/code/init_user.c` supplies it and its `static __init_cpp`.
+ *
+ * `_ctors` IS A DATA SYMBOL AND IT IS THE POINT OF THE PAIR. The body walks the DOL's data2 section
+ * (0x8072D2A0..0x8072D440, 416 bytes = 104 words, file offset 0x7293A0) and calls every non-zero
+ * word in it. MEASURED from `orig/main.dol`: **101 of the 104 words are function pointers**, the
+ * first is 0x80696578 (`__init_cpp_exceptions`), and the first NULL is at 0x8072D434. Not one of
+ * the 101 is in the link's 165-name gap or in `port_code_price.py`, because a body reachable only
+ * through a TABLE is invisible to every name-based instrument - `port_chain.py`'s closure walk cannot
+ * climb it, the price list cannot rank it, and `port_entry_chain.py` could not see the entry either.
+ * Placing this symbol is what makes the entry chain EXECUTABLE rather than a census: it is the first
+ * data symbol the code layer has placed since AP-GA removed one. */
+void __init_user(void);
+extern u8 _ctors;                  /* the .ctors table: data2 of the DOL, 104 words            */
+
 #ifdef __cplusplus
 }
 #endif

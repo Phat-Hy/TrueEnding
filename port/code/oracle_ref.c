@@ -100,6 +100,11 @@ static void o_atn_Model_updateMatrices(CPUState* c, u32 self_, u32 a_, u32 idx_)
 static u32 o_fn_805ED460(CPUState* c, u32 dest, u32 src, u32 nBytes);
 static void o_fn_8009A0F8(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
 static void o_fn_8009A2C0(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
+/* AP-GE: THE ENTRY CHAIN - `__init_user` and the `static __init_cpp` inside it. The pair is the
+ * unit `src/init_user.c`, retail 0x805F88C0 / 0x805F88E0, and their whole observable is the table
+ * walk through 0x8072D2A0. */
+static void o___init_user(CPUState* c);
+static void o___init_cpp(CPUState* c, u32 r1_in);
 
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
@@ -2428,6 +2433,14 @@ int main(void) {
                 u32 flags[3] = { 0xFFFFFFFFu, 0u, 1u };
                 ret = o_fn_80084E78(&s_cpu, TLS_CASE_DUNGEON, flags[m % 3u]);
             }
+        } else if (fn == TLS_CASE_INITUSER) {
+            /* AP-GE: THE ENTRY CHAIN. `__init_user` is a `void(void)` body, so there is no argument
+             * to hand it and no return to compare - the compared line is the LOG the shared recording
+             * stub fills, plus the three frame words the bodies write. Every `.ctors` entry the walk
+             * reaches goes through `tls_case_guest_stub`, which is the same object the port's
+             * `tls_guest_call` resolver reaches. */
+            o___init_user(&s_cpu);
+            ret = 0u;
         } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
@@ -3560,3 +3573,72 @@ l_91A7C:
     return;
 }
 
+
+/* =============================================================================================
+ * 5c.46 AP-GE (BATCH 29): `__init_user` AND `__init_cpp` - THE ENTRY CHAIN's last two bodies.
+ *
+ * Both models are INSTRUCTION FOR INSTRUCTION against the retail text, and they are the first in
+ * this file whose subject is a MEMORY TABLE rather than an operand: `__init_cpp` computes `_ctors`
+ * (0x8072D2A0) from a `lis`/`addi` pair, so the table's ADDRESS is part of the body and the table's
+ * CONTENT is the case's - which is why these two models read guest memory and never the case's
+ * generator.
+ *
+ * THE FRAME IS A SHARED ADDRESS FOR THIS KIND (`TLS_CASE_INIT_FRAME`), which trap (CCCC) otherwise
+ * forbids: the two words the bodies write ARE part of the compared line, so the two models have to
+ * write the same addresses. They never coexist - the oracle keeps MEM1 in `s_ram` and the probe
+ * maps it - and a mismatch shows up as the 0xA5A5A5A5 poison in one side's `lr=`.
+ *
+ * WHAT EACH MODEL DECLARES AT ENTRY, and why (port/code/init_user.c says the same thing):
+ *   - `c->lr` = 0x800041A8, the retail's return address at `__start`'s `bl __init_user`; the body
+ *     stores it and restores it, and the stored word is a compared field.
+ *   - `gpr[31]` = 0, the value nothing in the loop reads. The PROBE cannot accept an entry register
+ *     (a C body has arguments, not a register file), so the model declares it instead of inheriting
+ *     the last case's.
+ * ============================================================================================= */
+static void o___init_user(CPUState* c) {
+    u32* g = c->gpr;
+
+    g[1] = TLS_CASE_INIT_FRAME;                     /* the entry r1 the case and the port share */
+    c->lr = 0x800041A8u;                            /* the LR at `bl __init_user`   @0x800041A4 */
+    g[1] = g[1] - 16u;                              /* stwu r1, -16(r1)             @0x805F88C0 */
+    g[0] = c->lr;                                   /* mflr r0                      @0x805F88C4 */
+    mem_write32(c, g[1] + 0x14u, g[0]);             /* stw  r0, 20(r1)              @0x805F88C8 */
+    /* THE `bl` WRITES LR TOO, and that is what the callee's `mflr` reads: the instruction after the
+     * branch is 0x805F88D0. The port cannot write a guest LR from C, so `port/code/init_user.c`
+     * declares the same value as `INIT_CPP_LR` - stated on both sides, and this arm existed with the
+     * CALLER's LR here until the comparison named it (`clr=800041A8` vs `805F88D0`, every case,
+     * one field: trap (XX) - the first failure was the model of the CALL, not of the table). */
+    c->lr = 0x805F88D0u;                            /* the LR `bl __init_cpp` installs @0x805F88CC */
+    o___init_cpp(c, g[1]);                          /* bl   __init_cpp              @0x805F88CC */
+    g[0] = mem_read32(c, g[1] + 0x14u);             /* lwz  r0, 20(r1)              @0x805F88D0 */
+    c->lr = g[0];                                   /* mtlr r0                      @0x805F88D4 */
+    g[1] = g[1] + 16u;                              /* addi r1, r1, 16              @0x805F88D8 */
+    /* blr                                                                         @0x805F88DC */
+}
+
+static void o___init_cpp(CPUState* c, u32 r1_in) {
+    u32* g = c->gpr;
+
+    g[1] = r1_in;
+    g[1] = g[1] - 16u;                              /* stwu r1, -16(r1)             @0x805F88E0 */
+    g[0] = c->lr;                                   /* mflr r0                      @0x805F88E4 */
+    mem_write32(c, g[1] + 0x14u, g[0]);             /* stw  r0, 20(r1)              @0x805F88E8 */
+    g[31] = 0u;                                     /* THE ENTRY r31, declared      (see above) */
+    mem_write32(c, g[1] + 0x0cu, g[31]);            /* stw  r31, 12(r1)             @0x805F88EC */
+    g[31] = TLS_CASE_INIT_CTORS;                    /* lis  r31, _ctors@h           @0x805F88F0 */
+                                                    /* addi r31, r31, _ctors@l      @0x805F88F4 */
+    goto l_805F8908;                                /* b    0x805F8908              @0x805F88F8 */
+l_805F88FC:
+    /* mtctr r12 ; bctrl - the SHARED recording stub, which is the port's resolver as well. */
+    g[3] = tls_case_guest_stub(g[12], 0u, 0u, 0u, 0u, 0u);   /* @0x805F88FC-0x805F8900 */
+    g[31] = g[31] + 4u;                             /* addi r31, r31, 4             @0x805F8904 */
+l_805F8908:
+    g[12] = mem_read32(c, g[31]);                   /* lwz  r12, 0(r31)             @0x805F8908 */
+    if (g[12] != 0u)                                /* cmpwi r12, 0                 @0x805F890C */
+        goto l_805F88FC;                            /* bc   4,2 (bne)               @0x805F8910 */
+    g[0] = mem_read32(c, g[1] + 0x14u);             /* lwz  r0, 20(r1)              @0x805F8914 */
+    g[31] = mem_read32(c, g[1] + 0x0cu);            /* lwz  r31, 12(r1)             @0x805F8918 */
+    c->lr = g[0];                                   /* mtlr r0                      @0x805F891C */
+    g[1] = g[1] + 16u;                              /* addi r1, r1, 16              @0x805F8920 */
+    /* blr                                                                         @0x805F8924 */
+}

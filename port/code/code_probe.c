@@ -437,6 +437,16 @@ int main(void) {
                         TLS_CASE_FP_SRC + tls_case_fp_align(index),
                         tls_case_fp_count(index));
             break;
+        /* ---- AP-GE: THE ENTRY CHAIN. `__init_user` is a `void(void)` guest body: it builds its
+         * own frame, calls the `static __init_cpp`, and that body walks the DOL's `.ctors` at
+         * 0x8072D2A0 - 101 non-zero words in the retail image, up to four in a case. Every call goes
+         * out through `tls_guest_call`, which the probe's resolver routes to the SHARED recording
+         * stub, so the log this kind compares is the same object the oracle's modelled `bctrl`
+         * fills. `ret` stays 0: the body returns nothing. */
+        case TLS_CASE_INITUSER:
+            __init_user();
+            ret = 0u;
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

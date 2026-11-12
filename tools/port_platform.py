@@ -196,7 +196,13 @@ def build_and_run_test(objs, code_objs=()):
             '-Wl,--defsym,lbl_80880B8C=0x80880B8C',
             '-Wl,--defsym,lbl_80880B90=0x80880B90',
             '-Wl,--defsym,lbl_80880B94=0x80880B94',
-            '-Wl,--defsym,lbl_80880B98=0x80880B98']
+            '-Wl,--defsym,lbl_80880B98=0x80880B98',
+            # AP-GE (BATCH 29): THE ENTRY CHAIN's one data symbol - the DOL's own `.ctors` table
+            # (data2, 0x8072D2A0..0x8072D440), which `__init_cpp` computes from a `lis`/`addi` pair.
+            # THE FOURTH COPY of the data layer's list (`port/defsym_extra.txt` is the tracked
+            # authority, `port_code_check.py` has the probe's, this one is the CODE TEST's), and it is
+            # added in the same batch that adds the reader - the whole reason the copies stay honest.
+            '-Wl,--defsym,_ctors=0x8072D2A0']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

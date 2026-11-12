@@ -93,7 +93,16 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            '-Wl,--defsym,lbl_80880B8C=0x80880B8C',
            '-Wl,--defsym,lbl_80880B90=0x80880B90',
            '-Wl,--defsym,lbl_80880B94=0x80880B94',
-           '-Wl,--defsym,lbl_80880B98=0x80880B98']
+           '-Wl,--defsym,lbl_80880B98=0x80880B98',
+           # AP-GE (BATCH 29): THE ENTRY CHAIN's ONE data symbol, and the first one the code layer
+           # has placed since AP-GA removed `PlayRecordCallback_805F7050` from the data layer. It is
+           # NOT a `lbl_<ADDR>` name: the retail table has a real name (`_ctors`, symbols.map line
+           # 18413, 0x8072D2A0, size 0) because it is a LINKER-SCRIPT symbol spanning the DOL's
+           # data2 section (0x8072D2A0..0x8072D440, 416 B at file offset 0x7293A0). `__init_cpp`
+           # computes this address from a `lis`/`addi` pair, so the body cannot run without it -
+           # and it is the reason 101 static constructors are reachable at all: they live in this
+           # table and in NO name-based list (see `build/ctors_probe.py`).
+           '-Wl,--defsym,_ctors=0x8072D2A0']
 
 
 def run(cmd, **kw):
@@ -231,7 +240,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -289,6 +298,12 @@ def fixture_table_lines(per_kind=3):
             # 50 TLS_CASE_MODELMTX (AP-FY) is THE ROOT's kind: `w5c= p58= m60= nr= d0= dl= dig=` is
             #    named words plus a 240-word digest, so it is not a word list either. Its proof is the
             #    2 048-case comparison plus `code_test.c`'s `test_model_update_matrices()`.
+            # 51 TLS_CASE_INITUSER (AP-GE) is the entry-chain table walk: `n= lost= lr= clr= r31= lg=`
+            #    - two call-log fields, three FRAME words and a log digest, none of which is memory the
+            #    body wrote at a case address (the `.ctors` words are the CASE's, so recording them
+            #    would compare the case with itself, trap (VVV)). Its proof is the 2 048-case
+            #    comparison, `code_test.c`'s `test_init_user()`, `build/a6_third.py` (a third
+            #    implementation of the whole line) and `build/a6_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

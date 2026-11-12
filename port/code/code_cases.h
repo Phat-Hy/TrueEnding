@@ -251,6 +251,41 @@
 #define TLS_CASE_MD_SUB2   (TLS_CASE_SCRATCH + 0x21E00u)   /* 0x40                              */
 #define TLS_CASE_MD_DEF2   (TLS_CASE_SCRATCH + 0x21E80u)   /* 0x40                              */
 
+/* 5c.46 AP-GE (BATCH 29): `__init_user` / `__init_cpp` - THE ENTRY CHAIN'S LAST TWO BODIES.
+ *
+ * THE BLOCK IS NOT A SCRATCH BLOCK: it is the DOL's own `.ctors`, at its own address. `__init_cpp`
+ * computes `_ctors` from a `lis`/`addi` pair, so the address is part of the BODY's specification;
+ * a case that handed it a pointer would be testing a different function. 0x8072D2A0 is data2 of
+ * `orig/main.dol` (416 bytes, file offset 0x7293A0), and every byte of it is real data the loader
+ * puts there - so the case seeds the window it uses and leaves the rest alone.
+ *
+ * THE AXES ARE TWO AND THEY ARE THE TWO THINGS A TABLE WALK CAN GET WRONG:
+ *   n   = `m % 5`, how many non-zero entries the loop must CALL (0..4). n = 0 is a driven cell and
+ *         it is the one that separates `test-first` from `do-while`: a do-while calls the ZERO.
+ *   mid = `(m / 5) % 2`, a zero planted at slot 1 with more entries AFTER it. The loop must stop
+ *         there and call exactly one; a body that counted entries instead of testing the value
+ *         calls all of them. The divisor is the modulus of the axis above it (trap (AAA)).
+ *
+ * THE SLOT AFTER THE TESTED ZERO IS POISON, ALWAYS, and that is the second instrument: an
+ * advance-before-call spelling shifts the table by one word and calls the poison instead of the
+ * first ctor, so the LOG names it. The poison is a case-owned address like the rest, so the shared
+ * stub records it instead of halting (no `tls_guest_call` can be unbound inside a case).
+ *
+ * 39 ordinals over 52 kinds -> n = 0..3 occur 8 times and n = 4 seven times; `mid` splits them
+ * 20/19. The census is printed and matched, not assumed. */
+#define TLS_CASE_INIT_CTORS   0x8072D2A0u   /* `_ctors`, data2 of the DOL (0x8072D2A0..0x8072D440) */
+#define TLS_CASE_INIT_CTORMAX 8u            /* the window the case seeds (the rest is untouched)   */
+#define TLS_CASE_INIT_FN(k)   (TLS_CASE_SCRATCH + 0x11000u + (u32)(k) * 0x10u)  /* distinct, never run */
+#define TLS_CASE_INIT_POISON  0xDEADBEEFu   /* a word the loop must NEVER call                     */
+#define TLS_CASE_INIT_NSLOTS  5u            /* the `n` axis's modulus                              */
+#define TLS_CASE_INIT_MIDS    2u            /* the `mid` axis's modulus                            */
+/* THE ONE ADDRESS BOTH MODELS MUST AGREE ON, and the reason is in the seeding arm: the two frame
+ * words the bodies write ARE part of this kind's payload, so unlike every other temp in this layer
+ * they have to be at the same address on both sides. It is `port/code/init_user.c`'s
+ * `TLS_GUEST_CODE_FRAME + 0x2000` (0x817FF000 + 0x2000), i.e. inside the 16 KiB modelled frame, and
+ * a mismatch is not silent: the report would print the 0xA5A5A5A5 poison on one side only. */
+#define TLS_CASE_INIT_FRAME   0x81801000u
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -452,7 +487,14 @@ enum tls_case_fn {
      * the `idx == 0` split between the indexed and non-indexed bodies, the pipeline's three-way
      * gate and the four copy loops. */
     TLS_CASE_MODELMTX = 50,      /* atn_Model_updateMatrices - the ROOT (retail 0x80091684) */
-    TLS_CASE_KINDS = 51
+
+    /* ---- AP-GE (BATCH 29): THE ENTRY CHAIN. `__init_user` + its `static __init_cpp` are the last
+     * two bodies between `OSInit` and the game's `main`, and their whole observable is the TABLE
+     * WALK: which `.ctors` entries are called, in which order, and where the walk stops. One kind,
+     * because the retail reaches them as one call and `__init_user`'s own eight instructions are a
+     * frame around it. */
+    TLS_CASE_INITUSER = 51,      /* __init_user -> __init_cpp: walk `_ctors` (0x805F88C0/0x805F88E0) */
+    TLS_CASE_KINDS = 52
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -1266,6 +1308,53 @@ static unsigned int tls_case_md_rec(unsigned int stride) {
     return TLS_CASE_MD_REC24;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GE (BATCH 29): THE `.ctors` WALK's two axes and the table itself.
+ *
+ * The table is a MIXED-RADIX lattice over the case's ordinal `m = index / KINDS`: `n = m % 5` and
+ * `mid = (m / 5) % 2` - the divisor is the modulus above it (trap (AAA)), so all ten cells are
+ * reached and 2 048 / 52 gives **39 ordinals** for the kind (index = 51 + 52m <= 2047 -> m <= 38).
+ *
+ * ONE FUNCTION BUILDS THE TABLE so the seeding arm, the oracle, the probe and the tracked test all
+ * describe the same array - but the two MODELS never read it: they read it out of GUEST MEMORY,
+ * which is the whole point. `tls_case_init_slot(index, k)` is what the seeding arm stores at
+ * `_ctors + 4k`; a model that hard-coded it would be comparing the case with itself. */
+static unsigned int tls_case_init_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+/* how many non-zero entries the walk must CALL (0..4) */
+static unsigned int tls_case_init_n(unsigned int index) {
+    return tls_case_init_ord(index) % TLS_CASE_INIT_NSLOTS;
+}
+/* a zero planted at slot 1 with more entries AFTER it: the walk must stop there */
+static unsigned int tls_case_init_mid(unsigned int index) {
+    return (tls_case_init_ord(index) / TLS_CASE_INIT_NSLOTS) % TLS_CASE_INIT_MIDS;
+}
+/* how many of the n entries the walk is allowed to reach before the planted zero stops it */
+static unsigned int tls_case_init_called(unsigned int index) {
+    unsigned int n = tls_case_init_n(index);
+    if (tls_case_init_mid(index) != 0u && n > 1u)
+        return 1u;
+    return n;
+}
+/* Word `k` of the table. Slots 0..n-1 are the entries (except the planted zero at slot 1 when the
+ * `mid` bit is set), slot n is the TERMINATOR, slot n+1 is the POISON, and everything after that is
+ * zero - so a walk that runs one entry too far calls the poison (the log names it) and a walk that
+ * runs two too far calls 0 and keeps going into zeros (the log stays short and the count differs). */
+static unsigned int tls_case_init_slot(unsigned int index, unsigned int k) {
+    unsigned int n = tls_case_init_n(index);
+    unsigned int mid = tls_case_init_mid(index);
+    if (k >= n + 2u)
+        return 0u;                                          /* past the poison: untouched zeros */
+    if (k == n + 1u)
+        return TLS_CASE_INIT_POISON;                        /* the word the walk must NOT call */
+    if (k >= n)
+        return 0u;                                          /* THE TERMINATOR                  */
+    if (mid != 0u && k == 1u)
+        return 0u;                                          /* the zero planted mid-table      */
+    return TLS_CASE_INIT_FN(k);
+}
+
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
  * counter. AP-FQ needed it because this kind's log is longer than a line can print (a case can make
  * 2 slicer calls + up to 3 `mem_alloc` walks of 3 + up to 3 frees = 14), and a log that is only
@@ -1669,6 +1758,31 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_INITUSER) {
+        /* AP-GE: THE ENTRY CHAIN's table walk - and this arm sits FIRST for the reason thirteen
+         * batches have now had to write down (traps (VV) and (TT)): the range arm below is closed
+         * over 13..26, so a kind above it that is NOT handled here falls through to the generic
+         * arm, prints a bare three-field line, and AGREES with the other side.
+         *
+         * It seeds the DOL's own `.ctors` at its own address, and it POISONS THE THREE FRAME WORDS
+         * the two bodies are supposed to write. That poison is what makes "the stwu/save/restore
+         * happened" a compared field: the values are the RETAIL's return addresses, the same on
+         * every case, so without the poison a body that never stored would read the PREVIOUS
+         * case's store and agree with itself.
+         *
+         * THE FRAME ADDRESS IS SHARED BY BOTH MODELS FOR THIS KIND, and only this kind, because the
+         * frame word IS the payload. Trap (CCCC) forbids two models sharing a frame that ALIAS each
+         * other; these two never coexist in one address space (the oracle keeps MEM1 in `s_ram`, the
+         * probe maps it), and the check that they agree is the `2048 / differing: 0` run itself. */
+        for (i = 0; i < (int)TLS_CASE_INIT_CTORMAX; ++i)
+            store(TLS_CASE_INIT_CTORS + 4u * (unsigned int)i,
+                  tls_case_init_slot(index, (unsigned int)i));
+        tls_case_calls_reset();
+        store(TLS_CASE_INIT_FRAME + 0x04u, 0xA5A5A5A5u);   /* __init_user's LR slot  */
+        store(TLS_CASE_INIT_FRAME - 0x0cu, 0xA5A5A5A5u);   /* __init_cpp's LR slot   */
+        store(TLS_CASE_INIT_FRAME - 0x14u, 0xA5A5A5A5u);   /* __init_cpp's r31 slot  */
+        return;
+    }
     if (fn == TLS_CASE_DEPTHGET) {
         /* AP-FK: the depth-sort container and the object its three accessors read. The KEY is
          * planted so that `(word & 0xFFFFFF) << 5` reproduces it exactly, with a junk top byte to
@@ -2599,6 +2713,31 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_INITUSER) {
+        /* AP-GE: the table walk. THE PAYLOAD IS
+         *   n=/lost=  how many calls the body made and whether the log overflowed (it cannot here:
+         *             16 slots, at most 4 calls - printing them makes an overflow a differing field
+         *             rather than an invisible truncation, AP-FF trap (c)).
+         *   lr=       the word `__init_user` stored at its own r1+0x14 and read back: the RETAIL
+         *             return address 0x800041A8 if the frame was built, the 0xA5A5A5A5 poison if it
+         *             was not. This is `__init_user`'s ONLY own write.
+         *   clr=/r31= the same for `__init_cpp`'s two saves (0x805F88D0 and 0).
+         *   lg=       a digest over the WHOLE call log - every slot's six fields, the count and the
+         *             overflow counter - so a body that called the right NUMBER of entries in the
+         *             wrong ORDER, or called the terminator/poison, differs here even though the log
+         *             has the same length. The log itself is not printed: six registers per call and
+         *             four calls does not fit a line, and a partly printed log agrees on its tail.
+         * The `.ctors` words are NOT printed: the case wrote them, so printing them would compare
+         * the case with itself (trap (VVV)). */
+        n += __builtin_sprintf(line + n, " n=%u lost=%u lr=%08X clr=%08X r31=%08X",
+                               s_call_n, s_call_lost,
+                               read(TLS_CASE_INIT_FRAME + 0x04u),
+                               read(TLS_CASE_INIT_FRAME - 0x0cu),
+                               read(TLS_CASE_INIT_FRAME - 0x14u));
+        n += __builtin_sprintf(line + n, " lg=%08X", tls_case_log_digest());
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_TOWN) {
         /* AP-FD: this body writes nothing, so the compared payload is the CALL LOG - always the
          * full 16 slots (the tail is zeroed by `tls_case_calls_reset`) so the line length is

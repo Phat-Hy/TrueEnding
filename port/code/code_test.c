@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 51, 1, { 0x443DCBA0 } },
-    { 52, 1, { 0x44A0F0CB } },
-    { 53, 1, { 0x420B9188 } },
-    { 54, 4, { 0x00000000, 0xC3143A1B, 0xC1DC97B4, 0x44A98B24 } },
-    { 55, 13, { 0x00000000, 0x3F7BB4E2, 0xBE0B1F8C, 0x3DF92BB5, 0x00000000, 0x3DF697B2, 0x3F7C1109, 0x3E018311, 0x00000000, 0xBE0C4456, 0xBDE0AD94, 0x3F7C06E4, 0x00000000 } },
-    { 56, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 57, 2, { 0x00000000, 0x64B71869 } },
-    { 58, 2, { 0x4206DCA6, 0x40084BCD } },
-    { 59, 1, { 0x00000000 } },
-    { 60, 1, { 0xC20FC792 } },
-    { 61, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 62, 1, { 0x00000000 } },
-    { 64, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 65, 1, { 0x639B0D59 } },
-    { 66, 1, { 0xFFFFFFFF } },
-    { 67, 1, { 0x00000000 } },
-    { 78, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 79, 13, { 0x00000000, 0x43601AC0, 0x45136878, 0x4311E317, 0x44AA61E8, 0x44895C3B, 0xC48A9F1F, 0x40B2406D, 0x448DB2D9, 0x449B5A0E, 0xC28BC6F0, 0x429135FC, 0x4492B669 } },
-    { 80, 13, { 0x00000000, 0xC2070297, 0xC0013F0A, 0xC20722E1, 0xC20A5ECC, 0x42070BBB, 0x420A0DDE, 0x42061BA5, 0x420F18C0, 0xC20FB51F, 0xC00C7FF2, 0xC00DDEA9, 0x420B97F4 } },
-    { 81, 13, { 0x00000000, 0xC491DCD4, 0x449534FC, 0x44906D2C, 0xC374C5A1, 0xC497E76C, 0x449B6432, 0x44960941, 0xC33533E4, 0x43267DE9, 0xC30309D0, 0xC4AC268C, 0xC48E5818 } },
-    { 90, 1, { 0x4203A578 } },
-    { 102, 1, { 0x4475B753 } },
-    { 103, 1, { 0x449A2473 } },
-    { 104, 1, { 0x437F0829 } },
-    { 105, 4, { 0x00000000, 0x44ACDB2C, 0x448F0EFE, 0xC562EB34 } },
-    { 106, 13, { 0x00000000, 0x3F7E3786, 0xBDF13749, 0xBB4B3A9E, 0x00000000, 0xBB538613, 0xBD5B2635, 0x3F7FA1C9, 0x00000000, 0xBDF13580, 0xBF7DD94F, 0xBD5B2DFB, 0x00000000 } },
-    { 107, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 108, 2, { 0x00000000, 0xE18A56AC } },
-    { 109, 2, { 0x40016BF3, 0x420F40B6 } },
-    { 110, 1, { 0x40091101 } },
-    { 111, 1, { 0x00000000 } },
-    { 112, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 113, 1, { 0x400C7F4C } },
-    { 115, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 116, 1, { 0xAB2D5DFD } },
-    { 117, 1, { 0x00000002 } },
-    { 118, 1, { 0x81703006 } },
-    { 129, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 130, 13, { 0x00000000, 0xC28FFCE8, 0xC292E212, 0xC35BAD39, 0x449CE8D1, 0xC3588D22, 0xC5138F32, 0xC2AF3E6E, 0xC4978E36, 0xC312F26A, 0xC511431C, 0xC092720E, 0xC4A8D293 } },
-    { 131, 13, { 0x00000000, 0x4000A716, 0x4000337D, 0x420A5EB8, 0x420B12B7, 0x4202D0AA, 0x40014801, 0x4009016C, 0x40010DDB, 0xC004E97E, 0x400502C5, 0x42079560, 0xC005C93F } },
+    { 52, 1, { 0x448CBC59 } },
+    { 53, 1, { 0x44982EBB } },
+    { 54, 1, { 0x42105A0F } },
+    { 55, 4, { 0x00000000, 0x42D86F70, 0x4283C08C, 0x449496FB } },
+    { 56, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 57, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 58, 2, { 0x00000000, 0x867C921A } },
+    { 59, 2, { 0xC2062F29, 0xC20AAE74 } },
+    { 60, 1, { 0x4004D33F } },
+    { 61, 1, { 0x00000000 } },
+    { 62, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 63, 1, { 0x00000000 } },
+    { 65, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 66, 1, { 0xCA753D6A } },
+    { 67, 1, { 0xFFFFFFFF } },
+    { 68, 1, { 0x00000000 } },
+    { 79, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 80, 13, { 0x00000000, 0x4E870BBA, 0x4E8A0DDE, 0x4E861BA5, 0x4E8F18C1, 0x4606412E, 0x46097FC6, 0x460551F8, 0x460E4478, 0xC2870729, 0xC21221CF, 0xC2869F43, 0xC28CBBC6 } },
+    { 81, 13, { 0x00000000, 0x4005E308, 0xC008AAC7, 0xC009E97A, 0xC0006A91, 0x420322BC, 0xC20A9EEB, 0x400DA74E, 0x42078655, 0x4203A3B0, 0xC206634F, 0xC20A7862, 0x40001C59 } },
+    { 82, 13, { 0x00000000, 0xC0CDFB9E, 0x41529BB9, 0xC31B3EF7, 0xC3531FB6, 0x428489F1, 0xC26C85D8, 0x448C0E93, 0x446FF08F, 0x4492CD0B, 0xC299D2E9, 0x42885762, 0x4497D624 } },
+    { 91, 1, { 0x400CF79F } },
+    { 104, 1, { 0x437F0000 } },
+    { 105, 1, { 0x449EB1DA } },
+    { 106, 1, { 0x420B99A7 } },
+    { 107, 4, { 0x00000000, 0x4489C19F, 0x448548CF, 0x449676F7 } },
+    { 108, 13, { 0x00000000, 0xBF7BCB62, 0x3E057EA3, 0xBDFFB851, 0x00000000, 0x3DE67EA4, 0x3F7BD1A3, 0x3E0FD70A, 0x00000000, 0x3E108609, 0x3DFE2C77, 0xBF7B702B, 0x00000000 } },
+    { 109, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 110, 2, { 0x00000000, 0xA53B4A0E } },
+    { 111, 2, { 0x420EC9AD, 0x420F1F28 } },
+    { 112, 1, { 0x437F0000 } },
+    { 113, 1, { 0x00000000 } },
+    { 114, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 115, 1, { 0x00000000 } },
+    { 117, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 118, 1, { 0x79B29F1A } },
+    { 119, 1, { 0x00000002 } },
+    { 120, 1, { 0x81703006 } },
+    { 131, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 132, 13, { 0x00000000, 0xC517E0B5, 0xC50FC920, 0xC35F3331, 0x432EEE48, 0x423E9FE7, 0x4215E7DB, 0x4496C3DA, 0x4293085B, 0xC48A9F0C, 0xC484235E, 0x40AAAABA, 0x421CBDF5 } },
-    { 141, 1, { 0x416E96C1 } },
+    { 133, 13, { 0x00000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000 } },
+    { 134, 13, { 0x00000000, 0x41B2549C, 0x43FD6057, 0xC342218E, 0x41A6E372, 0xC4D5DFD6, 0xC4AFF5C0, 0xC4BE9726, 0xC49ED25C, 0x44DF429D, 0x44B114E0, 0x44CAF5D1, 0x44A66D6F } },
+    { 143, 1, { 0xC2035493 } },
     /* 21 kind(s) covered */
 };
 
@@ -3125,6 +3125,107 @@ static void test_model_update_matrices(void) {
        "at 0x800916B8 runs on every path, so the -1 store is not the last word on the other two");
 }
 
+/* 5c.46 AP-GE (BATCH 29): THE ENTRY CHAIN. Two things are proved here that the 2 048-case
+ * comparison cannot state on its own, because the comparison runs against a CASE-SEEDED table:
+ *
+ *   1. THE RETAIL IMAGE'S OWN `.ctors` CENSUS. `main` has already loaded `orig/main.dol`, so the
+ *      104 words at 0x8072D2A0 are the disc's: **101 non-zero function pointers, every one inside
+ *      the loaded image, the first 0x80696578 (`__init_cpp_exceptions`), and the first NULL at
+ *      0x8072D434.** That is the number no name-based instrument can produce - the 101 are reachable
+ *      only through this table - and it is measured here off the image rather than asserted from a
+ *      document.
+ *   2. THE WALK ITSELF, on a table whose every word this test owns: a call SEQUENCE (not a count),
+ *      a zero planted MID-TABLE (a counter-driven walk calls all four, a value-driven one stops at
+ *      one), a POISON word one past the terminator (an advance-before-test walk calls it), and the
+ *      three frame words the two bodies store - the LR round trip, which is `__init_user`'s only
+ *      own write.
+ *
+ * The image's table is restored at the end: later tests read image data and one of them is at
+ * 0x8072D2A0's own section (data2). */
+static void test_init_user(void) {
+    const u32 f0 = TLS_CASE_INIT_FN(0), f1 = TLS_CASE_INIT_FN(1), f2 = TLS_CASE_INIT_FN(2);
+    u32 saved[TLS_CASE_INIT_CTORMAX];
+    u32 i, nz, firstnull, bad;
+    int k;
+
+    /* ---- 1. THE DATA LAYER'S PLACEMENT, and then the DISC's own table ---- */
+    ok((u32)(uintptr_t)&_ctors == TLS_CASE_INIT_CTORS, "_ctors is at 0x8072D2A0 (the DOL's data2)");
+    nz = 0u; firstnull = 0u; bad = 0u;
+    for (i = 0; i < 104u; ++i) {
+        u32 w = load_word(TLS_CASE_INIT_CTORS + 4u * i);
+        if (w != 0u) {
+            ++nz;
+            if (w < 0x80004000u || w >= 0x80889400u)
+                ++bad;
+        } else if (firstnull == 0u) {
+            firstnull = TLS_CASE_INIT_CTORS + 4u * i;
+        }
+    }
+    ok(nz == 101u, "the image's .ctors holds 101 non-zero words - the constructor census");
+    ok(bad == 0u, "every one of the 101 points INTO the loaded image (0x80004000..0x80889400)");
+    ok(load_word(TLS_CASE_INIT_CTORS) == 0x80696578u,
+       "the first constructor is 0x80696578 = __init_cpp_exceptions");
+    ok(firstnull == TLS_CASE_INIT_CTORS + 4u * 101u,
+       "the FIRST zero is word 101 (0x8072D434) - so no zero interrupts the 101 before it");
+    ok(load_word(TLS_CASE_INIT_CTORS + 4u * 102u) == 0u && load_word(TLS_CASE_INIT_CTORS + 4u * 103u) == 0u,
+       "and the section's last two words are the NULL's padding, not entries");
+
+    /* ---- 2. THE WALK: three entries, then the terminator, then the POISON ---- */
+    for (i = 0; i < (u32)TLS_CASE_INIT_CTORMAX; ++i)
+        saved[i] = load_word(TLS_CASE_INIT_CTORS + 4u * i);
+    store_word(TLS_CASE_INIT_CTORS + 0x00u, f0);
+    store_word(TLS_CASE_INIT_CTORS + 0x04u, f1);
+    store_word(TLS_CASE_INIT_CTORS + 0x08u, f2);
+    store_word(TLS_CASE_INIT_CTORS + 0x0cu, 0u);                    /* the terminator */
+    store_word(TLS_CASE_INIT_CTORS + 0x10u, TLS_CASE_INIT_POISON);  /* must NOT be called */
+    store_word(TLS_CASE_INIT_FRAME + 0x04u, 0xA5A5A5A5u);
+    store_word(TLS_CASE_INIT_FRAME - 0x0cu, 0xA5A5A5A5u);
+    store_word(TLS_CASE_INIT_FRAME - 0x14u, 0xA5A5A5A5u);
+    tls_case_calls_reset();
+    __init_user();
+    ok(s_call_n == 3u, "init_user: three constructors called, the POISON one past the NULL not");
+    ok(s_call_fn[0] == f0 && s_call_fn[1] == f1 && s_call_fn[2] == f2,
+       "init_user: and in TABLE ORDER - the sequence, not just the count");
+    for (k = 0; k < 3; ++k) {
+        if (s_call_fn[k] == TLS_CASE_INIT_POISON) {
+            ok(0, "init_user: the poison word was called - the walk advanced before testing");
+            break;
+        }
+    }
+    ok(s_call_r3[0] == 0u && s_call_r4[0] == 0u,
+       "init_user: the constructors are void(void) - both sides pass r3=r4=0 and the log says so");
+    ok(load_word(TLS_CASE_INIT_FRAME + 0x04u) == 0x800041A8u,
+       "init_user: the frame's LR slot holds the RETAIL return address 0x800041A8 (was poison)");
+    ok(load_word(TLS_CASE_INIT_FRAME - 0x0cu) == 0x805F88D0u,
+       "init_cpp: its OWN LR slot holds 0x805F88D0 - the address `bl __init_cpp` installs");
+    ok(load_word(TLS_CASE_INIT_FRAME - 0x14u) == 0u,
+       "init_cpp: and the saved r31 is the declared entry value 0");
+    ok(load_word(TLS_CASE_INIT_CTORS + 0x0cu) == 0u && load_word(TLS_CASE_INIT_CTORS + 0x10u) == TLS_CASE_INIT_POISON,
+       "init_user: the table is READ ONLY - the terminator and the poison are unchanged");
+
+    /* ---- 3. THE ZERO IN THE MIDDLE: a VALUE-driven walk, not a counter ---- */
+    store_word(TLS_CASE_INIT_CTORS + 0x00u, f0);
+    store_word(TLS_CASE_INIT_CTORS + 0x04u, 0u);                    /* the planted zero  */
+    store_word(TLS_CASE_INIT_CTORS + 0x08u, f2);
+    store_word(TLS_CASE_INIT_CTORS + 0x0cu, 0u);
+    tls_case_calls_reset();
+    __init_user();
+    ok(s_call_n == 1u && s_call_fn[0] == f0,
+       "init_user: a zero at word 1 stops the walk after ONE call, with two entries still below it");
+
+    /* ---- 4. n = 0: TEST-FIRST, so the terminator is NOT called ---- */
+    store_word(TLS_CASE_INIT_CTORS + 0x00u, 0u);
+    store_word(TLS_CASE_INIT_CTORS + 0x04u, TLS_CASE_INIT_POISON);
+    tls_case_calls_reset();
+    __init_user();
+    ok(s_call_n == 0u, "init_user: an EMPTY table calls nothing - the walk tests before it calls");
+
+    /* ---- 5. put the image's own table back ---- */
+    for (i = 0; i < (u32)TLS_CASE_INIT_CTORMAX; ++i)
+        store_word(TLS_CASE_INIT_CTORS + 4u * i, saved[i]);
+    ok(load_word(TLS_CASE_INIT_CTORS) == 0x80696578u, "restored: .ctors[0] is the image's again");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -3142,7 +3243,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FY) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-GE) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -3164,6 +3265,12 @@ int main(void) {
     /* AP-FD: the one data symbol the two new bodies read (the field-context vtable's ADDRESS) */
     ok((u32)(uintptr_t)&lbl_807785D8 == 0x807785D8u, "lbl_807785D8 is at 0x807785D8");
 
+    /* AP-GE FIRST, for the reason AP-FG is: it reads the IMAGE's own `.ctors`, and every case that
+     * seeds kind 51 writes over that table (the address is the body's, not the case's). Running it
+     * after `test_fixture()` read the last planted table instead of the disc's - MEASURED, 5 of its
+     * checks failed with the previous case's entries still in place. */
+    test_init_user();
+    tls_flush();
     /* AP-FG FIRST: it reads the image's own item tables, before any case plants over them. */
     test_dungeon_closure();
     tls_flush();
