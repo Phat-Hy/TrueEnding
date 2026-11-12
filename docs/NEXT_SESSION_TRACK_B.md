@@ -712,22 +712,42 @@ LAST BODY IS WRITTEN, AND WHAT IS NOW ON THE TABLE IS ITS 20 CALLEES.** AP-GI la
 are ON THE ENTRY PATH** (was 1) - `main` is on it and its callees are in the gap, which is the first
 time the entry path has had more than one body in front of it. The order below is what that implies.
 
-**1. THE TWENTY CALLEES OF `main`, PRICED BEFORE ANY OF THEM IS TAKEN.**
-`python tools/port_body_price.py <symbol>` for each, and
-`python tools/port_chain.py <symbol>` for the closure. **THE ONE THAT IS BOUNDED IS NOT THE ONE WITH
-THE SMALLEST BYTE COUNT** - `atn_Model_updateAnimation` is 4 392 B / 0.292 % (the largest single item
-left, and `main` calls it unconditionally every iteration), `taskManager_initSystem` is 2 548 B and is
-`main`'s FIRST call (so it is what the native `--call guest_main` halts at), and
-`fn_80479EA0`/`fn_8047A158` are 696 B each and THE TWO THAT WRITE THROUGH THE CALLER'S FRAME (the port
-already models that write with `tls_case_set_writer`, so a landed body has to keep the same contract).
-`port_boot_order.py`'s BLOCKED list now names the chains: `atn_Model_updateAnimation` is blocked by
-`field_initGridPoints, mem_free, msl_releaseRefCount`, and `archive_mountCheckStatus` by
-`dungeon_initGlobalContext` - so **`mem_free`, `field_initGridPoints` and `msl_releaseRefCount` are
-worth three bodies at once** and are the cheapest closure in the queue.
-**AND SEVEN OF THE TWENTY ARE NOT DRIVEN BY ANY CASE YET**: they sit in the zero-task-entry block at
-0x80479DBC that `main`'s case cannot reach (trap (MMM), §42.2). Landing them would make that block's
-mechanism worth revisiting - and the only way in is a case that lets a model read address 4, which is
-the same wild read.
+**1. THE TWENTY CALLEES OF `main`, PRICED - THE TABLE IS MEASURED, AND THE CHEAPEST ONE IS NOT THE
+SMALLEST.** `python tools/port_body_price.py <symbol>` prices the MECHANISM and
+`python tools/port_chain.py <symbol>` the closure. Reading the eight that matter, in the order the
+mechanism argues for:
+
+| callee | closure | `bl` sites -> targets | native / gap / NEITHER | indir | frame | data (unplaced) |
+|---|---|---|---|---|---|---|
+| **`mem_free`** 0x800844D8 | **1 / 428 B** | 8 -> 4 | **4 / 0 / 0** | **0** | none | 2 sites / 1 addr / **0** |
+| **`field_initGridPoints`** 0x80084A78 | **1 / 428 B** | 8 -> 4 | **4 / 0 / 0** | **0** | none | 2 / 1 / **0** |
+| `msl_releaseRefCount` 0x806952C4 | 1 / 120 B | 0 -> 0 | 0 / 0 / 0 | **2** | none | 0 |
+| `atn_Task_pause` 0x800D2AD8 | 1 | 2 -> 2 | 1 / 0 / 1 | 3 | `stmw` 7 | 0 |
+| `atn_Fog_apply` 0x800D2494 | 1 | 3 -> 3 | 1 / 0 / 2 | 3 | none | 0 |
+| `fn_80479EA0` 0x80479EA0 | 1 | 1 -> 1 | 0 / 0 / 1 | **11** | none | 0 |
+| `taskManager_initSystem` 0x8047A4C8 | 1 / 2 548 B | 81 -> 53 | 7 / 1 / 45 | 3 | none | 70 / 18 / **10** |
+| `atn_Model_updateAnimation` 0x800BDBC8 | 1 / 4 392 B | 69 -> 25 | 7 / 3 / 15 | 9 | none | 73 / 16 / **15** |
+
+**`mem_free` AND `field_initGridPoints` ARE THE BOUNDED PAIR, AND THEY ARE THE SAME BODY TWICE**:
+each is `size:0x1AC` = 428 B / **117 instructions**, `mem_free` at 0x800844D8 and
+`field_initGridPoints` at 0x80084A78, and their retail streams are the same instructions at a 0x5A0
+offset (measured: `0x8008456C` and `0x80084B0C` are both `stw r7, 8(r9)`). **Four direct callees, ALL
+already native, ZERO indirect dispatch, no frame, one data word that is already placed** - so one
+transcription plus an offset check gives both, and each is closure 1. They are also two of the three
+names `port_boot_order.py` lists as blocking `atn_Model_updateAnimation` (0.292 %, the largest single
+item left), so landing them removes two thirds of that chain's blockers.
+**`msl_releaseRefCount` IS THE THIRD AND IT COSTS SOMETHING ELSE**: 120 B with NO direct callees at all,
+but **2 `bctrl` sites** to case and no data - cheap, and it is the last blocker on
+`atn_Model_updateAnimation`.
+**`fn_80479EA0`'s ELEVEN INDIRECT SITES ARE THE REASON NOT TO TAKE IT** even though it is one body:
+it and `fn_8047A158` write through the CALLER'S FRAME (the port already models that write with
+`tls_case_set_writer`, so a landed body must keep the same contract) and eleven `bctrl` sites is the
+`main` problem again in a smaller box.
+**AND SEVEN OF THE TWENTY ARE NOT DRIVEN BY ANY CASE YET**: `strlen`, `field_initGridPoints`,
+`mem_free`, `mem_getAllocSize`, `strcpy`, `sky_renderStub` and `msl_releaseRefCount` sit in the
+zero-task-entry block at 0x80479DBC that `main`'s case cannot reach (trap (MMM), §42.2) - so a body
+landed for them is measured through ANOTHER caller (`atn_Model_updateAnimation` calls all three of the
+bounded ones) or not at all, and that has to be said in the batch that lands it.
 
 **2. THE TWO REFUSALS, IN WRITING, STILL UNPAID**: `OSInit` (1 368 B, **no body on disk at all**) and
 `InitMetroTRK_BBA` (**133 bodies**, and the retail only calls it when `__get_debug_bba()` returns 1 -
