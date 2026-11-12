@@ -33,6 +33,22 @@ TYPE_WORDS = {'void', 'int', 'char', 'short', 'long', 'float', 'double', 'unsign
 NOT_TYPE_WORDS = {'return', 'if', 'while', 'for', 'switch', 'case', 'sizeof', 'else', 'do',
                   'goto', 'break', 'continue', 'default'}
 BOUNDARY = ';{}'
+# AP-GA: `#define <tree name> <mangled symbol>` - the transform's own renaming, which is how the
+# tree's call sites and the link's symbol names came apart (see `Usage.__init__`).
+DEFINE_ALIAS = re.compile(r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)[ \t]+([A-Za-z_]\w*)[ \t]*\r?$',
+                          re.MULTILINE)
+# AP-GA: the DECOMP's `<name>_<ADDR>` mangling, in one place. `PlayRecordCallback_805F7050` is the
+# link's symbol, `PlayRecordCallback` is the name `src/OSReset.c` and `asm_inventory.tsv` use - so
+# every lookup keyed by a NAME has to try both, and the two tools that look bodies up by name
+# (`port_platform.py`'s provenance split, `port_defsym.py`) now call this instead of matching the
+# mangled form against a table of plain ones.
+SUFFIXED_NAME = re.compile(r'^([A-Za-z_]\w*)_([0-9A-Fa-f]{8})$')
+
+
+def base_name(name):
+    """`PlayRecordCallback_805F7050` -> `PlayRecordCallback`; anything else unchanged."""
+    m = SUFFIXED_NAME.match(name)
+    return m.group(1) if m else name
 # a declaration prefix contains nothing but identifiers, digits, whitespace and stars
 PREFIX_OK = re.compile(r'[A-Za-z0-9_\s\*]+$')
 
@@ -97,15 +113,35 @@ class Usage:
     def __init__(self, blob):
         self.blob = blob
         self._decl = set(declaration_spans(blob))
+        # AP-GA: THE TREE RENAMES ITS SYMBOLS WITH `#define`, ONE LINE ABOVE THE USE. `port_split.py`
+        # mangles a guest symbol whose name collides with something the host headers also declare
+        # (`PlayRecordCallback` -> `PlayRecordCallback_805F7050`) and injects the alias, so the TEXT
+        # says `PlayRecordCallback(0, 0);` while the LINK says `PlayRecordCallback_805F7050`. A
+        # classifier that matches only the mangled name reads that CALL as ABSENT and therefore
+        # places the symbol as DATA - and that is precisely what stopped the first native link
+        # (AP-FZ: `relocation truncated to fit: IMAGE_REL_AMD64_REL32 against
+        # PlayRecordCallback_805F7050' defined in *ABS* section`). The transformed tree carries 15
+        # such aliases (all of them in OSReset.c). MEASURED: exactly ONE of the 382 placed symbols
+        # is a function the tree calls, and placing it makes the linker emit a 64-bit reference to
+        # guest POWERPC CODE instead of to a native body or a stub.
+        self.spellings = {}
+        for m in DEFINE_ALIAS.finditer(blob):
+            self.spellings.setdefault(m.group(2), []).append(m.group(1))
         self.called, self.referenced, self.absent = [], [], []
+
+    def _called(self, form):
+        pat = re.compile(r'\b' + re.escape(form) + r'\s*\(')
+        return any(m.start() not in self._decl for m in pat.finditer(self.blob))
+
+    def _present(self, form):
+        return re.search(r'\b' + re.escape(form) + r'\b', self.blob) is not None
 
     def classify(self, names):
         for n in names:
-            pat = re.compile(r'\b' + re.escape(n) + r'\s*\(')
-            called = any(m.start() not in self._decl for m in pat.finditer(self.blob))
-            if called:
+            forms = [n] + self.spellings.get(n, [])   # the mangled name FIRST, then every alias
+            if any(self._called(f) for f in forms):
                 self.called.append(n)
-            elif re.search(r'\b' + re.escape(n) + r'\b', self.blob):
+            elif any(self._present(f) for f in forms):
                 self.referenced.append(n)
             else:
                 self.absent.append(n)

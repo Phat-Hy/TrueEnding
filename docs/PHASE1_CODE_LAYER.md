@@ -3964,3 +3964,288 @@ decision the project has not taken, and the probe says so in its own output rath
 **Not placed**: nothing. **No data symbol**, so the data layer stayed at `609 = 382 + 224 + 3`.
 **No runner byte moved** and no `port/` file changed, so `port_platform.py`'s identity, the 2 048-case
 comparison and the 990/990 build are all untouched by this batch.
+
+
+## 34. AP-GA (BATCH 25): THE FIRST NATIVE EXECUTABLE BOOTS - and the wall AP-FZ named is NOT a code model: it is ONE FUNCTION that the data layer had placed as data, found by a name-mangling blindness in the classifier
+
+Four items in a row land, and each one is a measurement rather than a reading:
+
+1. **`python tools/port_native_link.py --run` LINKS AND RUNS.** Pass 1 asks the linker for the gap and
+   reads **164 distinct undefined with NO `relocation truncated to fit` line**; pass 2 stubs them and
+   links `build/native.exe`; `--run` executes the boot sequence the platform layer owns and prints it.
+   **That is the first native execution in the project.** Exit 0.
+2. **THE FLAGS THE BRIEF SENT THIS SESSION AFTER WERE MEASURED AND ARE NOT THE FIX** (section 34.1).
+   Exactly one of them - `-mcmodel=large` - makes the link succeed, and it is REFUSED, because the
+   reference it produces is a 64-bit pointer into unconverted PowerPC (trap (HHHH)).
+3. **THE REAL BLOCKER WAS ONE SYMBOL AND IT WAS A CLASSIFIER HOLE, NOT A CODE MODEL** (34.2): the
+   tree RENAMES guest symbols with `#define` (15 lines, all in `OSReset.c`), the classifier matched
+   only the MANGLED name, so `PlayRecordCallback_805F7050` - a FUNCTION with 450 PPC bytes and 1 204
+   instructions of `asm` in `src/OSReset.c` - was read as an ABSENT symbol and placed as DATA at its
+   guest address. Placing it is what made `OSReset.o`'s call truncate.
+4. **AND THEN THE SECOND FINDING, WHICH IS BIGGER THAN THE LINK** (34.3): **the 990 tree DEFINES the
+   host runtime's own names** - `exit`, `abort`, `memcpy`, `memset`, `malloc`, `free`, `puts`,
+   `strlen` are all defined by the tree in the image - so the CRT's `exit()` call runs the GUEST's
+   `exit` (`src/init_user.c:28`), which walks the guest `_dtors` chain and calls the first word it
+   finds there. The first native program booted, printed nothing (buffered), returned from `main`, and
+   then **crashed in `exit` on `call *0x8072D440`** - i.e. the boot sequence had SUCCEEDED and the
+   crash was the exit path.
+
+```
+python tools/port_platform.py     -> 5/5 + 20/20 units, 91 + 49 + 566 passed, link 165 distinct
+                                     229 = RESOLVED 64 + still-missing 165, NEWLY undefined: 0
+                                     CALLED 164 = A 160 + B 1 + C 2 + D 1, absent 1 (WinMain)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (51 kinds - UNCHANGED)
+python tools/port_code_proto.py   -> 55 implemented = 55 + 0 ; 28 = 18 compatible + 10 refused
+                                     0 INCOMPATIBLE
+python tools/port_defsym.py       -> census 609 = placed 381 + CODE 225 + unresolved 3
+                                     (WAS 382 + 224 + 3: ONE symbol moved from DATA to CODE)
+python tools/port_code_price.py   -> 165 = 160 with a chunk label + 5 with NEITHER, share 0.488 %
+python tools/port_boot_order.py   -> 165 missing, READY 157 / BLOCKED 3 (WAS 156 / 3), 0 on the entry path
+python tools/port_build.py --be   -> 990/990, 8 excluded
+python tools/port_native_link.py --run
+  data layer: 381 --defsym option(s)
+  pass 1: link 990 object(s) + 25 source(s), no stubs
+  pass 1: 221 undefined reference line(s), 164 distinct symbol(s)   <- NO truncated line
+  pass 2: link again with a stub per gap symbol
+  LINKED: build/native.exe  (164 stubs, each HALTS and names itself)
+  run exit 0
+    native: MEM1 0x80000000 + 64 MiB and MEM2 0x90000000 + 64 MiB mapped
+    native: image ORIG/MAIN.DOL loaded: entry 0x80004050, 10 section(s) (10 in MEM1, 0 in MEM2, 0 outside)
+    native: 8178720 file byte(s), image end 0x808893A0, bss 0x807C66C0 + 0xC2CF0 -> static end 0x808893B0
+    native: boot info written; arena MEM1 0x8089B3C0..0x81700000 MEM2 0x90002000..0x93FE0000 (read back)
+    native: stack 0x808893B0..0x808993B0, SDA 0x808856C0 / 0x808885A0, timebase 60750000 Hz
+    native: 164 stub(s) linked, 0 reached
+```
+
+Every boot value is the one the state table already quoted (`_stack_end` 0x808893B0, `__ArenaLo`
+0x8089B3C0, `__ArenaHi` 0x81700000, SDA 0x808856C0 / 0x808885A0), and the entry is the retail
+0x80004050. **Nothing in the run is new arithmetic; what is new is that it is the PROGRAM's own
+reading of the image it loaded.**
+
+### 34.1 THE FLAG LADDER, MEASURED ON FOUR REFERENCE SITES (the brief's first two hours)
+
+Four micro-sites, one per reference form, compiled with the project's own flags plus each candidate
+and inspected with `objdump -r`, then LINKED with `--defsym` and RUN:
+
+| reference form | `-O1` | `-mcmodel=large` | `-mno-direct-extern-access` | `-fno-pic -no-pie` | `-fno-plt` |
+|---|---|---|---|---|---|
+| data read `lbl[0]` | REL32 -> `.refptr` (ADDR64) | same | same | same | same |
+| data address `&lbl` | REL32 -> `.refptr` (ADDR64) | same | same | same | same |
+| **call `f(0,0)`** | **REL32 to `f` = TRUNCATES** | `call *refptr(%rip)`, ADDR64 = **LINKS** | REL32, truncates | REL32, truncates | REL32, truncates |
+| **address `(void*)f`** | **REL32 `lea` = TRUNCATES** | REL32 -> `.refptr`, **LINKS** | REL32, truncates | REL32, truncates | REL32, truncates |
+
+Two readings made this a measurement rather than a guess:
+
+- **A DATA SYMBOL PLACED BY `--defsym` LINKS AND ITS VALUE IS RIGHT.** PE/COFF already routes an
+  extern data symbol through a `.rdata$.refptr.<sym>` section whose single relocation is
+  `IMAGE_REL_AMD64_ADDR64`; the code references the refptr with REL32 and the linker fills 64 bits.
+  Measured: a program linked against `--defsym,lbl_8045A2C0=0x8045A2C0` prints
+  **`data addr = 000000008045a2c0`** - the guest address, exactly. **So `port_defsym.py`'s data layer
+  was never the problem, and AP-FZ's "THE GUEST DATA LAYER CANNOT BE LINKER-FIXED" is TRUE ONLY FOR
+  FUNCTION SYMBOLS.**
+- **`-mcmodel=large` DOES fix both function forms, and that is exactly why it is refused**: the call
+  becomes `call *0x0(%rip)` through a refptr holding `0x805F7050`, i.e. the link succeeds and the call
+  jumps into POWERPC BYTES. Measured on the same probe: it links, and `(void*)f` prints
+  `00000000805f7050`. A flag that makes the link succeed while producing a binary that executes
+  unconverted guest code is not a fix (trap (HHHH)).
+
+`-mno-direct-extern-access` and `-fno-pic -no-pie` change NOTHING on this target: the option is
+accepted and every one of the four sites keeps the same relocation. That is the negative result the
+brief asked for, and it is what sent this batch to the linker's own list instead of the flag list.
+
+### 34.2 THE SYMBOL THAT STOPPED THE LINK, AND THE TWO MANGLINGS THAT HID IT
+
+`port_symusage.py` is the ONE definition of "is this symbol CALLED or only referenced", and both
+`port_defsym.py` and `port_link_split.py` import it because the answer decides whether a symbol gets a
+DEFINITION or an ADDRESS. Its own docstring states the rule it then broke:
+
+> *"a symbol map answers 'where is it' for CODE too, so placing a called symbol makes the link succeed
+> and jump into uncompiled guest code"*
+
+**IT MATCHED THE MANGLED NAME ONLY, AND THE TREE NEVER USES THE MANGLED NAME.** `port_split.py`
+injects `#define <plain> <mangled>` (15 lines, ALL in `OSReset.c`) so that a guest name which collides
+with a host declaration keeps its spelling in the text. The classifier looked for
+`PlayRecordCallback_805F7050(`, the tree says `PlayRecordCallback(0, 0);`, so the call read as ABSENT
+and the symbol was placed at 0x805F7050 - a FUNCTION with **450 PPC bytes / 1 204 instructions** of
+`asm` in `src/OSReset.c`, called twice from `fn_805F7040`.
+
+**The fix is an alias table and a base-name rule, both in `port_symusage.py`**: `Usage` now carries
+`spellings` (mangled -> every `#define` alias) and `classify` tests all of them; `base_name()` is the
+one place the `<name>_<ADDR>` mangling is stripped.
+
+**And the same blindness was ONE LEVEL DOWN, in the provenance bucket.** `port_platform.py` looked the
+symbol up in `port/generated/asm_inventory.tsv` (which says `PlayRecordCallback`) and in `src/` by the
+MANGLED name, so the corrected census put a body with 1 204 instructions of on-disk `asm` into bucket
+**D ("NO body anywhere - SDK contract / intrinsic / shim")**. With `base_name()` it reads
+**A: asm body in src/ from a COMPILED unit**, which is the truth. The base name is consulted ONLY when
+the inventory itself carries it - a blind suffix strip would turn `fn_800D6898` into `fn`.
+
+What moved, all measured:
+
+```
+data layer   census 609 = 382 + 224 + 3   ->   609 = 381 + 225 + 3   (ONE symbol, DATA -> CODE)
+the rsp      diff of build/defsym_args.rsp: exactly one line left it
+             (-Wl,--defsym,PlayRecordCallback_805F7050=0x805F7050, 381 lines now)
+price list   164 = 159 + 5   ->   165 = 160 + 5      share 0.488 % (unchanged)
+boot order   156 READY / 3 BLOCKED   ->   157 / 3
+identity     228 = RESOLVED 64 + still-missing 164   ->   229 = RESOLVED 64 + 165
+suffix x-check  12 agree / 0 conflict   ->   11 / 0   (the twelfth WAS this symbol)
+```
+
+**THE IDENTITY IS RE-DERIVED, NOT EDITED - AND IT IS NOW TRACKED.** `build/link_undefined4.txt` (the
+228-name baseline) was captured while the data layer still placed this function, so it could not contain
+it. The new baseline is `port/link_baseline_ga.txt`: the UNION of the old baseline and the current
+post-platform list (228 + 165 -> **229 = 165 + 64**), printed by construction, and `NEWLY undefined`
+reads **0**. Rewriting the old file in place was refused: an identity that was measured wrong is
+replaced by a re-derivation that prints its own arithmetic, not by a number chosen to match. **And it
+was moved OUT of `build/` and into `port/`, because the old fixed point lived in a gitignored artifact
+- trap (JJ): a fixed point there has a size, not an identity, and a fresh clone had no baseline at all.**
+
+**AND THE 165 IS NOT 165 BODIES - IT IS 164 + ONE CRT ARTIFACT.** `port_platform.py`'s census link is a
+`--noinhibit-exec` probe with NO `main`, so ld falls back to `WinMainCRTStartup` and `crtexewin.c`
+names `WinMain`. Measured on a one-line program with no `main`:
+
+```
+ld.exe: ...libmingw32.a(lib64_libmingw32_a-crtexewin.o):crtexewin.c:(.text.startup+0xc6):
+        undefined reference to `WinMain'
+```
+
+The NATIVE link defines `main`, so its pass 1 reads **164 distinct** - the 164 real code bodies, and
+`WinMain` is not among them. **The code gap is 164 bodies; the census is 165 NAMES.**
+
+### 34.3 THE SECOND FINDING: THE TREE DEFINES THE HOST RUNTIME'S OWN NAMES
+
+`nm --defined-only build/native.exe` lists **eight** host-runtime names as DEFINED BY THE TREE:
+
+```
+T exit    T abort   T malloc  T free    T memcpy  T memset  T puts   T strlen
+```
+
+`exit` is `src/init_user.c:28` - a guest body that walks the guest's `_dtors` chain and ends in
+`PPCHalt`. In the three harnesses this has never mattered (they link `port/` only). In a native link
+the CRT's own `exit()` call resolves to it, and the FIRST native program died exactly there, one frame
+below `main`:
+
+```
+Thread 1 received signal SIGSEGV
+0x...fd132b in exit ()                          <- the guest's exit, in the image
+#0  exit ()   #1  __tmainCRTStartup ()
+  rbx = 0x8072d440                              <- symbols.map: `_dtors`
+=> call *%rax                                   <- rax = uninitialised MEM1 at _dtors[0]
+```
+
+So the boot sequence had COMPLETED and the crash was the termination path - and the fix is the
+platform's own termination, which no guest unit can define: `tls_platform_os.c`'s default halt and the
+generated `main` now end through `ExitProcess`, and `main` flushes stdout first (the buffered boot
+report was the other thing the crash ate). **The other seven are UNPAID**: any host call to `memcpy`,
+`memset`, `malloc`, `free`, `puts` or `strlen` from the platform layer binds to the guest's body in
+this link, which is why `tls_platform_os.c` already avoids them by hand (`tls_memzero`/`tls_memcopy`/
+`tls_streq`) and why the port's own `exit(4)` was the one that got bitten. **Trap (GGGG).**
+
+### 34.4 THE PROBE'S OWN THREE DEFECTS, ALL FOUND BY RUNNING IT
+
+| defect | how it showed | fix |
+|---|---|---|
+| `g_native_stub_hits` DEFINED in both `native_stubs.c` and `native_main.c` | `LINK FAILED ... multiple definition of 'g_native_stub_hits'` - the link failed on the PROBE, not on the tree | `extern` in the stub file |
+| the diagnostic filter matched only `error`/`undefined reference`/`truncated` | the same failure was reported as **"1 error line(s)"** with the one line that mattered invisible | every `ld.exe:` line is now printed (a diagnostic filter is part of the instrument) |
+| `--run` printed stdout only | a stub HALTS through `tls_platform_halt`, whose reason goes to **stderr** - so the single line that names the first body reached was dropped and the run read `run exit 4` and nothing else | stdout and stderr are merged into one pipe |
+
+All three are trap (XX) in the instrument rather than in the body, and the third is the one that
+mattered: the whole point of the stub design is the NAME it prints on the way out.
+
+### 34.5 THE FIRST GUEST CODE, AND THE FIRST STUB NAMED AT RUNTIME
+
+`--call <symbol>` starts the guest at a NAMED C BODY. Two measured runs:
+
+```
+python tools/port_native_link.py --run --call OSGetMEM1ArenaLo
+  native: guest call OSGetMEM1ArenaLo() -> 0x8089B3C0
+      <- the arena the boot harness PUBLISHED into MEM1 one line earlier: a closed loop through
+         the guest's own compiled C body reading its own static data out of the mapped image.
+
+python tools/port_native_link.py --run --call fn_8061BB70
+  native: guest call fn_8061BB70() ...
+  [TLS PLATFORM] HALT: IOS_Close (not native yet)        run exit 4
+      <- THE FIRST STUB THE GUEST ACTUALLY REACHES, NAMED, at run time. fn_8061BB70's body is
+         `sub rsp,0x28 ; call IOS_Close ; add rsp,0x28 ; ret`, so the call chain is measured, not
+         guessed: this is the brief's item 2 (b) instrument, working.
+```
+
+**The start point is bound through the ASSEMBLER, not through C**:
+
+```c
+extern void native_guest_entry(void);
+__asm__(".globl native_guest_entry\n\t.set native_guest_entry, <SYMBOL>\n");
+```
+
+Two measured reasons: the tree's own headers already declare most candidates, so a second declaration
+with a guessed type is a **conflicting declaration** (`have 'unsigned int(void)'` against
+`OSArena.h`'s `void*(void)`), and a body with NO declaration is an error in this GCC. `.set` binds the
+name at assembly time, so neither problem exists and a declared body and an undeclared one behave the
+same.
+
+### 34.6 THE TRAPS THIS BATCH ADDS, AND THE ONE IT CORRECTS
+
+**(FFFF) CORRECTED - IT IS TRUE FOR FUNCTION SYMBOLS AND FALSE FOR DATA SYMBOLS.** A `--defsym` guest
+address in the ABS section is reached FINE by a data reference (PE routes it through
+`.rdata$.refptr.<sym>` with a 64-bit `ADDR64`, measured: the program prints `0x8045a2c0`), and it is
+UNREACHABLE by a `call` or a `lea` (REL32, measured). **The wall was never "the guest data layer"; it
+was a FUNCTION the data layer had placed.** The consequence for the future: a code symbol must be a
+native body or a stub, never a `--defsym`.
+
+**(GGGG) THE DECOMPILED TREE DEFINES THE HOST RUNTIME'S OWN NAMES, SO THE HOST RUNTIME CALLS GUEST
+BODIES BY NAME.** Eight of them are defined by the tree in the image (`exit`, `abort`, `malloc`,
+`free`, `memcpy`, `memset`, `puts`, `strlen`). The CRT's `exit` ran the guest's `exit`, which walks
+the guest's `_dtors` - measured as the first native program's only crash, one frame below `main`, with
+the boot sequence already complete. The platform layer must terminate through something no guest unit
+can define (`ExitProcess`), and any host-side use of those eight names is a defect in a native link.
+
+**(HHHH) A CODE-MODEL FLAG CAN MAKE A LINK SUCCEED AND THE BINARY WRONG.** `-mcmodel=large` turns
+`call f` and `lea f(%rip)` into refptr-indirect forms whose 64-bit slot holds the GUEST address, so the
+link reads clean and the call executes PowerPC. **The test is not "does it link"**: it is "does the
+symbol resolve to a NATIVE body". A flag that moves the failure from the linker to the CPU is worse
+than the linker error, because the linker error is the last instrument that checks.
+
+**(IIII) A MANGLED NAME IS NOT THE NAME ANY TABLE USES, AND THERE ARE TWO MANGLINGS.** The tree's
+`#define <plain> <mangled>` aliases (15 of them) and the decomp's `<name>_<ADDR>` form both break an
+exact-name lookup, and the same hole appeared TWICE IN ONE BATCH - the CALLED classifier and the
+provenance bucket - at two levels of the same pipeline. Any table keyed by a NAME needs the alias and
+the base name, and the base name must be consulted only when the table carries it.
+
+### 34.7 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: (1) `-mcmodel=large` as the fix - it links and jumps into PowerPC (34.1); (2) the
+generated thunk section the brief suggested as the third candidate - a `movabs`-per-symbol thunk
+inside the image makes the link succeed for exactly the same wrong reason, and it was not needed once
+the classification was fixed; (3) guessing an entry point (unchanged from AP-FZ: the retail entry and
+the `__start` scaffold are `asm` and `WinMain` has no C body anywhere); (4) editing `228 -> 229`
+in place - the identity was re-derived and the derivation printed.
+
+**Not placed**: no new data symbol, and ONE REMOVED - `PlayRecordCallback_805F7050` left the data
+layer for the CODE layer, so `609 = 382 + 224 + 3` is now `609 = 381 + 225 + 3` and the price list is
+`165 = 160 + 5`.
+
+**Introduced**: `port_symusage.py`'s `spellings` alias table, `base_name()` and its use in
+`port_platform.py`'s provenance split; the re-derived baseline `port/link_baseline_ga.txt` (229) and
+its documented default; `ExitProcess` termination in `tls_platform_os.c`'s default halt; the probe's
+generated boot report (memory map, sections, bss/static end, arena read-back, stack, SDA, timebase);
+`--call <symbol>` with the assembler-alias binding; the merged stdout/stderr and the widened
+diagnostic filter; `g_native_stub_hits` as an `extern`; and **three traps (GGGG)/(HHHH)/(IIII) plus
+the correction to (FFFF)**.
+
+**No runner byte moved**: `port/native/manifest.tsv` and `build/manifest_full.tsv` are still
+`21DD1C9A...` on both, the binary is still `A305A6E7...`, `port_split_bl.py --check-rows` reads
+`0 of 2 259`, reconcile reads 2 887 rows, `port_code_check.py` still reads 2 048 / 0 differing over 51
+kinds, and the control run is `base_next64`: frame 180 AND frame 300 both **321 000 blks**, shadow
+**0 page(s) differ**, exit 0. **No gate is owed.**
+
+### 34.8 THE QUEUE NOW
+
+**The executable exists and boots; nothing calls guest code on its own yet.** 164 bodies, share
+0.488 %: `atn_HUD_projectWorldPoints` (476 B, 0.342 %) is still the head, `fn_80209960` 0.026 %,
+`fn_802150F0` 0.015 %. **The DMA model for the locked cache is the right second half of item (d)** and
+is unpaid: `fn_805ED400`/`fn_805ED430` program `DMA_U`/`DMA_L` and move NO MEMORY, and a real transfer
+changes the case sets for kinds 45/46 (their MEM1 addresses are 4 KiB apart and 128 blocks would run
+into other case blocks). **The entry chain is the only thing between `--call <body>` and `--start the
+guest`**, and it is `asm` in the retail with no C body in the tree - so it is either transliterated
+from `port_retail.py` at 0x80004050, or the project keeps naming start points.

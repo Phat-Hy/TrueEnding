@@ -179,10 +179,26 @@ u32 tls_platform_guest_r13(void) { return s_sda_base; }
 static void (*s_halt)(const char* why);
 static int s_panic_returns = -1;
 
+/* AP-GA: THE TREE DEFINES THE HOST RUNTIME'S OWN NAMES, SO `exit()` HERE IS NOT THE HOST'S EXIT.
+ * `src/init_user.c:28` contains a guest body `void exit(int status)` (retail: walk the guest's
+ * `_dtors` chain, then `PPCHalt`), and the 990 transformed units define the symbol `exit` in the
+ * image. In the three harnesses that has never mattered - they link `port/platform` only - but in a
+ * NATIVE link the CRT's own `exit()` call resolves to the GUEST body: measured, `main`'s return
+ * path ran `exit` -> `_dtors[0]` (0x8072D440, uninitialised guest memory) -> `call *%rax` ->
+ * access violation. So the process ends through the platform's OWN termination, which no guest unit
+ * can define. The same class covers `abort`, `memcpy`, `memset`, `malloc`, `free`, `puts`, `strlen`
+ * (all 8 are DEFINED by the tree in build/native.exe) - see trap (GGGG) in the AP-GA record. */
+#if defined(_WIN32)
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+#define TLS_PLATFORM_EXIT(code) ExitProcess((unsigned int)(code))
+#else
+#define TLS_PLATFORM_EXIT(code) exit(code)
+#endif
+
 static void tls_platform_default_halt(const char* why) {
     fprintf(stderr, "[TLS PLATFORM] HALT: %s\n", why ? why : "(no reason given)");
     fflush(stderr);
-    exit(4);
+    TLS_PLATFORM_EXIT(4);
 }
 
 void tls_platform_set_halt(void (*fn)(const char* why)) { s_halt = fn; }

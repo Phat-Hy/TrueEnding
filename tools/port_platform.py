@@ -265,7 +265,16 @@ def link_identity(objs, code_objs=()):
     for n in distinct:
         if n not in called_set:
             continue
+        # AP-GA: the inventory (`port/generated/asm_inventory.tsv`) and `src/` carry the DECOMP's name
+        # (`PlayRecordCallback`), the link carries the MANGLED one (`PlayRecordCallback_805F7050`), so
+        # an exact-name lookup puts a body with 1 204 instructions of asm on disk into bucket D ("NO
+        # body anywhere"). The base name is consulted ONLY when the inventory itself carries it - a
+        # blind suffix strip would turn `fn_800D6898` into `fn`.
+        base = port_symusage.base_name(n)
         body = inv.get(n)
+        if body is None and base != n and base in inv:
+            body = inv[base]
+        look = base if (base != n and base in inv) else n
         if body and body[0] not in excluded:
             code_a.append(n)                       # transliteration available in src/
         elif body:
@@ -277,7 +286,7 @@ def link_identity(objs, code_objs=()):
                 if not f.endswith('.c'):
                     continue
                 t = open(os.path.join(sd, f), encoding='utf-8', errors='replace').read()
-                if re.search(r'^[A-Za-z_][\w \*]*?\b' + re.escape(n) + r'\s*\([^;{]*\)\s*\{', t, re.M):
+                if re.search(r'^[A-Za-z_][\w \*]*?\b' + re.escape(look) + r'\s*\([^;{]*\)\s*\{', t, re.M):
                     src_hit = f
                     break
             if src_hit and src_hit in excluded:
@@ -338,8 +347,17 @@ def main():
     ap.add_argument('--compile-only', action='store_true')
     ap.add_argument('--no-test', action='store_true')
     ap.add_argument('--no-link', action='store_true')
-    ap.add_argument('--baseline', default=os.path.join(ROOT, 'build', 'link_undefined4.txt'),
-                    help='the link\'s undefined list BEFORE the platform layer (AP-EY: 228 distinct)')
+    ap.add_argument('--baseline', default=os.path.join(ROOT, 'port', 'link_baseline_ga.txt'),
+                    help='the link\'s undefined list BEFORE the platform layer - 229 names. AP-GA '
+                         're-derived it AND made it TRACKED: the 228-name baseline lived in '
+                         '`build/link_undefined4.txt`, which is gitignored, so a fresh clone had no '
+                         'identity to check (trap (JJ): a fixed point in a gitignored artifact has a '
+                         'size, not an identity). The 228 was captured while the DATA layer still '
+                         'placed the FUNCTION `PlayRecordCallback_805F7050` at its guest address, so '
+                         'that symbol never reached an undefined list; the alias-aware classifier '
+                         'moved it to the CODE layer, so the true pre-platform set is '
+                         '229 = 164 real bodies + `WinMain` (a CRT startup artifact of this probe: '
+                         'with no `main`, ld falls back to `WinMainCRTStartup`) + 64 resolved.')
     a = ap.parse_args()
     if not os.path.exists(CC):
         print('compiler not found: %s' % CC)
