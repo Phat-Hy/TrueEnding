@@ -230,7 +230,19 @@ them at the end of its session, which is `port_chain.py`'s job *before* a batch 
 | `atn_Lockon_updateTargetTextures` | 0.282 % (628 B) | **2 bodies / 1 068 B** | `mem_alloc` (440 B) after the line above, and `atn_LH_Texture_destructAndFree` which is **`T` in `build/port_be/game_depth.o`**, i.e. BORROWED (the `depth.c`/`OSArena.c` pattern); `abort` is the standing NAMED FATAL | the batch after it |
 | `atn_Model_updateMatrices` | 0.784 % (1 036 B) | **14 bodies / 6 228 B** | `DCZeroRange` (44 B — a `dcbz`: check the chunk FIRST, the HID0 pattern), the `game_focus.c` tier (`fn_8009A504`, `fn_80099F74`, `fn_8009A0F8`, `fn_8009A2C0`, `fn_8009A018`), `fn_80476130`, the four `game_radar.c` bodies, `fn_800910D4`, `fn_805ED5A0`, plus 10 symbols outside `src`'s asm bodies (`area_getAreaId`, `fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`, `fn_805ED460`, `sys_getMainManager`, the `_savegpr_*`/`_restgpr_*` pair) | **two or three sessions**, and it already has `fn_8009A490`, `atn_Matrix_*` and `PSMTXConcat` native |
 
-**AP-FN landed the first of the three (`fn_800832AC`), so the chain now reads `mem_alloc` (440 B) →
+**A MEASURED OPEN QUESTION ON `mem_alloc`, SO THE NEXT SESSION DOES NOT RE-DERIVE IT.** AP-FN started
+it and REVERTED the work rather than land it: the third constructor copy's transcription reproduces
+`mem_getAllocSize`'s body exactly (a mechanical diff of the two `asm` blocks shows three differences —
+the prologue, the frame and the tail), and its dispatch through the SINGLETON's vtables came out
+**5 recorded calls against the oracle's 3** in the memory-offset cases (index 1563 and 1631 of 2 048):
+the port tried `+0x38` and `+0xc8` (the two guarded small containers) where the oracle went straight to
+`+0x138`, **while the post-call digest of the 0x1cc context was IDENTICAL** — so the guards at
+`ctx+0x3c`/`ctx+0xcc` cannot be the whole story and the difference has not been explained. It is a
+five-minute question with the right instrument (print the guard words and the mode word at the walk),
+and it is written here as a measurement, not a guess. **Nothing is left in the tree: the attempt was
+reverted, and the accepted state is the AP-FN commit plus the interval fix.**
+
+**AP-FN landed the first of the three (`fn_800832AC`), so the chain now reads `mem_alloc` (440 B) →'
 `atn_Lockon_updateTargetTextures` (628 B) → the root.** `mem_alloc` is the THIRD copy of the
 singleton constructor in this retail (`fn_80082970` out of line, `mem_getAllocSize` inlined + the town
 dispatch, and this one inlined + the allocator dispatch) — the port keeps all three as separate
