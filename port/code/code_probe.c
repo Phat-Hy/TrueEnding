@@ -391,6 +391,21 @@ int main(void) {
             store_word(TLS_CASE_DMA_ST + 0x0u, tls_platform_dma_u());
             store_word(TLS_CASE_DMA_ST + 0x4u, tls_platform_dma_l());
             break;
+        /* ---- AP-FW: the FOCUS PIPELINE - the double-buffered locked-cache slices --------------- */
+        case TLS_CASE_FPA:
+            /* `fn_8009A0F8` takes the destination ARRAY in r3. */
+            fn_8009A0F8((void*)(uintptr_t)TLS_CASE_FP_DST,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        TLS_CASE_FP_SRC + tls_case_fp_align(index),
+                        tls_case_fp_count(index));
+            break;
+        case TLS_CASE_FPB:
+            /* `fn_8009A2C0` takes the ADDRESS of the destination pointer word (trap (QQQ)). */
+            fn_8009A2C0((void*)(uintptr_t)TLS_CASE_FP_PP,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        TLS_CASE_FP_SRC + tls_case_fp_align(index),
+                        tls_case_fp_count(index));
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

@@ -3343,3 +3343,161 @@ places**; and **three traps (TTT)/(UUU)/(VVV)**.
 `fn_805ED460`, which is COMPILED** - so `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) can be landed
 next, and after them `atn_Model_updateMatrices`'s closure is the 1 036-byte root plus `fn_800910D4`
 (1 456 B) = **2 bodies / 2 492 B**.
+
+## 30. AP-FW (BATCH 21): THE FOCUS PIPELINE - `fn_8009A0F8` (456 B, 114 instructions) and `fn_8009A2C0` (464 B, 116), the double-buffered locked-cache slice, and a model bug the SHAPE of the differing set found
+
+`atn_Model_updateMatrices`'s closure was **4 bodies / 3 412 B** after AP-FV. This batch lands its
+last two leaves that are not `fn_800910D4` - **920 PPC bytes, 230 instructions** - and the closure is
+**2 bodies / 2 492 B**, with `atn_HUD_projectWorldPoints` moving **5 bodies / 3 888 B -> 3 / 2 968 B**:
+
+```
+python tools/port_platform.py     -> 5/5 + 19/19 units, 91 + 49 + 532 passed, link 164 distinct
+                                     228 = RESOLVED 64 + still-missing 164, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (49 kinds, was 47)
+python tools/port_code_proto.py   -> 53 implemented = 53 defined + 0
+                                     call sites 28 = compatible 18 + refused 10 + unclassified 0
+                                     0 INCOMPATIBLE
+python tools/port_chain.py fn_8009A0F8 / fn_8009A2C0 -> 0 bodies to write (both LANDED)
+python tools/port_chain.py atn_Model_updateMatrices -> 2 bodies / 2 492 B   (was 4 / 3 412)
+python tools/port_chain.py atn_HUD_projectWorldPoints -> 3 bodies / 2 968 B (was 5 / 3 888)
+python tools/port_boot_order.py   -> 156 READY / 3 BLOCKED (unchanged), 0.488 %, NO entry-path line
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+The link does not move (both bodies are called only from `asm` bodies), so the identity stays
+`228 = 64 + 164` - but the CLOSURE now holds nothing but the root and one leaf.
+
+### 30.1 WHAT THE TWO BODIES DO, AND THE FOUR WORDS THAT SEPARATE THEM
+
+Each is a DOUBLE-BUFFERED LOCKED-CACHE PIPELINE: slice the caller's records into runs of at most 32,
+DMA each run into one of two buffers (`0xE0001800` and `0xE0001AA0` / `0xE0001BA0`), blend the run
+the PREVIOUS iteration fetched while the next is queued, and wait on the queue once per iteration.
+The body keeps a five-word state block on its own frame (`cursor`, `remaining`, `i`, `base[2]`) and a
+two-word record table (`table[k] = cursor & 31` at the moment buffer `k` was filled).
+
+|  | `fn_8009A0F8` | `fn_8009A2C0` |
+|---|---|---|
+| record stride | 0x14 (`mulli ..., 20`) | 0x1c (`mulli ..., 28`) |
+| second LC buffer | `0xE0001AA0` | `0xE0001BA0` |
+| blend | `fn_80099F74` (two terms) | `fn_8009A018` (three terms) |
+| destination | `r3` IS the array (`add r24, r24, r0`) | `r3` is the ADDRESS of a POINTER WORD |
+
+**THE LAST ROW IS TRAP (QQQ) IN A SECOND BODY**, with one addition AP-FU's `fn_80090C58` did not
+have: the pointer is read AFTER the queue wait - `lwz r5, 0(r24)` at 0x8009A44C sits BELOW
+`bl fn_805ED5A0` at 0x8009A448 - and read AGAIN at 0x8009A468 to advance it. A transcription that
+hoisted it above the call is right today and wrong the moment the wait can modify it.
+
+**`rec = base[i] + (cursor & 31) * STRIDE` IS NOT A BYTE OFFSET** (the brief's instruction was to
+transcribe it, not fix it): `table[k]` is the CURSOR's offset inside its 32-byte block, and it is
+multiplied by the RECORD stride. The DMA's source is the same word rounded DOWN (`cursor & ~31`);
+the two are computed from one register and mean different things.
+
+**EVERY COMPARISON IS SIGNED** (`cmpwi`, `bge`, `bgt`), so a count with the top bit set is NEGATIVE:
+it does not take the `>= 32` path, never stops the loop, and turns `mulli n, 20` into a wild byte
+count. Derived, not driven - the same rule as AP-FM's unclamped count and AP-FK's signed modulus.
+
+### 30.2 THE MODEL REUSED A REGISTER THE RETAIL KEEPS DISTINCT, AND THE SHAPE OF THE FAILURE SAID WHICH
+
+The oracle is a transcription, and its first version kept the record pointer in `r5` - the register
+the RETAIL uses for the DMA's byte count (`mulli r5, r30, 20`). The pipeline's `if` block then
+overwrote `r5` **before** the blend consumed it, and the blend was handed `n * 20` as a RECORD
+ADDRESS. The comparison read **20 differing cases out of 4 096**, and the set was the diagnosis:
+
+**every one of them had `count` 33 or 40** - the only counts where the second slice's DMA runs, i.e.
+the only ones that execute the `if` block that clobbers `r5`. `count = 32` was clean because
+`remaining` is already 0 there and the block is skipped. A model bug that depends on a branch
+produces a differing set with the BRANCH's shape, not the body's, and reading which cases differ is
+what names the register. **Trap (XXX): a model's REGISTER ALLOCATION is part of the model; the retail
+keeps the record in `r28` and the byte count in `r5`, and the port did too - the oracle was the side
+that was wrong, for the third time in four batches** (AP-FT twice, here).
+
+### 30.3 THE CASE SET: TWO AXES THAT REACH THE PIPELINE'S PARTS
+
+`TLS_CASE_KINDS` 47 -> 49, kinds **47 (`TLS_CASE_FPA`) and 48 (`TLS_CASE_FPB`)**. 2 048 / 49 gives
+**41 ordinals per kind**:
+
+- **the COUNT**, from a table that straddles the 32-record slice boundary in both directions:
+  `{0, 1, 2, 3, 31, 32, 33, 40}`. Count 0 returns before the prime; 1..31 is one slice; 32 is exactly
+  one slice; **33 and 40 need a SECOND iteration and therefore the second buffer and the
+  `(i + 1) & 1` fold** - without them the double-buffering, the reason the body exists, never runs.
+- **the CURSOR's low five bits**, `{aligned, +4}`, because `table[i] = cursor & 31` multiplies into
+  the record base.
+
+Census predicted from the formula and matched: **6 / 5 / 5 / 5 / 5 / 5 / 5 / 5** over the eight counts
+and **24 / 17** over the two alignments. Then three readings on the emitted lines, all mechanical:
+
+- **the pointer word**: for kind 48 `pp=` is exactly `0x81720000 + count * 0x30`, and for count 0 it
+  keeps the seeded value - 82 lines, 0 violations;
+- **the shape**: count 0 leaves the whole 512-word destination at `0xA5A5A5A5`; `count >= 2` fills
+  matrix 1; a non-zero count always writes the LAST word - 82 lines, 0 violations;
+- **the digest**: 41 lines produce **36 distinct digests**, which is 35 non-zero counts (all
+  distinct) plus the ONE all-poison digest the six count-0 lines share - i.e. `41 - 6 + 1`.
+
+**THE RECORDS ARE SEEDED INTO THE LOCKED CACHE BY THE CASE**, because no DMA is modelled (trap (PP)):
+the RAM the body hands `fn_805ED460` is never read, so the case writes the record arrays at
+`0xE0001800` / `0xE0001AA0` / `0xE0001BA0` itself. The pattern has PERIOD = the stride in words and
+is seeded PER BUFFER, which makes it invariant under the record-base shift while still differing
+between `table = 0` and `table = 1` - a pattern with any other period would make the two read the
+same record and the axis would be dead.
+
+`test_focus_pipeline()` adds 14 checks and every expectation is a small integer from the operands:
+`41 = 1*2 + 13*3`, `62 = 25 + 37`, `96 = 12*2 + 24*3`, **`87 = 37 + 50` for `cursor + 4`** (the
+`(cursor & 31) * stride` term - and NOT 41), **`14 = 13 + 1` for matrix 32 out of the SECOND buffer**
+(and matrix 32 is poison when the count is 32), `166 = 2 + 39 + 125` and `39 = 13 + 1 + 25` for the
+three-term blend, and the pointer word after 0 and 2 records. **Two expectations in the first draft
+were placeholders** (`85.0f` with the prose "= 39? no: 39") and were recomputed by hand before the
+first compile - trap (XX)'s "the failure can arrive BEFORE the first run", fifth occurrence.
+
+### 30.4 THE BORROWED `fn_805ED460`, AND WHY THE HARNESS COPY DOES NOT CALL THE CODE LAYER
+
+`fn_805ED460` is a COMPILED tree body (`src/OSCache.c:248`), so the layer declares it and the two
+harnesses get a transcription in `port/platform/test_guest_stubs.c` (§24.3's rule). The first version
+transcribed the tree's whole loop and called `fn_805ED400` - **and `platform_test.exe` and
+`boot_test.exe` then failed to link**, because those two harnesses link `port/platform` and nothing
+from `port/code` (measured - that is how the comment got written). The stub now transcribes what the
+BORROWER can observe and nothing else (trap (HHH)): it returns `(blocks + 127) >> 7`, which is the
+queue length the caller hands `fn_805ED5A0`, and performs no transfer - which is exactly what the
+transfer does here anyway (nothing). **Trap (YYY): A HARNESS STAND-IN MUST NOT DEPEND ON THE CODE
+LAYER, BECAUSE TWO OF THE THREE HARNESSES DO NOT LINK IT** - and the failure is a link error in the
+harness, not in the layer.
+
+### 30.5 THE TRAPS THIS BATCH ADDS
+
+**(WWW) A CASE THAT DOES NOT VARY THE CURSOR CANNOT SEE `(cursor & 31) * stride`.** The record base
+is `base[i] + table[i] * stride`, and with an aligned cursor `table[i]` is 0 in every slice: the
+whole indirection collapses and a transcription that treated the low five bits as a BYTE offset -
+or dropped them - would produce identical output on every case. The axis is what makes trap (QQQ)'s
+sibling visible, and the tracked test states it as a NUMBER (`87` against `41`).
+
+**(XXX) A MODEL'S REGISTER ALLOCATION IS PART OF THE MODEL, AND THE SHAPE OF THE DIFFERING SET NAMES
+THE REGISTER.** Twenty of 4 096 cases differed and every one had `count` 33 or 40 - the only counts
+that execute the branch which clobbered the oracle's record pointer. The port was right; the third
+oracle defect in four batches.
+
+**(YYY) A HARNESS STAND-IN MUST NOT DEPEND ON THE CODE LAYER.** `platform_test` and `boot_test` link
+`port/platform` only, so a stub that calls `fn_805ED400` fails to link there while working in the two
+code harnesses - a failure that shows up as a LINK ERROR in a test, i.e. after the layer has already
+compiled.
+
+### 30.6 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: the transfer (no DMA engine - the LC contents are the case's), and every count with the
+top bit set (a wild byte count and an unbounded loop: derived and NOT driven).
+
+**Not placed**: nothing. **No data symbol**, so the data layer stayed at `609 = 382 + 224 + 3`.
+
+**Introduced**: the two bodies in `port/code/focus.c`; TWO prototypes; kinds **47/48**; the count
+table, the alignment axis and the two-buffer record pattern; `TLS_CASE_LCREC`, `TLS_CASE_FP_DST`,
+`TLS_CASE_FP_PP`, `TLS_CASE_FP_SRC`; two oracle models plus the model of `fn_805ED460`; two probe
+arms; one report arm (`cnt= d0= dl= dig= pp=`); the harness transcription of `fn_805ED460`;
+`test_focus_pipeline()` (14 checks); two emitter skip-list entries; and **three traps
+(WWW)/(XXX)/(YYY)**.
+
+### 30.7 THE QUEUE NOW
+
+`164 missing, READY 156 / BLOCKED 3`, share 0.488 %. **`atn_Model_updateMatrices`'s closure is 2
+bodies / 2 492 B: the 1 036-byte ROOT (0.784 %) and `fn_800910D4` (1 456 B).** The head's closure is
+**3 bodies / 2 968 B**. Everything else in both closures is native, so the next batch can be
+`fn_800910D4`, then the root - and once the root is paid, `atn_HUD_projectWorldPoints` reads ZERO
+bodies and its own 476-byte root becomes writable.

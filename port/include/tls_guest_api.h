@@ -476,6 +476,28 @@ void fn_805ED400(void *dest, void *src, u32 blocks);
 void fn_805ED430(void *dest, void *src, u32 blocks);
 
 /* =============================================================================================
+ * 5c.46 AP-FW (BATCH 21): THE FOCUS PIPELINE - `fn_8009A0F8` (456 B, 114 instructions, retail
+ * 0x8009A0F8, `src/game_focus.c:1112`) and `fn_8009A2C0` (464 B, 116, retail 0x8009A2C0, `:1239`),
+ * the last two leaves of `atn_Model_updateMatrices`'s closure before `fn_800910D4`.
+ *
+ * Each slices the caller's records into runs of at most 32, DMAs a run into one of two locked-cache
+ * buffers (`0xE0001800` and `0xE0001AA0` / `0xE0001BA0`), blends the run the PREVIOUS iteration
+ * fetched while the next is queued, and waits on the queue once per iteration. FOUR slots:
+ * `(destination, source matrices, cursor, count)`, where `cursor` is the RAM address the records are
+ * DMA'd FROM and whose LOW FIVE BITS pick the record inside the buffer
+ * (`rec = base[i] + (cursor & 31) * stride` - not a byte offset).
+ *
+ * **`fn_8009A0F8`'s first slot is the destination ARRAY; `fn_8009A2C0`'s is the ADDRESS of a 4-byte
+ * POINTER WORD** that it reads after each queue wait and advances by `n * 0x30` (trap (QQQ), the same
+ * shape `fn_80090C58` has). Both are `(void*)` to the tree, which declares them `(void)`.
+ *
+ * COUNT 0 RETURNS IMMEDIATELY (`cmpwi r6, 0 ; beq`), and every comparison in the body is SIGNED, so
+ * a count with the top bit set is NEGATIVE - it never stops and turns a `mulli` into a wild byte
+ * count. Derived, not driven (AP-FM's unclamped count). */
+void fn_8009A0F8(void *dst, const void *src, u32 cursor, u32 count);
+void fn_8009A2C0(void *dstp, const void *src, u32 cursor, u32 count);
+
+/* =============================================================================================
  * 5c.46 AP-FT (BATCH 18): `fn_800909B0(dst, src, rec, count)` - the third `game_radar.c` leaf, 680
  * PPC bytes, 170 instructions, retail 0x800909B0. FOUR slots, the record array last.
  *

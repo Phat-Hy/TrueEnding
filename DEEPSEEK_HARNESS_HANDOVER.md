@@ -22028,3 +22028,68 @@ correction in four places, and **three traps (TTT)/(UUU)/(VVV)**.
 now only `fn_805ED460`, which is COMPILED** — so `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) are
 next, and after them `atn_Model_updateMatrices`'s closure is the 1 036-byte root plus `fn_800910D4`
 (1 456 B) = **2 bodies / 2 492 B**.
+
+#### 5c.46 AP-FW (BATCH 21) — **THE FOCUS PIPELINE LANDS: `fn_8009A0F8` (456 B, 114 instructions) and `fn_8009A2C0` (464 B, 116) — `atn_Model_updateMatrices`'s closure 4 bodies / 3 412 B → 2 / 2 492 B — and the ORACLE reused a register the retail keeps distinct, which the SHAPE of the differing set named.**
+
+`228 = RESOLVED 64 + still-missing 164` (unchanged: both bodies are called only from `asm`), `READY
+156 / BLOCKED 3` (share 0.488 %), link 164 distinct, vectors **91 + 49 + 532**, units **5/5 + 19/19**,
+proto **53 = 53 + 0** with `28 call sites = 18 compatible + 10 refused`, data layer **609 = 382 + 224 +
+3** (**NO new symbol**), `990/990`, **`NEWLY undefined: 0`**, **2048 cases / 0 differing over 49
+kinds**. **No runner byte moved, so no gate is owed.**
+
+**THE BODIES.** Each slices the caller's records into runs of at most 32, DMAs a run into one of two
+locked-cache buffers (`0xE0001800` and `0xE0001AA0` / `0xE0001BA0`), blends the run the PREVIOUS
+iteration fetched while the next is queued, and waits on the queue once per iteration, keeping a
+five-word state block (`cursor`, `remaining`, `i`, `base[2]`) and a two-word record table
+(`table[k] = cursor & 31`). **FOUR WORDS SEPARATE THEM** and all four are in the instruction stream:
+the record stride (0x14 / 0x1c), the second buffer, the blend (`fn_80099F74` two terms /
+`fn_8009A018` three) and the destination (`r3` IS the array / `r3` is the ADDRESS of a POINTER WORD -
+trap (QQQ) again, and its pointer is read AFTER the queue wait, `lwz r5, 0(r24)` at 0x8009A44C being
+below `bl fn_805ED5A0` at 0x8009A448).
+
+**1. `rec = base[i] + (cursor & 31) * STRIDE` IS NOT A BYTE OFFSET**, and the DMA's source is the
+same word rounded DOWN (`cursor & ~31`): one register, two meanings. **Every comparison is SIGNED**,
+so a count with the top bit set is negative - it never stops and turns `mulli n, 20` into a wild byte
+count (derived, not driven).
+
+**2. THE ORACLE REUSED `r5`, AND THE DIFFERING SET SAID SO.** Its first version kept the record
+pointer in `r5`, which the RETAIL uses for the DMA's byte count (`mulli r5, r30, 20`); the pipeline's
+`if` block overwrote it before the blend consumed it. **20 of 4 096 cases differed and every one had
+`count` 33 or 40** - the only counts that execute that branch (`count = 32` has `remaining == 0`
+there). **Trap (XXX): a model's register allocation is part of the model, and a branch-dependent bug
+produces a differing set with the BRANCH's shape** - which is what names the register. The port was
+right; this is the third oracle defect in four batches (AP-FT twice).
+
+**3. THE CASE SET REACHES THE PIPELINE'S PARTS.** 2 048 / 49 = 41 ordinals per kind; the COUNT comes
+from `{0, 1, 2, 3, 31, 32, 33, 40}` - **33 and 40 are the ones that make the loop run twice and so
+reach the SECOND buffer and the `(i + 1) & 1` fold**, without which the double-buffering never runs -
+and the CURSOR's low five bits `{aligned, +4}`. Census predicted and matched: **6 / 5 / 5 / 5 / 5 / 5 /
+5 / 5** and **24 / 17**. Then three mechanical readings: `pp = 0x81720000 + count*0x30` on all 82
+lines (0 violations), count 0 all-poison / count >= 2 fills matrix 1 (0 violations), and **36 distinct
+digests over 41 lines = 35 distinct non-zero counts + the one all-poison digest the six count-0 lines
+share**.
+
+**THE RECORDS ARE SEEDED INTO THE LOCKED CACHE BY THE CASE** (no DMA is modelled - trap (PP)), with a
+pattern whose PERIOD is the stride in words and which is seeded PER BUFFER: any other period would
+make `table = 0` and `table = 1` read the same record and the axis would be dead. `test_focus_pipeline()`
+adds **14 hand-computed checks**: `41`, `62`, `96`, **`87` for `cursor + 4`** (the `(cursor & 31) *
+stride` term, and NOT 41), **`14` for matrix 32 out of the SECOND buffer** (poison at count 32), `166`
+and `39` for the three-term blend, and the pointer word after 0 and 2 records.
+
+**4. THE BORROWED `fn_805ED460` AND A LINK ERROR THAT TAUGHT THE RULE.** Its first harness
+transcription called the code layer's `fn_805ED400` - and `platform_test.exe`/`boot_test.exe` FAILED
+TO LINK, because they link `port/platform` and nothing from `port/code`. The stub now returns what the
+retail returns (`(blocks+127)>>7`, the queue length the caller hands `fn_805ED5A0`) and performs
+nothing, which is what the transfer does here anyway. **Trap (YYY).**
+
+**5. WHAT IT REFUSED, DID NOT PLACE, WHAT IT INTRODUCED.** Refused: the transfer, and every count
+with the top bit set. Not placed: nothing. **No data symbol.** Introduced: two bodies in `focus.c`,
+TWO prototypes, kinds **47/48**, the count table and alignment axis, the two-buffer record pattern,
+four case blocks, two oracle models plus `fn_805ED460`'s, two probe arms, one report arm, the harness
+transcription, `test_focus_pipeline()` (14 checks), two skip-list entries, and **three traps
+(WWW)/(XXX)/(YYY)**.
+
+**6. THE QUEUE NOW.** `atn_Model_updateMatrices`'s closure is **2 bodies / 2 492 B** - the 1 036-byte
+ROOT (0.784 %) and `fn_800910D4` (1 456 B) - and the head's is **3 bodies / 2 968 B**. **Everything
+else in both closures is native.** Next: `fn_800910D4`, then the root; once the root is paid
+`atn_HUD_projectWorldPoints` reads ZERO bodies and its own 476-byte root becomes writable.

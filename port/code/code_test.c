@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 47, 1, { 0xC28D11E0 } },
-    { 48, 1, { 0x7FC00000 } },
-    { 49, 1, { 0x423C7D39 } },
-    { 50, 4, { 0x00000000, 0x42DDE69A, 0xC20E992D, 0x4290C32D } },
-    { 51, 13, { 0x00000000, 0xBEC5306F, 0xBD6AD42E, 0x3F6BCBBD, 0x00000000, 0x3F4780F9, 0xBF0E0759, 0x3E95288F, 0x00000000, 0x3EFD1668, 0x3F547B48, 0x3E8446B4, 0x00000000 } },
-    { 52, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 53, 2, { 0x00000000, 0x9F9131A5 } },
-    { 54, 2, { 0xC20FE382, 0x40054CF9 } },
-    { 55, 1, { 0x00000000 } },
-    { 56, 1, { 0x7F800001 } },
-    { 57, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 58, 1, { 0x00000000 } },
-    { 60, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 61, 1, { 0x2E003D3A } },
-    { 62, 1, { 0xFFFFFFFF } },
-    { 63, 1, { 0x00000000 } },
-    { 74, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 75, 13, { 0x00000000, 0xC28F9575, 0x40951E5E, 0xBEF27ED6, 0x42D58BAE, 0xC355274D, 0xC307EB5F, 0x44A44B42, 0x437D12C2, 0xC30E8909, 0xC279A750, 0x4496C404, 0x433321C8 } },
-    { 76, 13, { 0x00000000, 0xC005415B, 0xC00086FE, 0x400D0245, 0xC00C8EE0, 0xC20F74BF, 0xC202FB12, 0x4000DF49, 0xC2026014, 0xC009CC63, 0xC008C666, 0x4203AA8D, 0x4207CA88 } },
+    { 49, 1, { 0xC4994DF0 } },
+    { 50, 1, { 0x450F127C } },
+    { 51, 1, { 0x421CFDDE } },
+    { 52, 4, { 0x00000000, 0x4298EF9A, 0xC298BECE, 0x4310EF42 } },
+    { 53, 13, { 0x00000000, 0xBB8F8FBF, 0xBF7FFF4B, 0x3ACBB93B, 0x00000000, 0x3F7E00EA, 0xBB88194B, 0x3DFF21E2, 0x00000000, 0xBDFF1DCA, 0x3B08D5E2, 0x3F7E0166, 0x00000000 } },
+    { 54, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 55, 2, { 0x00000000, 0xA3062507 } },
+    { 56, 2, { 0xFF800000, 0x7FC00000 } },
+    { 57, 1, { 0x00000000 } },
+    { 58, 1, { 0x42037AC8 } },
+    { 59, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 60, 1, { 0x420241C9 } },
+    { 62, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 63, 1, { 0x34867088 } },
+    { 64, 1, { 0xFFFFFFFF } },
+    { 65, 1, { 0x00000000 } },
+    { 76, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 77, 13, { 0x00000000, 0xC10D1913, 0xFF800000, 0x7F800000, 0x7FC00000, 0xC30FABF7, 0x7F800000, 0xFF800000, 0x7FC00000, 0x41049B1B, 0xFF800000, 0x7F800000, 0x7FC00000 } },
-    { 86, 1, { 0x7F800000 } },
-    { 94, 1, { 0x43103FC2 } },
-    { 95, 1, { 0x4504ED2D } },
-    { 96, 1, { 0x40A0CC4A } },
-    { 97, 4, { 0x00000000, 0xC49CDAAB, 0x4492F6E2, 0xC49808E7 } },
-    { 98, 13, { 0x00000000, 0xBF7C1194, 0xBDF118A8, 0x3E040249, 0x00000000, 0xBE092197, 0x3F7BA9D1, 0xBE0023FF, 0x00000000, 0xBDE56010, 0xBE0FD9DE, 0xBF7BD59D, 0x00000000 } },
-    { 99, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 100, 2, { 0x00000000, 0x93468924 } },
-    { 101, 2, { 0x42023FDB, 0xC000737E } },
-    { 102, 1, { 0x420343C9 } },
-    { 103, 1, { 0x00000000 } },
-    { 104, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 105, 1, { 0xC20ED554 } },
-    { 107, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 108, 1, { 0x443CD0B4 } },
-    { 109, 1, { 0x00000002 } },
-    { 110, 1, { 0x81703006 } },
-    { 121, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 122, 13, { 0x00000000, 0xC316BABB, 0xC4A01BA5, 0xC489CDA2, 0x42CBAEFA, 0x44894E13, 0x4507D956, 0x45198D8B, 0xC5198F5E, 0xC48C77A5, 0xC484CF74, 0x4298524E, 0x447E5C0B } },
-    { 123, 13, { 0x00000000, 0x420652CE, 0xC00D3BD5, 0xC20EDB30, 0xC00534CF, 0x40041BE2, 0x420269D9, 0x420BC964, 0x420A0573, 0xC0080C36, 0xC20B161D, 0xC203A0D8, 0x400C2E57 } },
-    { 124, 13, { 0x00000000, 0xC354B5F3, 0x429D704A, 0x40878464, 0x44926A3C, 0x449904E1, 0xC311A817, 0x447C29CD, 0xC50CC315, 0x449BDB65, 0xC2A69588, 0xC08E2AB0, 0x448C7D84 } },
-    { 133, 1, { 0x420F7BC9 } },
+    { 78, 13, { 0x00000000, 0x420FA539, 0x40000D44, 0x400CB7D3, 0xC00D5B16, 0xC00D577D, 0xC00D32B8, 0x4207D6B7, 0xC000C4AA, 0xC20EAC01, 0xC20F156C, 0x400811DB, 0x40081D7E } },
+    { 79, 13, { 0x00000000, 0x43601AC0, 0x45136878, 0x4311E317, 0x44AA61E8, 0x44895C3B, 0xC48A9F1F, 0x40B2406D, 0x448DB2D9, 0x449B5A0E, 0xC28BC6F0, 0x429135FC, 0x4492B669 } },
+    { 88, 1, { 0xC20BE126 } },
+    { 98, 1, { 0x40A9CB40 } },
+    { 99, 1, { 0x4507530E } },
+    { 100, 1, { 0x4244D843 } },
+    { 101, 4, { 0x00000000, 0x3FB90A2F, 0x429E1E3A, 0x3EDCBE00 } },
+    { 102, 13, { 0x00000000, 0x3CBB7782, 0x3F7FEEBE, 0x3ADABA92, 0x00000000, 0x3F7DB5AA, 0xBCBBA2BD, 0x3E06A43C, 0x00000000, 0x3E06A52D, 0xBAB19D45, 0xBF7DC6E8, 0x00000000 } },
+    { 103, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 104, 2, { 0x00000000, 0x18646FE8 } },
+    { 105, 2, { 0x420E04FF, 0xC009CE52 } },
+    { 106, 1, { 0x4000479D } },
+    { 107, 1, { 0x00000000 } },
+    { 108, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 109, 1, { 0xC2034958 } },
+    { 111, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 112, 1, { 0x94E4821B } },
+    { 113, 1, { 0x00000002 } },
+    { 114, 1, { 0x81703006 } },
+    { 125, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 126, 13, { 0x00000000, 0xC48B427B, 0x4477C7CC, 0xC2F1F418, 0xC5137504, 0xC4866ADC, 0xC3594C64, 0xC4A113D8, 0xC49433F5, 0x450C4772, 0xC49B9235, 0xC3492E2E, 0xC27FE8C1 } },
+    { 127, 13, { 0x00000000, 0xC206A8DA, 0xC2066271, 0x4203F91C, 0xC20FC1CB, 0x4005ACAE, 0xC0040C35, 0xC00DB010, 0x4207442F, 0xC20F23C2, 0xC0051039, 0xC0087C44, 0xC0045AD3 } },
+    { 128, 13, { 0x00000000, 0xC00844CF, 0xC20BEBE2, 0xC207F9D9, 0x3F8832C8, 0xFF800000, 0xFF800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000 } },
+    { 137, 1, { 0x4004A2ED } },
     /* 21 kind(s) covered */
 };
 
@@ -2665,6 +2665,119 @@ static void test_lc_dma(void) {
        "lcdma: and U is not L - the two words are not interchangeable");
 }
 
+/* =============================================================================================
+ * AP-FW (BATCH 21): THE FOCUS PIPELINE - `fn_8009A0F8` (stride 0x14, two-term blend, destination
+ * array) and `fn_8009A2C0` (stride 0x1c, three-term blend, destination POINTER WORD). Every number
+ * below is computed BY HAND from the operands (trap (XX)) and every one is a small integer, so a
+ * rounding difference cannot hide:
+ *
+ *     src = {a = 1..12, b = 13..24, c = 25..36, d = 37..48}
+ *     rec = { idxA 0, wA 2.0, idxB 1, wB 3.0 }   ->  a[0]*2 + b[0]*3 = 2 + 39 = 41
+ *     rec = { idxA 2, wA 1.0, idxB 3, wB 1.0 }   ->  c[0]*1 + d[0]*1 = 25 + 37 = 62
+ *     rec = { idxA 3, wA 1.0, idxB 2, wB 2.0 }   ->  d[0]*1 + c[0]*2 = 37 + 50 = 87
+ *     three-term: { 0/2.0, 1/3.0, 2/5.0 }        ->  2 + 39 + 125 = 166
+ *
+ * THE FOUR THINGS THIS PROVES THAT THE 2 048-CASE COMPARISON CANNOT:
+ *   1. COUNT 0 RETURNS BEFORE ANYTHING (the destination stays poisoned and, for A2C0, the caller's
+ *      pointer word keeps its value);
+ *   2. THE RECORD IS `base[i] + (cursor & 31) * STRIDE`, NOT a byte offset: the same cursor + 4
+ *      reads the record 4 *slots* further in (`0xE0001800 + 0x50`), giving 87 where the aligned
+ *      cursor gives 41;
+ *   3. THE SECOND BUFFER IS REAL: count 33 makes the loop run twice, and matrix 32 is read from
+ *      `0xE0001AA0` - a body that reused buffer 0 would return 41 there, not 14;
+ *   4. A2C0'S DESTINATION IS A POINTER WORD and it advances by count*0x30, while A0F8 takes the
+ *      array directly (trap (QQQ) in a second body).
+ * ============================================================================================= */
+static void test_focus_pipeline(void) {
+    static const f32 a[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    static const f32 b[12] = { 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 };
+    static const f32 c[12] = { 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 };
+    static const f32 d[12] = { 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48 };
+    const u32 dst  = TLS_CASE_FP_DST;
+    const u32 pp   = TLS_CASE_FP_PP;
+    const u32 src  = TLS_CASE_FOCUS_B;
+    const u32 lc0  = TLS_CASE_LCREC;                 /* 0xE0001800 */
+    const u32 lc1a = TLS_CASE_LCREC + 0x2A0u;        /* 0xE0001AA0, A0F8's second buffer */
+    const u32 lc1b = TLS_CASE_LCREC + 0x3A0u;        /* 0xE0001BA0, A2C0's second buffer */
+    const u32 cur  = TLS_CASE_FP_SRC;                /* 32-byte aligned */
+    u32 i;
+
+    put_mtx(src + 0x00u, a);
+    put_mtx(src + 0x30u, b);
+    put_mtx(src + 0x60u, c);
+    put_mtx(src + 0x90u, d);
+    for (i = 0; i < 0x180u; ++i) store_word(lc0 + 4u * i, 0xA5A5A5A5u);
+
+    /* ---- 1. count 0 touches NOTHING --------------------------------------------------------- */
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 0u);
+    ok(load_word(dst) == 0xA5A5A5A5u && load_word(dst + 0x7FCu) == 0xA5A5A5A5u,
+       "fp: A0F8 count 0 returns before the prime - the destination is untouched");
+
+    /* ---- 2. two records, the 0x14 stride, and the twelfth word ------------------------------- */
+    store_word(lc0 + 0x04u, 0u);  put_f32(lc0 + 0x08u, 2.0f);
+    store_word(lc0 + 0x0cu, 1u);  put_f32(lc0 + 0x10u, 3.0f);
+    store_word(lc0 + 0x18u, 2u);  put_f32(lc0 + 0x1cu, 1.0f);
+    store_word(lc0 + 0x20u, 3u);  put_f32(lc0 + 0x24u, 1.0f);
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 2u);
+    ok(get_f32(dst + 0x00u) == 41.0f,
+       "fp: record 0 is a*2 + b*3 -> out[0] = 2 + 39 = 41");
+    ok(get_f32(dst + 0x30u) == 62.0f,
+       "fp: record 1 (at +0x14) is c*1 + d*1 -> out[1] matrix 1 word 0 = 25 + 37 = 62");
+    ok(get_f32(dst + 0x2Cu) == 96.0f,
+       "fp: and the twelfth word of matrix 0 is 12*2 + 24*3 = 96");
+    ok(load_word(dst + 0x60u) == 0xA5A5A5A5u,
+       "fp: count 2 leaves matrix 2 poisoned - the slice is exactly two records");
+
+    /* ---- 3. `table[0] = cursor & 31` MULTIPLIED by the stride, not a byte offset -------------- */
+    store_word(lc0 + 0x50u + 0x04u, 3u);  put_f32(lc0 + 0x50u + 0x08u, 1.0f);
+    store_word(lc0 + 0x50u + 0x0cu, 2u);  put_f32(lc0 + 0x50u + 0x10u, 2.0f);
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur + 4u, 1u);
+    ok(get_f32(dst + 0x00u) == 87.0f,
+       "fp: cursor+4 reads the record 4 SLOTS in (0xE0001850): d*1 + c*2 = 37 + 50 = 87");
+    ok(get_f32(dst + 0x00u) != 41.0f,
+       "fp: and NOT the aligned record - `(cursor & 31) * 0x14` is not a byte offset");
+
+    /* ---- 4. THE SECOND BUFFER: count 33 runs the loop twice ---------------------------------- */
+    store_word(lc1a + 0x04u, 1u);  put_f32(lc1a + 0x08u, 1.0f);
+    store_word(lc1a + 0x0cu, 0u);  put_f32(lc1a + 0x10u, 1.0f);
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 32u);
+    ok(load_word(dst + 32u * 0x30u) == 0xA5A5A5A5u,
+       "fp: count 32 writes 32 matrices - matrix 32 is untouched");
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    fn_8009A0F8((void*)(uintptr_t)dst, (const void*)(uintptr_t)src, cur, 33u);
+    ok(get_f32(dst + 32u * 0x30u) == 14.0f,
+       "fp: count 33 reads matrix 32 out of the SECOND buffer: b*1 + a*1 = 13 + 1 = 14");
+    ok(get_f32(dst + 0x00u) == 41.0f,
+       "fp: and matrix 0 still comes from the FIRST buffer's record 0 = 41");
+
+    /* ---- 5. A2C0: the THREE-term blend and the POINTER-WORD destination ----------------------- */
+    store_word(lc0 + 0x04u, 0u);  put_f32(lc0 + 0x08u, 2.0f);
+    store_word(lc0 + 0x0cu, 1u);  put_f32(lc0 + 0x10u, 3.0f);
+    store_word(lc0 + 0x14u, 2u);  put_f32(lc0 + 0x18u, 5.0f);
+    store_word(lc0 + 0x20u, 1u);  put_f32(lc0 + 0x24u, 1.0f);
+    store_word(lc0 + 0x28u, 0u);  put_f32(lc0 + 0x2cu, 1.0f);
+    store_word(lc0 + 0x30u, 2u);  put_f32(lc0 + 0x34u, 1.0f);
+    for (i = 0; i < TLS_CASE_FP_DSTWORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_8009A2C0((void*)(uintptr_t)pp, (const void*)(uintptr_t)src, cur, 2u);
+    ok(get_f32(dst + 0x00u) == 166.0f,
+       "fp: A2C0 record 0 is a*2 + b*3 + c*5 -> out[0] = 2 + 39 + 125 = 166");
+    ok(get_f32(dst + 0x30u) == 39.0f,
+       "fp: A2C0 record 1 (at +0x1c) is b*1 + a*1 + c*1 = 13 + 1 + 25 = 39");
+    ok(load_word(pp) == dst + 0x60u,
+       "fp: A2C0 advances the CALLER'S POINTER WORD by count*0x30 = 0x60");
+
+    /* ---- 6. A2C0 count 0 leaves the pointer alone -------------------------------------------- */
+    store_word(pp, dst);
+    fn_8009A2C0((void*)(uintptr_t)pp, (const void*)(uintptr_t)src, cur, 0u);
+    ok(load_word(pp) == dst,
+       "fp: A2C0 count 0 leaves the pointer word at its seeded value");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -2682,7 +2795,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FU) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FW) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -2783,6 +2896,10 @@ int main(void) {
     tls_flush();
     /* AP-FV: the two locked-cache DMA programmers - two SPR words each, stated from the operands. */
     test_lc_dma();
+    tls_flush();
+    /* AP-FW: the focus pipeline - the double-buffered locked-cache slices, the pointer-word
+     * destination, and the `(cursor & 31) * stride` record, all as hand-computed integers. */
+    test_focus_pipeline();
     tls_flush();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;

@@ -92,6 +92,10 @@ static u32 o_mem_alloc(CPUState* c, u32 request, u32 kind);
 static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count);
 /* AP-FU: the same for `fn_80090C58` - 287 instructions, and it is the LAST model in the file. */
 static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count);
+/* AP-FW: the focus pipeline, the tree's n_805ED460 and its two callees. */
+static u32 o_fn_805ED460(CPUState* c, u32 dest, u32 src, u32 nBytes);
+static void o_fn_8009A0F8(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
+static void o_fn_8009A2C0(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
 
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
@@ -2304,6 +2308,20 @@ int main(void) {
             mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x0u, s_o_dma_u);
             mem_write32(&s_cpu, TLS_CASE_DMA_ST + 0x4u, s_o_dma_l);
             ret = 0u;
+            /* AP-FW: the focus pipeline. `dstp` is the destination ARRAY for A0F8 and the ADDRESS of
+             * the pointer word for A2C0; `cursor` is the RAM address whose low five bits pick the
+             * record inside the locked-cache buffer, and the records themselves are SEEDED into the
+             * locked cache by the case (no DMA is modelled - trap (PP)). */
+        } else if (fn == TLS_CASE_FPA || fn == TLS_CASE_FPB) {
+            if (fn == TLS_CASE_FPA)
+                o_fn_8009A0F8(&s_cpu, TLS_CASE_FP_DST, TLS_CASE_FOCUS_B,
+                              TLS_CASE_FP_SRC + tls_case_fp_align(index),
+                              tls_case_fp_count(index));
+            else
+                o_fn_8009A2C0(&s_cpu, TLS_CASE_FP_PP, TLS_CASE_FOCUS_B,
+                              TLS_CASE_FP_SRC + tls_case_fp_align(index),
+                              tls_case_fp_count(index));
+            ret = 0u;
         } else if (fn == TLS_CASE_DESTROY || fn == TLS_CASE_RELEASE) {
             /* AP-FH: the closure's tail. `dungeon_destroyContext` releases the five field contexts
              * and then, on a positive flag, does the guard-and-dispatch; `fn_80084E78` is driven
@@ -2680,3 +2698,149 @@ static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count) {
     } while (--ctr != 0u);                           /* bc 16, 0, 0x80090CF4 @0x80091040 */
 }
 
+
+/* ---- u32 fn_805ED460(void* dest, void* src, u32 nBytes)   retail 0x805ED460, 41 instructions ----
+ * AP-FW: the TREES OWN compiled body (`src/OSCache.c:248`), modelled here because the two focus
+ * pipelines call it and a harness has no 990 objects. It slices the transfer into 128-block runs
+ * (`blocks >= 128` -> `fn_805ED400(dest, src, 0)`, which the DMA engine reads as the full 128) and
+ * returns the number of runs - the value `fn_805ED5A0` is then asked to wait for.
+ *
+ * THE RETURN IS THE WHOLE REASON THIS IS MODELLED RATHER THAN STUBBED: `r3` from this body is what
+ * the caller hands the wait, and the case's `after=`/queue words would otherwise have nothing to
+ * compare. Transcribed from the tree's C, which is already `fn_805ED400`'s caller - the arity and
+ * the types are the tree's (`u32 fn_805ED460(void* dest, void* src, u32 nBytes)`). */
+static u32 o_fn_805ED460(CPUState* c, u32 dest, u32 src, u32 nBytes) {
+    u32 blocks = (nBytes + 31u) >> 5;
+    u32 count = (blocks + 127u) >> 7;
+    while (blocks != 0u) {
+        if (blocks < 128u) {
+            o_fn_805ED400(c, dest, src, blocks);
+            blocks = 0u;
+        } else {
+            o_fn_805ED400(c, dest, src, 0u);
+            blocks -= 128u;
+            dest += 0x1000u;
+            src += 0x1000u;
+        }
+    }
+    return count;
+}
+
+/* ---- void fn_8009A0F8(dst, src, cursor, count)   retail 0x8009A0F8, 114 instructions ------------
+ * and  ---- void fn_8009A2C0(dstp, src, cursor, count)  retail 0x8009A2C0, 116 --------------------
+ * AP-FW: THE FOCUS PIPELINE. The model keeps the body's own five-word state block and two-word
+ * record table as C locals (nothing observes their addresses), and it follows the retail's
+ * SIGNED compares exactly: `cmpwi`/`bge`/`bgt`, so a count with the top bit set is negative and
+ * takes a different path - derived by the case set, never driven.
+ *
+ * THE TWO BODIES DIFFER IN FOUR WORDS AND EACH IS IN BOTH READINGS: the record stride (0x14/0x1c),
+ * the second buffer (0xE0001AA0/0xE0001BA0), the blend (`fn_80099F74` two terms / `fn_8009A018`
+ * three) and the destination (an array / the ADDRESS of a pointer word - trap (QQQ), and the
+ * pointer is read AFTER the wait, `lwz r5, 0(r24)` at 0x8009A44C being below the `bl` at 0x8009A448).
+ *
+ * THE RECORDS ARE READ OUT OF THE LOCKED CACHE (`base[i] + table[i] * stride`), which the case
+ * seeds at 0xE0001800 / 0xE0001AA0 / 0xE0001BA0: no DMA is modelled, so the `fn_805ED460` call here
+ * programs the two SPRs and copies NOTHING, on both sides (trap (PP)). */
+static void o_fn_8009A0F8(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count) {
+    u32 r26 = count;
+    u32 base[2], table[2];
+    u32 remaining, i, r3, r4, r5, r6, r27, r28, r29, r30;
+
+    if (count == 0u)                                        /* cmpwi r6,0 ; bc 12,2  @0x8009A118 */
+        return;
+    base[0] = 0xE0001800u;                                  /* addi r4, r3, 6144     @0x8009A124 */
+    base[1] = 0xE0001AA0u;                                  /* addi r0, r3, 6816     @0x8009A12C */
+    remaining = count;                                      /* stw r6, 12(r1)        @0x8009A138 */
+    i = 0u;                                                 /* stw r7, 16(r1)        @0x8009A13C */
+    r27 = 32u;                                              /* li r27, 32            @0x8009A134 */
+    if ((s32)count < 32)                                    /* cmpwi r6,32 ; bc 4,0  @0x8009A148 */
+        r27 = r26;                                          /* or r27, r26, r26      @0x8009A14C */
+    if (r27 != 0u) {                                        /* cmpwi r27,0 ; bc 12,2 @0x8009A154 */
+        table[i] = cursor & 0x1Fu;                          /* rlwinm r4,r4,0,27,31  @0x8009A16C */
+        r5 = r27 * 20u;                                     /* mulli r5, r27, 20     @0x8009A174 */
+        r3 = o_fn_805ED460(c, base[i], cursor - table[i], r5);   /* bl               @0x8009A190 */
+        (void)r3;
+        cursor = cursor + r27 * 20u;                        /* mulli r3,r27,20 ; add @0x8009A1A0 */
+        remaining -= r27;                                   /* subf r0, r27, r0      @0x8009A1A4 */
+    }
+    r27 = 0u;                                               /* li r27, 0             @0x8009A1B4 */
+    do {
+        if ((s32)r26 > 32)                                  /* cmpwi r26,32 ; bc 12,1 @0x8009A1B8 */
+            r29 = 32u;                                      /* li r29, 32            @0x8009A1BC */
+        else
+            r29 = r26;                                      /* or r29, r26, r26      @0x8009A1C4 */
+        r28 = base[i] + table[i] * 20u;                     /* lwz r5,12(r5) ; mulli ; add r28,r5,r4 @0x8009A208 */
+        i = (i + 1u) & 1u;                                  /* rlwinm/xor/subf       @0x8009A204 */
+        r6 = remaining;                                     /* lwz r6, 12(r1)        @0x8009A1D0 */
+        if ((s32)r6 >= 32)                                  /* cmpwi r6,32 ; bc 4,0  @0x8009A1E4 */
+            r30 = 32u;                                      /* li r30, 32            @0x8009A1D4 */
+        else
+            r30 = r6;                                       /* or r30, r6, r6        @0x8009A210 */
+        if (r30 != 0u) {                                    /* cmpwi r30,0 ; bc 12,2 @0x8009A214 */
+            table[i] = cursor & 0x1Fu;                      /* rlwinm r0,r4,0,27,31  @0x8009A230 */
+            r5 = r30 * 20u;                                 /* mulli r5, r30, 20     @0x8009A220 */
+            r3 = o_fn_805ED460(c, base[i], cursor - table[i], r5);   /* bl             @0x8009A254 */
+            cursor = cursor + r30 * 20u;                    /* mulli r4,r30,20 ; add @0x8009A264 */
+            remaining -= r30;                               /* subf r0, r30, r0      @0x8009A268 */
+        } else {
+            r3 = 0u;                                        /* li r3, 0              @0x8009A278 */
+        }
+        o_fn_805ED5A0(c, r3 + r27);                         /* add r3,r27,r3 ; bl    @0x8009A280 */
+        o_fn_80099F74(c, r28, r25, r24, r29);               /* mr r3,r28 ; bl fn_80099F74 @0x8009A298 */
+        r26 = r26 - r29;                                    /* subf. r26, r29, r26   @0x8009A2A0 */
+        r24 += r29 * 0x30u;                                 /* mulli r0,r29,48 ; add @0x8009A2A4 */
+    } while ((s32)r26 > 0);                                 /* bc 12,1               @0x8009A2A8 */
+}
+
+static void o_fn_8009A2C0(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count) {
+    u32 r26 = count;
+    u32 base[2], table[2];
+    u32 remaining, i, r3, r4, r5, r6, r27, r28, r29, r30;
+
+    if (count == 0u)                                        /* cmpwi r6,0 ; bc 12,2  @0x8009A2E0 */
+        return;
+    base[0] = 0xE0001800u;                                  /* addi r4, r3, 6144     @0x8009A2EC */
+    base[1] = 0xE0001BA0u;                                  /* addi r0, r3, 7072     @0x8009A2F4 */
+    remaining = count;                                      /* stw r6, 12(r1)        @0x8009A300 */
+    i = 0u;                                                 /* stw r7, 16(r1)        @0x8009A304 */
+    r27 = 32u;                                              /* li r27, 32            @0x8009A2FC */
+    if ((s32)count < 32)                                    /* cmpwi r6,32 ; bc 4,0  @0x8009A310 */
+        r27 = r26;                                          /* or r27, r26, r26      @0x8009A314 */
+    if (r27 != 0u) {                                        /* cmpwi r27,0 ; bc 12,2 @0x8009A31C */
+        table[i] = cursor & 0x1Fu;                          /* rlwinm r4,r4,0,27,31  @0x8009A334 */
+        r5 = r27 * 28u;                                     /* mulli r5, r27, 28     @0x8009A33C */
+        r3 = o_fn_805ED460(c, base[i], cursor - table[i], r5);   /* bl               @0x8009A358 */
+        (void)r3;
+        cursor = cursor + r27 * 28u;                        /* mulli r3,r27,28 ; add @0x8009A368 */
+        remaining -= r27;                                   /* subf r0, r27, r0      @0x8009A36C */
+    }
+    r27 = 0u;                                               /* li r27, 0             @0x8009A37C */
+    do {
+        if ((s32)r26 > 32)                                  /* cmpwi r26,32 ; bc 12,1 @0x8009A380 */
+            r29 = 32u;                                      /* li r29, 32            @0x8009A384 */
+        else
+            r29 = r26;                                      /* or r29, r26, r26      @0x8009A38C */
+        r28 = base[i] + table[i] * 28u;                     /* lwz r5,12(r5) ; mulli ; add r28,r5,r4 @0x8009A3D0 */
+        i = (i + 1u) & 1u;                                  /* rlwinm/xor/subf       @0x8009A3CC */
+        r6 = remaining;                                     /* lwz r6, 12(r1)        @0x8009A398 */
+        if ((s32)r6 >= 32)                                  /* cmpwi r6,32 ; bc 4,0  @0x8009A3AC */
+            r30 = 32u;                                      /* li r30, 32            @0x8009A39C */
+        else
+            r30 = r6;                                       /* or r30, r6, r6        @0x8009A3D8 */
+        if (r30 != 0u) {                                    /* cmpwi r30,0 ; bc 12,2 @0x8009A3DC */
+            table[i] = cursor & 0x1Fu;                      /* rlwinm r0,r4,0,27,31  @0x8009A3F8 */
+            r5 = r30 * 28u;                                 /* mulli r5, r30, 28     @0x8009A3E8 */
+            r3 = o_fn_805ED460(c, base[i], cursor - table[i], r5);   /* bl             @0x8009A41C */
+            cursor = cursor + r30 * 28u;                    /* mulli r4,r30,28 ; add @0x8009A42C */
+            remaining -= r30;                               /* subf r0, r30, r0      @0x8009A430 */
+        } else {
+            r3 = 0u;                                        /* li r3, 0              @0x8009A440 */
+        }
+        o_fn_805ED5A0(c, r3 + r27);                         /* add r3,r27,r3 ; bl    @0x8009A448 */
+        r6 = mem_read32(c, r24);                            /* lwz r5, 0(r24) AFTER the wait @0x8009A44C */
+        o_fn_8009A018(c, r28, r25, r6, r29);                /* mr r3,r28 ; bl fn_8009A018 @0x8009A460 */
+        r5 = mem_read32(c, r24);                            /* lwz r3, 0(r24)        @0x8009A468 */
+        r26 = r26 - r29;                                    /* subf. r26, r29, r26   @0x8009A46C */
+        mem_write32(c, r24, r5 + r29 * 0x30u);              /* mulli ; add ; stw     @0x8009A474 */
+    } while ((s32)r26 > 0);                                 /* bc 12,1               @0x8009A478 */
+}
