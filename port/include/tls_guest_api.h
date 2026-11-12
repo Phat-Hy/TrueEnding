@@ -606,6 +606,34 @@ void atn_Model_updateMatrices(void *self, const void *a, const u32 *idx);
 void __init_user(void);
 extern u8 _ctors;                  /* the .ctors table: data2 of the DOL, 104 words            */
 
+/* =============================================================================================
+ * 5c.46 AP-GG (BATCH 31): `atn_HUD_projectWorldPoints(self, obj)` - `src/game_hud.c:1412`,
+ * 476 PPC bytes, 119 instructions, retail **0x8009F4AC** (and NOT the rebuild ELF's 0x8009DE28,
+ * which is a different function - AP-GF §39). **THE LAST BODY OF THE PHASE 1 TIMELINE.**
+ *
+ * TWO POINTER SLOTS, AND THE SECOND ONE IS THE ROOT'S OWN `self`. `self` carries a 0x30-byte matrix
+ * at `+0x30` (copied into the body's frame), the flag word at `+0x6c`, the vec2 at `+0x74`, the
+ * alpha at `+0x70`, the lockon target at `+0x7c`, the alternate matrix source at `+0x80` and one
+ * word at `+0x04` that the body USES AS AN EQUALITY with its second argument:
+ * `obj == self->0x4 + 0x10` gates the lockon tail. `obj` is a HUD model object that the body hands
+ * to `atn_Model_updateMatrices` as that body's `self` (`mr r3, r31` at 0x8009F620), so in the retail
+ * ONE object carries both layouts - which is why the case seeds one block with both.
+ *
+ * THREE CALLEES, ALL LANDED, NONE BORROWED: `PSMTXConcat` (AP-FL), `atn_Model_updateMatrices`
+ * (AP-FY - THE ROOT, and this is the only body in the tree that calls it) and
+ * `atn_Lockon_updateTargetTextures` (AP-FQ).
+ *
+ * **TWO DATA SYMBOLS, AND THEY ARE POINTER WORDS.** `lbl_8087EFB4` (0x8087EFB4) holds a pointer to a
+ * struct whose `+0x2f8` is compared with 4, whose `+0x2fc` is dereferenced and offset by `+0x124`
+ * into a `Mtx`, and whose `+0x15c` is the `Mtx` handed to the ROOT as its `a` argument.
+ * `lbl_8087EF40` (0x8087EF40) holds the base pointer of the GLOBAL MATRIX ARRAY the loop copies each
+ * `dst[i]` into BEFORE it concatenates. Both live in the DOL's `.bss` (the section runs
+ * 0x807C66C0..0x808893B0), so both are placed by the data layer from this file's tracked list and
+ * the layer's census moves by exactly two. */
+void atn_HUD_projectWorldPoints(void *self, void *obj);
+extern u8 lbl_8087EFB4;    /* a pointer WORD: the struct the concat arm and the ROOT read  */
+extern u8 lbl_8087EF40;    /* a pointer WORD: the global matrix array the loop fills       */
+
 #ifdef __cplusplus
 }
 #endif

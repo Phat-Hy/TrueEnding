@@ -202,7 +202,15 @@ def build_and_run_test(objs, code_objs=()):
             # THE FOURTH COPY of the data layer's list (`port/defsym_extra.txt` is the tracked
             # authority, `port_code_check.py` has the probe's, this one is the CODE TEST's), and it is
             # added in the same batch that adds the reader - the whole reason the copies stay honest.
-            '-Wl,--defsym,_ctors=0x8072D2A0']
+            '-Wl,--defsym,_ctors=0x8072D2A0',
+            # AP-GG (BATCH 31): `atn_HUD_projectWorldPoints`'s TWO POINTER WORDS - the FIFTH copy of
+            # the data layer's list, and the one the CODE TEST links against. `lbl_8087EFB4` was
+            # already undefined in this link before the batch (the tree's compiled units read it);
+            # `lbl_8087EF40` is new BECAUSE `port/code/hud.c` reads it, which is exactly the
+            # `NEWLY undefined` mechanism: the batch that adds a reader is the one that has to place
+            # what it reads, and `port/defsym_extra.txt` is the tracked authority for it.
+            '-Wl,--defsym,lbl_8087EFB4=0x8087EFB4',
+            '-Wl,--defsym,lbl_8087EF40=0x8087EF40']
     ok = True
     for name in TEST_SRCS:
         ok = build_and_run_one_test(name, objs, syms) and ok

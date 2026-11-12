@@ -105,6 +105,10 @@ static void o_fn_8009A2C0(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
  * walk through 0x8072D2A0. */
 static void o___init_user(CPUState* c);
 static void o___init_cpp(CPUState* c, u32 r1_in);
+/* AP-GG: `atn_HUD_projectWorldPoints` - 119 instructions, and the only model that dispatches the
+ * ROOT with ITS OWN first argument (`mr r3, r31`), i.e. the object it was handed is the ROOT's `self`
+ * as well. It sits at the END of this file. */
+static void o_atn_HUD_projectWorldPoints(CPUState* c, u32 self_, u32 obj_);
 
 static void clear_fprs(CPUState* c) { int i; for (i = 0; i < 32; ++i) { c->fpr[i] = 0.0; c->ps1[i] = 0.0; } }
 
@@ -2441,6 +2445,18 @@ int main(void) {
              * `tls_guest_call` resolver reaches. */
             o___init_user(&s_cpu);
             ret = 0u;
+        } else if (fn == TLS_CASE_HUDPROJ) {
+            /* AP-GG: THE LAST BODY OF PHASE 1. Two pointer arguments and NO return, so `ret` stays 0
+             * exactly as it does for the port's `void` body - the compared line is memory.
+             *
+             * THE TWO GLOBALS ARE READ, NOT PASSED. `lbl_8087EFB4` and `lbl_8087EF40` are pointer
+             * WORDS in the image's `.bss`, and the case plants them at their own addresses (see the
+             * seeding arm), so this model reads the same words the port's `&lbl_...` resolves to -
+             * which means a wrong DEFSYM PLACEMENT is a differing line rather than a silent split.
+             * That is the same instrument `port_code_price.py --check-addresses` applies statically:
+             * the address is checked by being USED. */
+            o_atn_HUD_projectWorldPoints(&s_cpu, TLS_CASE_HP_SELF, TLS_CASE_HP_OBJ);
+            ret = 0u;
         } else if (fn == TLS_CASE_DOT || fn == TLS_CASE_SQUAREMAG || fn == TLS_CASE_MAG) {
             s_cpu.gpr[3] = TLS_CASE_A;
             s_cpu.gpr[4] = TLS_CASE_B;
@@ -3641,4 +3657,170 @@ l_805F8908:
     c->lr = g[0];                                   /* mtlr r0                      @0x805F891C */
     g[1] = g[1] + 16u;                              /* addi r1, r1, 16              @0x805F8920 */
     /* blr                                                                         @0x805F8924 */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-GG (BATCH 31): `atn_HUD_projectWorldPoints` - retail 0x8009F4AC, 476 B, 119 instructions,
+ * `src/game_hud.c:1412`. **THE LAST BODY OF THE PHASE 1 TIMELINE.**
+ *
+ * This model is what `port/code/hud.c` is compared against, statement for statement, and the two
+ * were written from the SAME 119 retail words - which is why neither of them is the specification
+ * (trap (UUU)). The three independent readings are `build/asm_diff.py` (119 = 119), the `@0x`
+ * citation audit (`tools/cite_diff.py`) and the tracked test's hand-computed expectations.
+ *
+ * THREE THINGS THIS MODEL HAS THAT NO MODEL BEFORE IT DID:
+ *
+ *   1. **IT DISPATCHES THE ROOT WITH ITS OWN FIRST ARGUMENT.** `mr r3, r31` at 0x8009F620 makes the
+ *      object the body was HANDED the ROOT's `self`, so the case has to seed one block with two
+ *      layouts (`TLS_CASE_HP_OBJ`) - and `tls_case_md_seed` is shared with kind 50 so the two kinds
+ *      cannot plant the ROOT's eleven blocks differently.
+ *   2. **IT CALLS THREE LANDED MODELS IN ONE PATH**: `PSMTXConcat`, `atn_Model_updateMatrices` (whose
+ *      own closure is the whole focus/radar pipeline) and `atn_Lockon_updateTargetTextures`. The
+ *      `nr=` field of the compared line is the ROOT's recorder count, so "the ROOT ran" is measured
+ *      and not inferred.
+ *   3. **IT HAS ITS OWN FRAME, THIRD IN THE FILE.** `r1+0x8` is handed to the lockon body as a READ
+ *      pointer and `r1+0x10`/`r1+0x40`/`r1+0x70` are `PSMTXConcat` outputs, so the frame must be
+ *      guest memory. It is 0x81301F40 (base 0x81302000): distinct from the ROOT's 0x81200000 and
+ *      from every LEAF's 0x81000000 - trap (CCCC), and this body CALLS both of those.
+ *
+ * THE RETURN ADDRESS IS DECLARED, NOT DERIVED, exactly as the port declares it: nothing in the image
+ * calls this body by name (`port_boot_order.py` lists it among the 68 never called), so there is no
+ * retail LR to transcribe, and the slot is outside every case block.
+ * ============================================================================================= */
+static void o_atn_HUD_projectWorldPoints(CPUState* c, u32 self_, u32 obj_) {
+    u32 r30 = self_;                                  /* or   r30, r3, r3   @0x8009F4CC */
+    u32 r31 = obj_;                                   /* or   r31, r4, r4   @0x8009F4D4 */
+    u32 r1 = 0x81301F40u;   /* stwu r1, -192(r1) from base 0x81302000      @0x8009F4AC */
+    u32 r0, r3, r4, r5, r27, r28, r29;
+
+    r0 = 0u;                                          /* mflr r0 - DECLARED        @0x8009F4B0 */
+    mem_write32(c, r1 + 0xC4u, r0);                   /* stw  r0, 196(r1)          @0x8009F4B4 */
+    /* `addi r11, r1, 192` and `bl _savegpr_27` are the ABI, not the body.  @0x8009F4B8-4BC */
+
+    /* ---- step 1: `self+0x30..0x5f` -> the frame Mtx, in the retail's interleaved order ---------- */
+    o_psq_l(c, 1, r30 + 0x30u, 0);                    /* psq_l f1, 48(r3)          @0x8009F4C0 */
+    r29 = r1 + 0x70u;                                 /* addi r29, r1, 112         @0x8009F4C4 */
+    o_psq_l(c, 2, r30 + 0x38u, 0);                    /* psq_l f2, 56(r3)          @0x8009F4C8 */
+    o_psq_l(c, 3, r30 + 0x40u, 0);                    /* psq_l f3, 64(r3)          @0x8009F4D0 */
+    o_psq_l(c, 4, r30 + 0x48u, 0);                    /* psq_l f4, 72(r3)          @0x8009F4D8 */
+    o_psq_l(c, 5, r30 + 0x50u, 0);                    /* psq_l f5, 80(r3)          @0x8009F4DC */
+    o_psq_l(c, 6, r30 + 0x58u, 0);                    /* psq_l f6, 88(r3)          @0x8009F4E0 */
+    o_psq_st(c, 6, r29 + 0x28u, 0);                   /* psq_st f6, 40(r29)        @0x8009F4E4 */
+    o_psq_st(c, 1, r29 + 0x00u, 0);                   /* psq_st f1, 0(r29)         @0x8009F4E8 */
+    o_psq_st(c, 2, r29 + 0x08u, 0);                   /* psq_st f2, 8(r29)         @0x8009F4EC */
+    o_psq_st(c, 3, r29 + 0x10u, 0);                   /* psq_st f3, 16(r29)        @0x8009F4F0 */
+    o_psq_st(c, 4, r29 + 0x18u, 0);                   /* psq_st f4, 24(r29)        @0x8009F4F4 */
+    o_psq_st(c, 5, r29 + 0x20u, 0);                   /* psq_st f5, 32(r29)        @0x8009F4F8 */
+
+    /* ---- step 2: the TWO-conjunct arm --------------------------------------------------------- */
+    r3 = mem_read32(c, r30 + 0x6Cu);                  /* lwz r0, 108(r3)           @0x8009F4FC */
+    r0 = r3 & 0x00000400u;      /* rlwinm r0, r0, 0, 21, 21 - MB = ME = 21  @0x8009F500 */
+    if (r0 == 0x00000400u) {                          /* cmpwi r0, 1024 ; bc 4,2   @0x8009F504-8 */
+        r3 = mem_read32(c, 0x8087EFB4u);        /* lwz r3, -26380(r13)       @0x8009F50C */
+        r0 = mem_read32(c, r3 + 0x2F8u);              /* lwz r0, 760(r3)           @0x8009F510 */
+        if (r0 == 4u) {                               /* cmpwi r0, 4 ; bc 4,2      @0x8009F514-8 */
+            r3 = mem_read32(c, r3 + 0x2FCu);          /* lwz r3, 764(r3)           @0x8009F51C */
+            r4 = r29;                                 /* or   r4, r29, r29         @0x8009F520 */
+            r5 = r1 + 0x40u;                          /* addi r5, r1, 64           @0x8009F524 */
+            r3 = r3 + 0x124u;                         /* addi r3, r3, 292          @0x8009F528 */
+            o_PSMTXConcat(c, r3, r4, r5);             /* bl   PSMTXConcat          @0x8009F52C */
+            r3 = r1 + 0x40u;                          /* addi r3, r1, 64           @0x8009F530 */
+            o_psq_l(c, 1, r3 + 0x00u, 0);             /* psq_l f1, 0(r3)           @0x8009F534 */
+            o_psq_l(c, 2, r3 + 0x08u, 0);             /* psq_l f2, 8(r3)           @0x8009F538 */
+            o_psq_l(c, 3, r3 + 0x10u, 0);             /* psq_l f3, 16(r3)          @0x8009F53C */
+            o_psq_l(c, 4, r3 + 0x18u, 0);             /* psq_l f4, 24(r3)          @0x8009F540 */
+            o_psq_l(c, 5, r3 + 0x20u, 0);             /* psq_l f5, 32(r3)          @0x8009F544 */
+            o_psq_l(c, 6, r3 + 0x28u, 0);             /* psq_l f6, 40(r3)          @0x8009F548 */
+            o_psq_st(c, 1, r29 + 0x00u, 0);           /* psq_st f1, 0(r29)         @0x8009F54C */
+            o_psq_st(c, 2, r29 + 0x08u, 0);           /* psq_st f2, 8(r29)         @0x8009F550 */
+            o_psq_st(c, 3, r29 + 0x10u, 0);           /* psq_st f3, 16(r29)        @0x8009F554 */
+            o_psq_st(c, 4, r29 + 0x18u, 0);           /* psq_st f4, 24(r29)        @0x8009F558 */
+            o_psq_st(c, 5, r29 + 0x20u, 0);           /* psq_st f5, 32(r29)        @0x8009F55C */
+            o_psq_st(c, 6, r29 + 0x28u, 0);           /* psq_st f6, 40(r29)        @0x8009F560 */
+        }
+    }
+    /* ---- step 3: the copy-out then copy-back loop (TEST-FIRST, UNSIGNED) ---------------------- */
+    r29 = mem_read32(c, r31 + 0x3Cu);                 /* lwz r29, 60(r31)          @0x8009F564 */
+    r27 = 0u;                                         /* li  r27, 0                @0x8009F568 */
+    r28 = 0u;                                         /* li  r28, 0                @0x8009F56C */
+    goto l_HUD610;                                    /* b   0x8009F610            @0x8009F570 */
+l_HUD574:
+    r4 = r29 + r28;                                   /* add r4, r29, r28          @0x8009F574 */
+    r0 = mem_read32(c, 0x8087EF40u);            /* lwz r0, -26496(r13)       @0x8009F578 */
+    o_psq_l(c, 2, r4 + 0x08u, 0);                     /* psq_l f2, 8(r4)           @0x8009F57C */
+    o_psq_l(c, 3, r4 + 0x10u, 0);                     /* psq_l f3, 16(r4)          @0x8009F580 */
+    r3 = r0 + r28;                                    /* add r3, r0, r28           @0x8009F584 */
+    o_psq_l(c, 4, r4 + 0x18u, 0);                     /* psq_l f4, 24(r4)          @0x8009F588 */
+    o_psq_l(c, 5, r4 + 0x20u, 0);                     /* psq_l f5, 32(r4)          @0x8009F58C */
+    o_psq_l(c, 6, r4 + 0x28u, 0);                     /* psq_l f6, 40(r4)          @0x8009F590 */
+    o_psq_l(c, 1, r4 + 0x00u, 0);                     /* psq_l f1, 0(r4)           @0x8009F594 */
+    /* THE GLOBAL GETS THE ORIGINAL `dst[i]` - this store block is ABOVE the branch. */
+    o_psq_st(c, 1, r3 + 0x00u, 0);                    /* psq_st f1, 0(r3)          @0x8009F598 */
+    o_psq_st(c, 2, r3 + 0x08u, 0);                    /* psq_st f2, 8(r3)          @0x8009F59C */
+    o_psq_st(c, 3, r3 + 0x10u, 0);                    /* psq_st f3, 16(r3)         @0x8009F5A0 */
+    o_psq_st(c, 4, r3 + 0x18u, 0);                    /* psq_st f4, 24(r3)         @0x8009F5A4 */
+    o_psq_st(c, 5, r3 + 0x20u, 0);                    /* psq_st f5, 32(r3)         @0x8009F5A8 */
+    o_psq_st(c, 6, r3 + 0x28u, 0);                    /* psq_st f6, 40(r3)         @0x8009F5AC */
+    r0 = mem_read32(c, r30 + 0x80u);                  /* lwz r0, 128(r30)          @0x8009F5B0 */
+    if (r0 != 0u) {                                   /* cmpwi r0, 0 ; bc 12,2     @0x8009F5B4-8 */
+        r4 = r0 + r28;                                /* add r4, r0, r28           @0x8009F5BC */
+        goto l_HUD5D4;                                /* b   0x8009F5D4            @0x8009F5C0 */
+    }
+    r3 = r1 + 0x70u;                                  /* addi r3, r1, 112          @0x8009F5C4 */
+    r5 = r1 + 0x10u;                                  /* addi r5, r1, 16           @0x8009F5C8 */
+    o_PSMTXConcat(c, r3, r4, r5);                     /* bl PSMTXConcat            @0x8009F5CC */
+    r4 = r1 + 0x10u;                                  /* addi r4, r1, 16           @0x8009F5D0 */
+l_HUD5D4:
+    o_psq_l(c, 2, r4 + 0x08u, 0);                     /* psq_l f2, 8(r4)           @0x8009F5D4 */
+    r3 = r29 + r28;                                   /* add r3, r29, r28          @0x8009F5D8 */
+    o_psq_l(c, 3, r4 + 0x10u, 0);                     /* psq_l f3, 16(r4)          @0x8009F5DC */
+    r27 = r27 + 1u;                                   /* addi r27, r27, 1          @0x8009F5E0 */
+    o_psq_l(c, 4, r4 + 0x18u, 0);                     /* psq_l f4, 24(r4)          @0x8009F5E4 */
+    r28 = r28 + 0x30u;                                /* addi r28, r28, 48         @0x8009F5E8 */
+    o_psq_l(c, 5, r4 + 0x20u, 0);                     /* psq_l f5, 32(r4)          @0x8009F5EC */
+    o_psq_l(c, 6, r4 + 0x28u, 0);                     /* psq_l f6, 40(r4)          @0x8009F5F0 */
+    o_psq_l(c, 1, r4 + 0x00u, 0);                     /* psq_l f1, 0(r4)           @0x8009F5F4 */
+    o_psq_st(c, 1, r3 + 0x00u, 0);                    /* psq_st f1, 0(r3)          @0x8009F5F8 */
+    o_psq_st(c, 2, r3 + 0x08u, 0);                    /* psq_st f2, 8(r3)          @0x8009F5FC */
+    o_psq_st(c, 3, r3 + 0x10u, 0);                    /* psq_st f3, 16(r3)         @0x8009F600 */
+    o_psq_st(c, 4, r3 + 0x18u, 0);                    /* psq_st f4, 24(r3)         @0x8009F604 */
+    o_psq_st(c, 5, r3 + 0x20u, 0);                    /* psq_st f5, 32(r3)         @0x8009F608 */
+    o_psq_st(c, 6, r3 + 0x28u, 0);                    /* psq_st f6, 40(r3)         @0x8009F60C */
+l_HUD610:
+    r0 = mem_read32(c, r31 + 0x38u);                  /* lwz r0, 56(r31)           @0x8009F610 */
+    if (r27 < r0)                                     /* cmplw r27, r0 ; bc 12,0   @0x8009F614-8 */
+        goto l_HUD574;
+
+    /* ---- step 4: THE ROOT, with this body's object as ITS `self` ----------------------------- */
+    r0 = mem_read32(c, r31 + 0x50u);                  /* lwz r0, 80(r31)           @0x8009F61C */
+    r3 = r31;                                         /* or  r3, r31, r31          @0x8009F620 */
+    r4 = mem_read32(c, 0x8087EFB4u);            /* lwz r4, -26380(r13)       @0x8009F624 */
+    r0 = r0 * 0x18u;                                  /* mulli r0, r0, 24          @0x8009F628 */
+    r4 = r4 + 0x15Cu;                                 /* addi r4, r4, 348          @0x8009F62C */
+    r5 = r31 + r0;                                    /* add r5, r31, r0           @0x8009F630 */
+    r5 = mem_read32(c, r5 + 0x178u);                  /* lwz r5, 376(r5)           @0x8009F634 */
+    o_atn_Model_updateMatrices(c, r3, r4, r5);        /* bl atn_Model_updateMatrices @0x8009F638 */
+
+    /* ---- step 5: the tail -------------------------------------------------------------------- */
+    r3 = mem_read32(c, r30 + 0x04u);                  /* lwz r3, 4(r30)            @0x8009F63C */
+    r0 = r3 + 0x10u;                                  /* addi r0, r3, 16           @0x8009F640 */
+    if (r31 != r0)                                    /* cmplw r31, r0 ; bc 4,2    @0x8009F644-8 */
+        goto l_HUD670;
+    r4 = mem_read32(c, r30 + 0x7Cu);                  /* lwz r4, 124(r30)          @0x8009F64C */
+    if (r4 == 0u)                                     /* cmpwi r4, 0 ; bc 12,2     @0x8009F650-4 */
+        goto l_HUD670;
+    r5 = r1 + 0x08u;                                  /* addi r5, r1, 8            @0x8009F658 */
+    o_psq_l(c, 1, r30 + 0x74u, 0);                    /* psq_l f1, 116(r30)        @0x8009F65C */
+    o_psq_st(c, 1, r5 + 0x00u, 0);                    /* psq_st f1, 0(r5)          @0x8009F660 */
+    r3 = r31;                                         /* or  r3, r31, r31          @0x8009F664 */
+    o_lfs(c, 1, r30 + 0x70u);                         /* lfs f1, 112(r30)          @0x8009F668 */
+    /* the callee takes the alpha as BITS, which is what `lfs` put in f1; the PORT passes the f32
+     * VALUE and its own body stores it back as bits - both round-trip the same word. */
+    (void)o_atn_Lockon_updateTargetTextures(c, r3, r4, r5, bits_of_f32((f32)c->fpr[1]));
+    /*                                          bl atn_Lockon_updateTargetTextures  @0x8009F66C */
+l_HUD670:
+    /* `addi r11, r1, 192` / `bl _restgpr_27` / `lwz r0, 196(r1)` / `mtlr` / `addi r1` are the ABI and
+     * the declared LR slot; nothing reads r0 afterwards.          @0x8009F670-0x8009F684 */
+    r0 = mem_read32(c, r1 + 0xC4u);
+    (void)r0;
 }

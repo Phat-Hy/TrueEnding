@@ -102,7 +102,15 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # computes this address from a `lis`/`addi` pair, so the body cannot run without it -
            # and it is the reason 101 static constructors are reachable at all: they live in this
            # table and in NO name-based list (see `build/ctors_probe.py`).
-           '-Wl,--defsym,_ctors=0x8072D2A0']
+           '-Wl,--defsym,_ctors=0x8072D2A0',
+           # AP-GG (BATCH 31): `atn_HUD_projectWorldPoints`'s TWO POINTER WORDS. Both are `lbl_<ADDR>`
+           # names in the image's `.bss` (0x807C66C0..0x808893B0), so the address IS the name; the body
+           # loads a POINTER out of each (`lwz r3, -26380(r13)` / `lwz r0, -26496(r13)`), and the case
+           # plants both values at these addresses - so the probe, the oracle and the TRACKED TEST all
+           # read the same two words, and the real port reaches them through `&lbl_...`, which is what
+           # makes a wrong defsym placement a differing line rather than a silent split.
+           '-Wl,--defsym,lbl_8087EFB4=0x8087EFB4',
+           '-Wl,--defsym,lbl_8087EF40=0x8087EF40']
 
 
 def run(cmd, **kw):
@@ -240,7 +248,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -304,6 +312,12 @@ def fixture_table_lines(per_kind=3):
             #    would compare the case with itself, trap (VVV)). Its proof is the 2 048-case
             #    comparison, `code_test.c`'s `test_init_user()`, `build/a6_third.py` (a third
             #    implementation of the whole line) and `build/a6_mutations.py`.
+            # 52 TLS_CASE_HUDPROJ (AP-GG) is `cnt= g0= gl= dg= d0= dd= nr= w5c= rd= la= lt=` - the
+            #    GLOBAL array (an order observable), the destination, the ROOT's recorder census and
+            #    its written word, a 240-word digest and the lockon tail's two writes. Named fields
+            #    plus three digests, so it is not a word list either. Its proof is the 2 048-case
+            #    comparison, `code_test.c`'s `test_hud_project_world_points()`, and a THIRD reading
+            #    (`build/a7_*`) that recomputes the whole line from the eight-row lattice.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 52, 1, { 0x448CBC59 } },
-    { 53, 1, { 0x44982EBB } },
-    { 54, 1, { 0x42105A0F } },
-    { 55, 4, { 0x00000000, 0x42D86F70, 0x4283C08C, 0x449496FB } },
-    { 56, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 57, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 58, 2, { 0x00000000, 0x867C921A } },
-    { 59, 2, { 0xC2062F29, 0xC20AAE74 } },
-    { 60, 1, { 0x4004D33F } },
+    { 53, 1, { 0xC298D30B } },
+    { 54, 1, { 0x44A2CAE1 } },
+    { 55, 1, { 0x406DB619 } },
+    { 56, 4, { 0x00000000, 0x7FC00001, 0xCC000000, 0xC37E0000 } },
+    { 57, 13, { 0x00000000, 0xBD676DE6, 0xBD06E17C, 0x3F7F73B6, 0x00000000, 0xBF7F9533, 0xBBC9F56E, 0xBD68619E, 0x00000000, 0x3C035F54, 0xBF7FDB37, 0xBD053C07, 0x00000000 } },
+    { 58, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 59, 2, { 0x00000000, 0x28240BCB } },
+    { 60, 2, { 0x420A4760, 0x4004D33F } },
     { 61, 1, { 0x00000000 } },
-    { 62, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 63, 1, { 0x00000000 } },
-    { 65, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 66, 1, { 0xCA753D6A } },
-    { 67, 1, { 0xFFFFFFFF } },
-    { 68, 1, { 0x00000000 } },
-    { 79, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 80, 13, { 0x00000000, 0x4E870BBA, 0x4E8A0DDE, 0x4E861BA5, 0x4E8F18C1, 0x4606412E, 0x46097FC6, 0x460551F8, 0x460E4478, 0xC2870729, 0xC21221CF, 0xC2869F43, 0xC28CBBC6 } },
-    { 81, 13, { 0x00000000, 0x4005E308, 0xC008AAC7, 0xC009E97A, 0xC0006A91, 0x420322BC, 0xC20A9EEB, 0x400DA74E, 0x42078655, 0x4203A3B0, 0xC206634F, 0xC20A7862, 0x40001C59 } },
-    { 82, 13, { 0x00000000, 0xC0CDFB9E, 0x41529BB9, 0xC31B3EF7, 0xC3531FB6, 0x428489F1, 0xC26C85D8, 0x448C0E93, 0x446FF08F, 0x4492CD0B, 0xC299D2E9, 0x42885762, 0x4497D624 } },
-    { 91, 1, { 0x400CF79F } },
-    { 104, 1, { 0x437F0000 } },
-    { 105, 1, { 0x449EB1DA } },
-    { 106, 1, { 0x420B99A7 } },
-    { 107, 4, { 0x00000000, 0x4489C19F, 0x448548CF, 0x449676F7 } },
-    { 108, 13, { 0x00000000, 0xBF7BCB62, 0x3E057EA3, 0xBDFFB851, 0x00000000, 0x3DE67EA4, 0x3F7BD1A3, 0x3E0FD70A, 0x00000000, 0x3E108609, 0x3DFE2C77, 0xBF7B702B, 0x00000000 } },
-    { 109, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 110, 2, { 0x00000000, 0xA53B4A0E } },
-    { 111, 2, { 0x420EC9AD, 0x420F1F28 } },
-    { 112, 1, { 0x437F0000 } },
-    { 113, 1, { 0x00000000 } },
-    { 114, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 62, 1, { 0xC202CDDC } },
+    { 63, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 64, 1, { 0x4C000000 } },
+    { 66, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 67, 1, { 0x5F15AD53 } },
+    { 68, 1, { 0xFFFFFFFF } },
+    { 69, 1, { 0x00000000 } },
+    { 80, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 81, 13, { 0x00000000, 0xC491DCD4, 0x449534FC, 0x44906D2C, 0xC374C5A1, 0xC497E76C, 0x449B6432, 0x44960941, 0xC33533E4, 0x43267DE9, 0xC30309D0, 0xC4AC268C, 0xC48E5818 } },
+    { 82, 13, { 0x00000000, 0x400CFDC5, 0xC0015460, 0x420E7C3F, 0x42035C92, 0x420ED2C9, 0xC00CBD94, 0x40018BE3, 0x420A7FE6, 0x4203160D, 0x40054008, 0xC20E63C7, 0xC20A4E7A } },
+    { 83, 13, { 0x00000000, 0xC4291E31, 0x43DE66D6, 0xC42D927E, 0x413674A3, 0xC3DCF824, 0xC4131C15, 0xC3AAF705, 0xC2182D4B, 0xC43AD46C, 0xC29E979F, 0xC42EC650, 0xC260B726 } },
+    { 92, 1, { 0xC0093C4A } },
+    { 106, 1, { 0xC4975105 } },
+    { 107, 1, { 0x4499AE52 } },
+    { 108, 1, { 0x4203543C } },
+    { 109, 4, { 0x00000000, 0xC2D940A8, 0xC49E0CBC, 0x448E524F } },
+    { 110, 13, { 0x00000000, 0xBC737E5C, 0x3F7FF4AC, 0xBC36FC43, 0x00000000, 0x3D414E77, 0xBC2B4F46, 0xBF7FB364, 0x00000000, 0xBF7FAFBB, 0xBC7BD847, 0xBD40A2EE, 0x00000000 } },
+    { 111, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 112, 2, { 0x00000000, 0x66A83D70 } },
+    { 113, 2, { 0x40010117, 0x420A2B8A } },
+    { 114, 1, { 0xC20614D5 } },
     { 115, 1, { 0x00000000 } },
-    { 117, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 118, 1, { 0x79B29F1A } },
-    { 119, 1, { 0x00000002 } },
-    { 120, 1, { 0x81703006 } },
-    { 131, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 132, 13, { 0x00000000, 0xC517E0B5, 0xC50FC920, 0xC35F3331, 0x432EEE48, 0x423E9FE7, 0x4215E7DB, 0x4496C3DA, 0x4293085B, 0xC48A9F0C, 0xC484235E, 0x40AAAABA, 0x421CBDF5 } },
-    { 133, 13, { 0x00000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000 } },
+    { 116, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 117, 1, { 0xC202AF50 } },
+    { 119, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 120, 1, { 0xFF1A4567 } },
+    { 121, 1, { 0x00000002 } },
+    { 122, 1, { 0x81703006 } },
+    { 133, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 134, 13, { 0x00000000, 0x41B2549C, 0x43FD6057, 0xC342218E, 0x41A6E372, 0xC4D5DFD6, 0xC4AFF5C0, 0xC4BE9726, 0xC49ED25C, 0x44DF429D, 0x44B114E0, 0x44CAF5D1, 0x44A66D6F } },
-    { 143, 1, { 0xC2035493 } },
+    { 135, 13, { 0x00000000, 0x4005C922, 0xC20FB619, 0x420A28A4, 0x40085BB3, 0x420FED76, 0x4001065D, 0x420A5418, 0xC20EC897, 0x420A4D0A, 0x4000D8E1, 0x400C9CCC, 0x400831BB } },
+    { 136, 13, { 0x00000000, 0xC2852E25, 0x420B8307, 0xC288EB9F, 0xBD422D00, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001 } },
+    { 145, 1, { 0xC005E4E5 } },
     /* 21 kind(s) covered */
 };
 
@@ -3226,6 +3226,142 @@ static void test_init_user(void) {
     ok(load_word(TLS_CASE_INIT_CTORS) == 0x80696578u, "restored: .ctors[0] is the image's again");
 }
 
+/* ---- 5c.46 AP-GG (BATCH 31): `atn_HUD_projectWorldPoints` --------------------------------
+ *
+ * THE LAST BODY OF THE PHASE 1 TIMELINE, and the four things this test computes BY HAND:
+ *   1. THE ORDER. The loop copies `dst[i]` into the GLOBAL array BEFORE it concatenates, so the
+ *      global holds the ORIGINAL and the destination holds the PRODUCT. A body that concatenated
+ *      first and copied after would put the product in the global, and that is what `g0=` asserts
+ *      while `d0=` asserts the other block.
+ *   2. THE ARM. `self->0x80 != 0` COPIES from the alternate array instead of concatenating - so the
+ *      destination becomes the SOURCE's words while the global still holds the destination's
+ *      original. Two different answers for the same iteration, from one branch.
+ *   3. `count == 0` WRITES NOTHING (the loop is test-first at 0x8009F610), so both blocks keep the
+ *      poison.
+ *   4. THE TAIL. `obj == self->0x4 + 0x10` AND `self->0x7c != 0` dispatches
+ *      `atn_Lockon_updateTargetTextures`, whose two visible writes are the record's first float (the
+ *      alpha) and `entry->[4]` (the target).
+ *
+ * THE TWO POINTER WORDS ARE AT THE IMAGE'S OWN ADDRESSES, and this test plants them and puts them
+ * back - trap (RRRR): a case whose subject is at a real address is a case the whole process can feel,
+ * so the test restores what it overwrites and NOTHING ELSE in the layer reads these two words.
+ *
+ * The matrices are SMALL INTEGERS so every product is exact in f32 and the expectations below are
+ * arithmetic a person can check: frame = [[1,0,0,10],[0,1,0,20],[0,0,1,30]] and dst[0] =
+ * diag(2), so frame * dst[0] = [[2,0,0,10],[0,2,0,20],[0,0,2,30]]. */
+static void test_hud_project_world_points(void) {
+    static const u32 frame[12] = { 0x3F800000u, 0u, 0u, 0x41200000u,   /* 1,0,0,10 */
+                                   0u, 0x3F800000u, 0u, 0x41A00000u,   /* 0,1,0,20 */
+                                   0u, 0u, 0x3F800000u, 0x41F00000u }; /* 0,0,1,30 */
+    static const u32 dst0[12]  = { 0x40000000u, 0u, 0u, 0u,            /* 2,0,0,0  */
+                                   0u, 0x40000000u, 0u, 0u,            /* 0,2,0,0  */
+                                   0u, 0u, 0x40000000u, 0u };         /* 0,0,2,0  */
+    static const u32 src0[12]  = { 0x40400000u, 0u, 0u, 0x42200000u,   /* 3,0,0,40 */
+                                   0u, 0x40400000u, 0u, 0x42480000u,   /* 0,3,0,50 */
+                                   0u, 0u, 0x40400000u, 0x42700000u }; /* 0,0,3,60 */
+    u32 saved_gbl, saved_glob, before1, i;
+
+    /* ---- 1. THE DATA LAYER'S TWO PLACEMENTS ---- */
+    ok((u32)(uintptr_t)&lbl_8087EFB4 == 0x8087EFB4u,
+       "lbl_8087EFB4 is placed at 0x8087EFB4 - the `.bss` pointer word the body loads");
+    ok((u32)(uintptr_t)&lbl_8087EF40 == 0x8087EF40u,
+       "lbl_8087EF40 is placed at 0x8087EF40 - the global matrix array's base pointer");
+    saved_gbl = load_word(0x8087EFB4u);
+    saved_glob = load_word(0x8087EF40u);
+
+    /* the case seeds every block - the ROOT's eleven included, because step 4 always runs */
+    tls_case_write(TLS_CASE_HUDPROJ, store_word);
+
+    /* ---- 2. THE ORDER: the global holds the ORIGINAL, the destination the PRODUCT ---- */
+    for (i = 0; i < 12u; ++i) store_word(TLS_CASE_HP_SELF + 0x30u + 4u * i, frame[i]);
+    for (i = 0; i < 12u; ++i) store_word(TLS_CASE_HP_DST + 4u * i, dst0[i]);
+    for (i = 0; i < TLS_CASE_HP_WORDS; ++i) store_word(TLS_CASE_HP_GLOB + 4u * i, 0xA5A5A5A5u);
+    store_word(TLS_CASE_HP_OBJ + 0x38u, 1u);          /* ONE matrix                    */
+    store_word(TLS_CASE_HP_SELF + 0x6Cu, 0u);          /* the concat arm disarmed       */
+    store_word(TLS_CASE_HP_SELF + 0x80u, 0u);          /* the alternate source disarmed */
+    store_word(TLS_CASE_HP_SELF + 0x04u, 0u);          /* the tail's equality fails     */
+    store_word(TLS_CASE_HP_SELF + 0x7Cu, 0u);
+    before1 = load_word(TLS_CASE_HP_DST + 0x30u);
+    atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                               (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+    ok(load_word(TLS_CASE_HP_GLOB + 0x00u) == 0x40000000u,
+       "the GLOBAL holds the ORIGINAL dst[0][0] = 2.0 - the copy is ABOVE the branch");
+    ok(load_word(TLS_CASE_HP_GLOB + 0x0cu) == 0x00000000u,
+       "and the global's dst[0][3] is the ORIGINAL translation 0, not the product's 10");
+    ok(load_word(TLS_CASE_HP_DST + 0x00u) == 0x40000000u &&
+       load_word(TLS_CASE_HP_DST + 0x04u) == 0x00000000u,
+       "the DESTINATION row 0 is frame*dst = [2, 0, 0, 10]");
+    ok(load_word(TLS_CASE_HP_DST + 0x0cu) == 0x41200000u,
+       "dst[0][3] = 10.0 - the frame's translation, i.e. the product is frame*ON THE LEFT");
+    ok(load_word(TLS_CASE_HP_DST + 0x1cu) == 0x41A00000u &&
+       load_word(TLS_CASE_HP_DST + 0x2cu) == 0x41F00000u,
+       "rows 1 and 2 carry 20.0 and 30.0 - the other two translations");
+    ok(load_word(TLS_CASE_HP_DST + 0x30u) == before1,
+       "dst[1] is UNTOUCHED - the loop wrote exactly `count` matrices (compared against the case's "
+       "own seed, which is what 'untouched' means here; the first version asserted the poison and "
+       "failed, because the case plants three matrices)");
+
+    /* ---- 3. THE ALTERNATE SOURCE: a COPY, not a product ---- */
+    for (i = 0; i < 12u; ++i) store_word(TLS_CASE_HP_DST + 4u * i, dst0[i]);
+    for (i = 0; i < 12u; ++i) store_word(TLS_CASE_HP_SRC + 4u * i, src0[i]);
+    for (i = 0; i < TLS_CASE_HP_WORDS; ++i) store_word(TLS_CASE_HP_GLOB + 4u * i, 0xA5A5A5A5u);
+    store_word(TLS_CASE_HP_SELF + 0x80u, TLS_CASE_HP_SRC);
+    atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                               (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+    ok(load_word(TLS_CASE_HP_DST + 0x00u) == 0x40400000u &&
+       load_word(TLS_CASE_HP_DST + 0x0cu) == 0x42200000u,
+       "self->0x80 != 0: the destination becomes the SOURCE's [3, 0, 0, 40], not a product");
+    ok(load_word(TLS_CASE_HP_GLOB + 0x00u) == 0x40000000u &&
+       load_word(TLS_CASE_HP_GLOB + 0x0cu) == 0x00000000u,
+       "and the global STILL holds the destination's ORIGINAL - the copy ran before the branch");
+
+    /* ---- 4. count == 0: the loop is TEST-FIRST, so nothing is written ---- */
+    for (i = 0; i < 12u; ++i) store_word(TLS_CASE_HP_DST + 4u * i, dst0[i]);
+    for (i = 0; i < TLS_CASE_HP_WORDS; ++i) store_word(TLS_CASE_HP_GLOB + 4u * i, 0xA5A5A5A5u);
+    store_word(TLS_CASE_HP_SELF + 0x80u, 0u);
+    store_word(TLS_CASE_HP_OBJ + 0x38u, 0u);
+    atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                               (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+    ok(load_word(TLS_CASE_HP_GLOB + 0x00u) == 0xA5A5A5A5u &&
+       load_word(TLS_CASE_HP_GLOB + 63u * 4u) == 0xA5A5A5A5u,
+       "count 0: the GLOBAL keeps its poison - a do-while would have written matrix 0");
+    ok(load_word(TLS_CASE_HP_DST + 0x00u) == 0x40000000u,
+       "count 0: and the destination is unchanged too");
+
+    /* ---- 5. THE TAIL: the equality, the target, and the lockon body's two writes ---- */
+    store_word(TLS_CASE_HP_OBJ + 0x38u, 1u);
+    store_word(TLS_CASE_HP_SELF + 0x04u, TLS_CASE_HP_OBJ - 0x10u);   /* obj == self->0x4 + 0x10 */
+    store_word(TLS_CASE_HP_SELF + 0x7Cu, TLS_CASE_HP_TARGET);
+    store_word(TLS_CASE_HP_SELF + 0x70u, 0x3F000000u);               /* the alpha, 0.5 */
+    store_word(TLS_CASE_HP_SELF + 0x74u, 0x41200000u);               /* vec2[0] = 10.0 */
+    store_word(TLS_CASE_HP_SELF + 0x78u, 0x41A00000u);               /* vec2[1] = 20.0 */
+    atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                               (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+    ok(load_word(TLS_CASE_HP_LREC + 0x00u) == 0x3F000000u,
+       "the tail ran: the record's first float is the ALPHA (0.5), passed in f1");
+    ok(load_word(TLS_CASE_HP_LREC + 0x0cu) == 0x41200000u &&
+       load_word(TLS_CASE_HP_LREC + 0x10u) == 0x41A00000u,
+       "and the record's [0xc]/[0x10] are the VEC2 the body built at r1+0x8");
+    ok(load_word(TLS_CASE_HP_ENT + 0x04u) == TLS_CASE_HP_TARGET,
+       "and entry->[4] is the target - the store that sits BELOW the free branch");
+
+    /* ---- 6. the equality ALONE is not enough: the same seed with self->0x4 wrong ---- */
+    store_word(TLS_CASE_HP_LREC + 0x00u, 0xA5A5A5A5u);
+    store_word(TLS_CASE_HP_ENT + 0x04u, 0u);
+    store_word(TLS_CASE_HP_SELF + 0x04u, 0u);                        /* obj != self->0x4 + 0x10 */
+    atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                               (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+    ok(load_word(TLS_CASE_HP_LREC + 0x00u) == 0xA5A5A5A5u &&
+       load_word(TLS_CASE_HP_ENT + 0x04u) == 0u,
+       "with `self->0x4` wrong the tail is NOT dispatched - the record keeps its poison");
+
+    /* ---- 7. put the image's own two words back ---- */
+    store_word(0x8087EFB4u, saved_gbl);
+    store_word(0x8087EF40u, saved_glob);
+    ok(load_word(0x8087EFB4u) == saved_gbl && load_word(0x8087EF40u) == saved_glob,
+       "restored: both `.bss` pointer words hold the image's own values again");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -3362,6 +3498,10 @@ int main(void) {
     /* AP-FY: THE ROOT - the dispatcher's three-way guard, the five-instruction range test that picks
      * the two halves, the left-vs-right matrix product, and the destination POINTER WORD. */
     test_model_update_matrices();
+    tls_flush();
+    /* AP-GG: THE LAST BODY OF THE PHASE 1 TIMELINE - the copy-out/copy-back ORDER, the two arms of
+     * the loop, and the two pointer WORDS at the image's own `.bss` addresses. */
+    test_hud_project_world_points();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

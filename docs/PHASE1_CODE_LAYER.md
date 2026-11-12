@@ -4995,3 +4995,294 @@ missing resolved to an address: 164 (config 18 / map 1 / name 145) ; unresolved 
 is three addresses that pointed at other functions, in a graph whose edges are addresses. **A census
 built on addresses inherits every address error, and the only trace of it was a verdict column nobody
 read.**
+
+## 40. AP-GG (BATCH 31): THE LAST BODY OF THE PHASE 1 TIMELINE LANDS - and the two things its case could not see were both its own
+
+Item 1, the last body, for the third batch running. **`atn_HUD_projectWorldPoints` is written and
+measured**: 476 B, 119 instructions, retail **0x8009F4AC** (the address AP-GF settled three ways),
+`src/game_hud.c:1412`, and its whole closure is **itself** - so `port_chain.py` now reads **0 bodies**
+for it and for the ROOT behind it.
+
+```
+python tools/port_platform.py                 -> 5/5 + 23/23 units (hud.c is a NEW unit)
+                                                 91 + 49 + 611 passed (was 594: +17 checks)
+                                                 link 164 distinct, CALLED 163 = A159 + B1 + C2 + D1
+                                                 identity 229 = RESOLVED 65 + still-missing 164
+                                                 NEWLY undefined: 0
+python tools/port_code_check.py               -> 2048 ; differing: 0      (53 kinds, was 52)
+python build/a6_shape.py                      -> SHAPE CENSUS: PASS, 53 kinds at 38/39,
+                                                 kind 52's cnt= census 14/8/8/8 and 32 of 32 cells
+python build/a7_third.py                      -> 76 compared, 0 mismatched (kind 52, a THIRD
+                                                 implementation from the eight-row lattice)
+python build/a7_mutations.py                  -> 24 / 15 / 3 / 3 / 35 / 9 / 24 / 0 differing
+python build/a6_third.py                      -> 76 compared, 0 mismatched   (was 78 = 2 x 39)
+python build/a6_mutations.py                  -> 8 / 26 / 38 / 38 / 38       (was 8/27/39/39/39)
+python build/a6_stride_third.py               -> predicted 26 of 38 - the measurement, DERIVED
+python tools/port_code_proto.py               -> 57 = 57 + 0 ; 29 = 18 + 11 refused ; 0 incompatibles
+python tools/port_defsym.py                   -> 611 = 383 + 225 + 3        (was 610 = 382 + ...)
+python tools/port_build.py --be               -> 989/989, 9 excluded (UNCHANGED - no src change)
+python tools/port_host_names.py --check       -> CHECK: PASS
+python tools/port_native_link.py --run        -> pass 1: 163 distinct, LINKED, exit 0, 163 stub(s)
+python tools/port_native_link.py --entry      -> .ctors 101 ; HALT at __init_cpp_exceptions
+```
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched - so **no gate is
+owed**: binary still `A305A6E7...`, both manifests still `21DD1C9A...`, `0 of 2 259` rows, reconcile
+2 887, and the control is `base_next69` (321 000 blks at frames 180 AND 300, shadow 0 page(s) differ,
+exit 0, 34.6 s).
+
+### 40.1 WHAT THE BODY IS, AND THE ENTRY THAT IS A `b` AND NOT A `bl`
+
+Two pointer arguments. `self` carries a 0x30-byte matrix at `+0x30`, the flag word at `+0x6c`, the
+alpha at `+0x70`, the vec2 at `+0x74`, the lockon target at `+0x7c`, the alternate matrix source at
+`+0x80` and one word at `+0x04`. `obj` is a HUD model object that the body hands to
+`atn_Model_updateMatrices` **as that body's own `self`** (`mr r3, r31` at 0x8009F620) - so the retail
+has ONE object carrying both layouts, and a case that split it in two would not be this function.
+
+Five steps: copy `self+0x30..0x5f` into a frame Mtx; IF `(self->0x6c & 0x400)` AND
+`*(lbl_8087EFB4 + 0x2f8) == 4`, left-multiply the frame by `*(lbl_8087EFB4+0x2fc) + 0x124`; loop
+`i < obj->0x38` with `glob[i] = dst[i]` **before** the branch and
+`dst[i] = self->0x80 ? src[i] : frame * dst[i]`; dispatch the ROOT with
+`*(u32*)(obj + obj->0x50*0x18 + 0x178)` as its index array; and IF `obj == self->0x4 + 0x10` AND
+`self->0x7c != 0`, dispatch `atn_Lockon_updateTargetTextures`.
+
+**Three callees, all landed, none borrowed** - `PSMTXConcat` (AP-FL), `atn_Model_updateMatrices`
+(AP-FY, and this is the ONLY body in the tree that calls it) and `atn_Lockon_updateTargetTextures`
+(AP-FQ). So this kind runs the real pipeline behind one dispatch.
+
+**THE LR IS DECLARED AND THE REASON IS A PROPERTY OF THE RETAIL (trap (WWWW)).** The only entry to
+the body is `hud_projectWorldPoints` - `config/symbols.txt: hud_projectWorldPoints = .text:0x8009F444;
+size:0x4` - and its whole body is `b 0x8009F4AC`, a **TAIL BRANCH** (measured in the chunk:
+`// 8009F444: b 0x8009F4AC`). A `b` does not write LR, so the word the prologue saves is its caller's
+caller's, and **no `bl` to 0x8009F4AC exists anywhere in the image** - which is exactly why
+`port_boot_order.py` has always listed this body among the 68 "never called anywhere" (it scans `bl`
+targets). Both models declare 0, the slot is outside every case block, and it cannot be compared by
+accident.
+
+**AND THE DECOMPILED CALLER IS A KNOWN HAZARD, WRITTEN DOWN RATHER THAN GUARDED.** The tree renders
+`hud_projectWorldPoints` as `void hud_projectWorldPoints(void) { atn_HUD_projectWorldPoints(); }` -
+**no arguments**, because the tree declares the body `(void)` at `src/game_hud.c:84` and the retail's
+entry is a tail branch, so the decompiler could not see the two slots (trap (UU):
+`port_code_proto.py` now reads this as a REFUSED call site, "0 argument(s) for a 2-parameter
+signature", which is the +1 in `29 = 18 + 11`). **The caller is not dead**: its ADDRESS is taken at
+`src/game_hud.c:874-876` (`lis r5, hud_projectWorldPoints@ha` / `addi r5, r5, @l`), so it goes into a
+table - trap (PPPP)'s shape one level out. A native build that ever reaches that table entry would
+call this body with whatever is in rcx/rdx. **It is not reached today** (the native boot sequence
+stops at `__init_cpp_exceptions`, and no case drives `hud_projectWorldPoints`), and the honest fix is
+to recover the two registers at 0x8009F444 from the retail's own caller - a batch of its own.
+
+### 40.2 THE ROOT'S SEEDING IS NOW ONE FUNCTION, BECAUSE IT HAS TWO CALLERS
+
+`atn_Model_updateMatrices` used to be reached by exactly one kind (50, as the SUBJECT). It is now
+reached by two: kind 52 drives it as a CALLEE, and hands it **its own object** as the ROOT's `self`.
+The eleven blocks it reads (`MD_CTX`, `MD_SUB`, `MD_DEF`, `MD_SUB2`, `MD_DEF2`, the three record
+blocks, `MD_IDX`, `MD_MATS`, `MD_R5`, `MD_DST`) plus the five recorders and the locked cache's
+valid-but-different seeding moved into **`tls_case_md_seed(index, store, self)`**, with the `self`
+block a PARAMETER: kind 50 passes `TLS_CASE_MD_SELF`, kind 52 passes `TLS_CASE_HP_OBJ`.
+
+That is not tidiness, it is trap (VVV) applied before the fact: two arms planting the same eleven
+blocks would disagree the first time either was corrected, and this layer's whole verification story
+is that the two MODELS are compared while the CASE is shared. What stays in each arm is its own
+poison and its own fields, and nothing else. **The values did not move**: `tls_case_md_seed(index,
+...)` computes the ROOT's row from `index / TLS_CASE_KINDS`, so kind 52's 38 ordinals walk all ten of
+AP-FY's rows - including the four `-1` rows, which is why `nr=` reads 3 on some of this kind's lines
+and 5 on others (AP-FY's census, measured again through a second caller).
+
+### 40.3 THE CASE: EIGHT ROWS, TWO AXES, AND THE CENSUS IS THE FORMULA'S
+
+`TLS_CASE_KINDS` 52 -> 53, kind **52 `TLS_CASE_HUDPROJ`**. 2 048 / 53 gives **38 ordinals**
+(index = 52 + 53m <= 2047 -> m <= 37), and the two axes are `row = m % 8` and
+`count = (m / 8) % 4` - the divisor is the modulus above it (trap (AAA)). Census, printed and matched:
+
+```
+cnt= census        14 / 8 / 8 / 8     (m = 32..37 are the six extras, all at count 0)
+(row, count) cells 32 of 32 reached   - every row at every count, six of them twice
+count >= 1         3 ordinals per row, i.e. 24 lines
+```
+
+The eight rows are the body's own branch condition, one bit each: `self->0x6c & 0x400` (bit 0),
+`*(lbl_8087EFB4 + 0x2f8) == 4` (bit 1), `self->0x80 != 0` (bit 2), the lockon tail (bit 3).
+**BITS 0 AND 1 ARE THE TWO HALVES OF ONE `&&` AND THEY ARE DRIVEN APART ON PURPOSE**: row 2 arms the
+flag with the compare FALSE and row 3 does the opposite, so a body that dropped EITHER conjunct takes
+the arm on a row where the retail does not. MEASURED: dropping either one is 3 differing lines.
+
+Nine planted blocks, at 0x22000..0x23713 - below the ROOT's frame (0x817FF000) and this body's own
+(0x81801F40), so no two models in one address space share a byte (trap (CCCC)). **Two of them are
+POINTER WORDS AT THE IMAGE'S OWN `.bss` ADDRESSES** (`lbl_8087EFB4` 0x8087EFB4, `lbl_8087EF40`
+0x8087EF40), which the case plants and the tracked test restores - trap (RRRR): a case whose subject
+is at a real address is a case the whole process can feel, and NOTHING else in this layer reads those
+two words.
+
+### 40.4 THE FIRST DIFFERING CASE WAS A NaN THROUGH AN ARGUMENT REGISTER
+
+The first run read **1 differing of 2 048**, and it differed in ONE field of one line:
+`la=7FC00000` against `la=7F800001`. `la=` is the lockon record's first float, i.e. the alpha the body
+loads with `lfs f1, 112(r30)` and passes in f1.
+
+**The two sides disagree about what an `lfs` of a signalling NaN does, and neither is wrong in
+isolation.** The oracle honours cpu.c's f32 -> f64 -> f32 round trip, which QUIETS it
+(7F800001 -> 7FC00000); the port's `tls_bef32_ld`/`tls_bef32_st` pair is BIT-PRESERVING, because this
+layer's rule is that a guest float is its big-endian BYTES and not a C `float`. That is **trap (AAAA)
+one level out**: not the arithmetic's NaN policy but the LOAD/STORE round trip's, across a float
+ARGUMENT register. Nothing in the body branches on it.
+
+So the alpha and the vec2 are seeded FINITE (`& 0x7F7FFFFF` clears the exponent's top bit) and the
+cell is **DERIVED and NOT DRIVEN** (trap (MMM)) - stated in the seeding arm rather than hidden by a
+mask whose reason nobody wrote down. **Trap (TTTT).**
+
+### 40.5 THE THIRD READING FOUND THE INSTRUMENT'S OWN OPERAND RANGE
+
+`build/a7_third.py` recomputes kind 52's whole line from the eight-row lattice and the retail's
+structure, reading NEITHER C implementation: the frame Mtx, both concatenations, the loop, the two
+FNV digests, `nr=`/`w5c=` from the ROOT's own row, and `la=`/`lt=` from the tail's two conjuncts.
+`rd=` - the ROOT's 0x3c0-byte digest - is NOT recomputed (that is kind 50's subject and it has no
+third implementation either); what it IS checked against is the digest of the untouched 0xA5A5A5A5
+block, so "the ROOT wrote" is measured rather than assumed.
+
+Its FIRST run read **37 of 38**, one `dd=` field. The cause was the instrument's INPUT RANGE
+(**trap (VVVV)**): the matrices were seeded `-256..255`, which is exact for ONE product, but this body
+CONCATENATES TWICE when its arm is armed (`frame = dir * frame`, then `dst[i] = frame * dst[i]`), so
+the second pass multiplies a product of two integers by a third - up to `3 * (3*256*256) * 256`
+= 1.5e8, past f32's 2^24. Index 688 is the only one of the thirty-eight where the rounding shows.
+
+The range is now `-16..15`, and the whole chain is bounded by `3 * (3*16*16 + 16) * 16 + 784 = 38 416`,
+well inside 2^24 - so the affine product is the same bits under ANY association or fma policy and the
+third reading is a check on the BODY (which operand pair, which arm, which order) instead of on the
+FPU. `PSMTXConcat`'s own arithmetic stays covered bit-exactly by kinds 28/30 with random data.
+MEASURED after: **76 compared, 0 mismatched** (2 files x 38 lines).
+
+### 40.6 EIGHT MUTATIONS, AND TWO CASE-SET HOLES THAT WERE BOTH IN ONE FIELD
+
+`build/a7_mutations.py` breaks `port/code/hud.c` one statement at a time:
+
+| mutation | differing | shape |
+|---|---|---|
+| M1 the copy-out `glob[i] = dst[i]` dropped | **24** | every `count >= 1` line: `g0=`/`gl=`/`dg=` |
+| M2 the loop's `PSMTXConcat` arguments swapped | **15** | rows whose loop concatenates, `count >= 1` |
+| M3 the `self->0x6c & 0x400` conjunct dropped | **3** | row 3, the cell where the flag is clear |
+| M4 the `== 4` conjunct dropped | **3** | row 2, the cell where `+0x2f8` is 3 |
+| M5 the loop test `<=` (one iteration too many) | **35** | all but the three `bit2` rows at `count == 3` |
+| M6 the alternate source ignored | **9** | rows 1/5/6, `count >= 1` |
+| M7 the tail's EQUALITY dropped | **24** | every row whose target is non-zero but the equality fails |
+| M8 the tail's TARGET GUARD dropped | **0** | **CORRECT - see below** |
+
+**M7 READ 0 ON THE FIRST RUN, AND THAT WAS A CASE HOLE (trap (DDDD)).** The case seeded `self->0x7c`
+from the SAME bit as the equality, so the second conjunct was false on exactly the rows where the
+first was - a mutation that drops the equality changed nothing. It now seeds the target NON-ZERO on
+every row except the last, whose equality is TRUE, so the three reachable combinations are
+(equality true, target set) on rows 1 and 4, (equality true, target ZERO) on row 7, and (equality
+false, target set) on the rest. **AND THE FIX STILL READ 0**, because `obj->0x104` - the number of
+targets the lockon body walks - was **ALSO** driven from bit 3, so a body that wrongly entered the
+tail looped zero times and wrote nothing. **Two different ties to one bit, in one field, found by the
+same mutation one after the other.** With the count always 1, M7 reads 24.
+
+**M8 READS 0 AND THAT IS A FINDING ABOUT THE BODY, NOT A HOLE (trap (QQQQ)).** Dropping the
+`self->0x7c != 0` guard changes nothing because `atn_Lockon_updateTargetTextures`'s OWN first
+instruction is `if (target == 0) return` - the caller's guard is REDUNDANT, the two spellings are an
+EQUIVALENT PROGRAM, and no case can separate them because the callee runs the same test one call
+down. That is the same shape as AP-GE's "advance before the call" reading 0 differing, and it is
+printed rather than hidden by a mutation that "should" have moved.
+
+**Two of the mutations were the MUTATION's fault first.** M6's first version inverted the
+alternate-source test, which read `self->0x80 == 0` -> a `psq_l` from address `r28` and **crashed the
+harness** (AP-FX's (BBBB) class: a mutation that crashes is a measurement of the mutation, not a
+differing line); it now ignores the source instead and reads 9. And M2 reads 15 where the prediction
+was 18, because three of the eighteen candidate pairs **commute** - a property of the seeded
+matrices, stated rather than explained away.
+
+### 40.7 THE TRACKED TEST'S FIRST FAILURE WAS ITS OWN ASSUMPTION
+
+`test_hud_project_world_points()` adds **17 checks** and its first run had one failure: "dst[1] is
+UNTOUCHED" asserted the poison `0xA5A5A5A5`, but the case plants THREE matrices and `dst[1]` is the
+second of them - so "untouched" is a comparison against the case's own seed, not against a poison the
+case has already overwritten (**trap (XX)**, the sixteenth occurrence). The guards it does assert by
+hand are the two that matter: the GLOBAL holds the ORIGINAL `dst[0]` while the DESTINATION holds
+`frame * dst[0]` (with `frame = [[1,0,0,10],[0,1,0,20],[0,0,1,30]]` and `dst[0] = diag(2)`, so the
+product is `[[2,0,0,10],[0,2,0,20],[0,0,2,30]]` - arithmetic a person can check), and the tail's two
+writes.
+
+### 40.8 WHAT MOVED, AND BY HOW MUCH
+
+* **The link's gap moved for the first time in twelve batches: 165 -> 164 distinct**, because the body
+  is now DEFINED by the port. `CALLED 163 = A159 + B1 + C2 + D1` (A lost one), `REFERENCE-ONLY
+  (DATA) 0`, `absent 1` (`WinMain`), and the identity is **`229 = RESOLVED 65 + still-missing 164`** -
+  re-derived by the link and printed, with `port/link_baseline_ga.txt` untouched.
+* **The data layer moved by ONE: `610 = 382 + 225 + 3` -> `611 = 383 + 225 + 3`.** `lbl_8087EF40` is
+  the new placement; `lbl_8087EFB4` was ALREADY placed (the tree's compiled units read it), which is
+  why the batch printed `NEWLY undefined (1): lbl_8087EF40` and not two. Both are in
+  `port/defsym_extra.txt` now, and the tracked test asserts BOTH placements by address.
+* **The unit count moved 22 -> 23** (`port/code/hud.c`) and the test count 594 -> **611**.
+* **`port_code_price.py` re-ranked itself: 165 -> 164 = 163 + `WinMain`, and the remaining share is
+  0.146 %** (it was 0.488 % on the tracked inventory / 0.503 % by the census of record). The top of the
+  list is now `fn_80209960` and `fn_802150F0` at 0.026 % and 0.015 % - **everything left in Phase 1
+  is under 0.026 % of measured dispatch.** Provenance `config 18 -> 17`, `--check-addresses` `20 ->
+  19 checked, 0 FAILED`.
+* **`port_boot_order.py`: 164 -> 163 resolved to an address (config 17 / map 1 / name 145), `READY 152
+  -> 151 / BLOCKED 12`**, still 1 on the entry path (`dungeon_initGlobalContext`, layer 3), and the
+  BLOCKED set is unchanged because this body blocked nothing.
+* **`port_native_link.py` pass 1: 164 -> 163 distinct**, LINKED, 163 stubs, `--run` exit 0, `--entry`
+  still HALTS at `__init_cpp_exceptions` (0x80696578).
+* **`port_build.py --be`: 989/989 with 9 excluded, UNCHANGED** - the tree did not move.
+
+### 40.9 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: the two conjuncts of the concatenation arm as ONE axis (they are two bits, and dropping
+either reads 3); a NaN alpha as a driven cell (the load/store round trip's NaN policy is not something
+either model specifies - derived, not driven); `rd=` as a THIRD-IMPLEMENTATION field (recomputing the
+ROOT's 0x3c0-byte digest is kind 50's subject and would mean a third implementation of a 259-
+instruction body); a guard in the transcription against the argument-losing caller (a statement with
+no retail word in it - the fix is to recover the caller's registers, not to defend against them);
+random matrices for this kind (the composed chain overflows f32's exact range and the third reading
+would fail for the instrument's reason); and editing `port/link_baseline_ga.txt` to make the identity
+read what it used to.
+
+**Not placed**: nothing new except the ONE data symbol above - `lbl_8087EFB4` was already there.
+
+**Introduced**: `port/code/hud.c` (the new unit, 119 cited instructions); ONE prototype
+(`void atn_HUD_projectWorldPoints(void *self, void *obj)`) and TWO `extern u8` data symbols in
+`tls_guest_api.h`; kind **52** with its nine blocks, its eight-row lattice and `tls_case_hp_mtx`;
+**`tls_case_md_seed`** (the ROOT's seeding extracted so two kinds cannot drift); the seeding arm, the
+report arm (`cnt= g0= gl= dg= d0= dd= nr= w5c= rd= la= lt=`), the oracle model
+`o_atn_HUD_projectWorldPoints` and its driver arm, the probe arm, and `test_hud_project_world_points()`
+(17 checks); the two defsyms in **three** copies of the data-layer list plus `port/defsym_extra.txt`;
+`build/a7_third.py` and `build/a7_mutations.py`; the 53-kind updates to `build/a6_shape.py` (which now
+CHECKS kind 51's and kind 52's censuses against their formulas instead of printing them), `a6_third.py`,
+`a6_mutations.py` and `a6_stride_third.py`; this section; a handover banner; and **four traps
+(TTTT)/(UUUU)/(VVVV)/(WWWW)**.
+
+### 40.10 THE QUEUE NOW
+
+**Phase 1's timeline work is DONE.** `port_chain.py` reads 0 bodies for this body and 0 for
+`atn_Model_updateMatrices`; every name left in `port_code_price.py` is under 0.026 % of measured
+dispatch; and what remains is the two REFUSALS in writing (`OSInit`, no body on disk, and
+`InitMetroTRK_BBA`, 133 bodies on a branch the disc does not take) plus `main` (0x80479A18, 1 160 B,
+closure 3 823 bodies) - which is item 0c's remaining debt and 2-3 batches of its own.
+
+**(TTTT) A FLOAT THAT CROSSES AN ARGUMENT REGISTER IS NOT A LOAD/STORE ROUND TRIP.** The alpha is
+`lfs`'d and passed in f1; cpu.c's model round-trips it through f64 (which QUIETS a signalling NaN)
+while this layer's `tls_bef32_ld`/`tls_bef32_st` pair preserves the BITS, per the rule that a guest
+float is big-endian bytes. ONE case of 2 048 differed, in one field. A float field that is only
+passed on is a derived-not-driven cell until both sides agree on the NaN policy - and the shape of the
+differing set (one field, one case) is what named it.
+
+**(UUUU) TWO GUARDS DRIVEN FROM ONE BIT IS A CASE HOLE, AND THE FIX IS ONE BIT PER GUARD - MEASURED
+TWICE IN ONE FIELD.** `self->0x7c` shared bit 3 with the equality, so dropping the equality read 0
+differing; the fix shared nothing and STILL read 0, because `obj->0x104` (the lockon's target count)
+was also driven from bit 3, so a wrong entry into the tail looped zero times. A guard is only
+observable if the thing it guards has a DIFFERENT value on the rows where it is false - and the
+instrument that finds this class is a MUTATION, because `differing: 0` was true before and after.
+
+**(VVVV) A THIRD IMPLEMENTATION'S OPERAND RANGE IS PART OF THE INSTRUMENT - AND THE BOUND IS THE
+COMPOSED CHAIN, NOT ONE OPERATION.** `-256..255` is exact for one `PSMTXConcat`, but this body
+concatenates twice, so the second pass multiplies a product of two integers by a third and lands at
+1.5e8, past f32's 2^24. 37 of 38 lines agreed and ONE `dd=` did not, and that case (index 688) is the
+only one of the thirty-eight where the rounding shows. `-16..15` bounds the whole chain at 38 416.
+A third reading is only independent of the FPU if its operands make the FPU irrelevant.
+
+**(WWWW) THE RETAIL'S ONLY ENTRY TO A BODY CAN BE A `b`, AND THEN NO `bl`-SCAN SEES IT.**
+`hud_projectWorldPoints` is `size:0x4` at 0x8009F444 and its body is `b 0x8009F4AC` - a tail branch,
+which does NOT write LR. So the body's saved LR is its caller's caller's, no `bl` names it anywhere
+in the image, and the decompiled caller is a C function that lost BOTH its arguments - while its own
+address is taken into a TABLE at `src/game_hud.c:874`. A body can be reachable, argument-bearing and
+invisible to every call-based instrument at once; the instruments that see it are the symbol config
+(`size:0x4` is the tell), the chunk's own `b`, and `port_code_proto.py`'s REFUSED call-site line.

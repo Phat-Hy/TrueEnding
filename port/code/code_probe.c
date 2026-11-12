@@ -447,6 +447,19 @@ int main(void) {
             __init_user();
             ret = 0u;
             break;
+        /* ---- AP-GG: THE LAST BODY OF THE PHASE 1 TIMELINE --------------------------------------- */
+        case TLS_CASE_HUDPROJ:
+            /* `atn_HUD_projectWorldPoints(self, obj)` - two pointers, no return. The object is BOTH
+             * the HUD's `r31` AND the ROOT's `self` (`mr r3, r31` at 0x8009F620), so the case seeds
+             * ONE block with both layouts and `tls_case_md_seed` plants the ROOT's eleven. The two
+             * pointer WORDS the body loads (`lbl_8087EFB4`, `lbl_8087EF40`) are planted by the case
+             * at their own `.bss` addresses, so this call needs no argument for them - and the port
+             * reaches them through `&lbl_...`, which is what makes a wrong defsym placement a
+             * differing line. */
+            atn_HUD_projectWorldPoints((void*)(uintptr_t)TLS_CASE_HP_SELF,
+                                       (void*)(uintptr_t)TLS_CASE_HP_OBJ);
+            ret = 0u;
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

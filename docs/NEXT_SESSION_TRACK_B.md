@@ -1,6 +1,6 @@
 # TRACK B — NEXT SESSION (paste as the first message of the session)
 
-> The banner below is the newest one (**AP-GF**); anything older is in this file's history:
+> The banner below is the newest one (**AP-GG**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
 > refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §39 (AP-GF), §38 (AP-GE), §37 (AP-GD)**,
 > §36 (AP-GC), §35 (AP-GB), §34 (AP-GA), §33 (AP-FZ), §32 (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV),
@@ -11,7 +11,63 @@
 > themselves only in `docs/PHASE1_CODE_LAYER.md` §23/§24. Its front page is stale by many batches.
 > **Read the §5c.46 blocks from the END, newest last, or read this file.**
 
-> **§5c.46 AP-GF (BATCH 30, NEWEST): THE LAST BODY OF PHASE 1 HAD THE WRONG ADDRESS IN THE TOOL THAT
+> **§5c.46 AP-GG (BATCH 31, NEWEST): THE LAST BODY OF THE PHASE 1 TIMELINE IS WRITTEN AND
+> MEASURED - and the two things its case could not see were both its own.** `atn_HUD_projectWorldPoints`
+> (476 B, 119 instructions, retail **0x8009F4AC**, `src/game_hud.c:1412`) is LANDED, in a new unit
+> `port/code/hud.c`, one statement per retail word, **119 of 119 instructions cited** (`cite_diff`) and
+> **119 = 119 with the five printed "differences" all NAME-vs-ENCODING** (`asm_diff` - the same reading
+> AP-GF recorded). Its THREE callees are all landed and none borrowed (`PSMTXConcat` AP-FL, **the ROOT**
+> AP-FY - and this is the ONLY body in the tree that dispatches it - and `atn_Lockon_updateTargetTextures`
+> AP-FQ), so kind 52 runs the real pipeline behind one dispatch. **THE ENTRY IS A `b`, NOT A `bl`**:
+> `hud_projectWorldPoints` is `config/symbols.txt` 0x8009F444, **`size:0x4`**, and its whole body is
+> `b 0x8009F4AC` - a TAIL BRANCH, so no `bl` names the body anywhere in the image (which is why
+> `port_boot_order.py` has always listed it as "never called") and its saved LR is its caller's
+> caller's - both models declare 0. **AND THE DECOMPILED CALLER LOST BOTH ARGUMENTS**:
+> `src/game_hud.c:1375` renders it as `atn_HUD_projectWorldPoints();` with none, and its ADDRESS is
+> taken into a table at `src/game_hud.c:874-876`, so it is NOT dead - a native build that reached that
+> entry would call the body with whatever is in rcx/rdx. Recorded as a known hazard, priced against
+> that table entry, NOT guarded (a guard is a statement with no retail word). **THE CASE**: kind 52,
+> `TLS_CASE_KINDS` 52 -> 53, an EIGHT-ROW lattice over the body's own branch bits
+> (`self->0x6c & 0x400`, `*(lbl_8087EFB4+0x2f8) == 4`, `self->0x80 != 0`, the lockon tail) with
+> `count = (m/8) % 4`; 2 048/53 gives **38 ordinals**, and the census is the formula's -
+> `cnt= 14/8/8/8`, **32 of 32 (row, count) cells reached**. The two halves of the `&&` are driven APART
+> (rows 2 and 3), so dropping EITHER conjunct is 3 differing lines. Nine planted blocks at
+> 0x22000..0x23713, clear of the ROOT's frame (0x817FF000) and the body's own (0x81801F40) - trap
+> (CCCC), and this body CALLS both. **THE ROOT'S SEEDING IS NOW ONE FUNCTION**
+> (`tls_case_md_seed`, the `self` block a parameter) because kind 52 hands the ROOT **its own object**
+> as the ROOT's `self` - trap (VVV) applied before the fact, and the ROOT's ten rows (the `-1` path
+> included, so `nr=` reads 3 or 5) are still walked. **THE FIRST DIFFERING CASE WAS ONE FIELD OF ONE
+> LINE**: `la=7FC00000` vs `7F800001`, a NaN through a float ARGUMENT register - the oracle honours
+> cpu.c's f32->f64->f32 round trip (which QUIETS it), the port's `tls_bef32_ld`/`st` pair is
+> BIT-PRESERVING per this layer's bytes-not-`float` rule (**trap (TTTT)**: trap (AAAA) one level out);
+> the alpha and vec2 are now seeded FINITE and that cell is DERIVED, NOT DRIVEN. **THE THIRD READING
+> FOUND ITS OWN OPERAND RANGE (trap (VVVV))**: `build/a7_third.py` recomputes kind 52's whole line from
+> the lattice (both concatenations, the loop, both digests, `nr=`/`w5c=`, `la=`/`lt=`) and reads
+> NEITHER C file; its first run read **37 of 38**, one `dd=`, because `-256..255` is exact for ONE
+> product but this body concatenates TWICE and the composed chain reaches 1.5e8, past f32's 2^24 -
+> index 688 is the only one of the 38 where the rounding shows. `-16..15` bounds the chain at 38 416
+> and it reads **76 compared, 0 mismatched**. **EIGHT MUTATIONS**: 24 / 15 / 3 / 3 / 35 / 9 / 24 / **0**
+> - and **M7 READ 0 TWICE BEFORE IT READ 24, BOTH TIMES A CASE HOLE (trap (UUUU))**: `self->0x7c` shared
+> bit 3 with the equality, and after that was fixed `obj->0x104` (the lockon's target COUNT) was STILL
+> driven from bit 3, so a wrong entry looped zero times. One bit, two guards, two rounds - and the
+> instrument that found it is a MUTATION, because `differing: 0` was true before and after. **M8's 0 is
+> CORRECT (trap (QQQQ))**: the caller's `self->0x7c != 0` guard is REDUNDANT because
+> `atn_Lockon_updateTargetTextures`'s own first instruction returns on a zero target - an EQUIVALENT
+> PROGRAM. Two of the mutations were the MUTATION's fault first (M6's first version crashed - (BBBB);
+> M2 reads 15 not 18 because three of eighteen pairs commute). **THE TRACKED TEST** adds 17 checks and
+> ITS first failure was its own assumption (trap (XX), the sixteenth). **WHAT MOVED, ALL MEASURED**:
+> the link's gap **165 -> 164 distinct** (its first move in twelve batches), `CALLED 163 = A159+B1+C2+D1`,
+> identity **`229 = RESOLVED 65 + still-missing 164`**; data layer **`611 = 383 + 225 + 3`** with
+> `NEWLY undefined (1): lbl_8087EF40` explained and then placed; units 22 -> **23**, checks 594 ->
+> **611**; `port_code_price.py` **164 = 163 + WinMain, share 0.488 % -> 0.146 %** (provenance config
+> 18 -> 17, `--check-addresses` 20 -> **19 checked, 0 FAILED**); `READY 152 -> 151 / BLOCKED 12`;
+> native link pass 1 **163 distinct**, LINKED, `--run` exit 0, `--entry` still HALTS at
+> `__init_cpp_exceptions`. `port_chain.py` reads **0 bodies** for it and for the ROOT. **No runner byte
+> moved** - binary still `A305A6E7...`, manifests still `21DD1C9A...`, `0 of 2 259`, reconcile 2 887 -
+> so **no gate is owed**; the control is `base_next69` (321 000 blks at frames 180 AND 300, shadow 0
+> page(s) differ, exit 0, 34.6 s). Detail: `docs/PHASE1_CODE_LAYER.md` §40.
+
+> **§5c.46 AP-GF (BATCH 30): THE LAST BODY OF PHASE 1 HAD THE WRONG ADDRESS IN THE TOOL THAT
 > RESOLVES IT, AND THE CROSS-CHECK THAT WAS SUPPOSED TO CATCH IT DID NOT EXIST — AND COULD NOT HAVE
 > FAILED IF IT HAD.** The next item was `atn_HUD_projectWorldPoints` (476 B, "0.342 %"). Reading its
 > retail stream found three things before finding the body. **(1) THE ADDRESS**: the ELF rebuild
@@ -35,7 +91,7 @@
 > address column, and `--check-addresses` is implemented for real (chunk label + `blr` + config size ==
 > census bytes). Measured: **`address provenance: config 18, config-base 1, map 1, name 144, none 1` -
 > ZERO from the ELF**, and **20 checked, 0 FAILED**. `tools/port_bytes.py` gains the same source:
-> **`name 145 / map 1 / config 18 / ELF 0`**, so the "**14 UNVERIFIED ELF addresses**" the briefs have
+> **`name 145 / map 1 / config 17 / ELF 0`**, so the "**14 UNVERIFIED ELF addresses**" the briefs have
 > quoted since AP-EY is **zero**, and its one RETARGET (`bloom_processPasses`) flips to AGREE.
 > **AND THE (IIII) HOLE WAS ONE LEVEL DOWN AGAIN**: the census is keyed by the `asm` block's own name,
 > so `PlayRecordCallback_805F7050` had NO census row — its size read 0, and the "450 B" these briefs
@@ -50,7 +106,7 @@
 > ROOT's own blocks or the harness dies exactly as AP-GC's did on a zero cursor: that is a batch of its
 > own, and it can now start from an address checked three ways. **`main` (0x80479A18, 318 asm lines,
 > closure 3 823 bodies) is still what item 0c owes, and it is 2-3 batches.** **AND THE QUEUE GRAPH WAS
-> BUILT ON THOSE ADDRESSES, SO IT MOVES TOO**: `port_boot_order.py` now reads **READY 152 / BLOCKED 12**
+> BUILT ON THOSE ADDRESSES, SO IT MOVES TOO**: `port_boot_order.py` now reads **READY 151 / BLOCKED 12**
 > (was **157 / 3**), **1 of the missing is ON the entry path** (was 0 — and it is
 > `dungeon_initGlobalContext` at layer 3, NOT this body), and **96 of 164 are called somewhere in the
 > retail text** (was 82 of 160). The poisoned artifact was `build/retail_addr.tsv`, which carried
@@ -449,7 +505,7 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
 **And Phase 1 has moved TWENTY-SEVEN batches since AP-FC without touching it**: the code layer is now
-**`229 = RESOLVED 64 + still-missing 165`** — **164 real bodies plus the CRT's `WinMain` fallback**
+**`229 = RESOLVED 65 + still-missing 164`** — **164 real bodies plus the CRT's `WinMain` fallback**
 (`190 = 25 implemented + 165`), **`READY 157 / BLOCKED 3`**, **91 + 49 + 594** vectors,
 **5/5 + 22/22** units, **989/989** (9 excluded), **0 incompatibles**, `NEWLY undefined: 0`. **THE BOOT PATH HAS NO
 MISSING SYMBOL LEFT** — `port_boot_order.py` prints no layer line at all and "of the missing: 0 are on
@@ -461,7 +517,7 @@ pipeline runs on it. **AND SINCE AP-GE IT RUNS THE GUEST'S OWN START-UP**: `--en
 `.ctors` (101 constructors) and halts at `__init_cpp_exceptions`, the first, BY NAME — a body that is in
 no gap, no price list and no closure. **AND SINCE AP-GF THOSE SAME TOOLS RESOLVE THE DECOMP'S NAMES
 CORRECTLY**: the decomp's own linker config, not the rebuild's ELF, is the address table — which moved
-the readiness graph to `READY 152 / BLOCKED 12` and put **1** of the 164 on the entry path.
+the readiness graph to `READY 151 / BLOCKED 12` and put **1** of the 164 on the entry path.
 **`atn_Model_updateMatrices` reads 0 bodies (AP-FY) and `atn_HUD_projectWorldPoints` — at
 0x8009F4AC, 476 B, ITS OWN ROOT, 0.342 % by the tracked inventory and 0.357 % by the newer census — is
 the last body of the Phase 1 timeline and is writable NOW.**
@@ -472,20 +528,20 @@ the last body of the Phase 1 timeline and is writable NOW.**
 |---|---|
 | runner | **2 259** enabled manifest rows (**335** commented: 113 `UNPROVEN`, 210 `HELD`), `port_split_bl.py --check-rows` **0 of 2 259**, reconcile clean (**2 887** rows defined), binary **`A305A6E731EE612E204EC48E9D67F31D88AA8E9A393D3F23E28CFA97C63648B6`**, manifests **`21DD1C9AED54B2BB80532B96C5DB04D10C74D308BF71C2A3C1B9F00D8BC515C7`** on both, 537 `port/native/fn_*.c` body files |
 | gate | **PASS attempt 1**, `logs_ap/gate_b101_penult_ship.log` — **still describes the tree**, because AP-EY … AP-FZ rebuilt nothing the runner links |
-| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 22/22`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`594 passed, 0 failed`** · `link: 165 distinct` · `CALLED 164 = A 160 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` (`WinMain`) · **`229 = RESOLVED 64 + still-missing 165`** · **`NEWLY undefined: 0`** (AP-GA re-derived the baseline, and made it TRACKED: `port/link_baseline_ga.txt`, 229 names - the 228 lived in a gitignored artifact and was captured while the data layer still placed a FUNCTION). AP-GC added the 21st unit (`focus_dma.c`) and 12 checks; **AP-GE added the 22nd (`port/code/init_user.c`) and 16** |
-| native link | `python tools/port_native_link.py [--run] [--call <symbol>] [--entry]` → **pass 1 asks the LINKER for the gap (164 distinct, NO truncated line)**, **pass 2 stubs every gap symbol and LINKS**, and `--run` **executes the platform's boot sequence and prints it**: exit 0, entry 0x80004050, 10 sections, static end 0x808893B0, arena 0x8089B3C0..0x81700000, SDA 0x808856C0/0x808885A0, timebase 60750000 Hz, 164 stubs / 0 reached. **`--call` starts the guest at a named body** (`OSGetMEM1ArenaLo` → 0x8089B3C0; `fn_8061BB70` → `HALT: IOS_Close (not native yet)`). **THE FIRST NATIVE EXECUTION (AP-GA).** The old 548 → 166 → 164 ladder is history; the wall was ONE function placed as data, not a code model, and AP-FZ's (FFFF) is corrected (true for function symbols, false for data). **AP-GC: the build's first REAL memory side effect is live** (the DMA engine), and `port/code/focus_dma.c` is on the skip list because the tree's `OSCache.o` already defines `fn_805ED460` - linking both is `multiple definition` (measured). **AP-GE: `--entry` runs the retail's own start-up order as far as it exists** — platform boot → `__init_user` → `__init_cpp` → the DOL's `.ctors` (101 constructors, printed) → **`HALT: guest call to __init_cpp_exceptions (0x80696578)`**, named by a resolver built from the image's own table |
+| Phase 1 layer | `python tools/port_platform.py` → `platform layer: 5/5` · **`code layer: 23/23`** · **`91 passed, 0 failed`** · **`49 passed, 0 failed`** · **`611 passed, 0 failed`** · `link: 164 distinct` · `CALLED 163 = A 159 + B 1 + C 2 + D 1` · `REFERENCE-ONLY (DATA) 0` · `absent 1` (`WinMain`) · **`229 = RESOLVED 65 + still-missing 164`** · **`NEWLY undefined: 0`** (AP-GA re-derived the baseline, and made it TRACKED: `port/link_baseline_ga.txt`, 229 names - the 228 lived in a gitignored artifact and was captured while the data layer still placed a FUNCTION). AP-GC added the 21st unit (`focus_dma.c`) and 12 checks; **AP-GE added the 22nd (`port/code/init_user.c`) and 16** |
+| native link | `python tools/port_native_link.py [--run] [--call <symbol>] [--entry]` → **pass 1 asks the LINKER for the gap (163 distinct, NO truncated line)**, **pass 2 stubs every gap symbol and LINKS**, and `--run` **executes the platform's boot sequence and prints it**: exit 0, entry 0x80004050, 10 sections, static end 0x808893B0, arena 0x8089B3C0..0x81700000, SDA 0x808856C0/0x808885A0, timebase 60750000 Hz, 163 stubs / 0 reached. **`--call` starts the guest at a named body** (`OSGetMEM1ArenaLo` → 0x8089B3C0; `fn_8061BB70` → `HALT: IOS_Close (not native yet)`). **THE FIRST NATIVE EXECUTION (AP-GA).** The old 548 → 166 → 164 ladder is history; the wall was ONE function placed as data, not a code model, and AP-FZ's (FFFF) is corrected (true for function symbols, false for data). **AP-GC: the build's first REAL memory side effect is live** (the DMA engine), and `port/code/focus_dma.c` is on the skip list because the tree's `OSCache.o` already defines `fn_805ED460` - linking both is `multiple definition` (measured). **AP-GE: `--entry` runs the retail's own start-up order as far as it exists** — platform boot → `__init_user` → `__init_cpp` → the DOL's `.ctors` (101 constructors, printed) → **`HALT: guest call to __init_cpp_exceptions (0x80696578)`**, named by a resolver built from the image's own table |
 | code layer | `port/code/`: `tls_ppc_fp.c`, `vec.c`, `mtx.c` (3 bodies incl. `PSMTXConcat`), `gauge.c`, `gx_vertex_cache.c`, `net_sdk_025.c`, `audio_mix.c`, `cocoon_shockwave.c`, `town.c`, `strings.c`, `dungeon.c` (8 bodies + `mem_getAllocSize` + `mem_alloc`), `lockon.c`, `cache.c` (the HID0 trio, `fn_805ED2C0`, `DCZeroRange`, `fn_805ED5A0`, **`fn_805ED400` = LOAD, `fn_805ED430` = STORE** - AP-GC corrected both directions), `depth.c`, `minimap.c`, **`focus.c` (6 bodies: `fn_8009A490`, `fn_8009A504`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`)**, `event_mgr.c`, `radar.c` (4 bodies), **`compass.c` (`fn_800910D4`)**, `tls_guest_call.c`, **`focus_dma.c` (AP-GC: the harnesses' transcription of the tree's COMPILED `fn_805ED460`, excluded from the native link)**, **`init_user.c` (AP-GE: `__init_user` + its `static __init_cpp` — the ENTRY CHAIN; it does NOT define `exit`, which is why `init_user.c` stays excluded)**, `code_test.c` (**594 checks**), `code_cases.h` (**52 kinds**), `oracle_ref.c`, `code_probe.c`. Headers: `tls_ps.h`, `tls_guest_call.h`, `tls_guest_api.h` (**56 prototypes + 25 extern data symbols**; a trailing comment after a `;` makes a prototype invisible to the census, so keep declarations bare), `tls_platform.h` (part 6: the locked scratchpad, `tls_platform_dma_u/l`, and AP-GC's decode + `tls_platform_lc_dma` engine + transfer counter) |
 | the host names | `python tools/port_host_names.py [--check]` -> **CHECK: PASS**: 2 870 tree-defined external names, 56 host-infrastructure references, **0** of them served by the tree; only **`exit`** of AP-GA's eight is tree-defined, and it no longer is - `build/native.exe`'s `exit` is the **CRT's** again (`0x140002ae88`), proven behaviourally by `build/host_exit_probe.c` (a `main` that returns: **0xC0000005** before, **0** after) |
-| the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**52 kinds**) · **`python build/a6_shape.py <out>`** → the shape census (52 kinds at 39/40, the bare-payload kind set, and kind 51's cell census) · **`python build/a6_third.py`** → a third implementation of kind 51's every field, 78 lines / 0 mismatched · **`python build/a6_mutations.py`** → 8 / 27 / 39 / 39 / 39 differing · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
-| the prototypes | `python tools/port_code_proto.py` → **56 implemented = 56 defined + 0** · call sites **28 = compatible 18 + refused 10 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`). The 6 argument-less refusals are `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211`, `:218`; the 4 new ones are `fn_805ED400`/`fn_805ED430` at `OSCache.c:55/58/72/75` — **"the unit has no visible prototype"**, which is a SCANNER limitation, not a type conflict (`include/revolution/os/OSCache.h:24` declares them and the tree compiles). **The AP-FL…AP-GE bodies have NO call site at all** (called only from `asm` bodies, or by nothing at all: `__init_user` is called by `__start`, which has no body) — and the scanner is COMMENT-BLIND |
-| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --map build/symbols.map --rsp build/defsym_args.rsp` → **census 610 = placed 382 + CODE 225 + unresolved 3** (AP-GA moved ONE symbol, `PlayRecordCallback_805F7050`, from DATA to CODE; **AP-GE placed ONE, `_ctors`**, MAP bucket 9 → 10), **372 from the name + 10 from the map**, **11 suffix cross-checks: 11 agree / 0 conflict**, all 382 in MEM1, 382 lines in the rsp. The `6D73C09F…` value the earlier briefs quoted is **NOT reproducible by any tool in the tree** — treat the CENSUS as the fixed point. **`port/defsym_extra.txt` is TRACKED and must stay complete** (AP-FG trap (b)) |
-| the queue as a graph | `python tools/port_boot_order.py` → **165 missing** (164 bodies + the CRT's `WinMain` fallback), **READY 152 / BLOCKED 12** (AP-GF: it was **157 / 3** while three addresses pointed at other functions — the graph is built BY ADDRESS, so it inherits every address error), **`of the missing: 1 are on the entry path`** → **`dungeon_initGlobalContext` at layer 3** (it was 0), **96 of 164 are CALLED somewhere in the retail text** (was 82 of 160), addresses resolved **config 18 / map 1 / name 145**. The `.tsv` it used to prefer is now a HINT unless its verdict is a real derivation (**`NOT-FOUND` is not a correction**). Fan-in still **`fn_80716420`**. 5 unresolved: `IOS_Close`, `IOS_Ioctl`, `WinMain`, `dvd_prepareDriveReset`, `net_listRemoveNode` |
-| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies. **`atn_HUD_projectWorldPoints` reads 1 body / 476 B - ITS OWN ROOT** and **`atn_Model_updateMatrices` 0 bodies**, with `DCZeroRange`, `PSMTXConcat`, `atn_Matrix_copy`, `atn_Matrix_concat`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`, `fn_8009A490`, `fn_8009A504`, `fn_80476130`, `fn_80090834`, `fn_800908FC`, `fn_800909B0`, `fn_80090C58`, `fn_800910D4`, `fn_805ED460` and `fn_805ED5A0` reached-and-native. **This is the tool the last TEN batches were chosen by.** It prices `asm` bodies only: a COMPILED callee is listed under "OUTSIDE src/'s asm bodies" and is **not** priced |
+| the proof | `python tools/port_code_check.py` → `cases compared: 2048 ; differing: 0` (**53 kinds**) · **`python build/a6_shape.py <out>`** → the shape census (52 kinds at 39/40, the bare-payload kind set, and kind 51's cell census) · **`python build/a6_third.py`** → a third implementation of kind 51's every field, 76 lines / 0 mismatched (38 ordinals x 2 files) · **`python build/a6_mutations.py`** → 8 / 26 / 38 / 38 / 38 differing · `frsqrte`: of 4 096 sampled positive inputs the project's estimate model and an exact 1/sqrt differ in the ESTIMATE for 1 794 and after the caller's Newton step for 177 |
+| the prototypes | `python tools/port_code_proto.py` → **57 implemented = 57 defined + 0** · call sites **29 = compatible 18 + refused 11 + unclassified 0** · **0 incompatibles** · **0 header promises** · 1 RETURN-TYPE (`game_map.c:37`). The 6 argument-less refusals are `game_stage_bgm.c:207`, `game_quest_reward.c:108`, `game_drv_gx_tex_cache.c:177`, `game_net_sdk_025.c:173`, `game_depth.c:211`, `:218`; the 4 new ones are `fn_805ED400`/`fn_805ED430` at `OSCache.c:55/58/72/75` — **"the unit has no visible prototype"**, which is a SCANNER limitation, not a type conflict (`include/revolution/os/OSCache.h:24` declares them and the tree compiles). **The AP-FL…AP-GE bodies have NO call site at all** (called only from `asm` bodies, or by nothing at all: `__init_user` is called by `__start`, which has no body) — and the scanner is COMMENT-BLIND |
+| data layer | `python tools/port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from port/defsym_extra.txt --map build/symbols.map --rsp build/defsym_args.rsp` → **census 611 = placed 383 + CODE 225 + unresolved 3** (AP-GA moved ONE symbol, `PlayRecordCallback_805F7050`, from DATA to CODE; **AP-GE placed ONE, `_ctors`**, MAP bucket 9 → 10), **372 from the name + 10 from the map**, **11 suffix cross-checks: 11 agree / 0 conflict**, all 382 in MEM1, 382 lines in the rsp. The `6D73C09F…` value the earlier briefs quoted is **NOT reproducible by any tool in the tree** — treat the CENSUS as the fixed point. **`port/defsym_extra.txt` is TRACKED and must stay complete** (AP-FG trap (b)) |
+| the queue as a graph | `python tools/port_boot_order.py` → **164 missing** (163 bodies + the CRT's `WinMain` fallback), **READY 151 / BLOCKED 12** (AP-GF: it was **157 / 3** while three addresses pointed at other functions — the graph is built BY ADDRESS, so it inherits every address error), **`of the missing: 1 are on the entry path`** → **`dungeon_initGlobalContext` at layer 3** (it was 0), **96 of 164 are CALLED somewhere in the retail text** (was 82 of 160), addresses resolved **config 18 / map 1 / name 145**. The `.tsv` it used to prefer is now a HINT unless its verdict is a real derivation (**`NOT-FOUND` is not a correction**). Fan-in still **`fn_80716420`**. 5 unresolved: `IOS_Close`, `IOS_Ioctl`, `WinMain`, `dvd_prepareDriveReset`, `net_listRemoveNode` |
+| the closure pricer | `python tools/port_chain.py <symbol>` → the transitive closure from the `asm` bodies. **`atn_HUD_projectWorldPoints` reads 0 bodies (AP-GG landed it), `atn_Model_updateMatrices` 0** and **`atn_Model_updateMatrices` 0 bodies**, with `DCZeroRange`, `PSMTXConcat`, `atn_Matrix_copy`, `atn_Matrix_concat`, `fn_80099F74`, `fn_8009A018`, `fn_8009A0F8`, `fn_8009A2C0`, `fn_8009A490`, `fn_8009A504`, `fn_80476130`, `fn_80090834`, `fn_800908FC`, `fn_800909B0`, `fn_80090C58`, `fn_800910D4`, `fn_805ED460` and `fn_805ED5A0` reached-and-native. **This is the tool the last TEN batches were chosen by.** It prices `asm` bodies only: a COMPILED callee is listed under "OUTSIDE src/'s asm bodies" and is **not** priced |
 | the retail reader | `python tools/port_retail.py <addr> <bytes> [--follow]` → a function's retail instruction stream with its `bl`/`b` targets named. **This is the SECOND READING the method requires** |
 | the entry chain (AP-GE) | `python tools/port_entry_chain.py` → **11 bodies / 3 496 B** from the boot vector, `__init_user` now reading **native** instead of INVISIBLE, and a second section for **the `.ctors` table: DOL data2 0x8072D2A0, 101 non-zero words, first NULL 0x8072D434, first body `__init_cpp_exceptions` (0x80696578), 13 `native` / 88 `INVISIBLE`**. The 101 are reachable through NO `bl` in the image, so this section is the only static instrument that sees them (trap (PPPP)). `build/ctors_probe.py` derives the same census from `build/guest_image.mem1`; `code_test.c`'s `test_init_user()` re-measures it off the LOADED image; `port_native_link.py --entry` reaches the first one at RUN TIME |
-| address provenance | `python tools/port_bytes.py` → **`name 145 / map 1 / config 18 / ELF 0`** (AP-GF: the DECOMP'S OWN LINKER CONFIG `config/symbols.txt` is now a source, and it settles the addresses the rebuild ELF got wrong - the "14 UNVERIFIED ELF addresses" these briefs quoted since AP-EY is **zero**). `port_boot_order` no longer prints its WARNING. **`build/symbols.map` has NO `PSMTX*`/`atn_Matrix_*` entry at all** — AP-FL located its three bodies from the instruction stream |
-| code layer, priced | `python tools/port_code_price.py [--check-addresses]` → **165 = 164 with a chunk label + 1 with NEITHER (WinMain)**, total measured share **0.488 %** (the tracked inventory snapshot) or **0.503 %** (the newer `logs_ap/coverage.tsv` - **the tool prints the divergence**), of which **0** is left in a runner port body. The table now prints each symbol's ADDRESS, resolved `fn_<ADDR>` → `symbols.map` → **`config/symbols.txt`** → `config-base` → the ELF as a counted fallback (**0 names now**). Top: `atn_HUD_projectWorldPoints` **0x8009F4AC, 0.342 %/476 B** (census 0.357 %), `fn_80209960` 0.026 %/2 560 B, `fn_802150F0` 0.015 %/4 944 B. **`--check-addresses` reads 20 checked / 0 FAILED**, and it tests the body's EXTENT (`blr` at `addr+size-4`), not merely that something exists there (trap (SSSS)). **This list is the LINK's undefined set, so it CANNOT see a body called only from `asm`** |
-| cheapest closures | `bloom_processPasses` 2/1 460 · `fn_8022A930` 7/5 696 · `fn_80209960` 7/5 696 · **`atn_HUD_projectWorldPoints` 2 bodies / 1 512 B** · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies** |
+| address provenance | `python tools/port_bytes.py` → **`name 145 / map 1 / config 17 / ELF 0`** (AP-GF: the DECOMP'S OWN LINKER CONFIG `config/symbols.txt` is now a source, and it settles the addresses the rebuild ELF got wrong - the "14 UNVERIFIED ELF addresses" these briefs quoted since AP-EY is **zero**). `port_boot_order` no longer prints its WARNING. **`build/symbols.map` has NO `PSMTX*`/`atn_Matrix_*` entry at all** — AP-FL located its three bodies from the instruction stream |
+| code layer, priced | `python tools/port_code_price.py [--check-addresses]` → **164 = 163 with a chunk label + 1 with NEITHER (WinMain)**, total measured share **0.146 %** (the tracked inventory snapshot) or **0.503 %** (the newer `logs_ap/coverage.tsv` - **the tool prints the divergence**), of which **0** is left in a runner port body. The table now prints each symbol's ADDRESS, resolved `fn_<ADDR>` → `symbols.map` → **`config/symbols.txt`** → `config-base` → the ELF as a counted fallback (**0 names now**). Top: `fn_80209960` 0.026 %/2 560 B and `fn_802150F0` 0.015 %/4 944 B (AP-GG REMOVED the 476-byte head, so **everything left is under 0.026 %**). **`--check-addresses` reads 19 checked / 0 FAILED**, and it tests the body's EXTENT (`blr` at `addr+size-4`), not merely that something exists there (trap (SSSS)). **This list is the LINK's undefined set, so it CANNOT see a body called only from `asm`** |
+| cheapest closures | `bloom_processPasses` 2/1 460 · `fn_8022A930` 7/5 696 · `fn_80209960` 7/5 696 · **`atn_HUD_projectWorldPoints` 0 bodies - LANDED** · `dialog_renderWindow` **460 bodies** · `quest_updateFlow` **493 bodies** |
 | image | `orig/main.dol` is the load source (retail, 8 178 976 B, entry 0x80004050, 10 sections, bss 0x807C66C0 + 0xC2CF0 = 0x808893B0). `build/SLSEXJ/main.elf` is the decomp's REBUILD and is **NOT the load source and NOT an address table** |
 | derived boot values | `_stack_end` 0x808893B0, `_stack_addr` 0x808993B0, `_db_stack_addr` 0x8089B3B0, `__ArenaLo` 0x8089B3C0, `__ArenaHi` 0x81700000, `_SDA_BASE_` 0x808856C0 (r13), `_SDA2_BASE_` 0x808885A0 (r2) |
 | the locked scratchpad | **0xE0000000 + 64 KiB, mapped**; 512 tags of 32 B; `tls_platform_lc_dcbz_l` is cpu.c's `ppc_dcbz_l`; a machine check there is a NAMED FATAL. `dcbz` (NOT `_l`) has **no cpu.c model** — the reference is the chunk's inline rendering (§25.5). **HID2's queue field is bits 24..27 = `(HID2 >> 24) & 0xF`** (AP-FV corrected this; it was 8..11 for two batches) - **and AP-GC's engine DRAINS it on every transfer** |
@@ -499,7 +555,7 @@ the last body of the Phase 1 timeline and is writable NOW.**
 ## Do first — one control run, and believe it before anything else
 
 ```powershell
-pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next69 -Frames 900
+pwsh -NoProfile -File logs_ap\perf\cadence_run.ps1 -Tag base_next70 -Frames 900
 ```
 
 `TLS_*` is scrubbed by the script; take `logs_ap/HOST.lock`, delete it after, ONE `tls_runner` at a
@@ -527,15 +583,15 @@ python tools/port_code_check.py              # cases compared: 2048 ; differing:
 python build/a6_shape.py build/code_check/probe.out   # SHAPE CENSUS: PASS (52 kinds at 39/40, no unexpected bare kind)
 python build/a6_third.py                     # THIRD READING: 78 compared, 0 mismatched
 python build/a6_mutations.py                 # 8 / 27 / 39 / 39 / 39 differing (the case set's POWER)
-python tools/port_code_proto.py              # 56 = 56 + 0 ; call sites 28 = 18 + 10 refused ; 0 incompatibles
+python tools/port_code_proto.py              # 57 = 57 + 0 ; call sites 29 = 18 + 11 refused ; 0 incompatibles
 python tools/port_chain.py atn_HUD_projectWorldPoints   # 1 body / 476 B — the last body of Phase 1
 python tools/port_chain.py atn_Model_updateMatrices     # 0 bodies to write
 python tools/port_chain.py InitMetroTRK_BBA             # 133 bodies — REFUSED as an entry-chain batch
-python tools/port_boot_order.py              # 165 missing (164 + the CRT's WinMain), READY 152 / BLOCKED 12 ; 1 ON the entry path (dungeon_initGlobalContext, layer 3) ; 96 of 164 called somewhere
+python tools/port_boot_order.py              # 164 missing (163 + the CRT's WinMain), READY 151 / BLOCKED 12 ; 1 ON the entry path (dungeon_initGlobalContext, layer 3) ; 96 of 164 called somewhere
 python tools/port_entry_chain.py             # 11 bodies ; __init_user native ; .ctors 101 / 13 native / 88 INVISIBLE
 python tools/port_code_price.py              # the ranked 165 (164 bodies + WinMain), each with its ADDRESS
 python tools/port_code_price.py --check-addresses   # 20 checked / 0 FAILED - `blr` at addr+size-4, not just "a label exists"
-python tools/port_bytes.py                   # name 145 / map 1 / config 18 / ELF 0
+python tools/port_bytes.py                   # name 145 / map 1 / config 17 / ELF 0
 python tools/port_build.py --src port/generated/c_only_be --out build\port_be --be --endian-scan   # 989/989, 9 excluded
 python tools/port_host_names.py --check    # PASS: no host-infrastructure reference is served by a tree body,
                                              # the four protecting units are still EXCLUDED, no guest body
@@ -605,17 +661,17 @@ body is a session of its own and its closure is the game, but the mechanism does
 as the `--call` instrument (measured: `--call fn_8061BB70` → `HALT: IOS_Close (not native yet)`);
 **(c)** is refused as the DESTINATION.
 
-**0d. THE BODY WORK IS STILL THERE, AND SINCE AP-GF IT STARTS FROM A CORRECT ADDRESS.**
-`atn_HUD_projectWorldPoints` (**0x8009F4AC**, 476 B, **0.357 % by the census of record**, 0.342 % by the
-older inventory snapshot, `src/game_hud.c:1412`) is the LAST body of the Phase 1 timeline and its
-closure is **1 body / 476 B: itself**, so it is writable any session — but AP-GF measured why it is not
-a half-session after all: it calls THREE LANDED bodies (`PSMTXConcat`, **`atn_Model_updateMatrices` —
-the ROOT, whose 0x3c0-byte destination and 240-word payload a case for this kind must seed** — and
-`atn_Lockon_updateTargetTextures`), so its case set has to bring the ROOT's blocks with it or the
-harness dies the way AP-GC's did on a zero cursor. Everything left after it is under 0.026 %. The whole
-remaining set is **0.488 % of measured dispatch by the tracked inventory and 0.503 % by the newer
-census** — i.e. finishing all of Phase 1 moves a number that has not moved the thing anyone watches.
-**Two batches, and the FIRST one is `main`.**
+**0d. PAID IN AP-GG: THE LAST BODY OF THE PHASE 1 TIMELINE IS LANDED.**
+`atn_HUD_projectWorldPoints` (**0x8009F4AC**, 476 B, **119 instructions**, `src/game_hud.c:1412`) is
+written, compared over **2 048 cases / `differing: 0` on 53 kinds**, audited to **119 of 119 citations**,
+emitted by a THIRD implementation from its own eight-row lattice, and measured by **eight mutations** -
+all of it in `docs/PHASE1_CODE_LAYER.md` §40. Its closure is **0 bodies** and the ROOT's is **0**.
+**AP-GF PRICED IT AT TWO BATCHES AND IT WAS ONE**, because the ROOT's eleven planted blocks were
+extracted into ONE shared function (`tls_case_md_seed`) instead of copied: the case set was the batch
+and the body was the easy half. **WHAT IS LEFT IS `main`** (0x80479A18, **1 160 B / 318 asm lines at
+`src/game_event_cutscene_actor.c:463`**, closure **3 823 bodies**) - item 0c's remaining debt, 2-3
+batches of its own. The whole remaining price list is **0.146 %** of measured dispatch and every name
+in it is **under 0.026 %**: finishing it moves a number that has not moved the thing anyone watches.
 
 **1. THE MECHANISM IS PROVEN END TO END EIGHTEEN TIMES — REPEAT IT, AND DO NOT RE-DERIVE IT.** Eight
 steps, all on disk:
@@ -654,12 +710,14 @@ steps, all on disk:
 8. `python tools/port_platform.py` — the identity must add up and `NEWLY undefined` must be explained,
    then `port_code_proto.py` must read 0 incompatibles, then `port_build.py --be` must read 990/990.
 
-**2. `atn_HUD_projectWorldPoints` (476 B, 0.342 %, `src/game_hud.c`) is the LAST body of Phase 1 and
-it can be done any session** (item 0d): its closure is 1 body / 476 B - itself. It reads
-`OSLockMutex`/`OSUnlockMutex`/`OSGetCurrentThread`/`OSGetMEM1Arena*`/`OSGetMEM2Arena*`/
-`OSSleepThread`/`OSWakeupThread` and the whole landed compass/lockon/focus machinery; its case set
-needs the platform's thread stubs, which `port/platform/test_guest_stubs.c` already has. Nothing
-lands after it: everything in `port_code_price.py` is under 0.026 %.
+**2. `atn_HUD_projectWorldPoints` IS DONE, AND WHAT IT LEAVES BEHIND IS THE TEMPLATE.** The batch that
+lands the NEXT body of this shape inherits three things it should REUSE rather than re-derive:
+`tls_case_md_seed` (a body with two callers gets ONE seeding function, with the `self` block a
+parameter); a third implementation whose OPERAND RANGE is chosen so the arithmetic the instrument
+cannot reproduce is EXACT (`build/a7_third.py`, trap (VVVV)); and a mutation harness that can find a
+case hole the comparison cannot (`build/a7_mutations.py`, trap (UUUU) - two of its eight read 0 before
+the case was fixed). **The instruments that caught the last three defects in this batch were a
+MUTATION (twice) and the THIRD READING (once); `differing: 0` caught none of them.**
 
 **3. THE THIRD READING IS STILL THE INSTRUMENT THAT CATCHES THE SHARED MISREADING** (trap (UUU)):
 `build/asm_diff.py` (two readings, mechanical), `tools/cite_diff.py` (citations, catches
@@ -985,6 +1043,28 @@ instruction diff put them. **The test that can fail is about the body's EXTENT**
 `addr + size - 4` is `blr`, and the config's size equals the census's byte count. And a docstring is a
 claim like any other: `--check-addresses` described an instrument that did not exist.
 
+**(TTTT) A FLOAT THAT CROSSES AN ARGUMENT REGISTER IS NOT A LOAD/STORE ROUND TRIP.** The alpha is
+`lfs`'d and passed in f1; cpu.c's model round-trips it through f64 (which QUIETS a signalling NaN) while
+`tls_bef32_ld`/`tls_bef32_st` preserves the BITS, per this layer's bytes-not-`float` rule. ONE case of
+2 048 differed, in ONE field (`la=`), and the shape named it. A float field that is only passed on is a
+derived-not-driven cell until both sides agree on the NaN policy.
+**(UUUU) TWO GUARDS DRIVEN FROM ONE BIT IS A CASE HOLE, AND THE FIX IS ONE BIT PER GUARD - MEASURED
+TWICE IN ONE FIELD.** `self->0x7c` shared bit 3 with the tail's equality, so dropping the equality read
+0 differing; the fix shared nothing and STILL read 0, because `obj->0x104` (the lockon's target count)
+was also driven from bit 3, so a wrong entry looped zero times. A guard is observable only if the thing
+it guards DIFFERS on the rows where it is false - and only a MUTATION finds this class.
+**(VVVV) A THIRD IMPLEMENTATION'S OPERAND RANGE IS PART OF THE INSTRUMENT, AND THE BOUND IS THE
+COMPOSED CHAIN.** `-256..255` is exact for one `PSMTXConcat`, but this body concatenates twice, so the
+second pass multiplies a product of two integers by a third and reaches 1.5e8, past f32's 2^24. 37 of
+38 lines agreed and one `dd=` did not. A third reading is independent of the FPU only if its operands
+make the FPU irrelevant.
+**(WWWW) THE RETAIL'S ONLY ENTRY TO A BODY CAN BE A `b`, AND THEN NO `bl`-SCAN SEES IT.**
+`hud_projectWorldPoints` is `size:0x4` at 0x8009F444 and its body is `b 0x8009F4AC` - a tail branch,
+which does NOT write LR, so the body's saved LR is its caller's caller's. The decompiled caller is a C
+function that lost BOTH arguments while its own ADDRESS is taken into a table. A body can be reachable,
+argument-bearing and invisible to every call-based instrument at once; the tells are the config's
+`size:0x4`, the chunk's own `b`, and `port_code_proto.py`'s REFUSED call-site line.
+
 **Carried and still true**: every instrument clean is not attribution-neutral; a charge delta may be
 pure attribution; never bisect with a hand-rolled replica of the gate; a 900-frame non-dispatch
 over-counts ~5×; a manifest comment is not a row; a hold changes the manifest, so finalize holds
@@ -1108,8 +1188,10 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-GF` are used; **`AP-GG` is free**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-GG` are used; **`AP-GH` is free**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`. **The control tag for the
-next session is `base_next69`** (`base_next68` is AP-GF's — `base_next67` is AP-GE's and read 321 000
+next session is `base_next70`** (`base_next69` is AP-GG's and read 321 000 blks at frames 180 AND 300,
+shadow 0 page(s) differ, exit 0, 34.6 s — and AP-GG moved no runner byte, so it is the tag to REUSE if
+this one does not run a control either; `base_next68` is AP-GF's — `base_next67` is AP-GE's and read 321 000
 blks at frames 180 AND 300, shadow 0 page(s) differ, exit 0 - and AP-GF moved no runner byte, so it
 did not run one; AP-GD's `base_next66` and AP-GC's `base_next65` read the same).

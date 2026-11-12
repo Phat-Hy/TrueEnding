@@ -93,3 +93,22 @@ lbl_80880B98
 #  symbol is the entry chain's missing half and not a detail. `build/ctors_probe.py` prints the census;
 #  `port/code/code_test.c`'s `test_init_user()` re-measures it from the loaded image.
 _ctors
+
+#  AP-GG (BATCH 31): `atn_HUD_projectWorldPoints`'s TWO POINTER WORDS. Both are `.bss` words of the
+#  DOL (bss 0x807C66C0 + 0xC2CF0 = 0x808893B0), so the loader zeroes them and the GAME fills them at
+#  run time - which is exactly why the case plants them and why they must be placed: the body reads
+#  `lwz r3, -26380(r13)` and `lwz r0, -26496(r13)`, i.e. it loads a POINTER out of each, and a port
+#  that had no symbol for them could not build at all.
+#
+#    lbl_8087EFB4  holds a pointer to a struct: +0x2f8 is compared with 4, +0x2fc is dereferenced and
+#                  +0x124 into it is a Mtx (the concat arm's left operand), and +0x15c is the Mtx the
+#                  body hands to `atn_Model_updateMatrices` as its `a` argument.
+#    lbl_8087EF40  holds the base pointer of the GLOBAL MATRIX ARRAY the copy loop writes every
+#                  `dst[i]` into - before the concatenation, which is what makes the report's `g0=`
+#                  and `dg=` fields prove the ORDER.
+#
+#  Neither is referenced by any COMPILED unit (the body is an `asm` block `port_split` removed), so
+#  the link names both for the first time when this batch lands and this file is what keeps them
+#  placed if `build/` is ever wiped (AP-FA trap (d), AP-FG's lesson).
+lbl_8087EFB4
+lbl_8087EF40
