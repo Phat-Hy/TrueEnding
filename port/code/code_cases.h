@@ -120,6 +120,13 @@
 #define TLS_CASE_EVMGR_SELF  (TLS_CASE_SCRATCH + 0xEC00u)   /* the object                    */
 #define TLS_CASE_EVMGR_TGT   (TLS_CASE_SCRATCH + 0xEC80u)   /* the block `self->[4]` points at */
 
+/* 5c.46 AP-FU (BATCH 19): `fn_80090C58`'s ONE new operand - the WORD that holds the destination
+ * pointer. This body does not take a destination: r3 is the ADDRESS of a 4-byte guest pointer, the
+ * body reloads it three times per record and STORES `+0x30` back at the bottom, so the pointer word
+ * is part of the output and the case has to seed it. The block sits between AP-FR's `BLEND_OUT`
+ * (which ends at +0xE88F) and AP-FR's `DCZ` (0xEA00), so it collides with nothing. */
+#define TLS_CASE_AC_PP       (TLS_CASE_SCRATCH + 0xE900u)   /* 4-byte guest pointer, seeded   */
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -285,7 +292,13 @@ enum tls_case_fn {
 
     /* ---- AP-FT (BATCH 18): the ACCUMULATING radar leaf -------------------------------------- */
     TLS_CASE_ARBLEND = 43,       /* fn_800909B0 - dst = src[idx1]*w1 + src[idx2]*w2 (0x800909B0) */
-    TLS_CASE_KINDS = 44
+
+    /* ---- AP-FU (BATCH 19): the LAST radar leaf, and the only one whose subject is a POINTER ---
+     * `fn_80090C58` is `fn_800909B0` with a THIRD term, and its destination is not an argument: it
+     * is `*(u32*)r3`, reloaded three times per record and advanced by 0x30 at the bottom. So the
+     * kind's observable is the destination ARRAY *and* the caller's pointer word. */
+    TLS_CASE_ARBLEND3 = 44,      /* fn_80090C58 - *(u32*)pp = A*wA + B*wB + C*wC (0x80090C58) */
+    TLS_CASE_KINDS = 45
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -760,6 +773,45 @@ static unsigned int tls_case_ar_index(unsigned int index, unsigned int which) {
     static const unsigned char pair[4][2] = { { 0u, 1u }, { 3u, 2u }, { 2u, 0u }, { 1u, 3u } };
     unsigned int m = (index / (unsigned int)TLS_CASE_KINDS) / 4u;
     return (unsigned int)pair[m % 4u][which & 1u];
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FU (BATCH 19): `fn_80090C58`'s case set - the same two axes as `TLS_CASE_ARBLEND`
+ * (`count = m % 4`, and 0 IS SAFE because this loop is guarded) with the index axis widened from a
+ * PAIR to a TRIPLE, because the body has three terms.
+ *
+ * THE RADIX IS STILL MIXED AND THE DIVISOR IS STILL THE MODULUS ABOVE IT (AP-FN trap (AAA)):
+ * `count = m % 4`, `tuple = (m / 4) % 11`. 2 048 / 45 gives 45 ordinals, so `m / 4` runs 0..11 and
+ * every one of the eleven tuples occurs with all four counts except the last, which occurs once at
+ * count 0 - the predicted census is **12 / 11 / 11 / 11** and the run prints it.
+ *
+ * THE ELEVEN TUPLES ARE AP-FR's TWELVE WITH THE ROW THAT CONTAINS NO `3` DROPPED, and the reason is
+ * the one thing the tuple axis has to reach: index 3 is the LAST of the four source matrices, so a
+ * body that scaled by 0x30 and then masked, or that read `idx + 1`, has to differ from a correct one
+ * in EVERY position. Checked row by row: position A has 3 in rows 1, 4 and 9; position B in rows 2,
+ * 4 and 7; position C in rows 3, 6 and 10. Rows 4 (`{3,3,2}`), 6 (`{1,1,3}`) and 8 (`{0,0,2}`) put
+ * the SAME matrix in two terms with DIFFERENT weights, which is what separates "the term is missing"
+ * from "the weight is zero" - the discriminator AP-FT added after its own commutativity hole.
+ *
+ * THE THREE WEIGHTS ARE SEPARATE LCG STREAMS (`index * 11 + 4 + slot`, AP-FR's, extended to slot 2),
+ * so every eighth case hands all three `fmuls` a NaN, an infinity, a denormal or a +-0 out of the
+ * shared specials table, and the two implementations have to agree bit for bit.
+ *
+ * COUNT 0 IS DRIVEN AND IS THE RICHEST CASE IN THE SET: nothing is written, all thirty-six
+ * destination words keep their poison, and the caller's pointer word keeps the value the case put
+ * there. A body that ran one iteration too many differs in all thirty-seven compared words.
+ * ============================================================================================= */
+static unsigned int tls_case_ac_count(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;             /* 0..3, and 0 is IMPORTANT */
+}
+static unsigned int tls_case_ac_index(unsigned int index, unsigned int which) {
+    static const unsigned char tup[11][3] = {
+        { 0u, 1u, 2u }, { 3u, 2u, 1u }, { 1u, 3u, 0u }, { 2u, 0u, 3u },
+        { 3u, 3u, 2u }, { 0u, 2u, 1u }, { 1u, 1u, 3u }, { 2u, 3u, 0u },
+        { 0u, 0u, 2u }, { 3u, 1u, 1u }, { 2u, 2u, 3u }
+    };
+    unsigned int m = (index / (unsigned int)TLS_CASE_KINDS) / 4u;
+    return (unsigned int)tup[m % 11u][which % 3u];
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1580,6 +1632,43 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_ARBLEND3) {
+        /* AP-FU: the three-term leaf. The SAME four-matrix source block, the SAME 0x1c/0x14-style
+         * record array (this body's stride is 0x1c and its fields are +4/+8, +0xc/+0x10, +0x14/+0x18,
+         * i.e. AP-FR's record with the third pair the wider stride exists for), and the SAME 36-word
+         * poisoned destination - but the destination is reached through a POINTER WORD, which the
+         * case must seed and which is compared on its own (`pp=` in the report).
+         *
+         * ALL THREE RECORDS ARE WRITTEN even when `count` is smaller, because a record the body must
+         * not read is a memory the case should not leave stale: a body that read one record too many
+         * then writes a real blend into a matrix the compared region shows, instead of reading
+         * whatever the previous case left there.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE SEVENTH TIME: ordinal 44 is >= DTOR,
+         * so an arm below the range would run the closure's seeding, `return`, and leave both sides
+         * reading the previous case's operands - and agreeing. */
+        unsigned int wf[TLS_CASE_WORDS];
+        int k;
+        for (k = 0; k < 4; ++k) {
+            unsigned int off = 0x30u * (unsigned int)k;
+            tls_case_focusidx_words(index, 4u + (unsigned int)k, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_FOCUS_B + off + 4u * (unsigned int)i, wf[i]);
+        }
+        for (k = 0; k < 3; ++k) {
+            unsigned int rec = TLS_CASE_BLEND_REC + 0x1cu * (unsigned int)k;
+            for (i = 0; i < 7; ++i) store(rec + 4u * (unsigned int)i, 0xA5A5A5A5u);
+            store(rec + 0x04u, tls_case_ac_index(index, 0u));      /* idxA -> src + idx*0x30 */
+            store(rec + 0x08u, tls_case_bl_weight(index, 0u));     /* wA                     */
+            store(rec + 0x0cu, tls_case_ac_index(index, 1u));      /* idxB                   */
+            store(rec + 0x10u, tls_case_bl_weight(index, 1u));     /* wB                     */
+            store(rec + 0x14u, tls_case_ac_index(index, 2u));      /* idxC                   */
+            store(rec + 0x18u, tls_case_bl_weight(index, 2u));     /* wC                     */
+        }
+        store(TLS_CASE_AC_PP, TLS_CASE_FOCUS_OUT);                 /* the pointer the body advances */
+        for (i = 0; i < (int)TLS_CASE_FOCUS_WORDS; ++i)
+            store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        return;
+    }
     if (fn >= TLS_CASE_DTOR) {
         /* ---- AP-FG: the destructor's closure ------------------------------------------------
          * Plant everything the five bodies read, so neither side depends on the image except where
@@ -1939,6 +2028,24 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
                                read(TLS_CASE_MODEL + 0x0u), read(TLS_CASE_MODEL + 0x4u),
                                read(TLS_CASE_MODEL + 0x8u),
                                (read(TLS_CASE_MODEL + 0x4u) >> 8) & 0x0Fu);
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_ARBLEND3) {
+        /* AP-FU: THIRTY-SIX words plus the caller's POINTER WORD, which is the one thing this kind
+         * has that its three siblings do not: the body does not advance an argument through the
+         * loop, it advances the word its argument POINTS AT (`stw r0, 0(r3)` at 0x8009103C). A body
+         * that forgot that store would leave `pp` at 0x8170E000 while every one of the thirty-six
+         * floats agreed - so `pp` is printed FIRST, where a diff is the first field after the
+         * return, and it is 0x8170E000 + count*0x30 on both sides by construction.
+         *
+         * 37 words does not fit a fixture row (`fixture.bits[16]`), so this kind is on the
+         * emitter's skip list and its bit-exact proof is `code_test.c`'s `test_radar_accumulate3()`,
+         * which computes both the three-term blend and the advanced pointer from the operands. */
+        unsigned int k;
+        n += __builtin_sprintf(line + n, " pp=%08X", read(TLS_CASE_AC_PP));
+        for (k = 0; k < TLS_CASE_FOCUS_WORDS; ++k)
+            n += __builtin_sprintf(line + n, " %08X", read(TLS_CASE_FOCUS_OUT + 4u * k));
         __builtin_printf("%s\n", line);
         return;
     }

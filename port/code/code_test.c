@@ -206,48 +206,48 @@ static const fixture s_fixture[] = {
     { 29, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
-    { 44, 1, { 0xC1439518 } },
-    { 45, 1, { 0x44A08037 } },
-    { 46, 1, { 0x42100640 } },
-    { 47, 4, { 0x00000000, 0x450DDB36, 0xC4955402, 0xC238A26C } },
-    { 48, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000 } },
-    { 49, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 50, 2, { 0x00000000, 0xB838C492 } },
-    { 51, 2, { 0x419C3711, 0x4177853C } },
-    { 52, 1, { 0x420F0607 } },
+    { 45, 1, { 0x4050D5CD } },
+    { 46, 1, { 0x44A20E11 } },
+    { 47, 1, { 0x423B2FD8 } },
+    { 48, 4, { 0x00000000, 0x7FC00000, 0xCBFFFFFE, 0xC37E8000 } },
+    { 49, 13, { 0x00000000, 0x3EAD8969, 0x3F1A4A67, 0xBF38EFD6, 0x00000000, 0x3F2F4B9C, 0x3EBCB072, 0x3F20F494, 0x00000000, 0x3F2529B6, 0xBF35306A, 0xBE935896, 0x00000000 } },
+    { 50, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 51, 2, { 0x00000000, 0xDBE03E43 } },
+    { 52, 2, { 0x40081B48, 0x420F0607 } },
     { 53, 1, { 0x00000000 } },
-    { 54, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 55, 1, { 0x00000000 } },
-    { 57, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 58, 1, { 0xA06C0BA2 } },
-    { 59, 1, { 0xFFFFFFFF } },
-    { 60, 1, { 0x00000000 } },
-    { 71, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 72, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0xC608E7EF, 0x46096720, 0x44277875, 0xC605D6D0, 0x428BAB65, 0xC20FF885, 0xBB8D0800, 0x4286AAB2 } },
-    { 73, 13, { 0x00000000, 0xC206C2C0, 0xC20F571F, 0xC203B9F2, 0x4207D0A9, 0xC008E1F4, 0xC00DA4C3, 0x40010346, 0x400001ED, 0x40087A68, 0x420A9AA7, 0x420657DA, 0x400C4571 } },
-    { 74, 13, { 0x00000000, 0xC49B0083, 0xC48EE455, 0x4489548C, 0xC5083C2C, 0xC3142429, 0xC30DE711, 0xC484FA2A, 0xC35A7928, 0xC3070293, 0xC48E14D0, 0x435A7B4F, 0xC49ABEDD } },
-    { 83, 1, { 0xC008AF27 } },
-    { 88, 1, { 0x4B80017E } },
-    { 89, 1, { 0x4513C859 } },
-    { 90, 1, { 0x4207EEB4 } },
-    { 91, 4, { 0x00000000, 0xC49495AF, 0xC27887E8, 0xC2C35B4E } },
-    { 92, 13, { 0x00000000, 0x3F7C4D8A, 0xBDE87AEF, 0xBE00ABDF, 0x00000000, 0x3E030A80, 0x3F7C3901, 0x3DE8C1A4, 0x00000000, 0x3DE31FC3, 0xBE0329DD, 0x3F7C4C85, 0x00000000 } },
-    { 93, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 94, 2, { 0x00000000, 0x46B3AEFE } },
-    { 95, 2, { 0x4004D57D, 0xC20298B8 } },
-    { 96, 1, { 0x40800000 } },
-    { 97, 1, { 0x00000000 } },
-    { 98, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 54, 1, { 0x40001204 } },
+    { 55, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 56, 1, { 0x0C000000 } },
+    { 58, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 59, 1, { 0x018AEBEC } },
+    { 60, 1, { 0xFFFFFFFF } },
+    { 61, 1, { 0x00000000 } },
+    { 72, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 73, 13, { 0x00000000, 0x44975387, 0x44980F3A, 0x448A2D69, 0xC4996626, 0x4355EF3F, 0x44A9033A, 0x4491D650, 0xC275FC16, 0xC2A0FBBC, 0xC31940C2, 0xC3081701, 0x42936E9D } },
+    { 74, 13, { 0x00000000, 0xC20AD6FD, 0xC009AC38, 0x42030237, 0xC206FA2A, 0x40006381, 0x420266EC, 0xC00C355B, 0x4202EAFE, 0x40041645, 0x400092E0, 0x420BA8BF, 0x40099F12 } },
+    { 75, 13, { 0x00000000, 0xC28F9575, 0x40951E5E, 0xBEF27ED6, 0x42D58BAE, 0xC355274D, 0xC307EB5F, 0x44A44B42, 0x437D12C2, 0xC30E8909, 0xC279A750, 0x4496C404, 0x433321C8 } },
+    { 84, 1, { 0x4004F3D2 } },
+    { 90, 1, { 0x4482E1DB } },
+    { 91, 1, { 0x449098D5 } },
+    { 92, 1, { 0x406AC0A7 } },
+    { 93, 4, { 0x00000000, 0xC48DFAAC, 0xC20E1A83, 0x448D9B65 } },
+    { 94, 13, { 0x00000000, 0xBF7C67AD, 0x3DEAF717, 0x3DF8873D, 0x00000000, 0xBE031105, 0xBF7C6397, 0xBDDCDA4A, 0x00000000, 0x3DDBAF39, 0xBDF98FBE, 0x3F7C9A9F, 0x00000000 } },
+    { 95, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 96, 2, { 0x00000000, 0x0A20A260 } },
+    { 97, 2, { 0xC2070CE7, 0xC00DA51A } },
+    { 98, 1, { 0x42037A65 } },
     { 99, 1, { 0x00000000 } },
-    { 101, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 102, 1, { 0x6C5D09B1 } },
-    { 103, 1, { 0x00000002 } },
-    { 104, 1, { 0x81703006 } },
-    { 115, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 116, 13, { 0x00000000, 0xC48BAFDF, 0xC30219AF, 0x4292200C, 0x43034B08, 0x44A31C05, 0x40013814, 0xC48AA831, 0xC226044C, 0xBFA566D0, 0xC29E8C59, 0xC48F7811, 0x429A1C30 } },
-    { 117, 13, { 0x00000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000 } },
+    { 100, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 101, 1, { 0xC00DAF60 } },
+    { 103, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 104, 1, { 0x72D6652C } },
+    { 105, 1, { 0x00000002 } },
+    { 106, 1, { 0x81703006 } },
+    { 117, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 118, 13, { 0x00000000, 0x44676285, 0x442E6DDC, 0x43C5A4F5, 0x4370E138, 0x4413453F, 0x446E5547, 0x44AD77E4, 0x44B5B443, 0x434B0625, 0x4446607B, 0x44C1305C, 0x442AFD7E } },
-    { 127, 1, { 0x420E9A23 } },
+    { 119, 13, { 0x00000000, 0xC2025492, 0xC0016AC9, 0x420E7594, 0xC207E3E3, 0xC00CF7E6, 0x42032E0D, 0xC2067808, 0x420E3BC7, 0xC008467A, 0xC0092391, 0xC20A87BC, 0xC008BFEB } },
+    { 120, 13, { 0x00000000, 0xC601B9C3, 0xC60A0EB9, 0xC400E720, 0x44088F7C, 0x42023BFF, 0x420A9952, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000 } },
+    { 129, 1, { 0x40095E75 } },
     /* 21 kind(s) covered */
 };
 
@@ -296,6 +296,9 @@ static unsigned int kind_region_base(int fn) {
     if (fn == TLS_CASE_RADARMV)    return TLS_CASE_FOCUS_OUT;
     if (fn == TLS_CASE_RADARB)     return TLS_CASE_FOCUS_OUT;
     if (fn == TLS_CASE_ARBLEND)    return TLS_CASE_FOCUS_OUT;   /* AP-FT (fixture-skipped) */
+    /* AP-FU: `TLS_CASE_ARBLEND3` prints `pp=` and THEN the 36-word array, i.e. two regions, so it
+     * has no single (base, count) here and no fixture row either - exactly like `DCZERO`, `DMAWAIT`
+     * and the other named-word kinds above. Its bit-exact proof is `test_radar_accumulate3()`. */
     /* AP-FR: `TLS_CASE_EVMGR` prints the RETURN VALUE ONLY (`self->[4]->[0x6c]`), so its region is
      * empty and the default below is the answer - stated so that a kind added later does not read
      * this function's silence as an oversight. `TLS_CASE_DCZERO` prints a digest and named words,
@@ -320,6 +323,8 @@ static unsigned int kind_region_count(int fn) {
     if (fn == TLS_CASE_RADARMV)    return TLS_CASE_FOCUS_WORDS;   /* AP-FS (fixture-skipped) */
     if (fn == TLS_CASE_RADARB)     return TLS_CASE_FOCUS_WORDS;   /* AP-FS (fixture-skipped) */
     if (fn == TLS_CASE_ARBLEND)    return TLS_CASE_FOCUS_WORDS;   /* AP-FT (fixture-skipped) */
+    /* AP-FU: `TLS_CASE_ARBLEND3` is the same 36 words preceded by the pointer word, and it is on
+     * the emitter's skip list for the same reason - 37 words do not fit `fixture.bits[16]`. */
     return 0u;
 }
 
@@ -2463,6 +2468,142 @@ static void test_radar_accumulate(void) {
        "arblend: and NOT 100 + 41 - the first half publishes through its temp with six psq_st pairs");
 }
 
+/* =============================================================================================
+ * AP-FU (BATCH 19): `fn_80090C58` - THE THREE-TERM RADAR LEAF, and the only kind in the layer
+ * whose DESTINATION IS A POINTER WORD.
+ *
+ * Every expectation below is computed BY HAND FROM THE OPERANDS (trap (XX)), and every one is a
+ * small integer: a = 1..12, b = 13..24, c = 25..36, d = 37..48, weights 2 / 3 / 5. Each check names
+ * the arithmetic it expects, so a failure says which term is wrong.
+ *
+ * THE FOUR OPERANDS THE BODY COULD GET WRONG, and the check for each:
+ *   1. THE FIRST TERM OVERWRITES. With the destination pre-filled with 100 the answer is 166, not
+ *      266 - the first term publishes through its own stack temp and six `psq_st` pairs.
+ *   2. THE SECOND AND THIRD TERMS ARE ADDED IN THAT ORDER, ONTO WHAT THE FIRST WROTE. Swapping only
+ *      the two INDICES (weights held) gives 142 where 166 is required; swapping only the first two
+ *      indices gives 154. Both are different numbers from 166, so neither swap is a commutativity.
+ *   3. THE POINTER ADVANCES BY 0x30 PER RECORD AND IS STORED BACK. After count 0 it is untouched;
+ *      after count 1 it is dst+0x30; after count 2 it is dst+0x60 - and in each case the matrices
+ *      the body did NOT write are still poisoned.
+ *   4. THE RECORD STRIDE IS 0x1c, NOT 0x14. The second record is planted at +0x1c and its answer
+ *      (63) is checked; a body with the sibling's 0x14 stride would read the first record's fields
+ *      shifted by four bytes and produce a different number.
+ * ============================================================================================= */
+static void test_radar_accumulate3(void) {
+    static const f32 a[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };    /* src idx 0 */
+    static const f32 b[12] = { 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 }; /* idx 1 */
+    static const f32 c[12] = { 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 }; /* idx 2 */
+    static const f32 d[12] = { 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48 }; /* idx 3 */
+    const u32 dst = TLS_CASE_FOCUS_OUT;
+    const u32 pp  = TLS_CASE_AC_PP;
+    const u32 rec = TLS_CASE_BLEND_REC;
+    u32 i;
+
+    put_mtx(TLS_CASE_FOCUS_B + 0x00u, a);
+    put_mtx(TLS_CASE_FOCUS_B + 0x30u, b);
+    put_mtx(TLS_CASE_FOCUS_B + 0x60u, c);
+    put_mtx(TLS_CASE_FOCUS_B + 0x90u, d);
+
+    /* ---- count 0: the guarded loop writes NOTHING, and the POINTER IS INSIDE THE LOOP ---------- */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 0u);
+    ok(load_word(dst) == 0xA5A5A5A5u && load_word(dst + 0x8Cu) == 0xA5A5A5A5u,
+       "arblend3: count 0 leaves all 36 words poisoned (mtctr + cmpwi + ble, and the bdnz below)");
+    ok(load_word(pp) == dst,
+       "arblend3: count 0 leaves the CALLER'S POINTER WORD alone - the store is inside the loop");
+
+    /* ---- one record: idxA 0 wA 2, idxB 1 wB 3, idxC 2 wC 5 ----------------------------------- */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u, 2u);
+    put_f32(rec + 0x18u, 5.0f);
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 166.0f,
+       "arblend3: out[0] = a[0]*2 + b[0]*3 + c[0]*5 = 2 + 39 + 125 = 166");
+    ok(get_f32(dst + 0x04u) == 176.0f,
+       "arblend3: out[1] = a[1]*2 + b[1]*3 + c[1]*5 = 4 + 42 + 130 = 176");
+    ok(get_f32(dst + 0x2Cu) == 276.0f,
+       "arblend3: out[11] = 12*2 + 24*3 + 36*5 = 24 + 72 + 180 = 276 (the twelfth word too)");
+    ok(load_word(dst + 0x30u) == 0xA5A5A5A5u,
+       "arblend3: count 1 leaves matrix 1 poisoned - one iteration, not two");
+    ok(load_word(pp) == dst + 0x30u,
+       "arblend3: the caller's pointer word is advanced by 0x30 (stw r0, 0(r3) @0x8009103C)");
+
+    /* ---- the SAME record with the destination PRE-FILLED: the first term OVERWRITES -------------- */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) put_f32(dst + 4u * i, 100.0f);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 166.0f,
+       "arblend3: a destination pre-filled with 100 is OVERWRITTEN by the first term -> 166");
+    ok(get_f32(dst + 0x00u) != 266.0f,
+       "arblend3: and NOT 100 + 166 - the first term publishes through its temp, it does not accumulate");
+
+    /* ---- swap ONLY idxB and idxC, the weights held: 1*2 + 25*3 + 13*5 = 2 + 75 + 65 = 142 ------ */
+    store_word(rec + 0x0cu, 2u);                        /* idxB = 2 (c) */
+    put_f32(rec + 0x10u, 3.0f);                         /* wB   = 3     */
+    store_word(rec + 0x14u, 1u);                        /* idxC = 1 (b) */
+    put_f32(rec + 0x18u, 5.0f);                         /* wC   = 5     */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 142.0f,
+       "arblend3: swapping ONLY the second and third INDICES gives 2 + 75 + 65 = 142, not 166");
+    ok(get_f32(dst + 0x00u) != 166.0f,
+       "arblend3: and NOT 166 - terms 2 and 3 are not interchangeable");
+
+    /* ---- swap ONLY idxA and idxB: 13*2 + 1*3 + 25*5 = 26 + 3 + 125 = 154 ---------------------- */
+    store_word(rec + 0x04u, 1u);                        /* idxA = 1 (b) */
+    put_f32(rec + 0x08u, 2.0f);                         /* wA   = 2     */
+    store_word(rec + 0x0cu, 0u);                        /* idxB = 0 (a) */
+    put_f32(rec + 0x10u, 3.0f);                         /* wB   = 3     */
+    store_word(rec + 0x14u, 2u);                        /* idxC = 2 (c) */
+    put_f32(rec + 0x18u, 5.0f);                         /* wC   = 5     */
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 1u);
+    ok(get_f32(dst + 0x00u) == 154.0f,
+       "arblend3: swapping ONLY the first two INDICES gives 26 + 3 + 125 = 154, not 166");
+
+    /* ---- TWO records: the 0x1c STRIDE and the SECOND pointer advance ---------------------------
+     * record 0 as first planted (idxA 0/2, idxB 1/3, idxC 2/5) -> 166;
+     * record 1 at +0x1c: idxA 3 (d) wA 1, idxB 2 (c) wB 1, idxC 0 (a) wC 1
+     *   -> d[0]*1 + c[0]*1 + a[0]*1 = 37 + 25 + 1 = 63, and out[11] = 48 + 36 + 12 = 96. */
+    store_word(rec + 0x04u, 0u);
+    put_f32(rec + 0x08u, 2.0f);
+    store_word(rec + 0x0cu, 1u);
+    put_f32(rec + 0x10u, 3.0f);
+    store_word(rec + 0x14u, 2u);
+    put_f32(rec + 0x18u, 5.0f);
+    store_word(rec + 0x1cu + 0x04u, 3u);
+    put_f32(rec + 0x1cu + 0x08u, 1.0f);
+    store_word(rec + 0x1cu + 0x0cu, 2u);
+    put_f32(rec + 0x1cu + 0x10u, 1.0f);
+    store_word(rec + 0x1cu + 0x14u, 0u);
+    put_f32(rec + 0x1cu + 0x18u, 1.0f);
+    for (i = 0; i < TLS_CASE_FOCUS_WORDS; ++i) store_word(dst + 4u * i, 0xA5A5A5A5u);
+    store_word(pp, dst);
+    fn_80090C58((void*)(uintptr_t)pp, (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                (const void*)(uintptr_t)rec, 2u);
+    ok(get_f32(dst + 0x30u) == 63.0f,
+       "arblend3: record 1 (stride 0x1c) gives d[0]*1 + c[0]*1 + a[0]*1 = 37 + 25 + 1 = 63");
+    ok(get_f32(dst + 0x30u + 0x2Cu) == 96.0f,
+       "arblend3: and its twelfth word is 48 + 36 + 12 = 96");
+    ok(load_word(pp) == dst + 0x60u,
+       "arblend3: two records advance the caller's pointer word to dst + 0x60");
+    ok(load_word(dst + 0x60u) == 0xA5A5A5A5u,
+       "arblend3: and the THIRD matrix is still poisoned - two records, not three");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;
@@ -2480,7 +2621,7 @@ int main(void) {
      * which is exactly what the mechanism is supposed to do. */
     tls_guest_call_reset();
     tls_guest_call_set_resolver(tls_case_guest_stub);
-    __builtin_printf("=== code layer test (AP-FA .. AP-FS) ===\n");
+    __builtin_printf("=== code layer test (AP-FA .. AP-FU) ===\n");
 
     /* 1. the constants, through their symbols, out of the retail image */
     c1 = 0x80888550LL;
@@ -2574,6 +2715,10 @@ int main(void) {
     /* AP-FT: the accumulating radar leaf - scalar arithmetic, and a second term that is added to the*/
     /* first half's own output rather than to the caller's contents. */
     test_radar_accumulate();
+    tls_flush();
+    /* AP-FU: the THREE-term radar leaf - the only kind whose destination is a POINTER WORD, so the
+     * pointer's advance is compared beside the thirty-six floats the body writes through it. */
+    test_radar_accumulate3();
     tls_flush();
 
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);

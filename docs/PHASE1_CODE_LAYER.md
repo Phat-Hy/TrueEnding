@@ -3004,3 +3004,167 @@ guard they do not have. The census matches the formula: **12 / 12 / 11 / 11** ov
 `fn_80090C58` (1 148 B, 287 instructions) is the last radar leaf and is NOT landed; `fn_8009A0F8` and
 `fn_8009A2C0` are still gated behind `fn_805ED400` (asm, **in the 166**); `fn_800910D4` (1 456 B) is
 untouched. The closure is **5 bodies / 4 560 B**: the 1 036-byte root (0.784 %) plus those four.
+
+## 28. AP-FU (BATCH 19): THE LAST RADAR LEAF - `fn_80090C58` (1 148 B, 287 instructions), a destination that is NOT an argument, and a TRANSCRIPTION INSTRUMENT that counts its own citations
+
+`atn_Model_updateMatrices`'s closure was **5 bodies / 4 560 B** after AP-FT. This batch takes its
+largest non-root leaf - **1 148 PPC bytes, 287 instructions, the biggest single body any batch in
+this layer has landed** - and the closure is **4 bodies / 3 412 B**, with
+`atn_HUD_projectWorldPoints` moving **10 bodies / 5 716 B -> 5 bodies / 3 888 B**:
+
+```
+python tools/port_platform.py     -> 5/5 + 19/19 units, 91 + 49 + 509 passed, link 166 distinct
+                                     228 = RESOLVED 62 + still-missing 166, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (45 kinds, was 44)
+python tools/port_code_proto.py   -> 49 implemented = 49 defined + 0 ; 24 = 18 + 6 refused
+                                     0 INCOMPATIBLE; fn_80090C58 reads "(void) 2 inert"
+python tools/port_chain.py atn_Model_updateMatrices     -> 4 bodies / 3 412 B   (was 5 / 4 560)
+python tools/port_chain.py atn_HUD_projectWorldPoints   -> 5 bodies / 3 888 B   (was 10 / 5 716)
+python tools/port_chain.py fn_80090C58                  -> 0 bodies to write
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_boot_order.py   -> 158 READY / 3 BLOCKED  (UNCHANGED: not in the 166)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+**The link does not move and the identity does not move**, for the fifth batch running: this body is
+called only from `asm` bodies, so the link cannot see it and `port_code_price.py` cannot rank it. The
+two tools that see it are `port_chain.py` (**4 / 3 412**) and the 2 048-case comparison.
+
+### 28.1 THE DESTINATION IS NOT AN ARGUMENT - IT IS A POINTER WORD THE BODY ADVANCES
+
+`fn_80090C58(pp, src, rec, count)` is `src/game_radar.c:718`, retail 0x80090C58. Per 0x1c-byte
+record:
+
+```
+dst = *(u32*)pp                       the pointer is RELOADED, three times per iteration
+A = src + rec[+0x04]*0x30   wA = rec[+0x08]
+B = src + rec[+0x0c]*0x30   wB = rec[+0x10]
+C = src + rec[+0x14]*0x30   wC = rec[+0x18]
+*(u32*)pp = dst + 0x30
+```
+
+and inside: `dst[j] = A[j]*wA` (through a stack temp and six `psq_st` pairs, so it OVERWRITES),
+then `+= B[j]*wB`, then `+= C[j]*wC` - **twelve multiplications per term, twenty-four `fadds`, and no
+`PSMTXConcat` anywhere**, exactly as its sibling `fn_800909B0`. `r3` never changes; the WORD IT POINTS
+AT is the thing that moves, and it is the only part of the output that is not a float. A
+transliteration that hoisted the pointer into a local would compute all thirty-six numbers correctly
+and leave the caller's word at the first matrix - so `TLS_CASE_AC_PP` is a new case block, the report
+prints `pp=` before the array, and the tracked test asserts the word after count 0 / 1 / 2.
+
+The three reloads are kept as three loads (`lwz r6, 0(r3)` at 0x80090E5C, 0x80090F9C, 0x80091034):
+that is what makes a case whose destination ALIASES the pointer word a defined behaviour instead of
+an assumption about the compiler.
+
+### 28.2 THREE ASSIGNMENT REGIONS IN ONE ITERATION, AND WHY THE MODEL IS A REGISTER FILE
+
+AP-FT's oracle was **table-driven** - twelve `(product register, matrix offset)` pairs - and it was
+wrong twice, because MWCC reassigns across a body (trap (OOO)) and because a "scratch" register was
+one half's product register (trap (PPP)). This body would have broken a table three times over, and
+the retail says so in the instruction stream:
+
+| register | first used as | then, at | becomes |
+|---|---|---|---|
+| `f28` | `wB` (0x80090D08) | 0x80090DE4 `fmuls f28, f17, f28` | B[9]*wB - **the last read of wB** |
+| `f0` | `wC` (0x80090E6C) | 0x80090F08 `fmuls f0, f21, f0` | C[2]*wC - **after** the slot-3 and slot-5 multiplies at 0x80090EFC/0x80090EF0 |
+| `f8` | term-1 slot 0 (0x80090D1C) | 0x80090DC8 | term-2 slot 0, then term-3 slot 1 (0x80090E9C) |
+| `f15` | term-2 slot 10 (0x80090EA8) | 0x80090ECC | term-3 slot 6, after being slot 8's factor (0x80090EC0) |
+
+So `o_fn_80090C58` is **one line per instruction with explicit register numbers** into `c->fpr[]` -
+the design answer to (OOO)/(PPP) being *do not derive an assignment at all*. The port is the
+INDEPENDENT second reading: one C local per register, arithmetic through `tls_fmuls`/`tls_fadds`. The
+first run read `differing: 0` and the tracked test's sixteen hand-computed checks passed, so the pair
+was right on its first attempt - which is worth recording precisely because AP-FT's was not.
+
+### 28.3 THE MEASURED INSTRUMENT: A TRANSCRIPTION CAN COUNT ITS OWN CITATIONS
+
+Every statement in this layer already carries the retail address it transcribes. That makes a
+mechanical check available which no batch has used before, and it is one command:
+
+```
+retail  = the 212 instructions of `port_retail.py 0x80090C58 1148` in 0x80090CF4..0x80091040
+cite    = every `@0x8009XXXX` in the function's text
+```
+
+The run reads: **212 retail instructions, 204 distinct addresses cited, 10 uncited - and they are
+EXACTLY the ten `psq_l`/`psq_st` of the six consolidated pairs** (the other two are named in the range
+note `(@0x80090DD8..@0x80090E34)`), plus the two guard instructions. So every non-`psq` instruction
+of the loop body is cited once, and nothing is missing.
+
+**IT IS MEASURED, NOT ASSERTED**: deleting one line - `fmuls f27, f27, f28` @0x80090DDC - from a COPY
+of the transcription makes the check print **11 uncited** and name 0x80090DDC. That is how this
+batch found its one real defect (a dropped `fmuls` in the second term's tenth slot) *before* the
+first compile, and it is a strictly stronger instrument than reading: it cannot be fooled by a line
+that looks right. **Trap (SSS): a transcription that carries its source addresses can be AUDITED BY
+DIFFING THE ADDRESS SET AGAINST THE RENDERING, and the diff names the missing instruction.**
+
+### 28.4 THE CASE SET: A TRIPLE INSTEAD OF A PAIR, AND THE CENSUS PREDICTED FROM THE FORMULA
+
+`TLS_CASE_KINDS` 44 -> 45, kind **44 `TLS_CASE_ARBLEND3`**. Same two axes as AP-FT
+(`count = m % 4`, 0 is SAFE and driven - the loop is guarded by `mtctr` + `cmpwi` + `ble` and closed
+by `bdnz`) with the index axis widened from a PAIR to a TRIPLE over **eleven** tuples:
+`count = m % 4`, `tuple = (m / 4) % 11`, divisor = the modulus above it (AP-FN trap (AAA)).
+
+The eleven tuples are AP-FR's twelve **with the row that contains no `3` dropped**, and the reason is
+what the axis has to reach: index 3 is the LAST of the four source matrices, so position A has a 3 in
+rows 1/4/9, position B in rows 2/4/7, and position C in rows 3/6/10. Rows 4 (`{3,3,2}`), 6
+(`{1,1,3}`) and 8 (`{0,0,2}`) put the SAME matrix in two terms with DIFFERENT weights - the
+discriminator AP-FT added after its commutativity hole. All three weights are separate LCG streams,
+so every eighth case multiplies a NaN / infinity / denormal / +-0.
+
+**THE CENSUS WAS PREDICTED FROM THE FORMULA AND MATCHED**: 2 048 / 45 gives 45 ordinals, `m = 0..44`,
+so `count = m % 4` is **12 / 11 / 11 / 11** and the run printed exactly that. Three more readings, all
+mechanical, all on the emitted lines:
+
+- **four distinct `pp` values**, exactly `0x8170E000 + 0x30*count` for count 0..3 - the pointer advance
+  is compared on its own for every case;
+- **every line's thirty-six-word region is a PREFIX**: `12*count` written words followed by
+  `36 - 12*count` untouched `0xA5A5A5A5`. A body one iteration too long or too short breaks it;
+- 45 distinct kinds appear in `oracle.out`, so the new kind is reached by the 2 048-case run and not
+  only by the tracked test.
+
+The tracked test `test_radar_accumulate3()` adds **16 checks** and every expectation is a small
+integer computed by hand from the operands: `166 = 2 + 39 + 125`, `176`, `276`, `142` (only the second
+and third indices swapped), `154` (only the first two), `63` and `96` from the SECOND record at
+`+0x1c`, the pre-filled destination giving `166` and NOT `266`, and the pointer word after 0 / 1 / 2
+records. **Each swap moves ONE axis and the weights are held**, so none of them is a commutativity.
+
+### 28.5 THE TRAPS THIS BATCH ADDS
+
+**(QQQ) A DESTINATION THAT IS A POINTER WORD IS PART OF THE OUTPUT.** `fn_80090C58` writes through
+`*(u32*)r3` and advances it; a transcription that keeps the pointer in a local produces identical
+floats and a WRONG answer to the only question the caller can ask afterwards. The case must SEED the
+word, the report must print it, and the test must assert it - three places, because the comparison
+alone would agree on both sides if the case seeded nothing.
+
+**(RRR) A MODEL THAT IS A TABLE OF SLOTS CANNOT EXPRESS THREE ASSIGNMENT REGIONS IN ONE ITERATION.**
+The answer to (OOO)/(PPP) is not a better table, it is a model of the REGISTER FILE: one statement per
+instruction, explicit register numbers, `c->fpr[]` as the state. It is longer and it cannot be wrong
+about which register holds what, because it never decides.
+
+**(SSS) A TRANSCRIPTION THAT CARRIES ITS SOURCE ADDRESSES CAN BE AUDITED BY DIFFING THE ADDRESS SET
+AGAINST THE RENDERING** - and the diff NAMES the missing instruction. Measured by deleting one line
+from a copy: 10 uncited becomes 11 and the new one is 0x80090DDC. This is the first instrument in the
+project that checks a transcription for OMISSIONS rather than for differences.
+
+### 28.6 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: nothing new. The case set drives count 0..3, the destination is poisoned whole, and the
+record array is seeded for all three records even when `count` is smaller - so no case reads a stale
+field, and there is no input whose only reachable arm is a hang.
+
+**Not placed**: nothing. **No data symbol**, so the fixed point stayed at **609 = 382 + 224 + 3** with
+`NEWLY undefined: 0`.
+
+**Introduced**: the body in `port/code/radar.c` (292 lines); ONE prototype; kind **44**; the eleven-
+tuple lattice and `TLS_CASE_AC_PP`; `o_fn_80090C58` (256 lines, one per instruction) and the probe
+arm; the report's `pp=` arm; `test_radar_accumulate3()` (16 checks); the emitter's skip-list entry
+(44) and its comment; and **three traps (QQQ)/(RRR)/(SSS)**.
+
+### 28.7 THE QUEUE NOW
+
+`166 missing, READY 158 / BLOCKED 3`, share 0.488 %. **`atn_Model_updateMatrices`'s closure is 4
+bodies / 3 412 B** and `atn_HUD_projectWorldPoints`'s is **5 bodies / 3 888 B**. What is left of the
+root's closure: the 1 036-byte root itself (0.784 %), `fn_8009A0F8` (456 B) and `fn_8009A2C0` (464 B) -
+both gated behind `fn_805ED460`, whose callee `fn_805ED400` is an ASM body **in the 166** - and
+`fn_800910D4` (1 456 B). The radar tier of this closure is now COMPLETE: four bodies, 2 208 PPC bytes,
+every one of them a one-body closure.

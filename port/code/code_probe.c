@@ -367,6 +367,16 @@ int main(void) {
                         (const void*)(uintptr_t)TLS_CASE_BLEND_REC,
                         tls_case_ar_count(index));
             break;
+        /* ---- AP-FU: the THREE-term radar leaf - the one whose destination is a POINTER WORD ---- */
+        case TLS_CASE_ARBLEND3:
+            /* `*(u32*)pp = A*wA + B*wB + C*wC`, `*(u32*)pp += 0x30` per record. r3 is the ADDRESS
+             * of the caller's pointer word, so the first argument is TLS_CASE_AC_PP and the
+             * destination array is whatever the case planted there (TLS_CASE_FOCUS_OUT). */
+            fn_80090C58((void*)(uintptr_t)TLS_CASE_AC_PP,
+                        (const void*)(uintptr_t)TLS_CASE_FOCUS_B,
+                        (const void*)(uintptr_t)TLS_CASE_BLEND_REC,
+                        tls_case_ac_count(index));
+            break;
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly

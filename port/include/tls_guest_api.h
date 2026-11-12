@@ -471,6 +471,25 @@ void fn_805ED5A0(u32 len);
  * so the case generator drives 0..3 and the destination is poisoned whole. */
 void fn_800909B0(void *dst, const void *src, const void *rec, u32 count);
 
+/* =============================================================================================
+ * 5c.46 AP-FU (BATCH 19): `fn_80090C58(dstp, src, rec, count)` - the FOURTH and last
+ * `game_radar.c` leaf, 1 148 PPC bytes, 287 instructions, retail 0x80090C58, `src/game_radar.c:718`.
+ *
+ * `fn_800909B0` with a THIRD term and one structural change: **the destination is not an argument,
+ * it is a WORD THE CALLER PASSES THE ADDRESS OF.** r3 holds the address of a 4-byte guest pointer;
+ * the body reloads that pointer three times per record, writes the twelve floats through it, and
+ * STORES BACK `pointer + 0x30` at the bottom. So `dstp` is `(void*)` for the tree's benefit (every
+ * call site declares these `(void)`) and its VALUE is a guest address, never a host pointer.
+ *
+ * Per 0x1c-byte record: `dst = A*wA + B*wB + C*wC` with `A = src[rec[+4]]`, `wA = rec[+8]`,
+ * `B = src[rec[+0xc]]`, `wB = rec[+0x10]`, `C = src[rec[+0x14]]`, `wC = rec[+0x18]` - the first
+ * term OVERWRITES, the second and third accumulate in that order, so each word is
+ * `round(round(round(A*wA) + round(B*wB)) + round(C*wC))`.
+ *
+ * COUNT 0 IS SAFE (`mtctr r6` / `cmpwi r6, 0` / `ble` at 0x80090CE8, plus the `bdnz` at the bottom)
+ * and is driven, exactly as its three siblings' is. */
+void fn_80090C58(void *dstp, const void *src, const void *rec, u32 count);
+
 #ifdef __cplusplus
 }
 #endif

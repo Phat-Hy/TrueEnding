@@ -231,7 +231,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43):
+                    40, 41, 42, 43, 44):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -273,6 +273,11 @@ def fixture_table_lines(per_kind=3):
             # 42 TLS_CASE_DMAWAIT (AP-FS) prints the published MODEL state (`hid2= after= len= ql=`),
             #    not memory at all. Its proof is `code_test.c`'s `test_dma_wait()`, which states the
             #    terminating cells and DERIVES (without driving) the two that never return.
+            # 44 TLS_CASE_ARBLEND3 (AP-FU) prints `pp=` - the CALLER'S POINTER WORD, which the body
+            #    advances - and then the same thirty-six destination words, so it is not one
+            #    contiguous region either, and a 37-word row would not fit `fixture.bits[16]`
+            #    anyway. Its proof is `code_test.c`'s `test_radar_accumulate3()`, which computes the
+            #    three-term blend AND the advanced pointer from the operands.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:
