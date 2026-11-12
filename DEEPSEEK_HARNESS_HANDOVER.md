@@ -22611,3 +22611,68 @@ incompatibles**, **56 = 56 + 0**, **989/989 with 9 excluded**, `port_host_names.
 native link **164 distinct, LINKED, `--run` exit 0**. **NO RUNNER BYTE MOVED**, so **no gate is owed**:
 binary `A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259`, reconcile 2 887. **Three traps:
 (PPPP)/(QQQQ)/(RRRR).** Detail: `docs/PHASE1_CODE_LAYER.md` §38.
+
+#### 5c.46 AP-GF (BATCH 30) — **THE LAST BODY OF PHASE 1 HAD THE WRONG ADDRESS IN THE TOOL THAT RESOLVES IT, AND THE CROSS-CHECK MEANT TO CATCH IT DID NOT EXIST — AND COULD NOT HAVE FAILED IF IT HAD.**
+
+The next item was `atn_HUD_projectWorldPoints` (476 B, "0.342 %", "the last body of the Phase 1
+timeline"). Reading its retail stream to transliterate it found three things before the body.
+
+**1. THE ADDRESS.** `port_code_price.py` resolved the decomp's names through `build/SLSEXJ/main.elf`
+(because `symbols.map` names most functions `fn_<addr>`), and the ELF puts this body at **0x8009DE28** —
+a DIFFERENT function (`lwz r3,-26592(r13)`, then a call to 0x800512C0). The **decomp's own linker
+config**, `config/symbols.txt:1824`, says **`0x8009F4AC; size:0x1DC`**; the runner's coverage census,
+`logs_ap/coverage.tsv:28`, says `0x8009F4AC … 476`; and `port_retail.py` + `build/asm_diff.py` at that
+address read **119 of 119 instructions**, the five printed "differences" all being NAME-vs-ENCODING
+(`lbl_8087EFB4` vs `-26380(r13)`, `bl atn_Model_updateMatrices` vs `bl 2148079236`).
+
+**2. THE CHECK.** The tool's docstring promised `--check-addresses` and **the flag was never written**,
+so the cross-check has never run — and the test it described, "a `label_<addr>:` exists in a retail
+chunk", **is true of every instruction in `.text`**, so it would have passed at 0x8009DE28. **(SSSS): an
+address corroborated by "something exists there" is not corroborated.** The test that CAN fail is about
+the body's EXTENT: the word at `addr + size - 4` is `blr` — 0x4E800020 at 0x8009F4AC, 0x5407063E at
+0x8009DE28.
+
+**3. THE SECOND ELF NAME WAS ALSO WRONG.** `PlayRecordCallback_805F7050` resolved through the ELF to
+**0x805F09A0**, while `config/symbols.txt:13820` has `PlayRecordCallback = .text:0x805F7050;
+size:0x4B4` — the address in its own NAME (trap (IIII) again, this time in the resolver).
+
+**THE FIX.** `port_code_price.py` resolves `fn_<ADDR>` → `symbols.map` → **`config/symbols.txt`** →
+`<base>_<ADDR>` by its BASE (only when the base's address agrees with the suffix) → the ELF as a
+COUNTED FALLBACK; it prints the address column; and `--check-addresses` is implemented for real (chunk
+label + `blr` + config size == census bytes). Measured: **`address provenance: config 18, config-base 1,
+map 1, name 144, none 1` — ZERO from the ELF**, and **20 checked, 0 FAILED**. `port_bytes.py` gains the
+same source — **`name 145 / map 1 / config 18 / ELF 0`**, so the "14 UNVERIFIED ELF addresses" these
+briefs have quoted since AP-EY is **zero**, and its one RETARGET (`bloom_processPasses`) flips to AGREE.
+
+**AND THE (IIII) HOLE WAS ONE LEVEL DOWN AGAIN**: the census is keyed by the `asm` block's own name
+(`PlayRecordCallback`), so `<base>_<ADDR>` had NO census row — its size read 0, and the "450 B" these
+briefs record for it is the census's LINE column. The config says **1 204 B**; that is what the tool
+prints now.
+
+**AND THE SHARES ARE FIVE DAYS STALE.** `port/generated/asm_inventory.tsv` (11-03) is a derived
+snapshot of `logs_ap/coverage.tsv` (11-08); **4 of the 165 names disagree by more than 0.0005 %**, the
+largest being exactly this body — **inventory 0.3420 % / 480 356 samples vs census 0.357 % / 501 865**.
+The tool now prints the divergence and does NOT re-rank silently (a change of instrument is its own
+batch), so the remaining Phase-1 set is **0.503 %** by the census of record.
+
+**WHAT IT DID NOT DO, MEASURED RATHER THAN MODEST**: it did not land the body. The body calls THREE
+LANDED bodies (`PSMTXConcat`, **`atn_Model_updateMatrices` — the ROOT** — and
+`atn_Lockon_updateTargetTextures`), so its case must seed the ROOT's own blocks or the harness dies as
+AP-GC's did on a zero cursor: a batch of its own, and it can now start from an address checked three
+ways instead of one that was wrong. **`main` (0x80479A18, 318 asm lines, closure 3 823 bodies) is still
+what item 0c owes, and it is 2–3 batches.**
+
+**NO RUNNER BYTE MOVED** — this batch is four tools and a record — so **no gate is owed**: binary
+`A305A6E7…`, manifests `21DD1C9A…`, `0 of 2 259` rows, reconcile 2 887, `port_platform.py` untouched at
+5/5 + 22/22, 91 + 49 + 594, link 165 distinct, identity 229 = 64 + 165, `NEWLY undefined: 0`. **Trap
+(SSSS).** Detail: `docs/PHASE1_CODE_LAYER.md` §39.
+
+**AND THE QUEUE GRAPH WAS BUILT ON THOSE ADDRESSES, SO IT MOVED TOO.** `port_boot_order.py` builds the
+readiness graph BY ADDRESS, and it was reading a poisoned artifact: `build/retail_addr.tsv` carried
+`8009DE28 01DC atn_HUD_projectWorldPoints elf NOT-FOUND` — **the derivation had already recorded that it
+could not verify that address, and the consumer preferred it over everything**. A `NOT-FOUND` row is now
+a HINT and not an override. Measured after: **READY 152 / BLOCKED 12** (was 157 / 3), **1 of the missing
+is ON the entry path** (was 0 — `dungeon_initGlobalContext`, layer 3, not this body), **96 of 164 are
+called somewhere in the retail text** (was 82 of 160), and `missing resolved to an address: 164 (config
+18 / map 1 / name 145)`. **A census built on addresses inherits every address error, and the only trace
+of it was a verdict column nobody read.**

@@ -68,6 +68,27 @@ def read_symbol_map():
     return out
 
 
+def read_decomp_symbols():
+    """name -> (addr, size) from `config/symbols.txt` - THE DECOMP'S OWN LINKER CONFIG (AP-GF).
+
+    It carries 18 173 `.text` symbols WITH SIZES, so it resolves the decomp's names without the rebuild
+    ELF and without the guesswork that made AP-FC mark 14 addresses UNVERIFIED: MEASURED, the ELF put
+    `atn_HUD_projectWorldPoints` at 0x8009DE28 (another function) and `PlayRecordCallback_805F7050` at
+    0x805F09A0, while this file has 0x8009F4AC and 0x805F7050 - and both of those are also where the
+    runner's coverage census and a 119-of-119 retail instruction diff put them."""
+    out = {}
+    p = os.path.join(ROOT, 'config', 'symbols.txt')
+    if not os.path.exists(p):
+        return out
+    for line in open(p, encoding='utf-8', errors='replace'):
+        m = re.match(r'\s*([A-Za-z_$][\w$]*)\s*=\s*\.(\w+):0x([0-9A-Fa-f]+)\s*;(.*)$', line)
+        if not m:
+            continue
+        sz = re.search(r'size:\s*0x([0-9A-Fa-f]+)', m.group(4))
+        out[m.group(1)] = (int(m.group(3), 16), int(sz.group(1), 16) if sz else 0)
+    return out
+
+
 def read_elf_symtab():
     """name -> (addr, size) from the ELF's SHT_SYMTAB. The LAST reading, not the first: the ELF is
     the decomp's REBUILD, so an address from here is only trusted when it cross-checks (see the
@@ -188,6 +209,7 @@ def main():
     entry = int(a.entry, 16) if a.entry else ENTRY
 
     sym = read_symbol_map()
+    dec = read_decomp_symbols()
     elf = read_elf_symtab()
     missing = read_missing()
     share = read_share()
@@ -221,7 +243,15 @@ def main():
                 continue
             f = line.split('\t')
             if len(f) >= 3:
-                tsv_addr[f[2].strip()] = int(f[0], 16)
+                # AP-GF: A VERDICT OF NOT-FOUND IS NOT A CORRECTION. The tsv carried
+                # `8009DE28 01DC atn_HUD_projectWorldPoints elf NOT-FOUND` - the byte derivation had
+                # SAID it could not verify the address - and this file preferred it over everything,
+                # so the one artifact that recorded its own doubt was the one that poisoned the
+                # address. A row is an OVERRIDE only if the derivation actually verified it; an
+                # unverified row is skipped and the config/map/name chain decides.
+                verdict = f[4].strip() if len(f) >= 5 else ''
+                if verdict in ('AGREE', 'RETARGET', 'BYTES', ''):
+                    tsv_addr[f[2].strip()] = int(f[0], 16)
     for spec in (a.addr or []):
         nm, _, val = spec.partition('=')
         override[nm.strip()] = int(val.strip(), 16)
@@ -238,6 +268,11 @@ def main():
             resolved[n], prov[n] = (int(m.group(2), 16), size), 'name'
         elif n in sym:
             resolved[n], prov[n] = sym[n], 'map'
+        elif n in dec:
+            # AP-GF: the decomp's OWN config, before the rebuild's ELF - and it is not "UNVERIFIED"
+            # in the sense AP-FC meant: it carries a size, and `port_code_price.py --check-addresses`
+            # tests that the word at addr+size-4 is a `blr`.
+            resolved[n], prov[n] = dec[n], 'config'
         elif n in elf:
             resolved[n], prov[n] = elf[n], 'elf'
         else:

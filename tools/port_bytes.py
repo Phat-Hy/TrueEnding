@@ -85,6 +85,28 @@ def bytes_of(d, segs, vaddr, size):
     return None
 
 
+def read_decomp_symbols():
+    """name -> (address, size) from `config/symbols.txt`, THE DECOMP'S OWN LINKER CONFIG.
+
+    AP-GF: this is the source the decomp's names belong to, and it was missing here as well. It
+    carries 18 173 `.text` symbols with addresses AND sizes, so a name the ELF resolves
+    (`atn_HUD_projectWorldPoints`: ELF 0x8009DE28, config 0x8009F4AC) gets a second, independent
+    reading - and the config is the one that agrees with `logs_ap/coverage.tsv` and with the retail
+    instruction stream (119/119).
+    """
+    dec = {}
+    p = os.path.join(ROOT, 'config', 'symbols.txt')
+    if not os.path.exists(p):
+        return dec
+    for line in open(p, encoding='utf-8', errors='replace'):
+        m = re.match(r'\s*([A-Za-z_$][\w$]*)\s*=\s*\.(\w+):0x([0-9A-Fa-f]+)\s*;(.*)$', line)
+        if not m:
+            continue
+        sz = re.search(r'size:\s*0x([0-9A-Fa-f]+)', m.group(4))
+        dec[m.group(1)] = (int(m.group(3), 16), int(sz.group(1), 16) if sz else 0)
+    return dec
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', default=None, help='write addr<TAB>size<TAB>symbol for the resolved')
@@ -113,8 +135,9 @@ def main():
 
     print('ELF: %d segment(s), %d symbol(s) ; retail image %d byte(s) ; missing %d'
           % (len(segs), len(elf), len(image), len(missing)))
-    by_name = by_map = by_elf = 0
+    by_name = by_map = by_elf = by_dec = 0
     agree = retarget = ambiguous = notfound = small = 0
+    dec = read_decomp_symbols()
     rows, problems = [], []
     for n in missing:
         m = re.match(r'^(.+)_([0-9A-Fa-f]{8})$', n)
@@ -124,11 +147,19 @@ def main():
         elif n in sym:
             addr, size, prov = sym[n][0], sym[n][1], 'map'
             by_map += 1
+        elif n in dec:
+            addr, size, prov = dec[n][0], dec[n][1], 'config'
+            by_dec += 1
         elif n in elf:
             addr, size, prov = elf[n][0], elf[n][1], 'elf'
             by_elf += 1
         else:
-            continue
+            b = re.match(r'^([A-Za-z_]\w*)_([0-9A-Fa-f]{8})$', n)
+            if b and b.group(1) in dec and dec[b.group(1)][0] == int(b.group(2), 16):
+                addr, size, prov = dec[b.group(1)][0], dec[b.group(1)][1], 'config-base'
+                by_dec += 1
+            else:
+                continue
         # the BYTE derivation, for every symbol whose bytes we can read out of the ELF
         verdict, found = 'no-bytes', None
         if size >= MIN_SIZE and n in elf:
@@ -164,8 +195,8 @@ def main():
             small += 1
         rows.append((found if found is not None else addr, size, n, prov, verdict))
 
-    print('\naddress provenance: name %d / map %d / ELF %d  (total %d)'
-          % (by_name, by_map, by_elf, by_name + by_map + by_elf))
+    print('\naddress provenance: name %d / map %d / config %d / ELF %d  (total %d)'
+          % (by_name, by_map, by_dec, by_elf, by_name + by_map + by_dec + by_elf))
     print('byte derivation   : AGREE %d / RETARGET %d / AMBIGUOUS %d / NOT-FOUND %d / '
           'too small to match %d' % (agree, retarget, ambiguous, notfound, small))
     if problems:
