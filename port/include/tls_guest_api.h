@@ -550,6 +550,28 @@ void fn_80090C58(void *dstp, const void *src, const void *rec, u32 count);
  * 2^31 times. Nothing drives that cell (trap (MMM)) - it is derived, not driven. */
 void fn_800910D4(void *dstp, const void *src, const void *rec, u32 count);
 
+/* =============================================================================================
+ * 5c.46 AP-FY (BATCH 23): `atn_Model_updateMatrices(self, a, idx)` - `src/game_compass.c:437`,
+ * 1 036 PPC bytes, 259 instructions, retail 0x80091684. THE ROOT of the compass closure: the last
+ * body of weight in the project, the only remaining user of `DCZeroRange` and `atn_Matrix_concat`,
+ * and the dispatcher that calls `fn_8009A504`/`fn_8009A490` or `fn_80090834`/`fn_800908FC` and then
+ * the whole focus pipeline.
+ *
+ * THREE POINTER SLOTS. `self` is the model object (`+0x58` the destination POINTER WORD, `+0x5c`
+ * a word it writes, `+0x60..+0x8f` the caller's matrix copied in, `+0x20c` the flag word, and the
+ * two sub-contexts at `+0x164`/`+0x1c4`); `a` is a `Mtx`; `idx` is a `u32` index array which is
+ * ALSO tested for NULL - non-NULL takes the INDEXED bodies and copy loops, NULL the `mulli` ones.
+ *
+ * **IT IS THE FIRST BODY WHOSE OWN STACK FRAME IS OBSERVABLE**: it hands `r1+0xa0`/`+0x70`/`+0x40`/
+ * `+0x10` to `atn_Matrix_concat` as the output matrix and `r1+0x8` to `fn_8009A0F8`/`fn_8009A2C0`/
+ * `fn_800910D4` as the ADDRESS OF A POINTER WORD, so the port gives it a modelled `r1`
+ * (`TLS_GUEST_CODE_FRAME`, `port/platform/tls_platform.h` part 7) rather than C locals.
+ *
+ * The five borrowed callees (`fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`, `area_getAreaId`,
+ * `sys_getMainManager`) are COMPILED bodies in the 990 tree: the real port links the tree's own
+ * copies, and `port/code/code_cases.h` supplies the recorders the two harnesses link instead. */
+void atn_Model_updateMatrices(void *self, const void *a, const u32 *idx);
+
 #ifdef __cplusplus
 }
 #endif

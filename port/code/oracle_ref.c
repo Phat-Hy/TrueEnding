@@ -94,6 +94,8 @@ static void o_fn_800909B0(CPUState* c, u32 dst, u32 src, u32 rec, u32 count);
 static void o_fn_80090C58(CPUState* c, u32 pp, u32 src, u32 rec, u32 count);
 /* AP-FX: `fn_800910D4` - 364 instructions, the largest model in the file (289 in the loop body). */
 static void o_fn_800910D4(CPUState* c, u32 pp, u32 src, u32 rec, u32 count);
+/* AP-FY: THE ROOT - 259 instructions, and the only model whose own FRAME is guest memory. */
+static void o_atn_Model_updateMatrices(CPUState* c, u32 self_, u32 a_, u32 idx_);
 /* AP-FW: the focus pipeline, the tree's n_805ED460 and its two callees. */
 static u32 o_fn_805ED460(CPUState* c, u32 dest, u32 src, u32 nBytes);
 static void o_fn_8009A0F8(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count);
@@ -2305,6 +2307,14 @@ int main(void) {
             o_fn_800910D4(&s_cpu, TLS_CASE_AC_PP, TLS_CASE_FOCUS_B, TLS_CASE_A4_REC,
                           tls_case_a4_count(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_MODELMTX) {
+            /* AP-FY: THE ROOT. Its five borrowed callees are the RECORDERS `code_cases.h` defines
+             * (the case plants their answers, which is how the branches are driven); everything else
+             * it calls is a landed model in this file. `idx` is the case's index array when the row
+             * says non-null and 0 when it says null - the body's own `cmpwi r27, 0` split. */
+            o_atn_Model_updateMatrices(&s_cpu, TLS_CASE_MD_SELF, TLS_CASE_MD_R5,
+                                       tls_case_md_bit(index, 1u) ? 0u : TLS_CASE_MD_IDX);
+            ret = 0u;
         } else if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
             /* AP-FV: the two DMA programmers. Their observable is the model's own DMA_U/DMA_L, so
              * the driver publishes them into the same two words the port's platform accessors feed -
@@ -3187,3 +3197,298 @@ static void o_fn_8009A2C0(CPUState* c, u32 r24, u32 r25, u32 cursor, u32 count) 
         mem_write32(c, r24, r5 + r29 * 0x30u);              /* mulli ; add ; stw     @0x8009A474 */
     } while ((s32)r26 > 0);                                 /* bc 12,1               @0x8009A478 */
 }
+static u32 tls_rotl32(u32 value, u32 sh) {
+    sh &= 31u;
+    return sh ? ((value << sh) | (value >> (32u - sh))) : value;
+}
+
+
+/* ---- void atn_Model_updateMatrices(void* self, const void* a, const u32* idx) ----
+ * 5c.46 AP-FY (BATCH 23). THE ROOT: a DISPATCHER whose branches are the object graph, not
+ * arithmetic. `r1` is modelled at 0x81000000 (MEM1 above the image, the choice AP-FT/AP-FU/AP-FX
+ * made) because FOUR of its callees receive the ADDRESS of its own stack slot and two receive the
+ * addresses of its own stack TEMPS - so this model's frame is GUEST MEMORY, not a C local. The
+ * port uses the code layer's modelled frame (0x817FF000, `tls_platform.h` part 7) for the same
+ * reason; the two addresses never have to agree because every temp is transient.
+ */
+static void o_atn_Model_updateMatrices(CPUState* c, u32 self_, u32 a_, u32 idx_) {
+    u32 r26 = self_;
+    u32 r24 = a_;
+    u32 r27 = idx_;
+    u32 r31, r30, r29, r28, r25;
+    u32 r1 = 0x81200000u;   /* THE ROOT'S OWN FRAME - and NOT 0x81000000, which every LEAF model in
+                             * this file already uses for ITS frame (`o_fn_80090C58` and
+                             * `o_fn_800910D4` put a temp at r1+0x08, i.e. exactly where this body's
+                             * destination pointer WORD lives). A modelled frame is a GLOBAL guest
+                             * address, so two models that share one ALIAS each other: the first run of
+                             * this batch put the root at 0x81000000 and the callees' temp stores
+                             * overwrote the caller's pointer word - 18 of 2 048 cases differed and
+                             * every one had count >= 1, i.e. exactly the cases that call a callee. */
+    u32 r0, r3, r4, r5, r6, r7, r8;
+
+    /* the prologue (`stwu r1,-0xf0` / `mflr` / `stw` / `stmw r24,0xd0`) and the epilogue
+     * (`lmw r24,0xd0` / `lwz` / `mtlr` / `addi` / `blr`) are the ABI, not the body: this layer has
+     * no guest stack (AP-FD refusal #3) - EXCEPT that this body hands its own stack ADDRESSES to its
+     * callees, so `r1` IS modelled (0x81000000, MEM1 above the image). The three `or`s below ARE the
+     * argument moves. */
+    r26 = r26 | r26;                                  /* or r26, r3, r3        @0x80091694 */
+    r24 = r24 | r24;                                  /* or r24, r4, r4        @0x80091698 */
+    r27 = r27 | r27;                                  /* or r27, r5, r5        @0x8009169C */
+    r31 = (u32)(uintptr_t)fn_8008D784((void*)(uintptr_t)r26);  /* bl fn_8008D784 @0x800916A0 */
+    r31 = r31 | r31;                                  /* or r31, r3, r3        @0x800916A4 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x800916A8 */
+    r3 = r26 + 0x60u;                                 /* addi r3, r26, 96      @0x800916AC */
+    o_atn_Matrix_copy(c, r3, r4);   /* @0x800916B0 */
+    r0 = mem_read32(c, r31 + 0x48u);            /* lwz r0, 72(r31) @0x800916B4 */
+    mem_write32(c, r26 + 0x5cu, r0);                   /* stw r0, 92(r26) @0x800916B8 */
+    r3 = mem_read32(c, r26 + 0x20cu);           /* lwz r3, 524(r26) @0x800916BC */
+    r4 = mem_read32(c, r31 + 0x48u);            /* lwz r4, 72(r31) @0x800916C0 */
+    r0 = tls_rotl32(r3, 27u) & 0xC0000000u;           /* extlwi r0,r3,2,27 = rlwinm r0,r3,27,0,1 @0x800916C4 */
+    r4 = r4 * 0x18u;                                  /* mulli r4, r4, 24      @0x800916C8 */
+    r0 = (u32)((s32)r0 >> 31);                        /* srawi. r0, r0, 31     @0x800916CC */
+    r4 = r26 + r4;                                    /* add r4, r26, r4       @0x800916D0 */
+    r30 = r4 + 0x164u;                                /* addi r30, r4, 356     @0x800916D4 */
+    if (r0 == 0u) goto l_704;                          /* bc 12,2 (beq)         @0x800916D8 */
+    r0 = tls_rotl32(r3, 26u) & 0xC0000000u;           /* extlwi r0,r3,2,26 = rlwinm r0,r3,26,0,1 @0x800916DC */
+    r0 = (u32)((s32)r0 >> 31);                        /* srawi. r0, r0, 31     @0x800916E0 */
+    if (r0 == 0u) goto l_704;                          /* bc 12,2 (beq)         @0x800916E4 */
+    r3 = sys_getMainManager();                        /* bl fn_8008B964        @0x800916E8 */
+    r3 = (u32)(uintptr_t)fn_8008E2D4((void*)(uintptr_t)r3);  /* bl fn_8008E2D4 @0x800916EC */
+    if ((s32)r3 != 3) goto l_704;                     /* cmp*  @0x800916F0 ; cmpwi r3, 3 ; bc 4,2 (bne) @0x800916F4 */
+    r0 = 0xFFFFFFFFu;                                 /* li r0, -1             @0x800916F8 */
+    mem_write32(c, r26 + 0x5cu, r0); /* stw r0, 92(r26)       @0x800916FC */
+    r30 = r26 + 0x1c4u;                               /* addi r30, r26, 452    @0x80091700 */
+l_704:
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x80091704 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x80091708 */
+    r5 = r3 * 0x30u;                                  /* mulli r5, r3, 48      @0x8009170C */
+    r3 = mem_read32(c, r30 + 0x8u);             /* lwz r3, 8(r30)  @0x80091710 */
+    r4 = 0x1800u;                                     /* li r4, 6144           @0x80091714 */
+    r29 = mem_read32(c, r3 + 0x38u);            /* lwz r29, 56(r3) @0x80091718 */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x8009171C */
+    r0 = 0x1800u - r5;                                /* subfic r0, r5, 6144   @0x80091720 */
+    r4 = r4 | ~r5;                                    /* orc r4, r4, r5        @0x80091724 */
+    r0 = r0 >> 1;                                     /* srwi r0, r0, 1        @0x80091728 */
+    r0 = r4 - r0;                                     /* subf r0, r0, r4       @0x8009172C */
+    r25 = r0 >> 31;                                   /* srwi r25, r0, 31      @0x80091730 */
+    r3 = (u32)(uintptr_t)fn_8008EECC((void*)(uintptr_t)r3);  /* bl fn_8008EECC @0x80091734 */
+    r28 = r3 | r3;                                    /* or r28, r3, r3        @0x80091738 */
+    r3 = r30 | r30;                                   /* or r3, r30, r30       @0x8009173C */
+    r3 = o_fn_80476130(c, r3);     /* bl fn_80476130        @0x80091740 */
+    r0 = mem_read32(c, r26 + 0x58u);            /* lwz r0, 88(r26) @0x80091744 */
+    r24 = r3 | r3;                                    /* or r24, r3, r3        @0x80091748 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x8009174C */
+    r3 = r0 | r0;                                     /* or r3, r0, r0         @0x80091750 */
+    r0 = mem_read32(c, r29 + 0x10u);            /* lwz r0, 16(r29) @0x80091754 */
+    r4 = r0 * 0x30u;                                  /* mulli r4, r0, 48      @0x80091758 */
+    o_DCZeroRange(c, r3, r4);            /* bl DCZeroRange        @0x8009175C */
+    if (r25 == 0u) goto l_918F4;                       /* cmp*  @0x80091760 ; cmpwi r25,0 ; bc 12,2 @0x80091764 */
+    if (r27 == 0u) goto l_917F4;                       /* cmp*  @0x80091768 ; cmpwi r27,0 ; bc 12,2 @0x8009176C */
+    /* ---- HALF ONE, indexed: fn_8009A504 fills the destination, then the loop --------------- */
+    r3 = mem_read32(c, r30 + 0x8u);             /* lwz r3, 8(r30)  @0x80091770 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091774 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091778 */
+    r6 = r27 | r27;                                   /* or r6, r27, r27       @0x8009177C */
+    r7 = mem_read32(c, r3 + 0x44u);             /* lwz r7, 68(r3)  @0x80091780 */
+    r8 = r26 + 0x60u;                                 /* addi r8, r26, 96      @0x80091784 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091788 */
+    o_fn_8009A504(c, r3, r4, r5, r6, r7, r8);   /* @0x8009178C */
+    r24 = 0u;                                         /* li r24, 0             @0x80091790 */
+    r30 = 0u;                                         /* li r30, 0             @0x80091794 */
+    goto l_917E4;                                     /* b 0x800917E4          @0x80091798 */
+l_9179C:
+    r0 = mem_read32(c, r29 + 0x18u);            /* lwz r0, 24(r29) @0x8009179C */
+    r3 = r1 + 0xa0u;                         /* addi r3, r1, 160      @0x800917A0 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x800917A4 */
+    r4 = r0 + r30;                                    /* add r4, r0, r30       @0x800917A8 */
+    r0 = mem_read32(c, r4 + 0x4u);              /* lwz r0, 4(r4)   @0x800917AC */
+    r0 = r0 << 2;                                     /* slwi r0, r0, 2        @0x800917B0 */
+    r0 = mem_read32(c, r27 + r0);               /* lwzx r0, r27, r0 @0x800917B4 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800917B8 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x800917BC */
+    o_atn_Matrix_concat(c, r3, r4, r5);    /* bl atn_Matrix_concat  @0x800917C0 */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x800917C4 */
+    r4 = r1 + 0xa0u;                         /* addi r4, r1, 160      @0x800917C8 */
+    o_atn_Matrix_copy(c, r3, r4);  /* bl atn_Matrix_copy @0x800917CC */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x800917D0 */
+    r30 = r30 + 8u;                                   /* addi r30, r30, 8      @0x800917D4 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x800917D8 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x800917DC */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x800917E0 */
+l_917E4:
+    r0 = mem_read32(c, r29 + 0x14u);            /* lwz r0, 20(r29) @0x800917E4 */
+    if ((s32)r24 < (s32)r0) goto l_9179C;              /* cmp*  @0x800917E8 ; cmpw r24,r0 ; bc 12,0 (blt) @0x800917EC */
+    goto l_9186C;                                     /* b 0x8009186C          @0x800917F0 */
+l_917F4:
+    /* ---- HALF ONE, not indexed: fn_8009A490, then the loop --------------------------------- */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x800917F4 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x800917F8 */
+    r6 = r3 | r3;                                     /* or r6, r3, r3         @0x800917FC */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091800 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091804 */
+    r7 = r26 + 0x60u;                                 /* addi r7, r26, 96      @0x80091808 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x8009180C */
+    o_fn_8009A490(c, r3, r4, r5, r6, r7);      /* bl fn_8009A490        @0x80091810 */
+    r24 = 0u;                                         /* li r24, 0             @0x80091814 */
+    r27 = 0u;                                         /* li r27, 0             @0x80091818 */
+    goto l_91860;                                     /* b 0x80091860          @0x8009181C */
+l_91820:
+    r0 = mem_read32(c, r29 + 0x18u);            /* lwz r0, 24(r29) @0x80091820 */
+    r3 = r1 + 0x70u;                         /* addi r3, r1, 112      @0x80091824 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x80091828 */
+    r4 = r0 + r27;                                    /* add r4, r0, r27       @0x8009182C */
+    r0 = mem_read32(c, r4 + 0x4u);              /* lwz r0, 4(r4)   @0x80091830 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091834 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x80091838 */
+    o_atn_Matrix_concat(c, r3, r4, r5);    /* bl atn_Matrix_concat  @0x8009183C */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x80091840 */
+    r4 = r1 + 0x70u;                         /* addi r4, r1, 112      @0x80091844 */
+    o_atn_Matrix_copy(c, r3, r4);  /* bl atn_Matrix_copy @0x80091848 */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x8009184C */
+    r27 = r27 + 8u;                                   /* addi r27, r27, 8      @0x80091850 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x80091854 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x80091858 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x8009185C */
+l_91860:
+    r0 = mem_read32(c, r29 + 0x14u);            /* lwz r0, 20(r29) @0x80091860 */
+    if ((s32)r24 < (s32)r0) goto l_91820;              /* cmp*  @0x80091864 ; cmpw r24,r0 ; blt     @0x80091868 */
+l_9186C:
+    /* ---- the pipeline's three-way gate, then the three FOCUS calls -------------------------- */
+    r6 = mem_read32(c, r29 + 0x1cu);            /* lwz r6, 28(r29) @0x8009186C */
+    if ((s32)r6 != 0) goto l_91890;                    /* cmp*  @0x80091870 ; cmpwi r6,0 ; bc 4,2 (bne) @0x80091874 */
+    r0 = mem_read32(c, r29 + 0x24u);            /* lwz r0, 36(r29) @0x80091878 */
+    if ((s32)r0 != 0) goto l_91890;                    /* cmp*  @0x8009187C ; cmpwi r0,0 ; bne      @0x80091880 */
+    r0 = mem_read32(c, r29 + 0x2cu);            /* lwz r0, 44(r29) @0x80091884 */
+    if ((s32)r0 == 0) goto l_91A7C;                    /* cmp*  @0x80091888 ; cmpwi r0,0 ; beq      @0x8009188C */
+l_91890:
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x80091890 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091894 */
+    r5 = mem_read32(c, r29 + 0x20u);            /* lwz r5, 32(r29) @0x80091898 */
+    o_fn_8009A0F8(c, r3, r4, r5, r6);   /* @0x8009189C */
+    r0 = mem_read32(c, r29 + 0x1cu);            /* lwz r0, 28(r29) @0x800918A0 */
+    r3 = r1 + 0x8u;                      /* addi r3, r1, 8        @0x800918A4 */
+    r5 = mem_read32(c, r1 + 0x8u);                   /* lwz r5, 8(r1)   @0x800918A8 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x800918AC */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800918B0 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x800918B4 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x800918B8 */
+    r5 = mem_read32(c, r29 + 0x28u);            /* lwz r5, 40(r29) @0x800918BC */
+    r6 = mem_read32(c, r29 + 0x24u);            /* lwz r6, 36(r29) @0x800918C0 */
+    o_fn_8009A2C0(c, r3, r4, r5, r6);   /* @0x800918C4 */
+    r0 = mem_read32(c, r29 + 0x24u);            /* lwz r0, 36(r29) @0x800918C8 */
+    r3 = r1 + 0x8u;                      /* addi r3, r1, 8        @0x800918CC */
+    r5 = mem_read32(c, r1 + 0x8u);                   /* lwz r5, 8(r1)   @0x800918D0 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x800918D4 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800918D8 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x800918DC */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x800918E0 */
+    r5 = mem_read32(c, r29 + 0x30u);            /* lwz r5, 48(r29) @0x800918E4 */
+    r6 = mem_read32(c, r29 + 0x2cu);            /* lwz r6, 44(r29) @0x800918E8 */
+    o_fn_800910D4(c, r3, r4, r5, r6); /* @0x800918EC */
+    goto l_91A7C;                                     /* b 0x80091A7C          @0x800918F0 */
+l_918F4:
+    /* ---- HALF TWO, indexed: fn_80090834, then the loop ------------------------------------- */
+    if (r27 == 0u) goto l_91980;                       /* cmp*  @0x800918F4 ; cmpwi r27,0 ; bc 12,2 @0x800918F8 */
+    r3 = mem_read32(c, r30 + 0x8u);             /* lwz r3, 8(r30)  @0x800918FC */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091900 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091904 */
+    r6 = r27 | r27;                                   /* or r6, r27, r27       @0x80091908 */
+    r7 = mem_read32(c, r3 + 0x44u);             /* lwz r7, 68(r3)  @0x8009190C */
+    r8 = r26 + 0x60u;                                 /* addi r8, r26, 96      @0x80091910 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091914 */
+    o_fn_80090834(c, r3, r4, r5, r6, r7, r8);   /* @0x80091918 */
+    r24 = 0u;                                         /* li r24, 0             @0x8009191C */
+    r30 = 0u;                                         /* li r30, 0             @0x80091920 */
+    goto l_91970;                                     /* b 0x80091970          @0x80091924 */
+l_91928:
+    r0 = mem_read32(c, r29 + 0x18u);            /* lwz r0, 24(r29) @0x80091928 */
+    r3 = r1 + 0x40u;                         /* addi r3, r1, 64       @0x8009192C */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x80091930 */
+    r4 = r0 + r30;                                    /* add r4, r0, r30       @0x80091934 */
+    r0 = mem_read32(c, r4 + 0x4u);              /* lwz r0, 4(r4)   @0x80091938 */
+    r0 = r0 << 2;                                     /* slwi r0, r0, 2        @0x8009193C */
+    r0 = mem_read32(c, r27 + r0);               /* lwzx r0, r27, r0 @0x80091940 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091944 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x80091948 */
+    o_atn_Matrix_concat(c, r3, r4, r5);    /* bl atn_Matrix_concat  @0x8009194C */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x80091950 */
+    r4 = r1 + 0x40u;                         /* addi r4, r1, 64       @0x80091954 */
+    o_atn_Matrix_copy(c, r3, r4);  /* bl atn_Matrix_copy @0x80091958 */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x8009195C */
+    r30 = r30 + 8u;                                   /* addi r30, r30, 8      @0x80091960 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x80091964 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x80091968 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x8009196C */
+l_91970:
+    r0 = mem_read32(c, r29 + 0x14u);            /* lwz r0, 20(r29) @0x80091970 */
+    if ((s32)r24 < (s32)r0) goto l_91928;              /* cmp*  @0x80091974 ; cmpw r24,r0 ; blt     @0x80091978 */
+    goto l_919F8;                                     /* b 0x800919F8          @0x8009197C */
+l_91980:
+    /* ---- HALF TWO, not indexed: fn_800908FC, then the loop --------------------------------- */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x80091980 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x80091984 */
+    r6 = r3 | r3;                                     /* or r6, r3, r3         @0x80091988 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x8009198C */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091990 */
+    r7 = r26 + 0x60u;                                 /* addi r7, r26, 96      @0x80091994 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091998 */
+    o_fn_800908FC(c, r3, r4, r5, r6, r7);      /* bl fn_800908FC        @0x8009199C */
+    r24 = 0u;                                         /* li r24, 0             @0x800919A0 */
+    r27 = 0u;                                         /* li r27, 0             @0x800919A4 */
+    goto l_919EC;                                     /* b 0x800919EC          @0x800919A8 */
+l_919AC:
+    r0 = mem_read32(c, r29 + 0x18u);            /* lwz r0, 24(r29) @0x800919AC */
+    r3 = r1 + 0x10u;                         /* addi r3, r1, 16       @0x800919B0 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x800919B4 */
+    r4 = r0 + r27;                                    /* add r4, r0, r27       @0x800919B8 */
+    r0 = mem_read32(c, r4 + 0x4u);              /* lwz r0, 4(r4)   @0x800919BC */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800919C0 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x800919C4 */
+    o_atn_Matrix_concat(c, r3, r4, r5);    /* bl atn_Matrix_concat  @0x800919C8 */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x800919CC */
+    r4 = r1 + 0x10u;                         /* addi r4, r1, 16       @0x800919D0 */
+    o_atn_Matrix_copy(c, r3, r4);  /* bl atn_Matrix_copy @0x800919D4 */
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x800919D8 */
+    r27 = r27 + 8u;                                   /* addi r27, r27, 8      @0x800919DC */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x800919E0 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x800919E4 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x800919E8 */
+l_919EC:
+    r0 = mem_read32(c, r29 + 0x14u);            /* lwz r0, 20(r29) @0x800919EC */
+    if ((s32)r24 < (s32)r0) goto l_919AC;              /* cmp*  @0x800919F0 ; cmpw r24,r0 ; blt     @0x800919F4 */
+l_919F8:
+    r6 = mem_read32(c, r29 + 0x1cu);            /* lwz r6, 28(r29) @0x800919F8 */
+    if ((s32)r6 != 0) goto l_91A1C;                    /* cmp*  @0x800919FC ; cmpwi r6,0 ; bne      @0x80091A00 */
+    r0 = mem_read32(c, r29 + 0x24u);            /* lwz r0, 36(r29) @0x80091A04 */
+    if ((s32)r0 != 0) goto l_91A1C;                    /* cmp*  @0x80091A08 ; cmpwi r0,0 ; bne      @0x80091A0C */
+    r0 = mem_read32(c, r29 + 0x2cu);            /* lwz r0, 44(r29) @0x80091A10 */
+    if ((s32)r0 == 0) goto l_91A7C;                    /* cmp*  @0x80091A14 ; cmpwi r0,0 ; beq      @0x80091A18 */
+l_91A1C:
+    r3 = mem_read32(c, r1 + 0x8u);                   /* lwz r3, 8(r1)   @0x80091A1C */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A20 */
+    r5 = mem_read32(c, r29 + 0x20u);            /* lwz r5, 32(r29) @0x80091A24 */
+    o_fn_800909B0(c, r3, r4, r5, r6); /* @0x80091A28 */
+    r0 = mem_read32(c, r29 + 0x1cu);            /* lwz r0, 28(r29) @0x80091A2C */
+    r3 = r1 + 0x8u;                      /* addi r3, r1, 8        @0x80091A30 */
+    r5 = mem_read32(c, r1 + 0x8u);                   /* lwz r5, 8(r1)   @0x80091A34 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A38 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091A3C */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x80091A40 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x80091A44 */
+    r5 = mem_read32(c, r29 + 0x28u);            /* lwz r5, 40(r29) @0x80091A48 */
+    r6 = mem_read32(c, r29 + 0x24u);            /* lwz r6, 36(r29) @0x80091A4C */
+    o_fn_80090C58(c, r3, r4, r5, r6); /* @0x80091A50 */
+    r0 = mem_read32(c, r29 + 0x24u);            /* lwz r0, 36(r29) @0x80091A54 */
+    r3 = r1 + 0x8u;                      /* addi r3, r1, 8        @0x80091A58 */
+    r5 = mem_read32(c, r1 + 0x8u);                   /* lwz r5, 8(r1)   @0x80091A5C */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A60 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091A64 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x80091A68 */
+    mem_write32(c, r1 + 0x8u, r0);   /* stw r0, 8(r1)         @0x80091A6C */
+    r5 = mem_read32(c, r29 + 0x30u);            /* lwz r5, 48(r29) @0x80091A70 */
+    r6 = mem_read32(c, r29 + 0x2cu);            /* lwz r6, 44(r29) @0x80091A74 */
+    o_fn_800910D4(c, r3, r4, r5, r6); /* @0x80091A78 */
+l_91A7C:
+    return;
+}
+

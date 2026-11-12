@@ -3706,3 +3706,195 @@ closure is 1 body / 1 036 B - THE ROOT ITSELF, 0.784 %, the last body of weight 
 the entire 164).** `atn_HUD_projectWorldPoints`'s closure is **2 bodies / 1 512 B**, and it reads ZERO
 bodies once the root is paid - which is when its own 476-byte root (0.342 %) becomes writable.
 Everything else left in `port_code_price.py` is worth under 0.026 %.
+
+
+## 32. AP-FY (BATCH 23): THE ROOT - `atn_Model_updateMatrices` (1 036 B, 259 instructions) - the whole pipeline behind one dispatch, a MODELLED STACK FRAME (the refusal that finally expired), and two case-set holes the MUTATIONS found
+
+`atn_Model_updateMatrices`'s closure was **1 body / 1 036 B: itself** before this batch, and now it
+reads **0 bodies**. `atn_HUD_projectWorldPoints`'s closure moves **2 bodies / 1 512 B -> 1 / 476 B -
+ITS OWN ROOT**, which is the last thing standing between Phase 1 and the end of its timeline work:
+
+```
+python tools/port_platform.py     -> 5/5 + 20/20 units, 91 + 49 + 566 passed, link 164 distinct
+                                     228 = RESOLVED 64 + still-missing 164, NEWLY undefined: 0
+python tools/port_code_check.py   -> 2048 ; differing: 0      (51 kinds, was 50)
+python tools/port_code_proto.py   -> 55 implemented = 55 defined + 0
+                                     call sites 28 = compatible 18 + refused 10 + unclassified 0
+                                     0 INCOMPATIBLE
+python tools/port_chain.py atn_Model_updateMatrices   -> 0 bodies to write  (was 1 / 1 036)
+python tools/port_chain.py atn_HUD_projectWorldPoints -> 1 body / 476 B      (was 2 / 1 512)
+python tools/port_defsym.py       -> 609 = 382 + 224 + 3   (UNCHANGED: no data symbol)
+python tools/port_build.py --be   -> 990/990, 8 excluded
+```
+
+The link does not move, for the seventh batch running (`asm`-only caller). What moves is the
+CLOSURE, and with it the project's whole remaining Phase 1 shape: **one 476-byte body.**
+
+### 32.1 THE TWO READINGS AGREE MECHANICALLY, AND GETTING THERE TOOK THREE FIXES TO THE INSTRUMENT
+
+AP-FN's `build/asm_diff.py` canonicalises the `src` `asm` block and the retail rendering and prints
+the positions where they differ. On this body it read **44 differences**, and every one was the
+INSTRUMENT:
+
+1. **`bl <name>` vs `bl <address>`**: the table of callees was three hardcoded names. It is now read
+   from `build/symbols.map`, plus four DECOMP names that the map does not carry at all -
+   `atn_Matrix_copy` is `0x8008CD1C` and the map calls it `fn_8008CD1C` (**trap (B)**: an address
+   that is not in the symbol's name is not cross-checked);
+2. **A MWCC MACRO IS NOT AN INSTRUCTION** (traps (NNN)/(TTT)): `extlwi rA,rS,n,b` is
+   `rlwinm rA,rS,b,0,n-1`, `extrwi` is `rlwinm rA,rS,b+n,32-n,31`, `clrlwi` is `rlwinm rA,rS,0,n,31`,
+   `srwi` is `rlwinm rA,rS,32-n,n,31` and `slwi` is `rlwinm rA,rS,n,0,31-n`. The retail prints the
+   `rlwinm`; the decomp prints the macro. All five are expanded now;
+3. **`lis rX, 57344` and `lis rX, -8192` are the same halfword** - the src prints it unsigned and
+   the retail signed - so a `lis` immediate is canonicalised to its 16-bit value.
+
+With those three in place: **259 src instructions = 259 retail, DIFFERENCES: 0.** The same script on
+AP-FX's `fn_800910D4` reads **364 = 364, DIFFERENCES: 0** as well, so the previous batch's body is
+confirmed by the same instrument it introduced.
+
+### 32.2 WHAT THE BODY IS: A DISPATCHER WHOSE BRANCHES ARE THE OBJECT GRAPH
+
+```
+r31 = fn_8008D784(self)                       the model context: every later branch reads it
+atn_Matrix_copy(self+0x60, a);  self->0x5c = ctx->0x48
+if ((self->0x20c & 0x10) && (self->0x20c & 0x20) && fn_8008E2D4(sys_getMainManager()) == 3)
+        self->0x5c = -1;  r30 = self+0x1c4            else r30 = self+0x164+0x18*ctx->0x48
+r5  = area_getAreaId(ctx+0x30) * 0x30         the FIVE-instruction range test (below)
+r29 = *(*(r30+8)+0x38)                        the definition block
+r28 = fn_8008EECC(ctx+0x30)                   the matrix array
+r24 = fn_80476130(r30)                        one matrix
+DCZeroRange(self->0x58, def->0x10 * 0x30)     the destination is ZEROED first
+then ONE half (r25) and ONE loop, and then, if any of def->0x1c/0x24/0x2c is non-zero, the pipeline
+```
+
+**`r25` IS A FIVE-INSTRUCTION UNSIGNED RANGE TEST AND IT PICKS THE HALF**: `r5 = area*0x30` goes
+through `subfic r0,r5,0x1800` / `orc r4,r4,r5` / `srwi r0,r0,1` / `subf r0,r0,r4` / `srwi r25,r0,31`.
+Because `0x1800 | ~r5` is `0xFFFFFFFF` for every small `r5`, `r25` is 1 for a small area id and 0 only
+when `r5`'s bit 31 is set - and `0x08000000 * 48 == 0x80000000 (mod 2^32)` is the smallest area id
+that does it. `r25 = 1` takes `fn_8009A504` / `fn_8009A490` / `fn_8009A0F8` / `fn_8009A2C0`;
+`r25 = 0` takes `fn_80090834` / `fn_800908FC` / `fn_800909B0` / `fn_80090C58`. Both halves end in
+`fn_800910D4`.
+
+**AND THE TWO HALVES ARE NOT A COIN FLIP THE CASE MAY IGNORE.** In the `r25 = 0` half the two
+non-indexed bodies are handed `area_getAreaId`'s answer as their COUNT (`mr r6, r3`), so the value
+that produces `r25 = 0` also produces the iteration count. **MEASURED**: the first row table had one
+cell with both "huge area" and "idx NULL" set, and the oracle ran it for twenty seconds without
+finishing. That cell is derived and NOT driven (trap (MMM)), and it is the reason the ten rows carry
+`huge = 1 => idx non-null`.
+
+### 32.3 THE REFUSAL THAT EXPIRED: A BODY WHOSE OWN STACK IS OBSERVABLE
+
+Every landed body before this one kept its stack temps as C LOCALS, because nothing ever
+dereferenced them (AP-FU stated it: "this layer has no guest stack"). **The root breaks that:** it
+hands `r1+0xa0`, `r1+0x70`, `r1+0x40` and `r1+0x10` to `atn_Matrix_concat` as the OUTPUT MATRIX and
+`r1+0x8` to `fn_8009A0F8`/`fn_8009A2C0`/`fn_800910D4` as the ADDRESS OF A POINTER WORD. A host
+local's address truncated to 32 bits is not a guest address, so the frame must live in MAPPED GUEST
+MEMORY.
+
+`port/platform/tls_platform.h` gains **part 7**: `TLS_GUEST_CODE_FRAME = 0x817FF000`, 16 KiB inside
+MEM1, above `__ArenaHi` (0x81700000) so the game's allocator never hands it out and above every case
+block (they top out at 0x81721FFF). The port's `r1` is that constant; the ORACLE's is 0x81200000.
+The two never have to agree because every temp is transient - but **the oracle's choice had to be
+made twice**, which is section 32.4.
+
+### 32.4 THE FIRST TWO FAILURES WERE THE PAIR, AND THE SECOND WAS THE CASE
+
+`differing: 0` is evidence about the pair (trap (UUU)), so both halves were measured, and both were
+wrong in ways the comparison could see.
+
+**1. THE ORACLE'S FRAME ALIASED ITS CALLEES' FRAMES.** The model was written with `r1 = 0x81000000` -
+the address AP-FT, AP-FU and AP-FX all chose - and the FIRST run read **18 of 2 048 differing**,
+every one a kind-50 case with `count >= 1`, i.e. exactly the cases that call a callee.
+`o_fn_80090C58` and `o_fn_800910D4` put a temp at `r1+0x08`, which IS the root's destination pointer
+word. **Trap (CCCC): a modelled frame is a GLOBAL guest address, and two models that share one ALIAS
+each other** - and the differing set's shape (only `count >= 1`, only one kind) is what named the
+callee rather than the body. The root's oracle frame is 0x81200000 and the batch read `differing: 0`.
+
+**2. THE MUTATIONS FOUND TWO CASE-SET HOLES - AND THE SECOND ONE WAS IN MY OWN TEST.**
+
+| mutation on the port | differing lines | shape |
+|---|---|---|
+| the `-1` store dropped | **16** | the four `-1` rows x four counts |
+| the copy loop's `atn_Matrix_concat` arguments swapped (B*A for A*B) | **6** | kind 50, counts 1-3 |
+| `r30 = r4 + 0x164` -> `0x1c4` (the WRONG sub-context) | **0, before the fix** | - |
+| `if (r25 == 0)` -> `if (r25 != 0)` (the two halves swapped) | the run does not complete | a model hang |
+
+**The third row is a case-set hole and the batch closed it.** Both sub-context words
+(`self+0x164+8` and `self+0x1c4+8`) pointed at the SAME block, so a body that read the wrong one read
+an IDENTICAL one and agreed - the same shape as AP-FW's dead `q` axis (**trap (WWW)'s family**). The
+`-1` path now gets its own `TLS_CASE_MD_SUB2`/`MD_DEF2` with a DIFFERENT loop count (`(cnt+1)&3`),
+and the same mutation reads **24 differing = the six non-`-1` rows x four counts**. **Trap (DDDD): a
+case that plants the same block at two different pointers cannot see WHICH ONE WAS READ.**
+
+The tracked test had the same class of defect one level up: its first version poisoned the whole
+`self` block and planted only `self+0x164+8`, leaving `self+0x164+4` - the pointer `fn_80476130`
+dereferences - at 0xA5A5A5A5, and the suite **crashed** (trap (RR): a poisoned pointer field is a
+crash, not a failure). And two of its hand-computed expectations were WRONG: `out[4]` is `mR[1][0]`
+(the rotation's `-1`), not the translation, and the translation lives at `out[7]` (**trap (XX)**'s
+ninth and tenth occurrences, both caught by reading the values).
+
+### 32.5 THE CASE SET: 40 ORDINALS, A TEN-ROW TABLE, AND `nr=` AS A STRUCTURAL OBSERVABLE
+
+`TLS_CASE_KINDS` 50 -> 51, kind **50 `TLS_CASE_MODELMTX`**. 2 048 / 51 gives **40 ordinals**, and
+the two axes are `count = m % 4` (the loop's and the pipeline's counts) over a **ten-row table** at
+`(m / 4) % 10` - the divisor is the modulus above it (trap (AAA)). Census predicted and matched:
+
+```
+count census  10 / 10 / 10 / 10          row census  4 4 4 4 4 4 4 4 4 4
+p58 = 0x81721A00 on all 40 lines         0 violations
+self->0x5c = 0 on 24 lines, -1 on 16     0x30 bit 4 -> 0x30 bit 4 and 5 + fn_8008E2D4 == 3
+nr= 3 (16 lines) / 4 (8) / 5 (12) / 6 (4)   the five borrowed callees, counted - DERIVED, not
+                                            assumed: 2 fixed + 1 or 2 area calls, +2 on the -1 path
+```
+
+`nr=` is the batch's structural observable: the five borrowed bodies are RECORDERS in
+`code_cases.h` (the real port links the tree's own compiled copies), so how many of them ran IS the
+call structure, and it is compared line by line. The predicted census is `2 + 1 or 2` on the
+ordinary rows and `4 + 1 or 2` on the `-1` rows = **16 / 8 / 12 / 4**, which is what the run printed.
+
+Six planted blocks (`self`, the model context, two sub-contexts, two definition blocks, three
+record blocks, the index array, four matrices, the destination) and a **twenty-matrix destination**,
+because the worst case writes `4 * count` of them: `fn_8009A504`, the copy loop, `fn_8009A2C0` and
+`fn_800910D4`.
+
+### 32.6 THE TRAPS THIS BATCH ADDS
+
+**(CCCC) A MODELLED FRAME IS A GLOBAL GUEST ADDRESS, AND TWO MODELS THAT SHARE ONE ALIAS EACH
+OTHER.** AP-FT/AP-FU/AP-FX all chose `r1 = 0x81000000` and all are leaves, so nothing collided. The
+root CALLS models that have frames, and a callee's temp store at `r1+0x08` overwrote the caller's
+destination pointer word: 18 of 2 048 cases, every one with `count >= 1`. Give every model that
+calls another its own frame, and read the shape of the differing set to find out WHICH callee.
+
+**(DDDD) A CASE THAT PLANTS THE SAME BLOCK AT TWO DIFFERENT POINTERS CANNOT SEE WHICH ONE WAS
+READ.** The two sub-context words pointed at one block, so `0x164 -> 0x1c4` was a mutation with 0
+differing lines. Two blocks with different loop counts turn it into 24. The instrument that catches
+this class is a MUTATION, not the comparison: `differing: 0` was true both before and after.
+
+**(EEEE) A BODY THAT PASSES ITS OWN FRAME'S ADDRESSES TO ITS CALLEES NEEDS THE FRAME MODELLED.**
+"this layer has no guest stack" was true for 22 batches because every temp was a C local. The root
+hands `r1+0xa0` to `atn_Matrix_concat` and `r1+0x8` to three bodies that DEREFERENCE it, so the frame
+is `TLS_GUEST_CODE_FRAME` - 16 KiB of MEM1 above `__ArenaHi`. A host local truncated to 32 bits is
+not a guest address, and the failure would have been a wild write rather than a differing word.
+
+### 32.7 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: the `huge area AND idx NULL` cell (the area id is that half's iteration count, so it is
+a 0x08000000-iteration hang - derived and not driven), and `fn_8009A0F8`'s count in the `r25 = 1`
+half, which is 0 because ONE locked-cache buffer cannot hold two strides' record patterns at once.
+
+**Not placed**: nothing. **No data symbol**, so the data layer stayed at `609 = 382 + 224 + 3` and
+`NEWLY undefined: 0`.
+
+**Introduced**: the body in `port/code/compass.c`; ONE prototype; kind **50**; **`tls_platform.h`
+part 7** (`TLS_GUEST_CODE_FRAME`, the modelled `r1`); eleven case blocks including `MD_SUB2`/`MD_DEF2`;
+the ten-row lattice and `tls_case_md_*`; **the five RECORDERS** (`fn_8008D784`, `fn_8008E2D4`,
+`fn_8008EECC`, `area_getAreaId`, `sys_getMainManager`) that the two harnesses link; one oracle model
+(`o_atn_Model_updateMatrices`) and its driver arm; one probe arm; one report arm
+(`w5c= p58= m60= nr= d0= dl= dig=`); `test_model_update_matrices()` (**14 checks**); one skip-list
+entry; **three fixes to `build/asm_diff.py`** (callee resolution from `symbols.map` + four decomp
+names, five macro expansions, the `lis` halfword); and **three traps (CCCC)/(DDDD)/(EEEE)**.
+
+### 32.8 THE QUEUE NOW
+
+`164 missing, READY 156 / BLOCKED 3`, share 0.488 %, `NEWLY undefined: 0`. **`atn_Model_updateMatrices`
+reads ZERO bodies and `atn_HUD_projectWorldPoints` reads ONE: itself, 476 B, 0.342 %.** That is the
+last body of the Phase 1 timeline. Everything else left in `port_code_price.py` is under 0.026 %.

@@ -176,6 +176,47 @@
 #define TLS_CASE_A4_WORDS    64u
 #define TLS_CASE_A4_RECS     3u
 
+/* 5c.46 AP-FY (BATCH 23): `atn_Model_updateMatrices` - THE ROOT. Six planted blocks, because the
+ * body is a DISPATCHER and every branch it takes reads a different one:
+ *
+ *   MD_SELF   `self`. +0x58 the destination POINTER WORD, +0x5c the word it writes, +0x60..+0x8f
+ *             the caller's matrix copied in, +0x20c the flag word, and the two sub-contexts at
+ *             +0x164 (+0x18k) and +0x1c4 - so 0x220 bytes and both sub-contexts' +8 planted.
+ *   MD_CTX    what `fn_8008D784` returns: +0x14 the loop count, +0x18 the record array, +0x1c/0x20/
+ *             +0x24/+0x28/+0x2c/+0x30 the pipeline's counts and cursors, +0x38 the MD_DEF pointer,
+ *             +0x44 the focus call's count argument, +0x48 the index that picks the sub-context.
+ *   MD_SUB    `*(r30+8)`: +0x38 the MD_DEF pointer and +0x44 the focus call's count argument.
+ *   MD_DEF    the block the two loops and the pipeline read: +0x10 the DCZeroRange length in
+ *             MATRICES, +0x14 the loop count, +0x18 the 8-byte-record array, +0x1c/+0x24/+0x2c the
+ *             three pipeline counts and +0x20/+0x28/+0x30 their three RECORD/CURSOR words.
+ *   MD_REC*   three SEPARATE record blocks, one per pipeline body, because the three strides are
+ *             0x14 (`fn_800909B0`), 0x1c (`fn_80090C58`) and 0x24 (`fn_800910D4`) and one block
+ *             cannot be all three.
+ *   MD_IDX    the caller's `u32*` index array (argument 3).
+ *   MD_MATS   the matrix array `fn_8008EECC` returns (four matrices, indexed 0..3).
+ *   MD_R5     the ONE matrix `fn_80476130` returns (the focus calls' `a` argument).
+ *   MD_DST    the destination the body zeroes and fills: 12 matrices, POISONED, 0x240 bytes, so a
+ *             body that writes one matrix too few or too many differs in the digest.
+ * All of it sits at 0x21000.. and above AP-FW's 0x20840, and below the modelled frame at 0x817FF000. */
+#define TLS_CASE_MD_SELF   (TLS_CASE_SCRATCH + 0x21000u)   /* 0x220 bytes                        */
+#define TLS_CASE_MD_CTX    (TLS_CASE_SCRATCH + 0x21400u)   /* r31                                */
+#define TLS_CASE_MD_SUB    (TLS_CASE_SCRATCH + 0x21500u)   /* *(r30+8)                           */
+#define TLS_CASE_MD_DEF    (TLS_CASE_SCRATCH + 0x21600u)   /* r29                                */
+#define TLS_CASE_MD_REC14  (TLS_CASE_SCRATCH + 0x21680u)   /* stride 0x14, 3 records = 0x3c      */
+#define TLS_CASE_MD_REC1C  (TLS_CASE_SCRATCH + 0x21700u)   /* stride 0x1c, 3 records = 0x54      */
+#define TLS_CASE_MD_REC24  (TLS_CASE_SCRATCH + 0x21780u)   /* stride 0x24, 3 records = 0x6c      */
+#define TLS_CASE_MD_IDX    (TLS_CASE_SCRATCH + 0x21800u)   /* 4 index words                      */
+#define TLS_CASE_MD_MATS   (TLS_CASE_SCRATCH + 0x21840u)   /* 4 matrices, 0x30 each              */
+#define TLS_CASE_MD_R5     (TLS_CASE_SCRATCH + 0x21900u)   /* the one matrix fn_80476130 returns */
+#define TLS_CASE_MD_DST    (TLS_CASE_SCRATCH + 0x21A00u)   /* 20 matrices = 0x3c0, poisoned      */
+#define TLS_CASE_MD_DSTW   240u                            /* 20 x 12 words, for the digest      */
+#define TLS_CASE_MD_ROWS   10u
+/* AP-FY: the TRACKED TEST's two extra blocks - a SECOND sub-context and its own definition block,
+ * used to prove WHICH of `self+0x164` / `self+0x1c4` the body took (the two have different loop
+ * counts, so the answer is a written matrix). Not used by the 2 048-case set. */
+#define TLS_CASE_MD_SUB2   (TLS_CASE_SCRATCH + 0x21E00u)   /* 0x40                              */
+#define TLS_CASE_MD_DEF2   (TLS_CASE_SCRATCH + 0x21E80u)   /* 0x40                              */
+
 /* AP-FD: the state `town_updateInteractionPoints` reads. The container is 0x1d0 bytes (the last
  * field it touches is the mutex pointer at +0x1b0), and each of its seven sub-containers publishes
  * a vtable whose +0x18/+0x14 bound the range and whose +0x10 is the dispatch method. The seven
@@ -367,7 +408,14 @@ enum tls_case_fn {
      * subject is exactly that: a FOURTH index/weight pair at record `+0x1c/+0x20` inside a 0x24-byte
      * record, which the three-term sibling's 0x1c stride cannot even express. */
     TLS_CASE_ARBLEND4 = 49,      /* fn_800910D4 - *(u32*)pp = A*wA + B*wB + C*wC + D*wD (0x800910D4) */
-    TLS_CASE_KINDS = 50
+
+    /* ---- AP-FY (BATCH 23): THE ROOT - the last body of weight in the project, and the dispatcher
+     * that calls the whole focus/radar pipeline. Its case set drives the THREE-WAY sub-context
+     * guard, the five-instruction UNSIGNED RANGE TEST that picks the two halves of the function,
+     * the `idx == 0` split between the indexed and non-indexed bodies, the pipeline's three-way
+     * gate and the four copy loops. */
+    TLS_CASE_MODELMTX = 50,      /* atn_Model_updateMatrices - the ROOT (retail 0x80091684) */
+    TLS_CASE_KINDS = 51
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -1039,6 +1087,115 @@ static unsigned int tls_case_a4_word(unsigned int index, unsigned int word) {
     if ((k & 1u) != 0u)
         return tls_case_a4_index(index, word / 9u, (k - 1u) / 2u);
     return tls_case_a4_weight(index, word / 9u, (k / 2u) - 1u);
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FY (BATCH 23): THE ROOT's case set and the FIVE RECORDERS its borrowed callees need.
+ *
+ * THE RECORDERS FIRST, because they ARE the case for `fn_8008D784`/`fn_8008E2D4`/`fn_8008EECC`/
+ * `area_getAreaId`/`sys_getMainManager`. All five are COMPILED bodies in the 990 tree, so the real
+ * port links the tree's own copies and `port/code/compass.c` only DECLARES them (the AP-FQ rule);
+ * the two code harnesses have no 990 objects, so these are what they link instead. Each returns a
+ * CASE-PLANTED value and does nothing else - they must NOT call the code layer (trap (YYY)), and
+ * they must not be clever: the root's branches read the values, so planting them is how the case
+ * drives the branch.
+ * ============================================================================================= */
+static unsigned int s_md_ctx, s_md_area, s_md_mgr, s_md_em2, s_md_mats, s_md_nrec;
+
+void* fn_8008D784(void* p) { (void)p; ++s_md_nrec; return (void*)(uintptr_t)s_md_ctx; }
+void* fn_8008E2D4(void* p) { (void)p; ++s_md_nrec; return (void*)(uintptr_t)s_md_em2; }
+void* fn_8008EECC(void* p) { (void)p; ++s_md_nrec; return (void*)(uintptr_t)s_md_mats; }
+u32   area_getAreaId(const u32* p) { (void)p; ++s_md_nrec; return s_md_area; }
+u32   sys_getMainManager(void) { ++s_md_nrec; return s_md_mgr; }
+
+/* =============================================================================================
+ * THE LATTICE. `count = m % 4` (the loop's and the pipeline's counts, 0..3) and
+ * `row = (m / 4) % 10` - the divisor is the modulus of the axis above it (trap (AAA)) - so 2 048 /
+ * 51 gives **40 ordinals** (index = 50 + 51m <= 2047 -> m <= 39) and the census is exactly
+ * **10 / 10 / 10 / 10** over the four counts with every row occurring FOUR times, once per count.
+ *
+ * THE ROWS ARE THE FUNCTION'S OWN BRANCHES, one bit each:
+ *   bit 0  the AREA CLASS. `area_getAreaId`'s answer goes through `subfic / orc / srwi / subf /
+ *          srwi`, and the five instructions' `r25` picks the TWO HALVES of the whole function.
+ *          MEASURED from that sequence: area 0 -> r25 = 1 (the A0F8/A2C0/910D4 half) and area
+ *          0x08000000 -> r25 = 0 (the 909B0/90C58/910D4 half), because 0x08000000 * 48 ==
+ *          0x80000000 (mod 2^32) is the smallest multiple of 48 that puts bit 31 into `r5`.
+ *   bit 1  THE `idx == 0` CELL (argument 3): 1 means the argument is NULL, which takes the
+ *          NON-indexed body and its `mulli` copy loop; 0 hands over the index array, which takes the
+ *          INDEXED body (`lwzx r0, r27, r0`) and the `slwi` loop.
+ *   bit 2  the PIPELINE GATE armed: `def->0x1c / 0x24 / 0x2c` all non-zero. Disarmed, all three are
+ *          0 and the whole second half of the function is skipped at 0x8009188C / 0x80091A18.
+ *   bit 3  the `-1` PATH: `self->0x20c` bits 4 AND 5 set AND `fn_8008E2D4(...) == 3`, which writes
+ *          -1 into `self->0x5c` and switches the sub-context to `self+0x1c4`.
+ * ============================================================================================= */
+static unsigned int tls_case_md_ord(unsigned int index) {
+    return index / (unsigned int)TLS_CASE_KINDS;
+}
+static unsigned int tls_case_md_count(unsigned int index) {
+    return tls_case_md_ord(index) % 4u;                  /* 0..3, and 0 IS a driven cell */
+}
+static unsigned int tls_case_md_row(unsigned int index) {
+    return (tls_case_md_ord(index) / 4u) % TLS_CASE_MD_ROWS;
+}
+/* the four bits above, one row each: {area-huge, idx-null, gate-armed, minus-one} */
+static const unsigned char tls_case_md_rowbits[TLS_CASE_MD_ROWS][4] = {
+    { 0u, 0u, 1u, 0u },   /* 0: half ONE, indexed, pipeline armed, ordinary sub-context          */
+    { 1u, 0u, 1u, 0u },   /* 1: half TWO, indexed, pipeline armed, ordinary sub-context          */
+    { 0u, 1u, 1u, 0u },   /* 2: half ONE, NOT indexed, pipeline armed                            */
+    { 1u, 0u, 0u, 0u },   /* 3: half TWO, indexed, gate DISARMED                                 */
+    { 0u, 0u, 0u, 0u },   /* 4: half ONE, indexed, gate DISARMED - the loops only                */
+    { 0u, 1u, 0u, 0u },   /* 5: half ONE, NOT indexed, gate DISARMED                             */
+    { 0u, 0u, 1u, 1u },   /* 6: the -1 PATH: half ONE, `self->0x5c = -1`, sub-context +0x1c4     */
+    { 1u, 0u, 1u, 1u },   /* 7: the -1 PATH on half TWO, indexed                                 */
+    { 0u, 1u, 0u, 1u },   /* 8: the -1 PATH, half ONE, NOT indexed, gate DISARMED                */
+    { 1u, 0u, 0u, 1u },   /* 9: the -1 PATH on half TWO, gate DISARMED                           */
+};
+/* **THE `huge` AND `idx-null` BITS CANNOT BE SET TOGETHER, AND THAT IS A PROPERTY OF THE FUNCTION.**
+ * In the `r25 == 0` half the two non-indexed bodies receive `area_getAreaId`'s answer as their
+ * COUNT (`mr r6, r3` at 0x80091800 / 0x80091988), so the very value that produces `r25 == 0`
+ * (`>= 0x08000000`) is also their iteration count: MEASURED, the oracle ran case 662 (row 3 of the
+ * first table, which had both bits set) for twenty seconds without finishing. It is derived and NOT
+ * driven - trap (MMM), the same rule AP-FS applied to `DMAQL > len` and AP-FW to a negative count.
+ * The two cells are therefore confined to the `r25 == 1` half, where the area id is 0..3.
+ *
+ * AND THE SMALL-HALF AREA ID IS THE COUNT, which is why `tls_case_md_area` returns `count` rather
+ * than 0 there: `fn_8009A490`/`fn_800908FC` take it as their count, so it drives those two bodies
+ * for real instead of always handing them 0. */
+static unsigned int tls_case_md_bit(unsigned int index, unsigned int k) {
+    return (unsigned int)tls_case_md_rowbits[tls_case_md_row(index)][k % 4u];
+}
+static unsigned int tls_case_md_area(unsigned int index) {
+    /* huge -> r25 = 0 (the 909B0/90C58/910D4 half); otherwise the COUNT, 0..3, which is also the
+     * count `fn_8009A490`/`fn_800908FC` are handed (`mr r6, r3`) */
+    return tls_case_md_bit(index, 0u) ? 0x08000000u : tls_case_md_count(index);
+}
+static unsigned int tls_case_md_em2(unsigned int index) {
+    return tls_case_md_bit(index, 3u) ? 3u : 0u;            /* compared with 3 */
+}
+static unsigned int tls_case_md_flags(unsigned int index) {
+    /* bits 4 and 5 of self+0x20c; both are required, and bit 3 is left CLEAR so a body that shifted
+     * by one bit fails on every -1 row */
+    return tls_case_md_bit(index, 3u) ? 0x30u : 0x00u;
+}
+/* one word of a record block, by stride in words: the four index/weight pairs of the three radar
+ * bodies at k = 1,3,5,7 (stride 9) / k = 1,3,5 (stride 7) / k = 1,3,5 (stride 5)... and since
+ * each body reads its OWN block, the layout is the body's own. */
+static unsigned int tls_case_md_recword(unsigned int index, unsigned int stride, unsigned int r,
+                                        unsigned int k) {
+    unsigned int w[TLS_CASE_WORDS];
+    if (k == 0u) return 0xA5A5A5A5u;                        /* the record's spare word */
+    if ((k & 1u) != 0u) {
+        tls_case_words(index * 19u + stride * 3u + (k / 2u) * 5u + r, w);
+        return w[0] & 3u;                                   /* an INDEX, 0..3 */
+    }
+    tls_case_words(index * 19u + stride * 3u + (k / 2u) * 7u + r * 2u + 64u, w);
+    return w[0];                                            /* a raw f32 WEIGHT */
+}
+/* the record block a stride needs: 3 records, `stride` words each */
+static unsigned int tls_case_md_rec(unsigned int stride) {
+    if (stride == 5u) return TLS_CASE_MD_REC14;
+    if (stride == 7u) return TLS_CASE_MD_REC1C;
+    return TLS_CASE_MD_REC24;
 }
 
 /* A 32-bit FNV-1a over the WHOLE call log - all 16 slots' six fields plus the count and the overflow
@@ -1928,6 +2085,140 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
             store(TLS_CASE_FOCUS_OUT + 4u * (unsigned int)i, 0xA5A5A5A5u);
         return;
     }
+    if (fn == TLS_CASE_MODELMTX) {
+        /* AP-FY: THE ROOT. Six planted blocks, and every one of them is read by a different branch:
+         *
+         *   `MD_SELF`  the model object - +0x58 the destination POINTER WORD (the case seeds it and
+         *              the report prints it), +0x5c poisoned because the body writes it, +0x20c the
+         *              flag word, and the TWO sub-contexts (`+0x164` and `+0x1c4`) each with their
+         *              `+4` (fn_80476130's input) and `+8` (the sub-block pointer) planted.
+         *   `MD_CTX`   `fn_8008D784`'s answer: only `+0x48` is read (the sub-context index), and it
+         *              is 0 so the default path lands on `self+0x164`.
+         *   `MD_SUB`   `*(r30+8)`: `+0x38` -> MD_DEF and `+0x44` -> the focus call's count, and
+         *              `+0x6c` -> MD_R5 for `fn_80476130`.
+         *   `MD_DEF`   the two loops' and the pipeline's counts and pointers. **THE TWO HALVES GET
+         *              DIFFERENT FIELDS**: in the `r25 == 1` half `+0x20`/`+0x28` are the focus
+         *              pipeline's CURSORS and `+0x30` is the fourth body's RECORD pointer, while in
+         *              the `r25 == 0` half all three are RECORD pointers - so `+0x1c` carries
+         *              `fn_8009A0F8`'s count in one half and `fn_800909B0`'s in the other.
+         *   `MD_REC14/1C/24`  three record blocks, one per pipeline body's STRIDE (0x14 / 0x1c /
+         *              0x24 bytes), because one block cannot serve all three.
+         *   `MD_DST`   the destination, POISONED whole. Twelve matrices is the worst case:
+         *              `fn_8009A504` writes `count` of them, the copy loop `count` more, and the
+         *              pipeline's last three bodies `count` each.
+         *
+         * THE LOCKED CACHE IS SEEDED with AP-FW's stride-7 pattern, because the `r25 == 1` half's
+         * `fn_8009A2C0` reads its records from `0xE0001800` and `fn_8009A0F8` is given count 0 -
+         * one locked-cache buffer can hold one stride's pattern, not two.
+         *
+         * THIS ARM SITS ABOVE `if (fn >= TLS_CASE_DTOR)` FOR THE ELEVENTH TIME. */
+        unsigned int wf[TLS_CASE_WORDS];
+        unsigned int cnt = tls_case_md_count(index);
+        unsigned int armed = tls_case_md_bit(index, 2u);
+        unsigned int huge = tls_case_md_bit(index, 0u);
+        int k2, r2;
+        for (k2 = 0; k2 < 4; ++k2) {
+            unsigned int off = 0x30u * (unsigned int)k2;
+            tls_case_focusidx_words(index, 8u + (unsigned int)k2, wf);
+            for (i = 0; i < 12; ++i) store(TLS_CASE_MD_MATS + off + 4u * (unsigned int)i, wf[i]);
+        }
+        tls_case_focusidx_words(index, 9u, wf);
+        for (i = 0; i < 12; ++i) store(TLS_CASE_MD_R5 + 4u * (unsigned int)i, wf[i]);
+        /* the index array: words 0..3 are the caller's indices (a rotation by the row, so 0,1,2,3 is
+         * only one of the ten rows) and words 1/3/5 are the copy loops' 8-byte records' `+4` field */
+        for (i = 0; i < 8; ++i)
+            store(TLS_CASE_MD_IDX + 4u * (unsigned int)i,
+                  ((unsigned int)i + tls_case_md_row(index)) & 3u);
+        for (r2 = 0; r2 < 3; ++r2) {
+            unsigned int r14 = TLS_CASE_MD_REC14 + 5u * 4u * (unsigned int)r2;
+            unsigned int r1c = TLS_CASE_MD_REC1C + 7u * 4u * (unsigned int)r2;
+            unsigned int r24 = TLS_CASE_MD_REC24 + 9u * 4u * (unsigned int)r2;
+            for (k2 = 0; k2 < 5; ++k2)
+                store(r14 + 4u * (unsigned int)k2, tls_case_md_recword(index, 5u, (unsigned int)r2, (unsigned int)k2));
+            for (k2 = 0; k2 < 7; ++k2)
+                store(r1c + 4u * (unsigned int)k2, tls_case_md_recword(index, 7u, (unsigned int)r2, (unsigned int)k2));
+            for (k2 = 0; k2 < 9; ++k2)
+                store(r24 + 4u * (unsigned int)k2, tls_case_md_recword(index, 9u, (unsigned int)r2, (unsigned int)k2));
+        }
+        for (r2 = 0; r2 < 8; ++r2)
+            for (k2 = 0; k2 < 7; ++k2)
+                store(TLS_CASE_LCREC + 4u * ((unsigned int)r2 * 7u + (unsigned int)k2),
+                      tls_case_fp_word(index, TLS_CASE_FPB, (unsigned int)r2, (unsigned int)k2));
+        /* `self` */
+        for (i = 0; i < 0x220 / 4; ++i) store(TLS_CASE_MD_SELF + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        store(TLS_CASE_MD_SELF + 0x58u, TLS_CASE_MD_DST);          /* THE destination pointer word */
+        store(TLS_CASE_MD_SELF + 0x20cu, tls_case_md_flags(index));
+        store(TLS_CASE_MD_SELF + 0x164u + 0x4u, TLS_CASE_MD_SUB);  /* fn_80476130's input          */
+        store(TLS_CASE_MD_SELF + 0x164u + 0x8u, TLS_CASE_MD_SUB);
+        store(TLS_CASE_MD_SELF + 0x1c4u + 0x4u, TLS_CASE_MD_SUB2);   /* THE -1 PATH GETS ITS OWN */
+        store(TLS_CASE_MD_SELF + 0x1c4u + 0x8u, TLS_CASE_MD_SUB2);   /* block, or a body that read */
+                                                                     /* the wrong sub-context would */
+                                                                     /* read an IDENTICAL one and  */
+                                                                     /* agree (MEASURED: with both */
+                                                                     /* words pointing at MD_SUB,  */
+                                                                     /* `r30 = r4 + 0x164` -> 0x1c4 */
+                                                                     /* was a mutation the case could */
+                                                                     /* not see - 0 differing)     */
+        /* the model context and the sub-block */
+        for (i = 0; i < 0x50 / 4; ++i) store(TLS_CASE_MD_CTX + 4u * (unsigned int)i, 0);
+        for (i = 0; i < 0x80 / 4; ++i) store(TLS_CASE_MD_SUB + 4u * (unsigned int)i, 0);
+        store(TLS_CASE_MD_SUB + 0x38u, TLS_CASE_MD_DEF);
+        store(TLS_CASE_MD_SUB + 0x44u, cnt);
+        store(TLS_CASE_MD_SUB + 0x6cu, TLS_CASE_MD_R5);
+        /* the definition block */
+        for (i = 0; i < 0x40 / 4; ++i) store(TLS_CASE_MD_DEF + 4u * (unsigned int)i, 0);
+        store(TLS_CASE_MD_DEF + 0x10u, 4u);                        /* DCZeroRange, in matrices     */
+        store(TLS_CASE_MD_DEF + 0x14u, cnt);                       /* the copy loops' count        */
+        store(TLS_CASE_MD_DEF + 0x18u, TLS_CASE_MD_IDX);           /* the loops' 8-byte records    */
+        if (huge) {
+            store(TLS_CASE_MD_DEF + 0x1cu, armed ? cnt : 0u);      /* fn_800909B0's count          */
+            store(TLS_CASE_MD_DEF + 0x20u, TLS_CASE_MD_REC14);     /* ... its RECORD pointer       */
+            store(TLS_CASE_MD_DEF + 0x24u, armed ? cnt : 0u);      /* fn_80090C58's count          */
+            store(TLS_CASE_MD_DEF + 0x28u, TLS_CASE_MD_REC1C);     /* ... its RECORD pointer       */
+        } else {
+            store(TLS_CASE_MD_DEF + 0x1cu, 0u);                    /* fn_8009A0F8 count 0          */
+            store(TLS_CASE_MD_DEF + 0x20u, 0u);                    /* ... its CURSOR               */
+            store(TLS_CASE_MD_DEF + 0x24u, armed ? cnt : 0u);      /* fn_8009A2C0's count          */
+            store(TLS_CASE_MD_DEF + 0x28u, 0u);                    /* ... its CURSOR               */
+        }
+        store(TLS_CASE_MD_DEF + 0x2cu, armed ? cnt : 0u);          /* fn_800910D4's count          */
+        store(TLS_CASE_MD_DEF + 0x30u, TLS_CASE_MD_REC24);         /* ... its RECORD pointer       */
+        /* THE SECOND SUB-CONTEXT IS THE SAME LAYOUT WITH A DIFFERENT LOOP COUNT, so a body that took
+         * `self+0x1c4` when it should have taken `self+0x164` (or the other way round) writes a
+         * DIFFERENT NUMBER of matrices. `(cnt + 1) & 3` keeps it in 0..3, so the destination bound
+         * (4 writes of at most 3 matrices) still holds. */
+        for (i = 0; i < 0x80 / 4; ++i) store(TLS_CASE_MD_SUB2 + 4u * (unsigned int)i, 0);
+        for (i = 0; i < 0x40 / 4; ++i) store(TLS_CASE_MD_DEF2 + 4u * (unsigned int)i, 0);
+        store(TLS_CASE_MD_SUB2 + 0x38u, TLS_CASE_MD_DEF2);
+        store(TLS_CASE_MD_SUB2 + 0x44u, cnt);
+        store(TLS_CASE_MD_SUB2 + 0x6cu, TLS_CASE_MD_R5);
+        store(TLS_CASE_MD_DEF2 + 0x10u, 4u);
+        store(TLS_CASE_MD_DEF2 + 0x14u, (cnt + 1u) & 3u);
+        store(TLS_CASE_MD_DEF2 + 0x18u, TLS_CASE_MD_IDX);
+        store(TLS_CASE_MD_DEF2 + 0x18u, TLS_CASE_MD_IDX);
+        if (huge) {
+            store(TLS_CASE_MD_DEF2 + 0x1cu, armed ? cnt : 0u);
+            store(TLS_CASE_MD_DEF2 + 0x20u, TLS_CASE_MD_REC14);
+            store(TLS_CASE_MD_DEF2 + 0x24u, armed ? cnt : 0u);
+            store(TLS_CASE_MD_DEF2 + 0x28u, TLS_CASE_MD_REC1C);
+        } else {
+            store(TLS_CASE_MD_DEF2 + 0x1cu, 0u);
+            store(TLS_CASE_MD_DEF2 + 0x20u, 0u);
+            store(TLS_CASE_MD_DEF2 + 0x24u, armed ? cnt : 0u);
+            store(TLS_CASE_MD_DEF2 + 0x28u, 0u);
+        }
+        store(TLS_CASE_MD_DEF2 + 0x2cu, armed ? cnt : 0u);
+        store(TLS_CASE_MD_DEF2 + 0x30u, TLS_CASE_MD_REC24);
+        /* the destination, poisoned whole, and the five recorders' answers */
+        for (i = 0; i < (int)TLS_CASE_MD_DSTW; ++i) store(TLS_CASE_MD_DST + 4u * (unsigned int)i, 0xA5A5A5A5u);
+        s_md_ctx = TLS_CASE_MD_CTX;
+        s_md_mgr = TLS_CASE_MD_SUB;
+        s_md_em2 = tls_case_md_em2(index);
+        s_md_mats = TLS_CASE_MD_MATS;
+        s_md_area = tls_case_md_area(index);
+        s_md_nrec = 0u;
+        return;
+    }
     if (fn == TLS_CASE_LCDMAOUT || fn == TLS_CASE_LCDMAIN) {
         /* AP-FV: the two DMA programmers dereference NOTHING, so the case is nothing but the three
          * arguments - and the two published words, which are ZEROED here so a driver that forgot to
@@ -2359,6 +2650,25 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
         n += __builtin_sprintf(line + n, " pp=%08X", read(TLS_CASE_AC_PP));
         for (k = 0; k < TLS_CASE_FOCUS_WORDS; ++k)
             n += __builtin_sprintf(line + n, " %08X", read(TLS_CASE_FOCUS_OUT + 4u * k));
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_MODELMTX) {
+        /* AP-FY: THE ROOT's payload. `w5c=` is the ONE word the body writes into `self` (the
+         * sub-context index, or -1 on the third path); `p58=` is the destination POINTER WORD the
+         * case planted, printed because trap (QQQ) says a destination that is a pointer word is part
+         * of the output; `m60=` is the first word of the matrix the body copies into `self+0x60`;
+         * `nr=` is how many of the five borrowed callees it called (the tree's own copies do not
+         * count, so this is a HARNESS observable and it is compared by the two harnesses, which is
+         * exactly the call structure); and `dig=` covers the whole 0x3c0-byte destination, so a
+         * body that wrote one matrix too few or too many differs even outside `d0=`. */
+        n += __builtin_sprintf(line + n, " w5c=%08X p58=%08X m60=%08X nr=%u d0=%08X dl=%08X",
+                               read(TLS_CASE_MD_SELF + 0x5cu), read(TLS_CASE_MD_SELF + 0x58u),
+                               read(TLS_CASE_MD_SELF + 0x60u), s_md_nrec,
+                               read(TLS_CASE_MD_DST + 0x00u),
+                               read(TLS_CASE_MD_DST + (TLS_CASE_MD_DSTW - 1u) * 4u));
+        n += __builtin_sprintf(line + n, " dig=%08X",
+                               tls_case_digest(TLS_CASE_MD_DST, TLS_CASE_MD_DSTW, read));
         __builtin_printf("%s\n", line);
         return;
     }

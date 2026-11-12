@@ -231,7 +231,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -286,6 +286,9 @@ def fixture_table_lines(per_kind=3):
             #    words, i.e. the same 37-word shape that does not fit `fixture.bits[16]`. Its proof
             #    is `code_test.c`'s `test_compass_accumulate4()`, which computes the FOUR-term blend,
             #    the 0x24 record stride and the advanced pointer from the operands.
+            # 50 TLS_CASE_MODELMTX (AP-FY) is THE ROOT's kind: `w5c= p58= m60= nr= d0= dl= dig=` is
+            #    named words plus a 240-word digest, so it is not a word list either. Its proof is the
+            #    2 048-case comparison plus `code_test.c`'s `test_model_update_matrices()`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

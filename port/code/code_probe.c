@@ -387,6 +387,14 @@ int main(void) {
                         (const void*)(uintptr_t)TLS_CASE_A4_REC,
                         tls_case_a4_count(index));
             break;
+        /* ---- AP-FY: THE ROOT - the whole focus/radar pipeline behind one dispatch -------------- */
+        case TLS_CASE_MODELMTX:
+            atn_Model_updateMatrices((void*)(uintptr_t)TLS_CASE_MD_SELF,
+                                     (const void*)(uintptr_t)TLS_CASE_MD_R5,
+                                     tls_case_md_bit(index, 1u) ? (const u32*)0
+                                                                : (const u32*)(uintptr_t)TLS_CASE_MD_IDX);
+            ret = 0u;
+            break;
         /* ---- AP-FV: the two DMA programmers - their observable is the platform's SPR pair ---- */
         case TLS_CASE_LCDMAOUT:
         case TLS_CASE_LCDMAIN:

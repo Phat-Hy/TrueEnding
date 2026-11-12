@@ -71,9 +71,15 @@
  * transcribes, so the address set can be DIFFED against the rendering (trap (SSS)).
  * ============================================================================================= */
 
+#include "tls_platform.h"     /* AP-FY: TLS_GUEST_CODE_FRAME (part 7) - the modelled r1 */
 #include "tls_guest_api.h"
 #include "tls_ps.h"
 #include "tls_be.h"
+
+/* AP-FY: the ROOT passes its own frame's addresses to four callees that dereference them as GUEST
+ * addresses, so this body needs a modelled `r1` (port/platform/tls_platform.h part 7). The other
+ * body in this unit does not, and uses none of it. */
+#define R1_FRAME  TLS_GUEST_CODE_FRAME
 
 /* THE SIGNATURE IS ONE LINE ON PURPOSE (AP-FO trap (CCC)): `port_chain.py`'s definition census is
  * line-confined, and a wrapped parameter list makes a landed body read "TO WRITE" for ever. */
@@ -400,4 +406,358 @@ void fn_800910D4(void* dstp_, const void* src_, const void* rec_, u32 count) {
         r0 = r6 + 0x30u;                                        /* addi  r0, r6, 48    @0x800915E8 */
         tls_be32_st((void*)(uintptr_t)r3, r0);                  /* stw   r0, 0(r3)     @0x800915EC */
     } while ((ctr -= 1u) != 0u);                                /* bc 16, 0, 0x80091170 @0x800915F0 */
+}
+
+/* =============================================================================================
+ * 5c.46 AP-FY (BATCH 23): `atn_Model_updateMatrices` - 1 036 PPC bytes, 259 instructions, retail
+ * 0x80091684, `src/game_compass.c:437`. THE ROOT: the last body of weight in the project
+ * (0.784 %, 1.6x the entire remaining 164), the only remaining user of `DCZeroRange` and
+ * `atn_Matrix_concat`, and the body whose payment makes `atn_HUD_projectWorldPoints` read ZERO
+ * bodies.
+ *
+ * IT IS A DISPATCHER, NOT ARITHMETIC. Three arguments, and every one of them is a POINTER:
+ *
+ *     self  (r3)  the model object: +0x58 = THE DESTINATION POINTER WORD (trap (QQQ)),
+ *                 +0x5c = a word it writes, +0x60..+0x8f = the caller's matrix copied in,
+ *                 +0x20c = the flag word, +0x164+0x18k / +0x1c4 = the sub-context
+ *     a     (r4)  the caller's Mtx - copied to self+0x60 and handed on as the pipeline's `a`
+ *     idx   (r5)  the index array: f1/f3 index it, and f2/f4 do NOT (that pair of pairs is the
+ *                 whole difference between the two halves)
+ *
+ * and it does, in order:
+ *
+ *   1. `r31 = fn_8008D784(self)` - THE MODEL CONTEXT, and every later branch reads its fields;
+ *   2. `atn_Matrix_copy(self+0x60, a)`; `self->0x5c = ctx->0x48`;
+ *   3. a THREE-WAY test of `self->0x20c`'s bits 4 and 5 and of `fn_8008E2D4(sys_getMainManager())
+ *      == 3`, which selects the sub-context (`self+0x164+0x18*ctx->0x48` or `self+0x1c4`) and
+ *      writes `-1` into `self->0x5c` on the third path;
+ *   4. `area_getAreaId(ctx+0x30)` -> a FIVE-INSTRUCTION UNSIGNED RANGE TEST (`subfic`, `orc`,
+ *      `srwi`, `subf`, `srwi`) whose answer `r25` picks the TWO HALVES OF THE WHOLE FUNCTION;
+ *   5. `DCZeroRange(self->0x58, def->0x10*0x30)` - the destination is ZEROED first;
+ *   6. ONE loop of `def->0x14` iterations that concatenates and copies matrices, in each half;
+ *   7. and then, if any of `def->0x1c / 0x24 / 0x2c` is non-zero, THE FOCUS PIPELINE ITSELF:
+ *      `fn_8009A0F8`, `fn_8009A2C0` and `fn_800910D4` (one half) or `fn_800909B0`, `fn_80090C58`
+ *      and `fn_800910D4` (the other), each handed `r1+0x8` - THE ADDRESS OF ITS OWN STACK WORD -
+ *      as the destination, with `0xE0000000` (the locked cache) as the SOURCE.
+ *
+ * FIVE BORROWED CALLEES. `fn_8008D784`, `fn_8008E2D4`, `fn_8008EECC`, `area_getAreaId` and
+ * `sys_getMainManager` are COMPILED bodies in the 990 tree (`game_minimap.c:1156`,
+ * `game_marker.c:61`, `game_marker.c:880`, `game_area.c:708`, `game_map.c:692`), so the real port
+ * links the tree's own copies and only DECLARES them (the AP-FQ rule). The two code harnesses have
+ * no 990 objects: `code_cases.h` supplies the five RECORDERS they link, and those must not call
+ * this layer (trap (YYY)).
+ *
+ * THE DESTINATION IS A POINTER WORD, AND IT IS ON THE FRAME. `lwz r0, 0x58(r26)` at 0x80091744 is
+ * the only read of it; the body then keeps the ADVANCED pointer in its own stack slot `r1+0x8` and
+ * re-reads it for every copy (0x800917C4, :D0, 0x80091840, :4C, 0x80091950, :5C, 0x800919CC, :D8).
+ * `r1+0x8` is not guest memory, so what the caller observes is the SEED WORD at `self+0x58` and the
+ * MEMORY WRITTEN THROUGH IT - which is why the case poisons that memory and digests it (trap (QQQ):
+ * seed it, print it, assert it; and a scratch slot is part of the model, not an implementation
+ * detail, because the pipeline calls receive its ADDRESS).
+ *
+ * THE THREE GUARDS CONVERGE ON ONE LABEL (0x80091704) and the `beq`s at 0x800916D8/0x800916E4 go
+ * there too - NOT to 0x8009170C. So `area_getAreaId` is called on EVERY path, and the register the
+ * range test consumes is its answer in all three cases. (An earlier reading of the rendering put the
+ * two `beq`s at 0x8009170C, i.e. one call later, which would have made `r5` the flag word; the
+ * mechanical two-readings diff is what settled it - `build/asm_diff.py` reads 259 = 259 /
+ * DIFFERENCES: 0.)
+ *
+ * Two readings agree instruction for instruction: this block and
+ * `python tools/port_retail.py 0x80091684 1036 --follow`. Every statement below cites its word.
+ * ============================================================================================= */
+
+/* ---- the five borrowed callees, declared in the body's own unit with the TREE's types --------- */
+extern void* fn_8008D784(void* p);          /* src/game_minimap.c:1156 - the model context        */
+extern void* fn_8008E2D4(void* p);          /* src/game_marker.c:61   - compared with 3           */
+extern void* fn_8008EECC(void* p);          /* src/game_marker.c:880  - the matrix array          */
+extern u32   area_getAreaId(const u32* p);  /* src/game_area.c:708    - the range test's input    */
+extern u32   sys_getMainManager(void);      /* src/game_map.c:692     - handed to fn_8008E2D4     */
+
+/* `rlwinm`'s rotate is a LEFT rotate (trap (TTT)); `extlwi rA,rS,n,b` is `rlwinm rA,rS,b,0,n-1`,
+ * so the two guards below are "extract r3's bit 4" and "extract r3's bit 5" into bit 31 and then
+ * sign-extend - which is why the `srawi.` that follows each of them is a BIT TEST and not a shift. */
+static u32 tls_rotl32(u32 value, u32 sh) {
+    sh &= 31u;
+    return sh ? ((value << sh) | (value >> (32u - sh))) : value;
+}
+
+/* THE SIGNATURE IS ONE LINE ON PURPOSE (AP-FO trap (CCC)): `port_chain.py`'s definition census is
+ * line-confined, and a wrapped parameter list makes a landed body read "TO WRITE" for ever. */
+void atn_Model_updateMatrices(void* self_, const void* a_, const u32* idx_) {
+    u32 r26 = (u32)(uintptr_t)self_;
+    u32 r24 = (u32)(uintptr_t)a_;
+    u32 r27 = (u32)(uintptr_t)idx_;
+    u32 r31, r30, r29, r28, r25;
+    u32 r0, r3, r4, r5, r6, r7, r8;
+
+    /* the prologue (`stwu r1,-0xf0` / `mflr` / `stw` / `stmw r24,0xd0`) and the epilogue
+     * (`lmw r24,0xd0` / `lwz` / `mtlr` / `addi` / `blr`) are the ABI, not the body: this layer has
+     * no guest stack (AP-FD refusal #3). The three `or`s below ARE the argument moves. */
+    r26 = r26 | r26;                                  /* or r26, r3, r3        @0x80091694 */
+    r24 = r24 | r24;                                  /* or r24, r4, r4        @0x80091698 */
+    r27 = r27 | r27;                                  /* or r27, r5, r5        @0x8009169C */
+    r31 = (u32)(uintptr_t)fn_8008D784((void*)(uintptr_t)r26);  /* bl fn_8008D784 @0x800916A0 */
+    r31 = r31 | r31;                                  /* or r31, r3, r3        @0x800916A4 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x800916A8 */
+    r3 = r26 + 0x60u;                                 /* addi r3, r26, 96      @0x800916AC */
+    atn_Matrix_copy((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4);   /* @0x800916B0 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r31 + 0x48u));            /* lwz r0, 72(r31) @0x800916B4 */
+    tls_be32_st((void*)(uintptr_t)(r26 + 0x5cu), r0);                   /* stw r0, 92(r26) @0x800916B8 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(r26 + 0x20cu));           /* lwz r3, 524(r26) @0x800916BC */
+    r4 = tls_be32_ld((const void*)(uintptr_t)(r31 + 0x48u));            /* lwz r4, 72(r31) @0x800916C0 */
+    r0 = tls_rotl32(r3, 27u) & 0xC0000000u;           /* extlwi r0,r3,2,27 = rlwinm r0,r3,27,0,1 @0x800916C4 */
+    r4 = r4 * 0x18u;                                  /* mulli r4, r4, 24      @0x800916C8 */
+    r0 = (u32)((s32)r0 >> 31);                        /* srawi. r0, r0, 31     @0x800916CC */
+    r4 = r26 + r4;                                    /* add r4, r26, r4       @0x800916D0 */
+    r30 = r4 + 0x164u;                                /* addi r30, r4, 356     @0x800916D4 */
+    if (r0 == 0u) goto l_704;                          /* bc 12,2 (beq)         @0x800916D8 */
+    r0 = tls_rotl32(r3, 26u) & 0xC0000000u;           /* extlwi r0,r3,2,26 = rlwinm r0,r3,26,0,1 @0x800916DC */
+    r0 = (u32)((s32)r0 >> 31);                        /* srawi. r0, r0, 31     @0x800916E0 */
+    if (r0 == 0u) goto l_704;                          /* bc 12,2 (beq)         @0x800916E4 */
+    r3 = sys_getMainManager();                        /* bl fn_8008B964        @0x800916E8 */
+    r3 = (u32)(uintptr_t)fn_8008E2D4((void*)(uintptr_t)r3);  /* bl fn_8008E2D4 @0x800916EC */
+    if ((s32)r3 != 3) goto l_704;                     /* cmp*  @0x800916F0 ; cmpwi r3, 3 ; bc 4,2 (bne) @0x800916F4 */
+    r0 = 0xFFFFFFFFu;                                 /* li r0, -1             @0x800916F8 */
+    tls_be32_st((void*)(uintptr_t)(r26 + 0x5cu), r0); /* stw r0, 92(r26)       @0x800916FC */
+    r30 = r26 + 0x1c4u;                               /* addi r30, r26, 452    @0x80091700 */
+l_704:
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x80091704 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x80091708 */
+    r5 = r3 * 0x30u;                                  /* mulli r5, r3, 48      @0x8009170C */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(r30 + 0x8u));             /* lwz r3, 8(r30)  @0x80091710 */
+    r4 = 0x1800u;                                     /* li r4, 6144           @0x80091714 */
+    r29 = tls_be32_ld((const void*)(uintptr_t)(r3 + 0x38u));            /* lwz r29, 56(r3) @0x80091718 */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x8009171C */
+    r0 = 0x1800u - r5;                                /* subfic r0, r5, 6144   @0x80091720 */
+    r4 = r4 | ~r5;                                    /* orc r4, r4, r5        @0x80091724 */
+    r0 = r0 >> 1;                                     /* srwi r0, r0, 1        @0x80091728 */
+    r0 = r4 - r0;                                     /* subf r0, r0, r4       @0x8009172C */
+    r25 = r0 >> 31;                                   /* srwi r25, r0, 31      @0x80091730 */
+    r3 = (u32)(uintptr_t)fn_8008EECC((void*)(uintptr_t)r3);  /* bl fn_8008EECC @0x80091734 */
+    r28 = r3 | r3;                                    /* or r28, r3, r3        @0x80091738 */
+    r3 = r30 | r30;                                   /* or r3, r30, r30       @0x8009173C */
+    r3 = fn_80476130((const void*)(uintptr_t)r3);     /* bl fn_80476130        @0x80091740 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r26 + 0x58u));            /* lwz r0, 88(r26) @0x80091744 */
+    r24 = r3 | r3;                                    /* or r24, r3, r3        @0x80091748 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x8009174C */
+    r3 = r0 | r0;                                     /* or r3, r0, r0         @0x80091750 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x10u));            /* lwz r0, 16(r29) @0x80091754 */
+    r4 = r0 * 0x30u;                                  /* mulli r4, r0, 48      @0x80091758 */
+    DCZeroRange((void*)(uintptr_t)r3, r4);            /* bl DCZeroRange        @0x8009175C */
+    if (r25 == 0u) goto l_918F4;                       /* cmp*  @0x80091760 ; cmpwi r25,0 ; bc 12,2 @0x80091764 */
+    if (r27 == 0u) goto l_917F4;                       /* cmp*  @0x80091768 ; cmpwi r27,0 ; bc 12,2 @0x8009176C */
+    /* ---- HALF ONE, indexed: fn_8009A504 fills the destination, then the loop --------------- */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(r30 + 0x8u));             /* lwz r3, 8(r30)  @0x80091770 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091774 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091778 */
+    r6 = r27 | r27;                                   /* or r6, r27, r27       @0x8009177C */
+    r7 = tls_be32_ld((const void*)(uintptr_t)(r3 + 0x44u));             /* lwz r7, 68(r3)  @0x80091780 */
+    r8 = r26 + 0x60u;                                 /* addi r8, r26, 96      @0x80091784 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091788 */
+    fn_8009A504((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5,
+                (const u32*)(uintptr_t)r6, r7, (const void*)(uintptr_t)r8);   /* @0x8009178C */
+    r24 = 0u;                                         /* li r24, 0             @0x80091790 */
+    r30 = 0u;                                         /* li r30, 0             @0x80091794 */
+    goto l_917E4;                                     /* b 0x800917E4          @0x80091798 */
+l_9179C:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x18u));            /* lwz r0, 24(r29) @0x8009179C */
+    r3 = R1_FRAME + 0xa0u;                         /* addi r3, r1, 160      @0x800917A0 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x800917A4 */
+    r4 = r0 + r30;                                    /* add r4, r0, r30       @0x800917A8 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r4 + 0x4u));              /* lwz r0, 4(r4)   @0x800917AC */
+    r0 = r0 << 2;                                     /* slwi r0, r0, 2        @0x800917B0 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r27 + r0));               /* lwzx r0, r27, r0 @0x800917B4 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800917B8 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x800917BC */
+    atn_Matrix_concat((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4,
+                      (const void*)(uintptr_t)r5);    /* bl atn_Matrix_concat  @0x800917C0 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x800917C4 */
+    r4 = R1_FRAME + 0xa0u;                         /* addi r4, r1, 160      @0x800917C8 */
+    atn_Matrix_copy((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4);  /* bl atn_Matrix_copy @0x800917CC */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x800917D0 */
+    r30 = r30 + 8u;                                   /* addi r30, r30, 8      @0x800917D4 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x800917D8 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x800917DC */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x800917E0 */
+l_917E4:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x14u));            /* lwz r0, 20(r29) @0x800917E4 */
+    if ((s32)r24 < (s32)r0) goto l_9179C;              /* cmp*  @0x800917E8 ; cmpw r24,r0 ; bc 12,0 (blt) @0x800917EC */
+    goto l_9186C;                                     /* b 0x8009186C          @0x800917F0 */
+l_917F4:
+    /* ---- HALF ONE, not indexed: fn_8009A490, then the loop --------------------------------- */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x800917F4 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x800917F8 */
+    r6 = r3 | r3;                                     /* or r6, r3, r3         @0x800917FC */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091800 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091804 */
+    r7 = r26 + 0x60u;                                 /* addi r7, r26, 96      @0x80091808 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x8009180C */
+    fn_8009A490((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5,
+                r6, (const void*)(uintptr_t)r7);      /* bl fn_8009A490        @0x80091810 */
+    r24 = 0u;                                         /* li r24, 0             @0x80091814 */
+    r27 = 0u;                                         /* li r27, 0             @0x80091818 */
+    goto l_91860;                                     /* b 0x80091860          @0x8009181C */
+l_91820:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x18u));            /* lwz r0, 24(r29) @0x80091820 */
+    r3 = R1_FRAME + 0x70u;                         /* addi r3, r1, 112      @0x80091824 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x80091828 */
+    r4 = r0 + r27;                                    /* add r4, r0, r27       @0x8009182C */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r4 + 0x4u));              /* lwz r0, 4(r4)   @0x80091830 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091834 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x80091838 */
+    atn_Matrix_concat((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4,
+                      (const void*)(uintptr_t)r5);    /* bl atn_Matrix_concat  @0x8009183C */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x80091840 */
+    r4 = R1_FRAME + 0x70u;                         /* addi r4, r1, 112      @0x80091844 */
+    atn_Matrix_copy((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4);  /* bl atn_Matrix_copy @0x80091848 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x8009184C */
+    r27 = r27 + 8u;                                   /* addi r27, r27, 8      @0x80091850 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x80091854 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x80091858 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x8009185C */
+l_91860:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x14u));            /* lwz r0, 20(r29) @0x80091860 */
+    if ((s32)r24 < (s32)r0) goto l_91820;              /* cmp*  @0x80091864 ; cmpw r24,r0 ; blt     @0x80091868 */
+l_9186C:
+    /* ---- the pipeline's three-way gate, then the three FOCUS calls -------------------------- */
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x1cu));            /* lwz r6, 28(r29) @0x8009186C */
+    if ((s32)r6 != 0) goto l_91890;                    /* cmp*  @0x80091870 ; cmpwi r6,0 ; bc 4,2 (bne) @0x80091874 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r0, 36(r29) @0x80091878 */
+    if ((s32)r0 != 0) goto l_91890;                    /* cmp*  @0x8009187C ; cmpwi r0,0 ; bne      @0x80091880 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x2cu));            /* lwz r0, 44(r29) @0x80091884 */
+    if ((s32)r0 == 0) goto l_91A7C;                    /* cmp*  @0x80091888 ; cmpwi r0,0 ; beq      @0x8009188C */
+l_91890:
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x80091890 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091894 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x20u));            /* lwz r5, 32(r29) @0x80091898 */
+    fn_8009A0F8((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, r5, r6);   /* @0x8009189C */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x1cu));            /* lwz r0, 28(r29) @0x800918A0 */
+    r3 = R1_FRAME + 0x8u;                      /* addi r3, r1, 8        @0x800918A4 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r5, 8(r1)   @0x800918A8 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x800918AC */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800918B0 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x800918B4 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x800918B8 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x28u));            /* lwz r5, 40(r29) @0x800918BC */
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r6, 36(r29) @0x800918C0 */
+    fn_8009A2C0((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, r5, r6);   /* @0x800918C4 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r0, 36(r29) @0x800918C8 */
+    r3 = R1_FRAME + 0x8u;                      /* addi r3, r1, 8        @0x800918CC */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r5, 8(r1)   @0x800918D0 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x800918D4 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800918D8 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x800918DC */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x800918E0 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x30u));            /* lwz r5, 48(r29) @0x800918E4 */
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x2cu));            /* lwz r6, 44(r29) @0x800918E8 */
+    fn_800910D4((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5, r6); /* @0x800918EC */
+    goto l_91A7C;                                     /* b 0x80091A7C          @0x800918F0 */
+l_918F4:
+    /* ---- HALF TWO, indexed: fn_80090834, then the loop ------------------------------------- */
+    if (r27 == 0u) goto l_91980;                       /* cmp*  @0x800918F4 ; cmpwi r27,0 ; bc 12,2 @0x800918F8 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(r30 + 0x8u));             /* lwz r3, 8(r30)  @0x800918FC */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x80091900 */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091904 */
+    r6 = r27 | r27;                                   /* or r6, r27, r27       @0x80091908 */
+    r7 = tls_be32_ld((const void*)(uintptr_t)(r3 + 0x44u));             /* lwz r7, 68(r3)  @0x8009190C */
+    r8 = r26 + 0x60u;                                 /* addi r8, r26, 96      @0x80091910 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091914 */
+    fn_80090834((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5,
+                (const u32*)(uintptr_t)r6, r7, (const void*)(uintptr_t)r8);   /* @0x80091918 */
+    r24 = 0u;                                         /* li r24, 0             @0x8009191C */
+    r30 = 0u;                                         /* li r30, 0             @0x80091920 */
+    goto l_91970;                                     /* b 0x80091970          @0x80091924 */
+l_91928:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x18u));            /* lwz r0, 24(r29) @0x80091928 */
+    r3 = R1_FRAME + 0x40u;                         /* addi r3, r1, 64       @0x8009192C */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x80091930 */
+    r4 = r0 + r30;                                    /* add r4, r0, r30       @0x80091934 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r4 + 0x4u));              /* lwz r0, 4(r4)   @0x80091938 */
+    r0 = r0 << 2;                                     /* slwi r0, r0, 2        @0x8009193C */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r27 + r0));               /* lwzx r0, r27, r0 @0x80091940 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091944 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x80091948 */
+    atn_Matrix_concat((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4,
+                      (const void*)(uintptr_t)r5);    /* bl atn_Matrix_concat  @0x8009194C */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x80091950 */
+    r4 = R1_FRAME + 0x40u;                         /* addi r4, r1, 64       @0x80091954 */
+    atn_Matrix_copy((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4);  /* bl atn_Matrix_copy @0x80091958 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x8009195C */
+    r30 = r30 + 8u;                                   /* addi r30, r30, 8      @0x80091960 */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x80091964 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x80091968 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x8009196C */
+l_91970:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x14u));            /* lwz r0, 20(r29) @0x80091970 */
+    if ((s32)r24 < (s32)r0) goto l_91928;              /* cmp*  @0x80091974 ; cmpw r24,r0 ; blt     @0x80091978 */
+    goto l_919F8;                                     /* b 0x800919F8          @0x8009197C */
+l_91980:
+    /* ---- HALF TWO, not indexed: fn_800908FC, then the loop --------------------------------- */
+    r3 = r31 + 0x30u;                                 /* addi r3, r31, 48      @0x80091980 */
+    r3 = area_getAreaId((const u32*)(uintptr_t)r3);   /* bl fn_80089ACC        @0x80091984 */
+    r6 = r3 | r3;                                     /* or r6, r3, r3         @0x80091988 */
+    r4 = r24 | r24;                                   /* or r4, r24, r24       @0x8009198C */
+    r5 = r28 | r28;                                   /* or r5, r28, r28       @0x80091990 */
+    r7 = r26 + 0x60u;                                 /* addi r7, r26, 96      @0x80091994 */
+    r3 = 0xE0000000u;                                 /* lis r3, -8192         @0x80091998 */
+    fn_800908FC((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5,
+                r6, (const void*)(uintptr_t)r7);      /* bl fn_800908FC        @0x8009199C */
+    r24 = 0u;                                         /* li r24, 0             @0x800919A0 */
+    r27 = 0u;                                         /* li r27, 0             @0x800919A4 */
+    goto l_919EC;                                     /* b 0x800919EC          @0x800919A8 */
+l_919AC:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x18u));            /* lwz r0, 24(r29) @0x800919AC */
+    r3 = R1_FRAME + 0x10u;                         /* addi r3, r1, 16       @0x800919B0 */
+    r5 = r26 + 0x60u;                                 /* addi r5, r26, 96      @0x800919B4 */
+    r4 = r0 + r27;                                    /* add r4, r0, r27       @0x800919B8 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r4 + 0x4u));              /* lwz r0, 4(r4)   @0x800919BC */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x800919C0 */
+    r4 = r28 + r0;                                    /* add r4, r28, r0       @0x800919C4 */
+    atn_Matrix_concat((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4,
+                      (const void*)(uintptr_t)r5);    /* bl atn_Matrix_concat  @0x800919C8 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x800919CC */
+    r4 = R1_FRAME + 0x10u;                         /* addi r4, r1, 16       @0x800919D0 */
+    atn_Matrix_copy((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4);  /* bl atn_Matrix_copy @0x800919D4 */
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x800919D8 */
+    r27 = r27 + 8u;                                   /* addi r27, r27, 8      @0x800919DC */
+    r24 = r24 + 1u;                                   /* addi r24, r24, 1      @0x800919E0 */
+    r0 = r3 + 0x30u;                                  /* addi r0, r3, 48       @0x800919E4 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x800919E8 */
+l_919EC:
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x14u));            /* lwz r0, 20(r29) @0x800919EC */
+    if ((s32)r24 < (s32)r0) goto l_919AC;              /* cmp*  @0x800919F0 ; cmpw r24,r0 ; blt     @0x800919F4 */
+l_919F8:
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x1cu));            /* lwz r6, 28(r29) @0x800919F8 */
+    if ((s32)r6 != 0) goto l_91A1C;                    /* cmp*  @0x800919FC ; cmpwi r6,0 ; bne      @0x80091A00 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r0, 36(r29) @0x80091A04 */
+    if ((s32)r0 != 0) goto l_91A1C;                    /* cmp*  @0x80091A08 ; cmpwi r0,0 ; bne      @0x80091A0C */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x2cu));            /* lwz r0, 44(r29) @0x80091A10 */
+    if ((s32)r0 == 0) goto l_91A7C;                    /* cmp*  @0x80091A14 ; cmpwi r0,0 ; beq      @0x80091A18 */
+l_91A1C:
+    r3 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r3, 8(r1)   @0x80091A1C */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A20 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x20u));            /* lwz r5, 32(r29) @0x80091A24 */
+    fn_800909B0((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5, r6); /* @0x80091A28 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x1cu));            /* lwz r0, 28(r29) @0x80091A2C */
+    r3 = R1_FRAME + 0x8u;                      /* addi r3, r1, 8        @0x80091A30 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r5, 8(r1)   @0x80091A34 */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A38 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091A3C */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x80091A40 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x80091A44 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x28u));            /* lwz r5, 40(r29) @0x80091A48 */
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r6, 36(r29) @0x80091A4C */
+    fn_80090C58((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5, r6); /* @0x80091A50 */
+    r0 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x24u));            /* lwz r0, 36(r29) @0x80091A54 */
+    r3 = R1_FRAME + 0x8u;                      /* addi r3, r1, 8        @0x80091A58 */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(R1_FRAME + 0x8u));                   /* lwz r5, 8(r1)   @0x80091A5C */
+    r4 = 0xE0000000u;                                 /* lis r4, -8192         @0x80091A60 */
+    r0 = r0 * 0x30u;                                  /* mulli r0, r0, 48      @0x80091A64 */
+    r0 = r5 + r0;                                     /* add r0, r5, r0        @0x80091A68 */
+    tls_be32_st((void*)(uintptr_t)(R1_FRAME + 0x8u), r0);   /* stw r0, 8(r1)         @0x80091A6C */
+    r5 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x30u));            /* lwz r5, 48(r29) @0x80091A70 */
+    r6 = tls_be32_ld((const void*)(uintptr_t)(r29 + 0x2cu));            /* lwz r6, 44(r29) @0x80091A74 */
+    fn_800910D4((void*)(uintptr_t)r3, (const void*)(uintptr_t)r4, (const void*)(uintptr_t)r5, r6); /* @0x80091A78 */
+l_91A7C:
+    return;
 }

@@ -120,6 +120,24 @@ extern "C" {
 #define TLS_HID2_DCHERR           0x00800000u    /* HID2[7]  a dcbz_l HIT happened               */
 #define TLS_HID2_DCHEE            0x00080000u    /* HID2[12] ... and it may raise the error      */
 #define TLS_MSR_PR                0x00004000u    /* MSR[17]  problem state                       */
+
+/* ---------------------------------------------------------------------------------------------
+ * 7. THE CODE LAYER'S MODELLED GUEST FRAME (AP-FY). Until `atn_Model_updateMatrices` every landed
+ * body kept its stack temps as C LOCALS, because nothing ever dereferenced them (AP-FU stated the
+ * refusal: "this layer has no guest stack"). The ROOT breaks that: it passes `r1+0xa0`, `r1+0x70`,
+ * `r1+0x40` and `r1+0x10` to `atn_Matrix_concat` as the OUTPUT MATRIX and `r1+0x8` to
+ * `fn_8009A0F8`/`fn_8009A2C0`/`fn_800910D4` as the ADDRESS OF A POINTER WORD - four callees that
+ * dereference them as GUEST addresses. A host local's address truncated to 32 bits is not a guest
+ * address, so those temps and that slot must LIVE IN MAPPED GUEST MEMORY.
+ *
+ * The region: 16 KiB at 0x817FF000 - inside MEM1 (0x80000000 + 64 MiB), ABOVE `__ArenaHi`
+ * (0x81700000) so the game's allocator never hands it out, above every case block the code layer
+ * uses (they top out at 0x81721000), and page-aligned. It is the port's `r1` for a body that needs
+ * one and nothing else uses it; the ORACLE keeps its frame at 0x81000000 for the same reason, and
+ * the two never have to agree on the address because every temp is transient.
+ * ------------------------------------------------------------------------------------------- */
+#define TLS_GUEST_CODE_FRAME       0x817FF000u   /* the code layer's modelled r1                  */
+#define TLS_GUEST_CODE_FRAME_SIZE  0x4000u        /* 16 KiB                                       */
 #define TLS_MSR_ME                0x00001000u    /* MSR[19]  machine-check enable                */
 #define TLS_MSR_EE                0x00008000u    /* MSR[15]  external interrupt enable           */
 
