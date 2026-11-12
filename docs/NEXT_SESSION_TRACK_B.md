@@ -11,7 +11,25 @@
 > themselves only in `docs/PHASE1_CODE_LAYER.md` §23/§24. Its front page is stale by many batches.
 > **Read the §5c.46 blocks from the END, newest last, or read this file.**
 
-> **§5c.46 AP-GA (BATCH 25, NEWEST): THE FIRST NATIVE EXECUTABLE BOOTS — AND THE WALL AP-FZ NAMED WAS
+> **§5c.46 AP-GB (BATCH 26, NEWEST): THE ENTRY CHAIN IS PRICED, AND "START THE GUEST" IS 11 BODIES /
+> 3 496 B - ALL OF THEM INVISIBLE TO EVERY LINK-BASED TOOL.** 	ools/port_entry_chain.py walks the
+> RETAIL stream from the boot vector (0x80004050), follows every `bl`, and prices each body by
+> provenance and link state. Depth 1: **11 bodies**, of which **3 are asm with the specification on
+> disk** (`main` 0x80479A18 **1 160 B / 318 asm lines at `src/game_event_cutscene_actor.c:463`**,
+> `InitMetroTRK_BBA` 148 B, `__init_user` 32 B), **4 are the platform's own init/cache bring-up**
+> (`__init_registers`/`__init_data`/`__init_hardware`/`__flush_cache` - declared, not
+> transliterated), and **`OSInit` (1 368 B) has no body on disk at all** and is REFUSED in writing as a
+> later batch. **0 of the 11 is in the 164/165**: the entry is entered by hardware, not by a call, so
+> the link cannot report it, the price list cannot rank it and `port_chain.py` cannot climb it
+> (**trap (JJJJ)**). **THE DECISION (item 0c) IS TAKEN: answer (a), and it is bounded** - the first
+> sub-batch is `__init_user` + `InitMetroTRK_BBA` (180 B) because a start point needs the chain
+> AROUND `main`; then `main` itself, 2.4x the largest body this layer has landed. (b) stays as the
+> `--call` instrument; (c) is refused as the destination. **No port/ file, no data symbol, no runner
+> byte moved** - the data layer is still `609 = 381 + 225 + 3` and the identity `229 = 64 + 165`.
+> The instrument's own four defects are section 35.1 (three name-shaped, one about cost: 283 s -> a
+> cached walk).
+>
+> **§5c.46 AP-GA (BATCH 25):" THE FIRST NATIVE EXECUTABLE BOOTS — AND THE WALL AP-FZ NAMED WAS
 > NOT A CODE MODEL.** `python tools/port_native_link.py --run` now **links and runs**: pass 1 reads
 > **164 distinct undefined with NO `relocation truncated to fit` line**, pass 2 stubs them, and `--run`
 > executes the boot sequence the platform layer owns and prints it — exit 0, entry `0x80004050`,
@@ -347,17 +365,19 @@ binds to a GUEST body. `tls_platform_os.c` already avoids them by hand (`tls_mem
 (rename in the platform layer? a link-time shim? exclude the units?) and measure how many host call
 sites are exposed today — `nm` on the objects plus a grep over `port/platform`/`port/code`.
 
-**0c. WHAT DOES "START THE GUEST" MEAN — now a question with an instrument.** The retail entry
-`0x80004050` and the whole `__start` scaffold above `WinMain` are `asm` bodies and
-**`WinMain` has no C body anywhere in the tree**, so the chain cannot be entered natively today.
-AP-GA built HALF of answer **(b)**: a stub HALTS with its own name and `--call <body>` picks the
-start point, measured (`--call fn_8061BB70` → `HALT: IOS_Close (not native yet)`). What is
-missing is the POINT TO START FROM. Three answers: **(a)** transliterate the entry chain from
-`port_retail.py 0x80004050` until a C body is reachable — the honest but slow route, and the only
-one that makes the game start; **(b)** keep naming start points and let each one measure reachability
-(cheap, informative, and NOT the game); **(c)** link the runner's generated chunks as the fallback —
-forbidden as the DESTINATION, legitimate as a SCAFFOLD. **The choice is the session's, and it should
-be written down before any body is transliterated.**
+**0c. WHAT DOES "START THE GUEST" MEAN — DECIDED IN AP-GB (§35): ANSWER (a), AND IT IS BOUNDED.**
+`tools/port_entry_chain.py` walks the RETAIL stream from the boot vector: the chain is **11 bodies /
+3 496 B**, of which **3 / 1 340 B are asm with the specification on disk** (`main` 0x80479A18
+**1 160 B / 318 asm lines at `src/game_event_cutscene_actor.c:463`**, `InitMetroTRK_BBA` 148 B,
+`__init_user` 32 B), **4 are the platform's own init/cache bring-up** (`__init_registers`/`__init_data`/
+`__init_hardware`/`__flush_cache` — declared as stage 0, NOT transliterated), and **`OSInit` (1 368 B)
+has no body on disk** and is REFUSED in writing as a later batch. **0 of the 11 is in the 164/165**,
+because the entry is entered by hardware and not by a call (trap (JJJJ)). The order is therefore:
+`__init_user` + `InitMetroTRK_BBA` (180 B) first — a start point needs the chain AROUND `main` — then
+`main` itself (1 160 B, 2.4x the largest body this layer has landed, same mechanism: spec → port body →
+kind → oracle → case set → citation audit → third reading). **(b)** stays as the `--call` instrument
+(measured: `--call fn_8061BB70` → `HALT: IOS_Close (not native yet)`); **(c)** is refused as the
+DESTINATION.
 
 **0d. THE BODY WORK IS STILL THERE AND IS WORTH LESS THAN ANY OF THE ABOVE.**
 `atn_HUD_projectWorldPoints` (476 B, 0.342 %, `src/game_hud.c`) is the LAST body of the Phase 1

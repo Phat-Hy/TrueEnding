@@ -4249,3 +4249,116 @@ changes the case sets for kinds 45/46 (their MEM1 addresses are 4 KiB apart and 
 into other case blocks). **The entry chain is the only thing between `--call <body>` and `--start the
 guest`**, and it is `asm` in the retail with no C body in the tree - so it is either transliterated
 from `port_retail.py` at 0x80004050, or the project keeps naming start points.
+
+
+## 35. AP-GB (BATCH 26): THE ENTRY CHAIN, PRICED - "start the guest" is 11 bodies / 3 496 B, ALL of them INVISIBLE to every link-based tool, and the largest is the game's `main` (1 160 B, 318 asm lines already on disk)
+
+AP-GA left the project able to `--call` any body but with no START POINT, and the brief's item 0c says
+the choice (a) transliterate the entry / (b) keep naming start points / (c) scaffold with the runner's
+chunks has to be written down before a body is transliterated. **It could not be written down, because
+nothing had ever priced the entry.** Both existing pricers start from a CALL:
+
+- `port_code_price.py` ranks the bodies the LINK leaves undefined - i.e. what COMPILED code calls;
+- `port_chain.py` climbs the call graph from a chosen `asm` body.
+
+**The retail entry is not reached by a call, it is entered by the hardware**, so a body on the entry
+chain can be in neither list and still be the whole of "the game starts". `tools/port_entry_chain.py`
+walks the RETAIL stream from 0x80004050, follows every `bl`, and prices each body by PROVENANCE and by
+LINK STATE. First measurement:
+
+```
+python tools/port_entry_chain.py            (depth 1 - the entry and its DIRECT callees)
+
+address     bytes  provenance               body                   unit
+0x80004050    360  NO BODY ON DISK          __start                -
+0x80004210    144  NO BODY ON DISK          __init_registers       -
+0x800042A0    188  NO BODY ON DISK          __init_data            -
+0x80004360     36  NO BODY ON DISK          __init_hardware        -        (spec: src/__init_hardware.c, EXCLUDED)
+0x80004030     12  NO BODY ON DISK          __set_debug_bba        -
+0x805EB660   1368  NO BODY ON DISK          OSInit                 -
+0x80004000     40  NO BODY ON DISK          __check_pad3           -
+0x80004040      8  NO BODY ON DISK          __get_debug_bba        -
+0x80675984    148  ASM in src/              InitMetroTRK_BBA       trk.c
+0x805F88C0     32  ASM in src/              __init_user            init_user.c
+0x80479A18   1160  ASM in src/              main                   game_event_cutscene_actor.c:463
+
+bodies: 11         ASM in src/      3 body/ies  1 340 byte(s)
+                   NO BODY ON DISK  8 body/ies  2 156 byte(s)
+EVERY ONE OF THE 11 IS "INVISIBLE": not in the 165, not in the price list, not in any closure.
+```
+
+**THAT IS THE DECISION'S WHOLE INPUT, AND IT READS THREE WAYS.**
+
+1. **"164 missing, none on the entry path" WAS TRUE AND MISLEADING.** The entry path has **no body in
+   the transformed tree at all** except three asm specifications, so the link cannot report it, the
+   price list cannot rank it and `port_chain.py` cannot climb it. The 164 is the set reachable from
+   COMPILED calls; it is not the set the game needs to start. **A body can be missing, on the entry
+   path, and invisible to all three instruments at once.**
+2. **THE GAME'S `main` IS THE LARGEST BODY IN THE CHAIN AND ITS SPECIFICATION IS ALREADY ON DISK.**
+   0x80479A18, 1 160 B, **318 lines of `asm` at `src/game_event_cutscene_actor.c:463`** - and
+   `port_split.py` REMOVED it because it is an `asm` body in a compiled unit, so no undefined list ever
+   named it. `__init_user` (0x805F88C0, 10 instructions, `src/init_user.c:9`) is the other one with a
+   spec, and it calls the C body `__init_cpp` (which GCC then DROPPED as an unused static).
+3. **THE REST IS THE PLATFORM'S ROLE, NOT A TRANSLITERATION.** `__init_registers`, `__init_data`,
+   `__init_hardware`, `__flush_cache` are the four bodies every MWCC GameCube/Wii binary starts with -
+   the memory/cache bring-up the platform layer ALREADY owns in `tls_boot_*` (`map -> load -> bootinfo
+   -> arena`). They are not game code and they do not need a transliteration: they need to be *declared*
+   as the boot sequence's first stage. `OSInit` (1 368 B) and `InitMetroTRK_BBA` (148 B) are SDK bodies
+   with **no body on disk at all** - the same class as the five `unresolved` names.
+
+**THE DECISION (item 0c), WRITTEN DOWN BEFORE ANY BODY IS TRANSLITERATED.** Answer **(a)** is taken, and
+it is bounded: **3 bodies / 1 340 B of asm to transliterate** (`main` 1 160, `InitMetroTRK_BBA` 148,
+`__init_user` 32), of which two already have their specification in `src/`, plus the four init bodies
+DECLARED as the platform's stage 0 (they are already implemented as behaviour) and `OSInit` refused for
+now (no body, no source, 1 368 B of retail-only asm - it is a *later* batch and it must be refused in
+writing, not skipped). **`main` is the batch, and it is the same mechanism as every other body**: read
+its 318-line `asm` block, transliterate into `port/code/game_event_cutscene_actor.c`, add a kind, an
+oracle, a case set, the citation audit and a third reading. It is 1 160 B - 2.4x the largest body this
+layer has landed - so it is a multi-batch job, and the first sub-batch is `__init_user` +
+`InitMetroTRK_BBA` (180 B) because a start point needs the chain AROUND `main`, not only `main`.
+
+**Answer (b) is kept as the INSTRUMENT it is, not as the destination**: `--call` already names the first
+stub reached (AP-GA), and it stays useful for measuring reachability from any body that lands. **(c) is
+refused as the destination, unchanged**, and the measurement above is the reason it is tempting: the
+runner's chunks would "provide" `main` in one command, and the result would be the runner wearing a
+native build's clothes.
+
+### 35.1 THE INSTRUMENT'S OWN TWO DEFECTS, BOTH NAME-SHAPED, BOTH MEASURED
+
+Its first two runs reported the guest's `main` as **native** and a C body in an excluded unit as
+**in the tree**. Both are trap (IIII) again, one level out:
+
+| defect | what it did | fix |
+|---|---|---|
+| the probe's own `main` is not the guest's | `build/native.exe` defines a symbol called `main` (the generated one), so a name test matched the guest's `main` at 0x80479A18 | `PROBE_OWN` lists the names `port_native_link.py` generates and they are never counted as the guest's |
+| a C body in an EXCLUDED unit is not compiled | `src/OSAlarm.c` / `OSContext.c` / `OSError.c` have C bodies and are in `port/exclude.txt`: their text exists in the transformed tree and never reaches an object, so `__OSInitAlarm` read as "C in the tree" | exclusion is checked BEFORE the C/asm distinction |
+| the GAP and the IMAGE use the LINK's names | `PlayRecordCallback` at 0x805F7050 is `PlayRecordCallback_805F7050` to the linker, so a body that IS in the gap read as invisible | every form (`<name>`, `<base>`, `<name>_<ADDR>`) is tested |
+
+And a fourth, this time about COST: the first version re-read every chunk file per body (**283 s** for a
+40-body walk). The chunks are cached once now, and the default depth is **1**: depth 3 reaches **300+
+bodies**, because the entry calls `main` and `main` calls the engine. **That fan-out is the finding; it
+is not a listing**, and an instrument that prints it is an instrument nobody uses.
+
+### 35.2 WHAT IT REFUSED, DID NOT PLACE, AND INTRODUCED
+
+**Refused**: `OSInit` (1 368 B, no body on disk and no `src/` unit - refused in writing as a later
+batch rather than skipped silently), and answer (c) again. **Not placed**: nothing; **no data symbol**
+(data layer stays `609 = 381 + 225 + 3`), **no `port/` file touched**, **no runner byte**. **Introduced**:
+`tools/port_entry_chain.py` (the boot-vector pricer, with its three name traps and its cost trap
+documented in place), the decision above, and **trap (JJJJ)**.
+
+### 35.3 THE QUEUE NOW
+
+**The entry is priced and the route is chosen.** `main` (1 160 B) is the head of the Phase 1-adjacent
+work now, ahead of `atn_HUD_projectWorldPoints` (476 B, 0.342 %) - not because it is worth more dispatch
+(it is worth 0.000 % of the runner's measured share, like everything else left) but because it is the
+only body in the project whose absence means *the game cannot start at all*. The DMA model for the
+locked cache (item 0a) and the seven other runtime names (item 0b, trap (GGGG)) stay where AP-GA left
+them.
+
+**(JJJJ) A BODY ON THE BOOT VECTOR IS INVISIBLE TO EVERY LINK-BASED INSTRUMENT AT ONCE.** The 164/165 is
+the set reachable from COMPILED calls. The entry is entered by the hardware, and its chain is `asm`
+bodies that `port_split.py` REMOVED, so the link cannot report them (nothing compiled calls them), the
+price list cannot rank them, and `port_chain.py` cannot climb them. Measured: **11 bodies / 3 496 B,
+0 of 11 in any list.** The fix is a pricer that starts from the VECTOR and reads the RETAIL stream
+(`tools/port_entry_chain.py`), not another pass over the call graph.

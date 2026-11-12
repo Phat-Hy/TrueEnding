@@ -22331,3 +22331,44 @@ is unpaid (`fn_805ED400`/`fn_805ED430` program `DMA_U`/`DMA_L` and move NO MEMOR
 changes the case sets for kinds 45/46 — their MEM1 addresses are 4 KiB apart and 128 blocks would run
 into other case blocks); **the seven other runtime names are unpaid**; and **the entry chain is the only
 thing between `--call <body>` and `--start the guest`.**
+
+
+#### 5c.46 AP-GB (BATCH 26) — **THE ENTRY CHAIN IS PRICED AND THE "START THE GUEST" DECISION IS TAKEN: 11 bodies / 3 496 B, 0 of them in any link-based list, and the largest is the game's `main` (1 160 B, 318 asm lines already on disk).**
+
+`tools/port_entry_chain.py` walks the RETAIL stream from the boot vector 0x80004050, follows every `bl`,
+and prices each body by provenance AND by link state. Depth 1 (the actionable chain):
+
+    __start 360 B, __init_registers 144, __init_data 188, __init_hardware 36 (spec in src/, EXCLUDED),
+    __set_debug_bba 12, OSInit 1 368, __check_pad3 40, __get_debug_bba 8   -> NO BODY ON DISK (2 156 B)
+    InitMetroTRK_BBA 148 (trk.c), __init_user 32 (init_user.c), main 1 160 -> ASM in src/ (1 340 B)
+                                                                 (main: src/game_event_cutscene_actor.c:463)
+
+**0 of the 11 is in the 164/165, and that is the finding (trap (JJJJ)).** The entry is entered by the
+hardware, not by a call, so the link cannot report its bodies (nothing compiled calls them), the price
+list cannot rank them and `port_chain.py` cannot climb them. **"164 missing, none on the entry path" was
+true and misleading**: the entry path has no body in the transformed tree at all except three asm
+specifications. A body can be missing, on the entry path, and invisible to all three instruments at once.
+
+**THE DECISION (brief item 0c) IS TAKEN: answer (a), and it is BOUNDED.** the transliteration is
+**3 bodies / 1 340 B** - `main` (1 160 B, 318 lines of spec at `src/game_event_cutscene_actor.c:463`),
+`InitMetroTRK_BBA` (148 B) and `__init_user` (32 B) - plus the four init/cache bodies DECLARED as the
+platform's stage 0 (they are behaviour the platform already owns as `tls_boot_*`), and **`OSInit`
+REFUSED in writing** (1 368 B, no body on disk, no `src/` unit: a later batch, not a silent skip). The
+order is `__init_user` + `InitMetroTRK_BBA` first (180 B: a start point needs the chain AROUND `main`),
+then `main`. **(b)** remains the `--call` instrument; **(c)** is refused as the destination, and the
+measurement above is exactly why it tempts: the runner's chunks would "provide" `main` in one command and
+the result would be the runner wearing a native build's clothes.
+
+**THE INSTRUMENT'S OWN FOUR DEFECTS, ALL FOUND BY USING IT.** Three are name-shaped (trap (IIII) again,
+one level out): `build/native.exe` defines a symbol called `main`, so a name test counted the GENERATED
+`main` as the guest's at 0x80479A18; a C body in an EXCLUDED unit (`__OSInitAlarm`) read as "C in the
+tree" because exclusion was not checked first; and the gap and the image use the LINK's spelling
+(`PlayRecordCallback_805F7050`) while `symbols.map` uses the decomp's, so a body that IS in the gap read
+as invisible. The fourth is cost: the first version re-read every chunk per body (**283 s** for a 40-body
+walk) and now caches them once, with a default depth of 1 - depth 3 reaches **300+ bodies**, because the
+entry calls `main` and `main` calls the engine. **That fan-out is the finding; it is not a listing.**
+
+**What it refused, did not place, introduced.** Refused: `OSInit`, and answer (c) again. Not placed:
+nothing - **no data symbol** (data layer still `609 = 381 + 225 + 3`), **no `port/` file touched**, **no
+runner byte**, `990/990`, 2 048 / 0 over 51 kinds, identity `229 = 64 + 165`. Introduced:
+`tools/port_entry_chain.py` and **trap (JJJJ)**.
