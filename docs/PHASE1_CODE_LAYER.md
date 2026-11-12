@@ -5649,3 +5649,137 @@ MUST BE DECLARED WITH THE CRT'S OWN SIGNATURE.** `main` calls `strlen` and `strc
 the CRT's prototypes are **size_t**, so including <string.h> in a port body is an error before it is a
 style question. `extern unsigned long long strlen(const char*);` (size_t) and `extern char*
 strcpy(char*, const char*);` are what bind, in the harnesses and in the native link alike.
+
+## 43. AP-GJ (BATCH 34): THE ALLOCATOR PAIR LANDS, AND THE TWO BODIES ARE THE SAME 107 INSTRUCTIONS AT A 0x5A0 OFFSET
+
+`mem_free` (0x800844D8) and `field_initGridPoints` (0x80084A78), `size:0x1AC` = 428 B each, in a new
+unit `port/code/field.c`. They were the two names `port_boot_order.py` listed as blocking
+`atn_Model_updateAnimation` (0.292 %, the largest single item left) and the cheapest mechanism in
+`main`'s 20-callee queue: **four direct callees, all already native; ZERO indirect dispatch; no
+`stmw`; one data address and it is already placed.**
+
+```
+python tools/port_platform.py     -> 5/5 + 25/25 units (field.c is a NEW unit)
+                                     91 + 49 + 655 passed (was 638: +17 checks)
+                                     link 182 distinct, CALLED 181 = A176 + B1 + C3 + D1
+                                     REFERENCE-ONLY (DATA) 0, absent 1
+                                     identity 229 = RESOLVED 65 + still-missing 164
+                                     NEWLY undefined (18) - the two landed names are GONE
+python tools/port_code_check.py   -> 2048 ; differing: 0      (55 kinds, was 54)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, 55 kinds, kind 54's
+                                     calls= census 13/8/8/8 and 32 of 32 (row, calls) cells
+python build/asm_diff.py          -> 107 = 107 instructions on EACH, 18 printed differences on EACH
+                                     and all 18 NAME-vs-ENCODING
+python tools/cite_diff.py         -> 107 cited / 0 uncited on EACH
+python build/a9_third.py          -> THIRD READING (kind 54, the INIT): 74 compared, 0 mismatched
+python build/a9_mutations.py      -> 37 / 37 / 37 / 37 / 37 differing, and M6 a CRASH
+python tools/port_code_proto.py   -> 59 = 59 + 0 ; 29 = 18 + 11 refused ; 0 incompatibles
+python tools/port_defsym.py       -> 641 = 395 + 243 + 3   (was 643 = 395 + 245 + 3)
+python tools/port_build.py --be   -> 989/989, 9 excluded (UNCHANGED - no src/ change)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_boot_order.py   -> 182 missing, READY 165 / BLOCKED 16, 19 ON the entry path,
+                                     share 0.526 %
+python tools/port_code_price.py   -> 182 = 181 + WinMain
+python tools/port_native_link.py --run   -> pass 1: 182 distinct, LINKED, 181 stubs, exit 0
+python tools/port_native_link.py --entry -> .ctors 101 ; HALT at __init_cpp_exceptions
+```
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched - so **no gate is
+owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887. The control
+is `base_next70` (321 000 blks at frames 180 AND 300, shadow 0 page(s) differ, exit 0, 31.0 s).
+
+### 43.1 THE DUPLICATE, MEASURED BEFORE ANY CODE WAS WRITTEN
+
+`tools/port_body_price.py` said both bodies had **the same** 8 `bl` sites to 4 targets, all native,
+and the same single data address - which is either two bodies with an identical call shape or ONE body
+at two addresses. The measurement:
+
+* retail streams: **117 dumped lines each, 9 differing operand strings, and every one is a branch
+  target exactly +0x5A0 away** (0x80084580 -> 0x80084B20, 0x800844F8 -> 0x80084A98, ...);
+* `asm` blocks: **112 lines each, 12 differing, and every one is a LABEL NAME**;
+* `asm_diff`: **107 = 107** on each (`port_retail`'s dump repeats a `bdnz` loop body at its target, so
+  the real count is 107 and the dump's 117 is the tool's own line count - the 428-byte size agrees
+  with 107 words and nothing else).
+
+So `field_initGridPoints` is `mem_free` at +0x5A0, and the second transcription is GENERATED from the
+first by shifting each `@0x` citation (traps (HHHHH)/(VVV) both apply: a duplicate body is not a
+duplicate transcription, and the generation is a convenience - the evidence is `asm_diff` and
+`cite_diff` run SEPARATELY on each).
+
+### 43.2 WHAT THE BODY IS, AND WHY THE LAZY GUARD NEEDS TWO CALLS
+
+On the first call it builds a static record at `lbl_807C709C` (0x1CC bytes) - a 32-byte size at +4,
+two vtable-word pairs at +0x38/+0x40 and +0xC8/+0xD0, two counts (8 and 6), two arrays
+`[+0x58,+0xC8)` and `[+0xE8,+0x138)` zeroed by `bdnz` loops of **7 and 5** iterations, five
+`field_initContext` sub-contexts, `fn_80082CAC(record)`, the chain node registered with
+`__register_global_object`, and the byte flag `lbl_8087EF08`. Then, on EVERY call, it does the only
+thing its name promises: `fn_800832AC(record, argument, *(u32*)(record + 4), 0)`.
+
+**THE INIT IS IDEMPOTENT ON EVERYTHING THE CASE CAN COMPARE EXCEPT THE FREE LISTS**, so a case that
+called it once would not be able to tell a guarded body from an unguarded one. The case therefore
+calls it **1..4 times** (the second axis) and ALTERNATES the two bodies, and a model that
+re-initialised would ZERO the list the previous free built: `rc=` moves, and `calls=1` vs `calls=2`
+differ on the same row (measured: `C4F48652` vs `76E6162E`).
+
+### 43.3 THE PAYLOAD, AND THE ONE FIELD A THIRD IMPLEMENTATION CANNOT RECOMPUTE
+
+`row= calls= n= lost= lg= fl= ri= rc= t0= c0=`. `lg=` is the 96-slot log of the GUEST CALLS the free
+makes through the dispatcher (a real body on both sides); `ri=` is the init's own write window (its 18
+scalars, the two arrays and +0x1B0, **in retail order**); `rc=` is the whole 0x1D0-byte record.
+
+`build/a9_third.py` recomputes from the retail's constants everything the INIT owns and the free
+cannot reach - `fl=`, `t0=` (32) and `c0=` (0x80778598) - and **REFUSES to recompute `ri=`/`rc=`**:
+the init writes the two arrays that the free then appends its nodes INTO, so both digests are the JOINT
+observable of this body and AP-FN's 218-instruction `fn_800832AC`, and recomputing them would be a
+third implementation of THAT body (the same refusal kind 50 records for the ROOT's `rd=`). The init's
+EXTENTS are measured by the mutation harness instead.
+
+### 43.4 THE SIX MUTATIONS, AND THE ONE THAT CRASHED
+
+`37 / 37 / 37 / 37 / 37` for M1 (the first loop's count `>> 5`, i.e. 3 iterations instead of 7), M2
+(its first store one slot off), M3 (the two sub-container vtables swapped), M4 (the init's `stb`
+dropped in the FIRST body) and M5 (the tail's third argument forced to 0) - every one moves every
+line, which is what the alternating two-body case buys.
+
+**M6 READ A CRASH, NOT A DIFFERING LINE, AND THAT IS THE MEASUREMENT**: dropping the `+0x1B0` store
+leaves the case's poison there and the FREE dereferences it, so `record+0x1B0` is **an input of the
+tail, not an output of the init** - the field is load-bearing in a way its position suggested it was
+not. AP-FX's (BBBB) class, and it is recorded rather than removed.
+
+### 43.5 WHAT IT REFUSED, WHAT IT PLACED, AND WHAT IT INTRODUCED
+
+**Refused**: a third implementation of the record digest (the free owns the arrays - 43.3); a
+POST-INIT record planted by the case (that would be a third copy of the init's semantics); TWO
+separate kinds for the two bodies (they are one code; one kind that alternates them is what makes a
+mutation in either arm observable); and the `__register_global_object` transcription per unit (the
+port now has ONE, `tls_register_global_object`, promoted out of `dungeon.c`'s `static` - a second
+copy would have been two chain heads). **Placed**: nothing new - all seven of the body's data symbols
+were already placed by AP-FG. **Introduced**: `port/code/field.c` (both bodies), kind **54**, the
+`ri=` digest, the shared `tls_register_global_object`, `test_field_allocator` (17 checks),
+`build/a9_third.py`, `build/a9_mutations.py`, the 55-kind updates to the a6/a7/a8 instruments, this
+section, a handover banner, and **four traps (EEEEE)/(FFFFF)/(GGGGG)/(HHHHH)**.
+
+**(EEEEE) A MUTATION THAT CRASHES IS TELLING YOU THE FIELD IS AN INPUT.** M6 drops an init store and
+the harness dies instead of differing, because the tail READS that word as a pointer. A crash is a
+measurement of the field's ROLE, and the honest record says which class it is - do not "fix" it by
+seeding the word.
+
+**(FFFFF) A TEST THAT READS A FIELD AFTER THE THING THAT OVERWRITES IT IS MEASURING THE OVERWRITER.**
+`test_field_allocator`'s first version asserted "the two arrays are zeroed by the init" AFTER one free
+- and the free had filled all seven slots with {pointer, vtable} pairs, so both assertions failed and
+the INIT's zeroing was never visible to the test at all. The extent is now measured where it IS
+observable: by mutation (M1/M2 read 37).
+
+**(GGGGG) A HARDCODED CASE INDEX IS A FUNCTION OF `TLS_CASE_KINDS`, AND THE FAILURE NAMES THE WRONG
+BODY.** `code_test.c`'s `test_guest_main` drives kind 53 through indices 53/107/161/215/485, i.e.
+`53 + 54*m`. With `TLS_CASE_KINDS` 55 those indices select KINDS 53/52/51/50/45 and **seven of its
+checks failed with messages about the clock, the fog arm and the task loop** - the body was fine and
+the INDEX was stale. Every such index must be written `KIND + KINDS*m` (and the pattern is now in the
+file).
+
+**(HHHHH) A DUPLICATE BODY IS NOT A DUPLICATE TRANSCRIPTION, AND IT *IS* A SHARED BLIND SPOT.**
+`mem_free` and `field_initGridPoints` are the same 107 instructions, so a misreading of one is a
+misreading of both - the pair cannot catch it. What CAN is that the case ALTERNATES them across calls
+(so a mutation in one arm is not masked by the other) and that `asm_diff`/`cite_diff` were run
+SEPARATELY on each. AP-GI's M4 read 0 for exactly the opposite reason - one of two writers patched -
+and the analogy is recorded because it is the same trap from the other side.

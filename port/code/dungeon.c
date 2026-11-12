@@ -155,7 +155,7 @@ static u32 tls_dungeon_pad8(u32 x) {
  * ------------------------------------------------------------------------------------------- */
 static u8* s_tls_destructor_chain;               /* the port's chain head; nothing walks it */
 
-static void* tls_register_global_object(void* object, void* destructor, u8* chain) {
+void* tls_register_global_object(void* object, void* destructor, u8* chain) {
     u32 o = (u32)(uintptr_t)object;
     u32 d = (u32)(uintptr_t)destructor;
 

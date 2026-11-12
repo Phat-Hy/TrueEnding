@@ -22898,3 +22898,60 @@ of it was a verdict column nobody read.**
 > **NO RUNNER BYTE MOVED** - nothing under `recomp/` or `port/native/` was touched - so **no gate is
 > owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows, reconcile 2 887. Detail:
 > `docs/PHASE1_CODE_LAYER.md` §42.
+
+---
+
+> **§5c.46 AP-GJ (BATCH 34): THE ALLOCATOR PAIR LANDS - `mem_free` AND `field_initGridPoints` ARE THE SAME 107 INSTRUCTIONS AT A 0x5A0 OFFSET.** Two bodies, 428 B each (`size:0x1AC`, **107
+> instructions**), retail **0x800844D8** and **0x80084A78**, `src/game_field.c:326` and `:722`, in a new
+> unit **`port/code/field.c`**. They are the two names `port_boot_order.py` listed as blocking
+> `atn_Model_updateAnimation` (0.292 %, the largest single item left) and the CHEAPEST MECHANISM in
+> `main`'s 20-callee queue: four `bl` targets, **all already native**, **zero indirect dispatch**, no
+> `stmw`, one data address and it is already placed.
+>
+> **THE DUPLICATE WAS MEASURED BEFORE A LINE WAS WRITTEN**: their retail streams differ in NINE operand
+> strings and every one is a branch target exactly +0x5A0 away, and their `asm` blocks differ in TWELVE
+> lines and every one is a LABEL NAME. `build/asm_diff.py` reads **107 = 107 on EACH** with 18 printed
+> differences on each and all 18 NAME-vs-ENCODING; `tools/cite_diff.py` reads **107 of 107 on EACH**.
+> The second transcription is GENERATED from the first by shifting each `@0x` citation - and the
+> generation is a convenience, not the evidence (trap (HHHHH): a duplicate body is not a duplicate
+> transcription, and it IS a shared blind spot).
+>
+> **THE BODY** builds a static record at `lbl_807C709C` (0x1CC bytes: a 32-byte size at +4, two
+> vtable-word pairs, two counts of 8 and 6, two arrays `[+0x58,+0xC8)` and `[+0xE8,+0x138)` zeroed by
+> `bdnz` loops of **7 and 5** iterations, five `field_initContext` sub-contexts, `fn_80082CAC`, the
+> chain node, and the byte flag `lbl_8087EF08`) and then, on EVERY call,
+> `fn_800832AC(record, argument, *(u32*)(record+4), 0)`.
+> **THE LAZY GUARD NEEDS TWO CALLS**: the init is idempotent on everything the case can compare except
+> the free lists, so the case calls it **1..4 times** (the second axis) and ALTERNATES the two bodies;
+> `calls=1` vs `calls=2` differ on the same row (measured `C4F48652` vs `76E6162E`).
+>
+> **THE PAYLOAD IS `row= calls= n= lost= lg= ri= rc= t0= c0=`**, and `build/a9_third.py` recomputes
+> everything the INIT owns and the free cannot reach (`fl=`, `t0=` = 32, `c0=` = 0x80778598):
+> **74 compared, 0 mismatched**. It REFUSES `ri=`/`rc=`, because the init writes the arrays the free
+> then appends into - recomputing those is a third implementation of AP-FN's 218-instruction
+> `fn_800832AC` (kind 50's `rd=` refusal). **SIX MUTATIONS: 37 / 37 / 37 / 37 / 37, and M6 a CRASH** -
+> dropping the `+0x1B0` store makes the free dereference the case's poison, i.e. **that word is an
+> INPUT of the tail, not an output of the init** (trap (EEEEE)).
+>
+> **WHAT MOVED, ALL MEASURED**: the link's gap **184 -> 182 distinct** and `CALLED 181 = A176 + B1 +
+> C3 + D1`; `NEWLY undefined 20 -> 18` (the two landed names are gone); the data layer **643 = 395 +
+> 245 + 3 -> 641 = 395 + 243 + 3**; units 24 -> **25**, checks 638 -> **655** (`test_field_allocator`,
+> 17 checks, whose FIRST version asserted the arrays were zeroed by the init AFTER a free had filled
+> all seven slots - trap (FFFFF): a test that reads a field after the thing that overwrites it is
+> measuring the overwriter); `port_boot_order.py` READY 164 -> **165 / BLOCKED 19 -> 16**, share
+> 0.526 %; `port_code_price.py` **182 = 181 + WinMain**; `port_native_link.py --run` **181 stubs**,
+> exit 0, `--entry` still HALTS at `__init_cpp_exceptions`; `port_build.py --be` **989/989 with 9
+> excluded, UNCHANGED**; `port_host_names.py --check` PASS; `port_code_proto.py` **59 = 59 + 0**.
+>
+> **AND A STALE CASE INDEX NAMED THE WRONG BODY**: `test_guest_main` drives kind 53 through
+> `53 + 54*m`, and with `TLS_CASE_KINDS` 55 those indices select KINDS 53/52/51/50/45 - SEVEN of its
+> checks failed with messages about the clock, the fog arm and the task loop (trap (GGGGG): a
+> hardcoded case index is a function of the case generator, and the failure names the wrong body).
+> **REFUSED**: a third implementation of the record digest, a case-planted POST-INIT record, two
+> separate kinds for two copies of one body, and a per-unit `__register_global_object` (there is now
+> ONE shared `tls_register_global_object`, promoted out of `dungeon.c`'s `static` - two copies would
+> have been two chain heads). **PLACED**: nothing new; all seven of the body's data symbols were
+> already placed by AP-FG.
+> **NO RUNNER BYTE MOVED** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile
+> 2 887), so **no gate is owed**; the control is `base_next70` (321 000 blks at frames 180 AND 300,
+> shadow 0 page(s) differ, exit 0, 31.0 s). Detail: `docs/PHASE1_CODE_LAYER.md` §43.

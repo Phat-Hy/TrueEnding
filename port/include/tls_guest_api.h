@@ -603,6 +603,13 @@ void atn_Model_updateMatrices(void *self, const void *a, const u32 *idx);
  * climb it, the price list cannot rank it, and `port_entry_chain.py` could not see the entry either.
  * Placing this symbol is what makes the entry chain EXECUTABLE rather than a census: it is the first
  * data symbol the code layer has placed since AP-GA removed one. */
+/* AP-GJ: the shared transcription of `src/global_destructor_chain.c`'s `__register_global_object`
+ * with the GUEST's three 4-byte pointers. It lived as a `static` in `port/code/dungeon.c` until
+ * `mem_free`/`field_initGridPoints` needed the SAME call - and a second transcription would have been
+ * trap (VVV) with a side effect, because the chain head is a `static` and two copies would register
+ * into two chains. */
+void* tls_register_global_object(void* object, void* destructor, u8* chain);
+
 void __init_user(void);
 extern u8 _ctors;                  /* the .ctors table: data2 of the DOL, 104 words            */
 

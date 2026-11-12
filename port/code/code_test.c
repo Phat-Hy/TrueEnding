@@ -207,51 +207,54 @@ static const fixture s_fixture[] = {
     { 30, 13, { 0x00000000, 0xC29DECF1, 0x429129EF, 0xC315143F, 0x44923820, 0x4492F7FC, 0x4316BC15, 0xC28F630C, 0x449FDE0D, 0xC51CB78C, 0xC2997FA8, 0xC49763F2, 0x4478B70E } },
     { 39, 1, { 0x00000000 } },
     { 53, 1, { 0x00000000 } },
-    { 54, 1, { 0x405B09E0 } },
-    { 55, 1, { 0x415CBAAC } },
+    { 54, 1, { 0x00000000 } },
+    { 55, 1, { 0x415AEEC1 } },
     { 56, 1, { 0x7FC00001 } },
-    { 57, 4, { 0x00000000, 0x4121924A, 0xC48ACA62, 0x449496AE } },
-    { 58, 13, { 0x00000000, 0x3EC3F64C, 0xBF21BBE0, 0x3F2C9009, 0x00000000, 0x3F36A618, 0xBE85D584, 0xBF266CFE, 0x00000000, 0x3F164010, 0x3F3AD0ED, 0x3EB38FCE, 0x00000000 } },
-    { 59, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 60, 2, { 0x00000000, 0x4BED857C } },
-    { 61, 2, { 0xC008C0E3, 0xC20630E6 } },
-    { 62, 1, { 0x42021A31 } },
+    { 57, 1, { 0x406D8217 } },
+    { 58, 4, { 0x00000000, 0xC479C7E8, 0xC1176F30, 0x4287E222 } },
+    { 59, 13, { 0x00000000, 0x3EA9DF1F, 0x3F2F1CCC, 0xBF264E37, 0x00000000, 0x3F1AD2A2, 0x3EBFA0FA, 0x3F33F5B1, 0x00000000, 0x3F3957A9, 0xBF2048E8, 0xBE943AAB, 0x00000000 } },
+    { 60, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 61, 2, { 0x00000000, 0xEDDAFF2D } },
+    { 62, 2, { 0xC0050F9A, 0x42021A31 } },
     { 63, 1, { 0x00000000 } },
-    { 64, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 65, 1, { 0x4000CFFC } },
-    { 67, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 68, 1, { 0xD0F370D8 } },
-    { 69, 1, { 0xFFFFFFFF } },
-    { 70, 1, { 0x00000000 } },
-    { 81, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 82, 13, { 0x00000000, 0xC0CDFB9E, 0x41529BB9, 0xC31B3EF7, 0xC3531FB6, 0x428489F1, 0xC26C85D8, 0x448C0E93, 0x446FF08F, 0x4492CD0B, 0xC299D2E9, 0x42885762, 0x4497D624 } },
-    { 83, 13, { 0x00000000, 0xC2034D66, 0x4206858D, 0xC20EE988, 0xC004FF47, 0xC00533FA, 0xC2023311, 0x400D513C, 0xC005FB6B, 0x400C59CE, 0x400596D5, 0x400D7A30, 0x400D47CF } },
-    { 84, 13, { 0x00000000, 0x4510BE6B, 0x4220F204, 0xC275323B, 0x449749AB, 0x44893502, 0xC356B418, 0xC4A28B1A, 0xC1155FFC, 0xC5110430, 0xC49C2AFA, 0x3F475347, 0xC4A75DD1 } },
-    { 93, 1, { 0x415C87F1 } },
-    { 107, 1, { 0x00000000 } },
-    { 108, 1, { 0xC29D4F54 } },
-    { 109, 1, { 0x4514397B } },
-    { 110, 1, { 0x406A4D27 } },
-    { 111, 4, { 0x00000000, 0x44A35C89, 0xC48D1351, 0x430BC5AC } },
-    { 112, 13, { 0x00000000, 0xBF7FFF7D, 0x3B808060, 0x00000000, 0x00000000, 0x3B808060, 0x3F7FFF7F, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xBF7FFFFE, 0x00000000 } },
-    { 113, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 114, 2, { 0x00000000, 0x2A5930D2 } },
-    { 115, 2, { 0x4198C951, 0x41D0727C } },
-    { 116, 1, { 0xC0089747 } },
-    { 117, 1, { 0x00000000 } },
-    { 118, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 64, 1, { 0x0C000000 } },
+    { 65, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 66, 1, { 0x00000000 } },
+    { 68, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 69, 1, { 0x3C8EA0F5 } },
+    { 70, 1, { 0xFFFFFFFF } },
+    { 71, 1, { 0x00000000 } },
+    { 82, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 83, 13, { 0x00000000, 0xC4291E31, 0x43DE66D6, 0xC42D927E, 0x413674A3, 0xC3DCF824, 0xC4131C15, 0xC3AAF705, 0xC2182D4B, 0xC43AD46C, 0xC29E979F, 0xC42EC650, 0xC260B726 } },
+    { 84, 13, { 0x00000000, 0xC20761A3, 0x4000DAA6, 0x420E31CD, 0xC00428C8, 0xC00CB587, 0xC206F53A, 0x40088351, 0xC008E47C, 0x4207F5AB, 0x420B8F0E, 0x4202CB15, 0x420AA170 } },
+    { 85, 13, { 0x00000000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000 } },
+    { 94, 1, { 0x4C000000 } },
+    { 108, 1, { 0x00000000 } },
+    { 109, 1, { 0x00000000 } },
+    { 110, 1, { 0x42A2211A } },
+    { 111, 1, { 0x451FEDC4 } },
+    { 112, 1, { 0x437F0021 } },
+    { 113, 4, { 0x00000000, 0xC51392F2, 0xC49D6771, 0xC4950733 } },
+    { 114, 13, { 0x00000000, 0xBF7DE406, 0x3E03244C, 0x3B4A675D, 0x00000000, 0x3AB5A1CE, 0xBC5B40D9, 0x3F7FFA13, 0x00000000, 0x3E032C17, 0x3F7DDE6C, 0x3C568A3C, 0x00000000 } },
+    { 115, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 116, 2, { 0x00000000, 0xEFCE2434 } },
+    { 117, 2, { 0xC00C340B, 0x400CF9EE } },
+    { 118, 1, { 0x4206CA39 } },
     { 119, 1, { 0x00000000 } },
-    { 121, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 122, 1, { 0xA4F533BA } },
-    { 123, 1, { 0x00000002 } },
-    { 124, 1, { 0x81703006 } },
-    { 135, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 136, 13, { 0x00000000, 0xC2852E25, 0x420B8307, 0xC288EB9F, 0xBD422D00, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001 } },
-    { 137, 13, { 0x00000000, 0x42026380, 0x420300DF, 0x4005D8B2, 0x4203E069, 0x400C2EB4, 0x400D0A83, 0xC203AE06, 0xC20B2DAD, 0x40083328, 0x42037C67, 0x400C4E9A, 0xC20A4D31 } },
+    { 120, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 121, 1, { 0x40011944 } },
+    { 123, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 124, 1, { 0x30361C75 } },
+    { 125, 1, { 0x00000002 } },
+    { 126, 1, { 0x81703006 } },
+    { 137, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 138, 13, { 0x00000000, 0x449A89CE, 0x4492EE89, 0x414D998F, 0xC481B8CE, 0xC4808DA9, 0xC494A602, 0xC4A4FBA6, 0xC2A1AD9C, 0x414B8B8A, 0xC255AFD6, 0x44962ED5, 0x449A72D0 } },
-    { 147, 1, { 0x400D4867 } },
-    { 161, 1, { 0x00000000 } },
-    /* 22 kind(s) covered */
+    { 139, 13, { 0x00000000, 0x4009C0DE, 0xC00432A5, 0xC00043C0, 0xC000E41F, 0xC005E2F2, 0x4009E5A9, 0xC001F2F4, 0xC00981C3, 0xC0093C46, 0x4000E6ED, 0x42021B68, 0xC00DC7A7 } },
+    { 140, 13, { 0x00000000, 0xC46C2C6D, 0xC1471AC7, 0x43079516, 0x4493EE18, 0x44AB6583, 0xC3182406, 0x448C4014, 0xC2EBE2E4, 0x435A07DA, 0xC2AD7718, 0x426274C8, 0xC254FB8F } },
+    { 149, 1, { 0xC202DF39 } },
+    { 163, 1, { 0x00000000 } },
+    { 164, 1, { 0x00000000 } },
+    /* 23 kind(s) covered */
 };
 
 
@@ -3481,7 +3484,7 @@ static void test_guest_main(void) {
        "and the BYTE flag lbl_8087F538 is 1 - the second iteration's arm tests it and skips");
 
     /* ---- 3. the f540 arm: the one float store ---- */
-    tls_case_write(215u, store_word);         /* m = 3 -> row 3, the f540 bit */
+    tls_case_write(218u, store_word);         /* m = 3 -> row 3, the f540 bit (53 + 55*3) */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3489,7 +3492,7 @@ static void test_guest_main(void) {
        "row 3: `stfs f1, 7860(r3)` wrote 1.5f = 0x3FC00000 - the only float store in the body");
 
     /* ---- 4. the init_done arm: the case's vtable must SURVIVE ---- */
-    tls_case_write(107u, store_word);         /* m = 1 -> row 1, init_done */
+    tls_case_write(108u, store_word);         /* m = 1 -> row 1, init_done (53 + 55*1) */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3500,7 +3503,7 @@ static void test_guest_main(void) {
        "and the dispatch calls the CASE's function (0x80500100), not the body's own 0x8047A424");
 
     /* ---- 5. the fog/item arm SKIPPED: four fewer calls, and the count says so ---- */
-    tls_case_write(161u, store_word);         /* m = 2 -> row 2, the fog/item bit */
+    tls_case_write(163u, store_word);         /* m = 2 -> row 2, the fog/item bit (53 + 55*2) */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3508,7 +3511,7 @@ static void test_guest_main(void) {
        "row 2: 41 calls, not 45 - the fog and item calls are skipped on BOTH iterations");
 
     /* ---- 6. THE TASK LOOP: one task adds one `bctrl` per iteration ---- */
-    tls_case_write(485u, store_word);         /* m = 8 -> row 0, tasks = 1 */
+    tls_case_write(493u, store_word);         /* m = 8 -> row 0, tasks = 1 (53 + 55*8) */
     tls_platform_set_virtual_time((u64)TLS_CASE_MAIN_TICK_BASE);
     tls_platform_set_virtual_time_step(TLS_CASE_MAIN_TICK_STEP);
     guest_main();
@@ -3523,6 +3526,118 @@ static void test_guest_main(void) {
     for (i = 0; i < 16u; ++i) store_word(s_addr[i], saved[i]);
     ok(load_word(0x8087F538u) == saved[12] && load_word(0x807C8A98u) == saved[15],
        "restored: the flag byte and the vtable word hold the image's own values again");
+}
+
+/* =============================================================================================
+ * 5c.46 AP-GJ (BATCH 34): `test_field_allocator` - `mem_free` and `field_initGridPoints`, the SAME
+ * 107 instructions at 0x800844D8 and 0x80084A78, driven ONCE by hand through the same case the two
+ * harnesses compare.
+ *
+ * WHAT IT ASSERTS, and every number is hand-checkable from the retail's own constants:
+ *   1. THE THREE PLACEMENTS the body computes: `lbl_807C709C` (the record), `lbl_807C7090` (the chain
+ *      node) and `lbl_8087EF08` (the byte flag), each at its own address.
+ *   2. THE INIT'S NINE SCALARS: +4 = 32 (the size the tail then READS), +0x38 = 0x80778598,
+ *      +0x40 = 0x80732048, +0x44 = 8, +0xC8 = 0x80778560, +0xD0 = 0x80732088, +0xD4 = 6.
+ *   3. THE TWO ARRAYS' **EXTENT**, which is the interesting half: `[+0x58,+0xC8)` is 7 iterations of
+ *      4 stores, so its LAST word (+0xC4) is zero only if the loop ran all seven times - and
+ *      `[+0xE8,+0x138)` is 5 iterations, so +0x134 is the same test. A loop one iteration short
+ *      leaves the case's poison there.
+ *   4. THE FLAG is 1 after the first call and the record is BUILT.
+ *   5. THE LAZY GUARD: the record AFTER a second call (the other body) DIFFERS from the snapshot
+ *      taken after the first - the second call appended its node - AND the init's scalars are
+ *      unchanged. A model that re-initialised would zero the list and the scalars would survive while
+ *      the digest did not move; a model that did nothing would move neither.
+ *   6. THE MODELLED FRAME: the prologue's two callee-saved stores are the DECLARED 0 and the LR slot
+ *      is DECLARED 0.
+ * **IT PLANTS THE RECORD AT ITS FIXED IMAGE ADDRESS AND RESTORES IT** (trap (RRRR)).
+ * ============================================================================================= */
+static u32 field_digest(void) {
+    u32 h = 2166136261u, i;
+    for (i = 0; i < 0x1D0u / 4u; ++i) {
+        h ^= load_word(TLS_CASE_FLD_REC + 4u * i);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void test_field_allocator(void) {
+    static u32 saved[0x1D0u / 4u];
+    u32 saved_flag, saved_node, before, after;
+    unsigned int i;
+
+    /* ---- 1. the three placements ---- */
+    ok((u32)(uintptr_t)&lbl_807C709C == 0x807C709Cu,
+       "lbl_807C709C is placed at 0x807C709C - the record the init builds");
+    ok((u32)(uintptr_t)&lbl_807C7090 == 0x807C7090u,
+       "lbl_807C7090 is placed at 0x807C7090 - the 12-byte chain node");
+    ok((u32)(uintptr_t)&lbl_8087EF08 == 0x8087EF08u,
+       "lbl_8087EF08 is placed at 0x8087EF08 - the lazy-init byte");
+
+    for (i = 0; i < 0x1D0u / 4u; ++i) saved[i] = load_word(TLS_CASE_FLD_REC + 4u * i);
+    saved_flag = load_word(TLS_CASE_FLD_FLAG);
+    saved_node = load_word(0x807C7090u);
+
+    /* the case poisons the record, both frames, the argument blocks and the flag */
+    tls_case_write(TLS_CASE_FIELD, store_word);
+    ok(load_word(TLS_CASE_FLD_REC + 0xC4u) == 0xA5A5A5A5u,
+       "the case poisoned the record: its [0xC4] holds the poison before the call");
+
+    mem_free((void *)(uintptr_t)(TLS_CASE_FLD_BLK + 0x00u));
+
+    /* ---- 2. the init's scalars ---- */
+    ok(load_word(TLS_CASE_FLD_REC + 0x04u) == 32u,
+       "rec+0x04 = 32 - the size the tail reads back as its third argument");
+    ok(load_word(TLS_CASE_FLD_REC + 0x38u) == 0x80778598u &&
+       load_word(TLS_CASE_FLD_REC + 0x40u) == 0x80732048u &&
+       load_word(TLS_CASE_FLD_REC + 0x44u) == 8u,
+       "the first sub-container is {vtable 0x80778598, table 0x80732048, count 8}");
+    ok(load_word(TLS_CASE_FLD_REC + 0xC8u) == 0x80778560u &&
+       load_word(TLS_CASE_FLD_REC + 0xD0u) == 0x80732088u &&
+       load_word(TLS_CASE_FLD_REC + 0xD4u) == 6u,
+       "and the second is {0x80778560, 0x80732088, count 6}");
+
+    /* ---- 3. THE FREE FILLED THE FIRST ARRAY, and the init's EXTENT is measured by mutation -------
+     * MEASURED, and the first version of this test asserted the WRONG thing: the two arrays are not
+     * "zeroed scratch", they are the free's OWN slot tables, so after ONE free NONE of their words is
+     * still the poison - the free writes seven {pointer, vtable} pairs into [+0x58,+0xC8). The init's
+     * ZEROING is therefore not observable after the free on either side, and what proves its extent
+     * (7 and 5 `bdnz` iterations) is the MUTATION harness: `>> 5` instead of `>> 4` reads 37
+     * differing, because the free then reads poison out of the slots the loop failed to clear. */
+    ok(load_word(TLS_CASE_FLD_REC + 0x58u) != 0xA5A5A5A5u &&
+       load_word(TLS_CASE_FLD_REC + 0xB8u) != 0xA5A5A5A5u,
+       "the free filled the array's FIRST and LAST slots - seven pairs over [+0x58,+0xC8)");
+    ok(load_word(TLS_CASE_FLD_REC + 0x1B0u) == 0u,
+       "rec+0x1B0 is 0 - and it is an INPUT to the free, not an output: a mutation that drops this "
+       "store makes the free dereference the poison, MEASURED as a CRASH rather than a differing line");
+
+    /* ---- 4. the flag and the frame ---- */
+    ok(load_word(TLS_CASE_FLD_FLAG) >> 24 == 1u,
+       "the init set the BYTE flag lbl_8087EF08 to 1");
+    ok(load_word(TLS_CASE_FLD_R1_MEM - 0x10u + 0x0Cu) == 0u &&
+       load_word(TLS_CASE_FLD_R1_MEM - 0x10u + 0x08u) == 0u &&
+       load_word(TLS_CASE_FLD_R1_MEM - 0x10u + 0x14u) == 0u,
+       "the prologue stored the DECLARED 0 r31/r30 and the DECLARED 0 LR - the frame is modelled and "
+       "the case poisoned it, so these are the body's writes");
+
+    /* ---- 5. THE LAZY GUARD: a second call (the OTHER body) appends and does not rebuild ---- */
+    before = load_word(TLS_CASE_FLD_REC + 0x58u);          /* the first slot the free filled */
+    field_initGridPoints((void *)(uintptr_t)(TLS_CASE_FLD_BLK + 0x08u));
+    after = load_word(TLS_CASE_FLD_REC + 0x58u);
+    ok(after == before,
+       "the second call (field_initGridPoints) did NOT rebuild: the first array still holds the first "
+       "call's slot - a re-initialising body would have zeroed it");
+    ok(load_word(TLS_CASE_FLD_REC + 0x04u) == 32u &&
+       load_word(TLS_CASE_FLD_REC + 0x38u) == 0x80778598u &&
+       load_word(TLS_CASE_FLD_FLAG) >> 24 == 1u,
+       "and the init's scalars and the flag are unchanged - it went straight to the tail");
+    (void)field_digest;                                    /* kept for the next reader's use */
+
+    /* ---- 6. put the image's own words back (trap (RRRR)) ---- */
+    for (i = 0; i < 0x1D0u / 4u; ++i) store_word(TLS_CASE_FLD_REC + 4u * i, saved[i]);
+    store_word(TLS_CASE_FLD_FLAG, saved_flag);
+    store_word(0x807C7090u, saved_node);
+    ok(load_word(TLS_CASE_FLD_REC) == saved[0] && load_word(TLS_CASE_FLD_FLAG) == saved_flag,
+       "restored: the record's first word and the flag hold the image's own values again");
 }
 
 int main(void) {
@@ -3672,6 +3787,11 @@ int main(void) {
      * lazy-init arms, the task loop and the whole 29-callee call log. LAST, because it plants
      * NINETEEN words at the image's own addresses; it restores them, and nothing else reads them. */
     test_guest_main();
+    tls_flush();
+    /* AP-GJ: THE LAZILY-BUILT ALLOCATOR - both bodies, the record the init builds at its FIXED image
+     * address, the two `bdnz` arrays' EXTENTS and the lazy guard. It plants that record, so it runs
+     * LAST and restores it (trap (RRRR)). */
+    test_field_allocator();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

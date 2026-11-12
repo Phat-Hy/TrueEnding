@@ -563,7 +563,15 @@ enum tls_case_fn {
      * `it= n= lost= lg= fw= tw= v0= v1= fl= ft=` (see the arm). */
     TLS_CASE_MAIN = 53,          /* guest_main (retail `main`, 0x80479A18) */
 
-    TLS_CASE_KINDS = 54
+    /* 5c.46 AP-GJ (BATCH 34): `mem_free` (0x800844D8) AND `field_initGridPoints` (0x80084A78) - the
+     * SAME 107 instructions at a 0x5A0 offset, the lazily-built allocator. ONE kind, because the two
+     * bodies are the same code and the case drives BOTH: the first call builds the static record and
+     * frees, the second finds `lbl_8087EF08` set and only frees - which is the ONLY observable form
+     * of the lazy guard (the init is idempotent otherwise, so a model that re-initialised would ZERO
+     * the free list between two frees). Its report arm is `n= fl= rc= lg=` (see the arm). */
+    TLS_CASE_FIELD = 54,         /* mem_free + field_initGridPoints */
+
+    TLS_CASE_KINDS = 55
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -1921,14 +1929,11 @@ void fn_80071D60(void *a, u32 b) {
 void homeMenu_returnToWiiMenu(void *p) {
     tls_mn_rec(0x80570CFCu, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
 }
-void *field_initGridPoints(u32 n) {
-    tls_mn_rec(0x80084A78u, n, 0u, 0u, 0u, 0u);
-    return (void*)(uintptr_t)TLS_CASE_MAIN_BUF;
-}
-void *mem_free(u32 n) {
-    tls_mn_rec(0x800844D8u, n, 0u, 0u, 0u, 0u);
-    return (void*)(uintptr_t)TLS_CASE_MAIN_ALLOC;
-}
+/* AP-GJ: ield_initGridPoints and mem_free are NO LONGER recorders - they are LANDED bodies in
+ * port/code/field.c, and the two definitions that stood here are why the first probe link after
+ * this batch read multiple definition of mem_free. main's calls to them (in the undriven block)
+ * now reach the real bodies. */
+
 void msl_releaseRefCount(void *p) {
     tls_mn_rec(0x806952C4u, (unsigned int)(uintptr_t)p, 0u, 0u, 0u, 0u);
 }
@@ -2338,12 +2343,99 @@ static unsigned int tls_case_digest(unsigned int addr, unsigned int words,
     return h;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GJ (BATCH 34): `mem_free` + `field_initGridPoints` - THE BLOCKS, THE TWO AXES AND THE
+ * PAYLOAD.
+ *
+ * The two bodies are the SAME 107 instructions at a 0x5A0 offset, and their state is ONE static
+ * record at a FIXED image address (`lbl_807C709C`, 0x1CC bytes) plus ONE byte flag
+ * (`lbl_8087EF08`). So the case is not a lattice over a branch: **the body has exactly one branch
+ * that matters (the lazy guard) and it is driven by CALLING THE BODY TWICE**, because the init is
+ * idempotent on everything the case can compare except the free lists the tail appends to.
+ *
+ *   `row = m % 8`    which ARGUMENT BLOCK (SCRATCH + 0x44000 + 0x40 * row)
+ *   `calls = 1 + (m / 8) % 4`   how many times the body is called: 1 = build+frees only,
+ *                    2..4 = the second and later calls find the flag SET and only free. Call `i`
+ *                    frees `block + 8*i`, so no two calls free the same pointer.
+ * 2 048 / 55 gives **37 ordinals**, so the census is 13 / 8 / 8 / 8 over the four call counts and
+ * **32 of 32 (row, count) cells** are reached (trap (AAA): the divisor is the modulus above it).
+ *
+ * **THE ARGUMENT BLOCK IS POISONED AND THE RECORD IS POISONED, AND THE RECORD IS THE PAYLOAD.** The
+ * record is at the image's own address, so this arm WRITES OVER THE LOADED IMAGE (trap (RRRR)) -
+ * `code_test.c`'s `test_field_allocator()` runs LAST, restores what it plants, and asserts the
+ * restoration. Nothing else in this layer reads `lbl_807C709C` or `lbl_8087EF08`.
+ * ============================================================================================= */
+#define TLS_CASE_FLD_BLK      (TLS_CASE_SCRATCH + 0x44000u)  /* 8 argument blocks x 0x40          */
+#define TLS_CASE_FLD_BLKSZ    0x40u
+#define TLS_CASE_FLD_REC      0x807C709Cu                    /* lbl_807C709C - THE FIXED RECORD   */
+#define TLS_CASE_FLD_RECW     0x74u                          /* 0x1D0 bytes / 4 = 116 words       */
+#define TLS_CASE_FLD_FLAG     0x8087EF08u                    /* lbl_8087EF08 - the byte flag      */
+#define TLS_CASE_FLD_R1_MEM   0x81804000u                    /* `mem_free`'s modelled r1 base     */
+#define TLS_CASE_FLD_R1_GRID  0x81805000u                    /* `field_initGridPoints`'s          */
+
+static unsigned int tls_case_fld_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 8u;
+}
+/* THE INIT'S OWN DIGEST - a function of the TWELVE scalar stores, the TWO zeroed arrays and +0x1b0,
+ * IN RETAIL ORDER, so a third implementation can recompute it from the instruction stream alone. The
+ * five `field_initContext` outputs at +0x138..+0x1b0 are OUTSIDE it (they are the callee's subject,
+ * the ROOT's `rd=` rule), and so are the free lists the tail appends to - `rc=` carries those. What
+ * this field CAN falsify is the two `bdnz` loops' EXTENT: a loop that ran one iteration short leaves
+ * the array's last words as the case's poison and `ri=` moves. */
+static unsigned int tls_case_fld_initdigest(unsigned int (*read)(unsigned int addr)) {
+    static const unsigned short sc1[10] = { 0x000u, 0x004u, 0x038u, 0x03Cu, 0x040u,
+                                            0x044u, 0x050u, 0x054u, 0x048u, 0x04Cu };
+    static const unsigned short sc2[8]  = { 0x0C8u, 0x0CCu, 0x0D0u, 0x0D4u,
+                                            0x0E0u, 0x0E4u, 0x0D8u, 0x0DCu };
+    unsigned int h = 2166136261u, i;
+    for (i = 0; i < 10u; ++i) { h ^= read(TLS_CASE_FLD_REC + sc1[i]); h *= 16777619u; }
+    for (i = 0; i < 28u; ++i) { h ^= read(TLS_CASE_FLD_REC + 0x058u + 4u * i); h *= 16777619u; }
+    for (i = 0; i < 8u; ++i)  { h ^= read(TLS_CASE_FLD_REC + sc2[i]); h *= 16777619u; }
+    for (i = 0; i < 20u; ++i) { h ^= read(TLS_CASE_FLD_REC + 0x0E8u + 4u * i); h *= 16777619u; }
+    h ^= read(TLS_CASE_FLD_REC + 0x1B0u); h *= 16777619u;
+    return h;
+}
+
+static unsigned int tls_case_fld_calls(unsigned int index) {
+    return 1u + ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_FIELD) {
+        /* AP-GJ: `mem_free` / `field_initGridPoints`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM,
+         * for the sixteenth time (traps (VV)/(TT)).
+         *
+         * FOUR THINGS IT DOES THAT ARE THE CASE AND NOT BOOKKEEPING:
+         *   (1) IT POISONS THE WHOLE 0x1D0-BYTE RECORD AT THE IMAGE'S OWN ADDRESS. The body builds it
+         *       from nothing, so a poison word the body did not write is a word the init SKIPPED -
+         *       which is what makes the two memset loops' EXTENT (7 and 5 iterations, i.e. up to
+         *       +0xC8 and +0x138) a compared fact rather than an assumption.
+         *   (2) IT POISONS BOTH MODELLED FRAMES, so the prologue's four stores are compared too
+         *       (r31/r30 are the DECLARED 0 entry values; the LR is DECLARED 0).
+         *   (3) IT PLANTS THE FLAG AS 0, so EVERY case runs the init once and the SECOND and later
+         *       calls are the ones that exercise the guard.
+         *   (4) THE CHAIN NODE at 0x807C7090 is NOT planted: both sides' chain heads advance in the
+         *       same step because they see the same sequence of inits, and the node is outside every
+         *       compared region. (It IS planted once here so a stale image word cannot leak in.)
+         * The CALL SEQUENCE belongs to the driver (it must call two different C functions), so this
+         * arm only prepares memory: `tls_case_fld_calls()`/`_row()` are what the driver reads. */
+        unsigned int i;
+        tls_case_calls_reset();
+        tls_mn_reset();
+        for (i = 0; i < 0x1D0u; i += 4u) store(TLS_CASE_FLD_REC + i, 0xA5A5A5A5u);
+        for (i = 0; i < (unsigned int)TLS_CASE_FLD_BLKSZ * 8u; i += 4u)
+            store(TLS_CASE_FLD_BLK + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x20u; i += 4u) store(TLS_CASE_FLD_R1_MEM - 0x10u + i, 0xA5A5A5A5u);
+        for (i = 0; i < 0x20u; i += 4u) store(TLS_CASE_FLD_R1_GRID - 0x10u + i, 0xA5A5A5A5u);
+        store(TLS_CASE_FLD_FLAG, 0u);
+        store(0x807C7090u, 0xA5A5A5A5u);
+        return;
+    }
     if (fn == TLS_CASE_MAIN) {
         /* AP-GI: `guest_main`'s blocks. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
          * fifteenth time (traps (VV)/(TT)): ordinal 53 is above every closed interval in this
@@ -3414,6 +3506,40 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_FIELD) {
+        /* AP-GJ: `mem_free` / `field_initGridPoints`. Every compared field is one of the three things
+         * this body can get wrong:
+         *
+         *   `row=`/`calls=`  the LABELS the driver used (shared by the generator, readable and not
+         *                    compared).
+         *   `n=`/`lost=`     how many GUEST CALLS the free path made through the indirect dispatcher
+         *                    (`fn_800832AC` is a real body on both sides, so its `bctrl` sites reach
+         *                    the shared recording stub), and whether the 96-slot log overflowed.
+         *   `lg=`            a digest over that log - the STRUCTURAL observable: the free's dispatch
+         *                    ORDER and its arguments, which is the only thing a body whose result is
+         *                    "the record's lists" can be wrong about without the digest showing it.
+         *   `fl=`            the byte flag as a word: 0 unless the body's `stb` ran.
+         *   `rc=`            a digest of the whole 0x1D0-byte RECORD, which the case poisoned - so
+         *                    this is "the init wrote exactly these words and the frees appended
+         *                    exactly these nodes", and the arrays' EXTENTS are part of it.
+         *   `t0=`/`c0=`      two record words raw: +4 is the 32-byte size the init stores and the
+         *                    tail READS, +0x38 is the first sub-container's vtable.
+         * **`calls=` IS THE AXIS THAT DRIVES THE LAZY GUARD**: with 1 the record is built and one
+         * pointer freed; with 2..4 the later calls find the flag SET and only free, so the free list
+         * holds the nodes in order. A model that re-initialised would zero the list between frees
+         * and `rc=` would differ. */
+        n += __builtin_sprintf(line + n, " row=%u calls=%u n=%u lost=%u lg=%08X",
+                               tls_case_fld_row(index), tls_case_fld_calls(index),
+                               s_mn_n, s_mn_lost, tls_mn_digest());
+        n += __builtin_sprintf(line + n, " fl=%08X ri=%08X rc=%08X t0=%08X c0=%08X",
+                               read(TLS_CASE_FLD_FLAG),
+                               tls_case_fld_initdigest(read),
+                               tls_case_digest(TLS_CASE_FLD_REC, TLS_CASE_FLD_RECW, read),
+                               read(TLS_CASE_FLD_REC + 0x04u),
+                               read(TLS_CASE_FLD_REC + 0x38u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_MAIN) {
         /* AP-GI: `guest_main`'s payload, and every field is one of the four things this body can get
          * wrong:

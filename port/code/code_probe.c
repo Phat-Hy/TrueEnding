@@ -481,6 +481,29 @@ int main(void) {
             guest_main();
             ret = 0u;
             break;
+        /* ---- AP-GJ: THE LAZILY-BUILT ALLOCATOR, BOTH BODIES ------------------------------------- */
+        case TLS_CASE_FIELD: {
+            /* `mem_free` and `field_initGridPoints` are the SAME 107 instructions at a 0x5A0 offset,
+             * so the case calls BOTH - alternating, which is what makes a transcription error in
+             * either one a differing line - and the COUNT is the lattice's second axis:
+             *   calls = 1  -> the record is built and one pointer freed
+             *   calls > 1  -> the later calls find `lbl_8087EF08` SET and only free, so the free
+             *                 lists accumulate in order. A model that re-initialised would ZERO them
+             *                 between frees, which is the ONLY observable form of the lazy guard.
+             * Each call frees a DIFFERENT 8-byte slot, so no two calls free the same pointer. */
+            unsigned int k, calls = tls_case_fld_calls(index);
+            unsigned int row = tls_case_fld_row(index);
+            for (k = 0; k < calls; ++k) {
+                void *a = (void *)(uintptr_t)(TLS_CASE_FLD_BLK + (unsigned int)TLS_CASE_FLD_BLKSZ * row
+                                              + 8u * k);
+                if ((k & 1u) == 0u)
+                    mem_free(a);
+                else
+                    field_initGridPoints(a);
+            }
+            ret = 0u;
+            break;
+        }
         default:
             /* A KIND WITH NO ARM HERE LEAVES ITS COMPARED REGION AS `tls_case_write` POISONED IT,
              * so the omission is a differing word rather than a pass - and the oracle fails loudly
