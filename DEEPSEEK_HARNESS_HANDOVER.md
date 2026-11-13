@@ -23193,3 +23193,46 @@ of it was a verdict column nobody read.**
 > fixture row for kind 68 (fifteen named fields over a 24-byte window cannot fit `fixture.bits[16]`), and a second body in the same unit. **PLACED**:
 > nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not
 > run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §56.
+> **§5c.46 AP-GX (BATCH 48, NEWEST): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the ORDER is the
+> trap.** `fn_80478198` (retail **0x80478198**, `size:0x20` = **32 B**, **8 instructions**,
+> `src/game_event_cutscene_cam.c:846`), the **fifth body in `port/code/event_cutscene_cam.c`**:
+> `lwz r3, 4(r3)` / `cmpwi r3, 0` / `beq` / **`lwz r3, 84(r3)`** / **`lwz r3, 44(r3)`** / `blr`, with
+> `li r3, 0` on the null arm. **The second load's BASE is the first load's RESULT**, so the word at
+> `payload+0x54` is a pointer and the answer is that object's `+0x2C` word. `asm_diff` **8 = 8 / 32
+> bytes, DIFFERENCES 0**; `cite_diff` **8 in range, 0 uncited**. **THE FIRST DISPLACEMENT IS THE
+> LARGER ONE** (0x54 at level 1, 0x2C at level 2), so a reader who assumes the payload's field is the
+> small one derives the pair backwards - and the body's four errors are exactly the four ways to get
+> the pair wrong: `+0x54` at BOTH levels (answers the `d=` decoy), the pair SWAPPED (answers the INNER2
+> object), the second dereference DROPPED (answers the INNER pointer), or the guard ALWAYS TAKEN
+> (answers 0). **THE BLINDNESS SETS, from the census: 15 / 13 / 13 / 17 of 29 rows** - and the
+> mutation suite prints their COMPLEMENTS, **14 / 16 / 16 / 12**, with M5 (the handle field read at
+> +0) sharing the guard's set because a 0 payload word fires the same guard. **THE SWAP DECOY MUST BE
+> A VALID GUEST POINTER**: `payload+0x2C` holds the address of a second case object (`INNER2`), not an
+> arbitrary word, because the swap mutation DEREFERENCES it - a decoy of 0x11111111 would fault the
+> probe and the mutation would be a harness failure rather than a measured difference, which is
+> AP-GU's "a mutation for the guard DROPPED faults the probe" arriving through the CASE this time.
+> **SIX MUTATIONS: 14 / 16 / 16 / 12 / 12 / 16**, every one agreeing with a DERIVED prediction.
+> **THIRD READING `build/a23_third.py`: 58 compared / 0 mismatched, 16 of 16 cells**, which PARSES the
+> retail stream, derives BOTH displacements **and asserts D1 > D2**, and re-derives every answer from
+> the three printed inputs. **(AAAAAA) APPLIED RATHER THAN RE-DISCOVERED**: three of the unit's five
+> bodies share their first three instructions and two share the `if (r3 == 0u)` line, so every anchor
+> is the whole cited block `@0x80478198..@0x804781B4` - and the `count != 1` guard did NOT fire, which
+> is stated because it is only evidence when the suite says so. **WHAT MOVED**: checks 793 -> **802**
+> (+9), `port_code_check` **2048 / 0 over 70 kinds**, census PASS (16 of 16 cells), proto **74 = 74 +
+> 0**, closure **172 -> 171** bodies and **74 848 -> 74 816** PPC bytes (-32). **UNMOVED AND SAID SO**:
+> units (**34**, a fifth body in an existing one), the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY
+> 17**), the data layer (**642** - no data reference), READY 165 / BLOCKED 15 ((OOOOO) a TWELFTH time),
+> 989/989, host names PASS, 180 native stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1.
+> **(GGGGGG) A NEW TRAP, AND IT DECIDES THE NEXT SLICE**: **a name from one table is not the other
+> table's name, and the CALL SITES are the evidence.** `config/symbols.txt:14297` calls `0x80615D20`
+> `GXInitLightDistAttn` while `build/symbols.map` calls it `fn_80615D20`; the retail's `bl` at
+> `0x805D8638` reaches that address with `li r3, 0x1` immediately before, and **71 `bl` sites** pass a
+> small integer in r3 with nothing in f1..f3 - while the SDK API of that name takes a light-object
+> pointer and two floats. The body is a TWO-FIELD GX STATE SETTER (`rlwimi` on `__GXData+0x254`,
+> `oris`/`ori` on `+0x5FC`). **The address is not in doubt - the NAME is.** The batch that lands it
+> must say which name it uses and why; this record's view is the tree's vocabulary (so
+> `GXInitLightDistAttn`), with the SDK reading recorded as unsupported by the code. **REFUSED**: a
+> non-pointer swap decoy, a `+0x54`-twice test without the decoy, a name change (both tables agree on
+> `fn_80478198`). **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests
+> `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag
+> is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §57.

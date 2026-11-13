@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 69, 1, { 0x448F5B0D } },
-    { 70, 1, { 0x4506AE52 } },
-    { 71, 1, { 0x4238B703 } },
-    { 72, 4, { 0x00000000, 0x7FC00001, 0x7FC00000, 0x7F800000 } },
-    { 73, 13, { 0x00000000, 0x3F7C4FFF, 0x3DFFC99B, 0x3DE9871C, 0x00000000, 0x3DE311F0, 0xBF7C7F63, 0x3DF9D772, 0x00000000, 0x3E02C4BF, 0xBDDC59C2, 0xBF7C67D3, 0x00000000 } },
-    { 74, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 75, 2, { 0x00000000, 0x04ADA6DB } },
-    { 76, 2, { 0xC20E9910, 0xC009192F } },
-    { 77, 1, { 0x00000000 } },
-    { 78, 1, { 0x4001418C } },
-    { 79, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 80, 1, { 0x40800000 } },
-    { 82, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 83, 1, { 0x13047623 } },
-    { 84, 1, { 0xFFFFFFFF } },
-    { 85, 1, { 0x00000000 } },
-    { 96, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 97, 13, { 0x00000000, 0xC477C79E, 0xC49233A6, 0xC4811340, 0xC376733B, 0xC4938064, 0x448E90CF, 0xC4972A1D, 0xC28F6C64, 0xC27FEED4, 0xC493CD85, 0xC295F5D0, 0xC0783040 } },
-    { 98, 13, { 0x00000000, 0x42037255, 0xC2069FB0, 0xC0052F4F, 0xC202D462, 0xC004C859, 0xC00195E4, 0x400067F3, 0xC20A0CB6, 0x40081C9D, 0xC203F558, 0xC20B78D7, 0xC008C04A } },
-    { 99, 13, { 0x00000000, 0xC3B45876, 0x4524B6BA, 0x44868AF8, 0xC4C143AE, 0xC40019D8, 0x452A8AF0, 0x44651175, 0xC4A5D3EA, 0xC46AE3F7, 0x4521C687, 0x43A6B9C2, 0xC3B01FCE } },
-    { 108, 1, { 0xC00DF6BA } },
-    { 122, 1, { 0x00000000 } },
+    { 70, 1, { 0xC5137213 } },
+    { 71, 1, { 0x45054797 } },
+    { 72, 1, { 0x7FC00001 } },
+    { 73, 4, { 0x00000000, 0xC4836895, 0xC2CBEC70, 0x42939060 } },
+    { 74, 13, { 0x00000000, 0x3EB0A526, 0xBF20C638, 0xBF329193, 0x00000000, 0xBF3742C3, 0x3E9BF259, 0xBF20D8C0, 0x00000000, 0x3F1B679B, 0x3F375305, 0xBEB061A4, 0x00000000 } },
+    { 75, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 76, 2, { 0x00000000, 0xA695208C } },
+    { 77, 2, { 0xC00D1913, 0xC001CB56 } },
+    { 78, 1, { 0x4005A0A1 } },
+    { 79, 1, { 0x00000000 } },
+    { 80, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 81, 1, { 0xC2063B6C } },
+    { 83, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 84, 1, { 0xA864DBDF } },
+    { 85, 1, { 0xFFFFFFFF } },
+    { 86, 1, { 0x00000000 } },
+    { 97, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
+    { 99, 13, { 0x00000000, 0x4005EB76, 0x4202EC5D, 0x42070218, 0xC2079E97, 0x40012B0A, 0x420E1EE1, 0xC00D2ACC, 0xC20367BB, 0xC202B9DE, 0x420ED7A5, 0xC008A4C0, 0x4203D11F } },
+    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
+    { 109, 1, { 0x41544261 } },
     { 123, 1, { 0x00000000 } },
     { 124, 1, { 0x00000000 } },
     { 125, 1, { 0x00000000 } },
     { 126, 1, { 0x00000000 } },
     { 127, 1, { 0x00000000 } },
     { 128, 1, { 0x00000000 } },
-    { 138, 1, { 0xC47727F6 } },
-    { 139, 1, { 0x451BE878 } },
-    { 140, 1, { 0x420293DB } },
-    { 141, 4, { 0x00000000, 0x40EF1D60, 0xC2D4E0F1, 0x4208B9F6 } },
-    { 142, 13, { 0x00000000, 0x3EB65CB4, 0xBF23F178, 0xBF2E3275, 0x00000000, 0x3F378542, 0xBE8F440B, 0x3F237A44, 0x00000000, 0xBF196F4B, 0xBF371ACF, 0x3EB806C8, 0x00000000 } },
-    { 143, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 144, 2, { 0x00000000, 0xA1D97390 } },
-    { 145, 2, { 0xC00553F7, 0xC207A0EA } },
-    { 146, 1, { 0x420FC5B5 } },
-    { 147, 1, { 0x00000000 } },
-    { 148, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 149, 1, { 0x420A5EB0 } },
-    { 151, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 152, 1, { 0x06DCA9ED } },
-    { 153, 1, { 0x00000002 } },
-    { 154, 1, { 0x81703006 } },
-    { 165, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 166, 13, { 0x00000000, 0xC3E9AFAD, 0xC4675950, 0xC49F471C, 0xC487683F, 0xC3908317, 0xC3978139, 0x439A8AF1, 0x44036340, 0xC4E2B771, 0xC5420B6E, 0xC51F2176, 0xC4DDFDB2 } },
-    { 167, 13, { 0x00000000, 0xC009AE42, 0xC00D18B9, 0x4203EAC4, 0x420FF753, 0x40049496, 0x400442FD, 0xC00C2838, 0x420B4E37, 0xC20AD62A, 0x420A8F81, 0x420EA2EC, 0x4203415B } },
+    { 129, 1, { 0x00000000 } },
+    { 140, 1, { 0x449AAEAE } },
+    { 141, 1, { 0x4517E8E9 } },
+    { 142, 1, { 0x423F08B6 } },
+    { 143, 4, { 0x00000000, 0xC49EBC05, 0x41D2A5EC, 0x434FA5C5 } },
+    { 144, 13, { 0x00000000, 0x80000000, 0xBF800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x80800000, 0x00000000, 0x00800000, 0x00000000, 0xBF800000, 0x00000000 } },
+    { 145, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 146, 2, { 0x00000000, 0x654E66F2 } },
+    { 147, 2, { 0x412A15B1, 0x41FF935C } },
+    { 148, 1, { 0xC2060CA7 } },
+    { 149, 1, { 0x00000000 } },
+    { 150, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 151, 1, { 0x00000000 } },
+    { 153, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 154, 1, { 0x5D33DF30 } },
+    { 155, 1, { 0x00000002 } },
+    { 156, 1, { 0x81703006 } },
+    { 167, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 168, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0xC41345F5, 0xC3CAC54E, 0x4607D292, 0x43C52117 } },
-    { 177, 1, { 0x40086D45 } },
-    { 191, 1, { 0x00000000 } },
-    { 192, 1, { 0x00000000 } },
+    { 169, 13, { 0x00000000, 0x42071220, 0xC2039EFF, 0x420EA052, 0x420FC389, 0x40057754, 0x40057AA3, 0x420E1FA6, 0xC008B2CD, 0x4202B5C8, 0x4207DE87, 0x420E0A3A, 0x42029451 } },
+    { 170, 13, { 0x00000000, 0x4314CBBF, 0x430AA53F, 0xBFB1C80F, 0xC49B63CF, 0x449C11B4, 0x44A2B4AE, 0x431282D7, 0xC29D4C7E, 0xC487CBC9, 0xC48EAF03, 0xC28B79F0, 0xC49E8CC6 } },
+    { 179, 1, { 0x40049647 } },
     { 193, 1, { 0x00000000 } },
     { 194, 1, { 0x00000000 } },
     { 195, 1, { 0x00000000 } },
     { 196, 1, { 0x00000000 } },
     { 197, 1, { 0x00000000 } },
+    { 198, 1, { 0x00000000 } },
+    { 199, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4648,6 +4648,108 @@ static void test_gx_light_attn(void) {
        "an all-ones last argument lands at +0x24 and STOPS: +0x28 keeps its poison, so the `stfs` "
        "is a four-byte store and not a widened one (trap (WWWW) in a store-only body)");
 }
+/* =============================================================================================
+ * 5c.46 AP-GX (BATCH 48): `test_event_cam_ptr` - `fn_80478198` (retail 0x80478198, `size:0x20` = 32 B,
+ * 8 instructions): `handle->payload ? load_word(payload + 0x54)[0x2C] : 0`, where the second load's
+ * BASE is the first load's RESULT.
+ *
+ * **THE BODY'S WHOLE RISK IS WHICH DISPLACEMENT SITS AT WHICH LEVEL**, and the first displacement is
+ * the LARGER one, so the test plants FOUR objects and makes each wrong pairing answer a word the
+ * correct one cannot:
+ *
+ *   H  handle   +4 -> P                        a body reading +0 thinks this is the payload
+ *   P  payload  +0x54 -> I, +0x2C -> I2         a SWAPPED pair reads +0x2C and lands on I2
+ *   I  inner    +0x2C = ANSWER, +0x54 = DECOY   a body reading +0x54 twice answers the decoy
+ *   I2 inner2   +0x54 = 0x22222222              the swap's answer, never the correct one
+ *
+ * **THE DECOYS ARE VALID GUEST POINTERS ON PURPOSE**: `P+0x2C` is `I2`, a mapped object, because a
+ * decoy of 0x11111111 would make the swap mutation fault instead of measuring it - the same refusal
+ * AP-GU wrote down for a guard-dropped mutation, reached through the case this time.
+ * ============================================================================================= */
+static void test_event_cam_ptr(void) {
+    const u32 h = TLS_CASE_CPTR_H;
+    const u32 pay = TLS_CASE_CPTR_P;
+    const u32 in = TLS_CASE_CPTR_I;
+    const u32 in2 = TLS_CASE_CPTR_I2;
+    const u32 h2 = TLS_CASE_CPTR_H + 0x400u;    /* a SECOND handle, for the argument check */
+    const u32 p2 = TLS_CASE_CPTR_P + 0x400u;    /* ... and its payload                     */
+    const u32 i3 = TLS_CASE_CPTR_I2 + 0x400u;   /* ... and its OWN inner object, or the two
+                                                 * chains would share one answer and the
+                                                 * first handle's word would move underneath
+                                                 * the second check (the first version did)  */
+    u32 k;
+
+    for (k = 0; k < 0x40u; ++k) {
+        tls_be32_st((void *)(uintptr_t)(h + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(pay + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(in + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(in2 + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(h2 + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(p2 + 4u * k), 0x00000000u);
+        tls_be32_st((void *)(uintptr_t)(i3 + 4u * k), 0x00000000u);
+    }
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    tls_be32_st((void *)(uintptr_t)(pay + 0x54u), in);
+    tls_be32_st((void *)(uintptr_t)(pay + 0x2Cu), in2);      /* the SWAP decoy: a real pointer */
+    tls_be32_st((void *)(uintptr_t)(in + 0x2Cu), 0xDEADBEEFu);   /* THE ANSWER */
+    tls_be32_st((void *)(uintptr_t)(in + 0x54u), 0x11111111u);   /* the same-displacement decoy */
+    tls_be32_st((void *)(uintptr_t)(in + 0x28u), 0x66666666u);
+    tls_be32_st((void *)(uintptr_t)(in + 0x30u), 0x77777777u);
+    tls_be32_st((void *)(uintptr_t)(in2 + 0x54u), 0x22222222u);  /* the swap's answer */
+    tls_be32_st((void *)(uintptr_t)(in2 + 0x2Cu), 0x33333333u);
+
+    ok(fn_80478198((const void *)(uintptr_t)h) == 0xDEADBEEFu,
+       "the chain handle+4 -> payload, payload+0x54 -> inner, inner+0x2C answers 0xDEADBEEF: TWO "
+       "dereference levels, and the second load's base is the first load's RESULT");
+
+    ok(fn_80478198((const void *)(uintptr_t)h) != 0x22222222u,
+       "and it is NOT 0x22222222 - the word a SWAPPED pair reaches (payload+0x2C is a valid pointer to "
+       "a second object whose +0x54 holds that word), so the two displacements are bound to their "
+       "levels the right way round");
+
+    ok(fn_80478198((const void *)(uintptr_t)h) != 0x11111111u,
+       "nor 0x11111111, the word at inner+0x54: a body that read the FIRST displacement twice answers "
+       "it, and the case plants it as the decoy");
+
+    ok(fn_80478198((const void *)(uintptr_t)h) != 0x66666666u &&
+       fn_80478198((const void *)(uintptr_t)h) != 0x77777777u,
+       "and not either of the answer's own neighbours (inner+0x28 / inner+0x30): the answer is the "
+       "single word at inner+0x2C");
+
+    /* THE GUARD, which is on LEVEL 1 ONLY */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), 0u);
+    ok(fn_80478198((const void *)(uintptr_t)h) == 0u,
+       "a NULL payload pointer answers 0 even though the payload still holds its two pointers - the "
+       "guard is on the handle's +4 word");
+
+    /* ... and the handle's OWN +0 word is not the payload pointer */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    tls_be32_st((void *)(uintptr_t)(h + 0x0u), in2);   /* a VALID pointer, so a +0 body would answer */
+    ok(fn_80478198((const void *)(uintptr_t)h) == 0xDEADBEEFu,
+       "the handle's +0 word is not read: setting it to a valid pointer changes nothing, so the "
+       "payload really is at +4");
+
+    /* A SECOND handle and payload, to prove r3 is used rather than assumed */
+    tls_be32_st((void *)(uintptr_t)(h2 + 0x4u), p2);
+    tls_be32_st((void *)(uintptr_t)(p2 + 0x54u), i3);
+    tls_be32_st((void *)(uintptr_t)(i3 + 0x2Cu), 0xCAFEF00Du);
+    ok(fn_80478198((const void *)(uintptr_t)h2) == 0xCAFEF00Du &&
+       fn_80478198((const void *)(uintptr_t)h) == 0xDEADBEEFu,
+       "a SECOND handle walks its own chain (0xCAFEF00D) while the first still answers 0xDEADBEEF, so "
+       "the body uses r3");
+
+    /* the two levels are told apart by their DISPLACEMENTS, in this order: 0x54 first, then 0x2C */
+    tls_be32_st((void *)(uintptr_t)(pay + 0x54u), in2);   /* level 1 now points at the DECOY object */
+    ok(fn_80478198((const void *)(uintptr_t)h) == 0x33333333u,
+       "pointing level 1 at the decoy object answers ITS +0x2C word (0x33333333), which proves the "
+       "second load is relative to the FIRST load's result and not to the payload");
+
+    tls_be32_st((void *)(uintptr_t)(pay + 0x54u), in);
+    ok(tls_be32_ld((void *)(uintptr_t)(pay + 0x54u)) == in &&
+       tls_be32_ld((void *)(uintptr_t)(in + 0x2Cu)) == 0xDEADBEEFu,
+       "the case block was put back - level 1 points at INNER again and the answer is 0xDEADBEEF");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4846,6 +4948,10 @@ int main(void) {
     /* AP-GW: SIX CONSECUTIVE FLOAT STORES - the mapping, the bits, the store's EXTENT, and the
      * second OBJECT. Case memory only, so nothing is restored. */
     test_gx_light_attn();
+    tls_flush();
+    /* AP-GX: TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - the swap decoy, the same-displacement decoy,
+     * the level-1 guard and the second handle. Case memory only, so nothing is restored. */
+    test_event_cam_ptr();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

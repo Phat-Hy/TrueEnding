@@ -514,6 +514,14 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GX: TWO LEVELS, TWO DISPLACEMENTS, TWO DECOYS ------------------------------------- */
+        case TLS_CASE_CAMPTR:
+            /* `fn_80478198(handle)` - 8 instructions: `handle+4` -> payload, guard, `payload+0x54`
+             * -> a pointer, `that+0x2C` -> the answer. The case plants FOUR objects, so a body that
+             * swapped the pair (or read +0x54 at both levels) answers one of the decoys - which are
+             * valid mapped words, so the wrong answer is a differing line and not a fault. */
+            ret = fn_80478198((const void *)(uintptr_t)TLS_CASE_CPTR_H);
+            break;
         /* ---- AP-GW: SIX CONSECUTIVE FLOAT STORES (+0x10..+0x27) --------------------------------- */
         case TLS_CASE_LIGHTATTN:
             /* `fn_80615700(obj, a, b, c, d, e, f)` - 7 instructions, no callee, no load, no branch,

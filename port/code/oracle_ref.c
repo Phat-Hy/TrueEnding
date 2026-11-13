@@ -2777,6 +2777,25 @@ static u32 o_fn_806163E0(CPUState* c, u32 obj) {
  * arguments are f1..f6. An off-by-one here would store f0 (always 0.0 after `clear_fprs`) six times
  * and every row would answer six zeros that no argument produces.
  * ============================================================================================= */
+/* 5c.46 AP-GX (BATCH 48): `fn_80478198` - retail 0x80478198, 32 B, 8 instructions. TWO LEVELS at
+ * TWO DIFFERENT DISPLACEMENTS: `handle+4` -> payload, a guard, `payload+0x54` -> a pointer, and the
+ * word at that pointer's `+0x2C`.
+ *
+ * A SECOND READING that keeps the two numbers and the two LEVELS separate: the second `mem_read32`
+ * is based on the FIRST's result, so a model that used the payload for both would be a different
+ * function - and a model that used the same displacement twice would answer the decoy. **The guard
+ * is on level 1 only**, exactly as the retail prints it: the second load has no null check, so the
+ * model must not invent one (a defensive `if (r3 == 0)` here would hide a case that plants a null
+ * pointer at `payload+0x54`, and the case does not, because that would fault the port).
+ * ============================================================================================= */
+static u32 o_fn_80478198(CPUState* c, u32 handle) {
+    u32 r3 = mem_read32(c, handle + 0x4u);          /* lwz r3, 4(r3)   @0x80478198 */
+    if (r3 == 0u)                                   /* cmpwi r3, 0x0   @0x8047819C */
+        return 0u;                                  /* bc 12,2 / li    @0x804781A0/0x804781B0 */
+    r3 = mem_read32(c, r3 + 84u);                   /* lwz r3, 84(r3)  @0x804781A4 */
+    return mem_read32(c, r3 + 44u);                 /* lwz r3, 44(r3)  @0x804781A8 */
+}
+
 static void o_fn_80615700(CPUState* c, u32 obj) {
     mem_write32(c, obj + 0x10u, bits_of_f32((f32)c->fpr[1]));  /* stfs f1, 16(r3)  @0x80615700 */
     mem_write32(c, obj + 0x14u, bits_of_f32((f32)c->fpr[2]));  /* stfs f2, 20(r3)  @0x80615704 */
@@ -2868,6 +2887,12 @@ int main(void) {
                                                  tls_case_bone_slot(index));
         } else if (fn == TLS_CASE_LH_NAME) {
             ret = o_atn_LoadHandle_getName(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_CAMPTR) {
+            /* AP-GX: `fn_80478198` - the case planted FOUR objects (the handle, the payload, INNER
+             * and INNER2) and both decoys are valid words, so this side walks the same chain the
+             * port does - and the swap decoy at `payload+0x2C` is a real pointer on BOTH sides, so a
+             * swapped model reads mapped memory instead of faulting. */
+            ret = o_fn_80478198(&s_cpu, TLS_CASE_CPTR_H);
         } else if (fn == TLS_CASE_LIGHTATTN) {
             /* AP-GW: `fn_80615700(obj, a..f)` - the retail's own call sites load the six arguments
              * with `lfs` and `mr r3`, so this side puts the case's six words into f1..f6 the way

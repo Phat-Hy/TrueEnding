@@ -120,3 +120,52 @@ u32 fn_80477FF8(const void *handle) {
                                                         /* blr                  @0x80478008 */
                                                         /* blr                  @0x80478010 */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GX (BATCH 48): `fn_80478198` - retail **0x80478198**, `size:0x20` = **32 B**, **8
+ * instructions**, `src/game_event_cutscene_cam.c:846` - the FIFTH body in this unit, and the
+ * layer's SECOND two-level getter (the four window bodies above push `handle+4` then
+ * `payload+0x60..0x6C`). **WHAT IS DIFFERENT IS THE ORDER: here the FIRST displacement (0x54) is
+ * LARGER than the second (0x2C)**, so a reader who assumes the displacements ascend with depth
+ * derives the pair backwards - and the two decoys the case plants exist for exactly that.
+ *
+ *     0x80478198  lwz   r3, 4(r3)        ; r3 = handle->payload
+ *     0x8047819C  cmpwi r3, 0
+ *     0x804781A0  bc 12, 2, +0x10        ; beq -> li r3,0 ; blr
+ *     0x804781A4  lwz   r3, 84(r3)       ; r3 = payload[21]        <-- LEVEL 1, +0x54
+ *     0x804781A8  lwz   r3, 44(r3)       ; return word at r3 + 44 <-- LEVEL 2, +0x2C
+ *     0x804781AC  blr
+ *     0x804781B0  li    r3, 0
+ *     0x804781B4  blr
+ *
+ * **THE SECOND LOAD'S BASE IS THE FIRST LOAD'S RESULT**, so this is not two independent getters: the
+ * word at `payload+0x54` is a POINTER to a second object, and the answer is that object's `+0x2C`
+ * word. A transcription that dropped the second dereference would return the POINTER; one that
+ * swapped the two displacements would read `payload+0x2C` and then THAT object's `+0x54`; one that
+ * read `+0x54` twice would answer the word at `inner+0x54`, the case's own decoy. **The layer's (CCCCCC)
+ * trap in its sharpest form so far**: AP-GS had the SAME displacement at two levels (`lwz` then
+ * `lbz` at +4), where only the register's value separated the loads - here the two displacements are
+ * DIFFERENT (0x54 then 0x2C), so the pair of numbers itself is the discriminator, and the case has
+ * to plant a word at each level that the other level cannot produce.
+ *
+ * **THE GUARD IS ON LEVEL 1 ONLY.** Nothing checks `payload+0x54`, so a null there is a fault, not a
+ * zero - which is why the case's decoy at `payload+0x2C` is a VALID GUEST POINTER (a second object)
+ * rather than an arbitrary word: a displacement-swap mutation must be MEASURABLE, and a decoy of
+ * 0x11111111 would make it dereference an unmapped address and fault the probe instead (the refusal
+ * AP-GU wrote down for a guard-dropped mutation, in a new place).
+ *
+ * **NO NAME IN THE MAP, AND BOTH TABLES AGREE FOR ONCE**: `config/symbols.txt` and
+ * `build/symbols.map` both call it `fn_80478198` (size 0x20), so the layer keeps that name. One of
+ * its call sites is a TAIL call (`src/game_cull.c:335` is `b fn_80478198`, not `bl`), which is worth
+ * knowing and changes nothing: the transliterated body still returns its word in r3.
+ * ============================================================================================= */
+u32 fn_80478198(const void *handle) {
+    u32 r3 = tls_be32_ld((const u8 *)handle + 0x4u);          /* lwz   r3, 4(r3)     @0x80478198 */
+    if (r3 == 0u)                                             /* cmpwi r3, 0x0       @0x8047819C */
+        return 0u;                                            /* bc 12,2 (beq)       @0x804781A0 */
+                                                              /* li    r3, 0x0       @0x804781B0 */
+    r3 = tls_be32_ld((const u8 *)(uintptr_t)(r3 + 84u));      /* lwz   r3, 84(r3)    @0x804781A4 */
+    return tls_be32_ld((const u8 *)(uintptr_t)(r3 + 44u));    /* lwz   r3, 44(r3)    @0x804781A8 */
+                                                              /* blr                 @0x804781AC */
+                                                              /* blr                 @0x804781B4 */
+}

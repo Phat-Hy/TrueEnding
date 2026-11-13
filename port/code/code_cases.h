@@ -659,7 +659,14 @@ enum tls_case_fn {
      * w3= w4= w5= lo= hi=` (see the arm). */
     TLS_CASE_LIGHTATTN = 68,     /* fn_80615700 (retail 0x80615700) */
 
-    TLS_CASE_KINDS = 69
+    /* 5c.46 AP-GX (BATCH 48): `fn_80478198` - retail 0x80478198, `size:0x20` = 32 B, **8
+     * instructions**, `src/game_event_cutscene_cam.c:846`. A TWO-LEVEL getter: the handle's `+4`
+     * word is a payload pointer, the payload's `+0x54` word is a SECOND pointer, and the answer is
+     * that object's `+0x2C` word. The guard is on LEVEL 1 ONLY, and the FIRST displacement (0x54) is
+     * LARGER than the second (0x2C). Its report arm is `v= d= nul=` plus the return word. */
+    TLS_CASE_CAMPTR = 69,        /* fn_80478198 (retail 0x80478198) */
+
+    TLS_CASE_KINDS = 70
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3219,12 +3226,113 @@ static unsigned int tls_case_gxl_hi_seed(unsigned int index) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GX (BATCH 48): `fn_80478198` - TWO LEVELS, TWO DISPLACEMENTS, AND TWO DECOYS.
+ *
+ * The body pushes TWICE: `handle+4` -> payload, `payload+0x54` -> a pointer, `that+0x2C` -> the
+ * answer. **The first displacement is LARGER than the second**, so the pair cannot be guessed from
+ * an "ascending with depth" rule - and the only errors this body can have are about which number
+ * goes at which level:
+ *
+ *   (1) the SECOND load at `+0x54` (the same displacement as the first) -> answers the word at
+ *       `inner+0x54`, which is the case's `d=` decoy;
+ *   (2) the two displacements SWAPPED -> reads `payload+0x2C` and then `that+0x54`;
+ *   (3) the second DEREFERENCE dropped -> returns the pointer at `payload+0x54`.
+ *
+ * The first two are why the case plants a VALID GUEST POINTER at `payload+0x2C` (the `INNER2`
+ * object): a decoy of 0x11111111 would make the swap DEREFERENCE AN UNMAPPED ADDRESS and fault the
+ * probe, so the mutation would be unmeasurable rather than wrong - the refusal AP-GU recorded for a
+ * dropped guard, arriving here through the case instead of the mutation.
+ *
+ * THREE AXES:
+ *   `v`    the answer word at `INNER+0x2C`: 0x00000000, 0x00000001, 0x7FFFFFFF, 0xFFFFFFFF.
+ *   `dec`  the decoy at `INNER+0x54` (what the same-displacement-twice body answers): 0x11111111 on
+ *          the `dec = 0` half, ZERO on the `dec = 1` half - and ZERO is the coincidence, because a
+ *          `v = 0` row then makes the two answers the same word.
+ *   `nul`  whether the HANDLE's payload pointer is null (the guard), which is the only branch.
+ *
+ * 4 x 2 x 2 = 16 cells over the 29 ordinals kind 69 gets (`2 048 / 70`), all of them from the
+ * constant: nothing here is hand-counted.
+ * ============================================================================================= */
+#define TLS_CASE_CPTR_H   (TLS_CASE_SCRATCH + 0x4F000u)  /* the handle: +4 is the payload pointer  */
+#define TLS_CASE_CPTR_P   (TLS_CASE_SCRATCH + 0x4F100u)  /* the payload: +0x54 = INNER, +0x2C = I2 */
+#define TLS_CASE_CPTR_I   (TLS_CASE_SCRATCH + 0x4F200u)  /* INNER:   +0x2C is the ANSWER, +0x54 dec */
+#define TLS_CASE_CPTR_I2  (TLS_CASE_SCRATCH + 0x4F300u)  /* INNER2:  what a SWAPPED pair reaches   */
+#define TLS_CASE_CPTR_D1  0x11111111u                    /* INNER  + 0x54 - the same-displacement decoy */
+#define TLS_CASE_CPTR_D2  0x22222222u                    /* INNER2 + 0x54 - what a SWAPPED pair answers */
+#define TLS_CASE_CPTR_D3  0x33333333u                    /* INNER2 + 0x2C - both displacements at +0x2C */
+#define TLS_CASE_CPTR_D4  0x44444444u                    /* INNER  + 0x28 - the extent word below      */
+
+static const unsigned int tls_case_cptr_vtab[4] = {
+    0x00000000u, 0x00000001u, 0x7FFFFFFFu, 0xFFFFFFFFu,
+};
+
+static unsigned int tls_case_cptr_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;
+}
+static unsigned int tls_case_cptr_dec(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 4u) % 2u;
+}
+static unsigned int tls_case_cptr_nul(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 2u;
+}
+static unsigned int tls_case_cptr_v(unsigned int index) {
+    return tls_case_cptr_vtab[tls_case_cptr_row(index)];
+}
+static unsigned int tls_case_cptr_payload(unsigned int index) {
+    return tls_case_cptr_nul(index) ? 0u : TLS_CASE_CPTR_P;
+}
+/* the decoy at INNER+0x54: the word a body that read +0x54 at BOTH levels would answer */
+static unsigned int tls_case_cptr_decoy(unsigned int index) {
+    return tls_case_cptr_dec(index) ? 0u : TLS_CASE_CPTR_D1;
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_CAMPTR) {
+        /* AP-GX: `fn_80478198`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the thirtieth time
+         * (traps (VV)/(TT)).
+         *
+         * FOUR OBJECTS, and each one is a witness:
+         *   `H`   the handle: `+4` is the payload pointer, `+8` is a word the body never reads;
+         *   `P`   the payload: `+0x54` is INNER (the level-1 field) and **`+0x2C` is a VALID
+         *         POINTER to INNER2** - the swap witness, and it must be mapped or the swap
+         *         mutation would fault instead of measuring (see the block comment);
+         *   `I`   INNER: `+0x2C` is the ANSWER and `+0x54` is the `d=` decoy;
+         *   `I2`  INNER2: `+0x54` is D2 (what the swap answers) and `+0x2C` is D3 (what both
+         *         displacements read as +0x2C answers).
+         * The two extent words (`INNER+0x28`, `INNER+0x30`) are poisoned and printed nowhere: they
+         * are the 4-byte-store proof for the reads' neighbours, and the test states them.
+         *
+         * THE WHOLE BLOCK IS ZEROED FIRST, so every word the case does not name is 0 - a wrong
+         * displacement then reads a 0 the case can account for rather than the previous case. */
+        u32 k;
+        for (k = 0; k < 0x40u; ++k) {
+            store(TLS_CASE_CPTR_H + 4u * k, 0x00000000u);
+            store(TLS_CASE_CPTR_P + 4u * k, 0x00000000u);
+            store(TLS_CASE_CPTR_I + 4u * k, 0x00000000u);
+            store(TLS_CASE_CPTR_I2 + 4u * k, 0x00000000u);
+        }
+        store(TLS_CASE_CPTR_H + 0x0u, 0x00000000u);
+        store(TLS_CASE_CPTR_H + 0x4u, tls_case_cptr_payload(index));
+        store(TLS_CASE_CPTR_H + 0x8u, 0x0000BEEFu);
+        store(TLS_CASE_CPTR_P + 0x54u, TLS_CASE_CPTR_I);
+        store(TLS_CASE_CPTR_P + 0x2Cu, TLS_CASE_CPTR_I2);
+        store(TLS_CASE_CPTR_P + 0x50u, TLS_CASE_CPTR_D4);
+        store(TLS_CASE_CPTR_P + 0x58u, 0x55555555u);
+        store(TLS_CASE_CPTR_I + 0x2Cu, tls_case_cptr_v(index));
+        store(TLS_CASE_CPTR_I + 0x54u, tls_case_cptr_decoy(index));
+        store(TLS_CASE_CPTR_I + 0x28u, 0x66666666u);
+        store(TLS_CASE_CPTR_I + 0x30u, 0x77777777u);
+        store(TLS_CASE_CPTR_I2 + 0x54u, TLS_CASE_CPTR_D2);
+        store(TLS_CASE_CPTR_I2 + 0x2Cu, TLS_CASE_CPTR_D3);
+        store(TLS_CASE_CPTR_I2 + 0x28u, 0x88888888u);
+        return;
+    }
     if (fn == TLS_CASE_LIGHTATTN) {
         /* AP-GW: `fn_80615700`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-ninth
          * time (traps (VV)/(TT)).
@@ -4613,6 +4721,25 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_CAMPTR) {
+        /* AP-GX: `fn_80478198`'s payload. The answer is the return word (field 2), so only the three
+         * inputs that decide it are printed:
+         *
+         *   `v=`    the word at INNER+0x2C - what the body must return when the payload is non-null.
+         *   `d=`    the word at INNER+0x54 - what a body that read +0x54 at BOTH levels answers. It
+         *           is ZERO on half the rows, on which a `v= 0` row makes the two answers coincide.
+         *   `nul=`  whether the HANDLE's payload pointer is null (the only branch in the body).
+         *
+         * The two decoys at payload+0x2C (INNER2) and INNER2+0x54/+0x2C (D2/D3) are NOT printed:
+         * they are the case's own words, and printing them would compare the case with itself
+         * (trap (VVV)). What they are FOR is that a swapped pair, or a +0x2C-at-both-levels body,
+         * answers one of them - a value no `v` can produce. */
+        n += __builtin_sprintf(line + n, " v=%08X d=%08X nul=%u",
+                               tls_case_cptr_v(index), tls_case_cptr_decoy(index),
+                               tls_case_cptr_nul(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_LIGHTATTN) {
         /* AP-GW: `fn_80615700`'s payload - FIFTEEN fields, and the ORDER is the point: the eight
          * INPUTS come first and the eight ANSWERS last, so a reader can check the derivation left to

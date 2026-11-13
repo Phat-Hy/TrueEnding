@@ -7619,3 +7619,123 @@ checks); the re-emitted fixture table; the header prototype.
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 57. AP-GX (BATCH 48): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the order is the trap
+
+`fn_80478198` (retail **0x80478198**, `size:0x20` = **32 B**, **8 instructions**,
+`src/game_event_cutscene_cam.c:846`), the **fifth body in `port/code/event_cutscene_cam.c`**:
+`lwz r3, 4(r3)` / `cmpwi r3, 0` / `beq` / **`lwz r3, 84(r3)`** / **`lwz r3, 44(r3)`** / `blr`, with
+`li r3, 0` on the null arm. The second load's **base is the first load's result**, so the word at
+`payload+0x54` is a pointer and the answer is that object's `+0x2C` word.
+
+```
+python tools/port_platform.py     -> 5/5 + 34/34 units (a FIFTH body in an existing unit)
+                                     91 + 49 + 802 passed (was 793: +9 test_event_cam_ptr)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (70 kinds, was 69)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 69 16 of 16 (v, dec, nul) cells
+python build/asm_diff.py          -> src vs retail: 8 = 8 instructions / 32 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 8 in range, 0 uncited
+python build/a23_third.py         -> THIRD READING (kind 69): 58 compared, 0 mismatched, 16 of 16 cells;
+                                     derives BOTH displacements and asserts D1 > D2 (0x54 then 0x2C);
+                                     sensitivities 14 / 16 / 16 / 12 / 12 / 16 of 29 rows
+python build/a23_mutations.py     -> SIX mutations: 14 / 16 / 16 / 12 / 12 / 16, all AGREE ; control 0
+python tools/port_code_proto.py   -> 74 = 74 + 0 ; call sites 29 = 18 + 11 (UNCHANGED shape)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> closure 172 -> 171 bodies ; 74 848 -> 74 816 PPC bytes (-32)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a TWELFTH time)
+python tools/port_code_price.py   -> 181 = 180 + 1             (UNCHANGED)
+```
+
+### 57.1 THE FIRST DISPLACEMENT IS THE LARGER ONE, AND THAT IS THE WHOLE TRAP
+
+`0x54` at level 1 and `0x2C` at level 2: **the numbers DESCEND with depth**, so a reader who assumes
+"the payload's field is the small one" derives the pair backwards. The four errors this body can
+have are all about the pair, and each has a different witness:
+
+| error | answers | invisible where |
+|---|---|---|
+| `+0x54` read at BOTH levels (the same displacement twice) | the `d=` decoy at `inner+0x54` | `d == v` - the `dec = 1, v = 0` cell - and every null row: **15 of 29** |
+| the pair SWAPPED (`payload+0x2C`, then `that+0x54`) | the `INNER2` object's `+0x54` word | the null rows only: **13 of 29** |
+| the second dereference DROPPED | the `INNER` pointer word | the null rows only: **13 of 29** |
+| the guard ALWAYS TAKEN | 0 | the null rows **and** the non-null `v = 0` rows: **17 of 29** |
+
+Those four numbers are what the shape census prints, and the mutation suite prints their
+**complements** as its predictions - **14 / 16 / 16 / 12** - written by an instrument that shares no
+code with the census. That is (VVVVV) again, and it is why the two are run in the same batch.
+
+**THE SWAP DECOY MUST BE A VALID GUEST POINTER.** `payload+0x2C` holds the address of a second case
+object (`INNER2`), not an arbitrary word, because the swap mutation DEREFERENCES it: a decoy of
+`0x11111111` would fault the probe, and the mutation would be a harness failure rather than a
+measured difference. That is AP-GU's refusal ("a mutation for the guard DROPPED: it dereferences a
+null guest pointer and faults the probe") arriving through the case generator instead of the suite,
+and it is the rule: **a decoy that a mutation will dereference has to be a pointer the guest could
+really hold.**
+
+### 57.2 THE FIFTH BODY IN ONE UNIT, AND (AAAAAA) APPLIED RATHER THAN RE-DISCOVERED
+
+Three of the five bodies in this unit share their first three instructions verbatim (`lwz r3, 4(r3)`
+/ `cmpwi r3, 0` / `beq`) and two of them share the `if (r3 == 0u)` line. So the mutation suite's
+anchors are **the whole cited block** - `@0x80478198` through `@0x804781B4` - and not a line: after
+AP-GS, AP-GR and AP-GV fired (AAAAAA) three times between them, a batch that adds a FIFTH
+seven-instruction body to this file has no excuse for a text-keyed anchor without its citation. The
+`count(old) != 1` guard is what would turn a stale anchor into a printed SKIP, and in this batch it
+was not needed - stated because "the guard did not fire" is only evidence when the suite says so.
+
+### 57.3 A FINDING THAT DECIDES THE NEXT SLICE: THE TWO NAME TABLES DISAGREE AT 0x80615D20
+
+Pricing the next named candidate (`GXInitLightDistAttn`, 36 B, `0x80615D20`) turned up a fact worth
+more than the body:
+
+```
+config/symbols.txt   14297: GXInitLightDistAttn = .text:0x80615D20; // type:function size:0x24
+build/symbols.map    80615D20 00000024 fn_80615D20
+the retail            805D8638  bl 0x80615D20      (the caller has `li r3, 0x1` immediately before)
+```
+
+and the body there is `lwz r4, 376(r2)` (`__GXData`) / `lwz r0, 596(r4)` / `rlwimi r0,r3,4,25,27` /
+`stw` / `lwz r0, 1532(r4)` / `oris` `0x0100` / `ori` `0x0004` / `stw` / `blr` - a two-field GX state
+setter that takes ONE integer. The SDK's `GXInitLightDistAttn` takes a light-object pointer and two
+floats.**The retail's OWN call sites settle it: 71 `bl` sites across the tree, all of them passing a
+small integer in r3 (`li r3, 0x1` is typical) and nothing in f1..f3.** So the name in
+`config/symbols.txt` is not a description of this body, and **the address is not in doubt** (the
+retail's branch encodes it) - only the name is.
+
+That is **(GGGGGG): a name from one table is not the other table's name, and the CALL SITES are the
+evidence** - a 4-argument SDK API called with `li r3, 1` and no floats is a contradiction, and the
+contradiction is the finding. The next batch that lands `0x80615D20` must therefore say WHICH name it
+uses and why (this record's view: the tree's vocabulary is the layer's vocabulary, so the symbol stays
+`GXInitLightDistAttn` and the record states that the mechanism is a 3-bit field insert at `+0x254`
+plus a 2-bit OR at `+0x5FC`, with the SDK reading unsupported by the code). It has NOT been landed.
+
+### 57.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 793 -> **802**; `port_code_check` **2048 / differing 0 over 70 kinds**; census PASS
+with kind 69's block above the verdict; proto **74 = 74 + 0**; the closure **172 -> 171** bodies and
+**74 848 -> 74 816** PPC bytes (-32, the body's own size).
+
+**UNMOVED AND SAID SO**: units (**34** - a fifth body in an existing unit); the link (**181 / CALLED
+180 / RESOLVED 65 / NEWLY 17**); the data layer (**642** - the body has no data reference); the
+boot-order census (**READY 165 / BLOCKED 15**, (OOOOO) a TWELFTH time); `port_build --be` (989/989);
+host names; the native link's 180 stubs; `--entry`'s halt; `port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: a decoy at `payload+0x2C` that is not a mapped pointer (a swap mutation would fault, so
+the decoy is the `INNER2` object); a `+0x54`-at-both-levels test that does not also plant the decoy
+(the two answers coincide exactly when the decoy is 0 and `v` is 0); a name change (both tables agree
+on `fn_80478198`, so there is nothing to decide).
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads.
+
+**INTRODUCED**: `fn_80478198` in `port/code/event_cutscene_cam.c`; **kind 69** (`TLS_CASE_CAMPTR`,
+70 kinds) with its four-object case block (the handle, the payload, `INNER` and the `INNER2` swap
+decoy), its write arm (the thirtieth "above every range arm" arm) and its three-field report arm;
+`build/a23_third.py` and `build/a23_mutations.py`; the kind-69 census block; `test_event_cam_ptr`
+(9 checks); the re-emitted fixture table; the header prototype; and **the (GGGGGG) finding** about
+`0x80615D20`'s two names.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

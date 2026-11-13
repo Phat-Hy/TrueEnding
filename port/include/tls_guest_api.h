@@ -804,6 +804,18 @@ u32 fn_806163E0(const void *obj);
  * the retail writes `r3` and returns it unread. */
 void fn_80615700(void *obj, f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
 
+/* 5c.46 AP-GX (BATCH 48): `fn_80478198` - retail 0x80478198, `size:0x20` = **32 B**, **8
+ * instructions**, `src/game_event_cutscene_cam.c:846`, `port/code/event_cutscene_cam.c` (its FIFTH
+ * body). A TWO-LEVEL getter: `handle->payload`, a null guard, then `lwz r3, 84(r3)` and
+ * `lwz r3, 44(r3)` - **the second load's BASE is the first load's RESULT**, so the word at
+ * `payload+0x54` is a pointer and the answer is that object's `+0x2C` word. **The FIRST displacement
+ * is LARGER than the second**, which is the pair a reader can derive backwards; **FIVE units declare
+ * it `(void)`** (`game_cull.c`, `game_dialogue.c`, `game_event_cutscene_cam.c`, `game_occ.c`,
+ * `game_reticle.c`) and all five are INERT - the call sites are `asm` blocks, and one of them
+ * (`game_cull.c:335`) is a TAIL `b` rather than a `bl`, so the callee returns to the caller's caller.
+ * This prototype returns the word the retail leaves in r3. */
+u32 fn_80478198(const void *handle);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;
