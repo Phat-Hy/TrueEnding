@@ -46,6 +46,20 @@
 >    data words** (the brief said 15 until AP-GM found the price tool was deltaing the wrong list —
 >    §46.4/(QQQQQ)). Take ONE slice per session and prove it the layer's way (transliteration +
 >    oracle + case + third reading + mutations + §-record + banner).
+> 5b. **THE NEXT TWO SLICES ARE PRICED, AND THEY ARE THE SAME FAMILY WITH DIFFERENT FOLDS.** Both are
+>    32 B / 8 instructions / 1 data reference (`__GXData`, placed) / 0 callees, so both are the AP-GY
+>    shape one field wider — and **both carry an `rlwimi` whose fold is the (HHHHHH) trap**, at a
+>    different SH and mask, which is exactly what a general derivation must survive:
+>    **`GXSetTexCoordScaleManually`** (retail **0x80617200**): `lwz r4,__GXData` / `lwz r0, 596(r4)` /
+>    **`rlwimi r0, r3, 16, 13, 15`** / `stw` / `lwz r0, 1532(r4)` / **`ori r0, r0, 0x0006`** (ONE `ori`,
+>    NO `oris`) / `stw` / `blr`. Mask PPC 13..15 = value `0x00070000`; rotating that back by SH=16 gives
+>    source mask **`0x7`** again, i.e. the argument's low three bits at a much higher destination.
+>    **`GXSetCurrentMtx`** (retail **0x80618400**): `lwz r4,__GXData` / **`lwz r0, 128(r4)`** /
+>    **`rlwimi r0, r3, 0, 26, 31`** / `stw` / `lwz r0, 1532(r4)` / **`oris r0, r0, 0x0400`** / `stw` /
+>    `blr`. Mask PPC 26..31 = value `0x3F`, **SH = 0** — the rotate is the IDENTITY, so the third
+>    reading's `rotr(mask, SH)` derivation has to be right at the boundary where it degenerates, and a
+>    six-bit field at `+0x80` is the widest insert the family has. **Take one of them, not both.**
+>    After those: `mem_realloc` (440 B, 8 `bl`s of which 4 are native — NOT a citation shift).
 > 6. **The traps that will bite you first**: (IIIIII) **a body whose answer is a COMPUTED float is a
 >    question about the HOST EXPRESSION** — `fneg` is a SIGN-BIT flip, and whether `-a` IS that flip is
 >    a property of the compiler, so MEASURE it: AP-GZ's `build/a25_neg.c` printed `-a` and `0.0f - a`
