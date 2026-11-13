@@ -2,6 +2,29 @@
 
 ## NEXT SESSION — START HERE
 
+> **§5c.46 AP-BS (THE LAST SECTION): THE PERFORMANCE PLAN'S PREMISE IS FALSIFIED AT THE FRAMES IT NAMES — THE
+> GUEST CPU IS 10-13 ms, NOT 150-200 ms, AND AURORA'S PRESENT PATH IS ~3x THE FALLBACK'S.** The plan appended by
+> `5e416a65` (§13 below) measured "150-200 ms of guest CPU per frame at 321 000 blocks, ~470 ns/block" and sent
+> the next session to the dispatch loop. That number does not reproduce on this build: a 400-frame run
+> (`--window --minimized --novsync --frames 400 --fps 60`) reads **frame 180: CPU 10.20 / Gfx 0.32 / 16.67 ms**,
+> **frame 300: 9.33 / 11.25 / 20.59**, **frame 390: 12.22 / 14.14 / 26.37 (37.9 fps)** - i.e. **~30-37 ns per
+> block, 12x better than the plan's figure**, presumably because AP-BW...AP-CE landed after it was written. What
+> IS wrong is the present path, and it needs the right arm to see: **`TLS_AURORA=1` is required to load the live
+> DLL** (`recomp/aurora_live_host.c:72` hardcodes `G:/Program/aurora-spike/build2/libtls_aurora_live.dll`), and
+> without it the runner SILENTLY runs the fallback - the only evidence is `[Runner] no aurora device` at exit.
+> Armed, the same frames read **CPU 10.39 / Gfx 43.87 / 54.28 ms (18.4 fps)** at 360 and **12.98 / 44.47 / 57.46
+> (17.4 fps)** at 390: **the guest CPU is unchanged and Gfx/Present triples, 14 -> 37-45 ms.** So the 321 000-block
+> budget is still hit EVERY frame (every fps here is an upper bound), but the lever is **AP-CB Stage 2, the
+> shared-texture handoff that removes the GPU->CPU->GPU round trip** - not the dispatch loop, whose headroom on a
+> 10 ms guest is a fraction of a millisecond. **The hook census still has its number**: `[StoreWatch] hook
+> calls=605 564 373` over those 400 frames (1.5 M per frame). **Traps measured this session**: the exe on disk
+> was **`A305A6E7`**, a stale binary from the track-b era - `build/` is shared and gitignored, so rebuild and
+> quote the hash (`main` builds **`7CD3FF41`**); a **dry-run** `git fetch` does not update refs, which is why the
+> `track-a` gap read as 6 commits when it was 40. **Housekeeping**: `track-a` is consolidated into this one
+> folder (the `tls-track-a` worktree released, its two untracked docs copied in, the other clone's 40 commits
+> fast-forwarded) and is **40 commits ahead of `origin/track-a` - it needs a push to be safe off-machine**;
+> `track-b` is parked at `22461e30` (5 ahead). **No source byte moved** - this session only rebuilt and measured.
+
 > **§5c.46 AP-BR (THE LAST SECTION): P4 IS SHIPPABLE — AURORA IS THE GATE'S RENDERER.** `tools/invariant.ps1`
 > now sets `TLS_AURORA=1` + `TLS_AURORA_PUBLISH=1` itself, its two references were re-recorded on aurora's
 > picture (content `54CB46BD…` luma **38.20 / 0.00 %**, popup `A81F3E35…` luma **89.89 / 1.85 %**; the
