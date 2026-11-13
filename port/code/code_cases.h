@@ -638,7 +638,13 @@ enum tls_case_fn {
      * `v= n0= n1= n2= nul=` and the ANSWER is the return word. */
     TLS_CASE_CAMFIELD = 64,      /* fn_80477FA4 (retail 0x80477FA4) */
 
-    TLS_CASE_KINDS = 65
+    /* 5c.46 AP-GU (BATCH 45): `fn_80477FC0` - retail 0x80477FC0, 28 B, 7 instructions, the SAME family
+     * with `lwz r3, 108(r3)` where kind 64's body has `100`. SAME case block, SAME five report fields,
+     * and the only difference is WHICH of the four window words is `v=` - the answer - and which three
+     * are the neighbours. Its report arm is `v= n0= n1= n2= nul=`. */
+    TLS_CASE_CAMFIELD2 = 65,     /* fn_80477FC0 (retail 0x80477FC0) */
+
+    TLS_CASE_KINDS = 66
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3078,6 +3084,28 @@ static unsigned int tls_case_cam_neighbour(unsigned int index, unsigned int k) {
     return k == 0u ? TLS_CASE_CAM_N0 : (k == 1u ? TLS_CASE_CAM_N1 : TLS_CASE_CAM_N2);
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GU: THE SAME WINDOW, A DIFFERENT ONE OF ITS FOUR WORDS.
+ *
+ * The family's four bodies read `payload+96`, `+100`, `+104` and `+108`, so **the same case block can
+ * drive any of them**: `tls_case_cam2_at(index, off)` says what to plant at a given offset when the
+ * body under test reads `+108` - the `v` axis goes to `+108` and the three neighbours to the other
+ * three. The REPORT is then literally kind 64's, with `v=` naming the word the body must return and
+ * `n0=`/`n1=`/`n2=` the three it must not.
+ *
+ * **THAT IS NOT A SHARED KIND.** The two kinds have their own cells and their own answers; what is
+ * shared is the BLOCK, because the four fields are 4 bytes apart in one object. AP-GS's refusal of "one
+ * kind for all four bodies" stands: a single kind cannot compare four different answers.
+ * ============================================================================================= */
+static unsigned int tls_case_cam2_at(unsigned int index, unsigned int off) {
+    switch (off) {
+    case 108u: return tls_case_cam_val(index);          /* THIS body's field */
+    case 96u:  return tls_case_cam_neighbour(index, 0u);
+    case 100u: return tls_case_cam_neighbour(index, 1u);
+    default:   return tls_case_cam_neighbour(index, 2u);   /* 104 */
+    }
+}
+
 
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
@@ -3085,6 +3113,26 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_CAMFIELD2) {
+        /* AP-GU: `fn_80477FC0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-seventh
+         * time (traps (VV)/(TT)).
+         *
+         * THE SAME BLOCK AS KIND 64'S ARM, with the `v` axis moved to `+108`. It zeroes the payload
+         * first so every word outside the window is 0, then plants the four window words through
+         * `tls_case_cam2_at`, so the body under test finds its own field at `+108` and the other three
+         * bodies' fields at `+96`/`+100`/`+104`. */
+        u32 k;
+        for (k = 0; k < 0x80u; ++k)
+            store(TLS_CASE_CAM_PAY + 4u * k, 0x00000000u);
+        store(TLS_CASE_CAM_PAY + 96u, tls_case_cam2_at(index, 96u));
+        store(TLS_CASE_CAM_PAY + 100u, tls_case_cam2_at(index, 100u));
+        store(TLS_CASE_CAM_PAY + 104u, tls_case_cam2_at(index, 104u));
+        store(TLS_CASE_CAM_PAY + 108u, tls_case_cam2_at(index, 108u));
+        store(TLS_CASE_CAM_H + 0x0u, 0x00000000u);
+        store(TLS_CASE_CAM_H + 0x4u, tls_case_cam_ptr(index));
+        store(TLS_CASE_CAM_H + 0x8u, 0x0000BEEFu);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD) {
         /* AP-GT: `fn_80477FA4`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-sixth
          * time (traps (VV)/(TT)).
@@ -4403,6 +4451,20 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_CAMFIELD2) {
+        /* AP-GU: `fn_80477FC0`'s payload - kind 64's five fields with `v=` on the `+108` word and the
+         * three neighbours on `+96`/`+100`/`+104`, i.e. THE SAME MEANING: `v=` is the word the body
+         * must return and `n0=`/`n1=`/`n2=` are the three it must not. A third reading can therefore
+         * be parameterised by the body's displacement alone, which `build/a20_third.py` does. */
+        n += __builtin_sprintf(line + n, " v=%08X n0=%08X n1=%08X n2=%08X nul=%u",
+                               tls_case_cam2_at(index, 108u),
+                               tls_case_cam2_at(index, 96u),
+                               tls_case_cam2_at(index, 100u),
+                               tls_case_cam2_at(index, 104u),
+                               tls_case_cam_nul(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD) {
         /* AP-GT: `fn_80477FA4`'s payload. The answer is the return word, so the report prints the
          * FIVE inputs the answer depends on - and `n0=`/`n1=`/`n2=` are the three SIBLING offsets,

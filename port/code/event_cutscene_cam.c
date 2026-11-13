@@ -51,3 +51,34 @@ u32 fn_80477FA4(const void *handle) {
                                                         /* blr                  @0x80477FB4 */
                                                         /* blr                  @0x80477FBC */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GU (BATCH 45): `fn_80477FC0` - retail **0x80477FC0**, `size:0x1C` = **28 B**, **7
+ * instructions**, the SAME family and the SAME object as the body above.
+ *
+ *     0x80477FC0  lwz   r3, 4(r3)      ; the same handle head
+ *     0x80477FC4  cmpwi r3, 0
+ *     0x80477FC8  bc 12, 2, +0xC
+ *     0x80477FCC  lwz   r3, 108(r3)    ; return payload[27]   <-- +108, not +100
+ *     0x80477FD0  blr
+ *     0x80477FD4  li    r3, 0
+ *     0x80477FD8  blr
+ *
+ * **THE WHOLE BODY IS ONE IMMEDIATE DIFFERENT FROM `fn_80477FA4`'s**, and that is why it is worth a
+ * batch rather than a sentence: its three wrong displacements are EXACTLY the three bodies that bracket
+ * it (`+96` = `fn_80477FDC`, `+100` = `fn_80477FA4`, `+104` = `fn_80477FF8`), so a transcription that
+ * "corrects" this body towards its better-known neighbour is not a typo, it is the other function - and
+ * the case has to tell them apart on a window where all four words differ.
+ *
+ * **THE ADDRESS ORDER IS STILL NOT THE FIELD ORDER**: `0x80477FC0` is the HIGHEST address of the four
+ * and reads the SECOND-HIGHEST offset, `+108`.
+ * ============================================================================================= */
+u32 fn_80477FC0(const void *handle) {
+    u32 r3 = tls_be32_ld((const u8 *)handle + 0x4u);   /* lwz   r3, 0x4(r3)    @0x80477FC0 */
+    if (r3 == 0u)                                       /* cmpwi r3, 0x0        @0x80477FC4 */
+        return 0u;                                      /* bc 12,2 (beq)        @0x80477FC8 */
+                                                        /* li    r3, 0x0        @0x80477FD4 */
+    return tls_be32_ld((const u8 *)(uintptr_t)(r3 + 108u));  /* lwz r3, 108(r3) @0x80477FCC */
+                                                        /* blr                  @0x80477FD0 */
+                                                        /* blr                  @0x80477FD8 */
+}

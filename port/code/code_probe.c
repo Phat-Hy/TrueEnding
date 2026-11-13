@@ -514,6 +514,13 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GU: THE SECOND OF THE FOUR ADJACENT 28-BYTE BODIES ------------------------------- */
+        case TLS_CASE_CAMFIELD2:
+            /* `fn_80477FC0(handle)` - the sibling with `lwz r3, 108(r3)`. Its three wrong
+             * displacements are the three bodies that bracket it, INCLUDING kind 64's body, so the
+             * case plants all four window words. */
+            ret = fn_80477FC0((const void *)(uintptr_t)TLS_CASE_CAM_H);
+            break;
         /* ---- AP-GT: THE FIRST OF FOUR ADJACENT 28-BYTE BODIES ------------------------------------ */
         case TLS_CASE_CAMFIELD:
             /* `fn_80477FA4(handle)` - 7 instructions, no callee, no store: the word at payload+100.

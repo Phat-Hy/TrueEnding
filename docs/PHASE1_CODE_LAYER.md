@@ -7286,3 +7286,105 @@ fixture table, the header prototype, and **one new trap (DDDDDD)** plus (BBBBBB)
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 54. AP-GU (BATCH 45): THE FAMILY'S SECOND BODY - one immediate, and the case BLOCK is shared while the KINDS are not
+
+`fn_80477FC0`, retail **0x80477FC0**, `size:0x1C` = **28 B**, **7 instructions**, the same object as
+AP-GT's body and the same handle head, with `lwz r3, 108(r3)` where its sibling has `100`.
+
+```
+python tools/port_platform.py     -> 5/5 + 33/33 units (a SECOND body in the same unit)
+                                     91 + 49 + 776 passed (was 768: +8 test_cam_field_window_hi)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (66 kinds, was 65)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 65 16 of 16 (v,nb,nul) cells ;
+                                     answer census {0:19, 1:4, 0x7FFFFFFF:4, 0xFFFFFFFF:4} ;
+                                     wrong-displacement-visible rows 14 of 31
+python build/asm_diff.py          -> 7 = 7 instructions, 28 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 7 cited / 0 uncited   (14 distinct in the file: both bodies)
+python build/a20_third.py         -> THIRD READING (kind 65): 62 compared, 0 mismatched ; 16 of 16
+                                     cells ; derives THIS body's displacement from its own text (108)
+                                     and the family's other three from theirs ; sensitivity 28 / 28 /
+                                     28 / 24 of 62
+python build/a20_mutations.py     -> 14 / 14 / 14 / 12 / 12 / 16 differing, every one AGREEing with a
+                                     DERIVED prediction ; control after restore 0
+python tools/port_code_proto.py   -> 70 = 70 + 0 ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> closure 176 -> 175 bodies ; 74 960 -> 74 932 PPC bytes (-28)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a NINTH time)
+```
+
+### 54.1 THE CASE BLOCK IS SHARED AND THE KINDS ARE NOT - and that is the distinction AP-GS refused on
+
+The four bodies read four words that are 4 bytes apart in ONE object, so the case's BLOCK is the same for
+all of them: `tls_case_cam2_at(index, off)` says what to plant at a given offset, and kind 65 plants the
+`v` axis at `+108` where kind 64 plants it at `+100`. The REPORT is literally kind 64's five fields with
+`v=` naming the word the body must return and `n0=`/`n1=`/`n2=` the three it must not.
+
+**That is not the shared kind AP-GS refused.** The refusal was one KIND comparing four different answers
+in one line; what is shared here is the OBJECT and the PRINTING, while each body keeps its own kind, its
+own cells, its own answer and its own rule. The distinction is worth stating because the next two
+siblings will use exactly this shape and a reader who takes "one block" for "one kind" will re-open a
+refusal that has already been argued.
+
+### 54.2 (EEEEEE) A CHECK THAT RUNS AFTER THE VERDICT DOES NOT VOTE
+
+The kind-65 census block was first inserted **after** `print('SHAPE CENSUS: ...')`, and the run said
+this:
+
+```
+kind 64 rows on which a WRONG DISPLACEMENT ... 14 of 31
+SHAPE CENSUS: PASS
+kind 65 (v, nb, nul) cell census: 16 of 16 cell(s)
+...
+```
+
+**The verdict printed before the checks it was supposed to summarise.** Nothing was wrong with the
+numbers - they were all correct - and the run was green; what was wrong is that a kind-65 FAILURE would
+have been printed and then `return 0 if ok else 1` would already have decided. The tell was the ORDER OF
+THE OUTPUT, not any number, and the fix was to move the block above the print.
+
+**A census is a program, and its own control flow is part of the instrument.** The general form: in a
+tool that accumulates `ok = False` and prints a verdict at the end, any later insertion is silent - the
+layer's habit of appending a new kind's block at the END of a function is exactly the shape that breaks
+it. After every such insertion, **read the output order**, not only the verdict.
+
+### 54.3 (DDDDDD) AGAIN: the most dangerous wrong value in a family is the SIBLING THAT WAS JUST LANDED
+
+Three of the six mutations are the family's other three displacements, and **M2 is `+100` - the body
+AP-GT landed one batch earlier.** A transcription does not usually invent a number; it carries the one
+already in the author's head, and in a four-body family the batch immediately before is exactly that
+number. It measures **14 of 31**, the same as the other two siblings, and the test's PAIR check is what
+makes the difference visible in the code layer rather than only in the harness: **one planted window,
+both landed bodies, two different answers - 0x22222222 at `+100` and 0x44444444 at `+108`.** A
+transcription that copied either body's displacement into the other passes every single-body check and
+fails exactly there.
+
+### 54.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 768 -> **776**; `port_code_check` **2048 / differing 0 over 66 kinds**; `a6_shape` PASS
+with kind 65's **16 of 16** cells; proto **70 = 70 + 0**; the closure **176 -> 175** bodies and **74 960
+-> 74 932** PPC bytes.
+
+**UNMOVED AND SAID SO**: units (**33** - a second body in an existing unit); the link (**181 / CALLED
+180 / RESOLVED 65 / NEWLY 17**); the data layer (**642**); the boot-order census (**READY 165 / BLOCKED
+15**, (OOOOO) a NINTH time); `port_build --be` (989/989); host names; the native link's 180 stubs;
+`--entry`'s halt; `port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: one kind for the family (54.1); a mutation for the guard DROPPED (null dereference faults
+the probe); and a name.
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged.
+
+**INTRODUCED**: `fn_80477FC0` in `port/code/event_cutscene_cam.c`, **kind 65** (66 kinds),
+`build/a20_third.py`, `build/a20_mutations.py`, the 66-kind update to the a6 census, the shared
+`tls_case_cam2_at` mapping, `test_cam_field_window_hi` (8 checks, including the PAIR), the re-emitted
+fixture table, the header prototype, and **one new trap (EEEEEE)** plus (DDDDDD)'s second half.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

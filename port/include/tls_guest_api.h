@@ -223,6 +223,12 @@ u32 atn_LoadHandle_getStatus(const void *handle);
  * payload+96..+111, in an address order that is NOT the offset order. The tree declares it
  * `(void)`; this prototype returns `u32`. */
 u32 fn_80477FA4(const void *handle);
+
+/* 5c.46 AP-GU (BATCH 45): `fn_80477FC0` - retail 0x80477FC0, 28 B, 7 instructions, the SAME
+ * family: `handle->payload ? payload[108 / 4] : 0`, i.e. `lwz r3, 108(r3)` where its sibling
+ * above has `100`. One immediate apart, and its three wrong displacements ARE the other three
+ * bodies - including `fn_80477FA4` itself. */
+u32 fn_80477FC0(const void *handle);
 void shockwave_freeEmitter(void *handle);
 void fn_804730E4(void *obj);
 

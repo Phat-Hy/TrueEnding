@@ -1408,6 +1408,17 @@ static u32 o_fn_80477FA4(CPUState* c, u32 handle) {
     return mem_read32(c, r3 + 100u);                /* lwz   r3, 100(r3)    @0x80477FB0 */
 }
 
+/* ---- u32 fn_80477FC0(const void* handle) ------------------------------------------------------ */
+/* AP-GU: the family's `+108` member. Its siblings read `+96`, `+100` and `+104`, so the three wrong
+ * displacements of THIS body are the other three bodies - written out here as a second model rather
+ * than folded into the first, because a single parameterised function would be one reading of both. */
+static u32 o_fn_80477FC0(CPUState* c, u32 handle) {
+    u32 r3 = mem_read32(c, handle + 0x4u);          /* lwz   r3, 0x4(r3)    @0x80477FC0 */
+    if (r3 == 0u) return 0u;                        /* cmpwi r3, 0x0        @0x80477FC4 */
+                                                    /* bc 12,2 (beq)        @0x80477FC8 */
+    return mem_read32(c, r3 + 108u);                /* lwz   r3, 108(r3)    @0x80477FCC */
+}
+
 /* ---- void fn_804730E4(void* obj) ------------------------------------------------------------- */
 static void o_fn_804730E4(CPUState* c, u32 obj) {
     u32 r0 = mem_read32(c, obj + 0x4cu);            /* lwz    r0, 0x4c(r3) @0x804730E4 */
@@ -2810,6 +2821,9 @@ int main(void) {
                                                  tls_case_bone_slot(index));
         } else if (fn == TLS_CASE_LH_NAME) {
             ret = o_atn_LoadHandle_getName(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_CAMFIELD2) {
+            /* AP-GU: the family's second member, handed the same handle block as kind 64's arm. */
+            ret = o_fn_80477FC0(&s_cpu, TLS_CASE_CAM_H);
         } else if (fn == TLS_CASE_CAMFIELD) {
             /* AP-GT: the four-body family's first member. `TLS_CASE_CAM_H` is a block whose +4 is the
              * payload POINTER, so the payload can be planted null and non-null. */
