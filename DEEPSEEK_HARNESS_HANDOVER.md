@@ -110,6 +110,27 @@
 > 826 MB). Verdict, stated so nobody spends another session on the extractor: **oms/TheLastStory.iso cannot
 > rebuild the pre-event orig/; the gate stays blocked until a good dump or the owner's backup returns.**
 >
+> **§5f THIS FOLDER IS NOW SELF-CONTAINED - the sibling Track A checkout was removed, so everything this tree
+> borrowed from it is a real copy here, and the baseline is reproducible from this folder alone.**
+> * **	ools/w64devkit/ was a JUNCTION** into G:/Program/TrueEnding-TrackA/tools/w64devkit; it is now a real
+>   copy (**9 451 files, 716.7 MB**, GCC **16.2.0** + 
+inja.exe), and a rebuild with it reproduces
+>   **7CD3FF41… byte for byte** - which is the proof the copy is the toolchain the baseline was measured with.
+> * **	ools/dolrecomp_patches/0001-inline-guest-memory-fast-path.patch** (new, committed, LF): the *uncommitted*
+>   	ools/DolRecomp diff (src/cpu/cpu.c + cpu.h, 171 insertions) that the baseline binary is built with.
+>   	ools/DolRecomp is a git-ignored nested checkout, so until now that change existed only on disk; 
+>   git -C tools/DolRecomp apply --check --reverse <patch> returns **0**, i.e. the patch IS the tree's diff.
+> * **Track A's independent reference tables** copied to logs_ap/track_a_refs/ (FST_TABLE_TRACK_A.tsv,
+>   FST_CONTENT_TRACK_A.tsv, st_table.py, st_content.py, TRACK_A_HANDOFF.md), provenance **Track A commit
+>   23944ec3**. These are what the §5c 26/26 comparison was joined against.
+> * **Aurora's runtime backed up** to logs_ap/dll_backup/aurora_runtime/: the gated DLL **6E7D7182…** plus
+>   webgpu_dawn.dll, SDL3.dll, dxcompiler.dll, dxil.dll, libpng16.dll, libzlib1.dll. The host honours
+>   **TLS_AURORA_DLL**, so TLS_AURORA_DLL=logs_ap/dll_backup/aurora_runtime/libtls_aurora_live.dll runs the
+>   gated renderer even if G:/Program/aurora-spike disappears - and the deps resolve beside it, which is how the
+>   DLL finds them.
+> * **orig/main.dol** re-verified against its own .sha1: **d4f97b8…**.
+> Still outside and not needed by this tree: Track A's own checkout and tools, their 4.12 GB partial orig/DATA
+> (proved a truncated copy of this reconstruction in §5c), and the ISO itself, which is in oms/.
 > **§5e The last lead closed: the pre-event tree's sys/fst.bin was PROVENANCE, not a dependency.**
 > Track A reports that 	ools/debug/read_fst.py (a pre-event script) opens orig/DATA/sys/fst.bin, so the lost tree
 > came from a normal disc extraction with the sys/ + DATA/ split - a different provenance from this

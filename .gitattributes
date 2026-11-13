@@ -1,0 +1,6 @@
+# Patches must survive a checkout byte-for-byte: `git apply` rejects a patch whose
+# context lines were rewritten, and core.autocrlf=true is set on this machine, which
+# would turn every one of them into CRLF on the next clone (handover AP-BT: a patch that
+# "does not apply" is a patch that no longer records anything).
+*.patch -text
+*.diff -text

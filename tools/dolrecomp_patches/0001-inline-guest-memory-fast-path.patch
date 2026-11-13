@@ -1,0 +1,301 @@
+diff --git a/src/cpu/cpu.c b/src/cpu/cpu.c
+index 520efa6..40c04e4 100644
+--- a/src/cpu/cpu.c
++++ b/src/cpu/cpu.c
+@@ -209,6 +209,7 @@ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 8) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 8);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 8);
+             return;
+@@ -217,11 +218,34 @@ void mem_write64(CPUState* cpu, u32 addr, u64 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 8, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 8);
+     write_be64(host, value);
+ }
+ 
++/* Resolve a store to its journal region and hand it to the host callback (5c.46 AP-CK).
++ *
++ * Out of line on purpose: it only ever runs while a journal is armed (the port's acceptance
++ * oracle and the store watch), so the shipped path pays one load and one not-taken branch - the
++ * same test the old MEM1-only inline guard made - and the shipped path's cost does not grow.
++ * `host` may be NULL, which means the store is going to an external hook (MMIO: the GX FIFO,
++ * hardware registers) and cannot be undone; that is TLS_JOURNAL_OTHER, which the oracle treats
++ * as a refusal rather than a rollback. */
++void tls_journal_store(CPUState* cpu, u8* host, u32 ea, u32 size) {
++    u32 region = TLS_JOURNAL_OTHER;
++    u32 offset = 0;
++    if (host != NULL) {
++        if (host >= cpu->ram && host < cpu->ram + cpu->ram_size) {
++            region = TLS_JOURNAL_MEM1;
++            offset = (u32)(host - cpu->ram);
++        } else if (cpu->mem2 != NULL && cpu->mem2_size != 0 &&
++                   host >= cpu->mem2 && host < cpu->mem2 + cpu->mem2_size) {
++            region = TLS_JOURNAL_MEM2;
++            offset = (u32)(host - cpu->mem2);
++        }
++    }
++    g_mem_write_journal(offset, size, ea, region, g_mem_write_journal_user);
++}
++
+ /* The 8/16/32-bit accessors are now inline fast paths in cpu.h; these are the out-of-line
+  * fallbacks they call for anything the two-subtraction test cannot resolve (unmapped
+  * addresses, external hooks, a size crossing the end of a region, MEM2 before allocation).
+@@ -243,6 +267,7 @@ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 4) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 4);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 4);
+             return;
+@@ -251,8 +276,7 @@ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 4, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 4);
+     write_be32(host, value);
+ }
+ 
+@@ -272,6 +296,7 @@ void mem_write16_slow(CPUState* cpu, u32 addr, u16 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host || avail < 2) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 2);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 2);
+             return;
+@@ -280,8 +305,7 @@ void mem_write16_slow(CPUState* cpu, u32 addr, u16 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 2, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 2);
+     write_be16(host, value);
+ }
+ 
+@@ -325,8 +349,86 @@ void tls_store_watch_init(u32 lo, u32 hi) {
+ 
+ unsigned long tls_store_note_calls;
+ 
++/* Guest page dirty bitmap - see cpu.h for why it lives on this path and what it is for.
++ *
++ * The hot-path test is "is this store in the same 4 KiB page as the last one" (an XOR, an AND and
++ * a branch). That is the whole per-store cost: a frame issues ~546 000 stores over ~536 distinct
++ * pages, so ~99.9 % of them take the compare and nothing else. The first store of a new page calls
++ * tls_dirty_mark_page() out of line, which is where the address decode and the bit set live. */
++int tls_dirty_on;
++u32 tls_dirty_bits[TLS_DIRTY_WORDS];
++unsigned long tls_dirty_marked;
++unsigned long tls_dirty_calls;
++static u32 tls_dirty_last_ea = 0xFFFFFFFFu;
++
++void tls_dirty_reset(void) {
++    memset(tls_dirty_bits, 0, sizeof(tls_dirty_bits));
++    tls_dirty_marked = 0;
++    tls_dirty_calls = 0;
++    tls_dirty_last_ea = 0xFFFFFFFFu;
++}
++
++void tls_dirty_arm(int on) {
++    tls_dirty_on = on ? 1 : 0;
++    tls_dirty_reset();
++}
++
++/* Decode a guest address to a bit in tls_dirty_bits[].
++ *
++ * ACCEPTED: 0x80000000/0x90000000 (cached) and 0xC0000000/0xD0000000 (uncached) - bit 28 picks the
++ * plane, bits 25:0 the byte inside it. REJECTED: everything else, which on this guest means code
++ * space below 0x80000000, the 0xA/0xB/0xE/0xF apertures, and the MMIO windows (the GX FIFO at
++ * 0xCC008000 is the big one - it is written once per GX byte and must not reach this function).
++ *
++ * A store inside an aperture whose address is not actually mapped (say 0x8F000000) decodes to a
++ * REAL MEM1 page and marks it. That is a false positive: one extra 4 KiB copy, never a stale page.
++ * The direction that matters is a miss, and recomp/aurora_live_host.c's shadow is what reports
++ * those by address. */
++void tls_dirty_mark_page(u32 ea) {
++    u32 page;
++    u32 plane;
++    tls_dirty_calls++;
++    if (ea < 0x80000000u) return;
++    plane = (ea >> 28) & 3u;
++    if (plane >= 2u) return;                    /* 0xA/B/E/F: not guest RAM */
++    page = (ea & 0x03FFFFFFu) >> TLS_DIRTY_PAGE_SHIFT;
++    if ((ea >> 28) & 1u) page += TLS_DIRTY_PLANE_PAGES;   /* MEM2 */
++    {
++        u32 word = page >> 5;
++        u32 bit = 1u << (page & 31u);
++        if (!(tls_dirty_bits[word] & bit)) {
++            tls_dirty_bits[word] |= bit;
++            tls_dirty_marked++;
++        }
++    }
++}
++
++/* Host writes into guest RAM that never pass through mem_write*(): the DMA replacements, the
++ * physical-memory fallback in recomp/replacements.c, the loader. Rare (thousands of calls at most
++ * per frame, against half a million stores), so a page loop is the whole implementation. */
++void tls_dirty_mark_range(u32 ea, u32 len) {
++    if (!tls_dirty_on || len == 0) return;
++    for (;;) {
++        u32 left = TLS_DIRTY_PAGE_SIZE - (ea & (TLS_DIRTY_PAGE_SIZE - 1u));
++        tls_dirty_mark_page(ea);
++        if (left >= len) break;
++        len -= left;
++        ea += left;
++    }
++}
++
+ void tls_store_note(u32 cia, u32 ea, u32 value) {
+     tls_store_note_calls++;
++    if (tls_dirty_on && ((ea ^ tls_dirty_last_ea) & ~(TLS_DIRTY_PAGE_SIZE - 1u)) != 0u) {
++        /* One XOR, one AND, one compare per store, and the out-of-line call only when the page
++         * differs from the previous store's. Measured (2 200-frame field runs): the marker costs
++         * ~0.3-0.5 ms per frame against a no-mark baseline, i.e. the page cache absorbs ~99.9 %
++         * of the ~546 000 stores a frame issues. A version that kept only RAM pages in the cache
++         * (so the GX FIFO could not evict it) measured inside that noise, so the simpler form
++         * stayed. */
++        tls_dirty_last_ea = ea;
++        tls_dirty_mark_page(ea);
++    }
+     if (!tls_store_watch_on) return;
+     if (ea < tls_store_watch_lo || ea >= tls_store_watch_hi) return;
+     if (tls_store_ring_n >= 64) return;
+@@ -386,6 +488,7 @@ void mem_write8_slow(CPUState* cpu, u32 addr, u8 value) {
+     u32 avail;
+     u8* host = resolve_addr(cpu, addr, &avail);
+     if (!host) {
++        if (g_mem_write_journal) tls_journal_store(cpu, NULL, addr, 1);
+         if (cpu->external_write) {
+             cpu->external_write(cpu, addr, value, 1);
+             return;
+@@ -394,8 +497,7 @@ void mem_write8_slow(CPUState* cpu, u32 addr, u8 value) {
+         return;
+     }
+     clear_matching_reservation(cpu, addr);
+-    if (g_mem_write_journal && host >= cpu->ram && host < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(host - cpu->ram), 1, g_mem_write_journal_user);
++    if (g_mem_write_journal) tls_journal_store(cpu, host, addr, 1);
+     *host = value;
+ }
+ 
+diff --git a/src/cpu/cpu.h b/src/cpu/cpu.h
+index 25a07fc..50626eb 100644
+--- a/src/cpu/cpu.h
++++ b/src/cpu/cpu.h
+@@ -124,11 +124,34 @@ struct CPUState {
+     PPCCacheControl cache_control;
+ };
+ 
+-typedef void (*PPCMemWriteJournal)(u32 offset, u32 size, void* user);
++/* ---------------------------------------------------------------------------------------------
++ * GUEST WRITE JOURNAL (extended 5c.46 AP-CK for the port's store-sound acceptance oracle).
++ *
++ * Called BEFORE a store lands, for every store the accessors make and for every store the
++ * fallbacks hand to an external hook (the GX FIFO, hardware registers): that last case is why
++ * `region` exists. The native-replacement oracle re-runs the ORIGINAL function in a scratch
++ * CPUState that SHARES the guest RAM, so a store would otherwise happen twice - the journal is
++ * what lets the host undo exactly those stores (and compare them, byte for byte, against the
++ * native body's).
++ *
++ *   region  TLS_JOURNAL_MEM1    offset is a byte offset inside cpu->ram   (MEM1)
++ *           TLS_JOURNAL_MEM2    offset is a byte offset inside cpu->mem2  (MEM2)
++ *           TLS_JOURNAL_OTHER   the store goes to an external hook (MMIO): `ea` is the guest
++ *                               address and nothing can undo it. The oracle must REFUSE such a
++ *                               function - re-running it duplicates a side effect.
++ *
++ * `ea` is always the guest effective address. The callback runs on the guest's hot path while
++ * armed, so it must only append to a buffer: no printing, no allocation.
++ * -------------------------------------------------------------------------------------------- */
++typedef void (*PPCMemWriteJournal)(u32 offset, u32 size, u32 ea, u32 region, void* user);
++#define TLS_JOURNAL_MEM1  0u
++#define TLS_JOURNAL_MEM2  1u
++#define TLS_JOURNAL_OTHER 2u
+ extern PPCMemWriteJournal g_mem_write_journal;
+ extern void* g_mem_write_journal_user;
+ extern u8 g_locked_cache[0x10000];
+ void ppc_set_mem_write_journal(PPCMemWriteJournal fn, void* user);
++void tls_journal_store(CPUState* cpu, u8* host, u32 ea, u32 size);
+ 
+ bool cpu_init(CPUState* cpu);
+ bool cpu_alloc_mem2(CPUState* cpu, u32 size); //mem 2 only exists after first aloc
+@@ -164,6 +187,40 @@ extern void* g_mem_write_journal_user;
+ void tls_read_note(u32 pc, u32 ea);
+ void tls_store_note(u32 cia, u32 ea, u32 value);
+ 
++/* ---------------------------------------------------------------------------------------------
++ * GUEST PAGE DIRTY BITMAP (5c.46 AP-BU §3, patch 0002).
++ *
++ * The aurora guest keeps a COPY of MEM1/MEM2, and before every fed frame the DLL used to memcpy
++ * both 64 MB planes over it: 10.44 ms to deliver the ~2.1 MB that actually changed (1.64 % of
++ * 32 768 pages per field frame - measured). Page-diffing that copy was measured SLOWER (total
++ * 98.51 vs 88.52 ms) because memcmp reads both sides and the copy still runs.
++ *
++ * tls_store_note() is already called unconditionally by every inline and every lifted store
++ * (1.64e9 calls over ~3 000 frames, ~546 000 per field frame), so a 4 KiB page bit set inside it
++ * costs arithmetic that is already in flight, not a new call. The host then copies only the
++ * marked pages (recomp/aurora_live_host.c) and the DLL's own copy is turned off with
++ * TLS_AURORA_NO_RESYNC=1 - the DLL is untouched.
++ *
++ * Bit numbering: MEM1 pages 0..(((1<<26)-1)>>12), MEM2 pages follow. Four bases alias the same
++ * page (MEM1 0x80000000 cached / 0xC0000000 uncached, MEM2 0x90000000 / 0xD0000000): bit 28
++ * selects the plane, bits 25:12 the page, so all four names collapse onto one bit. See cpu.c for
++ * what the range test does with an address that is not RAM.
++ * -------------------------------------------------------------------------------------------- */
++#define TLS_DIRTY_PAGE_SHIFT 12u
++#define TLS_DIRTY_PAGE_SIZE  (1u << TLS_DIRTY_PAGE_SHIFT)
++#define TLS_DIRTY_PLANE_PAGES (0x04000000u >> TLS_DIRTY_PAGE_SHIFT) /* 64 MB plane = 16 384 pages */
++#define TLS_DIRTY_PAGES (2u * TLS_DIRTY_PLANE_PAGES)
++#define TLS_DIRTY_WORDS (TLS_DIRTY_PAGES / 32u)
++
++extern int tls_dirty_on;
++extern u32 tls_dirty_bits[TLS_DIRTY_WORDS];   /* bit set = page written since the last reset */
++extern unsigned long tls_dirty_marked;        /* bits set since the last reset (diagnostic) */
++extern unsigned long tls_dirty_calls;         /* mark-page calls since the last reset (miss rate) */
++void tls_dirty_arm(int on);                   /* enables/disables and resets */
++void tls_dirty_reset(void);                   /* clear every bit (host, after it copied them) */
++void tls_dirty_mark_page(u32 ea);             /* out-of-line: one distinct page per call */
++void tls_dirty_mark_range(u32 ea, u32 len);   /* host writes into guest RAM that bypass the stores */
++
+ u32  mem_read32_slow(CPUState* cpu, u32 addr);
+ void mem_write32_slow(CPUState* cpu, u32 addr, u32 value);
+ u16  mem_read16_slow(CPUState* cpu, u32 addr);
+@@ -205,8 +262,7 @@ static inline void mem_write32(CPUState* cpu, u32 addr, u32 value) {
+     u8* p = ppc_mem_host(cpu, addr, 4);
+     if (!p) { mem_write32_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 4, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 4);
+     write_be32(p, value);
+ }
+ 
+@@ -222,8 +278,7 @@ static inline void mem_write16(CPUState* cpu, u32 addr, u16 value) {
+     u8* p = ppc_mem_host(cpu, addr, 2);
+     if (!p) { mem_write16_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 2, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 2);
+     write_be16(p, value);
+ }
+ 
+@@ -239,8 +294,7 @@ static inline void mem_write8(CPUState* cpu, u32 addr, u8 value) {
+     u8* p = ppc_mem_host(cpu, addr, 1);
+     if (!p) { mem_write8_slow(cpu, addr, value); return; }
+     ppc_reserve_clear(cpu, addr);
+-    if (g_mem_write_journal != NULL && p >= cpu->ram && p < cpu->ram + cpu->ram_size)
+-        g_mem_write_journal((u32)(p - cpu->ram), 1, g_mem_write_journal_user);
++    if (g_mem_write_journal != NULL) tls_journal_store(cpu, p, addr, 1);
+     *p = value;
+ }
+ 
