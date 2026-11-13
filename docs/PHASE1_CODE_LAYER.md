@@ -7388,3 +7388,99 @@ fixture table, the header prototype, and **one new trap (EEEEEE)** plus (DDDDDD)
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 55. AP-GV (BATCH 46): THE FAMILY CLOSES - two bodies in one batch, and four landed bodies answering four different words
+
+`fn_80477FDC` (retail **0x80477FDC**, `size:0x1C` = **28 B**, 7 instructions, `lwz r3, 96(r3)`) and
+`fn_80477FF8` (retail **0x80477FF8**, `size:0x1C` = **28 B**, 7 instructions, `lwz r3, 104(r3)`), both in
+`port/code/event_cutscene_cam.c`. **With them all four members of the `payload+96..+111` window are
+native**, and it is the first batch in the layer to land TWO bodies as a pair.
+
+```
+python tools/port_platform.py     -> 5/5 + 33/33 units (two more bodies in the same unit)
+                                     91 + 49 + 784 passed (was 776: +8 test_cam_field_window_family)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (68 kinds, was 66)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kinds 66 and 67 each 16 of 16 (v,nb,nul)
+                                     cells ; answer censuses {0:18, 1:4, 0x7FFFFFFF:4, 0xFFFFFFFF:4} ;
+                                     wrong-displacement-visible rows 14 of 30 for BOTH
+python build/asm_diff.py          -> 7 = 7 / 28 bytes, DIFFERENCES 0 on EACH body
+python tools/cite_diff.py         -> 7 cited / 0 uncited on EACH body
+python build/a21_third.py         -> THIRD READING (kinds 66, 67): 60 compared each, 0 mismatched,
+                                     16 of 16 cells each ; parses ALL FOUR retail streams, asserts the
+                                     window and the non-monotone address order, and derives each kind's
+                                     displacement from its own text ; sensitivity 28 / 28 / 28 / 24 each
+python build/a21_mutations.py     -> TWELVE mutations (six per body): 14 / 14 / 14 / 12 / 12 / 16 on
+                                     EACH, every one AGREEing with a DERIVED prediction ; control 0
+python tools/port_code_proto.py   -> 72 = 72 + 0 ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> closure 175 -> 173 bodies ; 74 932 -> 74 876 PPC bytes (-56)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a TENTH time)
+```
+
+### 55.1 THE ADDRESS ORDER IS NOW PROVEN AT BOTH ENDS
+
+In address order the four bodies read `+100`, `+108`, `+96`, `+104`. `fn_80477FDC` is the **lowest
+address reading the lowest offset** - the only member for which address and field order agree - and
+`fn_80477FC0` is the **highest address reading the second-highest offset**. A family laid out in field
+order would read `96, 100, 104, 108`; this one misses at both ends, which is why AP-GT's (DDDDDD) is not
+a curiosity about one body but a property of the record: **the displacements are facts about the code and
+cannot be inferred from the layout.**
+
+`build/a21_third.py` now parses all four streams and asserts the window *and* the non-monotone order
+before it compares a line, and prints each kind's own displacement from its own text.
+
+### 55.2 THE PAIR CLAIM, NOW TESTABLE
+
+`test_cam_field_window_family` plants ONE object with four distinct words
+(`0xAAAA0001` / `0xBBBB0002` / `0xCCCC0003` / `0xDDDD0004`) and drives **all four landed bodies**:
+
+```
+fn_80477FDC -> 0xAAAA0001   (+96)
+fn_80477FA4 -> 0xBBBB0002   (+100)
+fn_80477FF8 -> 0xCCCC0003   (+104)
+fn_80477FC0 -> 0xDDDD0004   (+108)
+```
+
+**Four functions, one window, four different answers** - and a fifth check asserts they are pairwise
+distinct, which is what makes "the family is four functions and not one compiled four times" a measured
+statement rather than a hope. A transcription that copied any member's displacement into any other fails
+at least two of the four checks; one that copied it into the member it "looks like" fails both. The test
+also carries the null row (all four answer 0 with the window still holding its words) and the zero row
+(all four answer 0, the (BBBBBB) coincidence).
+
+### 55.3 (EEEEEE) WAS APPLIED, NOT RE-DISCOVERED
+
+The kinds 66/67 census block was written **above** `print('SHAPE CENSUS: ...')` from the start, and the
+output order confirms it (both kinds' lines print before the verdict). AP-GU paid for that once.
+
+### 55.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 776 -> **784**; `port_code_check` **2048 / differing 0 over 68 kinds**; `a6_shape` PASS
+with **16 of 16** cells for each of kinds 66 and 67; proto **72 = 72 + 0**; the closure **175 -> 173**
+bodies and **74 932 -> 74 876** PPC bytes.
+
+**UNMOVED AND SAID SO**: units (**33**); the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**); the
+data layer (**642**); the boot-order census (**READY 165 / BLOCKED 15**, (OOOOO) a TENTH time);
+`port_build --be` (989/989); host names; the native link's 180 stubs; `--entry`'s halt;
+`port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: a THIRTEENTH kind that drove all four bodies at once (the report compares ONE return word, so
+a four-body kind would need four answers per line - 55.2's test is where that claim belongs, and it makes
+it); rewriting the two LANDED kinds 64/65 to use the new parameterised `tls_case_cam_win` (churn is not
+proof, and the older helpers are correct); and a name.
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads.
+
+**INTRODUCED**: `fn_80477FDC` and `fn_80477FF8` in `port/code/event_cutscene_cam.c`, **kinds 66 and 67**
+(68 kinds), `build/a21_third.py`, `build/a21_mutations.py`, the 68-kind update to the a6 census (a
+parameterised block for the two kinds, placed above the verdict), the shared `tls_case_cam_win` mapping,
+`test_cam_field_window_family` (8 checks including the four-body distinctness), the re-emitted fixture
+table, the two header prototypes.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

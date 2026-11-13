@@ -82,3 +82,41 @@ u32 fn_80477FC0(const void *handle) {
                                                         /* blr                  @0x80477FD0 */
                                                         /* blr                  @0x80477FD8 */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GV (BATCH 46): THE LAST TWO MEMBERS - `fn_80477FDC` (retail **0x80477FDC**, `size:0x1C` =
+ * **28 B**, 7 instructions, `lwz r3, 96(r3)`) and `fn_80477FF8` (retail **0x80477FF8**, `size:0x1C` =
+ * **28 B**, 7 instructions, `lwz r3, 104(r3)`). With them the FAMILY IS COMPLETE: four bodies, one per
+ * 4-byte field of the window at `payload+96..+111`.
+ *
+ * **THE ADDRESS ORDER AGAIN, AND THIS IS THE ONE THAT PROVES IT.** In address order the four bodies sit
+ * `0x80477FA4` (+100), `0x80477FC0` (+108), `0x80477FDC` (+96), `0x80477FF8` (+104). `fn_80477FDC` is
+ * therefore the LOWEST ADDRESS and reads the LOWEST OFFSET - the only member for which address order and
+ * field order agree - and `fn_80477FC0` is the HIGHEST address reading the SECOND-HIGHEST offset. A
+ * "sorted" family would place them 96, 100, 104, 108; this one does not, at either end.
+ *
+ * **THEY ARE THE FIRST TWO BODIES IN THE LAYER LANDED AS A PAIR IN ONE BATCH**, and the reason is the
+ * shared case BLOCK (AP-GU's §54.1): the object and the printing are identical, the `v` axis simply moves
+ * to a different one of the four window words, so the second body's proof is the first's with one
+ * constant changed - and the PAIR check (four landed bodies, one planted window, four different answers)
+ * is stronger than either alone.
+ * ============================================================================================= */
+u32 fn_80477FDC(const void *handle) {
+    u32 r3 = tls_be32_ld((const u8 *)handle + 0x4u);   /* lwz   r3, 0x4(r3)    @0x80477FDC */
+    if (r3 == 0u)                                       /* cmpwi r3, 0x0        @0x80477FE0 */
+        return 0u;                                      /* bc 12,2 (beq)        @0x80477FE4 */
+                                                        /* li    r3, 0x0        @0x80477FF0 */
+    return tls_be32_ld((const u8 *)(uintptr_t)(r3 + 96u));   /* lwz r3, 96(r3)  @0x80477FE8 */
+                                                        /* blr                  @0x80477FEC */
+                                                        /* blr                  @0x80477FF4 */
+}
+
+u32 fn_80477FF8(const void *handle) {
+    u32 r3 = tls_be32_ld((const u8 *)handle + 0x4u);   /* lwz   r3, 0x4(r3)    @0x80477FF8 */
+    if (r3 == 0u)                                       /* cmpwi r3, 0x0        @0x80477FFC */
+        return 0u;                                      /* bc 12,2 (beq)        @0x80478000 */
+                                                        /* li    r3, 0x0        @0x8047800C */
+    return tls_be32_ld((const u8 *)(uintptr_t)(r3 + 104u));  /* lwz r3, 104(r3) @0x80478004 */
+                                                        /* blr                  @0x80478008 */
+                                                        /* blr                  @0x80478010 */
+}

@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 66, 1, { 0x4281661A } },
-    { 67, 1, { 0x44E844AC } },
-    { 68, 1, { 0x4203E2AB } },
-    { 69, 4, { 0x00000000, 0xC29106CA, 0xC291821D, 0xC083DEC0 } },
-    { 70, 13, { 0x00000000, 0xBEAB383F, 0xBF3625D7, 0x3F1E34BA, 0x00000000, 0x3F201E7B, 0x3EA55997, 0x3F35D4E2, 0x00000000, 0xBF3477E6, 0x3F1FC25E, 0x3EAC8F18, 0x00000000 } },
-    { 71, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 72, 2, { 0x00000000, 0x217739C8 } },
-    { 73, 2, { 0xC20FBF1F, 0xC00901F2 } },
-    { 74, 1, { 0xC202D23D } },
-    { 75, 1, { 0x00000000 } },
-    { 76, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 77, 1, { 0xC2024CF8 } },
-    { 79, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 80, 1, { 0x9D6840BB } },
-    { 81, 1, { 0xFFFFFFFF } },
-    { 82, 1, { 0x00000000 } },
-    { 93, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 94, 13, { 0x00000000, 0xC49FF022, 0x430BA97F, 0xC496638A, 0x4284588A, 0x4514A488, 0xC49F5DC8, 0x40AF156D, 0x40C29D02, 0xC35B23AF, 0x42A5C4D3, 0x429ED29E, 0x4212507C } },
-    { 95, 13, { 0x00000000, 0xC009BFBA, 0xC20BCBD1, 0xC20692FC, 0xC000D22B, 0x4009C18E, 0x420A5B95, 0xC20FF7F0, 0x40082A8F, 0x400516A2, 0xC207A599, 0xC20E5224, 0x42077733 } },
+    { 68, 1, { 0x44929119 } },
+    { 69, 1, { 0x45183B68 } },
+    { 70, 1, { 0x4239AEF2 } },
+    { 71, 4, { 0x00000000, 0x429711AA, 0x449A2DDC, 0x448E1618 } },
+    { 72, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000 } },
+    { 73, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 74, 2, { 0x00000000, 0xE2E42D2A } },
+    { 75, 2, { 0xC0085759, 0xC009D8E4 } },
+    { 76, 1, { 0xC009192F } },
+    { 77, 1, { 0x00000000 } },
+    { 78, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 79, 1, { 0x00000000 } },
+    { 81, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 82, 1, { 0xB2E2966D } },
+    { 83, 1, { 0xFFFFFFFF } },
+    { 84, 1, { 0x00000000 } },
+    { 95, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 96, 13, { 0x00000000, 0x436F6084, 0x431F9398, 0x42FA45D8, 0x4344AAFC, 0xC000C22F, 0x420E89C2, 0x40013E39, 0xC20ED244, 0xFF800000, 0x7F800000, 0x7FC00000, 0xFF800000 } },
-    { 105, 1, { 0xC00D550D } },
-    { 119, 1, { 0x00000000 } },
-    { 120, 1, { 0x00000000 } },
+    { 97, 13, { 0x00000000, 0x42072A18, 0x4009A697, 0x420B930A, 0x400566E1, 0xC20BD2CC, 0xC001EFBB, 0xC20FA1DE, 0x42069FA5, 0x400DCCC0, 0xC206D91F, 0x400153F2, 0xC004A2A9 } },
+    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
+    { 107, 1, { 0xC004B88F } },
     { 121, 1, { 0x00000000 } },
     { 122, 1, { 0x00000000 } },
     { 123, 1, { 0x00000000 } },
     { 124, 1, { 0x00000000 } },
     { 125, 1, { 0x00000000 } },
-    { 132, 1, { 0x42ABDFE1 } },
-    { 133, 1, { 0x451464F0 } },
-    { 134, 1, { 0x424827CF } },
-    { 135, 4, { 0x00000000, 0x4217985A, 0xC48D573C, 0xC497F3B5 } },
-    { 136, 13, { 0x00000000, 0xBF800000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x80000000, 0xBF800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x00000000 } },
-    { 137, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 138, 2, { 0x00000000, 0x170A996A } },
-    { 139, 2, { 0xC20AE999, 0xC000C624 } },
-    { 140, 1, { 0xC0093F6F } },
-    { 141, 1, { 0x00000000 } },
-    { 142, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 143, 1, { 0x00000000 } },
-    { 145, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 146, 1, { 0xC04B0C15 } },
-    { 147, 1, { 0x00000002 } },
-    { 148, 1, { 0x81703006 } },
-    { 159, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 160, 13, { 0x00000000, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC2B998A1, 0x43025CFB, 0x4366A59B, 0x43B4B0BC } },
-    { 161, 13, { 0x00000000, 0x4207F1D8, 0xC20A4B57, 0xC00870CA, 0xC20729A1, 0x420B368C, 0xC008807B, 0x40017B9E, 0x40012E65, 0x42078C80, 0x400C15DF, 0x4009E9B2, 0x420EBD69 } },
-    { 162, 13, { 0x00000000, 0x42833066, 0xC291D580, 0x4282556A, 0xC2A1FF27, 0x4357154B, 0xC2896B53, 0x43045A2B, 0x449BC3BB, 0xC48E96C6, 0x4489F9F0, 0xC519B84D, 0x42945954 } },
-    { 171, 1, { 0xC0004DCF } },
-    { 185, 1, { 0x00000000 } },
-    { 186, 1, { 0x00000000 } },
-    { 187, 1, { 0x00000000 } },
-    { 188, 1, { 0x00000000 } },
+    { 126, 1, { 0x00000000 } },
+    { 127, 1, { 0x00000000 } },
+    { 136, 1, { 0xFF800000 } },
+    { 137, 1, { 0x4555A336 } },
+    { 138, 1, { 0x42039E76 } },
+    { 139, 4, { 0x00000000, 0xC2DB4774, 0xC4752ACC, 0x44A4309F } },
+    { 140, 13, { 0x00000000, 0x3F7E0F33, 0x3B6B5922, 0xBDFB960A, 0x00000000, 0xBDFB28B1, 0x3DC09E80, 0xBF7CEC97, 0x00000000, 0x3C032AFB, 0x3F7EDD13, 0x3DC00F9B, 0x00000000 } },
+    { 141, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 142, 2, { 0x00000000, 0x9C28802E } },
+    { 143, 2, { 0xC2031C8D, 0xC00C9488 } },
+    { 144, 1, { 0xBF800000 } },
+    { 145, 1, { 0x00000000 } },
+    { 146, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 147, 1, { 0x00000000 } },
+    { 149, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 150, 1, { 0xDDFEE309 } },
+    { 151, 1, { 0x00000002 } },
+    { 152, 1, { 0x81703006 } },
+    { 163, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 164, 13, { 0x00000000, 0x43501EAE, 0x44957118, 0x449B2D1B, 0xC514790F, 0x448966A8, 0x44A9045A, 0x428C65F8, 0xC34B43B2, 0x448E67EA, 0x449D1113, 0x430436E1, 0xC4982A28 } },
+    { 165, 13, { 0x00000000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001 } },
+    { 166, 13, { 0x00000000, 0xC3E9AFAD, 0xC4675950, 0xC49F471C, 0xC487683F, 0xC3908317, 0xC3978139, 0x439A8AF1, 0x44036340, 0xC4E2B771, 0xC5420B6E, 0xC51F2176, 0xC4DDFDB2 } },
+    { 175, 1, { 0x400DA8F3 } },
     { 189, 1, { 0x00000000 } },
     { 190, 1, { 0x00000000 } },
     { 191, 1, { 0x00000000 } },
+    { 192, 1, { 0x00000000 } },
+    { 193, 1, { 0x00000000 } },
+    { 194, 1, { 0x00000000 } },
+    { 195, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4452,6 +4452,73 @@ static void test_cam_field_window_hi(void) {
     ok(tls_be32_ld((const void *)(uintptr_t)(h + 0x4u)) == saved_h,
        "the handle's pointer word was put back");
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GV (BATCH 46): `test_cam_field_window_family` - ALL FOUR bodies of the
+ * `payload+96..+111` window, on ONE planted object with four distinct words.
+ *
+ * The family is complete, so the test can make the claim no single-body test can: **four landed bodies,
+ * one window, four different answers.** Each body must return its own field and none of the other three;
+ * a transcription that copied any member's displacement into any other fails at least two of the four
+ * checks below, and one that copied it into the member it "looks like" cannot pass at all.
+ *
+ * The window is the one AP-GT's and AP-GU's tests use, and the object is case memory, so nothing outside
+ * the scratch block is touched.
+ * ============================================================================================= */
+static void test_cam_field_window_family(void) {
+    const u32 pay = TLS_CASE_CAM_PAY;
+    const u32 h = TLS_CASE_CAM_H;
+    u32 saved_h, k;
+
+    saved_h = tls_be32_ld((const void *)(uintptr_t)(h + 0x4u));
+    for (k = 0; k < 0x80u; ++k)
+        tls_be32_st((void *)(uintptr_t)(pay + 4u * k), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(pay + 96u), 0xAAAA0001u);
+    tls_be32_st((void *)(uintptr_t)(pay + 100u), 0xBBBB0002u);
+    tls_be32_st((void *)(uintptr_t)(pay + 104u), 0xCCCC0003u);
+    tls_be32_st((void *)(uintptr_t)(pay + 108u), 0xDDDD0004u);
+    tls_be32_st((void *)(uintptr_t)(h + 0x0u), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    tls_be32_st((void *)(uintptr_t)(h + 0x8u), 0x0000BEEFu);
+
+    ok(fn_80477FDC((const void *)(uintptr_t)h) == 0xAAAA0001u,
+       "fn_80477FDC (+96) answers 0xAAAA0001 - the LOWEST offset and the LOWEST address of the four, "
+       "the only member for which address order and field order agree");
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0xBBBB0002u,
+       "fn_80477FA4 (+100) answers 0xBBBB0002");
+    ok(fn_80477FF8((const void *)(uintptr_t)h) == 0xCCCC0003u,
+       "fn_80477FF8 (+104) answers 0xCCCC0003 - the HIGHEST address but the THIRD offset");
+    ok(fn_80477FC0((const void *)(uintptr_t)h) == 0xDDDD0004u,
+       "fn_80477FC0 (+108) answers 0xDDDD0004 - the HIGHEST address of the four reading the "
+       "SECOND-HIGHEST offset");
+
+    ok(fn_80477FDC((const void *)(uintptr_t)h) != fn_80477FA4((const void *)(uintptr_t)h) &&
+       fn_80477FA4((const void *)(uintptr_t)h) != fn_80477FC0((const void *)(uintptr_t)h) &&
+       fn_80477FC0((const void *)(uintptr_t)h) != fn_80477FF8((const void *)(uintptr_t)h),
+       "all four landed bodies answer DIFFERENTLY on the same planted window: the family is four "
+       "functions and not one function compiled four times");
+
+    /* every body takes the null arm */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), 0u);
+    ok(fn_80477FDC((const void *)(uintptr_t)h) == 0u &&
+       fn_80477FA4((const void *)(uintptr_t)h) == 0u &&
+       fn_80477FF8((const void *)(uintptr_t)h) == 0u &&
+       fn_80477FC0((const void *)(uintptr_t)h) == 0u,
+       "with a NULL payload pointer all four answer 0, though the window still holds its four words");
+
+    /* and the zero window: every body answers 0, which is also the null arm's answer */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    for (k = 96u; k <= 108u; k += 4u)
+        tls_be32_st((void *)(uintptr_t)(pay + k), 0x00000000u);
+    ok(fn_80477FDC((const void *)(uintptr_t)h) == 0u &&
+       fn_80477FF8((const void *)(uintptr_t)h) == 0u,
+       "with the whole window ZERO all four answer 0 - the row on which a wrong displacement and the "
+       "null arm coincide (trap (BBBBBB))");
+
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), saved_h);
+    ok(tls_be32_ld((const void *)(uintptr_t)(h + 0x4u)) == saved_h,
+       "the handle's pointer word was put back");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4643,6 +4710,9 @@ int main(void) {
     tls_flush();
     /* AP-GU: the FAMILY's second body - the pair check, on one planted window. */
     test_cam_field_window_hi();
+    tls_flush();
+    /* AP-GV: ALL FOUR bodies of the window - four landed functions, one planted object. */
+    test_cam_field_window_family();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

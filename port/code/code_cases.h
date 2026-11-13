@@ -644,7 +644,13 @@ enum tls_case_fn {
      * are the neighbours. Its report arm is `v= n0= n1= n2= nul=`. */
     TLS_CASE_CAMFIELD2 = 65,     /* fn_80477FC0 (retail 0x80477FC0) */
 
-    TLS_CASE_KINDS = 66
+    /* 5c.46 AP-GV (BATCH 46): the family's LAST TWO - `fn_80477FDC` (retail 0x80477FDC, 28 B, 7
+     * instructions, `lwz r3, 96(r3)`) and `fn_80477FF8` (retail 0x80477FF8, 28 B, 7 instructions,
+     * `lwz r3, 104(r3)`). Same block, same five report fields, `v` on `+96` and `+104` respectively. */
+    TLS_CASE_CAMFIELD3 = 66,     /* fn_80477FDC (retail 0x80477FDC) */
+    TLS_CASE_CAMFIELD4 = 67,     /* fn_80477FF8 (retail 0x80477FF8) */
+
+    TLS_CASE_KINDS = 68
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3106,6 +3112,21 @@ static unsigned int tls_case_cam2_at(unsigned int index, unsigned int off) {
     }
 }
 
+/* AP-GV: THE SAME WINDOW, PARAMETERISED BY WHICH BODY IS UNDER TEST. `body` is the displacement the
+ * body reads; `off` is the offset being planted. The body's own offset gets the `v` axis and the other
+ * three get `n0`/`n1`/`n2` IN ASCENDING OFFSET ORDER, so `report` can print them in one fixed order no
+ * matter which member the kind drives. The two helpers kinds 64 and 65 already use are left alone:
+ * rewriting a landed kind to share a newer helper is churn, not proof. */
+static unsigned int tls_case_cam_win(unsigned int index, unsigned int body, unsigned int off) {
+    static const unsigned int W[4] = { 96u, 100u, 104u, 108u };
+    unsigned int j, nb = 0u;
+    if (off == body)
+        return tls_case_cam_val(index);
+    for (j = 0; j < 4u; ++j)
+        if (W[j] != body && W[j] < off) ++nb;
+    return tls_case_cam_neighbour(index, nb);
+}
+
 
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
@@ -3113,6 +3134,24 @@ static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, 
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_CAMFIELD3 || fn == TLS_CASE_CAMFIELD4) {
+        /* AP-GV: `fn_80477FDC` (+96) and `fn_80477FF8` (+104). THIS ARM SITS FIRST, ABOVE EVERY RANGE
+         * ARM, for the twenty-eighth time (traps (VV)/(TT)).
+         *
+         * ONE ARM FOR BOTH, because the only difference is WHICH offset is the body's own - the
+         * parameterised `tls_case_cam_win` does the mapping and the two kinds share the block. */
+        u32 k, body = (fn == TLS_CASE_CAMFIELD3) ? 96u : 104u;
+        for (k = 0; k < 0x80u; ++k)
+            store(TLS_CASE_CAM_PAY + 4u * k, 0x00000000u);
+        store(TLS_CASE_CAM_PAY + 96u, tls_case_cam_win(index, body, 96u));
+        store(TLS_CASE_CAM_PAY + 100u, tls_case_cam_win(index, body, 100u));
+        store(TLS_CASE_CAM_PAY + 104u, tls_case_cam_win(index, body, 104u));
+        store(TLS_CASE_CAM_PAY + 108u, tls_case_cam_win(index, body, 108u));
+        store(TLS_CASE_CAM_H + 0x0u, 0x00000000u);
+        store(TLS_CASE_CAM_H + 0x4u, tls_case_cam_ptr(index));
+        store(TLS_CASE_CAM_H + 0x8u, 0x0000BEEFu);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD2) {
         /* AP-GU: `fn_80477FC0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-seventh
          * time (traps (VV)/(TT)).
@@ -4451,6 +4490,21 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_CAMFIELD3 || fn == TLS_CASE_CAMFIELD4) {
+        /* AP-GV: the SAME five fields for both kinds, with `v=` on the body's own offset (+96 or +104)
+         * and `n0=`/`n1=`/`n2=` on the other three in ASCENDING OFFSET ORDER - which for kind 66 is
+         * 100/104/108 and for kind 67 is 96/100/108. Stated because the reading of `n0=` therefore
+         * depends on the KIND, and a third reading that assumed one ordering for both would be wrong. */
+        u32 body = (fn == TLS_CASE_CAMFIELD3) ? 96u : 104u;
+        n += __builtin_sprintf(line + n, " v=%08X n0=%08X n1=%08X n2=%08X nul=%u",
+                               tls_case_cam_win(index, body, body),
+                               tls_case_cam_win(index, body, body == 96u ? 100u : 96u),
+                               tls_case_cam_win(index, body, body == 96u ? 104u : 100u),
+                               tls_case_cam_win(index, body, 108u),
+                               tls_case_cam_nul(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD2) {
         /* AP-GU: `fn_80477FC0`'s payload - kind 64's five fields with `v=` on the `+108` word and the
          * three neighbours on `+96`/`+100`/`+104`, i.e. THE SAME MEANING: `v=` is the word the body

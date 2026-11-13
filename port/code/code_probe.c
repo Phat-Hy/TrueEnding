@@ -514,6 +514,13 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GV: THE FAMILY'S LAST TWO (+96 and +104) ----------------------------------------- */
+        case TLS_CASE_CAMFIELD3:
+            ret = fn_80477FDC((const void *)(uintptr_t)TLS_CASE_CAM_H);
+            break;
+        case TLS_CASE_CAMFIELD4:
+            ret = fn_80477FF8((const void *)(uintptr_t)TLS_CASE_CAM_H);
+            break;
         /* ---- AP-GU: THE SECOND OF THE FOUR ADJACENT 28-BYTE BODIES ------------------------------- */
         case TLS_CASE_CAMFIELD2:
             /* `fn_80477FC0(handle)` - the sibling with `lwz r3, 108(r3)`. Its three wrong

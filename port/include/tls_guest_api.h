@@ -229,6 +229,12 @@ u32 fn_80477FA4(const void *handle);
  * above has `100`. One immediate apart, and its three wrong displacements ARE the other three
  * bodies - including `fn_80477FA4` itself. */
 u32 fn_80477FC0(const void *handle);
+
+/* 5c.46 AP-GV (BATCH 46): the family’s LAST TWO - `fn_80477FDC` (retail 0x80477FDC, 28 B, 7
+ * instructions, `lwz r3, 96(r3)`) and `fn_80477FF8` (retail 0x80477FF8, 28 B, 7 instructions,
+ * `lwz r3, 104(r3)`). With them all four bodies of the `payload+96..+111` window are native. */
+u32 fn_80477FDC(const void *handle);
+u32 fn_80477FF8(const void *handle);
 void shockwave_freeEmitter(void *handle);
 void fn_804730E4(void *obj);
 
