@@ -816,6 +816,31 @@ void fn_80615700(void *obj, f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
  * This prototype returns the word the retail leaves in r3. */
 u32 fn_80478198(const void *handle);
 
+/* 5c.46 AP-GY (BATCH 49): `GXInitLightDistAttn` - retail 0x80615D20, `size:0x24` = **36 B**,
+ * **9 instructions**, `src/GXLight.c:519`, `port/code/gx_light.c` (its SECOND body). The AP-GN shape
+ * twice in one function: a 3-bit field insert into `__GXData+0x254` and a 2-bit OR into
+ * `__GXData+0x5FC` (`oris r0,r0,0x100` / `ori r0,r0,0x4`). NO frame, NO callee, NO branch, NO
+ * indirect site, ONE data reference (`__GXData`, placed since AP-EX).
+ *
+ * **THE FIELD IS THE ARGUMENT'S LOW THREE BITS, AND THAT IS THIS BATCH'S MEASURED CORRECTION**:
+ * `rlwimi r0,r3,4,25,27` masks PPC bits 25..27 of the ROTATED word, i.e. value mask 0x70, and a left
+ * rotate by 4 fills value bits 6,5,4 from value bits 2,1,0 - so the source is r3's value 0..2 (PPC
+ * 29..31), NOT PPC 21..23. AP-GX's record and this batch's brief both wrote the subtraction
+ * (`(r3 & 0x700) >> 4`), which is a different function; the oracle's `rotl32(sel,4) & 0x70` and the
+ * emitter's `tls_rotl32` + mask definition are the two readings that caught it, and the retail's own
+ * callers confirm it - **67 of 67 literal call sites pass 0 or 1, none passes anything outside 0..7**
+ * (`build/a24_callers_r3.py`), which a field fed value bits 8..10 could not do.
+ *
+ * **THE NAME IS A DECISION AND IT IS WRITTEN IN THE UNIT (trap (GGGGGG))**: `config/symbols.txt:14297`
+ * calls this address `GXInitLightDistAttn` and `build/symbols.map` calls it `fn_80615D20`, while the
+ * SDK's API of that name takes a light object and TWO FLOATS. The body has NO FPR access at all and
+ * the 71 `bl` sites to it pass a small integer in r3 with nothing in f1..f3 (`build/a24_callers.py`
+ * counts both), so the ADDRESS is certain, the NAME is not, and the layer keeps the tree's vocabulary
+ * - as `runtime_clampDouble` does. The canonical signature takes the ONE integer. Every tree
+ * declaration is `(void)` and every call site is a `bl` inside an `asm` body, so all of them are
+ * INERT by `port_code_proto.py`'s definition. */
+void GXInitLightDistAttn(u32 sel);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

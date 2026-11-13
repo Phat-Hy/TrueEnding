@@ -306,7 +306,7 @@ def fixture_table_lines(per_kind=3):
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
                     40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67,
-                    68, 69):
+                    68, 69, 70):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -406,6 +406,13 @@ def fixture_table_lines(per_kind=3):
             #    is the 2 048-case comparison, `code_test.c`'s `test_event_cam_ptr()`, the kind-69
             #    census in `build/a6_shape.py`, `build/a23_third.py` (which derives BOTH displacements
             #    and their ORDER from the retail text) and `build/a23_mutations.py`.
+            # 70 TLS_CASE_GXLDIST (AP-GY) is `pat= arg= s1= s2= w1= w2= l1= h1= l2= h2=` - TWO answers
+            #    at two displacements plus the two poison words around EACH, so the sixteen-word window
+            #    a fixture row can hold describes none of it (the two fields are 0x3A8 apart). Its
+            #    proof is the 2 048-case comparison, `code_test.c`'s `test_gx_light_dist()`, the
+            #    kind-70 census and its six blindness sets in `build/a6_shape.py`, `build/a24_third.py`
+            #    (which derives the DESTINATION mask from MB/ME, the SOURCE mask by rotating it back by
+            #    SH, and asserts the source is the argument's low three bits) and `build/a24_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

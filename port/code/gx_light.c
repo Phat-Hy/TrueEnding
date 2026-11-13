@@ -64,3 +64,89 @@ void fn_80615700(void *obj, f32 a, f32 b, f32 c, f32 d, f32 e, f32 f) {
     tls_bef32_st(p + 0x24u, f);   /* stfs f6, 36(r3)    @0x80615714 */
                                   /* blr                @0x80615718 */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GY (BATCH 49): `GXInitLightDistAttn` - retail **0x80615D20**, `size:0x24` = **36 B**,
+ * **9 instructions**, `src/GXLight.c:519`, the SECOND body in `port/code/gx_light.c`.
+ *
+ * THE BODY IS THE AP-GN SHAPE TWICE IN ONE FUNCTION, plus the rotate that batch warned about:
+ *
+ *     0x80615D20  lwz    r4, __GXData        ; r4 = *(u32 *)0x80888718  (the .sda21 pointer)
+ *     0x80615D24  lwz    r0, 0x254(r4)
+ *     0x80615D28  rlwimi r0, r3, 4, 25, 27   ; INSERT r3's bits 21..23 into bits 25..27
+ *     0x80615D2C  stw    r0, 0x254(r4)
+ *     0x80615D30  lwz    r0, 0x5fc(r4)
+ *     0x80615D34  oris   r0, r0, 0x100       ; |= 0x01000000
+ *     0x80615D38  ori    r0, r0, 0x4         ; |= 0x00000004
+ *     0x80615D3C  stw    r0, 0x5fc(r4)
+ *     0x80615D40  blr
+ *
+ * NO frame, NO callee, NO branch, NO indirect site, NO argument loaded from memory: ONE data
+ * reference (`__GXData`, placed since AP-EX) and TWO rewrites of two words of the GX state block.
+ *
+ * **(RRRRR)/(YYYYY), THE WHOLE TRAP - AND THE BRIEF'S OWN FORMULA FELL INTO IT.** `rlwimi RA,RS,SH,MB,ME`
+ * rotates RS left by SH and inserts bits MB..ME **of the ROTATED word** into RA. `rlwimi r0, r3, 4,
+ * 25, 27` therefore writes
+ *
+ *     w = (w & ~0x00000070) | (rotl32(r3, 4) & 0x00000070) = (w & ~0x00000070) | ((r3 & 0x7) << 4)
+ *
+ * The mask's numbers 25..27 are **PPC (MSB-first) bit numbers**, so they mean value mask 0x70. A LEFT
+ * rotate by 4 moves VALUE bit v to v+4, so destination value bits 6,5,4 come from source value bits
+ * 2,1,0 - i.e. the source field is **r3's LOW THREE BITS** (PPC bits 29..31). Equivalently, in PPC
+ * numbering a left rotate by SH moves source PPC bit n to PPC bit n-SH, so destination PPC 25..27
+ * comes from source PPC **29..31**: the numbers ADD 4, they do not subtract.
+ *
+ * **AP-GX's record and this batch's own brief both wrote the subtraction** -
+ * `(w & ~0x70) | ((r3 & 0x700) >> 4)`, "the source bits are r3's 21..23" - which is a different
+ * function, and the layer's TWO-READING discipline is what caught it: the ORACLE below models the
+ * instruction by its definition (`rotl32(sel,4) & 0x70`) and the probe first carried the FOLDED form
+ * from the brief, and `port_code_check` printed differing rows (the captured tail began with lattice
+ * patterns 6, 1, 2 and 3). `build/a24_mutations.py`'s M1 IS that first version, so the number is
+ * measured rather than remembered: **20 of the 28 rows**. `tools/port_emit_pieces.py:1299` - the
+ * emitter that renders the retail's own
+ * instructions - uses the same definition (`tls_rotl32` then mask), and the retail's 71 callers settle
+ * it a third time: **67 of the 67 with a literal pass 0 or 1** (`li r3, 0` x24, `li r3, 1` x43) and
+ * **0 of the 67 pass anything outside 0..7** (`build/a24_callers_r3.py`). A field fed value bits 8..10
+ * would need 0x100/0x200/0x400 at every call site and would make 0 and 1 indistinguishable - so the
+ * brief's arithmetic was wrong, the address was never in doubt, and the body is the LOW-BITS insert.
+ * The trap lesson is therefore sharper than (YYYYY) stated it: read the mnemonic by its definition,
+ * and check the DERIVATION against the call sites, because a wrong fold is a plausible function.
+ *
+ * THE SECOND FIELD IS NOT A SHIFT AT ALL: `oris`/`ori` are two ORs into the word at `+0x5FC`, so the
+ * body can only SET bits 24 and 2 and never clear them - and `0x01000004` written as a STORE would
+ * be a different body on every row whose seed holds any other bit. The seed axis has one value for
+ * which the OR is a NO-OP (`0xA5A5A5A5` already holds both bits), and that coincidence is a named
+ * cell of the lattice, not an oversight.
+ *
+ * **THE NAME, DECIDED IN WRITING (trap (GGGGGG)).** Two tables disagree about this ADDRESS:
+ *
+ *     config/symbols.txt:14297  GXInitLightDistAttn = .text:0x80615D20; // size:0x24
+ *     build/symbols.map        80615D20 00000024 fn_80615D20
+ *
+ * and the SDK's `GXInitLightDistAttn(lt_obj, ref_dist, ref_brightness, dist_func)` takes a light
+ * object and TWO FLOATS. This body cannot be that function: it contains **no FPR access at all**
+ * (no `lfs`, no `lfd`, no FP arithmetic - a float cannot arrive through a GPR), and the retail's own
+ * 71 `bl` sites to this address (`build/a24_callers.py`, scanned out of `orig/main.dol` itself) put
+ * a SMALL INTEGER in r3, with **0 of the 71** loading f1..f3 in the four words before the call -
+ * `li r3, 1` at 0x805D8634 followed by `bl 0x80615D20` at 0x805D8638 is typical. So the ADDRESS is
+ * not in doubt and the NAME is: **the layer keeps the tree's vocabulary** - the symbol stays
+ * `GXInitLightDistAttn`, exactly as `runtime_clampDouble` keeps the tree's name against
+ * `build/symbols.map`'s `fn_` name - and the honest statement of what the body DOES is the two
+ * mechanisms above: a 3-bit field insert at `+0x254` from the argument's **low three bits**, plus a
+ * 2-bit OR at `+0x5FC`. The canonical signature is `void GXInitLightDistAttn(u32 sel)`; the tree
+ * declares it `(void)` and every call site is a `bl` inside an `asm` body, so those declarations are
+ * INERT by `port_code_proto.py`'s definition.
+ * ============================================================================================= */
+void GXInitLightDistAttn(u32 sel) {
+    u32 r0, r4;
+
+    r4 = tls_be32_ld((const void *)&__GXData);                 /* lwz    r4, __GXData    @0x80615D20 */
+    r0 = tls_be32_ld((const void *)(uintptr_t)(r4 + 0x254u));  /* lwz    r0, 0x254(r4)   @0x80615D24 */
+    r0 = (r0 & ~0x00000070u) | ((sel & 0x00000007u) << 4u);    /* rlwimi r0,r3,4,25,27   @0x80615D28 */
+    tls_be32_st((void *)(uintptr_t)(r4 + 0x254u), r0);         /* stw    r0, 0x254(r4)   @0x80615D2C */
+    r0 = tls_be32_ld((const void *)(uintptr_t)(r4 + 0x5FCu));  /* lwz    r0, 0x5fc(r4)   @0x80615D30 */
+    r0 |= 0x01000000u;                                         /* oris   r0, r0, 0x100   @0x80615D34 */
+    r0 |= 0x00000004u;                                         /* ori    r0, r0, 0x4     @0x80615D38 */
+    tls_be32_st((void *)(uintptr_t)(r4 + 0x5FCu), r0);         /* stw    r0, 0x5fc(r4)   @0x80615D3C */
+    /*                                                              blr                   @0x80615D40 */
+}

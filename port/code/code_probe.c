@@ -97,6 +97,21 @@ int main(void) {
             for (i = 0; i < 3; ++i) store_word(TLS_CASE_DST + 4u * (unsigned int)i, 0u);
         }
         switch (fn) {
+        /* ---- AP-GY: TWO GX STATE FIELDS IN ONE BODY ---------------------------------------------- */
+        case TLS_CASE_GXLDIST:
+            /* `GXInitLightDistAttn(sel)` - 9 instructions, no callee, no branch, no return: it reads
+             * `__GXData`, INSERTS the argument's LOW THREE BITS into value bits 4..6 of the word at
+             * +0x254 (`rlwimi r0,r3,4,25,27`: the mask is PPC 25..27 = 0x70 and a left rotate by 4
+             * fills it from value bits 0..2), stores it, then ORs 0x01000004 into the word at +0x5FC
+             * and stores that. The case planted the pointer at the image's own 0x80888718 and seeded
+             * BOTH fields, so `w1=`/`w2=` are the answers and the four neighbours are the store
+             * extent at two displacements. `ret` is 0: the body returns nothing and r3 is an input.
+             *
+             * THE ARGUMENT COMES FROM THE SHARED GENERATOR as a WORD, not as a value the driver
+             * computes, so the two sides cannot differ about which pattern a row is. */
+            GXInitLightDistAttn(tls_case_gxd_arg(index));
+            ret = 0u;
+            break;
         case TLS_CASE_MTXQUAT:
             PSMTXQuat((void*)(uintptr_t)TLS_CASE_MTX, (const void*)(uintptr_t)TLS_CASE_Q);
             break;

@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 70, 1, { 0xC5137213 } },
-    { 71, 1, { 0x45054797 } },
+    { 71, 1, { 0xC2839797 } },
     { 72, 1, { 0x7FC00001 } },
-    { 73, 4, { 0x00000000, 0xC4836895, 0xC2CBEC70, 0x42939060 } },
-    { 74, 13, { 0x00000000, 0x3EB0A526, 0xBF20C638, 0xBF329193, 0x00000000, 0xBF3742C3, 0x3E9BF259, 0xBF20D8C0, 0x00000000, 0x3F1B679B, 0x3F375305, 0xBEB061A4, 0x00000000 } },
-    { 75, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 76, 2, { 0x00000000, 0xA695208C } },
-    { 77, 2, { 0xC00D1913, 0xC001CB56 } },
-    { 78, 1, { 0x4005A0A1 } },
+    { 73, 1, { 0x421044CE } },
+    { 74, 4, { 0x00000000, 0x44888895, 0xC0A787A3, 0xC21909C8 } },
+    { 75, 13, { 0x00000000, 0x3F7B73A3, 0x3E123E30, 0xBDF9550F, 0x00000000, 0xBE00C218, 0x3F7B7FEE, 0x3E0D4ADA, 0x00000000, 0x3E0EA740, 0xBDF63687, 0x3F7BA0E9, 0x00000000 } },
+    { 76, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 77, 2, { 0x00000000, 0xC8429A3D } },
+    { 78, 2, { 0x420203CA, 0x4005A0A1 } },
     { 79, 1, { 0x00000000 } },
-    { 80, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 81, 1, { 0xC2063B6C } },
-    { 83, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 84, 1, { 0xA864DBDF } },
-    { 85, 1, { 0xFFFFFFFF } },
-    { 86, 1, { 0x00000000 } },
-    { 97, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
-    { 99, 13, { 0x00000000, 0x4005EB76, 0x4202EC5D, 0x42070218, 0xC2079E97, 0x40012B0A, 0x420E1EE1, 0xC00D2ACC, 0xC20367BB, 0xC202B9DE, 0x420ED7A5, 0xC008A4C0, 0x4203D11F } },
-    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
-    { 109, 1, { 0x41544261 } },
-    { 123, 1, { 0x00000000 } },
+    { 80, 1, { 0x40400000 } },
+    { 81, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 82, 1, { 0x00000000 } },
+    { 84, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 85, 1, { 0xDC3ABD12 } },
+    { 86, 1, { 0xFFFFFFFF } },
+    { 87, 1, { 0x00000000 } },
+    { 98, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 99, 13, { 0x00000000, 0xC3B45876, 0x4524B6BA, 0x44868AF8, 0xC4C143AE, 0xC40019D8, 0x452A8AF0, 0x44651175, 0xC4A5D3EA, 0xC46AE3F7, 0x4521C687, 0x43A6B9C2, 0xC3B01FCE } },
+    { 100, 13, { 0x00000000, 0xC20ACFB3, 0xC207D176, 0xC20F9A5D, 0xC20FD818, 0xC20E7C97, 0x420E710A, 0x420EACE1, 0x400860CC, 0x400925BB, 0xC0015FDE, 0x400145A5, 0xC00C3AC0 } },
+    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001 } },
+    { 110, 1, { 0x007FFFFF } },
     { 124, 1, { 0x00000000 } },
     { 125, 1, { 0x00000000 } },
     { 126, 1, { 0x00000000 } },
     { 127, 1, { 0x00000000 } },
     { 128, 1, { 0x00000000 } },
     { 129, 1, { 0x00000000 } },
-    { 140, 1, { 0x449AAEAE } },
-    { 141, 1, { 0x4517E8E9 } },
-    { 142, 1, { 0x423F08B6 } },
-    { 143, 4, { 0x00000000, 0xC49EBC05, 0x41D2A5EC, 0x434FA5C5 } },
-    { 144, 13, { 0x00000000, 0x80000000, 0xBF800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x80800000, 0x00000000, 0x00800000, 0x00000000, 0xBF800000, 0x00000000 } },
-    { 145, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 146, 2, { 0x00000000, 0x654E66F2 } },
-    { 147, 2, { 0x412A15B1, 0x41FF935C } },
-    { 148, 1, { 0xC2060CA7 } },
-    { 149, 1, { 0x00000000 } },
-    { 150, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 130, 1, { 0x00000000 } },
+    { 142, 1, { 0xC4A7D63B } },
+    { 143, 1, { 0x448778D0 } },
+    { 144, 1, { 0x3FB504F3 } },
+    { 145, 4, { 0x00000000, 0xC48315F1, 0x448003A4, 0xC2228DE0 } },
+    { 146, 13, { 0x00000000, 0xBB276F2B, 0xBB9BC254, 0xBF7FFF0C, 0x00000000, 0xBF7FFFCA, 0xB8E23267, 0x3B27769A, 0x00000000, 0xB8FB79C1, 0x3F7FFF43, 0xBB9BC054, 0x00000000 } },
+    { 147, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 148, 2, { 0x00000000, 0x26FF5A54 } },
+    { 149, 2, { 0xC202ADEB, 0xC0006A4E } },
+    { 150, 1, { 0xC005EB19 } },
     { 151, 1, { 0x00000000 } },
-    { 153, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 154, 1, { 0x5D33DF30 } },
-    { 155, 1, { 0x00000002 } },
-    { 156, 1, { 0x81703006 } },
-    { 167, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 168, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0xC41345F5, 0xC3CAC54E, 0x4607D292, 0x43C52117 } },
-    { 169, 13, { 0x00000000, 0x42071220, 0xC2039EFF, 0x420EA052, 0x420FC389, 0x40057754, 0x40057AA3, 0x420E1FA6, 0xC008B2CD, 0x4202B5C8, 0x4207DE87, 0x420E0A3A, 0x42029451 } },
+    { 152, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 153, 1, { 0xC20215A4 } },
+    { 155, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 156, 1, { 0xC9F0F0FF } },
+    { 157, 1, { 0x00000002 } },
+    { 158, 1, { 0x81703006 } },
+    { 169, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 170, 13, { 0x00000000, 0x4314CBBF, 0x430AA53F, 0xBFB1C80F, 0xC49B63CF, 0x449C11B4, 0x44A2B4AE, 0x431282D7, 0xC29D4C7E, 0xC487CBC9, 0xC48EAF03, 0xC28B79F0, 0xC49E8CC6 } },
-    { 179, 1, { 0x40049647 } },
-    { 193, 1, { 0x00000000 } },
-    { 194, 1, { 0x00000000 } },
+    { 171, 13, { 0x00000000, 0x40047C7E, 0xC00179C5, 0xC203A060, 0xC004583F, 0xC2078892, 0x400D0EC9, 0xC00DC994, 0xC20727E3, 0x420B6BE6, 0x4207120D, 0xC0010C08, 0x420FBFC7 } },
+    { 172, 13, { 0x00000000, 0xC50BBF2C, 0x449A59B2, 0xC493CCB0, 0x4490940A, 0x455FC5F0, 0xC20E8937, 0x448ED3F3, 0xC48B3459, 0x451A1BB1, 0xC48DA849, 0x449738D5, 0xC48F4150 } },
+    { 181, 1, { 0x420F5A99 } },
     { 195, 1, { 0x00000000 } },
     { 196, 1, { 0x00000000 } },
     { 197, 1, { 0x00000000 } },
     { 198, 1, { 0x00000000 } },
     { 199, 1, { 0x00000000 } },
+    { 200, 1, { 0x00000000 } },
+    { 201, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4750,6 +4750,143 @@ static void test_event_cam_ptr(void) {
        "the case block was put back - level 1 points at INNER again and the answer is 0xDEADBEEF");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GY (BATCH 49): `test_gx_light_dist` - `GXInitLightDistAttn` (retail 0x80615D20,
+ * `size:0x24` = 36 B, 9 instructions): a 3-bit field insert into `__GXData+0x254` and a 2-bit OR into
+ * `__GXData+0x5FC`.
+ *
+ * **THE TEST'S FIRST JOB IS TO NAME THE SOURCE BITS**, because this batch's brief got them wrong. The
+ * correct field comes from the argument's LOW THREE BITS:
+ *
+ *     w = (w & ~0x70) | ((arg & 7) << 4)      <- `rlwimi r0,r3,4,25,27`
+ *
+ * the mask's numbers (PPC 25..27) name the DESTINATION, and a LEFT rotate by 4 fills those value bits
+ * from value bits 0..2. The brief's `((arg & 0x700) >> 4)` - "the source bits are r3's 21..23" - is a
+ * different function, so the checks below pin BOTH halves: `0x00000004` writes 0x40, and
+ * `0x00000100` writes NOTHING (`w1` stays the seed, and 0x10 would be the brief's answer).
+ *
+ * The second half pins the two ORs: from a ZERO seed the answer is 0x01000004, from 0x5A5A5A5A it is
+ * 0x5B5A5A5E (an ASSIGNMENT would write 0x01000004), and from 0xA5A5A5A5 it is the seed UNCHANGED -
+ * the coincidence where both bits are already set, stated rather than avoided.
+ * ============================================================================================= */
+static void test_gx_light_dist(void) {
+    u32 i;
+    u32 ptr;
+    u32 blk = TLS_CASE_GXD_OBJ;
+    u32 blk2 = TLS_CASE_GXD_OBJ + 0x700u;   /* a SECOND block, for the pointer check */
+    u32 w1 = blk + TLS_CASE_GXD_OFF1;
+    u32 w2 = blk + TLS_CASE_GXD_OFF2;
+
+    ok((u32)(uintptr_t)&__GXData == 0x80888718u,
+       "the `__GXData` pointer word is placed at 0x80888718 (the body's first instruction is "
+       "`lwz r4, 376(r2)`: 0x808885A0 + 376)");
+
+    ptr = tls_be32_ld((const void *)&__GXData);          /* the image's own word, saved  */
+    tls_be32_st((void *)&__GXData, blk);                 /* point it at case memory      */
+
+    /* ---- THE FIELD: the argument's LOW THREE BITS, one bit at a time ------------------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXInitLightDistAttn(0x00000001u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000010u,
+       "from a ZERO word, 0x00000001 writes 0x00000010 - the argument's BIT 0 is the field's LOW bit "
+       "(destination value bit 4)");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXInitLightDistAttn(0x00000002u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000020u,
+       "0x00000002 writes 0x00000020 - the field's MIDDLE bit");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXInitLightDistAttn(0x00000004u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000040u,
+       "0x00000004 writes 0x00000040 - the field's HIGH bit, and the brief's reading (r3's bit 10) "
+       "would write NOTHING for this argument");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXInitLightDistAttn(0x00000007u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000070u,
+       "0x00000007 writes 0x00000070: all three field bits, from the argument's low three bits");
+
+    /* ---- THE FINDING: the mask's numbers are the DESTINATION, not the source ------------------ */
+    tls_be32_st((void *)(uintptr_t)w1, 0x00000000u);
+    GXInitLightDistAttn(0x00000100u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "0x00000100 writes NOTHING (the word stays 0) - the source is the argument's LOW bits, so a "
+       "set bit at value 8 does not reach the field");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0x00000000u);
+    GXInitLightDistAttn(tls_case_gxd_pat[5]);            /* the case's own "PPC 21..23" pattern */
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u &&
+       tls_case_gxd_pat[5] == 0x00000100u &&
+       tls_case_gxd_fp(tls_case_gxd_pat[5]) == 1u && tls_case_gxd_fc(tls_case_gxd_pat[5]) == 0u,
+       "and the case's pattern 5 (0x00000100, the word whose value bit 8 is set) writes 0 too, while "
+       "the \"PPC 21..23\" fold would answer 0x10 there - that is the row the first version of this "
+       "batch's port differed on");
+
+    /* ---- THE INSERT PRESERVES EVERYTHING ELSE, and the seed-restore coincidence ---------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0xA5A5A5A5u);
+    GXInitLightDistAttn(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xA5A5A5A5u - 0x20u,
+       "from 0xA5A5A5A5 (the field is 0x20), argument 0 CLEARS the field and nothing else: "
+       "0xA5A5A585 - an OR would leave 0xA5A5A5A5");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0xA5A5A5A5u);
+    GXInitLightDistAttn(2u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xA5A5A5A5u,
+       "argument 2 writes the field back to the value it already had, so the word is UNCHANGED "
+       "(0xA5A5A5A5) - the lattice's coincidence cell, and the reason an OR is invisible there");
+
+    /* ---- THE SECOND FIELD: two ORs, and the seed that already holds both bits ------------------ */
+    tls_be32_st((void *)(uintptr_t)w2, 0x00000000u);
+    GXInitLightDistAttn(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x01000004u,
+       "from a ZERO second word the answer is 0x01000004 - `oris 0x100` (bit 24) and `ori 0x4` "
+       "(bit 2)");
+
+    tls_be32_st((void *)(uintptr_t)w2, 0x5A5A5A5Au);
+    GXInitLightDistAttn(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x5B5A5A5Eu,
+       "from 0x5A5A5A5A the answer is 0x5B5A5A5E: the two bits are SET and the other bits are KEPT, "
+       "so the field is OR'd into, not assigned");
+
+    tls_be32_st((void *)(uintptr_t)w2, 0xA5A5A5A5u);
+    GXInitLightDistAttn(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0xA5A5A5A5u,
+       "from 0xA5A5A5A5 the word is UNCHANGED - it already holds both bits, which is the second "
+       "field's coincidence and the cell where an assignment and an OR agree");
+
+    /* ---- THE EXTENT: two 4-byte stores, four poison words untouched --------------------------- */
+    for (i = 0; i < 8u; ++i) {
+        tls_be32_st((void *)(uintptr_t)(blk + 0x240u + 4u * i), TLS_CASE_GXD_POIS1 | i);
+        tls_be32_st((void *)(uintptr_t)(blk + 0x5E8u + 4u * i), TLS_CASE_GXD_POIS2 | i);
+    }
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    tls_be32_st((void *)(uintptr_t)w2, 0u);
+    GXInitLightDistAttn(0x00000007u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(w1 - 0x04u)) == (TLS_CASE_GXD_POIS1 | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w1 + 0x04u)) == (TLS_CASE_GXD_POIS1 | 6u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 - 0x04u)) == (TLS_CASE_GXD_POIS2 | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 + 0x04u)) == (TLS_CASE_GXD_POIS2 | 6u),
+       "the words just below and just above BOTH fields still hold the poison: two 4-byte stores "
+       "and nothing else, at two displacements");
+
+    /* ---- THE POINTER IS READ: a second block receives the writes ------------------------------ */
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GXD_OFF1), 0u);
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GXD_OFF2), 0u);
+    tls_be32_st((void *)(uintptr_t)w1, 0x12345678u);
+    tls_be32_st((void *)&__GXData, blk2);
+    GXInitLightDistAttn(0x00000005u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GXD_OFF1)) == 0x00000050u &&
+       tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GXD_OFF2)) == 0x01000004u &&
+       tls_be32_ld((const void *)(uintptr_t)w1) == 0x12345678u,
+       "with `__GXData` pointed at a SECOND block the writes land there (0x50 and 0x01000004) and the "
+       "first block is untouched - the body dereferences the pointer it loads");
+
+    tls_be32_st((void *)&__GXData, ptr);                 /* put the image's word back    */
+    ok(tls_be32_ld((const void *)&__GXData) == ptr,
+       "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4952,6 +5089,11 @@ int main(void) {
     /* AP-GX: TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - the swap decoy, the same-displacement decoy,
      * the level-1 guard and the second handle. Case memory only, so nothing is restored. */
     test_event_cam_ptr();
+    tls_flush();
+    /* AP-GY: TWO GX STATE FIELDS IN ONE BODY - the field's SOURCE BITS (the batch's finding), the
+     * insert's preservation, the two ORs and the store extent at both displacements. It restores the
+     * image's `__GXData` word at the end, because the image's `.bss` is shared with later tests. */
+    test_gx_light_dist();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

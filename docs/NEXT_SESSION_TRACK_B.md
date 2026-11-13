@@ -4,16 +4,18 @@
 >
 > 1. **The runner is untouched.** Binary `A305A6E7…`, manifests `21DD1C9A…` on both copies, `0 of 2 259`
 >    rows, reconcile 2 887. **No gate is owed** for any Phase 1 work while no `recomp/` or
->    `port/native/` byte moves — and the last fifteen batches (AP-GJ … AP-GW) moved none, and no
+>    `port/native/` byte moves — and the last sixteen batches (AP-GJ … AP-GY) moved none, and no
 >    control run was made.
 > 2. **The code layer reads `229 = RESOLVED 65 + still-missing 164`** on the tracked baseline, the LINK
 >    reads **181 distinct / `CALLED 180 = A176 + B1 + C2 + D1`**, `NEWLY undefined 17`, and the native
 >    build links **180 stubs**, `--run` exit 0, `--entry` HALTing at `__init_cpp_exceptions` by name.
-> 3. **34 units, `91 + 49 + 802` vectors, `2048 / differing 0` over 70 kinds, `989/989` with 9
->    excluded, `74 = 74 + 0` protos, `642 = 397+242+3` data.** Verify, do not trust (the command list
->    is below and every number is printed by one of them).
+> 3. **34 units, `91 + 49 + 817` vectors, `2048 / differing 0` over 71 kinds, `989/989` with 9
+>    excluded, `75 = 75 + 0` protos, data UNMOVED** (AP-GY's body reads ONE data word, `__GXData`,
+>    placed since AP-EX: 1 site / 1 distinct / 0 not placed, and no `defsym` line added — the `642`
+>    figure is the record's and its exact argv was not reproduced in AP-GY, §58.4). Verify, do not
+>    trust (the command list is below and every number is printed by one of them).
 > 4. **Phase 1's timeline is DONE**: `atn_HUD_projectWorldPoints`, `atn_Model_updateMatrices` and the
->    game's own `main` are landed, and SEVENTEEN bodies have landed since — `mem_free`
+>    game's own `main` are landed, and EIGHTEEN bodies have landed since — `mem_free`
 >    + `field_initGridPoints` (107 instructions each, AP-GJ), `msl_releaseRefCount` (30, AP-GK),
 >    `LCDisable` (10, AP-GL), `runtime_clampDouble` (23, AP-GM), `fn_80615400` (5, AP-GN — the
 >    smallest body in the layer), `fn_800BDB40` (6, AP-GO), `fn_80607120` (8, AP-GP — the last leaf
@@ -30,20 +32,33 @@
 >    two, landed as a PAIR, so all four members of the payload+96..+111 window are native) and
 >    `fn_80615700` (7, AP-GW — SIX consecutive `stfs` and no return, the first kind whose answer is
 >    SIX WORDS) and `fn_80478198` (8, AP-GX — TWO LEVELS at TWO DIFFERENT displacements, 0x54 then
->    0x2C, with the larger one FIRST). The first seven were chosen by MEASURING the chain rather
->    than by size.
->    **`atn_Model_updateAnimation` is UNBLOCKED and is still the job; its CLOSURE is now 171 bodies /
->    74 816 PPC bytes.**
+>    0x2C, with the larger one FIRST) and `GXInitLightDistAttn` (9, AP-GY — the AP-GN shape TWICE in one
+>    body, and **the batch whose own brief carried a wrong `rlwimi` fold**: the source is the argument's
+>    LOW three bits, measured against the oracle, the emitter AND the 67 literal call sites). The first
+>    seven were chosen by MEASURING the chain rather than by size.
+>    **`atn_Model_updateAnimation` is UNBLOCKED and is still the job; its CLOSURE is now 170 bodies /
+>    74 780 PPC bytes.**
 > 5. **It is a MULTI-SESSION body and you should NOT land it in one**: 4 392 B ≈ 1 098 instructions,
 >    69 `bl`s to 25 targets (12 native, 0 in the gap, 13 NEITHER), 9 indirect sites, **11 unplaced
 >    data words** (the brief said 15 until AP-GM found the price tool was deltaing the wrong list —
 >    §46.4/(QQQQQ)). Take ONE slice per session and prove it the layer's way (transliteration +
 >    oracle + case + third reading + mutations + §-record + banner).
-> 6. **The traps that will bite you first**: (GGGGGG) **a name from one table is not the other
->    table's name, and the CALL SITES are the evidence** - `config/symbols.txt` calls `0x80615D20`
->    `GXInitLightDistAttn` while `build/symbols.map` calls it `fn_80615D20`, and the retail's own
->    callers pass `li r3, 1` with nothing in f1..f3 (71 sites), which the 4-argument SDK API of
->    that name cannot accept: the address is not in doubt, the NAME is (AP-GX, §57.3); (FFFFFF)
+> 6. **The traps that will bite you first**: (HHHHHH) **A FOLD DERIVED FROM A MNEMONIC'S BIT NUMBERS
+>    MUST BE CHECKED AGAINST THE CALL SITES** — `rlwimi`'s mask is **MSB-first**, so `25..27` is value
+>    mask `0x70`, and a **left** rotate by `SH` maps source bit `n` to `n-SH`: the source is `29..31`
+>    (the argument's LOW bits) and the numbers **ADD** `SH`, they do not subtract it. AP-GX's record,
+>    AP-GY's own brief and the first version of AP-GY's port all wrote the subtraction
+>    (`(r3 & 0x700) >> 4`), which is a DIFFERENT FUNCTION; the ORACLE
+>    (`o_rotl32(sel,4) & 0x70`) printed 20 differing rows of 28, and the retail's 67 literal call sites
+>    (all `0` or `1`, none outside 0..7) settle it independently. **A wrong fold compiles, runs, and
+>    answers on every row** — so a derivation is not proved until a caller, an emitter or a definition
+>    agrees with it; (GGGGGG) **a name from one table is not the other table's name, and the CALL SITES
+>    are the evidence** — `config/symbols.txt` calls `0x80615D20` `GXInitLightDistAttn` while
+>    `build/symbols.map` calls it `fn_80615D20`, and the retail's callers pass `li r3, 1` with nothing
+>    in f1..f3 (71 sites), which the 4-argument SDK API of that name cannot accept. **AP-GY DECIDED IT
+>    IN WRITING**: the symbol stays `GXInitLightDistAttn` (the tree's vocabulary, as
+>    `runtime_clampDouble`), and the record states the mechanism — a 3-bit insert at `+0x254` plus a
+>    2-bit OR at `+0x5FC` — with the SDK reading recorded as unsupported (§58.2); (FFFFFF)
 >    **the ORACLE is also an input DOMAIN** — AP-GW
 >    could not plant a signalling NaN because the oracle's FPR is a C `double`: its own d2s
 >    conversion quietens `0x7F800001` to `0x7FC00001` (MEASURED), so the row would compare the
@@ -68,13 +83,13 @@
 > `python tools/port_platform.py`, `python tools/port_code_check.py`, `python build/a6_shape.py
 > build/code_check/probe.out`, `python tools/port_code_proto.py`, `python tools/port_native_link.py
 > --run`. If any disagrees with lines 2–3 above, **stop and re-derive before writing code**.
-> **NOTE**: `build/` is GITIGNORED, so the batch instruments (`build/a6_shape.py`, `a9`…`a22_third.py`
+> **NOTE**: `build/` is GITIGNORED, so the batch instruments (`build/a6_shape.py`, `a9`…`a24_third.py`
 > / `a*_mutations.py`) exist only in the working tree; if they are gone, `docs/PHASE1_CODE_LAYER.md`
-> §46–§56 describe exactly what each computes, and all of them are re-derivable in an hour.
+> §46–§58 describe exactly what each computes, and all of them are re-derivable in an hour.
 
-> The banner below is the newest one (**AP-GX**); anything older is in this file's history:
+> The banner below is the newest one (**AP-GY**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §57 (AP-GX)**, then §56 (AP-GW), §55 (AP-GV), §54 (AP-GU), §53 (AP-GT), §52 (AP-GS), §51 (AP-GR), §50 (AP-GQ), §49 (AP-GP), §48 (AP-GO), §47
+> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §58 (AP-GY)**, then §57 (AP-GX), §56 (AP-GW), §55 (AP-GV), §54 (AP-GU), §53 (AP-GT), §52 (AP-GS), §51 (AP-GR), §50 (AP-GQ), §49 (AP-GP), §48 (AP-GO), §47
 > (AP-GN), §46 (AP-GM), §45 (AP-GL), §44 (AP-GK), §43 (AP-GJ), §42 (AP-GI), §41 (AP-GH), §40 (AP-GG),
 > §39 (AP-GF), §38 (AP-GE), §37 (AP-GD), §36 (AP-GC), §35 (AP-GB), §34 (AP-GA), §33 (AP-FZ), §32
 > (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV), §28 (AP-FU), §27 (AP-FT), §26 (AP-FS), §25 (AP-FR),
@@ -82,11 +97,60 @@
 > The platform layer's own record is **`docs/PHASE1_PLATFORM_MODEL.md` §13 (AP-GC)** — the DMA engine,
 > plus AP-GI's `tls_platform_set_virtual_time_step` and AP-GL's `tls_platform_lc_dcbi` /
 > `tls_platform_lc_seed_valid` in `port/platform/tls_platform.h`.
-> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GX at the END of that file** — read
+> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-GY at the END of that file** — read
 > them from the END, newest last, or read this file.
 
 
-> **§5c.46 AP-GX (BATCH 48, NEWEST): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the ORDER is the
+> **§5c.46 AP-GY (BATCH 49, NEWEST): TWO GX STATE FIELDS IN ONE BODY - AND THIS BRIEF'S OWN FORMULA WAS
+> THE TRAP.** `GXInitLightDistAttn` (retail **0x80615D20**, `size:0x24` = **36 B**, **9 instructions**,
+> `src/GXLight.c:519`), the **second body in `port/code/gx_light.c`**: `lwz r4, __GXData` / `lwz r0,
+> 596(r4)` / `rlwimi r0,r3,4,25,27` / `stw` / `lwz r0, 1532(r4)` / `oris 0x0100` / `ori 0x4` / `stw` /
+> `blr`. NO frame, NO callee, NO branch, NO indirect site, **ONE** data reference (`__GXData`, placed
+> since AP-EX). `asm_diff` **9 = 9 / 36 bytes with ONE difference**, and the one is a SPELLING
+> (`__GXData` vs `376(r2)`, the same line AP-GN's landed body shows today); `cite_diff` **9 in range /
+> 0 uncited**.
+> **(HHHHHH) THE NEWEST TRAP, AND IT IS THE BRIEF'S OWN ERROR.** `rlwimi`'s mask is MSB-first, so
+> `25..27` is value mask `0x70`, and a LEFT rotate by 4 fills value bits 6,5,4 from value bits 2,1,0 —
+> **the source is the argument's LOW THREE BITS**, and the numbers ADD `SH` (destination `25..27` comes
+> from source `29..31`), they do not subtract it. The brief (and AP-GX's commit message) wrote
+> `(w & ~0x70) | ((r3 & 0x700) >> 4)` — a DIFFERENT FUNCTION — and the port's first version carried it;
+> `port_code_check` printed differing rows and **M1 of the mutation suite IS that version: 20 of 28
+> rows**. Three instruments agree with the definition: the ORACLE (`o_rotl32(sel,4) & 0x70`), the
+> EMITTER (`tools/port_emit_pieces.py:1299`), and the retail's own callers — **71 `bl` sites, 67 with a
+> literal, `li r3, 0` x24 and `li r3, 1` x43, NONE outside 0..7** (`build/a24_callers.py`,
+> `build/a24_callers_r3.py`), where a field fed value bits 8..10 would need `0x100`/`0x200`/`0x400` at
+> every site and could not tell 0 from 1. **(GGGGGG) DECIDED IN WRITING**: the two tables disagree only
+> about the NAME, the body has **no FPR access at all** and **0 of 71** call sites load f1..f3, so the
+> symbol stays `GXInitLightDistAttn` (the tree's vocabulary, as `runtime_clampDouble`) with the
+> mechanism stated as the code does it; `port_code_proto` reads **24 `(void)` declarations, all INERT**.
+> **THE LATTICE IS 7 ARGUMENT PATTERNS x 2 SEEDS AT `+0x254` x 2 SEEDS AT `+0x5FC` = 28 CELLS, exactly
+> the 28 ordinals kind 70 gets**: each field bit alone, plus one pattern per wrong fold, plus the
+> all-three word; both seed axes carry a NAMED coincidence (the field restored exactly, and the second
+> word that already holds both OR'd bits), and each is the blind half of a DIFFERENT mutation.
+> **SIX BLINDNESS SETS: 8 / 8 / 6 / 18 / 14 / 14 of 28; SIX MUTATIONS: 20 / 20 / 22 / 10 / 14 / 14, all
+> AGREE** — complements stated by two instruments that share no code — and the census ASSERTS the two
+> wrong folds miss DIFFERENT rows (`{0,6,7,13,14,20,21,27}` vs `{0,5,7,12,14,19,21,26}`).
+> **THIRD READING `build/a24_third.py`: 56 compared / 0 mismatched, 28 of 28 cells**, which derives the
+> DESTINATION mask from MB/ME, the **SOURCE mask by rotating it BACK by SH**, the shift from the two
+> masks' lowest set bits, then asserts the source mask is `0x7` — the finding in executable form — and
+> re-derives every compared word from the printed inputs. Kind 70's line is `pat= arg= s1= s2= w1= w2=
+> l1= h1= l2= h2=` (ten fields, inputs first, the store EXTENT at BOTH displacements);
+> `test_gx_light_dist` (15 checks) states the finding with exact words: `0x00000004` writes `0x40` and
+> `0x00000100` writes **NOTHING** where the brief's fold would answer `0x10`. **WHAT MOVED**: checks 802
+> -> **817**, `port_code_check` **2048 / 0 over 71 kinds**, census PASS (28 of 28 cells), proto **75 = 75
+> + 0**, closure **171 -> 170** bodies and **74 816 -> 74 780** PPC bytes (-36). **(IIIII) AGAIN**:
+> `TLS_CASE_KINDS` 70 -> 71 moved every kind's ordinal count 29 -> 28 with no hand edit, and the fixture
+> table was re-emitted (**kind 70 is SKIPPED and says so**). **UNMOVED AND SAID SO**: units (**34**), the
+> link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17** — the symbol was never in it), READY 165 /
+> BLOCKED 15 ((OOOOO) a THIRTEENTH time), 989/989, host names PASS, 180 native stubs exit 0,
+> `--entry`'s halt, `port_code_price` 181 = 180 + 1, and the data layer (1 site / 1 distinct / 0 not
+> placed; **no `defsym` line added**). **REFUSED**: a `<<`-versus-`rotl` mutation (**for SH=4 and mask
+> 0x70 they are the same function** — no observable), a store-ORDER mutation (no observable), a fixture
+> row for kind 70, a second body in the batch, and a name CHANGE (the name is decided, not changed).
+> **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of
+> 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is `base_next74`.
+> Detail: `docs/PHASE1_CODE_LAYER.md` §58.
+> **§5c.46 AP-GX (BATCH 48): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the ORDER is the
 > trap.** `fn_80478198` (retail **0x80478198**, `size:0x20` = **32 B**, **8 instructions**,
 > `src/game_event_cutscene_cam.c:846`), the **fifth body in `port/code/event_cutscene_cam.c`**:
 > `lwz r3, 4(r3)` / `cmpwi r3, 0` / `beq` / **`lwz r3, 84(r3)`** / **`lwz r3, 44(r3)`** / `blr`, with

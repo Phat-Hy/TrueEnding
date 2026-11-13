@@ -23156,7 +23156,7 @@ of it was a verdict column nobody read.**
 >
 > **WHAT MOVED**: checks 776 -> **784**, `port_code_check` **2048 / 0 over 68 kinds**, census PASS (16 of 16 cells for each of kinds 66 and 67, 14 separating rows of 30 for both), proto **72 = 72 + 0**, closure **175 -> 173** bodies and **74 932 -> 74 876** PPC bytes. **UNMOVED AND SAID SO**: units (**33**), the link (**181 / CALLED 180 / NEWLY 17**), the data layer (**642**), READY 165 / BLOCKED 15 ((OOOOO) a TENTH time), 989/989, host names PASS, 180 native stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1. **REFUSED**: a THIRTEENTH kind driving all four bodies at once (the report compares ONE return word, so that claim belongs in the test - and 55.2 makes it), rewriting the LANDED kinds 64/65 to use the new parameterised helper (churn is not proof), and a name. **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §55.
 
-> **§5c.46 AP-GW (BATCH 47, NEWEST): SIX STORES AND NO RETURN - the first kind whose answer is SIX WORDS, and the first body whose observable is a
+> **§5c.46 AP-GW (BATCH 47): SIX STORES AND NO RETURN - the first kind whose answer is SIX WORDS, and the first body whose observable is a
 > store EXTENT.** `fn_80615700` (retail **0x80615700**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:60`), now **`port/code/gx_light.c`**
 > - a **NEW unit**, the 34th: six consecutive `stfs` into `obj+0x10`, `+0x14`, `+0x18`, `+0x1C`, `+0x20`, `+0x24` and a `blr`. **NO frame, NO callee, NO
 > branch, NO load, NO indirect site, NO data reference** - 28 bytes and one field window, the cheapest slice left on the chain now that the
@@ -23193,7 +23193,7 @@ of it was a verdict column nobody read.**
 > fixture row for kind 68 (fifteen named fields over a 24-byte window cannot fit `fixture.bits[16]`), and a second body in the same unit. **PLACED**:
 > nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not
 > run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §56.
-> **§5c.46 AP-GX (BATCH 48, NEWEST): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the ORDER is the
+> **§5c.46 AP-GX (BATCH 48): TWO LEVELS AT TWO DIFFERENT DISPLACEMENTS - and the ORDER is the
 > trap.** `fn_80478198` (retail **0x80478198**, `size:0x20` = **32 B**, **8 instructions**,
 > `src/game_event_cutscene_cam.c:846`), the **fifth body in `port/code/event_cutscene_cam.c`**:
 > `lwz r3, 4(r3)` / `cmpwi r3, 0` / `beq` / **`lwz r3, 84(r3)`** / **`lwz r3, 44(r3)`** / `blr`, with
@@ -23236,3 +23236,87 @@ of it was a verdict column nobody read.**
 > `fn_80478198`). **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests
 > `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag
 > is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §57.
+
+> **§5c.46 AP-GY (BATCH 49, NEWEST): TWO GX STATE FIELDS IN ONE BODY - AND THIS BRIEF'S OWN FORMULA
+> WAS THE TRAP.** `GXInitLightDistAttn` (retail **0x80615D20**, `size:0x24` = **36 B**, **9
+> instructions**, `src/GXLight.c:519`), the **second body in `port/code/gx_light.c`**: `lwz r4,
+> __GXData` / `lwz r0, 596(r4)` / `rlwimi r0,r3,4,25,27` / `stw` / `lwz r0, 1532(r4)` / `oris 0x0100`
+> / `ori 0x4` / `stw` / `blr`. NO frame, NO callee, NO branch, NO indirect site, **ONE** data reference
+> (`__GXData`, placed since AP-EX). `asm_diff` **9 = 9 / 36 bytes with ONE difference**, and the
+> difference is a SPELLING: the src block writes `lwz r4, __GXData` where the renderer prints
+> `lwz r4, 376(r2)` (`376 + 0x808885A0 = 0x80888718`, asserted by the test) - the same one-line
+> difference AP-GN's landed body shows today, so it is named rather than called zero. `cite_diff` **9
+> in range / 0 uncited**.
+>
+> **(YYYYY) IS NOT WHAT THE BRIEF SAID, AND THE TWO READINGS CAUGHT IT.** The brief (and AP-GX's
+> commit message) stated the body as `(w & ~0x70) | ((r3 & 0x700) >> 4)` - "the source bits are r3's
+> 21..23". The definition says otherwise: `rlwimi`'s mask numbers are **PPC/MSB-first**, so `25..27`
+> is value mask `0x70`, and a **LEFT rotate by 4 fills value bits 6,5,4 from value bits 2,1,0** - the
+> source is the argument's **LOW THREE BITS** (PPC 29..31). Equivalently, a left rotate by SH maps
+> source PPC bit `n` to `n-SH`, so destination `25..27` comes from source **`29..31`**: the numbers
+> ADD 4, they do not subtract. **The first version of the port carried the brief's formula and
+> `port_code_check` printed DIFFERING rows** (the captured tail began with lattice patterns 6, 1, 2 and
+> 3) **because the oracle models the instruction by its definition (`o_rotl32(sel,4) & 0x70`); the
+> mutation suite's M1 is now EXACTLY that first version, so the number is measured rather than
+> remembered: 20 of 28 rows.** Three independent
+> instruments agree with the definition: the ORACLE, the EMITTER
+> (`tools/port_emit_pieces.py:1299`: `tls_rotl32` then mask), and the retail's own callers -
+> **`build/a24_callers.py` finds 71 `bl` sites, `build/a24_callers_r3.py` histograms their literals:
+> `li r3, 0` x24 and `li r3, 1` x43, and 67 of 67 literals are in 0..7 with NONE outside**, where a
+> field fed value bits 8..10 would need `0x100`/`0x200`/`0x400` at every site and could not tell 0
+> from 1. **(GGGGGG) IS DECIDED IN WRITING**: the two tables disagree about the ADDRESS's name
+> (`config/symbols.txt:14297` = `GXInitLightDistAttn`, `build/symbols.map` = `fn_80615D20`), the SDK's
+> API of that name takes a light object and TWO FLOATS, and this body has **no FPR access at all** and
+> **0 of 71** call sites load f1..f3 - so **the symbol stays `GXInitLightDistAttn`** (the tree's
+> vocabulary, as `runtime_clampDouble` keeps it) with the mechanism stated as what the code does: a
+> 3-bit insert at `+0x254` from the argument's LOW bits plus a 2-bit OR at `+0x5FC`. `port_code_proto`
+> finds **24 `(void)` tree declarations, all INERT** (every call site is a `bl` in an `asm` block).
+>
+> **THE LATTICE IS 7 ARGUMENT PATTERNS x 2 SEEDS AT `+0x254` x 2 SEEDS AT `+0x5FC` = 28 CELLS, exactly
+> the 28 ordinals kind 70 gets** (`2 048 / 71`): patterns `00000000`, `00000001`, `00000002`,
+> `00000004`, `00000007`, `00000100` (the brief's fold's witness), `00000010` (the mask's bits read
+> from the argument) - each field bit exercised alone, and each wrong fold visible on a row where the
+> correct answer is 0. Both seed axes carry a NAMED coincidence: `s1 = 0xA5A5A5A5` with argument 2
+> writes the field back to what it was (the OR mutation is blind there), and `s2 = 0xA5A5A5A5` already
+> holds both OR'd bits (an assignment and an OR agree there, and the `oris`-without-`<<16` mutation is
+> blind there). **THE CENSUS PRINTS SIX BLINDNESS SETS - 8 / 8 / 6 / 18 / 14 / 14 of 28 - and the
+> mutation suite prints their COMPLEMENTS 20 / 20 / 22 / 10 / 14 / 14**, two instruments sharing no
+> code. **The two wrong folds are blind on the SAME NUMBER of rows but on DIFFERENT rows** (ordinals
+> `{0,6,7,13,14,20,21,27}` vs `{0,5,7,12,14,19,21,26}`), and the census ASSERTS that - which is how a
+> reader can tell they are two mutations and not one stated twice. **SIX MUTATIONS, all AGREE**: M1
+> **the brief's reading** (source at PPC 21..23), M2 the mask's bits used as source positions, M3 the
+> field one bit high, M4 an OR instead of the insert, M5 the second field assigned, M6 the `oris`
+> immediate without its 16-bit shift.
+>
+> **THIRD READING `build/a24_third.py`: 56 compared / 0 mismatched, 28 of 28 cells**, and it PARSES the
+> retail stream to derive the DESTINATION mask from MB/ME, the **SOURCE mask by rotating that mask
+> BACK by SH** (0x70 -> 0x07), and the shift from the two masks' lowest set bits (asserting it equals
+> SH) - then **asserts the source mask is 0x7 and prints the arithmetic**, which is the batch's finding
+> in executable form; every compared word is re-derived from the printed inputs and the four extent
+> words from the poison constants parsed out of `code_cases.h`. Header words: kind 70's line is
+> `pat= arg= s1= s2= w1= w2= l1= h1= l2= h2=` - **ten fields, inputs first, answers last, and the store
+> EXTENT at BOTH displacements** (`+0x250`/`+0x258` and `+0x5F8`/`+0x600`). `test_gx_light_dist` (15
+> checks) names the finding with exact words: `0x00000004` writes `0x40`, and `0x00000100` writes
+> **NOTHING** while the brief's fold would answer `0x10`. **WHAT MOVED**: checks 802 -> **817** (+15),
+> `port_code_check` **2048 / 0 over 71 kinds**, census PASS (28 of 28 cells), proto **75 = 75 + 0**,
+> closure **171 -> 170** bodies and **74 816 -> 74 780** PPC bytes (-36, the body's own size).
+> **(IIIII) AGAIN**: `TLS_CASE_KINDS` 70 -> 71 moved every kind's ordinal count again (kinds 63..67 now
+> print `{0: 16, ...}` where AP-GX printed `{0: 17, ...}`) with no hand edit, kind 69's four blindness
+> lines moved 15/13/13/17 -> 14/12/16/12, and the fixture table was re-emitted with
+> `--write-fixtures` (PPPPP) because every fixture INDEX moved; **kind 70 is SKIPPED in that table and
+> says so** (two fields 0x3A8 apart cannot be one sixteen-word window), which is a `port_code_check.py`
+> edit as well as an emission. **UNMOVED AND SAID SO**: units (**34** - a second body in an existing
+> one), the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17** - the symbol was never in it: every
+> call site is a `bl` inside a stripped `asm` body), READY 165 / BLOCKED 15 ((OOOOO) a THIRTEENTH
+> time), 989/989 with 9 excluded, host names PASS, 180 native stubs and `run exit 0`, `--entry`'s halt,
+> `port_code_price` 181 = 180 + 1; **the data layer did not move** and the measurement is that the
+> body's ONE data reference is `__GXData`, already placed (`port_body_price`: 1 site, 1 distinct, 0 not
+> placed), with no `defsym` line added - the recorded `642` census is NOT reproduced here because its
+> exact argv was not recovered, and quoting an unreproduced number is the thing this record avoids.
+> **REFUSED**: a mutation for `<<` vs `rotl` (for SH=4 and mask 0x70 the rotate's wrap contributes
+> nothing, so the two are the same function - a difference with no observable, trap (VVVVV)); a
+> store-ORDER mutation (the two fields do not overlap and the report reads final state, so order is not
+> observable); a fixture row for kind 70; and a SECOND body in this batch (lands are one proof per
+> step). **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`,
+> `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is
+> `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §58.

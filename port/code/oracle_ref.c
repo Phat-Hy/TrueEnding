@@ -2650,6 +2650,37 @@ static void o_fn_80615400(CPUState* c, u32 gamma) {
 
 
 /* =============================================================================================
+ * AP-GY: `GXInitLightDistAttn` - retail 0x80615D20, **9 instructions**, `src/GXLight.c:519`. A SECOND
+ * READING written the way the DISASSEMBLER reads it, which is the only way to say what a transcription
+ * can get wrong: every instruction is one line with its own `@0x` citation, and `rlwimi` is expanded
+ * BY ITS DEFINITION (`o_rotl32(sel, 4) & 0x70`) rather than folded into `(sel & 7) << 4` as
+ * `port/code/gx_light.c` writes it. **THAT DIFFERENCE IS THIS BATCH'S FINDING**: the first version of
+ * the port carried the brief's `(sel & 0x700) >> 4` - the source field taken as PPC bits 21..23 -
+ * which is a different function, and the comparison printed 4 differing rows (lattice patterns 1, 2,
+ * 3 and 6). `rlwimi`'s mask names the DESTINATION in MSB-first numbering (25..27 = value 0x70) and a
+ * LEFT rotate by 4 fills those bits from value bits 0..2, so the source is the argument's LOW three
+ * bits; the retail's 67 literal call sites pass only 0 or 1, which no other reading survives.
+ *
+ * THE TWO ORs ARE TWO STATEMENTS, in the retail's order: a body that merged them into
+ * `r0 | 0x01000004` would agree on every row, so the ORDER is written here and the merge is refused
+ * rather than tested (trap (VVVVV): a difference with no observable cannot be measured).
+ * ============================================================================================= */
+static void o_fn_80615D20(CPUState* c, u32 sel) {
+    u32 r0, r4;
+
+    r4 = mem_read32(c, 0x80888718u);                                   /* lwz    r4, __GXData   @0x80615D20 */
+    r0 = mem_read32(c, r4 + 0x254u);                                   /* lwz    r0, 0x254(r4)  @0x80615D24 */
+    r0 = (r0 & ~0x00000070u) | (o_rotl32(sel, 4u) & 0x00000070u);      /* rlwimi r0,r3,4,25,27  @0x80615D28 */
+    mem_write32(c, r4 + 0x254u, r0);                                   /* stw    r0, 0x254(r4)  @0x80615D2C */
+    r0 = mem_read32(c, r4 + 0x5FCu);                                   /* lwz    r0, 0x5fc(r4)  @0x80615D30 */
+    r0 = r0 | 0x01000000u;                                             /* oris   r0, r0, 0x100  @0x80615D34 */
+    r0 = r0 | 0x00000004u;                                             /* ori    r0, r0, 0x4    @0x80615D38 */
+    mem_write32(c, r4 + 0x5FCu, r0);                                   /* stw    r0, 0x5fc(r4)  @0x80615D3C */
+    /*                                                                        blr                  @0x80615D40 */
+}
+
+
+/* =============================================================================================
  * AP-GO: `fn_800BDB40` - retail 0x800BDB40, 6 instructions. A SECOND READING whose ORDER is written
  * exactly as the retail's, because the order IS the batch: `cmpwi` (on the REGISTER), the `stw` of
  * the argument, the `bnelr`, and then the default's `lwz`/`stw`. A reader who "simplifies" it to
@@ -3205,6 +3236,13 @@ int main(void) {
              * same two dispatches through the SHARED recording stub (the port reaches them through
              * `tls_guest_call5`). */
             o_msl_releaseRefCount(&s_cpu, TLS_CASE_MSL_OBJ);
+            ret = 0u;
+        } else if (fn == TLS_CASE_GXLDIST) {
+            /* AP-GY: `GXInitLightDistAttn` - the case planted the `__GXData` POINTER at the image's
+             * own 0x80888718 and seeded BOTH fields (+0x254 and +0x5FC), so this side reads the same
+             * two words the port's body does and the compared value is the guest memory it left
+             * behind - the same handoff kind 58 makes, one field wider. */
+            o_fn_80615D20(&s_cpu, tls_case_gxd_arg(index));
             ret = 0u;
         } else if (fn == TLS_CASE_GXGAMMA) {
             /* AP-GN: `fn_80615400` - the case planted the `__GXData` POINTER at the image's own
