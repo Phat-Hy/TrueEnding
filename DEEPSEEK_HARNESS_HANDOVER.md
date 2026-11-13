@@ -18,9 +18,14 @@
 > 2. **Mid-session that sibling checkout was deleted** (its brief said it was "redundant once the push succeeds"),
 >    which took **`orig/DATA`** (the disc assets) and **`tools/w64devkit`** (the compiler) with it. The junctions
 >    dangle; the last rebuild attempt fails with `FileNotFoundError` on `gcc.exe`.
-> 3. **`build/recomp/tls_runner.exe` is therefore `17BFAC11…`** - a build of AP-BS's sources PLUS this session's
->    two inert instruments (below), NOT the tree's binary (**7CD3FF41…** is what HEAD builds). It cannot be rebuilt
->    until a compiler is restored. **Do not quote either hash for a new number without saying which one ran.**
+> 3. **`build/recomp/tls_runner.exe` was `17BFAC11…`** - a build of AP-BS's sources PLUS this session's two inert
+> instruments (below), NOT the tree's binary. **That is now resolved and it is good news:** Track A reinstalled
+> `tools/w64devkit` (skeeto/w64devkit **v2.11.0**, *GCC 16.2.0*, with `ninja.exe`), and a clean rebuild from the
+> clean tree **reproduces `7CD3FF41…` byte for byte** (140 014 618 B, 459 chunks cached, 472 objects) - so the
+> compiler is provably the one every AP-BS/AP-BT number was recorded on and **no re-baseline is owed on that
+> account**. Re-checked after the event: `orig/main.dol` SHA-1 **`ed4f97b8…`** (matches the project's own
+> `main.dol.sha1`), and the rebuilt binary still stalls on the reconstructed assets (§5), so the blockage is the
+> asset tree alone.
 >
 > **§1 THE FIELD A/B (the brief's item 2, and it is now answered).** Two 2 200-frame runs, one per arm, same input
 > script, saves deleted, `--window --minimized --novsync --fps 60`, runner **7CD3FF41**, DLL **`6E7D7182…`**
@@ -94,10 +99,13 @@
 > refs/heads/track-a` reads **`c007a685`** - the same commit the local `track-a` points at - so the 40 commits are
 > on the remote and `git push --dry-run origin track-a` says "Everything up-to-date". The local `origin/track-a`
 > ref is stale at `41238a96`, which is why `rev-list --count origin/track-a..track-a` reads 40 (the same class as
-> AP-BS's "a dry-run fetch does not update refs" trap: read the remote, not the ref). Still to do:
-> `docs/NEXT_SESSION_TRACK_A.md` and `docs/TRACK_A_AGENT.md` are untracked, and **`tools/w64devkit` must be
-> reinstalled** (it was never in git; it lived in the deleted checkout). **No gate was run and no gate is claimed**
-> - the binary on disk is not the tree's, so a gate on it would be evidence about the wrong thing.
+> AP-BS's "a dry-run fetch does not update refs" trap: read the remote, not the ref). `docs/NEXT_SESSION_TRACK_A.md`
+> and `docs/TRACK_A_AGENT.md` are still untracked. **Track A reports the disk event took out both of its own
+> checkouts and that it copied `orig/` plus two gate tools (`dtk.exe`, `objdiff-cli.exe`) out of this tree
+> read-only** - so this tree is now the oldest surviving copy of the retail `main.dol`, and its `orig/DATA` is the
+> §5 reconstruction (which does **not** boot). **Their `orig/` copy is 4.03 GB / 231 files; mine is 12 895 files /
+> 6.17 GB and stalls** - the two are different trees, so whichever one boots is the one to keep, and neither side
+> should delete it until a boot probe says which. **No gate was run and no gate is claimed.**
 
 > **§5c.46 AP-BS (THE LAST SECTION): THE PERFORMANCE PLAN'S PREMISE IS FALSIFIED AT THE FRAMES IT NAMES — THE
 > GUEST CPU IS 10-13 ms, NOT 150-200 ms, AND AURORA'S PRESENT PATH IS ~3x THE FALLBACK'S.** The plan appended by
