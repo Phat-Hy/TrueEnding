@@ -650,7 +650,16 @@ enum tls_case_fn {
     TLS_CASE_CAMFIELD3 = 66,     /* fn_80477FDC (retail 0x80477FDC) */
     TLS_CASE_CAMFIELD4 = 67,     /* fn_80477FF8 (retail 0x80477FF8) */
 
-    TLS_CASE_KINDS = 68
+    /* 5c.46 AP-GW (BATCH 47): `fn_80615700` - retail 0x80615700, `size:0x1C` = 28 B, **7
+     * instructions**, `src/GXLight.c:60`. SIX CONSECUTIVE `stfs` into `obj+0x10`, `+0x14`, `+0x18`,
+     * `+0x1C`, `+0x20`, `+0x24` and a `blr` - one 24-byte field window, NO branch, NO load, NO
+     * callee, NO data. **The first kind in the layer whose answer is SIX WORDS**: the body returns
+     * nothing (r3 comes back unread), so the compared fields are the six words it wrote, the word
+     * below the window and the word above it. Its report arm is `sd= a= b= c= d= e= f= w0= w1= w2=
+     * w3= w4= w5= lo= hi=` (see the arm). */
+    TLS_CASE_LIGHTATTN = 68,     /* fn_80615700 (retail 0x80615700) */
+
+    TLS_CASE_KINDS = 69
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3128,12 +3137,126 @@ static unsigned int tls_case_cam_win(unsigned int index, unsigned int body, unsi
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GW (BATCH 47): `fn_80615700` - SIX CONSECUTIVE FLOAT STORES INTO ONE 24-BYTE WINDOW.
+ *
+ * The body is `stfs f1,16(r3)` .. `stfs f6,36(r3)` and a `blr`: six 4-byte stores at `obj+0x10`,
+ * `+0x14`, `+0x18`, `+0x1C`, `+0x20`, `+0x24`, in that order, and NOTHING ELSE - no load, no branch,
+ * no callee, no return value (r3 comes back unread). **So the answer is SIX WORDS**, which is a new
+ * shape for the layer: the compared fields are the six words the body wrote, the word BELOW the
+ * window (`lo=`) and the word ABOVE it (`hi=`), and the six `a=..f=` fields are the ARGUMENTS the
+ * two drivers passed - printed so a third reading can recompute every stored word without sharing
+ * this table.
+ *
+ * TWO AXES AND THE ANSWER CENSUS:
+ *
+ *   `row`  WHICH SIX VALUES. Five cells, and each one is a different class of blindness:
+ *          0  DISTINCT ordinary floats - every transposition and every byte-order error is visible.
+ *          1  SPECIALS - +0.0, -0.0, +INF, -INF, a qNaN WITH A PAYLOAD, and the smallest denormal.
+ *             This is the cell that separates `stfs`'s BIT COPY from any arithmetic: -0.0 must stay
+ *             0x80000000, and a body that touched the FPU answers `0x00000000` for it (x86's
+ *             `-0.0 + 0.0`). **It is also the only NaN the case may carry** - see (FFFFFF): the
+ *             oracle's FPR is a C `double`, so a SIGNALLING NaN is quieted by ITS OWN conversion
+ *             and planting one would compare the model with the body.
+ *          2  PAIRS EQUAL - a==b, c==d, e==f. A swap INSIDE a pair is invisible here; the census
+ *             counts those rows, because they are the only rows that cannot witness (2).
+ *          3  TRIPLES EQUAL - (a,b,c) == (d,e,f). A swap of the two TRIPLES is invisible here, and
+ *             that is the single likeliest transcription error in a body whose six arguments are
+ *             two triples.
+ *          4  ALL SIX ZERO - the row on which EVERY value-level error coincides (a transposition, a
+ *             permutation, a host-endian store), and, at `sd = 1`, the row on which a DROPPED store
+ *             is invisible too. It is in the table for that reason and not for coverage.
+ *   `sd`   WHAT THE SIX SLOTS HOLD BEFORE THE CALL - the seed, and therefore the witness for a
+ *          dropped or misplaced store. `sd = 0`: 0x5A5A5A5A in all six slots and 0xA5A5A5A5 /
+ *          0x3C3C3C3C in the two boundary words (no argument equals either, so a store that never
+ *          happened is ALWAYS a differing word). `sd = 1`: ZERO everywhere - the coincidence row,
+ *          where a dropped store of a 0x00000000 argument leaves the very same word behind.
+ *
+ * 5 x 2 = 10 cells over the ordinals kind 68 gets (`2 048 / 69 = 29`), i.e. 3 rows per cell except
+ * the last, which gets 2. Nothing is hand-counted: both formulas divide by `TLS_CASE_KINDS`.
+ * ============================================================================================= */
+#define TLS_CASE_GXL_OBJ    (TLS_CASE_SCRATCH + 0x4E000u)  /* +0x10..+0x27 is the window        */
+#define TLS_CASE_GXL_LO     (TLS_CASE_GXL_OBJ + 0x0Cu)     /* the word BELOW the window         */
+#define TLS_CASE_GXL_HI     (TLS_CASE_GXL_OBJ + 0x28u)     /* the word ABOVE the window         */
+#define TLS_CASE_GXL_OFF    0x10u                          /* the window's first displacement   */
+#define TLS_CASE_GXL_SEED   0x5A5A5A5Au                   /* the six slots' seed, `sd = 0`     */
+#define TLS_CASE_GXL_LOSEED 0xA5A5A5A5u                   /* the `lo` word's seed, `sd = 0`    */
+#define TLS_CASE_GXL_HISEED 0x3C3C3C3Cu                   /* the `hi` word's seed, `sd = 0`    */
+
+static const unsigned int tls_case_gxl_arg[5][6] = {
+    /* 0: six DISTINCT ordinary floats. 20.0 / 50.0 / 0.2 / 100.0 / -0.5 / 10.0 */
+    { 0x41A00000u, 0x42480000u, 0x3D4CCCCDu, 0x42C80000u, 0xBF000000u, 0x41200000u },
+    /* 1: SIX DIFFERENT SPECIALS - +0.0, -0.0, +INF, -INF, qNaN payload 1, the smallest denormal */
+    { 0x00000000u, 0x80000000u, 0x7F800000u, 0xFF800000u, 0x7FC00001u, 0x01010101u },
+    /* 2: PAIRS EQUAL - a==b (2.0), c==d (3.0), e==f (-4.0) */
+    { 0x40000000u, 0x40000000u, 0x40400000u, 0x40400000u, 0xC0800000u, 0xC0800000u },
+    /* 3: TRIPLES EQUAL - (a,b,c) == (d,e,f) == (1.0, 2.0, 3.0) */
+    { 0x3F800000u, 0x40000000u, 0x40400000u, 0x3F800000u, 0x40000000u, 0x40400000u },
+    /* 4: ALL SIX ZERO - every value-level error coincides here */
+    { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u },
+};
+
+static unsigned int tls_case_gxl_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 5u;
+}
+static unsigned int tls_case_gxl_sd(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 5u) % 2u;
+}
+/* the k-th of the six ARGUMENTS (k = 0..5), i.e. the word `f(k+1)` receives */
+static unsigned int tls_case_gxl_word(unsigned int index, unsigned int k) {
+    return tls_case_gxl_arg[tls_case_gxl_row(index)][k < 6u ? k : 5u];
+}
+/* what the case plants in the six slots BEFORE the call - the dropped-store witness */
+static unsigned int tls_case_gxl_seed(unsigned int index) {
+    return tls_case_gxl_sd(index) ? 0u : TLS_CASE_GXL_SEED;
+}
+/* ... and in the two boundary words, which the six 4-byte stores must not reach */
+static unsigned int tls_case_gxl_lo_seed(unsigned int index) {
+    return tls_case_gxl_sd(index) ? 0u : TLS_CASE_GXL_LOSEED;
+}
+static unsigned int tls_case_gxl_hi_seed(unsigned int index) {
+    return tls_case_gxl_sd(index) ? 0u : TLS_CASE_GXL_HISEED;
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_LIGHTATTN) {
+        /* AP-GW: `fn_80615700`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-ninth
+         * time (traps (VV)/(TT)).
+         *
+         * IT POISONS THE WHOLE OBJECT AND THEN THE TWO BOUNDARY WORDS, and everything it plants is
+         * a witness for a different error:
+         *   +0x00/+0x04/+0x08 and +0x2C   the rest of the object and a word past `hi`: the body
+         *                                 reads none of them and writes none of them, so a widened
+         *                                 store or a wrong base shows as a differing poison;
+         *   +0x0C (`lo`) and +0x28 (`hi`) the immediate neighbours of the six stores: the EXTENT
+         *                                 proof, and on `sd = 1` they are ZERO, which is also the
+         *                                 value a `+0x0C` misplacement writes when the argument is
+         *                                 +0.0 (trap (BBBBBB) in a new place);
+         *   +0x10..+0x24                  the six slots: `sd = 0` puts 0x5A5A5A5A in all six, a
+         *                                 word no argument of any cell can produce, so a store that
+         *                                 never happened is visible on EVERY row of that half.
+         *
+         * THE ARGUMENTS ARE NOT PLANTED ANYWHERE - they travel as `f32` INTO the call (the probe
+         * and the oracle both build them from `tls_case_gxl_word`), so a body that read the object
+         * instead of its arguments would answer the SEED, and the report's `a=..f=` would not
+         * describe the answer at all. */
+        u32 k;
+        for (k = 0; k < 6u; ++k)
+            store(TLS_CASE_GXL_OBJ + TLS_CASE_GXL_OFF + 4u * k, tls_case_gxl_seed(index));
+        store(TLS_CASE_GXL_LO, tls_case_gxl_lo_seed(index));
+        store(TLS_CASE_GXL_HI, tls_case_gxl_hi_seed(index));
+        store(TLS_CASE_GXL_OBJ + 0x0u, 0x11112222u);
+        store(TLS_CASE_GXL_OBJ + 0x4u, 0x33334444u);
+        store(TLS_CASE_GXL_OBJ + 0x8u, 0x55556666u);
+        store(TLS_CASE_GXL_OBJ + 0x2Cu, 0x77778888u);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD3 || fn == TLS_CASE_CAMFIELD4) {
         /* AP-GV: `fn_80477FDC` (+96) and `fn_80477FF8` (+104). THIS ARM SITS FIRST, ABOVE EVERY RANGE
          * ARM, for the twenty-eighth time (traps (VV)/(TT)).
@@ -4490,6 +4613,42 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_LIGHTATTN) {
+        /* AP-GW: `fn_80615700`'s payload - FIFTEEN fields, and the ORDER is the point: the eight
+         * INPUTS come first and the eight ANSWERS last, so a reader can check the derivation left to
+         * right and a third reading can recompute the answers from the printed inputs alone.
+         *
+         *   `sd=`  which seed half the case planted (0 = 0x5A5A5A5A in the six slots and the two
+         *          boundary poisons, 1 = ZERO everywhere). It is the only input the six stored words
+         *          depend on besides the arguments, and it is what a dropped-store check needs.
+         *   `a=`..`f=`  THE SIX ARGUMENTS, as the bits the two drivers passed into `f1..f6`. They
+         *          are NOT read back from the object: on a row where the body did nothing they would
+         *          still print the arguments, which is exactly the separation wanted.
+         *   `w0=`..`w5=`  the six words at obj+0x10, +0x14, +0x18, +0x1C, +0x20, +0x24 AFTER the
+         *          call - the answer. `w0` must be `a`, `w1` must be `b`, and so on: a single
+         *          transposition, a wrong displacement or a host-endian store is one of these eight
+         *          fields differing.
+         *   `lo=`/`hi=`  the words at obj+0x0C and obj+0x28, i.e. just below and just above the
+         *          window. They are the EXTENT proof: six 4-byte stores and nothing else.
+         *
+         * The return word (field 2 above) is 0 on every row because the body returns nothing and
+         * both drivers set it to 0 - the retail leaves r3 unread, so there is no return to compare
+         * and printing a fabricated one would be a claim about a register nobody reads. */
+        n += __builtin_sprintf(line + n,
+                               " sd=%u a=%08X b=%08X c=%08X d=%08X e=%08X f=%08X"
+                               " w0=%08X w1=%08X w2=%08X w3=%08X w4=%08X w5=%08X"
+                               " lo=%08X hi=%08X",
+                               tls_case_gxl_sd(index),
+                               tls_case_gxl_word(index, 0u), tls_case_gxl_word(index, 1u),
+                               tls_case_gxl_word(index, 2u), tls_case_gxl_word(index, 3u),
+                               tls_case_gxl_word(index, 4u), tls_case_gxl_word(index, 5u),
+                               read(TLS_CASE_GXL_OBJ + 0x10u), read(TLS_CASE_GXL_OBJ + 0x14u),
+                               read(TLS_CASE_GXL_OBJ + 0x18u), read(TLS_CASE_GXL_OBJ + 0x1Cu),
+                               read(TLS_CASE_GXL_OBJ + 0x20u), read(TLS_CASE_GXL_OBJ + 0x24u),
+                               read(TLS_CASE_GXL_LO), read(TLS_CASE_GXL_HI));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_CAMFIELD3 || fn == TLS_CASE_CAMFIELD4) {
         /* AP-GV: the SAME five fields for both kinds, with `v=` on the body's own offset (+96 or +104)
          * and `n0=`/`n1=`/`n2=` on the other three in ASCENDING OFFSET ORDER - which for kind 66 is

@@ -790,6 +790,20 @@ u32 fn_806163C0(const void *obj);
  * `asm_diff` expands `extrwi` by its ISA rule and reads 5 = 5 with **0 differences**. */
 u32 fn_806163E0(const void *obj);
 
+/* 5c.46 AP-GW (BATCH 47): `fn_80615700` - retail 0x80615700, `size:0x1C` = **28 B**,
+ * **7 instructions**, `src/GXLight.c:60`, `port/code/gx_light.c` (a NEW unit). Six consecutive
+ * `stfs` into `obj+0x10..+0x27` and a `blr`: NO frame, NO callee, NO branch, NO load, NO indirect
+ * site, NO data reference - 28 bytes and ONE field window, the cheapest slice left on the chain now
+ * that the `payload+96..+111` family is closed. **THE TREE DECLARES IT `(void)`** in three units
+ * (`GXLight.c:41`, `game_scenario.c:28`, `game_sequence.c:60` - the `port_split.py` shape, because
+ * the decompiler could not see six FLOAT arguments) while every call site is `lfs f1..f6` + `mr
+ * r3, r30` inside an `asm` block: `src/game_scenario.c:908` and `:944` load all six constants and
+ * call it. All three tree declarations are INERT by `port_code_proto.py`'s definition (no call site
+ * outside an `asm` body), so this line only moves that count. The six arguments are `f32` because
+ * `stfs fN, D(r3)` stores the FPR's single-precision BITS - the prototype returns `void` because
+ * the retail writes `r3` and returns it unread. */
+void fn_80615700(void *obj, f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

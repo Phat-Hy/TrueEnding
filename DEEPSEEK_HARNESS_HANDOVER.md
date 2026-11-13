@@ -23155,3 +23155,41 @@ of it was a verdict column nobody read.**
 > **TWELVE MUTATIONS (six per body): 14 / 14 / 14 / 12 / 12 / 16 on EACH**, every one agreeing with a COMPUTED prediction - M1/M2/M3 the three sibling displacements (so the two kinds cross-check each other's failure modes), M4 the guard always taken, M5 the handle read at `+0`, M6 the payload POINTER returned. **THIRD READING 60 compared each, 0 mismatched, 16 of 16 cells each**, sensitivity **28 / 28 / 28 / 24** each. **(EEEEEE) WAS APPLIED, NOT RE-DISCOVERED**: the kinds 66/67 census block was written ABOVE `print('SHAPE CENSUS: ...')` from the start and the output order confirms it - AP-GU paid for that once.
 >
 > **WHAT MOVED**: checks 776 -> **784**, `port_code_check` **2048 / 0 over 68 kinds**, census PASS (16 of 16 cells for each of kinds 66 and 67, 14 separating rows of 30 for both), proto **72 = 72 + 0**, closure **175 -> 173** bodies and **74 932 -> 74 876** PPC bytes. **UNMOVED AND SAID SO**: units (**33**), the link (**181 / CALLED 180 / NEWLY 17**), the data layer (**642**), READY 165 / BLOCKED 15 ((OOOOO) a TENTH time), 989/989, host names PASS, 180 native stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1. **REFUSED**: a THIRTEENTH kind driving all four bodies at once (the report compares ONE return word, so that claim belongs in the test - and 55.2 makes it), rewriting the LANDED kinds 64/65 to use the new parameterised helper (churn is not proof), and a name. **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §55.
+
+> **§5c.46 AP-GW (BATCH 47, NEWEST): SIX STORES AND NO RETURN - the first kind whose answer is SIX WORDS, and the first body whose observable is a
+> store EXTENT.** `fn_80615700` (retail **0x80615700**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:60`), now **`port/code/gx_light.c`**
+> - a **NEW unit**, the 34th: six consecutive `stfs` into `obj+0x10`, `+0x14`, `+0x18`, `+0x1C`, `+0x20`, `+0x24` and a `blr`. **NO frame, NO callee, NO
+> branch, NO load, NO indirect site, NO data reference** - 28 bytes and one field window, the cheapest slice left on the chain now that the
+> `payload+96..+111` family is closed. It takes the object in `r3` and the six floats in `f1..f6`, so the canonical signature is `(void *obj, f32 a..f)`
+> and the tree's `(void)` declarations in THREE units (`GXLight.c:41`, `game_scenario.c:28`, `game_sequence.c:60`) are inert - a FIFTH invertible
+> `(void)` body, with **no call site anywhere outside an `asm` block**. `asm_diff` **7 = 7 / 28 bytes, DIFFERENCES 0**; `cite_diff` **7 cited / 0
+> uncited**. **THE ANSWER IS SIX WORDS**, which is a new shape for the layer: the report arm prints **fifteen fields** - `sd=`, the six arguments
+> `a=..f=`, the six stored words `w0=..w5=`, and the two boundary words `lo=`/`hi=` - inputs first, answers last. **THE TWO BOUNDARY WORDS
+> ARE NOT DECORATION**: `stfs` is a four-byte store, so `obj+0x0C` and `obj+0x28` are simultaneously the store's EXTENT proof and its address proof, and
+> `test_gx_light_attn` states it with an all-ones last argument (`+0x24` becomes `0xFFFFFFFF`, `+0x28` keeps its poison). **(FFFFFF) A NEW TRAP, AND IT
+> IS ABOUT THE INSTRUMENT: the ORACLE is also an input domain.** `cpu.h` models the FPR file as `f64 fpr[32]` and every `stfs` model is
+> `bits_of_f32((f32)c->fpr[n])`, which is EXACT for `+0.0`, `-0.0`, `+INF`, `-INF`, a qNaN with a payload and the smallest denormal (all MEASURED) and
+> **NOT exact for a SIGNALLING NaN** - x86's d2s quietens it (`0x7F800001` -> `0x7FC00001`, measured before the case was written). **So an sNaN cannot
+> be a case input**: the port copies bits, the model converts, and planting one would compare THE MODEL'S CONVERSION with the body's store - a model
+> difference wearing a body difference's clothes. The specials cell carries a **qNaN with payload 1** and the **smallest denormal** instead, and the
+> trap applies to every future kind whose input is a float. **THE LATTICE IS FIVE ARGUMENT PATTERNS x TWO SEEDS = 10 CELLS over the 29 ordinals kind 68
+> gets** (`2 048 / 69`): `distinct` (blind to nothing), `specials` (the -0.0 separates bit-copy from arithmetic), `pairs equal`, `triples equal`, `all
+> six zero` - each exists to be blind to ONE class of error - and the seed half is what witnesses a DROPPED store (`sd = 0` puts `0x5A5A5A5A` in all six
+> slots, a word no argument produces; `sd = 1` puts ZERO everywhere, the coincidence row). **SIX MUTATIONS: 18 / 18 / 24 / 24 / 27 / 24**, every one
+> agreeing with a DERIVED prediction: M1 the two TRIPLES swapped, M2 a0/a1 swapped, M3 the store's BYTE ORDER (a host `*(f32 *)` store), M4 the FIRST
+> store dropped, M5 the LAST store dropped, M6 the first store at `+0x0C` (the EXTENT). **THE BLINDNESS SETS ARE ONE PREDICATE STATED TWICE (VVVVV
+> applied, not quoted)**: the census derives `5 / 5 / 11 / 11 / 5 / 2` blind rows from a restatement of the table and the mutation suite derives `24 /
+> 24 / 18 / 18 / 24 / 27` as its predictions - each the complement of the other, written by two instruments that share no code. **THIRD READING
+> `build/a22_third.py`: 58 compared / 0 mismatched, 10 of 10 cells**, which PARSES the retail stream and derives both the six displacements AND the
+> `f1..f6` mapping from it, then re-derives every word from the printed inputs; sensitivities **18 / 18 / 24 / 24 / 27 / 24 of 29 rows** and the
+> measured line counts are exactly twice the derived ones (both files). **WHAT MOVED**: units 33 -> **34**, checks 784 -> **793** (+9),
+> `port_code_check` **2048 / 0 over 69 kinds**, census PASS (10 of 10 cells), proto **73 = 73 + 0**, closure **173 -> 172** bodies and **74 876 -> 74
+> 848** PPC bytes (-28). **(IIIII) AGAIN, AND IT MOVED EVERY OLD KIND'S CENSUS**: `TLS_CASE_KINDS` 68 -> 69 moved every kind's ordinal count 30 -> 29
+> with NO hand edit (kinds 63..67 now print `{0: 17, ...}` where AP-GV printed `{0: 18, ...}`), and the fixture table was re-emitted with
+> `--write-fixtures` (PPPPP) because every fixture INDEX moved. **UNMOVED AND SAID SO**: the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**), the
+> data layer (**642** - the body has no data reference at all), READY 165 / BLOCKED 15 ((OOOOO) an ELEVENTH time), 989/989, host names PASS, 180 native
+> stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1. **REFUSED**: an sNaN cell (56.2), a name (the symbol map gives none; the six offsets
+> match the GX light object's `a0,a1,a2,k0,k1,k2` slots and the neighbours carry SDK names, but that is an observation about the layout, not a name), a
+> fixture row for kind 68 (fifteen named fields over a 24-byte window cannot fit `fixture.bits[16]`), and a second body in the same unit. **PLACED**:
+> nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not
+> run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §56.

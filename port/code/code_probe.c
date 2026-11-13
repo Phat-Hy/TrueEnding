@@ -514,6 +514,23 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GW: SIX CONSECUTIVE FLOAT STORES (+0x10..+0x27) --------------------------------- */
+        case TLS_CASE_LIGHTATTN:
+            /* `fn_80615700(obj, a, b, c, d, e, f)` - 7 instructions, no callee, no load, no branch,
+             * no return. The six arguments travel as `f32` (the case's own bit patterns, converted
+             * by `f32_of` and NOT recomputed), the object is the case's block, and the answer is the
+             * six words the body leaves behind - so `ret` is 0 and the report compares memory.
+             * A body that converted a value (`a + 0.0f`, a `(f64)` round trip) would answer 0 for
+             * the -0.0 cell and would quiet the qNaN, which is why `row = 1` carries both. */
+            fn_80615700((void *)(uintptr_t)TLS_CASE_GXL_OBJ,
+                        f32_of(tls_case_gxl_word(index, 0u)),
+                        f32_of(tls_case_gxl_word(index, 1u)),
+                        f32_of(tls_case_gxl_word(index, 2u)),
+                        f32_of(tls_case_gxl_word(index, 3u)),
+                        f32_of(tls_case_gxl_word(index, 4u)),
+                        f32_of(tls_case_gxl_word(index, 5u)));
+            ret = 0u;
+            break;
         /* ---- AP-GV: THE FAMILY'S LAST TWO (+96 and +104) ----------------------------------------- */
         case TLS_CASE_CAMFIELD3:
             ret = fn_80477FDC((const void *)(uintptr_t)TLS_CASE_CAM_H);

@@ -2758,6 +2758,35 @@ static u32 o_fn_806163E0(CPUState* c, u32 obj) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GW (BATCH 47): `fn_80615700` - retail 0x80615700, `size:0x1C` = 28 B, 7 instructions.
+ * SIX `stfs` into `obj+0x10..+0x24`, then `blr`.
+ *
+ * A SECOND READING that keeps the CONVERSION visible instead of folding it away: each store is
+ * `mem_write32(addr, bits_of_f32((f32)c->fpr[n]))` - the same expression AP-FQ's lockon model uses
+ * for its float stores, and the shape the emitted chunk gives `stfs`. **`c->fpr` IS A C `double`**
+ * (`cpu.h`: `f64 fpr[32]`), so the model spells the ABI's single-precision argument as
+ * `(f64)f32 -> (f32)`; that round trip is EXACT for all six specials this case plants (+0.0, -0.0,
+ * +INF, -INF, the smallest denormal and a qNaN WITH A PAYLOAD) and it is NOT exact for a
+ * SIGNALLING NaN - x86's d2s conversion quietens it (MEASURED: 0x7F800001 -> 0x7FC00001). **The
+ * case therefore may not carry an sNaN**: the port copies bits, the model converts, and planting
+ * one would compare the MODEL's conversion with the body's store instead of comparing two readings
+ * of the body. See (FFFFFF) in the batch record.
+ *
+ * THE FPR NUMBERS ARE 1..6, not 0..5: `stfs f1` reads FPR1, and the PowerPC EABI's first six float
+ * arguments are f1..f6. An off-by-one here would store f0 (always 0.0 after `clear_fprs`) six times
+ * and every row would answer six zeros that no argument produces.
+ * ============================================================================================= */
+static void o_fn_80615700(CPUState* c, u32 obj) {
+    mem_write32(c, obj + 0x10u, bits_of_f32((f32)c->fpr[1]));  /* stfs f1, 16(r3)  @0x80615700 */
+    mem_write32(c, obj + 0x14u, bits_of_f32((f32)c->fpr[2]));  /* stfs f2, 20(r3)  @0x80615704 */
+    mem_write32(c, obj + 0x18u, bits_of_f32((f32)c->fpr[3]));  /* stfs f3, 24(r3)  @0x80615708 */
+    mem_write32(c, obj + 0x1Cu, bits_of_f32((f32)c->fpr[4]));  /* stfs f4, 28(r3)  @0x8061570C */
+    mem_write32(c, obj + 0x20u, bits_of_f32((f32)c->fpr[5]));  /* stfs f5, 32(r3)  @0x80615710 */
+    mem_write32(c, obj + 0x24u, bits_of_f32((f32)c->fpr[6]));  /* stfs f6, 36(r3)  @0x80615714 */
+                                                              /* blr              @0x80615718 */
+}
+
 int main(void) {
     unsigned int index;
 
@@ -2839,6 +2868,20 @@ int main(void) {
                                                  tls_case_bone_slot(index));
         } else if (fn == TLS_CASE_LH_NAME) {
             ret = o_atn_LoadHandle_getName(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_LIGHTATTN) {
+            /* AP-GW: `fn_80615700(obj, a..f)` - the retail's own call sites load the six arguments
+             * with `lfs` and `mr r3`, so this side puts the case's six words into f1..f6 the way
+             * those sites do (a `(f64)` promotion of the single-precision value, which the body's
+             * `stfs` model converts back) and hands it the same object block the probe gets. */
+            int k7;
+            for (k7 = 0; k7 < 6; ++k7) {
+                u32 argbits = tls_case_gxl_word(index, (unsigned int)k7);
+                f32 argv;
+                __builtin_memcpy(&argv, &argbits, 4);
+                s_cpu.fpr[k7 + 1] = (f64)argv;
+            }
+            o_fn_80615700(&s_cpu, TLS_CASE_GXL_OBJ);
+            ret = 0u;
         } else if (fn == TLS_CASE_CAMFIELD3) {
             ret = o_fn_80477FDC(&s_cpu, TLS_CASE_CAM_H);
         } else if (fn == TLS_CASE_CAMFIELD4) {

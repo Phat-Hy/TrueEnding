@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 68, 1, { 0x44929119 } },
-    { 69, 1, { 0x45183B68 } },
-    { 70, 1, { 0x4239AEF2 } },
-    { 71, 4, { 0x00000000, 0x429711AA, 0x449A2DDC, 0x448E1618 } },
-    { 72, 13, { 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x00000000 } },
-    { 73, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 74, 2, { 0x00000000, 0xE2E42D2A } },
-    { 75, 2, { 0xC0085759, 0xC009D8E4 } },
-    { 76, 1, { 0xC009192F } },
+    { 69, 1, { 0x448F5B0D } },
+    { 70, 1, { 0x4506AE52 } },
+    { 71, 1, { 0x4238B703 } },
+    { 72, 4, { 0x00000000, 0x7FC00001, 0x7FC00000, 0x7F800000 } },
+    { 73, 13, { 0x00000000, 0x3F7C4FFF, 0x3DFFC99B, 0x3DE9871C, 0x00000000, 0x3DE311F0, 0xBF7C7F63, 0x3DF9D772, 0x00000000, 0x3E02C4BF, 0xBDDC59C2, 0xBF7C67D3, 0x00000000 } },
+    { 74, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 75, 2, { 0x00000000, 0x04ADA6DB } },
+    { 76, 2, { 0xC20E9910, 0xC009192F } },
     { 77, 1, { 0x00000000 } },
-    { 78, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 79, 1, { 0x00000000 } },
-    { 81, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 82, 1, { 0xB2E2966D } },
-    { 83, 1, { 0xFFFFFFFF } },
-    { 84, 1, { 0x00000000 } },
-    { 95, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 96, 13, { 0x00000000, 0x436F6084, 0x431F9398, 0x42FA45D8, 0x4344AAFC, 0xC000C22F, 0x420E89C2, 0x40013E39, 0xC20ED244, 0xFF800000, 0x7F800000, 0x7FC00000, 0xFF800000 } },
-    { 97, 13, { 0x00000000, 0x42072A18, 0x4009A697, 0x420B930A, 0x400566E1, 0xC20BD2CC, 0xC001EFBB, 0xC20FA1DE, 0x42069FA5, 0x400DCCC0, 0xC206D91F, 0x400153F2, 0xC004A2A9 } },
-    { 98, 13, { 0x00000000, 0xC30DAE81, 0x42999309, 0x43135839, 0xC48466F3, 0xBC548C0C, 0x43591160, 0x41121C7E, 0x44A419A9, 0x431294D2, 0xC49099EF, 0xC490C4C3, 0xC2840E79 } },
-    { 107, 1, { 0xC004B88F } },
-    { 121, 1, { 0x00000000 } },
+    { 78, 1, { 0x4001418C } },
+    { 79, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 80, 1, { 0x40800000 } },
+    { 82, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 83, 1, { 0x13047623 } },
+    { 84, 1, { 0xFFFFFFFF } },
+    { 85, 1, { 0x00000000 } },
+    { 96, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 97, 13, { 0x00000000, 0xC477C79E, 0xC49233A6, 0xC4811340, 0xC376733B, 0xC4938064, 0x448E90CF, 0xC4972A1D, 0xC28F6C64, 0xC27FEED4, 0xC493CD85, 0xC295F5D0, 0xC0783040 } },
+    { 98, 13, { 0x00000000, 0x42037255, 0xC2069FB0, 0xC0052F4F, 0xC202D462, 0xC004C859, 0xC00195E4, 0x400067F3, 0xC20A0CB6, 0x40081C9D, 0xC203F558, 0xC20B78D7, 0xC008C04A } },
+    { 99, 13, { 0x00000000, 0xC3B45876, 0x4524B6BA, 0x44868AF8, 0xC4C143AE, 0xC40019D8, 0x452A8AF0, 0x44651175, 0xC4A5D3EA, 0xC46AE3F7, 0x4521C687, 0x43A6B9C2, 0xC3B01FCE } },
+    { 108, 1, { 0xC00DF6BA } },
     { 122, 1, { 0x00000000 } },
     { 123, 1, { 0x00000000 } },
     { 124, 1, { 0x00000000 } },
     { 125, 1, { 0x00000000 } },
     { 126, 1, { 0x00000000 } },
     { 127, 1, { 0x00000000 } },
-    { 136, 1, { 0xFF800000 } },
-    { 137, 1, { 0x4555A336 } },
-    { 138, 1, { 0x42039E76 } },
-    { 139, 4, { 0x00000000, 0xC2DB4774, 0xC4752ACC, 0x44A4309F } },
-    { 140, 13, { 0x00000000, 0x3F7E0F33, 0x3B6B5922, 0xBDFB960A, 0x00000000, 0xBDFB28B1, 0x3DC09E80, 0xBF7CEC97, 0x00000000, 0x3C032AFB, 0x3F7EDD13, 0x3DC00F9B, 0x00000000 } },
-    { 141, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 142, 2, { 0x00000000, 0x9C28802E } },
-    { 143, 2, { 0xC2031C8D, 0xC00C9488 } },
-    { 144, 1, { 0xBF800000 } },
-    { 145, 1, { 0x00000000 } },
-    { 146, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 128, 1, { 0x00000000 } },
+    { 138, 1, { 0xC47727F6 } },
+    { 139, 1, { 0x451BE878 } },
+    { 140, 1, { 0x420293DB } },
+    { 141, 4, { 0x00000000, 0x40EF1D60, 0xC2D4E0F1, 0x4208B9F6 } },
+    { 142, 13, { 0x00000000, 0x3EB65CB4, 0xBF23F178, 0xBF2E3275, 0x00000000, 0x3F378542, 0xBE8F440B, 0x3F237A44, 0x00000000, 0xBF196F4B, 0xBF371ACF, 0x3EB806C8, 0x00000000 } },
+    { 143, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 144, 2, { 0x00000000, 0xA1D97390 } },
+    { 145, 2, { 0xC00553F7, 0xC207A0EA } },
+    { 146, 1, { 0x420FC5B5 } },
     { 147, 1, { 0x00000000 } },
-    { 149, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 150, 1, { 0xDDFEE309 } },
-    { 151, 1, { 0x00000002 } },
-    { 152, 1, { 0x81703006 } },
-    { 163, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 164, 13, { 0x00000000, 0x43501EAE, 0x44957118, 0x449B2D1B, 0xC514790F, 0x448966A8, 0x44A9045A, 0x428C65F8, 0xC34B43B2, 0x448E67EA, 0x449D1113, 0x430436E1, 0xC4982A28 } },
-    { 165, 13, { 0x00000000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001 } },
+    { 148, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 149, 1, { 0x420A5EB0 } },
+    { 151, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 152, 1, { 0x06DCA9ED } },
+    { 153, 1, { 0x00000002 } },
+    { 154, 1, { 0x81703006 } },
+    { 165, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 166, 13, { 0x00000000, 0xC3E9AFAD, 0xC4675950, 0xC49F471C, 0xC487683F, 0xC3908317, 0xC3978139, 0x439A8AF1, 0x44036340, 0xC4E2B771, 0xC5420B6E, 0xC51F2176, 0xC4DDFDB2 } },
-    { 175, 1, { 0x400DA8F3 } },
-    { 189, 1, { 0x00000000 } },
-    { 190, 1, { 0x00000000 } },
+    { 167, 13, { 0x00000000, 0xC009AE42, 0xC00D18B9, 0x4203EAC4, 0x420FF753, 0x40049496, 0x400442FD, 0xC00C2838, 0x420B4E37, 0xC20AD62A, 0x420A8F81, 0x420EA2EC, 0x4203415B } },
+    { 168, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0x7FC00001, 0xC41345F5, 0xC3CAC54E, 0x4607D292, 0x43C52117 } },
+    { 177, 1, { 0x40086D45 } },
     { 191, 1, { 0x00000000 } },
     { 192, 1, { 0x00000000 } },
     { 193, 1, { 0x00000000 } },
     { 194, 1, { 0x00000000 } },
     { 195, 1, { 0x00000000 } },
+    { 196, 1, { 0x00000000 } },
+    { 197, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4519,6 +4519,135 @@ static void test_cam_field_window_family(void) {
     ok(tls_be32_ld((const void *)(uintptr_t)(h + 0x4u)) == saved_h,
        "the handle's pointer word was put back");
 }
+/* =============================================================================================
+ * 5c.46 AP-GW (BATCH 47): `test_gx_light_attn` - `fn_80615700` (retail 0x80615700, `size:0x1C` =
+ * 28 B, 7 instructions): SIX `stfs` into `obj+0x10`, `+0x14`, `+0x18`, `+0x1C`, `+0x20`, `+0x24`
+ * and a `blr`. No frame, no callee, no branch, no load - the whole body is six stores.
+ *
+ * THE ANSWER IS SIX WORDS, so the test states three different things about them and each one rules
+ * out a different wrong body:
+ *
+ *   (1) THE MAPPING - `w0..w5` are the six arguments IN ORDER. The values are 1.0..6.0, so any
+ *       transposition, any wrong displacement and any repeated store is a failed check.
+ *   (2) THE BITS - read back as `f32` through `tls_bef32_ld`, the same six words are 1.0..6.0, which
+ *       is the assertion a HOST little-endian store cannot pass (the bits would be reversed and the
+ *       float would be garbage, and `bits_of` alone would still "agree" if BOTH sides were host
+ *       stores - which is why this check reads them as floats).
+ *   (3) THE VALUE IS NOT COMPUTED - the six specials (+0.0, -0.0, +INF, -INF, a qNaN with payload 1
+ *       and the smallest denormal) come back BIT-IDENTICAL. A body that put a value through the FPU
+ *       answers 0x00000000 for -0.0 and quiets the NaN.
+ *
+ * AND FOUR MORE ABOUT EVERYTHING THE SIX STORES MUST NOT DO: the two boundary words, the rest of the
+ * object, a zero-on-a-poison-seed call (a no-op body fails it), a second call that overwrites, and a
+ * second OBJECT that must receive its own values - the last one is the check that the body uses r3
+ * rather than a fixed address, which a one-object test cannot make.
+ * ============================================================================================= */
+static void test_gx_light_attn(void) {
+    const u32 o = TLS_CASE_GXL_OBJ;
+    const u32 o2 = TLS_CASE_GXL_OBJ + 0x100u;   /* a SECOND object: r3 must be USED, not assumed */
+    u32 k;
+    static const u32 arg1[6] = { 0x3F800000u, 0x40000000u, 0x40400000u,
+                                 0x40800000u, 0x40A00000u, 0x40C00000u };   /* 1.0 .. 6.0 */
+    static const u32 spec[6] = { 0x00000000u, 0x80000000u, 0x7F800000u,
+                                 0xFF800000u, 0x7FC00001u, 0x01010101u };
+
+    /* the object and its neighbours start as POISON: a store that does not happen leaves it */
+    for (k = 0; k < 0x10u; ++k)
+        tls_be32_st((void *)(uintptr_t)(o + 4u * k), 0x5A5A5A5Au);
+    tls_be32_st((void *)(uintptr_t)(o + 0x0Cu), 0xA5A5A5A5u);
+    tls_be32_st((void *)(uintptr_t)(o + 0x28u), 0x3C3C3C3Cu);
+
+    fn_80615700((void *)(uintptr_t)o,
+                f32_of(arg1[0]), f32_of(arg1[1]), f32_of(arg1[2]),
+                f32_of(arg1[3]), f32_of(arg1[4]), f32_of(arg1[5]));
+
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x10u)) == arg1[0] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x14u)) == arg1[1] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x18u)) == arg1[2] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x1Cu)) == arg1[3] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x20u)) == arg1[4] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == arg1[5],
+       "the six words at obj+0x10..+0x24 are the six arguments IN ORDER - 1.0, 2.0, 3.0, 4.0, 5.0, "
+       "6.0 - so a transposition, a repeated store or a wrong displacement fails here");
+
+    ok(get_f32(o + 0x10u) == 1.0f && get_f32(o + 0x14u) == 2.0f && get_f32(o + 0x18u) == 3.0f &&
+       get_f32(o + 0x1Cu) == 4.0f && get_f32(o + 0x20u) == 5.0f && get_f32(o + 0x24u) == 6.0f,
+       "and read back as FLOATS they are 1.0 .. 6.0: the stores are big-endian WORD copies, which is "
+       "what a host `*(f32 *)` store cannot produce");
+
+    /* THE BITS: six specials, written over the six slots, must come back unchanged */
+    fn_80615700((void *)(uintptr_t)o,
+                f32_of(spec[0]), f32_of(spec[1]), f32_of(spec[2]),
+                f32_of(spec[3]), f32_of(spec[4]), f32_of(spec[5]));
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x10u)) == 0x00000000u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x14u)) == 0x80000000u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x18u)) == 0x7F800000u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x1Cu)) == 0xFF800000u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x20u)) == 0x7FC00001u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == 0x01010101u,
+       "the six SPECIALS come back BIT-IDENTICAL - +0.0, -0.0 (0x80000000, which `a + 0.0f` would "
+       "turn into 0x00000000), +INF, -INF, a qNaN with payload 1 and the smallest denormal, so the "
+       "body copies bits and computes nothing");
+
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x00u)) == 0x5A5A5A5Au &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x04u)) == 0x5A5A5A5Au &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x08u)) == 0x5A5A5A5Au &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x0Cu)) == 0xA5A5A5A5u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x28u)) == 0x3C3C3C3Cu &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x2Cu)) == 0x5A5A5A5Au,
+       "and the words BELOW and ABOVE the window are untouched - obj+0x0C, obj+0x28 and the rest of "
+       "the object keep their poison, so the six stores are 4 bytes each at exactly those six offsets");
+
+    /* ALL SIX ZERO over a poison seed: a no-op body passes nothing here */
+    for (k = 0; k < 0x10u; ++k)
+        tls_be32_st((void *)(uintptr_t)(o + 4u * k), 0x5A5A5A5Au);
+    fn_80615700((void *)(uintptr_t)o, f32_of(0u), f32_of(0u), f32_of(0u),
+                f32_of(0u), f32_of(0u), f32_of(0u));
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x10u)) == 0u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x14u)) == 0u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x18u)) == 0u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x1Cu)) == 0u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x20u)) == 0u &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == 0u,
+       "six +0.0 arguments over a 0x5A5A5A5A seed leave six ZEROS: every one of the six stores "
+       "really happened, which is the check a `dropped store` cannot pass");
+
+    /* A SECOND CALL OVERWRITES ALL SIX - no `first call only` body, no stale slot */
+    fn_80615700((void *)(uintptr_t)o,
+                f32_of(spec[0]), f32_of(spec[1]), f32_of(spec[2]),
+                f32_of(spec[3]), f32_of(spec[4]), f32_of(spec[5]));
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x10u)) == spec[0] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == spec[5],
+       "and a SECOND call overwrites all six slots - the first and the last are the new arguments, "
+       "not the previous call's");
+
+    /* THE SECOND OBJECT: the body must write where r3 points, so each object keeps its own six */
+    for (k = 0; k < 0x10u; ++k)
+        tls_be32_st((void *)(uintptr_t)(o2 + 4u * k), 0x3C3C3C3Cu);
+    fn_80615700((void *)(uintptr_t)o2,
+                f32_of(arg1[5]), f32_of(arg1[4]), f32_of(arg1[3]),
+                f32_of(arg1[2]), f32_of(arg1[1]), f32_of(arg1[0]));
+    ok(tls_be32_ld((void *)(uintptr_t)(o2 + 0x10u)) == arg1[5] &&
+       tls_be32_ld((void *)(uintptr_t)(o2 + 0x14u)) == arg1[4] &&
+       tls_be32_ld((void *)(uintptr_t)(o2 + 0x24u)) == arg1[0],
+       "a SECOND object receives its OWN six values (the arguments in reverse) at its own +0x10..+0x24");
+
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x10u)) == spec[0] &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == spec[5],
+       "and the first object still holds its own six - the body used r3 and did not write one fixed "
+       "address twice");
+
+    /* THE WIDENED-STORE WITNESS: an all-ones argument just below +0x28 must not reach it */
+    for (k = 0; k < 0x10u; ++k)
+        tls_be32_st((void *)(uintptr_t)(o + 4u * k), 0x5A5A5A5Au);
+    tls_be32_st((void *)(uintptr_t)(o + 0x28u), 0x3C3C3C3Cu);
+    fn_80615700((void *)(uintptr_t)o, f32_of(0xFFFFFFFFu), f32_of(0xFFFFFFFFu), f32_of(0xFFFFFFFFu),
+                f32_of(0xFFFFFFFFu), f32_of(0xFFFFFFFFu), f32_of(0xFFFFFFFFu));
+    ok(tls_be32_ld((void *)(uintptr_t)(o + 0x24u)) == 0xFFFFFFFFu &&
+       tls_be32_ld((void *)(uintptr_t)(o + 0x28u)) == 0x3C3C3C3Cu,
+       "an all-ones last argument lands at +0x24 and STOPS: +0x28 keeps its poison, so the `stfs` "
+       "is a four-byte store and not a widened one (trap (WWWW) in a store-only body)");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4713,6 +4842,10 @@ int main(void) {
     tls_flush();
     /* AP-GV: ALL FOUR bodies of the window - four landed functions, one planted object. */
     test_cam_field_window_family();
+    tls_flush();
+    /* AP-GW: SIX CONSECUTIVE FLOAT STORES - the mapping, the bits, the store's EXTENT, and the
+     * second OBJECT. Case memory only, so nothing is restored. */
+    test_gx_light_attn();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

@@ -7484,3 +7484,138 @@ table, the two header prototypes.
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 56. AP-GW (BATCH 47): SIX STORES AND NO RETURN - the first kind whose answer is six words, and the first body whose observable is a store EXTENT
+
+`fn_80615700` (retail **0x80615700**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:60`), now
+`port/code/gx_light.c` - a **NEW unit** (34). Six consecutive `stfs` into `obj+0x10..+0x24` and a `blr`:
+NO frame, NO callee, NO branch, NO load, NO indirect site, NO data reference. It takes the object in `r3`
+and the six floats in `f1..f6`; the canonical signature is `(void *obj, f32 a..f)` and the tree's
+`(void)` declarations in three units are inert.
+
+```
+python tools/port_platform.py     -> 5/5 + 34/34 units (a NEW unit)
+                                     91 + 49 + 793 passed (was 784: +9 test_gx_light_attn)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (69 kinds, was 68)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 68 10 of 10 (pat, sd) cells
+python build/asm_diff.py          -> src vs retail: 7 = 7 instructions / 28 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 7 cited / 0 uncited
+python build/a22_third.py         -> THIRD READING (kind 68): 58 compared, 0 mismatched, 10 of 10 cells;
+                                     displacements AND the f1..f6 mapping parsed from the retail text;
+                                     sensitivities 18 / 18 / 24 / 24 / 27 / 24 of 29 rows
+python build/a22_mutations.py     -> SIX mutations: 18 / 18 / 24 / 24 / 27 / 24, every one AGREEing with
+                                     a DERIVED prediction ; control 0
+python tools/port_code_proto.py   -> 73 = 73 + 0 ; call sites 29 = 18 + 11 (UNCHANGED shape)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> closure 173 -> 172 bodies ; 74 876 -> 74 848 PPC bytes (-28)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) an ELEVENTH time)
+python tools/port_code_price.py   -> 181 = 180 + 1             (UNCHANGED - it is not one of the 181)
+```
+
+### 56.1 THE ANSWER IS SIX WORDS, SO THE CENSUS HAD TO LEARN A NEW SHAPE
+
+Every kind before this one had exactly one answer: a return word, or a word the body wrote, or a log
+digest. `fn_80615700` writes **six** words into one 24-byte window, returns nothing (the retail leaves
+`r3` unread), and its six stores are identical except for the displacement and the FPR. So the report
+arm prints **fifteen fields** - `sd=`, the six arguments `a=..f=`, the six stored words `w0=..w5=`, and
+the two boundary words `lo=`/`hi=` - with the inputs first and the answers last so a third reading can
+work left to right without the lattice.
+
+The **two boundary words are not decoration**: `stfs` is a four-byte store, so `obj+0x0C` and
+`obj+0x28` are simultaneously the store's EXTENT proof and the address proof, exactly as AP-GO's and
+AP-GP's poisons were. The test states it directly with an all-ones last argument: `+0x24` becomes
+`0xFFFFFFFF` and `+0x28` keeps its poison.
+
+### 56.2 (FFFFFF): THE ORACLE IS ALSO AN INPUT DOMAIN, AND A SIGNALLING NaN IS OUTSIDE IT
+
+`cpu.h` models the FPR file as `f64 fpr[32]`, and every `stfs` model in `port/code/oracle_ref.c` spells
+the store as `bits_of_f32((f32)c->fpr[n])`. That round trip is exact for every value the case plants -
+**MEASURED**, not assumed: `+0.0`, `-0.0`, `+INF`, `-INF`, a qNaN with a payload, and the smallest
+denormal all survive it unchanged. It is **not** exact for a signalling NaN: on x86-64 the d2s
+conversion quietens it, and `0x7F800001` comes back as `0x7FC00001` (measured with a two-line program
+before the case was written).
+
+**So an sNaN cannot be a case input.** The port copies bits (`tls_bef32_st` assembles and stores four
+bytes), the oracle converts, and planting an sNaN would make the comparison measure **the model's
+conversion** against the body's store - a model difference wearing a body difference's clothes. The
+specials cell therefore carries a **qNaN with payload 1** (`0x7FC00001`, which round-trips) and the
+**smallest denormal** (`0x01010101`, which round-trips and is byte-palindromic, so it is also a
+witness the host-endian mutation cannot see). The trap is not about this body: it is about the
+instrument, and it applies to every future kind whose input is a float.
+
+### 56.3 THE BLINDNESS SETS ARE ONE PREDICATE, STATED TWICE
+
+The lattice is **five argument patterns x two seeds** = 10 cells over the 29 ordinals kind 68 gets
+(`2 048 / 69`), and each pattern exists to be blind to one class of error: `distinct` (blind to
+nothing), `specials` (the -0.0 and the qNaN separate bit-copy from arithmetic), `pairs equal`,
+`triples equal`, `all six zero`. The seed half is what witnesses a dropped store: `sd = 0` puts
+`0x5A5A5A5A` in all six slots (a word no argument can produce), `sd = 1` puts ZERO everywhere - the
+coincidence row, where a dropped store of a `+0.0` argument leaves the same word behind.
+
+The shape census prints the blindness sets it DERIVES from a restatement of that table:
+
+```
+kind 68 rows on which a VALUE-level error is invisible (all six arguments equal): 5 of 29
+kind 68 rows on which a HOST-ENDIAN store is invisible (all six byte-palindromic): 5 of 29
+kind 68 rows on which the TRIPLE swap is invisible ((a,b,c) == (d,e,f)): 11 of 29
+kind 68 rows on which the a0/a1 swap is invisible (a == b): 11 of 29
+kind 68 rows on which a DROPPED first store is invisible (a == the seed): 5 of 29 ; and a
+DROPPED last store (f == the seed): 2 of 29
+```
+
+and the mutation suite prints the **complement** of the same predicate as its prediction: 29 - 11 = 18,
+29 - 11 = 18, 29 - 5 = 24, 29 - 5 = 24, 29 - 2 = 27, 29 - 5 = 24 - which is exactly what it measured.
+That is (VVVVV) applied rather than quoted: **the rows an invariant must excuse are the rows a mutation
+cannot see**, and here the same predicate is written twice, from opposite sides, by two instruments that
+share no code. A drift between the 18/18/24/24/27/24 and the 11/11/5/5/2/5 is a defect in one of them.
+
+**(IIIII) COLLECTED AGAIN, AND THIS TIME IT MOVED EVERY OLD KIND'S CENSUS.** `TLS_CASE_KINDS` 68 -> 69
+moved every kind's ordinal count from 30 to 29 with NO hand edit: kinds 63/64/65/66/67 now print
+`answer census {0: 17, ...}` where AP-GV printed `{0: 18, ...}`, and their "wrong displacement visible"
+line moved `14 of 30` -> `14 of 29`. Nothing regressed - the formulas divide by the constant - and the
+fixture table had to be re-emitted (`--write-fixtures`, (PPPPP)), which is the batch's one mechanical
+step: TLS_CASE_KINDS changed, so every fixture INDEX points at a different case.
+
+### 56.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 33 -> **34**; checks 784 -> **793**; `port_code_check` **2048 / differing 0 over 69
+kinds**; the census PASS with kind 68's block **above the verdict**; proto **73 = 73 + 0**; the closure
+**173 -> 172** bodies and **74 876 -> 74 848** PPC bytes (-28, the body's own size).
+
+**UNMOVED AND SAID SO**: the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**); the data layer
+(**642**, no data move - the body has no data reference at all); the boot-order census (**READY 165 /
+BLOCKED 15**, (OOOOO) an ELEVENTH time); `port_build --be` (989/989); host names; the native link's 180
+stubs; `--entry`'s halt; `port_code_price`'s 181 = 180 + 1 (the body is reached from `asm` blocks only,
+so it was never one of the 181); the proto call sites (29 = 18 + 11 - a FIFTH invertible `(void)`
+declaration, no call site anywhere outside an `asm` block).
+
+**REFUSED**: **an sNaN in the specials cell** (56.2 - the oracle's `f64` FPR quietens it, so the row
+would measure the model); **a name** (the symbol map calls it `fn_80615700` at line 14287; the six
+offsets `0x10..0x24` match the GX light object's `a0,a1,a2,k0,k1,k2` slots and the neighbouring symbols
+are `GXInitLightDistAttn`/`GXInitLightSpot`/`GXInitLightObj`, but that is an observation about the
+layout, not a name the retail gives this body, so the layer keeps the `fn_` name exactly as it did for
+every other unnamed body); **a fixture row for kind 68** (fifteen named fields including a 24-byte
+window whose ANSWER is the window - `fixture.bits[16]` cannot describe it, and the skip list in
+`port_code_check.py` now says so); **a second body in the same unit** - `GXInitLightDistAttn` (36 B,
+0x80615D20) and `fn_80478198` (32 B) are priced and named as next, and landing three bodies in one batch
+would have had the pair's proof and this one's in one untested step.
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged, and that body still reads **69 `bl`s to 25 DIRECT targets: 12 native / 0 in the gap / 13
+NEITHER, i.e. UNMOVED** - this batch's body is not one of the root's 25, the chain reached it at
+**depth 4** - with 9 indirect sites and 11 unplaced words.
+
+**INTRODUCED**: `fn_80615700` in `port/code/gx_light.c` (the 34th unit); **kind 68**
+(`TLS_CASE_LIGHTATTN`, 69 kinds) with its five-pattern/two-seed lattice, its write arm (the
+twenty-ninth "above every range arm" arm) and its fifteen-field report arm; `build/a22_third.py` and
+`build/a22_mutations.py` (in `build/`, which is gitignored, like their twenty-one predecessors); the
+kind-68 census block and the `PAT68`/`bswap32` helpers in the a6 census; `test_gx_light_attn` (9
+checks); the re-emitted fixture table; the header prototype.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

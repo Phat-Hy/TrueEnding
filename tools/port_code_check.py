@@ -305,7 +305,8 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67,
+                    68):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -392,6 +393,13 @@ def fixture_table_lines(per_kind=3):
             #    `f ^ 0x000FFC00`, so the two kinds have to stay separate even though the FIELDS are
             #    identical. Its proof is the 2 048-case comparison, `code_test.c`'s
             #    `test_texture_extent_hi()`, kind 62's census in `build/a6_shape.py` and `build/a17_third.py`.
+            # 68 TLS_CASE_LIGHTATTN (AP-GW) has NO return word at all - the body is six `stfs` and a
+            #    `blr` - so its line is fifteen NAMED fields: the seed selector, the six arguments and
+            #    the six stored words plus the two boundary words. A fixture row holds sixteen words
+            #    and would have to describe a 24-byte window whose ANSWER is the window; its proof is
+            #    the 2 048-case comparison, `code_test.c`'s `test_gx_light_attn()`, the kind-68 census
+            #    and invariants in `build/a6_shape.py`, `build/a22_third.py` (which re-derives the six
+            #    displacements and the f1..f6 mapping from the RETAIL text) and `build/a22_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:
