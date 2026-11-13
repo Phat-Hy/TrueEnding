@@ -83,7 +83,7 @@ class Disc:
         self.f.seek(base + idx * CLUSTER)
         raw = self.f.read(CLUSTER)
         enc = raw[HASH_SIZE:HASH_SIZE + DATA_SIZE]
-        iv = struct.pack(">Q", idx) + b"\x00" * 8
+        iv = (b"\x00" * 8 + struct.pack(">Q", idx)) if os.environ.get("IV_LAST") else (struct.pack(">Q", idx) + b"\x00" * 8)
         return AES.new(self.title_key, AES.MODE_CBC, iv).decrypt(enc)
 
     def _rel(self, p_off):
@@ -248,6 +248,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
 

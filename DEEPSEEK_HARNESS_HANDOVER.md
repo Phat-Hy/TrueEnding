@@ -80,13 +80,31 @@
 > **data offset field is wrong on this image** (the boot magic only appears at `part+0x20000`), the **FST offset is
 > stored in 4-byte units** (`0x203340 * 4 = 0x80CD00`, where the root reads `01000000 00000000 00003279` = 12 921
 > entries), and **file offsets are word-scaled while sizes are bytes** (with both scaled, `filesystem.pkh` came out
-> 4x too big; with neither, 4x too small; the correct one reproduces **755 268 bytes**, exactly the length the
-> runner's own DVD log reports). **The extracted tree is 12 895 files / 9.54 GB and it does NOT boot:**
-> `[TLS Frame 0] PC: 0x806256F8 (CXUncompressLZ+0x118)` then a pinned `fn_804714B0+0x7C`, no sequence, and
-> `[StoreWatch] 370 028 889` against the good tree's `605 564 373` - i.e. it stalls in the loader, presumably on a
-> file the walk skipped (18 path collisions, 13 non-printable names, 4 empty-name entries were skipped rather than
-> guessed). **Do not measure on this tree**; a restored `orig/` from the owner's backup is the fix, and the
-> extractor is the fallback that still needs those 35 entries explained.
+> 4x too big; with neither, 4x too small; the correct one reproduces **755 268 bytes**).
+> **Track A's copy of `orig/` is a truncated copy of THIS reconstruction** (229 files: the three `.pk`/`.pkh` triples
+> hash-identical to mine, then an alphabetical cutoff at `sound/stream/BGM_BATT301_BatLast.brstm`), so **no pre-event
+> asset tree exists anywhere on the machine**, and neither side should swap or delete a tree.
+>
+> **§5a The extraction is CONTENT-VERIFIED where it can be, and the boot still fails - so the defect is narrow.**
+> Evidence the mapping is right: `config.ini` decodes as readable ASCII (`DebugMenuType Default / BootSequence
+> DebugMenu`), `sound/stream/*.brstm` start `RSTM`, `movie/*.thp` start `THP`, the FST **name table is 100 %
+> printable ASCII** across a multi-cluster read, `pack/filesystem.pkh` starts with a sane big-endian offset table, and
+> **all 26 distinct files the pre-event run reads are present with exactly the size the guest's own read log reports**
+> (142 reads checked: 0 missing, 0 short) - which also confirms the size unit independently. Two extractor runs
+> produce an identical tree, so it is deterministic. **What still fails:** the guest stalls in the loader -
+> `[TLS Frame 0] CXUncompressLZ+0x118`, then pinned at `fn_804714B0+0x7C`, `[StoreWatch] 370 028 889` against the
+> good tree's `605 564 373` - and the pre-event DVD trace shows it reading `pack/filesystem.pk` from frame 3 onward,
+> which never happens here, so the stall is between read #22 (`preload/boot.pk`, 1 395 999 B, present, correctly
+> sized) and read #23.
+>
+> **§5b The per-cluster IV was tested and is NOT the fix.** A wrong IV corrupts exactly 16 bytes per 31 744
+> (invisible in file headers, fatal to a compressed stream), so `IV_LAST=1` re-extracts the whole tree with the index
+> in the last 8 IV bytes: only **264 bytes of `boot.pk`** differ, the self-check still PASSes, and the guest moves
+> from a **loader spin to idle** (`SelectThread+0x150`, `[StoreWatch] 188 032 795`) - different behaviour, still no
+> sequence, so neither convention boots and `IV_LAST` is a diagnostic knob, not the answer. The tree is kept on the
+> default (index-first) variant. The **34 skipped entries** (18 path collisions, 13 non-printable names, 4
+> empty-name) are the remaining suspect list, together with a single wrong per-entry offset - which only an
+> independent FST table can catch, and Track A has offered to build one.
 >
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
