@@ -2,6 +2,103 @@
 
 ## NEXT SESSION — START HERE
 
+> **§5c.46 AP-BT (THE LAST SECTION): THE FIELD A/B IS MEASURED — aurora 8.9 fps vs the fallback's 18.0 fps at the
+> same frames, and the round trip is 46 ms of a 112 ms field frame — BUT THE SESSION ENDED WITH THE WORKSPACE
+> HALF-BROKEN: the extracted disc tree and the GCC toolchain were DELETED by the removal of
+> `G:/Program/TrueEnding-TrackA` while this session was running, so the tree now has a runner binary it cannot
+> rebuild and an asset tree that boots to a stall.** Read §0 before touching anything.
+>
+> **§0 THE STATE, and it is not the state AP-BS left.** `git` is clean at **3e99b95f** (AP-BS) and no source byte
+> moved, but three things outside git changed mid-session and every one of them is a trap:
+> 1. **`orig/` was EMPTY when this session started** (`orig/main.dol` missing: the runner could not load a DOL at
+>    all). It was restored from the sibling checkout's `orig/` (main.dol **SHA-256 `398FE2CA…`**, SHA-1
+>    `ed4f97b8…`, 8 178 976 B - the file the project's own `main.dol.sha1` names) plus junctions to its `DATA/`,
+>    `sys/`, `UPDATE/`. Every measurement below ran on that restored tree, and it reproduces AP-BS's guest exactly
+>    (`[StoreWatch] hook calls=605 564 373` over 400 frames, identical to the recorded number).
+> 2. **Mid-session that sibling checkout was deleted** (its brief said it was "redundant once the push succeeds"),
+>    which took **`orig/DATA`** (the disc assets) and **`tools/w64devkit`** (the compiler) with it. The junctions
+>    dangle; the last rebuild attempt fails with `FileNotFoundError` on `gcc.exe`.
+> 3. **`build/recomp/tls_runner.exe` is therefore `17BFAC11…`** - a build of AP-BS's sources PLUS this session's
+>    two inert instruments (below), NOT the tree's binary (**7CD3FF41…** is what HEAD builds). It cannot be rebuilt
+>    until a compiler is restored. **Do not quote either hash for a new number without saying which one ran.**
+>
+> **§1 THE FIELD A/B (the brief's item 2, and it is now answered).** Two 2 200-frame runs, one per arm, same input
+> script, saves deleted, `--window --minimized --novsync --fps 60`, runner **7CD3FF41**, DLL **`6E7D7182…`**
+> (`logs_ap/dll_backup/`), handover **1 680** and **261 681 vtx / 70 batches** at guest 2 100 in both arms (the
+> RENDER-mode check AP-BS §3 asks for):
+>
+> | arm | renderer | field 1 890-2 190 CPU | Gfx/Present | total | fps | ns/block |
+> |---|---|---|---|---|---|---|
+> | A1 | **aurora** (`TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) | **58.00 ms** | **52.36 ms** | **111.76 ms** | **8.9** | 180.7 |
+> | B1 | **fallback GX** (`TLS_LAYER=1`, no `TLS_AURORA`) | **48.06 ms** | **6.16 ms** | **55.64 ms** | **18.0** | 149.7 |
+>
+> Frame 2 100 (the expensive end): aurora **92.19 / 75.28 / 167.47 ms (6.0 fps)**, fallback **77.33 / 7.70 /
+> 85.04 ms (11.8 fps)**; frame 180 CPU **9.54 / 9.40**, frame 300 **10.13 / 9.05**, frame 390 **12.33 / 12.03**
+> - the guest CPU is the same in both arms to a few percent, so **the whole field gap is the promotion: +46.2 ms of
+> Gfx and +9.9 ms of CPU** (the CPU half is the byte-wise tap, AP-BS §4's 10 ms, still unlanded on this branch).
+> **So the plan's §13 premise is stale in the field too, not just at boot: 48-58 ms of guest CPU at 321 000 blocks is
+> 150-181 ns/block, against the plan's "150-200 ms / ≈470 ns".** The 3-6 fps a playtest reports is the aurora arm on
+> a busier host (AP-BS §8: the gate's own run measured 6.9 fps at frame 2 100).
+>
+> **§2 THE STALL HAZARD, REPRODUCED.** Of four aurora-armed 2 200-frame runs, **two stalled**: the guest never
+> reached `Seq: Game`, `GX: 0 vtx` at 2 100, and the field window reads **12.80 ms CPU / 60 fps** - a 5x "speedup"
+> that is a load-stall (AP-BS §3's hazard, now seen on 2 of 4). A stalled run measures nothing; every row above
+> names its mode.
+>
+> **§3 WHAT WAS BUILT AND NOT LANDED, deliberately.** Two inert instruments, saved as
+> **`logs_ap/apbt_instruments.patch`** (gitignored) instead of committed, because **a runner byte that moves owes a
+> gate PASS and no gate could be run once the assets were gone**:
+> * the hook census (plan experiment 2): `#ifndef TLS_PERF_NOWATCH` around `host_watch_os_current_thread` +
+>   `host_watch_addrs` + the every-8-block task-vtable watch (`recomp/host_runner.c`);
+> * the diagnostic-ring census (part of experiment 3): `#ifndef TLS_PERF_NODIAG` around
+>   `tls_record_recent_call` + `tls_tail_push`, the six stores per dispatched block inside
+>   `dolrecomp_dispatch_replacement` (`recomp/replacements.c`);
+> * **`TLS_PRESENT_SPLIT=1`**, which had not existed on this branch: it times the publish's **feed** and
+>   **readback** separately (`aurora_live_host.c`) and the **blit** (`gfx_d3d11.c`), guest-frame-tagged like AP-BX's.
+>   This is the instrument that prices AP-CB Stage 2, and the two runs that could have carried it were the two that
+>   stalled, so **the split is built but unmeasured** - that is the first run of the next session.
+>
+> **§4 AP-CB STAGE 2, re-scoped with the field number, and the decision it still needs.** The lever is real and now
+> sized: aurora's present is **+46 ms on a 112 ms field frame**, and by AP-BX/AP-BY's decomposition the removable
+> half is the readback wait plus the CPU blit (this branch has the *uncached* blit, so it pays more than track-b's
+> cached one). But it is not a drop-in: **main has no Stage 1 at all** (the GPU resample lives only on track-b),
+> Stage 2 needs a fork patch to aurora's `requiredFeatures`, a new DLL ABI and a D3D11 shared-handle + fence path,
+> **and a GPU resample is not bit-identical to the CPU 4-tap filter (AP-CD measured ±1 LSB on 12/12 frames), so it
+> moves both gate references.** The brief's "no pixel may change" and Stage 2 cannot both hold; the honest order is
+> (i) restore the toolchain and assets, (ii) run `TLS_PRESENT_SPLIT=1` on a RENDER run to price the readback and
+> the blit, (iii) only then ask the owner to approve the re-record that Stage 2 costs.
+>
+> **§5 THE ASSET RECOVERY, its state, and the trap in it.** The only remaining copy of the assets is
+> `roms/TheLastStory.iso`, so `tools/extract_disc_data.py` (new, committed) reads the Wii partition table, decrypts
+> the game partition (common key + the ticket's title key, AES-128-CBC, IV = cluster index), walks the FST and writes
+> the tree. It is **not a standard image**, and three of its quirks cost this session most of its time: the partition
+> **data offset field is wrong on this image** (the boot magic only appears at `part+0x20000`), the **FST offset is
+> stored in 4-byte units** (`0x203340 * 4 = 0x80CD00`, where the root reads `01000000 00000000 00003279` = 12 921
+> entries), and **file offsets are word-scaled while sizes are bytes** (with both scaled, `filesystem.pkh` came out
+> 4x too big; with neither, 4x too small; the correct one reproduces **755 268 bytes**, exactly the length the
+> runner's own DVD log reports). **The extracted tree is 12 895 files / 9.54 GB and it does NOT boot:**
+> `[TLS Frame 0] PC: 0x806256F8 (CXUncompressLZ+0x118)` then a pinned `fn_804714B0+0x7C`, no sequence, and
+> `[StoreWatch] 370 028 889` against the good tree's `605 564 373` - i.e. it stalls in the loader, presumably on a
+> file the walk skipped (18 path collisions, 13 non-printable names, 4 empty-name entries were skipped rather than
+> guessed). **Do not measure on this tree**; a restored `orig/` from the owner's backup is the fix, and the
+> extractor is the fallback that still needs those 35 entries explained.
+>
+> **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
+> **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
+> access=read address=0x62a400000038`, then `Buffer mapping Aborted: Buffer was destroyed before mapping was
+> resolved` and a `std::terminate` in `__gnu_cxx::__trap_terminate_handler` during teardown. The numbers above are
+> on **`6E7D7182…`** (AP-BR's gate-green DLL, copied back from `logs_ap/dll_backup/`). **Check the hash before any
+> run**; a hash-only difference is a different renderer.
+>
+> **§7 Housekeeping: the track-a push is already done, and the local ref is what lies.** `git ls-remote origin
+> refs/heads/track-a` reads **`c007a685`** - the same commit the local `track-a` points at - so the 40 commits are
+> on the remote and `git push --dry-run origin track-a` says "Everything up-to-date". The local `origin/track-a`
+> ref is stale at `41238a96`, which is why `rev-list --count origin/track-a..track-a` reads 40 (the same class as
+> AP-BS's "a dry-run fetch does not update refs" trap: read the remote, not the ref). Still to do:
+> `docs/NEXT_SESSION_TRACK_A.md` and `docs/TRACK_A_AGENT.md` are untracked, and **`tools/w64devkit` must be
+> reinstalled** (it was never in git; it lived in the deleted checkout). **No gate was run and no gate is claimed**
+> - the binary on disk is not the tree's, so a gate on it would be evidence about the wrong thing.
+
 > **§5c.46 AP-BS (THE LAST SECTION): THE PERFORMANCE PLAN'S PREMISE IS FALSIFIED AT THE FRAMES IT NAMES — THE
 > GUEST CPU IS 10-13 ms, NOT 150-200 ms, AND AURORA'S PRESENT PATH IS ~3x THE FALLBACK'S.** The plan appended by
 > `5e416a65` (§13 below) measured "150-200 ms of guest CPU per frame at 321 000 blocks, ~470 ns/block" and sent
