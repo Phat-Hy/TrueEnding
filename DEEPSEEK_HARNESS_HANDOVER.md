@@ -97,6 +97,25 @@
 > which never happens here, so the stall is between read #22 (`preload/boot.pk`, 1 395 999 B, present, correctly
 > sized) and read #23.
 >
+> **§5c THE VERDICT: THE IMAGE IS NOT A FAITHFUL DUMP, AND NO EXTRACTION FROM IT WILL BOOT.** Track A built an
+> independent FST + content table from the same ISO (docs/FST_TABLE_TRACK_A.tsv, docs/FST_CONTENT_TRACK_A.tsv,
+> written from the format without reading this repo's extractor). **All 26 distinct files the pre-event boot reads
+> are byte-identical between the two reads - first 16 bytes AND SHA-256 of the first 4 KB - 26 of 26, 0 differing,
+> 0 missing.** (The 26th only differs in NAME CASE: their table has sound/lastworld.brsar, this tree has
+> sound/LastWorld.brsar, identical RSAR payload 52534152… / 445bacf8….) Two independent implementations of
+> the same image agreeing on every byte the boot touches means **the reconstruction is not where the difference
+> lies**, and the image's own damage signature says the source is the problem: **17 corrupt FST entries** (all under
+> sound/stream, claimed file sizes summing to **20.43 GiB on a 7.93 GiB disc**), and **two unusable header fields**
+> (oot.bin+0x428 short by 51 293 B; the partition data-size at  x2BC short of config.ini's own offset by
+> 826 MB). Verdict, stated so nobody spends another session on the extractor: **oms/TheLastStory.iso cannot
+> rebuild the pre-event orig/; the gate stays blocked until a good dump or the owner's backup returns.**
+>
+> **§5d The clamp correction landed (Track A's catch).** Sizes are now bounded by the next higher file offset rather
+> than by EOF: clamping to EOF would write a plausible-length file with the *next* file's bytes on its tail - a
+> silent way to feed the guest corrupt data, and exactly what happened to the 17 corrupt sound/stream entries.
+> Effect: 2 files shrank (total 9.55 GB -> 5.33 GB), self-check still ilesystem.pkh = 755 268 PASS, and the boot
+> signature is **unchanged** (39 reads / 145 decompressions / SelectThread+0x150 / StoreWatch 188 032 795), which
+> is the proof the clamp only touched files outside the boot set.
 > **§5b The per-cluster IV was tested and is NOT the fix.** A wrong IV corrupts exactly 16 bytes per 31 744
 > (invisible in file headers, fatal to a compressed stream), so `IV_LAST=1` re-extracts the whole tree with the index
 > in the last 8 IV bytes: only **264 bytes of `boot.pk`** differ, the self-check still PASSes, and the guest moves

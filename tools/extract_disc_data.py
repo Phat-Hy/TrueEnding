@@ -197,6 +197,16 @@ def main():
         paths[i] = p
         if t == 1:
             stack.append((ln, p))
+    # BOUND EVERY SIZE BY THE NEXT HIGHER OFFSET (Track A's correction, AP-BT): 17 FST entries under
+    # sound/stream carry a w2 far larger than the gap to the next file, so clamping to EOF instead
+    # writes a plausible-length file with the NEXT file's bytes glued on its tail - a silent way to
+    # feed the guest corrupt data. The next-offset bound is the container's own statement of extent.
+    file_offs = sorted({e[2] * 4 for e in entries if e[0] == 0}, )
+    next_off = {}
+    for i, e in enumerate(entries):
+        nxt = next((o for o in file_offs if o > e[2] * 4), None)
+        next_off[i] = (nxt - e[2] * 4) if (e[0] == 0 and nxt is not None) else None
+    clamped = 0
     n_files = n_dirs = 0
     skipped = 0
     total = 0
@@ -212,6 +222,9 @@ def main():
             os.makedirs(dst, exist_ok=True)
             continue
         n_files += 1
+        if next_off.get(i) is not None and ln > next_off[i]:
+            ln = next_off[i]
+            clamped += 1
         # Offsets are word-scaled in this image (4-byte units) and sizes are plain bytes: the
         # difference between two consecutive entries' offsets is exactly the previous entry's size
         # divided by four, and filesystem.pkh comes out at 755 268 bytes - the length the runner's
@@ -242,7 +255,7 @@ def main():
         if n_files % 500 == 0:
             print(f"  {n_files} files, {total / 1e9:.2f} GB", flush=True)
 
-    print(f"extracted {n_files} files / {n_dirs} dirs, {total} bytes ({skipped} skipped, {empties} empty-name, {badnames} non-printable)")
+    print(f"extracted {n_files} files / {n_dirs} dirs, {total} bytes ({skipped} skipped, {empties} empty-name, {badnames} non-printable, {clamped} size-clamped)")
     pk = os.path.join(OUT, "pack", "filesystem.pkh")
     sz = os.path.getsize(pk) if os.path.exists(pk) else -1
     print(f"SELF-CHECK filesystem.pkh = {sz} (expect 755268): {'PASS' if sz == 755268 else 'FAIL'}")
@@ -251,6 +264,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
 
