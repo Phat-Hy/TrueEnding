@@ -6742,7 +6742,7 @@ python tools/port_code_price.py   -> 181 = 180 + 1 (WinMain)   (UNCHANGED)
 
 ### 50.1 THE PAIR IS THE IDENTITY, AND NEITHER BODY CAN SHOW IT ALONE
 
-`fn_806163E0` (retail **0x806163E0**, 28 B, `src/GXTexture.c:84`) is five instructions that differ in
+`fn_806163E0` (retail **0x806163E0**, **20 B**, `src/GXTexture.c:84` - 28 B was a DUMP-EXTENT read, corrected in AP-GR §51.1) is five instructions that differ in
 exactly one: `rlwinm r3, r0, 22, 22, 31` where this body has `0, 22, 31`. So
 
 ```
@@ -6852,4 +6852,161 @@ the 1 024-value range proof), the re-emitted fixture table, the header prototype
 
 **No runner byte moved** — nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited — so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 51. AP-GR (BATCH 42): THE PAIR, COMPLETE - and a size I got wrong, and two siblings that break a text-keyed mutation
+
+`fn_806163E0`, retail **0x806163E0**, `size:0x14` = **20 B**, **5 instructions**,
+`src/GXTexture.c:84`, now `port/code/gx_texture.c` beside its sister: no frame, no callee, no branch,
+**no data reference**. It is the second half of the word AP-GQ's body reads.
+
+```
+0x806163E0  lwz    r0, 8(r3)          ; THE SAME WORD
+0x806163E4  extrwi r3, r0, 10, 12     ; = rlwinm r3,r0,22,22,31 : ROL by 22 (= ROR by 10)
+0x806163E8  addi   r0, r3, 1
+0x806163EC  rlwinm r3, r0, 0, 16, 31  ; the same DEAD clamp
+0x806163F0  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 32/32 units (same unit, a SECOND body)
+                                     91 + 49 + 751 passed (was 740: +11 test_texture_extent_hi)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (63 kinds, was 62)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 62 12 of 12 (f,sel) cells ;
+                                     answer census {1:13, 2:3, 0x3FF:3, 0x400:13} ;
+                                     carry rows 13 of 32 ; and the NEW pair line: rows on which BOTH
+                                     ten-bit fields give the same answer, 13 of 32
+python build/asm_diff.py          -> 5 = 5 instructions, 20 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 5 cited / 0 uncited  (10 distinct in the file: both bodies)
+python build/a17_third.py         -> THIRD READING (kind 62): 64 compared, 0 mismatched ; 12 of 12
+                                     cells ; re-derives BOTH masks from the two retail texts and
+                                     re-proves the partition ; sensitivity: SH-as-shift 42 of 64,
+                                     MSB flip 48, ten-bit clamp 26, other object 64, +1 64
+python build/a17_mutations.py     -> 21 / 24 / 32 / 13 / 0 / 29 differing, every one AGREEing with a
+                                     DERIVED prediction ; control after restore 0
+python tools/port_code_proto.py   -> 67 = 67 + 0 ; fn_806163E0: 9 INERT (void) declarations,
+                                     RETURN-TYPE 0 ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> 178 bodies / 75 016 PPC bytes  (UNCHANGED - see 51.3)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a SIXTH time)
+```
+
+### 51.1 (ZZZZZ) THE SIZE OF A BODY IS NOT THE LENGTH OF A DUMP
+
+AP-GQ's record calls this body **28 B**, in §50, in the handover banner and in the brief. It is
+**20 B**. `port_body_price.py` reads `size:0x14` and `[0x806163E0, 0x806163F4)`; the two
+`.long 0x00000000` words at `0x806163F4` and `0x806163F8` are PADDING between this body and
+`fn_80616400`, not part of it. The error came from running
+
+```
+python tools/port_retail.py 0x806163E0 28
+```
+
+- **a size argument I chose, not one the tool measured** - and the dump duly printed the padding rows.
+
+**The size of a body is the `size:` field of `config/symbols.txt` (which `symbols.map` and
+`port_body_price.py` both carry); a `port_retail.py` extent is whatever the caller asked for.** A dump
+is a WINDOW, and a window larger than the body shows neighbours that look like instructions. The
+correction is in the port file's own comment, in §50.1's `20 B`, and here, because a number quoted in
+three documents is three places to fix.
+
+### 51.2 (AAAAAA) WHEN TWO BODIES SHARE A STATEMENT SEQUENCE, A TEXT-KEYED MUTATION MUST BE KEYED ON THE CITATION
+
+The unit now holds TWO five-instruction bodies, and three of their statements have the SAME text:
+`r0 = tls_be32_ld(... 0x8u ...);`, `r0 = r3 + 1u;` and `r3 = r0 & 0x0000FFFFu;`. A mutation anchored on
+any of those would match **twice**, and `build/a17_mutations.py`'s `count(old) != 1` guard would print
+`SKIPPED` and move on - **so the mutation would silently never be measured, and the suite would still
+print `6 of 6` if the guard were ever relaxed.**
+
+The anchors therefore carry their **`@0x806163Ex` citation**, which is unique by construction because a
+body's words are at distinct addresses. That is the same property `cite_diff.py` already relies on, used
+for a second purpose: **the citation is the only per-body identifier a transcription has**, and the
+moment a unit holds two bodies it stops being decoration and becomes the key.
+
+### 51.3 THE PAIR IS NOW A PROPERTY OF TWO LANDED BODIES - and this batch was chosen by the PAIR, not by the chain
+
+`port_chain.py` reads **178 bodies / 75 016 PPC bytes before and after this batch**, because
+`fn_806163E0` is **not a callee of `atn_Model_updateAnimation` at all**: it is the sibling of a callee
+(`fn_806163C0` is on the chain; this body is reached through eighteen `asm` call sites elsewhere). So
+this is the first slice in twelve batches that the closure pricer did NOT name, and the reason is the
+one AP-GQ's §50.1 established: **the two bodies read DISJOINT ten-bit halves of one word, and the pair
+is only visible when both are read.** The selection criterion here is a partition, not a closure - and
+`build/a17_third.py` re-derives it from the two retail texts and asserts it before it compares a line
+(`this body 10..19, its sister 0..9`).
+
+**The cost of that criterion is measured too**: the census now prints how many rows the two kinds
+CANNOT separate - `kind 62 rows on which BOTH ten-bit fields give the same answer: 13 of 32` - because
+on those rows a body that read the wrong half of the word is invisible. **19 of 32 ordinals separate
+them, 13 do not**, and the number is a property of the table (`0x00000000`, `0x000FFC00`, `0x3FF00000`
+and `0xFFFFFFFF` have equal halves) rather than of either body.
+
+**And `TLS_CASE_KINDS` 62 -> 63 moved every kind's ordinal count from 33 to 32.** Nothing needed a hand
+edit: `a6_shape`'s formulas and both `a1x` tools read `TLS_CASE_KINDS` rather than assuming it, so kind
+61's answer census duly shifted (`1` from 14 rows to 13) and every expected-count comparison still
+agreed. That is (IIIII) being paid for once and collected here.
+
+### 51.4 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`f= g= sel=` plus the return word, the same shape as kind 61's, and for the same reason: a getter
+writes nothing. The lattice is kind 61's with the FIELD MOVED - `row` sweeps the word at `obj + 8` and
+`sel` picks which of two objects is passed, the other's word being `f ^ 0x000FFC00` (**bits 10..19**,
+not kind 61's bits 0..9 - reusing kind 61's split would leave a wrong-half body answering the same on
+13 of the 32 rows).
+
+The six rows are chosen against this body's own failure modes, and the pair `0x00000400` /
+`0x000003FF` is the one that matters: the first has the low field ZERO and this field 1, the second has
+the low field ALL ONES and this field 0, so a body whose rotate went the wrong way cannot hide in
+either.
+
+`21 / 24 / 32 / 13 / 0 / 29`, every prediction computed by simulating the mutated statement over the 32
+ordinals: **M1** `rlwinm`'s SH taken as a SHIFT (`w >> 22`) = **21**; **M2** the mask read the other way
+round (`0xFFFFFC00`) = **24**; **M3** the `addi` dropped = **32**; **M4** the final clamp at ten bits =
+**13**, exactly the carry rows; **M5** the clamp DELETED = **0**, the DEAD instruction (trap (XXXXX),
+now demonstrated PER BODY - the sister's proof does not carry over and this script re-establishes it);
+**M6** the load moved to `+0xC` = **29** (the three rows whose answer happens to be 0x57 do not exist;
+the 29 is what the neighbour's field gives against the row's own).
+
+**The third reading** is 64 compared / 0 mismatched with 12 of 12 cells, and its five sensitivities are
+**42 / 48 / 26 / 64 / 64** - the first, second and third of which are M1, M2 and M4 halved into cases.
+
+**ONE INSTRUMENT DEFECT, CAUGHT IN THIS BATCH:** the first `dir` sensitivity modelled the wrong
+direction as `answer(fw, sh=10)`, i.e. a ROTATE by 10 - which is a *different* wrong body from the
+shift a hand writes (`w >> 22`, or `w << 10`). A model of a mnemonic can mis-model the mnemonic it is
+checking, which is (YYYYY) inside the instrument rather than inside the reader. The fix is
+`shift_alt(word, 22)`, and the label says `w >> 22`.
+
+### 51.5 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 740 -> **751**; `port_code_check` **2048 / differing 0 over 63 kinds**; `a6_shape`
+PASS with kind 62's **12 of 12** cells, its answer census, its carry rows and its new pair-coincidence
+line; proto **67 = 67 + 0** with **9 inert** `(void)` declarations and **RETURN-TYPE 0**.
+
+**UNMOVED AND SAID SO**: units (**32** - the batch adds a body to an existing unit, not a unit);
+`port_chain`'s closure (**178 / 75 016** - this body is not on the chain, 51.3); the link (**181 /
+CALLED 180 / RESOLVED 65 / NEWLY 17**); the data layer (**642** - no data); the boot-order census
+(**READY 165 / BLOCKED 15**, (OOOOO) a SIXTH time); `port_build --be` (989/989); host names; the native
+link's 180 stubs; `--entry`'s halt; `port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: one kind for both bodies (the two have DIFFERENT splits and the census prints the 13 rows
+on which a shared kind could not separate them - 51.3); a name for either body (§50.5's reason, unchanged
+by a second body); a poison axis; and a mutation for `extrwi`/`clrlwi` themselves (an alias, not a
+statement - `asm_diff` expands both and reads 0 differences, which is (YYYYY)).
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged, and that body is still 69 `bl` sites to 25 targets (12 native / 0 gap / 13 NEITHER), 9
+indirect sites, 11 unplaced words.
+
+**INTRODUCED**: `fn_806163E0` in `port/code/gx_texture.c`, **kind 62** (63 kinds), `build/a17_third.py`,
+`build/a17_mutations.py`, the 63-kind update to the a6 census (the answer census for kind 62, the
+`g == f ^ 0x000FFC00` invariant, the carry rows and the pair-coincidence count), `test_texture_extent_hi`
+(11 checks, including a second independent 1 024-value range proof and a check that runs BOTH landed
+bodies on one word), the re-emitted fixture table, the header prototype, and **two traps
+(ZZZZZ)/(AAAAAA)** - plus the 28 B -> **20 B** correction to AP-GQ's record.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

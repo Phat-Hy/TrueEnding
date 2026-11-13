@@ -72,3 +72,55 @@ u32 fn_806163C0(const void *obj) {
     /*                                                              blr                    @0x806163D0 */
     return r3;
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GR (BATCH 42): `fn_806163E0` - retail **0x806163E0**, `size:0x14` = **20 B**, **5
+ * instructions**, `src/GXTexture.c:84`, the SISTER of the body above and the second half of one word.
+ *
+ *     0x806163E0  lwz    r0, 8(r3)          ; THE SAME WORD the body above reads
+ *     0x806163E4  extrwi r3, r0, 10, 12     ; = rlwinm r3,r0,22,22,31 : ROL by 22 (= ROR by 10),
+ *                                           ;   keep ten bits -> ((w >> 10) & 0x3FF)
+ *     0x806163E8  addi   r0, r3, 1          ; +1
+ *     0x806163EC  rlwinm r3, r0, 0, 16, 31  ; the same sixteen-bit clamp, and the same DEAD
+ *                                           ;   instruction: the value is in [1, 0x400]
+ *     0x806163F0  blr
+ *
+ * **THE BATCH ABOVE DERIVED THIS BODY'S MASK WITHOUT LANDING IT** (AP-GQ's §50.1: the two bodies read
+ * source bits 0..9 and 10..19 of the same word, DISJOINT, both destination masks `0x3FF`, and the two
+ * rotl amounts - 0 and 22 - are what separates them). This batch lands the second half, so the pair is
+ * now complete in the code layer and the partition is a property of two LANDED bodies rather than of
+ * one landed body and one retail text.
+ *
+ * **THE DIRECTION OF THE ROTATE IS THE NEW TRAP, and it is (RRRRR)'s family one level down from
+ * `rlwimi`. `rlwinm rA,rS,SH,MB,ME` rotates LEFT by SH, so SH = 22 moves the source's bit 10 down to
+ * bit 0 - i.e. `>> 10`, and the two natural misreadings are both refuted by the case:**
+ *
+ *   `w >> 22`  (SH taken as a SHIFT amount) reads bits 22..31, which on the table's
+ *              `0x000FFC00` row is 0, so the answer is 1 against 0x400 - M1;
+ *   `w << 10`  (the direction flipped) loses the low ten bits entirely - `(w << 10) & 0x3FF` is 0 on
+ *              EVERY input - so the answer is 1 everywhere.
+ *
+ * **The instruction ROTATES; C shifts, and neither shift is the instruction.** The first row that
+ * separates a `>> 10` body from a `>> 22` body is the field's own `0x000FFC00`, which is why the table
+ * carries it and its sister's `0x000003FF` side by side.
+ *
+ * **THE SECOND `rlwinm` IS DEAD HERE TOO**, by the same range proof: `(w >> 10) & 0x3FF` is in
+ * [0, 0x3FF], so `+1` is in [1, 0x400] and `& 0xFFFF` cannot clear a bit. The test walks all 1 024
+ * reachable values of THIS field as well, so the claim is per body and not inherited from its sister.
+ *
+ * **THE SIZE, CORRECTED.** AP-GQ's record called this body 28 B; `port_body_price.py` reads
+ * `size:0x14` = 20 B and `[0x806163E0, 0x806163F4)`, and the two `.long 0` words at 0x806163F4 and
+ * 0x806163F8 are PADDING between it and `fn_80616400`, not part of it. A retail dump run with a size
+ * argument larger than the body prints the padding as instructions and makes a 20-byte body look like a
+ * 28-byte one; **the size comes from the config's `size:` field, never from the dump's extent.**
+ * ============================================================================================= */
+u32 fn_806163E0(const void *obj) {
+    u32 r0, r3 = (u32)(uintptr_t)obj;
+
+    r0 = tls_be32_ld((const void *)(uintptr_t)(r3 + 0x8u));  /* lwz    r0, 0x8(r3)     @0x806163E0 */
+    r3 = (r0 >> 10u) & 0x000003FFu;                          /* extrwi r3, r0, 10, 12   @0x806163E4 */
+    r0 = r3 + 1u;                                            /* addi   r0, r3, 0x1      @0x806163E8 */
+    r3 = r0 & 0x0000FFFFu;                                   /* rlwinm r3, r0, 0, 16, 31 @0x806163EC */
+    /*                                                              blr                      @0x806163F0 */
+    return r3;
+}

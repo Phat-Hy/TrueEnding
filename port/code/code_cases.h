@@ -616,7 +616,14 @@ enum tls_case_fn {
      * is the return word, because a getter writes nothing (see the arm). */
     TLS_CASE_TEXEXT = 61,        /* fn_806163C0 (retail 0x806163C0) */
 
-    TLS_CASE_KINDS = 62
+    /* 5c.46 AP-GR (BATCH 42): `fn_806163E0` - retail 0x806163E0, **20 B**, **5 instructions**,
+     * `src/GXTexture.c:84`. The SISTER of kind 61: the same word at `obj+8`, the same `+1`, the same
+     * sixteen-bit clamp, and `extrwi r3,r0,10,12` instead of `clrlwi r3,r0,22` - so the OTHER ten-bit
+     * extent, `((w >> 10) & 0x3FF) + 1`. Its report arm is `f= g= sel=` and the ANSWER is the return
+     * word, exactly as kind 61's. */
+    TLS_CASE_TEXEXT2 = 62,       /* fn_806163E0 (retail 0x806163E0) */
+
+    TLS_CASE_KINDS = 63
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2866,12 +2873,93 @@ static unsigned int tls_case_tx_other(unsigned int index) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GR: `fn_806163E0` - THE SECOND HALF OF THE SAME WORD.
+ *
+ * The lattice is kind 61's with the FIELD MOVED: `row` sweeps the word at `obj + 8` and `sel` picks
+ * which of two objects is passed, the other's word being `w ^ 0x000FFC00` - the complement of BITS
+ * 10..19 this time, not of bits 0..9. The six rows are the mirror of kind 61's, and each is there for
+ * one wrong reading of THIS body:
+ *
+ *     0x00000000  the field is 0                          -> 1
+ *     0x00000400  bit 10, the field's LOWEST bit          -> 2   (a body that shifted the wrong way
+ *                                                                  by 10 lands here too - see below)
+ *     0x000FFC00  the field ALL ONES                      -> 0x400  THE CARRY ROW, and the only row on
+ *                                                                  which a ten-bit final clamp differs
+ *     0x000003FF  the SISTER's field all ones, this 0     -> 1    (a no-rotate body answers 0x400)
+ *     0x3FF00000  bits 20..29, above the field            -> 1
+ *     0xFFFFFFFF  everything                              -> 0x400
+ *
+ * **THE ROTATE'S DIRECTION IS THE ROW-MAKER.** `rlwinm r3,r0,22,22,31` is a LEFT rotate by 22, i.e. a
+ * RIGHT shift by 10. A hand that writes `w << 10` instead keeps bits 0..9 (rotated up into 22..31) and
+ * masks them away, so on rows where the low ten bits are zero it reads the same field this body reads
+ * and gives the SAME answer - which is why the table carries `0x00000400` (low bits zero, field 1,
+ * answer 2) and `0x000003FF` (low bits one, field 0, answer 1) side by side: the two rows disagree
+ * about which half is the answer, so a direction flip cannot hide.
+ *
+ * The same 12 cells over the same 33 ordinals, and the same two neighbours per object, because the two
+ * bodies take the same object and differ only in the instruction in the middle.
+ * ============================================================================================= */
+#define TLS_CASE_TX2_OBJ    (TLS_CASE_SCRATCH + 0x4B000u)  /* the object `sel = 0` passes  */
+#define TLS_CASE_TX2_OBJ2   (TLS_CASE_SCRATCH + 0x4B100u)  /* ... and `sel = 1`            */
+#define TLS_CASE_TX2_SPLIT  0x000FFC00u                    /* bits 10..19: `w ^ SPLIT` complements the field */
+
+static const unsigned int tls_case_tx2_w[6] = {
+    0x00000000u,  /* field 0        -> 1                     */
+    0x00000400u,  /* field 1        -> 2                     */
+    0x000FFC00u,  /* field ALL ONES -> 0x400 (THE CARRY ROW) */
+    0x000003FFu,  /* the SISTER's field, all ones -> 1       */
+    0x3FF00000u,  /* bits above the field         -> 1       */
+    0xFFFFFFFFu,  /* everything                   -> 0x400     */
+};
+
+static unsigned int tls_case_tx2_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 6u;
+}
+static unsigned int tls_case_tx2_sel(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 6u) % 2u;
+}
+static unsigned int tls_case_tx2_f(unsigned int index) {
+    unsigned int w = tls_case_tx2_w[tls_case_tx2_row(index)];
+    return tls_case_tx2_sel(index) ? (w ^ TLS_CASE_TX2_SPLIT) : w;
+}
+static unsigned int tls_case_tx2_g(unsigned int index) {
+    unsigned int w = tls_case_tx2_w[tls_case_tx2_row(index)];
+    return tls_case_tx2_sel(index) ? w : (w ^ TLS_CASE_TX2_SPLIT);
+}
+static unsigned int tls_case_tx2_obj(unsigned int index) {
+    return tls_case_tx2_sel(index) ? TLS_CASE_TX2_OBJ2 : TLS_CASE_TX2_OBJ;
+}
+static unsigned int tls_case_tx2_other(unsigned int index) {
+    return tls_case_tx2_sel(index) ? TLS_CASE_TX2_OBJ : TLS_CASE_TX2_OBJ2;
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_TEXEXT2) {
+        /* AP-GR: `fn_806163E0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-fourth
+         * time (traps (VV)/(TT)).
+         *
+         * Kind 61's arm with a DIFFERENT SPLIT: the other object's word is `w ^ 0x000FFC00`, the
+         * complement of BITS 10..19, so `sel` stays observable for THIS body. Using kind 61's split
+         * here would complement the wrong ten bits, and a body that read the wrong half of the word
+         * would still answer the same on the rows whose two halves agree - which is the whole reason
+         * the two kinds do not share a case. */
+        store(tls_case_tx2_obj(index) + 0x0u, TLS_CASE_TX_NEG);
+        store(tls_case_tx2_obj(index) + 0x4u, TLS_CASE_TX_N0);
+        store(tls_case_tx2_obj(index) + TLS_CASE_TX_OFF, tls_case_tx2_f(index));
+        store(tls_case_tx2_obj(index) + 0xCu, TLS_CASE_TX_N1);
+        store(tls_case_tx2_other(index) + 0x0u, TLS_CASE_TX_NEG);
+        store(tls_case_tx2_other(index) + 0x4u, TLS_CASE_TX_N0);
+        store(tls_case_tx2_other(index) + TLS_CASE_TX_OFF, tls_case_tx2_g(index));
+        store(tls_case_tx2_other(index) + 0xCu, TLS_CASE_TX_N1);
+        return;
+    }
     if (fn == TLS_CASE_TEXEXT) {
         /* AP-GQ: `fn_806163C0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-third
          * time (traps (VV)/(TT)).
@@ -4130,6 +4218,16 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_TEXEXT2) {
+        /* AP-GR: `fn_806163E0`'s payload - THE SAME THREE FIELDS AS KIND 61, because the two bodies
+         * take the same object and a getter's answer is its return word. `f=` needs no gloss: its
+         * complement is bits 10..19 here, and `((f >> 10) & 0x3FF) + 1` is the answer. */
+        n += __builtin_sprintf(line + n, " f=%08X g=%08X sel=%u",
+                               tls_case_tx2_f(index), tls_case_tx2_g(index),
+                               tls_case_tx2_sel(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_TEXEXT) {
         /* AP-GQ: `fn_806163C0`'s payload. **A GETTER'S ANSWER IS THE RETURN WORD** (field 2 above),
          * because the body writes no memory at all - so the report only prints the INPUTS, and every

@@ -305,7 +305,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -387,6 +387,11 @@ def fixture_table_lines(per_kind=3):
             #    `test_texture_extent()`, the kind-61 census and invariant in `build/a6_shape.py`, and
             #    `build/a16_third.py`, which derives BOTH masks (this body's and its sister's) from the
             #    two retail texts and checks that they PARTITION the word.
+            # 62 TLS_CASE_TEXEXT2 (AP-GR) is kind 61's SIBLING and the same payload shape: `f= g= sel=`
+            #    plus the return word, because a GETTER writes no memory. Its own SPLIT is
+            #    `f ^ 0x000FFC00`, so the two kinds have to stay separate even though the FIELDS are
+            #    identical. Its proof is the 2 048-case comparison, `code_test.c`'s
+            #    `test_texture_extent_hi()`, kind 62's census in `build/a6_shape.py` and `build/a17_third.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

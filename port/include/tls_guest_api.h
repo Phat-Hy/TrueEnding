@@ -754,6 +754,14 @@ extern u8 lbl_8087FE98;
  * INERT (all eighteen call sites are inside `asm` blocks), so it only moves that count. */
 u32 fn_806163C0(const void *obj);
 
+/* 5c.46 AP-GR (BATCH 42): `fn_806163E0` - retail 0x806163E0, **20 B** (NOT the 28 B AP-GQ's record
+ * said: `port_body_price.py` reads `size:0x14` and the two `.long 0` words after it are padding),
+ * 5 instructions, `src/GXTexture.c:84`, `port/code/gx_texture.c`. The SISTER of the line above: the
+ * same word at `obj + 8`, the same `+1`, the same sixteen-bit clamp, and `extrwi r3,r0,10,12` instead
+ * of `clrlwi r3,r0,22` - so `((*(u32 *)(obj + 8) >> 10) & 0x3FF) + 1`, the other ten-bit extent.
+ * `asm_diff` expands `extrwi` by its ISA rule and reads 5 = 5 with **0 differences**. */
+u32 fn_806163E0(const void *obj);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

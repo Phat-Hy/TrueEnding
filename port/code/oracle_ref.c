@@ -2680,6 +2680,30 @@ static u32 o_fn_806163C0(CPUState* c, u32 obj) {
 }
 
 
+/* =============================================================================================
+ * AP-GR: `fn_806163E0` - retail 0x806163E0, 5 instructions. The SISTER of the body above, written the
+ * same way and for the same reason: the decomp spells the middle instruction `extrwi r3,r0,10,12` and
+ * the retail prints `rlwinm r3,r0,22,22,31`, so this model states the ROTATE and the MASK separately
+ * rather than folding them into `>> 10`:
+ *
+ *     `extrwi rA,rS,n,b` = `rlwinm rA,rS, b+n, 32-n, 31`   ->   SH = 12+10 = 22, MB = 22, ME = 31
+ *     `rlwinm` rotates LEFT by 22 (= RIGHT by 10) and keeps MSB bits 22..31, i.e. the low ten.
+ *
+ * **`rlwinm` ROTATES; IT DOES NOT SHIFT.** The fold to `>> 10` is a derivation with a direction in it
+ * (trap (RRRRR)), and the mutation that flips it is the case's first-class witness - see M1.
+ * The final clamp is kept even though it is dead here too (trap (XXXXX)).
+ * ============================================================================================= */
+static u32 o_fn_806163E0(CPUState* c, u32 obj) {
+    u32 r0, r3 = obj;
+
+    r0 = mem_read32(c, r3 + 0x8u);                       /* lwz    r0, 0x8(r3)      @0x806163E0 */
+    r3 = o_rotl32(r0, 22u) & 0x000003FFu;                /* rlwinm r3,r0,22,22,31  @0x806163E4 */
+    r0 = r3 + 1u;                                        /* addi   r0, r3, 0x1     @0x806163E8 */
+    r3 = r0 & 0x0000FFFFu;                               /* rlwinm r3,r0,0,16,31   @0x806163EC */
+    return r3;                                           /* blr                    @0x806163F0 */
+}
+
+
 int main(void) {
     unsigned int index;
 
@@ -3050,6 +3074,9 @@ int main(void) {
              * port's body does and the compared value is the guest memory it left behind. */
             o_fn_80615400(&s_cpu, tls_case_gx_value(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_TEXEXT2) {
+            /* AP-GR: `fn_806163E0` - the same object kind 61's sibling takes, and the same handoff. */
+            ret = o_fn_806163E0(&s_cpu, tls_case_tx2_obj(index));
         } else if (fn == TLS_CASE_TEXEXT) {
             /* AP-GQ: `fn_806163C0` - the case planted TWO objects and this side is handed the same
              * one the probe is, so `ret` is the answer and the two input words are the case's. */

@@ -514,6 +514,13 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GR: THE SAME WORD's OTHER TEN BITS ------------------------------------------------- */
+        case TLS_CASE_TEXEXT2:
+            /* `fn_806163E0(obj)` - the sister, five instructions: `((*(u32 *)(obj+8) >> 10) & 0x3FF)
+             * + 1`. Its own case, with its own SPLIT (`f ^ 0x000FFC00`), because complementing kind
+             * 61's ten bits would leave a wrong-half body answering the same on half the rows. */
+            ret = fn_806163E0((const void *)(uintptr_t)tls_case_tx2_obj(index));
+            break;
         /* ---- AP-GQ: THE TEXTURE-EXTENT GETTER ---------------------------------------------------- */
         case TLS_CASE_TEXEXT:
             /* `fn_806163C0(obj)` - 5 instructions, no callee, no store: `((*(u32 *)(obj+8) & 0x3FF)
