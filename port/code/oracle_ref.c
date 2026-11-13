@@ -2615,6 +2615,43 @@ static void o_fn_800BDB40(CPUState* c, u32 self_, u32 value) {
 }
 
 
+/* =============================================================================================
+ * AP-GP: `fn_80607120` - retail 0x80607120, 8 instructions. A SECOND READING in which the ONE
+ * instruction whose semantics could be argued about is written out rather than folded: `cmpw` is
+ * cr0's **SIGNED** compare, so the model builds L, G and E as three separate bits and then branches
+ * on E alone, because `bclr 12, 2` is BO 12 / BI 2 - "the EQ bit". **The signedness is therefore
+ * provably irrelevant here** (EQ is sign-agnostic), and writing it this way means a later reader can
+ * see that instead of being told it: the alternative reading `cmpw` -> `cmplw` cannot move any
+ * compared field, so it is a difference with no observable and the mutation suite REFUSES to ask the
+ * case to see it (trap (VVVVV)).
+ *
+ * Everything else is the retail's own order: the latch is read, then - only on the unequal path -
+ * the pending word is read, the latch is stored, `ori` puts 0x10 in, and the pending word is stored.
+ * `ori rA, rS, IMM` is `rA = rS | (0x00000000_0000IMM)` - a ZERO-EXTENDED 16-bit immediate, so
+ * `ori r0, r0, 0x0010` sets bit 4 of a full 32-bit word and touches nothing else; `oris` would set
+ * bit 20 and `andi.` would clear instead, which is what mutations M2/M3 measure.
+ * ============================================================================================= */
+static u32 o_fn_80607120(CPUState* c, u32 mode) {
+    u32 r0, r3 = mode;
+    u32 cr0_lt, cr0_gt, cr0_eq;
+
+    r0 = mem_read32(c, 0x8087FEA4u);                     /* lwz  r0, -22556(r13)  @0x80607120 */
+    /* cmpw r0, r3 @0x80607124 - SIGNED (L field 0). Built as three bits on purpose. */
+    cr0_lt = ((s32)r0 < (s32)r3) ? 1u : 0u;
+    cr0_gt = ((s32)r0 > (s32)r3) ? 1u : 0u;
+    cr0_eq = (r0 == r3) ? 1u : 0u;
+    (void)cr0_lt;
+    (void)cr0_gt;
+    if (cr0_eq != 0u) return r3;                         /* bclr 12, 2 (beqlr)    @0x80607128 */
+    r0 = mem_read32(c, 0x8087FE98u);                     /* lwz  r0, -22568(r13)  @0x8060712C */
+    mem_write32(c, 0x8087FEA4u, r3);                     /* stw  r3, -22556(r13)  @0x80607130 */
+    r0 = r0 | 0x0010u;                                   /* ori  r0, r0, 0x0010   @0x80607134 */
+    mem_write32(c, 0x8087FE98u, r0);                     /* stw  r0, -22568(r13)  @0x80607138 */
+    return r3;                                           /* blr                   @0x8060713C */
+}
+
+
+
 int main(void) {
     unsigned int index;
 
@@ -2985,6 +3022,13 @@ int main(void) {
              * port's body does and the compared value is the guest memory it left behind. */
             o_fn_80615400(&s_cpu, tls_case_gx_value(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_VIDMODE) {
+            /* AP-GP: `fn_80607120` - the case planted BOTH real words (the pending-bit word at the
+             * image's own 0x8087FE98 and the latch at 0x8087FEA4) and poisoned the three words
+             * between and after them, so this side reads the same guest memory the port's body does.
+             * `ret` is r3 - the retail returns the argument unchanged on BOTH paths, so the return
+             * word is a compared field and not a formality. */
+            ret = o_fn_80607120(&s_cpu, tls_case_vm_value(index));
         } else if (fn == TLS_CASE_MODELSET) {
             /* AP-GO: `fn_800BDB40` - the case planted the default global at the image's own
              * 0x8087EFB8 and owns the object, including the ALIASED pointer half the rows use. */

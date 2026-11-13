@@ -173,3 +173,11 @@ lbl_80775BC8
 #  makes a wrong placement a differing case line; `test_clamp_double` reads it back through the
 #  symbol too, with the three bit patterns spelled out.
 lbl_807667C0
+#  5c.46 AP-GP (BATCH 40): `fn_80607120`s LATCH - `lbl_8087FEA4`, the `.sda21` word the body reads at
+#  `lwz r0, -22556(r13)` (0x808856C0 - 0x581C) and stores the new mode into. It is the FIRST data
+#  symbol a code-layer batch has placed since AP-GM, and the reason the census moves 641 -> 642: no
+#  transformed unit references it (its only two readers, `fn_80607100` and this body, are removed `asm`
+#  blocks), so it is in NEITHER link's undefined list and only the tracked authority can hold it.
+#  Its neighbour `lbl_8087FE98` (12 bytes lower) has been in the data layer since AP-EX - the tree's own
+#  units read it - and is NOT a move; this batch only NAMES it.
+lbl_8087FEA4

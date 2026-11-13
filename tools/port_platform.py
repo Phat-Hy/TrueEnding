@@ -250,6 +250,15 @@ def build_and_run_test(objs, code_objs=()):
             # against; the symbol is already placed by the 990 tree (AP-EX), so this line moves no
             # census - it is what lets `port/code/gx_framebuf.c` and `test_gx_gamma` name it.
             '-Wl,--defsym,__GXData=0x80888718',
+            # AP-GP (BATCH 40): `fn_80607120`'s TWO `.sda21` words - the first DATA MOVE a code-layer
+            # batch has made since AP-GM, and the EIGHTH copy of the data layer's list (this one is
+            # the CODE TEST's link). `lbl_8087FE98` has been in the layer since AP-EX (the transformed
+            # tree's own units read it) and is only NAMED here; `lbl_8087FEA4` is NEW and is the one
+            # the census counts: its only two readers are removed `asm` blocks, so it appears in
+            # NEITHER link's undefined list and `port/defsym_extra.txt` is the only authority that can
+            # hold it. `test_vi_pending_bits` reads both words back through these symbols.
+            '-Wl,--defsym,lbl_8087FEA4=0x8087FEA4',
+            '-Wl,--defsym,lbl_8087FE98=0x8087FE98',
             # AP-GO (BATCH 39): the `.sda21` DEFAULT `fn_800BDB40` falls back to when its argument is
             # 0 (`lwz r0, -26376(r13)` = 0x8087EFB8). Already placed by the 990 tree, so no census
             # moves; this is the NINTH copy of the data layer's list, for the code test.

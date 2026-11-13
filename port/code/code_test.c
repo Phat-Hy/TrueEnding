@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 60, 1, { 0x448DDF50 } },
-    { 61, 1, { 0x448DC2B7 } },
-    { 62, 1, { 0x4238AD3D } },
-    { 63, 4, { 0x00000000, 0xBF8518C0, 0xC2E78FF2, 0x4311D382 } },
-    { 64, 13, { 0x00000000, 0x7FC00001, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00001, 0x7FC00001, 0x7FC00000, 0x00000000 } },
-    { 65, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 66, 2, { 0x00000000, 0x94A05FA2 } },
-    { 67, 2, { 0x41A55B41, 0x42097BAC } },
-    { 68, 1, { 0x42034BF7 } },
+    { 61, 1, { 0x448BD4EC } },
+    { 62, 1, { 0x4505397E } },
+    { 63, 1, { 0x406A9FF7 } },
+    { 64, 4, { 0x00000000, 0x7FC00000, 0x7F800000, 0x7F800000 } },
+    { 65, 13, { 0x00000000, 0xBF7BCBAA, 0xBE009616, 0xBE04C374, 0x00000000, 0xBE1048D5, 0x3F7BAD7B, 0x3DEF1871, 0x00000000, 0x3DE7051D, 0x3E084A82, 0xBF7C12E2, 0x00000000 } },
+    { 66, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 67, 2, { 0x00000000, 0x3669D953 } },
+    { 68, 2, { 0xC00C6CF8, 0x42034BF7 } },
     { 69, 1, { 0x00000000 } },
-    { 70, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 71, 1, { 0x00000000 } },
-    { 73, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 74, 1, { 0x745E6632 } },
-    { 75, 1, { 0xFFFFFFFF } },
-    { 76, 1, { 0x00000000 } },
-    { 87, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 88, 13, { 0x00000000, 0xCC8D86F2, 0xCE82A6B2, 0xCE8E5669, 0xCC882CC4, 0xC40CF958, 0xC602240B, 0xC60DC813, 0xC4076487, 0x400D86DF, 0x4202A6B2, 0x7FC00000, 0x7F800000 } },
-    { 89, 13, { 0x00000000, 0xC20B09D0, 0x420752EF, 0xC0006382, 0xC20BCCF9, 0xC0049204, 0x420BF593, 0x400DFDD6, 0xC20E1B3D, 0xC005A378, 0xC2021077, 0xC008336A, 0x420FCBC1 } },
-    { 90, 13, { 0x00000000, 0xC4907912, 0xC30E4276, 0xC0D26BE2, 0x448119D9, 0x4489A571, 0x449B3278, 0xC487CBC5, 0xC227ED7E, 0x4481FF5C, 0x435AE558, 0xC2A2102A, 0xC48B13E3 } },
-    { 99, 1, { 0xC00D6997 } },
-    { 113, 1, { 0x00000000 } },
+    { 70, 1, { 0x4203D9B4 } },
+    { 71, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 72, 1, { 0x40400000 } },
+    { 74, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 75, 1, { 0xD5B8867C } },
+    { 76, 1, { 0xFFFFFFFF } },
+    { 77, 1, { 0x00000000 } },
+    { 88, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 89, 13, { 0x00000000, 0xC3570E69, 0x4300E98E, 0xC0300AD3, 0xC27BB8A8, 0xC49166D4, 0x450ADF62, 0xC096B02D, 0xC516B9DA, 0x3F6C4216, 0x449B541C, 0x42AEA366, 0xC49E9789 } },
+    { 90, 13, { 0x00000000, 0x4001520D, 0x42064C08, 0xC203FFC7, 0x420B3A7A, 0xC2078791, 0xC00D9BBC, 0xC008C3EB, 0x4203884E, 0xC009F355, 0x40012CB0, 0xC00C584F, 0xC005E962 } },
+    { 91, 13, { 0x00000000, 0x428013C4, 0x44864B1B, 0x42886281, 0x42AB888F, 0xC4A8E328, 0xC485E224, 0x410F69C6, 0xC177DDFC, 0x4100826C, 0x43037D44, 0x40745AFB, 0xC2129A92 } },
+    { 100, 1, { 0xC009AE42 } },
     { 114, 1, { 0x00000000 } },
     { 115, 1, { 0x00000000 } },
     { 116, 1, { 0x00000000 } },
     { 117, 1, { 0x00000000 } },
     { 118, 1, { 0x00000000 } },
     { 119, 1, { 0x00000000 } },
-    { 120, 1, { 0x437F0000 } },
-    { 121, 1, { 0x45147DC2 } },
-    { 122, 1, { 0x420FFD96 } },
-    { 123, 4, { 0x00000000, 0x41E16630, 0x42E1A174, 0xC3538F22 } },
-    { 124, 13, { 0x00000000, 0xBF7BDDD7, 0x3E08E775, 0x3DF3AE25, 0x00000000, 0xBDF1BD14, 0xBF7C0485, 0x3E05446A, 0x00000000, 0x3E09C312, 0x3DE977C3, 0x3F7BFD0B, 0x00000000 } },
-    { 125, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 126, 2, { 0x00000000, 0x81A0E51E } },
-    { 127, 2, { 0xC009F85D, 0xC20A9E18 } },
-    { 128, 1, { 0x80000000 } },
-    { 129, 1, { 0x00000000 } },
-    { 130, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 120, 1, { 0x00000000 } },
+    { 122, 1, { 0xC4810A72 } },
+    { 123, 1, { 0x415D8FD1 } },
+    { 124, 1, { 0x4206DBE1 } },
+    { 125, 4, { 0x00000000, 0x4331A06C, 0xC518745B, 0xC49F19A3 } },
+    { 126, 13, { 0x00000000, 0xBD1FF9B4, 0x3E0009B3, 0x3F7DCB45, 0x00000000, 0xBB2571C5, 0xBF7DFD7C, 0x3E0008F7, 0x00000000, 0x3F7FCDC8, 0x3B1C0566, 0x3D20037B, 0x00000000 } },
+    { 127, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 128, 2, { 0x00000000, 0x4551D880 } },
+    { 129, 2, { 0x40085947, 0x400CC5FA } },
+    { 130, 1, { 0xC2029B45 } },
     { 131, 1, { 0x00000000 } },
-    { 133, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 134, 1, { 0x0BDBC176 } },
-    { 135, 1, { 0x00000002 } },
-    { 136, 1, { 0x81703006 } },
-    { 147, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 148, 13, { 0x00000000, 0x44826E5E, 0xC4971F1B, 0x428A5BFD, 0x41D4FB86, 0x44A408D9, 0xC4A5875D, 0x42A6C28B, 0xC4A0FDF7, 0x45127ABE, 0xC50DF668, 0x43109FFB, 0xC5173F1F } },
-    { 149, 13, { 0x00000000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000 } },
+    { 132, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 133, 1, { 0xC20AE340 } },
+    { 135, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 136, 1, { 0x7C5C4D05 } },
+    { 137, 1, { 0x00000002 } },
+    { 138, 1, { 0x81703006 } },
+    { 149, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 150, 13, { 0x00000000, 0xC1ED0557, 0xC1A5EDCC, 0xC20DE021, 0xC2950A89, 0xC4CA92FA, 0xC4CD3C2A, 0xC4A3F1CB, 0xC4A3AD4C, 0xC46DCFBB, 0xC475BF2B, 0xC43D98FE, 0xC3CB958B } },
-    { 159, 1, { 0x420B1583 } },
-    { 173, 1, { 0x00000000 } },
-    { 174, 1, { 0x00000000 } },
+    { 151, 13, { 0x00000000, 0x42071032, 0x4000B1E9, 0x420BD234, 0x400D5803, 0x40089D86, 0x4008572D, 0x400C4EA8, 0x400DE1E7, 0xC004761A, 0x40014EB1, 0xC203785C, 0x400CB80B } },
+    { 152, 13, { 0x00000000, 0xC00CF79F, 0x4207E072, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x4C8CF79F, 0xCE87E071, 0x4C84C517, 0x4C8C4C65 } },
+    { 161, 1, { 0x4000AC55 } },
     { 175, 1, { 0x00000000 } },
     { 176, 1, { 0x00000000 } },
     { 177, 1, { 0x00000000 } },
     { 178, 1, { 0x00000000 } },
     { 179, 1, { 0x00000000 } },
+    { 180, 1, { 0x00000000 } },
+    { 181, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -3958,6 +3958,117 @@ static void test_model_value_setter(void) {
     ok(tls_be32_ld((const void *)&lbl_8087EFB8) == g_saved,
        "the default global was restored after the test planted it");
 }
+/* =============================================================================================
+ * 5c.46 AP-GP (BATCH 40): `test_vi_pending_bits` - `fn_80607120` (retail 0x80607120, 32 B, 8
+ * instructions): read the latch `lbl_8087FEA4`; if r3 differs, latch it and OR 0x10 into the
+ * pending-bit word `lbl_8087FE98`; if it is equal, touch NOTHING.
+ *
+ * THE TWO DESTINATIONS DIVIDE THE PROOF and the test says so out loud:
+ *
+ *   the LATCH can only witness a DROPPED STORE - the body always leaves it equal to r3, on the taken
+ *   path because it stored it and on the equal path because it was already equal. A test that only
+ *   read the latch would pass for a body with NO GUARD AT ALL.
+ *   the PENDING WORD is the guard's witness and the OR's: the equal rows must leave it EXACTLY as
+ *   seeded, and the unequal rows must gain 0x10 **and keep everything else**.
+ *
+ * The "keep everything else" check is the batch's point: `0x00000086` (three requests another
+ * function queued - `fn_80607230`'s 0x80, and 0x04/0x02 from `fn_80607290`) must come out
+ * `0x00000096`. A body that STORED 0x10 answers 0x00000010 and destroys the queue; a body that
+ * never OR'd answers 0x00000086.
+ *
+ * BOTH IMAGE WORDS AND ALL THREE POISONS ARE SAVED AND RESTORED (trap (RRRR)): five real image
+ * variables, and 0x8087FEA0 is read by `fn_806071A0`.
+ * ============================================================================================= */
+static void test_vi_pending_bits(void) {
+    const u32 flag = (u32)(uintptr_t)&lbl_8087FE98;
+    const u32 latch = (u32)(uintptr_t)&lbl_8087FEA4;
+    u32 saved[5];
+    u32 i;
+
+    ok(flag == 0x8087FE98u, "lbl_8087FE98 is at 0x8087FE98 - the `lwz r0, -22568(r13)` pending word");
+    ok(latch == 0x8087FEA4u, "lbl_8087FEA4 is at 0x8087FEA4 - the `lwz r0, -22556(r13)` latch");
+    ok(latch > flag, "the latch is the HIGHER of the two words, 12 bytes up (0x8087FEA4 - 0x8087FE98)");
+
+    saved[0] = tls_be32_ld((const void *)(uintptr_t)flag);
+    saved[1] = tls_be32_ld((const void *)(uintptr_t)(flag + 4u));
+    saved[2] = tls_be32_ld((const void *)(uintptr_t)(flag + 8u));
+    saved[3] = tls_be32_ld((const void *)(uintptr_t)latch);
+    saved[4] = tls_be32_ld((const void *)(uintptr_t)(latch + 4u));
+
+    /* ---- 1. THE UNEQUAL ROW: the latch takes the mode, the pending word gains 0x10 AND KEEPS 0x86 */
+    tls_be32_st((void *)(uintptr_t)(flag + 4u), 0xFACE0000u);    /* the case's P0 */
+    tls_be32_st((void *)(uintptr_t)(flag + 8u), 0xFACE0001u);    /* the case's P1 */
+    tls_be32_st((void *)(uintptr_t)(latch + 4u), 0xFACE0002u);   /* the case's PN */
+    tls_be32_st((void *)(uintptr_t)flag, 0x00000086u);
+    tls_be32_st((void *)(uintptr_t)latch, 0x12345678u);
+
+    fn_80607120(0x00000005u);
+    ok(tls_be32_ld((const void *)(uintptr_t)latch) == 0x00000005u,
+       "an UNEQUAL mode is latched: the latch becomes 0x00000005");
+    ok(tls_be32_ld((const void *)(uintptr_t)flag) == 0x00000096u,
+       "and the pending word becomes 0x00000096 - 0x10 OR'd IN and the queued 0x80|0x04|0x02 KEPT. "
+       "A body that STORED 0x10 answers 0x00000010 here; a body that never OR'd answers 0x00000086");
+
+    /* ---- 2. THE EQUAL ROW: NOTHING happens - and 0x10 was NOT already set, so a body without the
+     *         guard (or with it inverted) is a differing word, not a coincidence */
+    tls_be32_st((void *)(uintptr_t)flag, 0x00000086u);
+    tls_be32_st((void *)(uintptr_t)latch, 0x00000005u);
+
+    fn_80607120(0x00000005u);
+    ok(tls_be32_ld((const void *)(uintptr_t)flag) == 0x00000086u,
+       "an EQUAL mode leaves the pending word EXACTLY as seeded (0x00000086, 0x10 still clear) - the "
+       "`beqlr` arm returned before the load, the store and the OR");
+    ok(tls_be32_ld((const void *)(uintptr_t)latch) == 0x00000005u,
+       "and the latch is unchanged because it already held the mode");
+
+    /* ---- 3. THE OR IS IDEMPOTENT: a pending word that already has 0x10 keeps its value. This is the
+     *         row on which "store 0x10" and "OR 0x10" AGREE - designed, and stated (trap (VVVVV)) */
+    tls_be32_st((void *)(uintptr_t)flag, 0x00000010u);
+    tls_be32_st((void *)(uintptr_t)latch, 0x12345678u);
+
+    fn_80607120(0x00000007u);
+    ok(tls_be32_ld((const void *)(uintptr_t)flag) == 0x00000010u,
+       "a pending word that ALREADY has 0x10 comes out unchanged - the OR is idempotent, and this is "
+       "the one row class on which an OR and a store of 0x10 are the same body");
+
+    /* ---- 4. THE COMPARE IS EQUALITY, NOT MAGNITUDE: 0xFFFFFFFF -> 0x00000000 is a CHANGE even
+     *         though it is "smaller" in signed terms and larger in unsigned terms */
+    tls_be32_st((void *)(uintptr_t)flag, 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)latch, 0xFFFFFFFFu);
+
+    fn_80607120(0x00000000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)latch) == 0x00000000u,
+       "0xFFFFFFFF -> 0x00000000 is a CHANGE and the latch takes the zero - `cmpw` is a signed "
+       "compare but only its EQ bit is tested, so magnitude plays no part");
+    ok(tls_be32_ld((const void *)(uintptr_t)flag) == 0x00000010u,
+       "and the pending word goes from 0 to 0x10 on that row");
+
+    /* the other edge: all-ones as the mode */
+    tls_be32_st((void *)(uintptr_t)flag, 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)latch, 0x00000000u);
+    fn_80607120(0xFFFFFFFFu);
+    ok(tls_be32_ld((const void *)(uintptr_t)latch) == 0xFFFFFFFFu,
+       "0x00000000 -> 0xFFFFFFFF is a CHANGE too, and the latch takes all ones");
+
+    /* ---- 5. THE STORE EXTENT: the two destinations are 12 bytes apart, and the three words between
+     *         and after them are poison that must SURVIVE */
+    ok(tls_be32_ld((const void *)(uintptr_t)(flag + 4u)) == 0xFACE0000u &&
+       tls_be32_ld((const void *)(uintptr_t)(flag + 8u)) == 0xFACE0001u &&
+       tls_be32_ld((const void *)(uintptr_t)(latch + 4u)) == 0xFACE0002u,
+       "the words at +4, +8 and +0x10 from the pending word still hold the poison: each store is ONE "
+       "word at the address the retail names, which is also the DEFSYM placement proof");
+
+    for (i = 0; i < 5u; ++i) {
+        const u32 a = (i < 3u) ? (flag + 4u * i) : (latch + 4u * (i - 3u));
+        tls_be32_st((void *)(uintptr_t)a, saved[i]);
+    }
+    ok(tls_be32_ld((const void *)(uintptr_t)flag) == saved[0] &&
+       tls_be32_ld((const void *)(uintptr_t)(flag + 4u)) == saved[1] &&
+       tls_be32_ld((const void *)(uintptr_t)(flag + 8u)) == saved[2] &&
+       tls_be32_ld((const void *)(uintptr_t)latch) == saved[3] &&
+       tls_be32_ld((const void *)(uintptr_t)(latch + 4u)) == saved[4],
+       "all five image words the test planted were restored (trap (RRRR))");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4125,6 +4236,11 @@ int main(void) {
     tls_flush();
     /* AP-GO: the one-field setter whose DEFAULT is a global - and the store-before-test ordering. */
     test_model_value_setter();
+    tls_flush();
+    /* AP-GP: the change-detecting enqueue - the guard, the OR, and the two words 12 bytes apart. It
+     * plants both image words and the three poisons between them, so it runs LAST and restores all
+     * five (trap (RRRR)). */
+    test_vi_pending_bits();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

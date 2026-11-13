@@ -514,6 +514,16 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GP: THE CHANGE-DETECTING ENQUEUE -------------------------------------------------- */
+        case TLS_CASE_VIDMODE:
+            /* `fn_80607120(mode)` - 8 instructions and no callee: read the latch, and only if the
+             * mode differs, latch it and OR 0x10 into the pending-bit word. `ret` is r3, which the
+             * retail returns UNCHANGED on both paths - so the return word (field 2) is the argument
+             * itself and a body that reused r3 as a temp is a differing line before any memory moves.
+             * The case planted both real words and poisoned the three between/after them (see
+             * code_cases.h), so `f=`/`l=` are the answers and `m0=`/`m1=`/`nb=` the store extent. */
+            ret = fn_80607120(tls_case_vm_value(index));
+            break;
         /* ---- AP-GO: THE ONE-FIELD SETTER WITH A DEFAULT ------------------------------------------ */
         case TLS_CASE_MODELSET:
             /* `fn_800BDB40(self, value)` - 6 instructions: the field is written FIRST, and only a

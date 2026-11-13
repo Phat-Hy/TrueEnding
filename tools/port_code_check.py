@@ -158,7 +158,16 @@ DEFSYMS = ['-Wl,--defsym,__OSErrorTable=0x807CB2B0',
            # AP-GO (BATCH 39): the `.sda21` DEFAULT that `fn_800BDB40` falls back to when its
            # argument is 0. Already placed by the data layer; this line is the code layer NAMING it,
            # as for __GXData in AP-GN.
-           '-Wl,--defsym,lbl_8087EFB8=0x8087EFB8']
+           '-Wl,--defsym,lbl_8087EFB8=0x8087EFB8',
+           # AP-GP (BATCH 40): `fn_80607120`'s TWO `.sda21` words. The LATCH `lbl_8087FEA4` is this
+           # batch's one data move (the census 641 -> 642); the PENDING-BIT word `lbl_8087FE98` has
+           # been placed since AP-EX and is named here only because `port/code/vi.c` now reads it. The
+           # case plants BOTH at these addresses - the latch through `tls_case_vm_latch`, the pending
+           # word through `tls_case_vm_flag` - so a wrong placement is a differing case line and not a
+           # silent split, and the three words BETWEEN and AFTER them are poisoned (the store-extent
+           # proof: `m0=` at +4, `m1=` at +8, `nb=` at +0x10).
+           '-Wl,--defsym,lbl_8087FEA4=0x8087FEA4',
+           '-Wl,--defsym,lbl_8087FE98=0x8087FE98']
 
 
 def run(cmd, **kw):
@@ -296,7 +305,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -366,6 +375,12 @@ def fixture_table_lines(per_kind=3):
             #    plus three digests, so it is not a word list either. Its proof is the 2 048-case
             #    comparison, `code_test.c`'s `test_hud_project_world_points()`, and a THIRD reading
             #    (`build/a7_*`) that recomputes the whole line from the eight-row lattice.
+            # 60 TLS_CASE_VIDMODE (AP-GP) is `v= hit= fs= ls= f= l= m0= m1= nb=` - nine NAMED fields,
+            #    two of them inputs printed so the third reading can work from the case rather than
+            #    from the lattice table. `f=` and `l=` are the two answers and the three poisons are
+            #    the store extent, so a contiguous 16-word window would describe NONE of it. Its proof
+            #    is the 2 048-case comparison, `code_test.c`'s `test_vi_pending_bits()`, the kind-60
+            #    census and invariant in `build/a6_shape.py`, and `build/a15_third.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

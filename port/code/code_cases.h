@@ -602,7 +602,14 @@ enum tls_case_fn {
      * Its report arm is `v= g= al= w= nb= gr=` (see the arm). */
     TLS_CASE_MODELSET = 59,      /* fn_800BDB40 (retail 0x800BDB40) */
 
-    TLS_CASE_KINDS = 60
+    /* 5c.46 AP-GP (BATCH 40): `fn_80607120` - retail 0x80607120, 32 B, **8 instructions**,
+     * `src/vi.c:3126`. A CHANGE-DETECTING ENQUEUE: if r3 differs from the latch `lbl_8087FEA4`, store
+     * it there and OR 0x10 into the pending-bit word `lbl_8087FE98`; if it is equal, do NOTHING.
+     * NO frame, NO callee, NO indirect. Its report arm is
+     * `v= hit= fs= ls= f= l= m0= m1= nb=` (see the arm). */
+    TLS_CASE_VIDMODE = 60,       /* fn_80607120 (retail 0x80607120) */
+
+    TLS_CASE_KINDS = 61
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2696,12 +2703,120 @@ static unsigned int tls_case_gom_self(unsigned int index) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GP: `fn_80607120` - THE BLOCK AND THE LATTICE.
+ *
+ * THE BODY HAS TWO OBSERVABLE DESTINATIONS AND THEY DIVIDE THE WORK:
+ *
+ *   the LATCH  `lbl_8087FEA4`  after the call it ALWAYS equals r3 - on the taken path because the
+ *                              body stored it, on the equal path because it was already equal. So
+ *                              `l=` can only witness a DROPPED STORE; it is structurally blind to
+ *                              the guard, and the case prints `ls=` (the seed) beside it so that the
+ *                              blind half is visible as a printed input rather than an assumption.
+ *   the PENDING word `lbl_8087FE98`  THIS is the guard's witness, and the OR's: `f=` is `fs` on the
+ *                              equal rows and `fs | 0x10` on the others - except where `fs` already
+ *                              has 0x10 set, where the OR is idempotent.
+ *
+ * THREE AXES, all from the field's OWN other writers (trap (WWWWW)) rather than from a bit table:
+ *
+ *   `v`    the argument. 0x00000000 and 0xFFFFFFFF are the compare's edge values; **0x00000010 is the
+ *          OR MASK ITSELF as a mode value**, which is what makes `pending |= v` ("raise the bit the
+ *          caller asked for") agree with the retail on those rows and nowhere else - a coincidence
+ *          row that is DESIGNED, not stumbled on.
+ *   `hit`  whether the seeded latch ALREADY equals `v` (0/1). On `hit = 1` the retail touches
+ *          nothing at all - and `pending |= v` is invisible there anyway (see `v = 0x10`).
+ *   `fs`   the pending word's seed, taken from its siblings: 0x00000000 (nothing queued),
+ *          0x00000010 (THIS request already queued - the OR is idempotent, so an ordinary `f == fs`
+ *          invariant must be allowed to hold on a non-`hit` row: AP-GO's (UUUUU) again, and here the
+ *          coincidence is deliberately planted), 0x00000086 (0x80|0x04|0x02: three requests another
+ *          function queued - the REALISTIC row, and the one a `stw 0x10` destroys) and 0xFFFFFFEF
+ *          (every bit but 0x10: the maximal-clobber witness, and the proof the OR is a full-width
+ *          word operation rather than a byte one).
+ *
+ * 4 x 2 x 4 = 32 cells over 33 ordinals (2 048 / 61 = 33), so every cell is reached once and
+ * `(v=0, hit=0, fs=0)` gets the extra row.
+ * ============================================================================================= */
+#define TLS_CASE_VM_FLAG    0x8087FE98u   /* the PENDING-BIT word (placed since AP-EX)          */
+#define TLS_CASE_VM_LATCH   0x8087FEA4u   /* the LATCH - this batch's one data move            */
+#define TLS_CASE_VM_P0      (TLS_CASE_VM_FLAG + 0x04u)   /* 0x8087FE9C, between the two words  */
+#define TLS_CASE_VM_P1      (TLS_CASE_VM_FLAG + 0x08u)   /* 0x8087FEA0, between the two words  */
+#define TLS_CASE_VM_PN      (TLS_CASE_VM_LATCH + 0x04u)  /* 0x8087FEA8, just past the latch    */
+#define TLS_CASE_VM_Q0      0xFACE0000u                   /* the poison at P0                   */
+#define TLS_CASE_VM_Q1      0xFACE0001u                   /* ... at P1                          */
+#define TLS_CASE_VM_QN      0xFACE0002u                   /* ... at PN                          */
+#define TLS_CASE_VM_OTHER   0x12345678u                   /* the latch seed when hit = 0        */
+#define TLS_CASE_VM_OR      0x00000010u                   /* the `ori` immediate, re-derived by a15 */
+
+static const unsigned int tls_case_vm_v[4] = {
+    0x00000000u,  /* zero - the compare's low edge                               */
+    0x00000010u,  /* THE OR MASK AS A MODE: `pending |= v` agrees here and only here */
+    0x7FFFFFFFu,  /* the signed maximum - the compare is `cmpw`, signed, but EQ is not */
+    0xFFFFFFFFu,  /* all ones                                                   */
+};
+
+static const unsigned int tls_case_vm_fs[4] = {
+    0x00000000u,  /* nothing queued                                   */
+    0x00000010u,  /* THIS request already queued - the OR is idempotent */
+    0x00000086u,  /* 0x80 | 0x04 | 0x02: three siblings queued        */
+    0xFFFFFFEFu,  /* every bit but 0x10                               */
+};
+
+static unsigned int tls_case_vm_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;
+}
+static unsigned int tls_case_vm_value(unsigned int index) {
+    return tls_case_vm_v[tls_case_vm_row(index)];
+}
+static unsigned int tls_case_vm_hit(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 4u) % 2u;
+}
+static unsigned int tls_case_vm_fsel(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 4u;
+}
+static unsigned int tls_case_vm_flag(unsigned int index) {
+    return tls_case_vm_fs[tls_case_vm_fsel(index)];
+}
+static unsigned int tls_case_vm_latch(unsigned int index) {
+    return tls_case_vm_hit(index) ? tls_case_vm_value(index) : TLS_CASE_VM_OTHER;
+}
+/* **THE TWO DERIVED ANSWERS ARE DELIBERATELY NOT FUNCTIONS HERE.** `f = hit ? fs : (fs | 0x10)` and
+ * `l = v` are each written a SECOND and a THIRD time - by `build/a6_shape.py`'s expected-value pass,
+ * by `build/a15_third.py`'s independent model and by `code_test.c`'s `test_vi_pending_bits` - from
+ * three different sources. Putting the expression in this header as well would make the case
+ * generator a fourth opinion and the only one whose derivation anybody reads: a case compared with
+ * itself (trap (VVV)). */
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_VIDMODE) {
+        /* AP-GP: `fn_80607120`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-second
+         * time (traps (VV)/(TT)).
+         *
+         * THREE THINGS:
+         *   (1) IT PLANTS BOTH REAL WORDS - the pending-bit word at the image's own 0x8087FE98 and
+         *       the latch at the image's own 0x8087FEA4 - so the body reads case memory through its
+         *       own `.sda21` displacements and a wrong DEFSYM placement is a differing line
+         *       (`test_vi_pending_bits` asserts both addresses explicitly, as AP-GO did);
+         *   (2) IT POISONS THE THREE WORDS BETWEEN AND AFTER THEM (0x8087FE9C, 0x8087FEA0,
+         *       0x8087FEA8). The two destinations are 12 bytes apart, so those three words are BOTH
+         *       the store-extent proof (`stw` is 4 bytes and must not widen) and the proof that each
+         *       store lands at the address the retail names rather than at its neighbour
+         *       (trap (WWWW));
+         *   (3) the ORDER matters here in a way it does not for AP-GO: `lbl_8087FEA4` aliases none of
+         *       the poisons, so no seeding order can turn a correct body into a wrong one - stated
+         *       because a reader who has just read AP-GO's aliasing axis will look for one. */
+        store(TLS_CASE_VM_P0, TLS_CASE_VM_Q0);
+        store(TLS_CASE_VM_P1, TLS_CASE_VM_Q1);
+        store(TLS_CASE_VM_PN, TLS_CASE_VM_QN);
+        store(TLS_CASE_VM_FLAG, tls_case_vm_flag(index));
+        store(TLS_CASE_VM_LATCH, tls_case_vm_latch(index));
+        return;
+    }
     if (fn == TLS_CASE_MODELSET) {
         /* AP-GO: `fn_800BDB40`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-first time
          * (traps (VV)/(TT)).
@@ -3904,6 +4019,36 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_VIDMODE) {
+        /* AP-GP: `fn_80607120`'s payload. The body returns r3 UNCHANGED, so the return word (field 2)
+         * is the argument itself and is compared for free - a body that used r3 as a temp for the
+         * pending word would show there before any memory field moved.
+         *
+         *   `fs=`  the PENDING-BIT seed the case planted (an input, printed so the third reading can
+         *          work from the printed case instead of sharing the fs table).
+         *   `f=`   the pending word AFTER the call: `fs` on the equal rows, `fs | 0x10` on the others
+         *          - and `fs` on a non-equal row whose seed already had 0x10. THE GUARD AND THE OR
+         *          BOTH ONLY SHOW HERE.
+         *   `l=`   the LATCH after the call. Structurally it is ALWAYS `v` (see the block comment):
+         *          it can witness a dropped store and nothing else, which is why `ls=` is printed.
+         *   `ls=`  the LATCH seed (an input) - `v` on the `hit` rows, 0x12345678 on the others.
+         *   `m0=`/`m1=`/`nb=`  the three poisoned words at 0x8087FE9C, 0x8087FEA0 and 0x8087FEA8:
+         *          the two destinations are 12 bytes apart, so these are simultaneously the
+         *          store-extent proof and the address proof.
+         * `v=`/`hit=` are the case's own labels (the argument, and whether the latch already equalled
+         * it). THE KEY IS THE ORDER: the inputs come first and `f=`/`l=` last, so a reader can check
+         * the derivation left to right without holding the lattice in mind. */
+        n += __builtin_sprintf(line + n,
+                               " v=%08X hit=%u fs=%08X ls=%08X f=%08X l=%08X"
+                               " m0=%08X m1=%08X nb=%08X",
+                               tls_case_vm_value(index), tls_case_vm_hit(index),
+                               tls_case_vm_flag(index), tls_case_vm_latch(index),
+                               read(TLS_CASE_VM_FLAG), read(TLS_CASE_VM_LATCH),
+                               read(TLS_CASE_VM_P0), read(TLS_CASE_VM_P1),
+                               read(TLS_CASE_VM_PN));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_MODELSET) {
         /* AP-GO: `fn_800BDB40`'s payload. The body returns nothing and writes one word, so:
          *

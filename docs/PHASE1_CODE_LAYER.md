@@ -6482,3 +6482,216 @@ and `lbl_8087EFB8` extern, the two defsym additions, and **two traps (TTTTT)/(UU
 
 **No runner byte moved**, so **no gate is owed**; binary `A305A6E7...`, manifests `21DD1C9A...`,
 `0 of 2 259` rows, reconcile 2 887, control not run (the unused tag is `base_next74`).
+
+## 49. AP-GP (BATCH 40): THE PENDING-BIT QUEUE, FROM THE OTHER SIDE - a 32-byte change-detecting enqueue, and the CONSUMER that says what its bit means
+
+`fn_80607120`, retail **0x80607120**, `size:0x20` = **32 B**, **8 instructions**, `src/vi.c:3126`, now
+`port/code/vi.c`. No frame, no callee, no indirect dispatch, TWO `.sda21` data addresses. It is the
+LAST leaf under 40 B on `atn_Model_updateAnimation`'s chain, and the first code-layer slice since AP-GM
+to move the data census (**641 -> 642**).
+
+```
+0x80607120  lwz   r0, -22556(r13)   ; lbl_8087FEA4   the LATCH
+0x80607124  cmpw  r0, r3            ; SIGNED - but the only bit consumed is EQ
+0x80607128  bclr  12, 2             ; beqlr: unchanged -> NOTHING HAPPENS, not even the load below
+0x8060712C  lwz   r0, -22568(r13)   ; lbl_8087FE98   the PENDING-BIT word
+0x80607130  stw   r3, -22556(r13)   ; latch := the new value
+0x80607134  ori   r0, r0, 0x0010    ; pending |= 0x10      <-- AN OR, NOT A STORE
+0x80607138  stw   r0, -22568(r13)
+0x8060713C  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 31/31 units (vi.c is a NEW unit)
+                                     91 + 49 + 728 passed (was 715: +13 test_vi_pending_bits)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (61 kinds, was 60)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 60 32 of 32 (v,hit,fs) cells
+                                     OR-vs-STORE discriminating rows 13 of 33 ; guard-dropped 12 of 33
+python build/asm_diff.py          -> 8 = 8 instructions, 32 bytes, DIFFERENCES 5 (ALL the instrument's)
+python tools/cite_diff.py         -> 8 cited / 0 uncited
+python build/a15_third.py         -> THIRD READING (kind 60): 66 compared, 0 mismatched ;
+                                     sensitivity: store-instead-of-OR 16 of 66, no-guard 24, |=v 20
+python build/a15_mutations.py     -> 8 / 17 / 10 / 12 / 17 / 17 differing, every one AGREEing with a
+                                     DERIVED prediction ; control after restore 0
+python tools/port_code_proto.py   -> 65 = 65 + 0 ; fn_80607120: 2 INERT (void) declarations,
+                                     RETURN-TYPE 0 ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (was 641 = 396 + 242 + 3)
+python tools/port_body_price.py   -> fn_80607120: 0 NOT placed (was 1) ;
+                                     atn_Model_updateAnimation: 11 NOT placed (UNCHANGED)
+python tools/port_chain.py        -> closure 180 -> 179 bodies ; 75 068 -> 75 036 PPC bytes (-32)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a fourth time)
+python tools/port_code_price.py   -> 181 = 180 + 1 (WinMain)   (UNCHANGED)
+```
+
+### 49.1 (VVVVV) THE ROWS AN INVARIANT MUST EXCUSE ARE THE ROWS A MUTATION CANNOT SEE - ONE PREDICATE, WRITTEN ONCE
+
+AP-GO's (UUUUU) said an invariant between two compared fields must allow the paths where they
+legitimately coincide. **This batch found the sharper form: the coincidence is not an embarrassment to
+be excused, it IS the mutation-blindness set, and the two should be the same expression.**
+
+The pending word moves IFF the body took the unequal path - **except where the seed already has 0x10
+set**, because there `fs | 0x10 == fs`. So the invariant cannot be `(f == fs) == (hit == 1)`; it is
+
+```
+(f == fs) == (hit == 1 or (fs & 0x10) != 0)
+```
+
+and the *same* predicate decides where mutation M1 ("store 0x10 instead of OR-ing it") is invisible: on
+the `hit = 1` rows the body never touches the word at all, and on the `fs = 0x00000010` rows the OR is
+idempotent. M1's derived prediction is **8** and it measures **8**; the complement of the exoneration
+set among the 17 `hit = 0` rows is 13, and `build/a6_shape.py` now PRINTS both numbers
+(**OR-vs-STORE discriminating rows: 13 of 33 ; guard-dropped discriminating rows: 12 of 33**).
+
+**So the census reports the mutation harness's expected counts.** That is the point: a 13 in one tool
+and an 8 in the other are not independent facts to be reconciled later, they are one derivation of one
+lattice stated twice - and the two tools agreeing is a check on the derivation, not on the case.
+
+### 49.2 (WWWWW) A FLAG WORD IS A QUEUE UNTIL A CONSUMER PROVES OTHERWISE - take the case's seeds from the field's OTHER WRITERS
+
+The first seed set for `lbl_8087FE98` was `{0x00000000, 0x00000010}`: "nothing queued" and "this very
+request already queued". Those two can distinguish an OR from a STORE on **no row at all** - both are
+idempotent under either reading. They were chosen from the bit pattern of the mask, which is the wrong
+source.
+
+The right source is the field's other writers, and reading them is what turned "a second global" into a
+mechanism:
+
+| site | writes | drained by |
+|---|---|---|
+| `fn_80607230` (`vi.c:3211`) | `lbl_8087FE98 |= 0x80` | `__VISetRGBModeImm` |
+| `fn_80607290` (`vi.c:3367`) | `ori r0,r0,0x02` | `fn_80606130` |
+| `fn_80607290` (`vi.c:3407`) | `ori r0,r0,0x04` | `fn_806061A0` |
+| `fn_80607290` (`vi.c:3497`) | `ori r0,r0,0x40` | `fn_806071A0` |
+| **`fn_80607120` (this batch)** | **`ori r0,r0,0x10`** | **`fn_80607100`** |
+
+and the consumer is `VIConfigure` (`src/vi3in1.c:414..475`), a drain loop:
+
+```
+lbl_VIConfigure_454:
+    lwz   r0, lbl_8087FE98
+    cntlzw r0, r0            ; 31 - clz = the index of the HIGHEST set bit
+    subfic r0, r0, 0x1f
+    slw   r26, r29, r0       ; r26 = 1 << that index = THE HIGHEST SET BIT ITSELF
+    cmpwi r26, 0x10 ; beq -> bl fn_80607100
+    ... 0x80/0x40/0x20/0x08/0x04/0x02/0x01 -> eight more arms ...
+lbl_VIConfigure_500:
+    lwz   r0, lbl_8087FE98
+    andc  r0, r0, r26        ; clear THAT bit
+    stw   r0, lbl_8087FE98
+    b     lbl_VIConfigure_50c ; while (flags != 0)
+```
+
+**The 0x10 arm calls `fn_80607100`, and `fn_80607100` is the body that READS `lbl_8087FEA4`** (`vi.c:
+3118`: `lwz r0, lbl_8087FEA4` / `mulli r0, r0, 0x22` / `add r3, r3, r0` / `b fn_80606F90`). So the two
+words this batch writes are **a message pair**: the bit says "the mode changed", the latched word says
+"to this", and the dispatcher reads the payload when it drains the bit. That is why `ori` and not `stw`
+- a store of 0x10 would discard every request another function queued, and it is why the case's
+realistic seed is **`0x00000086` = `0x80 | 0x04 | 0x02`**, three siblings queued, which must come out
+`0x00000096`. A random-looking `0xA5A5A5A5` exercises the OR and proves nothing about the game; a seed
+taken from a sibling proves both.
+
+**The rule:** before choosing a case's seeds for a WORD, find the word's other writers. The seeds are a
+claim about the game, and the game's own code is the only source that can support it.
+
+### 49.3 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`v= hit= fs= ls= f= l= m0= m1= nb=`, plus the return word (field 2, which is `r3` = the mode on BOTH
+paths, so it is a compared field for free).
+
+* **`l=`** the latch after the call. **It is `v` on EVERY row** - taken path because the body stored it,
+  equal path because it already held it. So the latch field can witness a DROPPED STORE and nothing
+  else: it is structurally blind to the guard. `ls=` (the seed) is printed beside it so the blind half
+  is a printed input and not an assumption.
+* **`f=`** the pending word after the call - the guard's witness AND the OR's.
+* **`m0=`/`m1=`/`nb=`** the three words at `0x8087FE9C`, `0x8087FEA0`, `0x8087FEA8`: the two
+  destinations are 12 bytes apart, so those three are simultaneously the store-extent proof and the
+  proof that each store lands at the address the retail names.
+* the three axes: the mode `{0x00000000, 0x00000010, 0x7FFFFFFF, 0xFFFFFFFF}` - **`0x00000010` is the
+  OR mask itself as a mode value**, which is what makes `pending |= v` agree with the retail on those
+  rows and nowhere else; `hit` (whether the seed already equalled the mode); and the pending seed
+  `{0x00000000, 0x00000010, 0x00000086, 0xFFFFFFEF}` (see 49.2). **32 cells over 33 ordinals**
+  (`2 048 / 61`), every cell reached, `(v=0, hit=0, fs=0)` twice.
+
+**Six mutations, 8 / 17 / 10 / 12 / 17 / 17** - and every prediction is COMPUTED, not asserted:
+`build/a15_mutations.py` re-derives `v`, `fs`, the three poisons and `TLS_CASE_KINDS` from
+`code_cases.h`, simulates the retail and each mutated statement over the 33 ordinals, and predicts the
+number of ordinals on which any compared field moves. **M1** the OR becomes a store = **8** (the rows
+whose seed has a bit outside 0x10); **M2** `ori` -> `oris` (bit 20) = **17**; **M3** `pending |= v` =
+**10**; **M4** the guard dropped = **12**; **M5** the latch store dropped = **17**; **M6** the flag
+store one word high = **17**, where `m0=` moves and `f=` does not.
+
+**THE THIRD READING** (`build/a15_third.py`) is **66 compared / 0 mismatched, 32 of 32 cells**, and it
+is the most independent one this layer has: it runs `tools/port_retail.py` itself and parses the eight
+instructions out of the image, so the two `.sda21` displacements, the `ori` mask and the branch's BO/BI
+`(12, 2)` are READ rather than restated; it re-derives `_SDA_BASE_` from `orig/main.dol` (the first
+file-backed section inside the `.bss` range + `0x8000` - the rule `tools/port_body_price.py` hardcodes
+as `0x808856C0`) and resolves both displacements through `build/symbols.map`, printing
+`-22556(r13) -> 0x8087FEA4 (lbl_8087FEA4)` and `-22568(r13) -> 0x8087FE98 (lbl_8087FE98), 12 bytes
+apart`; and it re-derives the lattice from `code_cases.h`. **WHAT IT DELIBERATELY CANNOT THIRD-READ is
+the three poison words** - `0xFACE0000|k` is the case's own invention and has no image source - so they
+are checked STRUCTURALLY (three distinct non-zero words, the same on every line, disjoint from every
+input and answer) and the docstring says so instead of pretending otherwise.
+
+Its three sensitivity lines are **16 / 24 / 20 of 66**, i.e. 8 / 12 / 10 cases - **exactly M1, M4 and
+M3**. Two instruments that share no code agree to the case, which is what a sensitivity line is for.
+
+**The one instruction difference with no observable in it:** `cmpw` is cr0's SIGNED compare and
+`cmplw` is the unsigned one, and this body consumes only BI 2 (EQ) - which is sign-agnostic. The oracle
+builds L, G and E as three separate bits and branches on E alone rather than writing `a == b`, so the
+irrelevance is VISIBLE; and the mutation suite REFUSES to ask the case to see a `cmpw`/`cmplw` swap,
+because a mutation that reads 0 for a reason like this one is not a blind case (AP-GO's (TTTTT), the
+other way round).
+
+### 49.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 30 -> **31**; checks 715 -> **728**; `port_code_check` **2048 / differing 0 over 61
+kinds**; `a6_shape` PASS with kind 60's **32 of 32** cells and its two discriminating-power lines;
+proto **65 = 65 + 0** (was 64) with **2 inert** `(void)` declarations for this symbol and
+**RETURN-TYPE 0** - the tree says `void`, the header says `u32`, and because both tree declarations are
+inert the difference lands in the inert bucket rather than in a compatibility failure; the data layer
+**641 = 396+242+3 -> 642 = 397+242+3**; `port_body_price` on this body **1 -> 0 unplaced**; the closure
+**180 -> 179** bodies and **75 068 -> 75 036** PPC bytes.
+
+**THE LINK MOVED AND MOVED BACK, AND THE MIDDLE READING IS THE INTERESTING ONE.** The first link after
+`port/code/vi.c` landed read **182 distinct, NEWLY undefined 18**, naming `lbl_8087FEA4` - the batch's
+own symbol, introduced by the batch's own reader. After `port_defsym.py` placed it the link reads
+**181 / CALLED 180 / NEWLY 17**, i.e. **UNMOVED from the handover**. That is the `NEWLY undefined`
+mechanism doing its job on a symbol that was in neither link list, and it is why the census and the link
+disagree for exactly one run.
+
+**UNMOVED AND SAID SO**: the boot-order census (**READY 165 / BLOCKED 15** - (OOOOO) a FOURTH time; the
+`fn_80607120` on the chain is a d1 reached through `fn_8007192C`, not one of the root's 25 direct `bl`
+targets), the root's **11 NOT placed** data words (unchanged - this batch's one placement is not among
+them), `port_build --be` (989/989), host names, the native link's 180 stubs, `--entry`'s halt, and
+`port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: a name for the body. `config/symbols.txt` and `build/symbols.map` both call it
+`fn_80607120` (size 0x20), and while §49.2 makes the mechanism plain, "the mechanism is plain" is not a
+name - the pair `fn_80607120`/`fn_80607100` is a setter and its dispatcher, and the layer keeps the
+addresses. Also refused: a `cmpw`/`cmplw` mutation (no observable, above); a case that plants the real
+image words and leaves them (the test saves and restores all FIVE words it touches, trap (RRRR)); and a
+kind of its own for "the pending word is a queue" (that is a fact about the field, not about a body).
+
+**PLACED**: **`lbl_8087FEA4`** - the batch's only data move, and the first code-layer placement since
+AP-GM. It is in neither link's undefined list (its only two readers are removed `asm` blocks), so
+`port/defsym_extra.txt` is the only authority that can hold it; the batch adds it there, to the code
+test's and the probe's defsym lists, and to the header. `lbl_8087FE98` had been in the layer since
+AP-EX and is only NAMED now.
+
+**NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads - that body is still not
+written, and it remains 69 `bl` sites to 25 targets (12 native / 0 gap / 13 NEITHER), 9 indirect sites,
+11 unplaced words.
+
+**INTRODUCED**: `port/code/vi.c`, **kind 60** (61 kinds), `build/a15_third.py`,
+`build/a15_mutations.py`, the 61-kind update to the a6 census (with the
+`(f == fs) == (hit or (fs & 0x10))` invariant and the two discriminating-power lines),
+`test_vi_pending_bits` (13 checks), the re-emitted fixture table, the header prototype (returning `u32`)
+and the two externs, the three defsym additions, and **two traps (VVVVV)/(WWWWW)**.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

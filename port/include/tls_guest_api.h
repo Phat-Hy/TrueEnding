@@ -722,6 +722,28 @@ void fn_800BDB40(void *self, u32 value);
  * price table lists), and named by the code layer for the first time here. */
 extern u8 lbl_8087EFB8;
 
+/* 5c.46 AP-GP (BATCH 40): `fn_80607120` - retail 0x80607120, 32 B, 8 instructions, `src/vi.c:3126`,
+ * `port/code/vi.c`. The change-detecting enqueue: if r3 differs from the LATCH `lbl_8087FEA4`, store
+ * it there and OR 0x10 into the pending-bit word `lbl_8087FE98`; if it is equal, do nothing at all.
+ * **THE TREE DECLARES IT `(void)`** in two units (the `port_split.py` shape) while the retail reads
+ * r3 and leaves it UNCHANGED on both paths - so this prototype returns it, the way AP-FR's
+ * `fn_80099F74` does. Both tree declarations are INERT by `port_code_proto.py`'s definition (their
+ * call sites are inside `asm` bodies that `port_split.py` removed), so this line only moves that
+ * count. */
+u32 fn_80607120(u32 mode);
+
+/* 5c.46 AP-GP: the body's TWO data addresses, 12 bytes apart, both `.sda21`:
+ *   `lbl_8087FEA4`  `lwz r0, -22556(r13)` at 0x80607120 and `stw r3, -22556(r13)` at 0x80607130 -
+ *                   the LATCH (a mode value; `fn_80607100` strides a 0x22-byte table by it).
+ *   `lbl_8087FE98`  `lwz r0, -22568(r13)` at 0x8060712C and `stw r0, -22568(r13)` at 0x80607138 -
+ *                   the PENDING-BIT WORD: five sibling `ori` sites set 0x02/0x04/0x10/0x40/0x80 and
+ *                   `VIConfigure` drains it highest-bit-first.
+ * `-22556` = `0x808856C0 - 0x581C` and `-22568` = `0x808856C0 - 0x5828`; `lbl_8087FE98` has been in
+ * the data layer since AP-EX (it is in `build/link_undefined.txt` - the transformed tree's own units
+ * read it), while **`lbl_8087FEA4` is placed BY THIS BATCH** and is the census's one move. */
+extern u8 lbl_8087FEA4;
+extern u8 lbl_8087FE98;
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;
