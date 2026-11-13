@@ -7941,3 +7941,170 @@ the skip-list edit in `tools/port_code_check.py`; the header prototype.
 was edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
 
+## 59. AP-GZ (BATCH 50): THREE NEGATED FLOATS - the first body whose answer is a COMPUTED float
+
+`fn_806159A0` (retail **0x806159A0**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:260`),
+the **third body in `port/code/gx_light.c`**:
+
+```
+0x806159A0  fneg  f4, f1
+0x806159A4  fneg  f1, f2
+0x806159A8  fneg  f0, f3
+0x806159AC  stfs  f4, 52(r3)     ; obj+0x34 = -f1
+0x806159B0  stfs  f1, 56(r3)     ; obj+0x38 = -f2
+0x806159B4  stfs  f0, 60(r3)     ; obj+0x3C = -f3
+0x806159B8  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 34/34 units (a THIRD body in an existing unit)
+                                     91 + 49 + 827 passed (was 817: +10 test_gx_light_neg)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (72 kinds, was 71)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 71 10 of 10 (pat, sd) cells
+python build/asm_diff.py          -> src vs retail: 7 = 7 instructions / 28 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 7 in range, 0 uncited
+python build/a25_third.py         -> THIRD READING (kind 71): 56 compared, 0 mismatched, 10 of 10
+                                     cells; derives the slot<-FPR mapping by REGISTER DATAFLOW and
+                                     asserts the operation is a SIGN-BIT flip; sensitivities 28 / 11
+                                     / 12 / 25 / 18 / 22 of 28 rows
+python build/a25_mutations.py     -> SIX mutations: 28 / 11 / 12 / 25 / 18 / 22, all AGREE ; control 0
+python build/a25_neg.c            -> MEASURED: `-a` is the sign flip for all 8 inputs ; `0.0f - a`
+                                     differs on +0.0 and on a qNaN's sign, and QUIETENS an sNaN
+python tools/port_code_proto.py   -> 76 = 76 + 0 ; call sites 29 = 18 + 11 (UNCHANGED shape)
+python tools/port_chain.py        -> closure 170 -> 169 bodies ; 74 780 -> 74 752 PPC bytes (-28)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a FOURTEENTH time)
+python tools/port_code_price.py   -> 181 = 180 + 1             (UNCHANGED)
+```
+
+`port_body_price.py` reads **28 B / 7 instructions, 0 callees, 0 indirect sites, 0 data references**,
+so nothing is placed for this body and no `defsym` line was added. `asm_diff` reads a true
+**DIFFERENCES 0** - unlike AP-GY's body, this one touches no `.sda21` word, so the spelling difference
+that batch had to explain does not arise.
+
+### 59.1 (IIIIII) A COMPUTED FLOAT'S ANSWER IS A PROPERTY OF THE HOST EXPRESSION - MEASURE IT
+
+Every body landed so far either copied bits or did integer arithmetic. This one **computes**: `fneg`.
+The layer's convention (`tls_bef32_st(p + 0x34u, -a)`) writes the natural C, and the natural C is only
+correct if the host's `-a` means the hardware's sign flip. That is not a thing to assume - it is a
+property of the compiler at the optimisation level - so `build/a25_neg.c` **printed the bits** of
+`-a` and of `0.0f - a` for eight inputs before the case was written:
+
+| input | `-a` | `0.0f - a` |
+|---|---|---|
+| `+0.0` | `80000000` (flip) | `00000000` - **differs** |
+| `-0.0` | `00000000` (flip) | `00000000` - same |
+| `1.0` | `BF800000` | `BF800000` - same |
+| `+INF` / `-INF` | `FF800000` / `7F800000` | same |
+| qNaN payload 1 | `FFC00001` (payload kept) | `7FC00001` - **sign not flipped** |
+| sNaN payload 1 | `FF800001` (still signalling) | `7FC00001` - **QUIETENED** |
+| smallest denormal | `80000001` | same |
+
+So `-a` **is** the sign flip here (all eight), and the two readings differ on exactly the inputs a
+specials cell exists to supply: `+0.0` and a qNaN's sign. That is why the case's pattern 1 is
+`(+0.0, qNaN payload 1, -0.0)` in that order, and why M2 (`0.0f - a`) is invisible on 17 of 28 rows
+instead of being an unmeasurable "arithmetic reading". The sNaN row is still refused, for the reason
+AP-GW found and this table re-measures: the ORACLE puts the argument through a `f64` and back, and
+that conversion quietens it - the port would flip it correctly and the row would compare the model's
+conversion with the body's store.
+
+**The second half of (IIIIII): a blindness set that is EMPTY is a CLAIM, not a lattice defect.** The
+sign error is invisible on **0 of 28 rows** - `arg ^ 0x80000000 != arg` for every 32-bit word, so no
+lattice of any size can witness it hiding. The two instruments therefore state it as a CHECKED claim:
+the census asserts the set is exactly 0 (and would fail if a row ever hid it), and the third reading
+asserts the same mutation's measured sensitivity is **28 of 28**. Printing "0 blind" and moving on
+would be the shape AP-GQ warned about - a zero that is true for a reason nobody stated.
+
+### 59.2 THE REGISTER SHUFFLE IS SCHEDULING, AND THE DATAFLOW IS WHAT PROVES IT
+
+The retail negates in the order `f4 <- -f1`, `f1 <- -f2`, `f0 <- -f3` - the second `fneg` overwrites
+the register the first one read - and then stores `f4`, `f1`, `f0` at **ascending** displacements. A
+reader who matches the sequences positionally ("first `fneg` to first `stfs`") gets the same function
+here; a reader who matches register numbers gets the same function too. Both are right, which is
+exactly why neither is evidence: `build/a25_third.py` derives the mapping from a **register dataflow**
+(`val[f4] = ('neg', f1)`; then `stfs f4, 52(r3)` names slot 52 with source `f1`) and PRINTS the derived
+mapping (`+0x34<-f1, +0x38<-f2, +0x3C<-f3`), asserting it is ascending. A transcription that stored
+`-f1` at `+0x3C` would be a different body, and M5 (the last two swapped, 18 of 28) and M3 (the first
+two, 12 of 28) are that error in its two shapes. **The shuffle costs nothing and proves nothing - the
+dataflow is what does.**
+
+### 59.3 THE LATTICE, AND A SEED THAT IS AN ANSWER
+
+`5` argument patterns x `2` seeds = **10 cells** over the 28 ordinals kind 71 gets (`2 048 / 72`), so
+cells repeat 2 or 3 times and the census prints the multiplicities from the same formula the case uses.
+
+| idx | a | b | c | what the pattern is FOR |
+|---|---|---|---|---|
+| 0 | `1.0` | `2.0` | `3.0` | three DISTINCT ordinary floats; the three answers are pairwise distinct |
+| 1 | `+0.0` | qNaN(1) | `-0.0` | **the specials**: `+0.0` separates `fneg` from `0 - a`, `-0.0` is where `fabs` and `fneg` agree |
+| 2 | `1.0` | `1.0` | `2.0` | `a == b` - the FIRST-TWO swap is blind here and only here |
+| 3 | `pi` | `pi` | `pi` | all three equal - every permutation is blind |
+| 4 | `+0.0` | `+0.0` | `+0.0` | all zero - and with `sd = 0` **the seed IS the answer** |
+
+**THE SEED AXIS IS THE DESIGN POINT.** `sd = 0` plants `0x80000000` - which is `-0.0f`, i.e. **the
+correct answer for a `+0.0` argument**. So the (all-zero, `sd = 0`) row is the one row on which a
+DROPPED store leaves the right word behind, and it is the only nonempty blindness set among the five
+proper mutations. Without it, "a dropped store" would be visible on every row and the lattice would
+have nothing to say about it. `sd = 1` plants ZERO, the ordinary coincidence.
+
+**The blindness sets: 0 / 17 / 16 / 3 / 10 / 6 of 28 rows.** The mutation suite prints their
+**complements - 28 / 11 / 12 / 25 / 18 / 22** - and every prediction AGREED. The census also asserts
+that **no two mutations share a blindness set**: three of them are permutations, and the patterns are
+arranged so that `swap(a,b)` is blind on `{2,3,4}` (where `a == b` or all three are equal) while
+`swap(b,c)` is blind on `{3,4}` only - so the two are told apart by WHICH rows they miss, not by how
+many.
+
+| mutation | rows differing (measured = derived) | blind |
+|---|---|---|
+| M1 the negation DROPPED | **28** | 0 - asserted as a claim |
+| M2 `0.0f - a` instead of the sign flip | 11 | 17 (the patterns with no specials) |
+| M3 the FIRST TWO arguments swapped | 12 | 16 |
+| M4 the SECOND store dropped | 25 | 3 (all-zero with `sd = 0`) |
+| M5 the LAST TWO arguments swapped | 18 | 10 |
+| M6 the third store's MAGNITUDE (`fabs`) | 22 | 6 (the `-0.0` slot) |
+
+**REFUSED, and named**: an sNaN cell (59.1 - the oracle would quieten it); a `<<`-style "the negation
+applied twice" mutation (the identity function, invisible everywhere - a difference with no
+observable); a mutation for the `f4`/`f1`/`f0` REGISTER NAMES (they are scheduling: the dataflow
+mutations M3/M5 are the semantic version of the same error, and a register-renaming mutation would be
+a no-op); and a fixture row for kind 71 (three answers plus two poisons are not one sixteen-word
+window).
+
+### 59.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 817 -> **827** (+10 `test_gx_light_neg`); `port_code_check` **2048 / differing 0 over
+72 kinds**; census PASS with kind 71's block **above** the verdict, 10 of 10 cells and six blindness
+sets; proto **75 -> 76** (`76 = 76 + 0`); the closure **170 -> 169** bodies and **74 780 -> 74 752**
+PPC bytes (-28). **(IIIII) AGAIN**: `TLS_CASE_KINDS` 71 -> 72 moved the 29-row BOUNDARY from kind 60
+to kind 32 with no hand edit - **MEASURED: exactly kinds 0..31 now carry 29 rows and the other 40 kinds
+carry 28** (`k + 72*28 < 2048` is the condition, so 28 kinds lost their 29th ordinal) - while kind 70's
+six blindness lines are **unchanged at 28 rows** because it already had 28, which is itself worth
+saying: a kind's census only moves when the boundary crosses it, and assuming a shift is as wrong as
+assuming there was none. The fixture table was re-emitted with `--write-fixtures` (PPPPP) because every
+fixture INDEX moved; kind 71 was **added to that table's skip list** in the same edit.
+
+**UNMOVED AND SAID SO**: units (**34** - a third body in an existing unit); the link (**181 / CALLED
+180 / RESOLVED 65 / NEWLY 17**) - the symbol was never in it; the boot-order census (**READY 165 /
+BLOCKED 15**, (OOOOO) a FOURTEENTH time); `port_build --be` (**989/989**, 9 excluded); host names; the
+native link's 180 stubs and `run exit 0`; `--entry`'s halt; `port_code_price` **181 = 180 + 1**; and the
+data layer - the body has **no data reference at all** (`port_body_price`: 0 sites), so nothing could
+have moved and no `defsym` line was added.
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged.
+
+**INTRODUCED**: `fn_806159A0` in `port/code/gx_light.c` (the unit's third body) with the host
+measurement recorded in its banner; **kind 71** (`TLS_CASE_GXNEG`, 72 kinds) with its 5 x 2 lattice, its
+write arm (**the thirty-second "above every range arm" arm**) and its nine-field report arm;
+`o_fn_806159A0` in `oracle_ref.c` and its driver arm; `test_gx_light_neg` (10 checks);
+`build/a25_neg.c` (the host measurement), `build/a25_third.py` and `build/a25_mutations.py` (in
+`build/`, which `.gitignore` covers); the kind-71 census and parse blocks in `build/a6_shape.py`; the
+re-emitted fixture table and the skip-list edit in `tools/port_code_check.py`; the header prototype.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+

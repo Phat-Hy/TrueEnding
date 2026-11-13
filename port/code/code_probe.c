@@ -97,6 +97,23 @@ int main(void) {
             for (i = 0; i < 3; ++i) store_word(TLS_CASE_DST + 4u * (unsigned int)i, 0u);
         }
         switch (fn) {
+        /* ---- AP-GZ: THREE NEGATED FLOATS IN ONE 12-BYTE WINDOW ---------------------------------- */
+        case TLS_CASE_GXNEG:
+            /* `fn_806159A0(obj, a, b, c)` - 7 instructions and no return: three `fneg` into `f4`,
+             * `f1`, `f0` and three `stfs` at `+0x34`, `+0x38`, `+0x3C`. `fneg` is a SIGN-BIT
+             * operation and MEASURED to be what this host's `-a` does (`build/a25_neg.c`), so the
+             * transliteration writes `-a` and the case's `+0.0` cell is what separates it from
+             * `0.0f - a`. `ret` is 0: the body returns nothing.
+             *
+             * The three arguments travel as `f32` through `f32_of` - a BIT COPY - so a qNaN and a
+             * denormal reach the body unchanged. An sNaN is not in the table: the oracle's double
+             * round trip would quieten it (AP-GW's (FFFFFF)). */
+            fn_806159A0((void *)(uintptr_t)TLS_CASE_GXN_OBJ,
+                        f32_of(tls_case_gxn_word(index, 0u)),
+                        f32_of(tls_case_gxn_word(index, 1u)),
+                        f32_of(tls_case_gxn_word(index, 2u)));
+            ret = 0u;
+            break;
         /* ---- AP-GY: TWO GX STATE FIELDS IN ONE BODY ---------------------------------------------- */
         case TLS_CASE_GXLDIST:
             /* `GXInitLightDistAttn(sel)` - 9 instructions, no callee, no branch, no return: it reads

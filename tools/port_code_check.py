@@ -306,7 +306,7 @@ def fixture_table_lines(per_kind=3):
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
                     40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67,
-                    68, 69, 70):
+                    68, 69, 70, 71):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -413,6 +413,13 @@ def fixture_table_lines(per_kind=3):
             #    kind-70 census and its six blindness sets in `build/a6_shape.py`, `build/a24_third.py`
             #    (which derives the DESTINATION mask from MB/ME, the SOURCE mask by rotating it back by
             #    SH, and asserts the source is the argument's low three bits) and `build/a24_mutations.py`.
+            # 71 TLS_CASE_GXNEG (AP-GZ) is `sd= a= b= c= w0= w1= w2= lo= hi=`: THREE answers in a
+            #    window plus the two poisons around it, so a sixteen-word row would describe neither
+            #    the inputs nor the extent. Its proof is the 2 048-case comparison, `code_test.c`'s
+            #    `test_gx_light_neg()`, the kind-71 census and its six blindness sets in
+            #    `build/a6_shape.py`, `build/a25_third.py` (which derives the slot<-FPR mapping by
+            #    REGISTER DATAFLOW and asserts the operation is a sign-bit flip) and
+            #    `build/a25_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

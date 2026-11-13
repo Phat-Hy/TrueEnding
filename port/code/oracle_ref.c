@@ -2837,6 +2837,27 @@ static void o_fn_80615700(CPUState* c, u32 obj) {
                                                               /* blr              @0x80615718 */
 }
 
+/* =============================================================================================
+ * AP-GZ: `fn_806159A0` - retail 0x806159A0, **7 instructions**, `src/GXLight.c:260`. A SECOND READING
+ * in which the one instruction whose meaning could be argued about is written BY ITS DEFINITION:
+ * `fneg` flips the DOUBLE's sign bit (no arithmetic, no rounding, no quietening) and each `stfs` is
+ * the DOUBLE->SINGLE conversion of the register the retail names. The PORT writes `-a` on an f32,
+ * measured to be the same sign flip (`build/a25_neg.c`), so the two readings differ in the OPERAND
+ * WIDTH and in the register numbering - which is the point: the retail's shuffle (`f4 <- -f1`,
+ * `f1 <- -f2`, `f0 <- -f3`, then `stfs f4`, `stfs f1`, `stfs f0`) is reproduced HERE by register
+ * number, not by position, so a transcription that matched positions would have to be right for the
+ * wrong reason to pass.
+ * ============================================================================================= */
+static void o_fn_806159A0(CPUState* c, u32 obj) {
+    c->fpr[4] = -c->fpr[1];                                    /* fneg f4, f1              @0x806159A0 */
+    c->fpr[1] = -c->fpr[2];                                    /* fneg f1, f2              @0x806159A4 */
+    c->fpr[0] = -c->fpr[3];                                    /* fneg f0, f3              @0x806159A8 */
+    mem_write32(c, obj + 0x34u, bits_of_f32((f32)c->fpr[4]));  /* stfs f4, 52(r3)          @0x806159AC */
+    mem_write32(c, obj + 0x38u, bits_of_f32((f32)c->fpr[1]));  /* stfs f1, 56(r3)          @0x806159B0 */
+    mem_write32(c, obj + 0x3Cu, bits_of_f32((f32)c->fpr[0]));  /* stfs f0, 60(r3)          @0x806159B4 */
+                                                               /* blr                      @0x806159B8 */
+}
+
 int main(void) {
     unsigned int index;
 
@@ -2937,6 +2958,20 @@ int main(void) {
                 s_cpu.fpr[k7 + 1] = (f64)argv;
             }
             o_fn_80615700(&s_cpu, TLS_CASE_GXL_OBJ);
+            ret = 0u;
+        } else if (fn == TLS_CASE_GXNEG) {
+            /* AP-GZ: `fn_806159A0` - the case planted the three argument words as BITS and this side
+             * puts each into an FPR the way the ABI does (`(f64)f32`, which is exact for every value
+             * the table admits and QUIETENS an sNaN - hence no sNaN cell). The model then negates the
+             * DOUBLES and converts each back for its `stfs`. */
+            unsigned int k9;
+            for (k9 = 0; k9 < 3u; ++k9) {
+                u32 argbits = tls_case_gxn_word(index, k9);
+                f32 argv;
+                __builtin_memcpy(&argv, &argbits, 4);
+                s_cpu.fpr[k9 + 1] = (f64)argv;
+            }
+            o_fn_806159A0(&s_cpu, TLS_CASE_GXN_OBJ);
             ret = 0u;
         } else if (fn == TLS_CASE_CAMFIELD3) {
             ret = o_fn_80477FDC(&s_cpu, TLS_CASE_CAM_H);

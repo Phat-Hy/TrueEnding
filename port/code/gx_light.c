@@ -150,3 +150,49 @@ void GXInitLightDistAttn(u32 sel) {
     tls_be32_st((void *)(uintptr_t)(r4 + 0x5FCu), r0);         /* stw    r0, 0x5fc(r4)   @0x80615D3C */
     /*                                                              blr                   @0x80615D40 */
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GZ (BATCH 50): `fn_806159A0` - retail **0x806159A0**, `size:0x1C` = **28 B**, **7
+ * instructions**, `src/GXLight.c:260`, the THIRD body in `port/code/gx_light.c`.
+ *
+ * THE FIRST BODY IN THE LAYER WHOSE ANSWER IS A COMPUTED FLOAT:
+ *
+ *     0x806159A0  fneg  f4, f1
+ *     0x806159A4  fneg  f1, f2
+ *     0x806159A8  fneg  f0, f3
+ *     0x806159AC  stfs  f4, 52(r3)     ; obj+0x34 = -f1
+ *     0x806159B0  stfs  f1, 56(r3)     ; obj+0x38 = -f2
+ *     0x806159B4  stfs  f0, 60(r3)     ; obj+0x3C = -f3
+ *     0x806159B8  blr
+ *
+ * NO frame, NO callee, NO branch, NO load, NO indirect site, **NO data reference**, so nothing is
+ * placed for it and `port_body_price.py` reads 0/0/0. The object arrives in `r3` and the three floats
+ * in `f1..f3`, so the canonical signature is `(void *obj, f32 a, f32 b, f32 c)`.
+ *
+ * **THE REGISTER SHUFFLE IS SCHEDULING, NOT SEMANTICS, AND THAT IS THE BODY'S ONE READING TRAP.**
+ * The retail negates in the order `f4 <- -f1`, `f1 <- -f2`, `f0 <- -f3` (the second `fneg` overwrites
+ * the register the first one read), and the stores name `f4`, `f1`, `f0` in that order at ASCENDING
+ * displacements. A reader who matches the sequences positionally - first `fneg` to first `stfs`, so
+ * "`-f1` goes to +0x34" - gets the same function here; a reader who matches the REGISTER NUMBERS
+ * gets `-f1` at +0x34, `-f2` at +0x38, `-f3` at +0x3C. Both are right, and `build/a25_third.py`
+ * derives the mapping from a REGISTER DATAFLOW (f4 is -f1, f4 goes to +0x34) rather than from the
+ * order, which is what makes the two readings independent.
+ *
+ * **`fneg` IS A SIGN-BIT OPERATION, AND THE HOST'S `-a` WAS MEASURED TO BE THE SAME ONE.** MEASURED
+ * (`build/a25_neg.c`, gcc -O1 -ffp-contract=off, all eight inputs printed): `-a` flips bit 31 and
+ * nothing else for `+0.0` -> `0x80000000`, `-0.0` -> `0x00000000`, `+INF` -> `0xFF800000`, `-INF` ->
+ * `0x7F800000`, a qNaN with payload 1 -> `0xFFC00001` (payload kept), the smallest denormal, AND an
+ * sNaN -> `0xFF800001` (still signalling). The contrast measurement is in the same run: `0.0f - a`
+ * answers `0x00000000` for `+0.0`, `0x7FC00001` for the qNaN - unchanged sign - and **QUIETENS the
+ * sNaN** to `0x7FC00001`. So the transliteration writes `-a` (the definition), one mutation is
+ * `0.0f - a` (the arithmetic reading, which the +0.0 and qNaN cells separate), and **an sNaN is still
+ * not an admissible case input** - not because of this body but because the ORACLE's model converts
+ * the argument to a double and back, which quietens it (AP-GW's (FFFFFF), re-measured here).
+ * ============================================================================================= */
+void fn_806159A0(void *obj, f32 a, f32 b, f32 c) {
+    u8 *p = (u8 *)obj;
+    tls_bef32_st(p + 0x34u, -a);   /* fneg f4, f1 ; stfs f4, 52(r3)   @0x806159A0, @0x806159AC */
+    tls_bef32_st(p + 0x38u, -b);   /* fneg f1, f2 ; stfs f1, 56(r3)   @0x806159A4, @0x806159B0 */
+    tls_bef32_st(p + 0x3Cu, -c);   /* fneg f0, f3 ; stfs f0, 60(r3)   @0x806159A8, @0x806159B4 */
+                                   /* blr                              @0x806159B8 */
+}

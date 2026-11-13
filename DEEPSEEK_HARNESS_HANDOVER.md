@@ -23237,7 +23237,7 @@ of it was a verdict column nobody read.**
 > `21DD1C9A...`, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag
 > is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §57.
 
-> **§5c.46 AP-GY (BATCH 49, NEWEST): TWO GX STATE FIELDS IN ONE BODY - AND THIS BRIEF'S OWN FORMULA
+> **§5c.46 AP-GY (BATCH 49): TWO GX STATE FIELDS IN ONE BODY - AND THIS BRIEF'S OWN FORMULA
 > WAS THE TRAP.** `GXInitLightDistAttn` (retail **0x80615D20**, `size:0x24` = **36 B**, **9
 > instructions**, `src/GXLight.c:519`), the **second body in `port/code/gx_light.c`**: `lwz r4,
 > __GXData` / `lwz r0, 596(r4)` / `rlwimi r0,r3,4,25,27` / `stw` / `lwz r0, 1532(r4)` / `oris 0x0100`
@@ -23320,3 +23320,63 @@ of it was a verdict column nobody read.**
 > step). **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`,
 > `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is
 > `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §58.
+
+> **§5c.46 AP-GZ (BATCH 50, NEWEST): THREE NEGATED FLOATS - the first body in the layer whose answer is
+> a COMPUTED float, and the batch that MEASURED what `-a` means on this host.** `fn_806159A0` (retail
+> **0x806159A0**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:260`), the **third body in
+> `port/code/gx_light.c`**: `fneg f4, f1` / `fneg f1, f2` / `fneg f0, f3` / `stfs f4, 52(r3)` /
+> `stfs f1, 56(r3)` / `stfs f0, 60(r3)` / `blr`, i.e. `obj+0x34 = -f1`, `+0x38 = -f2`, `+0x3C = -f3`.
+> NO frame, NO callee, NO branch, NO load, NO indirect site, **NO data reference** -
+> `port_body_price` reads 28 B / 7 instructions / 0/0/0, so nothing was placed. `asm_diff` **7 = 7 / 28
+> bytes, DIFFERENCES 0** (a TRUE zero - this body touches no `.sda21` word, so AP-GY's spelling
+> difference does not arise); `cite_diff` **7 in range, 0 uncited**.
+>
+> **(IIIIII) A COMPUTED FLOAT'S ANSWER IS A PROPERTY OF THE HOST EXPRESSION - MEASURE IT, and a
+> blindness set that is EMPTY is a CLAIM.** `fneg` is a SIGN-BIT operation; the natural C is `-a`, and
+> whether that IS the sign flip is a property of the compiler at the optimisation level, so
+> `build/a25_neg.c` **printed the bits** for eight inputs first: `-a` is the flip for ALL of them
+> (`+0.0` -> `80000000`, `-0.0` -> `00000000`, `+/-INF`, a qNaN payload 1 -> `FFC00001` with the payload
+> kept, the smallest denormal, AND an sNaN -> `FF800001` **still signalling**), while `0.0f - a` answers
+> `00000000` for `+0.0`, leaves a qNaN's sign alone and **QUIETENS** the sNaN. So the case's specials
+> pattern is `(+0.0, qNaN payload 1, -0.0)` in that order - each slot separates a different wrong
+> reading - and **an sNaN is still not an admissible cell** (the ORACLE's `f64` round trip quietens it:
+> AP-GW's (FFFFFF), re-measured). The other half: the SIGN ERROR is invisible on **0 of 28 rows**
+> because `arg ^ 0x80000000 != arg` for every word, so both instruments state it as a CHECKED claim
+> (the census asserts the set is exactly 0, the third reading asserts 28 of 28) instead of printing a
+> zero that is true for a reason nobody stated.
+>
+> **THE REGISTER SHUFFLE IS SCHEDULING AND THE DATAFLOW IS WHAT PROVES IT**: the retail negates in the
+> order `f4 <- -f1`, `f1 <- -f2`, `f0 <- -f3` (the second `fneg` overwrites the register the first
+> read) and stores in the same order at ASCENDING displacements, so positional matching and register
+> matching happen to agree - which is why neither is evidence. `build/a25_third.py` derives
+> `+0x34<-f1, +0x38<-f2, +0x3C<-f3` from a REGISTER DATAFLOW and asserts it is ascending; the semantic
+> version of the shuffle error is M3/M5 (the two swaps, 12 and 18 of 28).
+>
+> **THE LATTICE IS 5 PATTERNS x 2 SEEDS = 10 CELLS over the 28 ordinals kind 71 gets**, and **the seed
+> axis is the design point**: `sd = 0` plants `0x80000000`, which is `-0.0f` and therefore IS the
+> correct answer for a `+0.0` argument - so the (all-zero, `sd = 0`) row is the only row on which a
+> DROPPED store leaves the right word behind, and it is the only nonempty blindness set among the five
+> proper mutations. The patterns make `a == b` and `a == b == c` separate rows so that `swap(a,b)` is
+> blind on `{2,3,4}` while `swap(b,c)` is blind on `{3,4}` - **the two permutations are told apart by
+> WHICH rows they miss**, and the census asserts that no two mutations share a blindness set.
+> **BLINDNESS 0 / 17 / 16 / 3 / 10 / 6 of 28; SIX MUTATIONS 28 / 11 / 12 / 25 / 18 / 22, all AGREE**
+> with a DERIVED prediction: M1 the negation dropped, M2 `0.0f - a`, M3 the first two swapped, M4 the
+> second store dropped, M5 the last two swapped, M6 the third store's MAGNITUDE (`fabs`). **THIRD
+> READING `build/a25_third.py`: 56 compared / 0 mismatched, 10 of 10 cells.** `test_gx_light_neg` (10
+> checks) states `+0.0 -> 0x80000000` and NOT `0x00000000` (the arithmetic reading), `-0.0 ->
+> 0x00000000`, the qNaN's payload surviving, `+/-INF` and the denormal, `w ^ arg == 0x80000000` on
+> every answer, the extent at both ends, the seed-equals-answer row, and a second object. **WHAT MOVED**:
+> checks 817 -> **827**, `port_code_check` **2048 / 0 over 72 kinds**, census PASS (10 of 10), proto **76
+> = 76 + 0**, closure **170 -> 169** bodies and **74 780 -> 74 752** PPC bytes (-28). **(IIIII) AGAIN,
+> WITH A MEASURED CORRECTION TO ITS OWN HABIT**: `TLS_CASE_KINDS` 71 -> 72 moved the 29-row boundary
+> from kind 60 to kind 32 - **exactly kinds 0..31 now carry 29 rows and 40 kinds carry 28** - while kind
+> 70's six blindness lines are UNCHANGED, because a kind's census only moves when the boundary crosses
+> it. **UNMOVED AND SAID SO**: units (**34** - a third body in an existing one), the link (**181 /
+> CALLED 180 / RESOLVED 65 / NEWLY 17**), READY 165 / BLOCKED 15 ((OOOOO) a FOURTEENTH time), 989/989,
+> host names PASS, 180 native stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1, and the
+> data layer (0 data references - nothing could move). **REFUSED**: an sNaN cell (59.1), a
+> "negation applied twice" mutation (the identity), a mutation for the `f4`/`f1`/`f0` REGISTER NAMES
+> (scheduling, not semantics - a no-op), a fixture row for kind 71, and a second body in the batch.
+> **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of
+> 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is `base_next74`.
+> Detail: `docs/PHASE1_CODE_LAYER.md` §59.

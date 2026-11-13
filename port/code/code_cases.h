@@ -683,7 +683,16 @@ enum tls_case_fn {
      * differ and the mutation suite's six predictions differ too. */
     TLS_CASE_GXLDIST = 70,       /* GXInitLightDistAttn (retail 0x80615D20) */
 
-    TLS_CASE_KINDS = 71
+    /* 5c.46 AP-GZ (BATCH 50): `fn_806159A0` - retail 0x806159A0, `size:0x1C` = 28 B, **7
+     * instructions**, `src/GXLight.c:260`. THREE `fneg` then THREE `stfs`: `obj+0x34 = -f1`,
+     * `obj+0x38 = -f2`, `obj+0x3C = -f3` - **the first kind in the layer whose answer is a COMPUTED
+     * FLOAT**, which is why its case is the one that MEASURED what `-a` means on this host
+     * (`build/a25_neg.c`) and why its specials cell may carry `+0.0`, `-0.0` and a qNaN but NOT an
+     * sNaN. NO return word, so the compared fields are the three stored words plus the two poison
+     * words around the 12-byte window, and the readback is `sd= a= b= c= w0= w1= w2= lo= hi=`. */
+    TLS_CASE_GXNEG = 71,         /* fn_806159A0 (retail 0x806159A0) */
+
+    TLS_CASE_KINDS = 72
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3407,12 +3416,110 @@ static unsigned int tls_case_gxd_fc(unsigned int arg) { return arg & 7u; }      
 static unsigned int tls_case_gxd_fp(unsigned int arg) { return (arg >> 8) & 7u; }    /* PPC 21..23  */
 static unsigned int tls_case_gxd_fm(unsigned int arg) { return (arg >> 4) & 7u; }    /* PPC 25..27  */
 
-/* Write the operands of case `index` into guest memory through `store`. */
-static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
+/* =============================================================================================
+ * 5c.46 AP-GZ: `fn_806159A0` (retail 0x806159A0) - THE BLOCK AND THE LATTICE.
+ *
+ * The body stores `-f1`, `-f2`, `-f3` at `obj+0x34`, `+0x38`, `+0x3C`. `fneg` is a SIGN-BIT
+ * operation, and `build/a25_neg.c` MEASURED that this host's `-a` is the same operation for every
+ * input shape (including an sNaN), while `0.0f - a` is NOT: it answers +0.0 for +0.0 and leaves a
+ * qNaN's sign alone. So the case owns:
+ *
+ *   (1) THE OBJECT at `TLS_CASE_GXN_OBJ`, with the 12-byte window at `+0x34..+0x3F`, EIGHT poison
+ *       words below it (`+0x14..+0x30`) and EIGHT above (`+0x40..+0x5C`) - so the report's `lo=`
+ *       (`+0x30`) and `hi=` (`+0x40`) are the store extent on BOTH sides, and a widened or moved
+ *       store is a differing word rather than an assumption.
+ *   (2) THE SEED AXIS, and it is this kind's sharpest idea: `sd = 0` plants **`0x80000000`**, which
+ *       is `-0.0f` - **a word that IS the correct answer for an argument of `+0.0`**. So the
+ *       all-zero pattern with `sd = 0` is the one row on which a DROPPED store is invisible, and the
+ *       census names it. `sd = 1` plants ZERO, the ordinary coincidence.
+ *   (3) THE ARGUMENT PATTERNS, five of them, and the specials cell is ordered so that ONE row
+ *       separates BOTH wrong arithmetic readings: `+0.0` in slot 0 (where `fneg` gives `0x80000000`
+ *       and `0 - a` gives `0x00000000`) and `-0.0` in slot 2 (where `fabs` and `fneg` agree, and
+ *       nowhere else does).
+ *
+ *        idx  a           b           c           what the pattern is FOR
+ *         0  1.0         2.0         3.0          three DISTINCT ordinary floats
+ *         1  +0.0        qNaN(1)     -0.0         the specials: the two readings above, separated
+ *         2  1.0         1.0         2.0          a == b (the FIRST-TWO swap is blind here)
+ *         3  3.14159...  3.14159...  3.14159...   all three equal (every permutation is blind)
+ *         4  +0.0        +0.0        +0.0         all zero - and with `sd = 0` the seed IS the answer
+ *
+ * **AN sNaN IS NOT IN THE TABLE**, and the reason is the INSTRUMENT rather than the body: the port's
+ * `-a` would flip it correctly (MEASURED, `0x7F800001` -> `0xFF800001`), but the ORACLE's model puts
+ * the argument through a double and back, and that conversion quietens it (`0x7FC00001`, MEASURED in
+ * the same run) - so an sNaN row would compare the model's conversion with the body's store. That is
+ * AP-GW's (FFFFFF), re-measured for a body that COMPUTES rather than copies.
+ *
+ * 5 x 2 = 10 cells over the ordinals kind 71 gets (`2 048 / 72 = 28`), so cells are visited 2 or 3
+ * times. Nothing is hand-counted: both formulas divide by `TLS_CASE_KINDS`.
+ * ============================================================================================= */
+#define TLS_CASE_GXN_OBJ    (TLS_CASE_SCRATCH + 0x51000u)  /* +0x34..+0x3F is the window        */
+#define TLS_CASE_GXN_OFF    0x34u                          /* the window's first displacement   */
+#define TLS_CASE_GXN_LO     (TLS_CASE_GXN_OBJ + 0x30u)     /* the word BELOW the window         */
+#define TLS_CASE_GXN_HI     (TLS_CASE_GXN_OBJ + 0x40u)     /* the word ABOVE the window         */
+#define TLS_CASE_GXN_POIS1  0xC3C30000u                    /* the poison below (8 words)        */
+#define TLS_CASE_GXN_POIS2  0x3D3D0000u                    /* the poison above (8 words)        */
+#define TLS_CASE_GXN_SEED   0x80000000u                    /* `sd = 0`: -0.0f, WHICH IS AN ANSWER */
+#define TLS_CASE_GXN_PATS   5u
+
+static const unsigned int tls_case_gxn_arg[5][3] = {
+    /* 0: three DISTINCT ordinary floats - 1.0, 2.0, 3.0 */
+    { 0x3F800000u, 0x40000000u, 0x40400000u },
+    /* 1: THE SPECIALS - +0.0 (fneg vs `0 - a`), a qNaN with payload 1, -0.0 (fabs vs fneg) */
+    { 0x00000000u, 0x7FC00001u, 0x80000000u },
+    /* 2: a == b - the FIRST-TWO swap is blind here, and only here */
+    { 0x3F800000u, 0x3F800000u, 0x40000000u },
+    /* 3: all three equal - every permutation is blind */
+    { 0x40490FDBu, 0x40490FDBu, 0x40490FDBu },
+    /* 4: all three +0.0 - with sd = 0 the seed is the answer, so a DROPPED store hides here */
+    { 0x00000000u, 0x00000000u, 0x00000000u },
+};
+
+static unsigned int tls_case_gxn_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_GXN_PATS;
+}
+static unsigned int tls_case_gxn_sd(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_GXN_PATS) % 2u;
+}
+/* the k-th of the three ARGUMENTS (k = 0..2), i.e. the word `f(k+1)` receives */
+static unsigned int tls_case_gxn_word(unsigned int index, unsigned int k) {
+    return tls_case_gxn_arg[tls_case_gxn_row(index)][k < 3u ? k : 2u];
+}
+/* what the case plants in the three slots BEFORE the call - `sd = 0` plants -0.0f, an ANSWER */
+static unsigned int tls_case_gxn_seed(unsigned int index) {
+    return tls_case_gxn_sd(index) ? 0u : TLS_CASE_GXN_SEED;
+}
+/* the two boundary words, which the three 4-byte stores must not reach */
+static unsigned int tls_case_gxn_lo_seed(unsigned int index) {
+    return tls_case_gxn_sd(index) ? 0u : (TLS_CASE_GXN_POIS1 | 7u);
+}
+static unsigned int tls_case_gxn_hi_seed(unsigned int index) {
+    return tls_case_gxn_sd(index) ? 0u : TLS_CASE_GXN_POIS2;
+}
+
+/* Write the operands of case `index` into guest memory through `store`. */static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_GXNEG) {
+        /* AP-GZ: `fn_806159A0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the thirty-second
+         * time (traps (VV)/(TT)).
+         *
+         * IT POISONS EIGHT WORDS BELOW THE WINDOW AND EIGHT ABOVE, then seeds the three slots from
+         * `tls_case_gxn_seed`, so `lo=`/`hi=` are poison survivors and a `stfs` that moved or
+         * widened is a differing word (trap (WWWW)). `sd = 0` seeds `0x80000000` - `-0.0f`, which IS
+         * the answer for a `+0.0` argument - and that is deliberate: it is the only word that makes a
+         * DROPPED store invisible, and the census prints that row. */
+        unsigned int i;
+        for (i = 0; i < 8u; ++i)
+            store(TLS_CASE_GXN_OBJ + 0x14u + 4u * i, TLS_CASE_GXN_POIS1 | i);
+        for (i = 0; i < 8u; ++i)
+            store(TLS_CASE_GXN_OBJ + 0x40u + 4u * i, TLS_CASE_GXN_POIS2 | i);
+        for (i = 0; i < 3u; ++i)
+            store(TLS_CASE_GXN_OBJ + TLS_CASE_GXN_OFF + 4u * i, tls_case_gxn_seed(index));
+        return;
+    }
     if (fn == TLS_CASE_GXLDIST) {
         /* AP-GY: `GXInitLightDistAttn`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
          * thirty-first time (traps (VV)/(TT)).
@@ -4865,6 +4972,36 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_GXNEG) {
+        /* AP-GZ: `fn_806159A0`'s payload - NINE fields, inputs first and answers last:
+         *
+         *   `sd=`  which seed half the case planted (0 = `0x80000000`, i.e. `-0.0f` and AN ANSWER for
+         *          a `+0.0` argument; 1 = ZERO).
+         *   `a=`/`b=`/`c=`  THE THREE ARGUMENTS as the bits the two drivers passed into `f1..f3`.
+         *          They are NOT read back from the object: on a row where the body did nothing they
+         *          still print, which is the separation wanted.
+         *   `w0=`/`w1=`/`w2=`  the words at `obj+0x34`, `+0x38`, `+0x3C` AFTER the call - the
+         *          answers. `w0` must be `a ^ 0x80000000` (the SIGN-BIT FLIP, which is what `fneg`
+         *          is), so a dropped sign, an arithmetic `0 - a`, a permutation of the three stores
+         *          and a wrong displacement are four different values.
+         *   `lo=`/`hi=`  the words at `+0x30` and `+0x40`, i.e. just below and just above the
+         *          window: the EXTENT proof. Three 4-byte stores and nothing else.
+         *
+         * The return word (field 2 above) is 0 on every row: the body returns nothing and both
+         * drivers set it to 0. */
+        n += __builtin_sprintf(line + n,
+                               " sd=%u a=%08X b=%08X c=%08X"
+                               " w0=%08X w1=%08X w2=%08X lo=%08X hi=%08X",
+                               tls_case_gxn_sd(index),
+                               tls_case_gxn_word(index, 0u), tls_case_gxn_word(index, 1u),
+                               tls_case_gxn_word(index, 2u),
+                               read(TLS_CASE_GXN_OBJ + TLS_CASE_GXN_OFF),
+                               read(TLS_CASE_GXN_OBJ + TLS_CASE_GXN_OFF + 0x04u),
+                               read(TLS_CASE_GXN_OBJ + TLS_CASE_GXN_OFF + 0x08u),
+                               read(TLS_CASE_GXN_LO), read(TLS_CASE_GXN_HI));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_GXLDIST) {
         /* AP-GY: `GXInitLightDistAttn`'s payload - TEN fields, INPUTS FIRST and ANSWERS LAST so a
          * reader can check the derivation left to right and a third reading can recompute both

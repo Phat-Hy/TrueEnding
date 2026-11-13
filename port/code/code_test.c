@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 71, 1, { 0xC2839797 } },
     { 72, 1, { 0x7FC00001 } },
-    { 73, 1, { 0x421044CE } },
-    { 74, 4, { 0x00000000, 0x44888895, 0xC0A787A3, 0xC21909C8 } },
-    { 75, 13, { 0x00000000, 0x3F7B73A3, 0x3E123E30, 0xBDF9550F, 0x00000000, 0xBE00C218, 0x3F7B7FEE, 0x3E0D4ADA, 0x00000000, 0x3E0EA740, 0xBDF63687, 0x3F7BA0E9, 0x00000000 } },
-    { 76, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 77, 2, { 0x00000000, 0xC8429A3D } },
-    { 78, 2, { 0x420203CA, 0x4005A0A1 } },
-    { 79, 1, { 0x00000000 } },
-    { 80, 1, { 0x40400000 } },
-    { 81, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 82, 1, { 0x00000000 } },
-    { 84, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 85, 1, { 0xDC3ABD12 } },
-    { 86, 1, { 0xFFFFFFFF } },
-    { 87, 1, { 0x00000000 } },
-    { 98, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 99, 13, { 0x00000000, 0xC3B45876, 0x4524B6BA, 0x44868AF8, 0xC4C143AE, 0xC40019D8, 0x452A8AF0, 0x44651175, 0xC4A5D3EA, 0xC46AE3F7, 0x4521C687, 0x43A6B9C2, 0xC3B01FCE } },
-    { 100, 13, { 0x00000000, 0xC20ACFB3, 0xC207D176, 0xC20F9A5D, 0xC20FD818, 0xC20E7C97, 0x420E710A, 0x420EACE1, 0x400860CC, 0x400925BB, 0xC0015FDE, 0x400145A5, 0xC00C3AC0 } },
-    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001 } },
-    { 110, 1, { 0x007FFFFF } },
-    { 124, 1, { 0x00000000 } },
+    { 73, 1, { 0x44A29AF5 } },
+    { 74, 1, { 0x423C0FB3 } },
+    { 75, 4, { 0x00000000, 0x420A66EF, 0xC485B316, 0x42E5A831 } },
+    { 76, 13, { 0x00000000, 0x3F7E1C64, 0x3BAE5F10, 0xBDF81A42, 0x00000000, 0x3DF851F3, 0xBD6883A3, 0x3F7DB203, 0x00000000, 0xBAD22878, 0xBF7F9564, 0xBD6970ED, 0x00000000 } },
+    { 77, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 78, 2, { 0x00000000, 0x6A0A13EE } },
+    { 79, 2, { 0xC00D7D4D, 0x420FFE48 } },
+    { 80, 1, { 0x4C000000 } },
+    { 81, 1, { 0x00000000 } },
+    { 82, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 83, 1, { 0x00000000 } },
+    { 85, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 86, 1, { 0x53DC6099 } },
+    { 87, 1, { 0xFFFFFFFF } },
+    { 88, 1, { 0x00000000 } },
+    { 99, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
+    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000 } },
+    { 102, 13, { 0x00000000, 0x4465CB36, 0x44A8CBDD, 0x44AC8B8A, 0x44FA137A, 0xC480DACF, 0xC4034F08, 0xC495C09D, 0xC3B529BA, 0x435D4F41, 0x4083384F, 0x43A38246, 0xC4079C0F } },
+    { 111, 1, { 0xC00C06B3 } },
     { 125, 1, { 0x00000000 } },
     { 126, 1, { 0x00000000 } },
     { 127, 1, { 0x00000000 } },
     { 128, 1, { 0x00000000 } },
     { 129, 1, { 0x00000000 } },
     { 130, 1, { 0x00000000 } },
-    { 142, 1, { 0xC4A7D63B } },
-    { 143, 1, { 0x448778D0 } },
-    { 144, 1, { 0x3FB504F3 } },
-    { 145, 4, { 0x00000000, 0xC48315F1, 0x448003A4, 0xC2228DE0 } },
-    { 146, 13, { 0x00000000, 0xBB276F2B, 0xBB9BC254, 0xBF7FFF0C, 0x00000000, 0xBF7FFFCA, 0xB8E23267, 0x3B27769A, 0x00000000, 0xB8FB79C1, 0x3F7FFF43, 0xBB9BC054, 0x00000000 } },
-    { 147, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 148, 2, { 0x00000000, 0x26FF5A54 } },
-    { 149, 2, { 0xC202ADEB, 0xC0006A4E } },
-    { 150, 1, { 0xC005EB19 } },
-    { 151, 1, { 0x00000000 } },
-    { 152, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 153, 1, { 0xC20215A4 } },
-    { 155, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 156, 1, { 0xC9F0F0FF } },
-    { 157, 1, { 0x00000002 } },
-    { 158, 1, { 0x81703006 } },
-    { 169, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 170, 13, { 0x00000000, 0x4314CBBF, 0x430AA53F, 0xBFB1C80F, 0xC49B63CF, 0x449C11B4, 0x44A2B4AE, 0x431282D7, 0xC29D4C7E, 0xC487CBC9, 0xC48EAF03, 0xC28B79F0, 0xC49E8CC6 } },
-    { 171, 13, { 0x00000000, 0x40047C7E, 0xC00179C5, 0xC203A060, 0xC004583F, 0xC2078892, 0x400D0EC9, 0xC00DC994, 0xC20727E3, 0x420B6BE6, 0x4207120D, 0xC0010C08, 0x420FBFC7 } },
+    { 131, 1, { 0x00000000 } },
+    { 144, 1, { 0xFF800000 } },
+    { 145, 1, { 0x4490D47E } },
+    { 146, 1, { 0x42786F8C } },
+    { 147, 4, { 0x00000000, 0x44C9633C, 0x44CC1CE6, 0x45193056 } },
+    { 148, 13, { 0x00000000, 0xBC50CC40, 0xBC5E51E4, 0x3F7FF4A2, 0x00000000, 0xBF7FEB5C, 0xBCAFA180, 0xBC558999, 0x00000000, 0x3CB10CC2, 0xBF7FEAE5, 0xBC59C581, 0x00000000 } },
+    { 149, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 150, 2, { 0x00000000, 0xEA6C4DB6 } },
+    { 151, 2, { 0xC20618A5, 0xC00CF1C0 } },
+    { 152, 1, { 0x00000001 } },
+    { 153, 1, { 0x00000000 } },
+    { 154, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 155, 1, { 0x00000000 } },
+    { 157, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 158, 1, { 0x70749D19 } },
+    { 159, 1, { 0x00000002 } },
+    { 160, 1, { 0x81703006 } },
+    { 171, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 172, 13, { 0x00000000, 0xC50BBF2C, 0x449A59B2, 0xC493CCB0, 0x4490940A, 0x455FC5F0, 0xC20E8937, 0x448ED3F3, 0xC48B3459, 0x451A1BB1, 0xC48DA849, 0x449738D5, 0xC48F4150 } },
-    { 181, 1, { 0x420F5A99 } },
-    { 195, 1, { 0x00000000 } },
-    { 196, 1, { 0x00000000 } },
+    { 173, 13, { 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000 } },
+    { 174, 13, { 0x00000000, 0x44856D0A, 0x4486DC87, 0xC48EC8E5, 0x43555733, 0xC48E63CC, 0xC511380A, 0x45128909, 0x4477D930, 0xC3068DF4, 0xC497F738, 0x4493A757, 0x448C35C9 } },
+    { 183, 1, { 0x420EEAEB } },
     { 197, 1, { 0x00000000 } },
     { 198, 1, { 0x00000000 } },
     { 199, 1, { 0x00000000 } },
     { 200, 1, { 0x00000000 } },
     { 201, 1, { 0x00000000 } },
+    { 202, 1, { 0x00000000 } },
+    { 203, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4887,6 +4887,119 @@ static void test_gx_light_dist(void) {
        "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-GZ (BATCH 50): `test_gx_light_neg` - `fn_806159A0` (retail 0x806159A0, `size:0x1C` = 28 B,
+ * 7 instructions): three `fneg` and three `stfs`, i.e. `obj+0x34 = -f1`, `obj+0x38 = -f2`,
+ * `obj+0x3C = -f3`.
+ *
+ * **THE BODY'S ANSWER IS A COMPUTED FLOAT, SO THE TEST STATES WHAT THE COMPUTATION IS**: `fneg` is a
+ * SIGN-BIT operation, and `build/a25_neg.c` MEASURED this host's `-a` to be the same operation for
+ * `+0.0`, `-0.0`, `+INF`, `-INF`, a qNaN with a payload, the smallest denormal and an sNaN - while
+ * `0.0f - a` answers `+0.0` for `+0.0` and leaves a qNaN's sign alone. So the checks pin BOTH halves:
+ *
+ *   - `0x00000000` in slot 0 must write `0x80000000` and NOT `0x00000000` (the arithmetic reading's
+ *     answer) - one word, two readings, one check;
+ *   - `0x80000000` must write `0x00000000` (the flip happens on the sign, so -0.0 becomes +0.0);
+ *   - `0x7FC00001` must write `0xFFC00001`: the sign flips and the PAYLOAD IS UNTOUCHED, which no
+ *     arithmetic negation of a NaN guarantees;
+ *   - and EVERY answer must satisfy `w ^ arg == 0x80000000` exactly - nothing else in the word moves.
+ *
+ * The last check is the coincidence this case was DESIGNED around: the `sd = 0` seed is
+ * `0x80000000`, which IS the answer for a `+0.0` argument, so on that row a DROPPED store leaves the
+ * right word behind. It is stated rather than avoided, and it is the only row on which the dropped
+ * store is invisible.
+ * ============================================================================================= */
+static void test_gx_light_neg(void) {
+    const u32 obj = TLS_CASE_GXN_OBJ;
+    const u32 obj2 = TLS_CASE_GXN_OBJ + 0x300u;   /* a SECOND object, for the r3 check */
+    u32 i;
+    u32 w[3];
+
+    for (i = 0; i < 8u; ++i) {
+        tls_be32_st((void *)(uintptr_t)(obj + 0x14u + 4u * i), TLS_CASE_GXN_POIS1 | i);
+        tls_be32_st((void *)(uintptr_t)(obj + 0x40u + 4u * i), TLS_CASE_GXN_POIS2 | i);
+        tls_be32_st((void *)(uintptr_t)(obj2 + 0x34u + 4u * i), 0xEEEE0000u | i);
+    }
+    for (i = 0; i < 3u; ++i)
+        tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_GXN_OFF + 4u * i), 0x5A5A5A5Au);
+
+    /* ---- THE ORDINARY ROW ---------------------------------------------------------------------- */
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x3F800000u), f32_of(0x40000000u), f32_of(0x40400000u));
+    w[0] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u));
+    w[1] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x38u));
+    w[2] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x3Cu));
+    ok(w[0] == 0xBF800000u && w[1] == 0xC0000000u && w[2] == 0xC0400000u,
+       "1.0 / 2.0 / 3.0 become 0xBF800000 / 0xC0000000 / 0xC0400000 at +0x34 / +0x38 / +0x3C - three "
+       "negations in ASCENDING slot order");
+    ok(w[0] != w[1] && w[1] != w[2] && w[0] != w[2],
+       "and the three answers are PAIRWISE DISTINCT, so a permutation of the three stores cannot pass");
+
+    /* ---- THE SIGN FLIP IS THE ONLY CHANGE ------------------------------------------------------ */
+    {
+        u32 a[3];
+        int k, all = 1;
+        a[0] = 0x3F800000u; a[1] = 0x40000000u; a[2] = 0x40400000u;
+        for (k = 0; k < 3; ++k)
+            if ((w[k] ^ a[k]) != 0x80000000u) all = 0;
+        ok(all, "every answer satisfies `w ^ arg == 0x80000000` EXACTLY: `fneg` moves the sign bit "
+           "and nothing else");
+    }
+
+    /* ---- +0.0 IS THE ROW THAT SEPARATES fneg FROM `0.0f - a` ------------------------------------ */
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x00000000u), f32_of(0x00000000u), f32_of(0x00000000u));
+    w[0] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u));
+    ok(w[0] == 0x80000000u,
+       "+0.0 becomes 0x80000000 (-0.0): the sign flips, where an arithmetic `0.0f - a` would write "
+       "0x00000000 - MEASURED on this host, and this row is in the case's specials pattern for it");
+
+    /* ---- -0.0 flips back, which is what a sign operation does and an equality test cannot see ----- */
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x80000000u), f32_of(0x80000000u), f32_of(0x80000000u));
+    w[0] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u));
+    ok(w[0] == 0x00000000u,
+       "-0.0 becomes 0x00000000 (+0.0) - the same flip applied again, so the pair (+0.0, -0.0) is "
+       "told apart by BITS and not by an equality test, which would call them equal");
+
+    /* ---- A qNaN KEEPS ITS PAYLOAD: no arithmetic, no quietening --------------------------------- */
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x7FC00001u), f32_of(0x7FC00001u), f32_of(0x7FC00001u));
+    w[1] = tls_be32_ld((const void *)(uintptr_t)(obj + 0x38u));
+    ok(w[1] == 0xFFC00001u,
+       "the qNaN 0x7FC00001 becomes 0xFFC00001: the sign flips and the PAYLOAD IS UNTOUCHED, which "
+       "an arithmetic negation of a NaN does not guarantee (and an sNaN is not a case input at all - "
+       "the oracle's double round trip would quieten it)");
+
+    /* ---- INF and the smallest denormal ---------------------------------------------------------- */
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x7F800000u), f32_of(0xFF800000u), f32_of(0x00000001u));
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u)) == 0xFF800000u &&
+       tls_be32_ld((const void *)(uintptr_t)(obj + 0x38u)) == 0x7F800000u &&
+       tls_be32_ld((const void *)(uintptr_t)(obj + 0x3Cu)) == 0x80000001u,
+       "+INF -> 0xFF800000, -INF -> 0x7F800000 and the smallest denormal -> 0x80000001: the exponent "
+       "and the mantissa are never touched, only bit 31");
+
+    /* ---- THE EXTENT: three 4-byte stores, the two boundary poisons untouched ---------------------- */
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + 0x30u)) == (TLS_CASE_GXN_POIS1 | 7u) &&
+       tls_be32_ld((const void *)(uintptr_t)(obj + 0x40u)) == TLS_CASE_GXN_POIS2,
+       "the words at +0x30 and +0x40 still hold the poison: the window is +0x34..+0x3F and three "
+       "4-byte stores is the whole body");
+
+    /* ---- THE DESIGNED COINCIDENCE: the `sd = 0` seed IS the answer for +0.0 ---------------------- */
+    for (i = 0; i < 3u; ++i)
+        tls_be32_st((void *)(uintptr_t)(obj + 0x34u + 4u * i), TLS_CASE_GXN_SEED);
+    fn_806159A0((void *)(uintptr_t)obj, f32_of(0x00000000u), f32_of(0x00000000u), f32_of(0x00000000u));
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u)) == TLS_CASE_GXN_SEED,
+       "with 0x80000000 (the `sd = 0` seed) in the slots and +0.0 in the arguments the words come out "
+       "UNCHANGED - the seed IS the answer, so a dropped store is invisible on exactly this row, and "
+       "that is the coincidence the case was built around");
+
+    /* ---- THE POINTER: a second object, so r3 is used ------------------------------------------- */
+    fn_806159A0((void *)(uintptr_t)obj2, f32_of(0x3F800000u), f32_of(0x40400000u), f32_of(0x40000000u));
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj2 + 0x34u)) == 0xBF800000u &&
+       tls_be32_ld((const void *)(uintptr_t)(obj2 + 0x38u)) == 0xC0400000u &&
+       tls_be32_ld((const void *)(uintptr_t)(obj2 + 0x3Cu)) == 0xC0000000u &&
+       tls_be32_ld((const void *)(uintptr_t)(obj + 0x34u)) == TLS_CASE_GXN_SEED,
+       "a SECOND object receives its own three negations while the first is left alone - the body "
+       "stores through the pointer it was handed");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -5094,6 +5207,11 @@ int main(void) {
      * insert's preservation, the two ORs and the store extent at both displacements. It restores the
      * image's `__GXData` word at the end, because the image's `.bss` is shared with later tests. */
     test_gx_light_dist();
+    tls_flush();
+    /* AP-GZ: THREE NEGATED FLOATS - the sign flip as a BIT (so +0.0 and a qNaN separate `fneg` from
+     * `0.0f - a`), the three slots' distinctness, the extent at both ends, the designed seed-equals-
+     * answer row, and a second object. Case memory only, so nothing is restored. */
+    test_gx_light_neg();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

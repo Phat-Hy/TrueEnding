@@ -841,6 +841,22 @@ u32 fn_80478198(const void *handle);
  * INERT by `port_code_proto.py`'s definition. */
 void GXInitLightDistAttn(u32 sel);
 
+/* 5c.46 AP-GZ (BATCH 50): `fn_806159A0` - retail 0x806159A0, `size:0x1C` = **28 B**, **7
+ * instructions**, `src/GXLight.c:260`, `port/code/gx_light.c` (its THIRD body). Three `fneg` then
+ * three `stfs`: `obj+0x34 = -f1`, `obj+0x38 = -f2`, `obj+0x3C = -f3`. NO frame, NO callee, NO branch,
+ * NO load, NO indirect site, **NO data reference** - so nothing is placed for it.
+ *
+ * **THE FIRST BODY IN THE LAYER WHOSE ANSWER IS A COMPUTED FLOAT**, and `fneg` is a SIGN-BIT
+ * operation: `build/a25_neg.c` MEASURES that this host's `-a` is the same flip for `+0.0`, `-0.0`,
+ * `+/-INF`, a qNaN with a payload, the smallest denormal AND an sNaN, while `0.0f - a` differs on
+ * `+0.0` and on a qNaN's sign and QUIETENS an sNaN. So the three arguments are `f32` (the retail
+ * negates the FPR that holds them), the prototype returns `void` (the body writes no r3), and **an
+ * sNaN still cannot be a case input** - the oracle's double round trip quietens it, which is AP-GW's
+ * (FFFFFF) re-measured. **BOTH NAME TABLES AGREE** on `fn_806159A0` (config/symbols.txt:14291 and
+ * build/symbols.map), so there is no name decision here; the tree declares it `(void)` in `GXLight.c`
+ * and every call site is a `bl` inside an `asm` block, so the declaration is INERT. */
+void fn_806159A0(void *obj, f32 a, f32 b, f32 c);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;
