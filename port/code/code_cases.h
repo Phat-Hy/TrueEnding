@@ -631,7 +631,14 @@ enum tls_case_fn {
      * and the ANSWER is the return word. */
     TLS_CASE_LHSTATUS = 63,      /* atn_LoadHandle_getStatus (retail 0x80473EFC) */
 
-    TLS_CASE_KINDS = 64
+    /* 5c.46 AP-GT (BATCH 44): `fn_80477FA4` - retail 0x80477FA4, 28 B, **7 instructions**,
+     * `src/game_event_cutscene_cam.c`. A handle getter that returns the word at payload+100, and ONE
+     * OF FOUR ADJACENT 28-BYTE BODIES (0x80477FA4/FC0/FDC/FF8, 0x1C apart) whose streams are identical
+     * except for that one immediate: +96, +100, +104, +108. Its report arm is
+     * `v= n0= n1= n2= nul=` and the ANSWER is the return word. */
+    TLS_CASE_CAMFIELD = 64,      /* fn_80477FA4 (retail 0x80477FA4) */
+
+    TLS_CASE_KINDS = 65
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3007,12 +3014,98 @@ static unsigned int tls_case_lhs_hb(unsigned int index) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GT: `fn_80477FA4` - ONE OF FOUR ADJACENT 28-BYTE BODIES, AND THE WINDOW THEY READ.
+ *
+ * The four bodies at `0x80477FA4`, `0x80477FC0`, `0x80477FDC` and `0x80477FF8` are `0x1C` apart and
+ * their streams differ in ONE immediate:
+ *
+ *     fn_80477FDC  payload +  96
+ *     fn_80477FA4  payload + 100     <-- this kind's body
+ *     fn_80477FF8  payload + 104
+ *     fn_80477FC0  payload + 108
+ *
+ * so between them they read a **4-BYTE-STRIDE WINDOW at payload+96..+111**, and the ADDRESS order is
+ * not the offset order. **The displacement is the only thing a transcription of this body can get
+ * wrong**, and the three ways to get it wrong are the other three bodies - so the case's job is to make
+ * `+96`, `+104` and `+108` DISAGREE with `+100` while the answer stays checkable.
+ *
+ * TWO AXES AND THE NULL ROW:
+ *
+ *   `val`  the word at payload+100 - 0x00000000, 0x00000001, 0x7FFFFFFF, 0xFFFFFFFF
+ *   `nb`   the three NEIGHBOUR offsets (+96, +104, +108). At `nb = 0` they hold three DISTINCT
+ *          non-zero words (0x11111111 / 0x22222222 / 0x33333333), so a wrong displacement answers a
+ *          value no row's `v` can produce. At `nb = 1` they are all ZERO - and then a wrong
+ *          displacement answers **0, which is exactly the NULL ARM's answer**, so this axis is the
+ *          (BBBBBB) coincidence in a new place: on those rows a wrong offset is indistinguishable from
+ *          a null payload unless `val` itself is non-zero. Both halves are needed.
+ *   `nul`  whether the handle's payload pointer is null. The payload is planted anyway, so the case
+ *          shows the body never looked at it.
+ *
+ * 4 x 2 x 2 = 16 cells over 31 ordinals (`TLS_CASE_KINDS` is 65, so `2 048 / 65 = 31`), one cell
+ * getting a single row and the other fifteen two.
+ * ============================================================================================= */
+#define TLS_CASE_CAM_PAY    (TLS_CASE_SCRATCH + 0x4D000u)  /* the payload: the window starts at +96 */
+#define TLS_CASE_CAM_H      (TLS_CASE_SCRATCH + 0x4D100u)  /* the handle: +4 is the payload pointer */
+#define TLS_CASE_CAM_OFF    100u                           /* THIS body's displacement              */
+#define TLS_CASE_CAM_N0     0x11111111u                    /* payload + 96  - fn_80477FDC's field   */
+#define TLS_CASE_CAM_N1     0x22222222u                    /* payload + 104 - fn_80477FF8's field   */
+#define TLS_CASE_CAM_N2     0x33333333u                    /* payload + 108 - fn_80477FC0's field   */
+
+static const unsigned int tls_case_cam_v[4] = {
+    0x00000000u, 0x00000001u, 0x7FFFFFFFu, 0xFFFFFFFFu,
+};
+
+static unsigned int tls_case_cam_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;
+}
+static unsigned int tls_case_cam_val(unsigned int index) {
+    return tls_case_cam_v[tls_case_cam_row(index)];
+}
+static unsigned int tls_case_cam_nb(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 4u) % 2u;
+}
+static unsigned int tls_case_cam_nul(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 2u;
+}
+static unsigned int tls_case_cam_ptr(unsigned int index) {
+    return tls_case_cam_nul(index) ? 0u : TLS_CASE_CAM_PAY;
+}
+/* the three neighbour words: the SAME value on the `nb = 1` rows, so they cannot separate anything */
+static unsigned int tls_case_cam_neighbour(unsigned int index, unsigned int k) {
+    if (tls_case_cam_nb(index))
+        return 0u;
+    return k == 0u ? TLS_CASE_CAM_N0 : (k == 1u ? TLS_CASE_CAM_N1 : TLS_CASE_CAM_N2);
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_CAMFIELD) {
+        /* AP-GT: `fn_80477FA4`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-sixth
+         * time (traps (VV)/(TT)).
+         *
+         * IT PLANTS THE WHOLE FOUR-WORD WINDOW, because the displacement is the only thing this body
+         * can have wrong and the three wrong displacements are the three SIBLING bodies. The block is
+         * zeroed first so that every word outside the window is 0 - the payload+8 and +4 words are
+         * NOT part of the window and are deliberately left distinct from all four, so a reader can see
+         * that the body reads exactly one word. */
+        u32 k;
+        for (k = 0; k < 0x80u; ++k)
+            store(TLS_CASE_CAM_PAY + 4u * k, 0x00000000u);
+        store(TLS_CASE_CAM_PAY + 96u, tls_case_cam_neighbour(index, 0u));
+        store(TLS_CASE_CAM_PAY + TLS_CASE_CAM_OFF, tls_case_cam_val(index));
+        store(TLS_CASE_CAM_PAY + 104u, tls_case_cam_neighbour(index, 1u));
+        store(TLS_CASE_CAM_PAY + 108u, tls_case_cam_neighbour(index, 2u));
+        store(TLS_CASE_CAM_H + 0x0u, 0x00000000u);
+        store(TLS_CASE_CAM_H + 0x4u, tls_case_cam_ptr(index));
+        store(TLS_CASE_CAM_H + 0x8u, 0x0000BEEFu);
+        return;
+    }
     if (fn == TLS_CASE_LHSTATUS) {
         /* AP-GS: `atn_LoadHandle_getStatus`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
          * twenty-fifth time (traps (VV)/(TT)).
@@ -4310,6 +4403,29 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_CAMFIELD) {
+        /* AP-GT: `fn_80477FA4`'s payload. The answer is the return word, so the report prints the
+         * FIVE inputs the answer depends on - and `n0=`/`n1=`/`n2=` are the three SIBLING offsets,
+         * printed because that is what a wrong displacement returns:
+         *
+         *   `v=`    the word at payload+100 - the one the body must return.
+         *   `n0=`   payload+96  (fn_80477FDC's field)
+         *   `n1=`   payload+104 (fn_80477FF8's field)
+         *   `n2=`   payload+108 (fn_80477FC0's field)
+         *   `nul=`  whether the handle's payload pointer is null.
+         *
+         * On the `nb = 1` rows all three neighbours are 0, which is also what the NULL arm answers -
+         * so `v=` is the only field that can separate a wrong displacement from a null payload there
+         * (trap (BBBBBB)). */
+        n += __builtin_sprintf(line + n, " v=%08X n0=%08X n1=%08X n2=%08X nul=%u",
+                               tls_case_cam_val(index),
+                               tls_case_cam_neighbour(index, 0u),
+                               tls_case_cam_neighbour(index, 1u),
+                               tls_case_cam_neighbour(index, 2u),
+                               tls_case_cam_nul(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_LHSTATUS) {
         /* AP-GS: `atn_LoadHandle_getStatus`'s payload. The answer is the return word (field 2), so
          * only the INPUTS are printed - and there are four of them because each is needed by one of

@@ -7176,3 +7176,113 @@ census, the `pw == (st << 24) | lo` planting check, the `hb` invariant and the n
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 53. AP-GT (BATCH 44): A FAMILY OF FOUR EQUAL-SIZE NEIGHBOURS - the offsets are the only difference, and the address order is not the field order
+
+`fn_80477FA4`, retail **0x80477FA4**, `size:0x1C` = **28 B**, **7 instructions**,
+`src/game_event_cutscene_cam.c:666`, now `port/code/event_cutscene_cam.c` - a NEW unit. No frame, no
+callee, no indirect dispatch, no data reference.
+
+```
+0x80477FA4  lwz   r3, 4(r3)      ; r3 = handle->payload
+0x80477FA8  cmpwi r3, 0
+0x80477FAC  bc 12, 2, +0xC       ; beq -> li r3,0 ; blr
+0x80477FB0  lwz   r3, 100(r3)    ; return payload[25]   <-- THE ONLY THING THAT VARIES
+0x80477FB4  blr
+0x80477FB8  li    r3, 0
+0x80477FBC  blr
+```
+
+### 53.1 (DDDDDD) A FAMILY OF EQUAL-SIZE NEIGHBOURS SUPPLIES THE MUTANTS AND THE OFFSETS - AND ITS ADDRESS ORDER IS NOT ITS FIELD ORDER
+
+The four bodies at `0x80477FA4`, `0x80477FC0`, `0x80477FDC` and `0x80477FF8` are **exactly `0x1C` apart**
+and their instruction streams are IDENTICAL except for the immediate on the fourth:
+
+| address | displacement | reads |
+|---|---|---|
+| `0x80477FA4` | `+100` | **this batch** |
+| `0x80477FC0` | `+108` | fn_80477FC0 |
+| `0x80477FDC` | `+96`  | fn_80477FDC |
+| `0x80477FF8` | `+104` | fn_80477FF8 |
+
+**The offsets are `96, 100, 104, 108` - a 4-BYTE STRIDE - but in ADDRESS order they read
+`100, 108, 96, 104`: neither ascending nor cyclic.** A reader who takes a body's position in the unit as
+its field index derives the wrong displacement for at least one of the four, and there is no rule of
+thumb that fixes it: **the displacement is what the retail prints and nothing else.** `build/a19_third.py`
+parses all four streams and asserts the stride AND the non-monotone order before it compares a line.
+
+**And the family hands the mutation suite its mutants.** Three of this batch's six mutations (M1, M2, M3)
+are not inventions - they are the three sibling bodies' instructions, verbatim. That is the honest form
+of "a mutation the game itself contains": if a transcription carried the wrong displacement it would BE
+one of the other three functions, and the case has to tell them apart.
+
+**One concentration is stated rather than hidden:** M4 (the guard always taken) and M5 (the handle read
+at `+0`, whose word the case plants as 0) **both measure 12**, because both answer 0 on every row. Two
+mutations with the same count is not a defect when their MECHANISMS differ and the case's own seeds
+explain the coincidence - the handle's `+0` word is 0 by construction, so M5 collapses onto M4 exactly as
+`nb = 1` collapses a wrong displacement onto the null arm.
+
+### 53.2 (BBBBBB) AGAIN, IN A THIRD PLACE: a wrong displacement answers the NULL ARM's 0
+
+The case carries an `nb` axis: the three neighbour offsets hold either three DISTINCT non-zero words
+(`0x11111111` / `0x22222222` / `0x33333333`) or **three ZEROS**. At `nb = 1` a body carrying a sibling's
+displacement answers **0, which is exactly what the NULL arm answers**, so on those rows the only
+witness is `v` itself - and when `v` is also 0 the row demonstrates nothing at all.
+
+That is the same shape the last two batches hit (AP-GQ: the OR is idempotent where the seed already has
+0x10; AP-GS: the byte arm and the null arm both return 0), and the census now says so in the currency
+the mutation harness spends: **`kind 64 rows on which a WRONG DISPLACEMENT is visible: 14 of 31 - the
+other 17 are null rows and zero-word rows, where it coincides with the null arm`**, which is exactly the
+14 that M1/M2/M3 measure.
+
+### 53.3 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`v= n0= n1= n2= nul=` plus the return word. Three axes - the word at `payload+100`
+`{0, 1, 0x7FFFFFFF, 0xFFFFFFFF}`, the three neighbours (distinct non-zero or all zero) and `nul` -
+**4 x 2 x 2 = 16 cells over 31 ordinals** (`TLS_CASE_KINDS` is 65, so `2 048 / 65 = 31`), one cell
+getting a single row and the other fifteen two.
+
+`14 / 14 / 14 / 12 / 12 / 16`, every prediction computed by simulating the mutated statement over the 31
+ordinals: **M1/M2/M3** the displacement read as `+96` / `+104` / `+108` = **14 each** (the three sibling
+bodies); **M4** the guard always taken = **12**; **M5** the handle read at `+0` = **12** (53.1's
+concentration); **M6** the field load dropped so the PAYLOAD POINTER is returned = **16**, every non-null
+row.
+
+**The third reading** is 62 compared / 0 mismatched with 16 of 16 cells, parses all four bodies, and its
+four sensitivities are **28 / 28 / 28 / 24 of 62** - the first three the three siblings and the fourth
+M4, i.e. exactly 14/14/14/12 halved into cases.
+
+**`TLS_CASE_KINDS` 64 -> 65 moved every kind's ordinal count from 32 to 31** and, again, nothing needed
+a hand edit: kind 63's census duly shifted (`20 of 32` -> `19 of 31`) because every formula and every
+`a1x` tool reads the constant. That is (IIIII) collected a second time in two batches.
+
+### 53.4 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 32 -> **33** (`port/code/event_cutscene_cam.c` is a NEW unit); checks 761 -> **768**;
+`port_code_check` **2048 / differing 0 over 65 kinds**; `a6_shape` PASS with kind 64's **16 of 16** cells
+and its separating-row line; proto **69 = 69 + 0**; the closure **177 -> 176** bodies and **74 988 ->
+74 960** PPC bytes.
+
+**UNMOVED AND SAID SO**: the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**); the data layer
+(**642** - no data); the boot-order census (**READY 165 / BLOCKED 15**, (OOOOO) an EIGHTH time);
+`port_build --be` (989/989); host names; the native link's 180 stubs; `--entry`'s halt;
+`port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: **one kind for all four bodies** - it is the obvious economy and it is wrong, because the
+four differ in exactly the field the case compares and a shared kind's `v`/`n0`/`n1`/`n2` would have to
+be the same for four different answers; **a mutation for the guard DROPPED** (dereferences a null guest
+pointer, faults the probe - AP-GK's M6 shape); and **a name** (the map says `fn_80477FA4`, size 0x1C, and
+the family's four forty-ish-byte accessors over a 16-byte window are not enough to call it a field).
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged; that body is still 69 `bl` sites to 25 targets (12 native / 0 gap / 13 NEITHER), 9 indirect
+sites, 11 unplaced words.
+
+**INTRODUCED**: `port/code/event_cutscene_cam.c`, **kind 64** (65 kinds), `build/a19_third.py`,
+`build/a19_mutations.py`, the 65-kind update to the a6 census (kind 64's cell and answer censuses, the
+neighbour invariant and the separating-row count), `test_cam_field_window` (7 checks), the re-emitted
+fixture table, the header prototype, and **one new trap (DDDDDD)** plus (BBBBBB)'s third instance.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

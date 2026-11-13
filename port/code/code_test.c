@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 64, 1, { 0x7FC00000 } },
-    { 65, 1, { 0x4487A43F } },
-    { 66, 1, { 0x406AFE9E } },
-    { 67, 4, { 0x00000000, 0x44986B18, 0x446C6634, 0x44B13714 } },
-    { 68, 13, { 0x00000000, 0xBC18DD90, 0xBE094D53, 0x3F7DAD56, 0x00000000, 0xB981B2CF, 0x3F7DB02D, 0x3E094E41, 0x00000000, 0xBF7FFD25, 0x3A83D94B, 0xBC1807A6, 0x00000000 } },
-    { 69, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 70, 2, { 0x00000000, 0x1DC64666 } },
-    { 71, 2, { 0xC202B535, 0x42024510 } },
-    { 72, 1, { 0x0C000000 } },
+    { 65, 1, { 0xC4861D7D } },
+    { 66, 1, { 0x4157B67A } },
+    { 67, 1, { 0x422C6CC4 } },
+    { 68, 4, { 0x00000000, 0x4191E23C, 0x44ACA3EC, 0xC4A9472B } },
+    { 69, 13, { 0x00000000, 0xBBF540BE, 0x3F7FFDEF, 0x3B2E42F7, 0x00000000, 0x3F7E0196, 0x3BFE2E92, 0xBDFE9C28, 0x00000000, 0xBDFEA4E8, 0x3ADFD95E, 0xBF7E0357, 0x00000000 } },
+    { 70, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 71, 2, { 0x00000000, 0xBF8FC017 } },
+    { 72, 2, { 0x7F800001, 0x0C000000 } },
     { 73, 1, { 0x00000000 } },
-    { 74, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 75, 1, { 0x00000000 } },
-    { 77, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 78, 1, { 0x4152FD56 } },
-    { 79, 1, { 0xFFFFFFFF } },
-    { 80, 1, { 0x00000000 } },
-    { 91, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 92, 13, { 0x00000000, 0xC294CC22, 0xC289225F, 0xC295A8B6, 0xC1F04DE7, 0x4318A0B1, 0x4475C0E4, 0x44A72535, 0xC23A4461, 0x4081720D, 0xC49D9464, 0xC4811E93, 0x41D34510 } },
-    { 93, 13, { 0x00000000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000 } },
-    { 94, 13, { 0x00000000, 0xC49FF022, 0x430BA97F, 0xC496638A, 0x4284588A, 0x4514A488, 0xC49F5DC8, 0x40AF156D, 0x40C29D02, 0xC35B23AF, 0x42A5C4D3, 0x429ED29E, 0x4212507C } },
-    { 103, 1, { 0x420AC4BB } },
-    { 117, 1, { 0x00000000 } },
+    { 74, 1, { 0xC00CEE78 } },
+    { 75, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 76, 1, { 0x4206AD39 } },
+    { 78, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 79, 1, { 0xE0B41D18 } },
+    { 80, 1, { 0xFFFFFFFF } },
+    { 81, 1, { 0x00000000 } },
+    { 92, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 93, 13, { 0x00000000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000 } },
+    { 94, 13, { 0x00000000, 0xC2031349, 0x42070414, 0x420E2063, 0xC0090A66, 0xC20F1E8D, 0x4004AE88, 0x420E0047, 0x400040FA, 0xC20FDC11, 0x4004E63C, 0xC2068C6B, 0x4009B6CE } },
+    { 95, 13, { 0x00000000, 0xC30E5606, 0xC2C721E8, 0x450D5CE0, 0xC4928A0B, 0xC29B7EE8, 0x448D3E9B, 0xC4912A79, 0xC4920A40, 0xC0A64437, 0xC5177AC3, 0xC2BF206F, 0x44850E4B } },
+    { 104, 1, { 0xC206A896 } },
     { 118, 1, { 0x00000000 } },
     { 119, 1, { 0x00000000 } },
     { 120, 1, { 0x00000000 } },
     { 121, 1, { 0x00000000 } },
     { 122, 1, { 0x00000000 } },
     { 123, 1, { 0x00000000 } },
-    { 128, 1, { 0x007FFFFF } },
-    { 129, 1, { 0x4156A58E } },
-    { 130, 1, { 0x426A060A } },
-    { 131, 4, { 0x00000000, 0x44BB3C4C, 0x445820FC, 0x44965891 } },
-    { 132, 13, { 0x00000000, 0x3EC938EA, 0x3F3431E8, 0x3F177855, 0x00000000, 0x3F1E6B29, 0x3E8C05E4, 0xBF3C83DD, 0x00000000, 0xBF2E1E1D, 0x3F27D264, 0xBEA7FC93, 0x00000000 } },
-    { 133, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 134, 2, { 0x00000000, 0x8FE4B2A6 } },
-    { 135, 2, { 0x400C2475, 0x40006B50 } },
-    { 136, 1, { 0x3F800000 } },
-    { 137, 1, { 0x00000000 } },
-    { 138, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 124, 1, { 0x00000000 } },
+    { 130, 1, { 0xC5103DA6 } },
+    { 131, 1, { 0x44DAE79A } },
+    { 132, 1, { 0x42431129 } },
+    { 133, 4, { 0x00000000, 0xC33BB242, 0xC2201CE1, 0x4038215D } },
+    { 134, 13, { 0x00000000, 0xBEB3C18C, 0x3F35905C, 0x3F1C8035, 0x00000000, 0xBF21946F, 0x3E9B237C, 0xBF36C964, 0x00000000, 0xBF310F1E, 0xBF22F3E0, 0x3EAEBA8F, 0x00000000 } },
+    { 135, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 136, 2, { 0x00000000, 0x5395A608 } },
+    { 137, 2, { 0xC203215F, 0xC20A7F32 } },
+    { 138, 1, { 0xC008687D } },
     { 139, 1, { 0x00000000 } },
-    { 141, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 142, 1, { 0x1ED13FA0 } },
-    { 143, 1, { 0x00000002 } },
-    { 144, 1, { 0x81703006 } },
-    { 155, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 156, 13, { 0x00000000, 0xC30CE125, 0xC2958519, 0xC28C7DCD, 0x43117671, 0x44846933, 0x449D54A5, 0xC30EFDD2, 0xC4782AB5, 0x40934AB6, 0xC4A061CC, 0xC27276A9, 0xC10BF3F4 } },
-    { 157, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
+    { 140, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 141, 1, { 0x40088D38 } },
+    { 143, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 144, 1, { 0xAEE8DA45 } },
+    { 145, 1, { 0x00000002 } },
+    { 146, 1, { 0x81703006 } },
+    { 157, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 158, 13, { 0x00000000, 0xC3070014, 0xC4886AE2, 0x3FD808D7, 0xC4982BDF, 0x435F7DBF, 0x448DBBB4, 0xC0DD31B4, 0x448E18C3, 0xC2901C24, 0x428D9B19, 0x4099AEE2, 0x4312FC8D } },
-    { 167, 1, { 0x420729FB } },
-    { 181, 1, { 0x00000000 } },
-    { 182, 1, { 0x00000000 } },
+    { 159, 13, { 0x00000000, 0xC000947A, 0x40091991, 0xC20E05BC, 0x420A25EB, 0x4001824E, 0x420BA555, 0xC20336B0, 0x4202DA4F, 0x42068362, 0x420EAB59, 0xC0041CE4, 0x420B42F3 } },
+    { 160, 13, { 0x00000000, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xC2B998A1, 0x43025CFB, 0x4366A59B, 0x43B4B0BC } },
+    { 169, 1, { 0x40011E4D } },
     { 183, 1, { 0x00000000 } },
     { 184, 1, { 0x00000000 } },
     { 185, 1, { 0x00000000 } },
     { 186, 1, { 0x00000000 } },
     { 187, 1, { 0x00000000 } },
+    { 188, 1, { 0x00000000 } },
+    { 189, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4311,6 +4311,80 @@ static void test_loadhandle_status(void) {
        tls_be32_ld((const void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF)) == saved_p,
        "the case block's two words were put back");
 }
+
+/* =============================================================================================
+ * 5c.46 AP-GT (BATCH 44): `test_cam_field_window` - `fn_80477FA4` (retail 0x80477FA4, 28 B, 7
+ * instructions): `handle->payload ? payload[100 / 4] : 0`.
+ *
+ * **THE BODY IS ONE OF FOUR ADJACENT 28-BYTE BODIES AND THE DISPLACEMENT IS THE ONLY THING THAT
+ * SEPARATES THEM** - `fn_80477FDC` reads +96, this one +100, `fn_80477FF8` +104 and `fn_80477FC0` +108.
+ * So the test plants a DISTINCT word at each of those four offsets and asserts that the answer is the
+ * `+100` one and none of the others: a body carrying a sibling's displacement fails on the first check
+ * and cannot pass by coincidence.
+ *
+ * AND IT CHECKS THE COINCIDENCE ROW TOO: with all three neighbours ZERO, a wrong displacement answers
+ * 0 - which is also what the NULL ARM answers - so that row's only witness is `v` itself (trap
+ * (BBBBBB), AP-GS's shape in a new place).
+ * ============================================================================================= */
+static void test_cam_field_window(void) {
+    const u32 pay = TLS_CASE_CAM_PAY;
+    const u32 h = TLS_CASE_CAM_H;
+    u32 saved_h, k;
+
+    saved_h = tls_be32_ld((const void *)(uintptr_t)(h + 0x4u));
+    for (k = 0; k < 0x80u; ++k)
+        tls_be32_st((void *)(uintptr_t)(pay + 4u * k), 0x00000000u);
+
+    /* THE WINDOW: four distinct words at the four siblings' offsets */
+    tls_be32_st((void *)(uintptr_t)(pay + 96u), 0x11111111u);
+    tls_be32_st((void *)(uintptr_t)(pay + 100u), 0xDEADBEEFu);
+    tls_be32_st((void *)(uintptr_t)(pay + 104u), 0x22222222u);
+    tls_be32_st((void *)(uintptr_t)(pay + 108u), 0x33333333u);
+    tls_be32_st((void *)(uintptr_t)(h + 0x0u), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    tls_be32_st((void *)(uintptr_t)(h + 0x8u), 0x0000BEEFu);
+
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0xDEADBEEFu,
+       "the answer is the word at payload+100 - 0xDEADBEEF - and the three SIBLING offsets hold "
+       "0x11111111 (+96), 0x22222222 (+104) and 0x33333333 (+108), so a body carrying any one of the "
+       "three wrong displacements answers a different word");
+
+    tls_be32_st((void *)(uintptr_t)(pay + 100u), 0x00000000u);
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0x00000000u,
+       "a ZERO word at +100 answers 0 while all three neighbours are non-zero: the body reads +100 and "
+       "not one of the family's other fields THE OTHER WAY ROUND, which is the check a shared case for "
+       "the four bodies could not make");
+
+    /* THE COINCIDENCE ROW: neighbours all zero, word zero - a wrong displacement answers 0 too */
+    tls_be32_st((void *)(uintptr_t)(pay + 96u), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(pay + 104u), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(pay + 108u), 0x00000000u);
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0x00000000u,
+       "with the three neighbours ZERO and the +100 word ZERO the answer is 0 - and a body with a "
+       "sibling's displacement gives the SAME 0, so this row's only witness is `v` (trap (BBBBBB))");
+
+    tls_be32_st((void *)(uintptr_t)(pay + 100u), 0x7FFFFFFFu);
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0x7FFFFFFFu,
+       "and with the neighbours still zero a NON-ZERO +100 word separates them again: 0x7FFFFFFF");
+
+    /* THE NULL ARM */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), 0u);
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0x00000000u,
+       "a NULL payload pointer answers 0 even though the payload still holds 0x7FFFFFFF at +100");
+
+    /* AND THE REST OF THE PAYLOAD IS NOT READ */
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), pay);
+    tls_be32_st((void *)(uintptr_t)(pay + 0x4u), 0xAAAAAAAAu);
+    tls_be32_st((void *)(uintptr_t)(pay + 0x8u), 0xBBBBBBBBu);
+    tls_be32_st((void *)(uintptr_t)(pay + 112u), 0xCCCCCCCCu);
+    ok(fn_80477FA4((const void *)(uintptr_t)h) == 0x7FFFFFFFu,
+       "the words at payload+4, +8 and +112 are not read: filling them with 0xAAAAAAAA, 0xBBBBBBBB "
+       "and 0xCCCCCCCC leaves the answer at 0x7FFFFFFF, so the window really is the single word at +100");
+
+    tls_be32_st((void *)(uintptr_t)(h + 0x4u), saved_h);
+    ok(tls_be32_ld((const void *)(uintptr_t)(h + 0x4u)) == saved_h,
+       "the handle's pointer word was put back");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4495,6 +4569,10 @@ int main(void) {
     /* AP-GS: the FOURTH LoadHandle member - a citation shift from getName with ONE changed statement,
      * the planting of a byte as a word's MSB, and the second dereference. Case memory only. */
     test_loadhandle_status();
+    tls_flush();
+    /* AP-GT: the first of FOUR ADJACENT 28-BYTE BODIES - the displacement is the only
+     * thing that separates them, so the case plants all four offsets. Case memory only. */
+    test_cam_field_window();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

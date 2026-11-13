@@ -215,6 +215,14 @@ const char *atn_LoadHandle_getName(const void *handle);
  * sixteen bytes apart and their first four instructions are identical. `lbz` reads the MOST
  * SIGNIFICANT byte of the word at +4, so a case must plant `byte << 24` and not the byte. */
 u32 atn_LoadHandle_getStatus(const void *handle);
+/* 5c.46 AP-GT (BATCH 44): `fn_80477FA4` - retail 0x80477FA4, 28 B, 7 instructions,
+ * `src/game_event_cutscene_cam.c`, `port/code/event_cutscene_cam.c`. A handle getter:
+ * `handle->payload ? payload[100 / 4] : 0` - i.e. the word at payload+100. **It is ONE OF FOUR
+ * ADJACENT 28-BYTE BODIES** (0x80477FA4/FC0/FDC/FF8, exactly 0x1C apart) whose instruction streams are
+ * identical except for that ONE immediate: +96, +100, +104, +108 - a 4-byte-stride window at
+ * payload+96..+111, in an address order that is NOT the offset order. The tree declares it
+ * `(void)`; this prototype returns `u32`. */
+u32 fn_80477FA4(const void *handle);
 void shockwave_freeEmitter(void *handle);
 void fn_804730E4(void *obj);
 

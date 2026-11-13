@@ -1,0 +1,53 @@
+/* =============================================================================================
+ * 5c.46 AP-GT (BATCH 44): `fn_80477FA4` - retail **0x80477FA4**, `size:0x1C` = **28 B**, **7
+ * instructions**, `src/game_event_cutscene_cam.c`, now `port/code/event_cutscene_cam.c`: NO frame, NO
+ * callee, NO indirect dispatch, NO data reference.
+ *
+ * THE BODY is a FOURTH-instruction difference on a handle:
+ *
+ *     0x80477FA4  lwz   r3, 4(r3)      ; r3 = handle->payload
+ *     0x80477FA8  cmpwi r3, 0
+ *     0x80477FAC  bc 12, 2, +0xC       ; beq -> li r3,0 ; blr
+ *     0x80477FB0  lwz   r3, 100(r3)    ; return payload[25]      <-- THE ONLY THING THAT VARIES
+ *     0x80477FB4  blr
+ *     0x80477FB8  li    r3, 0
+ *     0x80477FBC  blr
+ *
+ * **IT IS ONE OF FOUR ADJACENT 28-BYTE BODIES, AND THE FAMILY IS A 4-BYTE-STRIDE WINDOW.** The four
+ * sit at `0x80477FA4`, `0x80477FC0`, `0x80477FDC` and `0x80477FF8` - exactly `0x1C` apart - and their
+ * instruction streams are IDENTICAL except for the immediate on the fourth:
+ *
+ *     fn_80477FDC  lwz r3,  96(r3)     payload + 96
+ *     fn_80477FA4  lwz r3, 100(r3)     payload + 100   <-- THIS BODY
+ *     fn_80477FF8  lwz r3, 104(r3)     payload + 104
+ *     fn_80477FC0  lwz r3, 108(r3)     payload + 108
+ *
+ * **the ADDRESS order is not the OFFSET order** (FDC is the lowest address and the lowest offset, and
+ * FC0 is the highest address but the second-highest offset), so a reader who assumes the four are in
+ * field order and derives the third body's displacement from its position is wrong. The offsets are
+ * what the retail prints and nothing else.
+ *
+ * **A WRONG DISPLACEMENT IS THE WHOLE RISK, AND IT IS INVISIBLE UNLESS THE FOUR FIELDS DIFFER.** The
+ * siblings' offsets are 4 bytes apart, so a case that plants ONE value across `+96..+108` cannot tell
+ * the four bodies apart at all - and a case that plants zero there makes the error coincide with the
+ * NULL ARM's answer, which is also 0 (trap (BBBBBB), the shape AP-GS had, in a new place). The case
+ * therefore plants a DISTINCT non-zero word at each of `+96`, `+100`, `+104` and `+108` on half its
+ * rows, and on the other half plants zero at the three neighbours so that a wrong displacement shows
+ * up as the null answer - both are needed, because they are different witnesses.
+ *
+ * **NO NAME IN THE MAP**: `config/symbols.txt` and `build/symbols.map` both call it `fn_80477FA4`
+ * (size 0x1C), so the layer keeps that name. The four bodies are reached from `asm` blocks only.
+ * ============================================================================================= */
+#include "tls_platform.h"
+#include "tls_guest_api.h"
+#include "tls_be.h"
+
+u32 fn_80477FA4(const void *handle) {
+    u32 r3 = tls_be32_ld((const u8 *)handle + 0x4u);   /* lwz   r3, 0x4(r3)    @0x80477FA4 */
+    if (r3 == 0u)                                       /* cmpwi r3, 0x0        @0x80477FA8 */
+        return 0u;                                      /* bc 12,2 (beq)        @0x80477FAC */
+                                                        /* li    r3, 0x0        @0x80477FB8 */
+    return tls_be32_ld((const u8 *)(uintptr_t)(r3 + 100u));  /* lwz r3, 100(r3) @0x80477FB0 */
+                                                        /* blr                  @0x80477FB4 */
+                                                        /* blr                  @0x80477FBC */
+}
