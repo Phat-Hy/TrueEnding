@@ -110,6 +110,27 @@
 > 826 MB). Verdict, stated so nobody spends another session on the extractor: **oms/TheLastStory.iso cannot
 > rebuild the pre-event orig/; the gate stays blocked until a good dump or the owner's backup returns.**
 >
+> **§5g THE EXACT BYTE RANGE A GOOD DUMP MUST SETTLE, AND A 30-SECOND PREFLIGHT SO NOBODY REPEATS THIS.**
+> The reconstructed tree completes **39 DVD reads that are identical to the pre-event run in name, offset,
+> length AND delivered size** (checked tuple by tuple, not just by name), and then diverges: the last one it gets
+> through is **pack/filesystem.pk off=450 502 336 len=31 936**, and the next request the *good* run issues (which
+> this tree never reaches) is **pack/filesystem.pk off=461 796 896 len=15 040**. So whoever gets a good dump
+> starts by diffing those two interior ranges of ilesystem.pk - everything before them is provably equal, and
+> the guest's own index parse agrees (identical requested offsets), which rules out the .pkh side.
+>
+> **	ools/asset_preflight.ps1 (new, committed) is the check that would have saved this session's hours.** 400
+> frames, no compiler, no gate, ~7 s: it asserts **Seq: Boot at 180**, **Seq: Titl at 300**, **geometry at 300**
+> (recorded 516 vtx), **[StoreWatch] hook calls >= 5.0e8** (recorded 605 564 373) and **[TLS DVD] read lines >=
+> 120** (recorded 142), prints the fingerprint it observed, and exits non-zero with "do NOT run
+> tools\invariant.ps1". On the current tree it returns **FAIL in 7.0 s** with (none) / 0 vtx / 188 032 795 / 39
+> reads - the damaged-ISO signature - so a gate attempt can no longer be wasted on a broken asset tree.
+>
+> **The instruments are saved as a real patch now.** logs_ap/apbt_instruments.patch (7 599 B, LF-only) carries all
+> three - TLS_PERF_NOWATCH (hook census), TLS_PERF_NODIAG (the six stores per dispatched block) and
+> TLS_PRESENT_SPLIT (publish feed / readback / blit, guest-tagged) - across the four files, and
+> git apply --check returns **0** against HEAD. Land it with
+> git apply logs_ap/apbt_instruments.patch once the assets boot, then the first run is the one that prices
+> AP-CB Stage 2.
 > **§5f THIS FOLDER IS NOW SELF-CONTAINED - the sibling Track A checkout was removed, so everything this tree
 > borrowed from it is a real copy here, and the baseline is reproducible from this folder alone.**
 > * **	ools/w64devkit/ was a JUNCTION** into G:/Program/TrueEnding-TrackA/tools/w64devkit; it is now a real
