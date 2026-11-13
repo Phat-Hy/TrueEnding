@@ -110,6 +110,19 @@
 > 826 MB). Verdict, stated so nobody spends another session on the extractor: **oms/TheLastStory.iso cannot
 > rebuild the pre-event orig/; the gate stays blocked until a good dump or the owner's backup returns.**
 >
+> **§5e The last lead closed: the pre-event tree's sys/fst.bin was PROVENANCE, not a dependency.**
+> Track A reports that 	ools/debug/read_fst.py (a pre-event script) opens orig/DATA/sys/fst.bin, so the lost tree
+> came from a normal disc extraction with the sys/ + DATA/ split - a different provenance from this
+> reconstruction, and a plausible reason it booted. **It cannot be the boot difference here:** the runner serves
+> assets through exactly one root, orig/DATA/files (ecomp/replacements.c:1219, overridable by TLS_ASSET_ROOT),
+> host_asset_lookup() opens oot/<guest path> on demand with open and never reads sys/, st.bin or
+> anything outside that root (checked: no other asset path exists in ecomp/). So sys/fst.bin is evidence about
+> where the pre-event tree came from, not something a rebuild must supply.
+> **One real trap found in that function while checking:** the path it opens is normalised (\ -> /, leading
+> slashes stripped) and cached by **strcmp**, so the lookup is case-SENSITIVE even though Windows' open is not.
+> The disc's own name is sound/lastworld.brsar; this tree has sound/LastWorld.brsar. Harmless here, fatal on a
+> case-sensitive filesystem or if the cache is ever consulted before the open - **preserve the name table's bytes
+> exactly**, and if a second image arrives compare the NAME TABLE, not the filenames, to find the difference.
 > **§5d The clamp correction landed (Track A's catch).** Sizes are now bounded by the next higher file offset rather
 > than by EOF: clamping to EOF would write a plausible-length file with the *next* file's bytes on its tail - a
 > silent way to feed the guest corrupt data, and exactly what happened to the 17 corrupt sound/stream entries.
