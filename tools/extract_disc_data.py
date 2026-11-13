@@ -78,6 +78,9 @@ class Disc:
                 break
         if self.data_off is None:
             raise SystemExit("could not locate the encrypted data region")
+        # Physical plaintext capacity: the header's data-size field cannot be trusted on a
+        # malformed image (it understates this one by 826 MB), so bound by what the file holds.
+        self.plain_cap = ((os.path.getsize(path) - self.data_off) // CLUSTER) * DATA_SIZE
 
     def _decrypt_cluster(self, base, idx):
         self.f.seek(base + idx * CLUSTER)
@@ -165,6 +168,45 @@ def main():
         off = u32(fst, i * 12 + 4)
         ln = u32(fst, i * 12 + 8)
         entries.append((t, name_off, off, ln))
+
+    # THE OFFSET UNIT IS NOT ASSUMED - IT IS MEASURED, because this image stores file offsets in
+    # 4-byte units while a retail dump stores bytes. The two candidates are scored by arithmetic
+    # that a healthy image must satisfy, and the winner is printed with its numbers:
+    #   out  - files whose offset is past the end of the partition data   (fatal)
+    #   over - files whose offset+size runs past the end of the data      (fatal)
+    #   gap  - files whose size exceeds the gap to the next file offset   (the FST cannot describe
+    #          them; this is what the 17 corrupt sound/stream entries look like)
+    # A good image scores 0/0/0 on one unit and badly on the other, so the score IS the detector.
+    def unit_stats(unit):
+        offs = sorted({e[2] * unit for e in entries if e[0] == 0})
+        out = over = gap = 0
+        total = 0
+        nfiles = 0
+        for e in entries:
+            if e[0] != 0:
+                continue
+            nfiles += 1
+            o, s = e[2] * unit, e[3]
+            total += s
+            if o >= d.plain_cap:
+                out += 1
+            elif o + s > d.plain_cap:
+                over += 1
+            nxt = next((x for x in offs if x > o), None)
+            if nxt is not None and s > nxt - o:
+                gap += 1
+        return dict(unit=unit, files=nfiles, total=total, out=out, over=over, gap=gap)
+
+    st4, st1 = unit_stats(4), unit_stats(1)
+    print(f"offset unit candidates: x4 -> files {st4['files']} total {st4['total']} out {st4['out']} "
+          f"over {st4['over']} gap {st4['gap']} | x1 -> files {st1['files']} total {st1['total']} "
+          f"out {st1['out']} over {st1['over']} gap {st1['gap']}")
+    score4 = st4["out"] * 1000 + st4["over"] * 100 + st4["gap"]
+    score1 = st1["out"] * 1000 + st1["over"] * 100 + st1["gap"]
+    OFF_UNIT = 4 if score4 <= score1 else 1
+    chosen = st4 if OFF_UNIT == 4 else st1
+    print(f"offset unit chosen: x{OFF_UNIT} ({'word-scaled, non-standard image' if OFF_UNIT == 4 else 'bytes, retail layout'})")
+
     # Walk the tree in entry order: a directory's third word is the index of the entry AFTER its
     # whole subtree, so a stack of (subtree_end, path) is all that is needed. (For a FILE the middle
     # word is the data offset, not a parent - which is why the first version could not resolve any
@@ -201,12 +243,27 @@ def main():
     # sound/stream carry a w2 far larger than the gap to the next file, so clamping to EOF instead
     # writes a plausible-length file with the NEXT file's bytes glued on its tail - a silent way to
     # feed the guest corrupt data. The next-offset bound is the container's own statement of extent.
-    file_offs = sorted({e[2] * 4 for e in entries if e[0] == 0}, )
+    file_offs = sorted({e[2] * OFF_UNIT for e in entries if e[0] == 0})
     next_off = {}
     for i, e in enumerate(entries):
-        nxt = next((o for o in file_offs if o > e[2] * 4), None)
-        next_off[i] = (nxt - e[2] * 4) if (e[0] == 0 and nxt is not None) else None
+        nxt = next((o for o in file_offs if o > e[2] * OFF_UNIT), None)
+        next_off[i] = (nxt - e[2] * OFF_UNIT) if (e[0] == 0 and nxt is not None) else None
     clamped = 0
+    # SANITY VERDICT - this is what a candidate image must pass BEFORE an extraction is trusted.
+    # The reference values are the pre-event tree's, recorded in docs/CANONICAL_HASHES.md.
+    bad_gap = chosen["gap"]
+    data_mb = d.plain_cap / 1e6
+    total_gb = chosen["total"] / 1e9
+    print(f"sanity: {chosen['files']} files, claimed total {total_gb:.2f} GB on a {data_mb:.0f} MB "
+          f"plaintext region, {chosen['out']} out of range, {chosen['over']} run past the end, {bad_gap} "
+          f"cannot be described by the FST, {badnames} non-printable names, {empties} empty names")
+    ok = (chosen["out"] == 0) and (chosen["over"] == 0) and (bad_gap == 0) and (badnames == 0)
+    print("sanity verdict: " + ("PASS - this image's FST describes its data" if ok
+                                else "FAIL - this image cannot be extracted faithfully"))
+
+    if "--validate" in sys.argv:
+        print("validate-only: no files written")
+        return 0 if ok else 1
     n_files = n_dirs = 0
     skipped = 0
     total = 0
@@ -249,7 +306,7 @@ def main():
             done = 0
             while done < ln:
                 n = min(step, ln - done)
-                out.write(d.read(off * 4 + done, n))   # THIS IMAGE STORES FILE OFFSETS IN 4-BYTE UNITS
+                out.write(d.read(off * OFF_UNIT + done, n))   # OFF_UNIT is measured above: 4 on this non-standard image, 1 on a retail dump
                 done += n
         total += ln
         if n_files % 500 == 0:

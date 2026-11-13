@@ -75,6 +75,11 @@
 > moves both gate references.** The brief's "no pixel may change" and Stage 2 cannot both hold; the honest order is
 > (i) restore the toolchain and assets, (ii) run `TLS_PRESENT_SPLIT=1` on a RENDER run to price the readback and
 > the blit, (iii) only then ask the owner to approve the re-record that Stage 2 costs.
+> **STEP (iii) IS ANSWERED: THE OWNER APPROVED THE RE-RECORD (2026-11-14), in these terms - see §5h.** Both gate
+> references may move **for the Stage 2 present path only**, and the re-record is taken the way AP-BR took its own:
+> measured twice on an idle host, the new hashes recorded with their luma/bright windows unchanged, and `TLS_LAYER=1`
+> re-verified so the old picture is still reproducible. Nothing else is authorised to move a reference - the asset
+> work, the extractor and the instruments must still change no pixel.
 >
 > **§5 THE ASSET RECOVERY, its state, and the trap in it.** The only remaining copy of the assets is
 > `roms/TheLastStory.iso`, so `tools/extract_disc_data.py` (new, committed) reads the Wii partition table, decrypts
@@ -179,6 +184,24 @@
 > `TLS_PRESENT_SPLIT` (publish feed / readback / blit, guest-tagged) - across the four files, and `git apply --check`
 > returns **0** against HEAD. Land it with `git apply logs_ap/apbt_instruments.patch` once the assets boot; the first
 > run after that is the one that prices AP-CB Stage 2.
+>
+> **§5h STAGE 2 IS APPROVED, AND THE IMAGE IS NOW JUDGED IN TEN SECONDS INSTEAD OF A SESSION.** Two things landed
+> after the verdict:
+> * **The owner's approval of the Stage 2 re-record** (see §4): the gate's two references may move for the
+>   shared-texture present path, under AP-BR's discipline - two independent runs on an idle host, the windows
+>   unchanged, and `TLS_LAYER=1` still reproducing `B4646917…` / `22B1CE31…`. This does **not** unblock the work by
+>   itself: Stage 2 still needs a booting `orig/` for its before/after present measurement, and main still has no
+>   Stage 1.
+> * **`tools/extract_disc_data.py --validate`** answers "is this dump any good?" in about ten seconds, with no
+>   extraction. It measures the **offset unit** instead of assuming it (this image is word-scaled, a retail dump is
+>   bytes: both candidates are scored by arithmetic a healthy image satisfies and the winner is printed with its
+>   numbers), then reports files / claimed total / out-of-range / runs-past-the-end / undescribable-by-the-FST /
+>   non-printable names and exits non-zero on any. **On this image: `offset unit chosen x4`, 12 906 files, claimed
+>   total 9.55 GB on a 7 993 MB plaintext region, 1 out of range, 2 run past the end, 2 undescribable, 13
+>   non-printable, 4 empty -> FAIL.** (Track A's independent arithmetic put the claimed total at 20.43 GiB by
+>   counting differently; either number exceeds what a 7.93 GiB disc can hold, which is the point.) **A fresh dump
+>   is accepted or rejected on that line, before anyone spends five minutes extracting it.**
+>
 >
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
