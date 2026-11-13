@@ -83,7 +83,10 @@ class Disc:
         self.f.seek(base + idx * CLUSTER)
         raw = self.f.read(CLUSTER)
         enc = raw[HASH_SIZE:HASH_SIZE + DATA_SIZE]
-        iv = (b"\x00" * 8 + struct.pack(">Q", idx)) if os.environ.get("IV_LAST") else (struct.pack(">Q", idx) + b"\x00" * 8)
+        # DEFAULT IS BE128 (index in the LAST 8 bytes): two independent reads agree on it, and it takes the
+        # guest from 22 DVD reads / 22 decompressions (index-first) to 39 / 145 - nearly twice as far down the
+        # boot path. IV_FIRST=1 selects the old variant for A/B.
+        iv = (struct.pack(">Q", idx) + b"\x00" * 8) if os.environ.get("IV_FIRST") else (b"\x00" * 8 + struct.pack(">Q", idx))
         return AES.new(self.title_key, AES.MODE_CBC, iv).decrypt(enc)
 
     def _rel(self, p_off):
@@ -248,6 +251,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
 
