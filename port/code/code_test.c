@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 63, 1, { 0xC0910AD4 } },
     { 64, 1, { 0x7FC00000 } },
-    { 65, 1, { 0x4203C3F2 } },
-    { 66, 4, { 0x00000000, 0xC238270F, 0x42CAFEC8, 0xC3287EAA } },
-    { 67, 13, { 0x00000000, 0xBE8237A3, 0x3EACF4B1, 0x3F67FCEC, 0x00000000, 0x3F685FA9, 0x3ED03E4D, 0x3DD33A8F, 0x00000000, 0xBEAADF4F, 0x3F594B02, 0xBED1F4D5, 0x00000000 } },
-    { 68, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 69, 2, { 0x00000000, 0xFA1ECCB5 } },
-    { 70, 2, { 0xC0080BB2, 0x42027769 } },
-    { 71, 1, { 0x00000000 } },
-    { 72, 1, { 0x4C000000 } },
-    { 73, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 74, 1, { 0x00000000 } },
-    { 76, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 77, 1, { 0xFA3250AA } },
-    { 78, 1, { 0xFFFFFFFF } },
-    { 79, 1, { 0x00000000 } },
-    { 90, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 91, 13, { 0x00000000, 0x428013C4, 0x44864B1B, 0x42886281, 0x42AB888F, 0xC4A8E328, 0xC485E224, 0x410F69C6, 0xC177DDFC, 0x4100826C, 0x43037D44, 0x40745AFB, 0xC2129A92 } },
-    { 92, 13, { 0x00000000, 0xC008AF6B, 0xC2077DCE, 0xC20E6AD5, 0x40083E30, 0x40013BCF, 0xC20A76E2, 0x420708D9, 0xC001DC64, 0x420AFC73, 0xC20E9736, 0x4202251D, 0xC00963D8 } },
-    { 93, 13, { 0x00000000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000, 0x7F800000, 0x7FC00000, 0x7FC00001, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0xFF800000 } },
-    { 102, 1, { 0x00000000 } },
-    { 116, 1, { 0x00000000 } },
+    { 65, 1, { 0x4487A43F } },
+    { 66, 1, { 0x406AFE9E } },
+    { 67, 4, { 0x00000000, 0x44986B18, 0x446C6634, 0x44B13714 } },
+    { 68, 13, { 0x00000000, 0xBC18DD90, 0xBE094D53, 0x3F7DAD56, 0x00000000, 0xB981B2CF, 0x3F7DB02D, 0x3E094E41, 0x00000000, 0xBF7FFD25, 0x3A83D94B, 0xBC1807A6, 0x00000000 } },
+    { 69, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 70, 2, { 0x00000000, 0x1DC64666 } },
+    { 71, 2, { 0xC202B535, 0x42024510 } },
+    { 72, 1, { 0x0C000000 } },
+    { 73, 1, { 0x00000000 } },
+    { 74, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 75, 1, { 0x00000000 } },
+    { 77, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 78, 1, { 0x4152FD56 } },
+    { 79, 1, { 0xFFFFFFFF } },
+    { 80, 1, { 0x00000000 } },
+    { 91, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 92, 13, { 0x00000000, 0xC294CC22, 0xC289225F, 0xC295A8B6, 0xC1F04DE7, 0x4318A0B1, 0x4475C0E4, 0x44A72535, 0xC23A4461, 0x4081720D, 0xC49D9464, 0xC4811E93, 0x41D34510 } },
+    { 93, 13, { 0x00000000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000 } },
+    { 94, 13, { 0x00000000, 0xC49FF022, 0x430BA97F, 0xC496638A, 0x4284588A, 0x4514A488, 0xC49F5DC8, 0x40AF156D, 0x40C29D02, 0xC35B23AF, 0x42A5C4D3, 0x429ED29E, 0x4212507C } },
+    { 103, 1, { 0x420AC4BB } },
     { 117, 1, { 0x00000000 } },
     { 118, 1, { 0x00000000 } },
     { 119, 1, { 0x00000000 } },
     { 120, 1, { 0x00000000 } },
     { 121, 1, { 0x00000000 } },
     { 122, 1, { 0x00000000 } },
-    { 126, 1, { 0xC018BEA0 } },
-    { 127, 1, { 0x451AB73A } },
-    { 128, 1, { 0x3F7FFFFF } },
-    { 129, 4, { 0x00000000, 0x4137C422, 0x40CCE9C5, 0x40DF6E98 } },
-    { 130, 13, { 0x00000000, 0xBEA8ED20, 0xBF306C67, 0x3F25281F, 0x00000000, 0xBF196C9E, 0xBEC00DD7, 0xBF350A77, 0x00000000, 0x3F3AB75E, 0xBF1EB655, 0xBE9419CB, 0x00000000 } },
-    { 131, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 132, 2, { 0x00000000, 0xCA77BF44 } },
-    { 133, 2, { 0xC2038C3B, 0xC20F945E } },
-    { 134, 1, { 0x420B64A9 } },
-    { 135, 1, { 0x00000000 } },
-    { 136, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 137, 1, { 0x40041934 } },
-    { 139, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 140, 1, { 0x3F76E4A6 } },
-    { 141, 1, { 0x00000002 } },
-    { 142, 1, { 0x81703006 } },
-    { 153, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 154, 13, { 0x00000000, 0x4497CD49, 0x449BCE69, 0x449CA126, 0xC22C4561, 0x4495FEE8, 0x429A94FC, 0x44A8DA57, 0xC496A0AD, 0x427807E9, 0xC4A12F7B, 0x41940359, 0xC492CF02 } },
-    { 155, 13, { 0x00000000, 0xC000356E, 0xC0097DF5, 0xC206F6D0, 0x40005BEF, 0xC20BD882, 0x420EBDF9, 0x4000CF04, 0xC0090E93, 0x420E42D6, 0x420F9C3D, 0xC20F3078, 0xC00C3977 } },
+    { 123, 1, { 0x00000000 } },
+    { 128, 1, { 0x007FFFFF } },
+    { 129, 1, { 0x4156A58E } },
+    { 130, 1, { 0x426A060A } },
+    { 131, 4, { 0x00000000, 0x44BB3C4C, 0x445820FC, 0x44965891 } },
+    { 132, 13, { 0x00000000, 0x3EC938EA, 0x3F3431E8, 0x3F177855, 0x00000000, 0x3F1E6B29, 0x3E8C05E4, 0xBF3C83DD, 0x00000000, 0xBF2E1E1D, 0x3F27D264, 0xBEA7FC93, 0x00000000 } },
+    { 133, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 134, 2, { 0x00000000, 0x8FE4B2A6 } },
+    { 135, 2, { 0x400C2475, 0x40006B50 } },
+    { 136, 1, { 0x3F800000 } },
+    { 137, 1, { 0x00000000 } },
+    { 138, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 139, 1, { 0x00000000 } },
+    { 141, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 142, 1, { 0x1ED13FA0 } },
+    { 143, 1, { 0x00000002 } },
+    { 144, 1, { 0x81703006 } },
+    { 155, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 156, 13, { 0x00000000, 0xC30CE125, 0xC2958519, 0xC28C7DCD, 0x43117671, 0x44846933, 0x449D54A5, 0xC30EFDD2, 0xC4782AB5, 0x40934AB6, 0xC4A061CC, 0xC27276A9, 0xC10BF3F4 } },
-    { 165, 1, { 0xC20AA029 } },
-    { 179, 1, { 0x00000000 } },
-    { 180, 1, { 0x00000000 } },
+    { 157, 13, { 0x00000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000 } },
+    { 158, 13, { 0x00000000, 0xC3070014, 0xC4886AE2, 0x3FD808D7, 0xC4982BDF, 0x435F7DBF, 0x448DBBB4, 0xC0DD31B4, 0x448E18C3, 0xC2901C24, 0x428D9B19, 0x4099AEE2, 0x4312FC8D } },
+    { 167, 1, { 0x420729FB } },
     { 181, 1, { 0x00000000 } },
     { 182, 1, { 0x00000000 } },
     { 183, 1, { 0x00000000 } },
     { 184, 1, { 0x00000000 } },
     { 185, 1, { 0x00000000 } },
+    { 186, 1, { 0x00000000 } },
+    { 187, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4245,6 +4245,72 @@ static void test_texture_extent_hi(void) {
     ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_TX_OFF)) == saved,
        "the case block's word was put back");
 }
+/* =============================================================================================
+ * 5c.46 AP-GS (BATCH 43): `test_loadhandle_status` - `atn_LoadHandle_getStatus` (retail 0x80473EFC,
+ * 28 B, 7 instructions): the handle's payload pointer at +4, a null guard, then `lbz r3, 4(r3)`.
+ *
+ * THE THREE THINGS THIS TEST EXISTS FOR:
+ *
+ *   1. **THE PLANTING.** `lbz` takes the MOST SIGNIFICANT byte of the word at payload+4, so the status
+ *      must be stored as `st << 24`. AP-FF's trap (d) is exactly this at the case-generator level: a
+ *      small word puts the byte at +7 and the body reads 0 - and the comparison would still say
+ *      `differing: 0`, because both readings would be reading the same wrong byte.
+ *   2. **THE WIDTH.** `0xFF` must come back as `0x000000FF`, not `0xFFFFFFFF` and not `0x0000FFFF`:
+ *      one check rules out a sign-extending load and a widened one at once.
+ *   3. **THE SECOND DEREFERENCE.** The handle's byte at +4 is the payload pointer's TOP byte - 0x81 for
+ *      the scratch payload - so a body that dropped the second dereference answers 0x81 on every
+ *      non-null row. The test asserts that byte is 0x81 AND that the answer is not it (trap (CCCCCC)).
+ * ============================================================================================= */
+static void test_loadhandle_status(void) {
+    const u32 pay = TLS_CASE_LHS_PAY;
+    const u32 h = TLS_CASE_LHS_H;
+    u32 saved_h, saved_p;
+    saved_h = tls_be32_ld((const void *)(uintptr_t)(h + TLS_CASE_LHS_OFF));
+    saved_p = tls_be32_ld((const void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF));
+    tls_be32_st((void *)(uintptr_t)(h + 0x0u), 0x00000000u);
+    tls_be32_st((void *)(uintptr_t)(h + TLS_CASE_LHS_OFF), pay);
+    tls_be32_st((void *)(uintptr_t)(h + 0x8u), TLS_CASE_LHS_OTHER);
+    /* THE PLANTING IS `byte << 24`: the word's MSB is the status, its low 24 bits are free */
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), 0x7F123456u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF)) == 0x7F123456u,
+       "the status byte is planted as the word's MOST SIGNIFICANT byte (0x7F << 24), with 0x123456 "
+       "under it - storing 0x7F as a word would put it at +7 where `lbz 4(payload)` cannot see it");
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x0000007Fu,
+       "and the body reads THAT byte: 0x7F, not the 0x123456 under it and not the word 0x7F123456");
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), 0xFF000000u);
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x000000FFu,
+       "0xFF comes back as 0x000000FF - NOT sign-extended to 0xFFFFFFFF and NOT widened to the word, "
+       "which is the one check that separates a `lbz` from an `lbs` and from an `lwz`");
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), 0x00000000u);
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x00000000u,
+       "a zero status byte answers 0 - THE ROW on which the byte arm and the null arm COINCIDE, so a "
+       "body that returned 0 unconditionally would pass it");
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), 0x00123456u);
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x00000000u,
+       "and a zero byte over a NON-ZERO low word still answers 0, where a WIDENED `lwz` would answer "
+       "0x00123456 - the two errors need different rows and this is the widened load's");
+    tls_be32_st((void *)(uintptr_t)(h + TLS_CASE_LHS_OFF), 0u);
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), 0x01000000u);
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x00000000u,
+       "a NULL payload pointer answers 0 even though the payload still holds 0x01: the guard fired, and "
+       "the payload was never looked at");
+    /* THE (CCCCCC) WITNESS: the handle's byte at +4 is the pointer's top byte, and it is NOT the answer */
+    tls_be32_st((void *)(uintptr_t)(h + TLS_CASE_LHS_OFF), pay);
+    ok((u32)(*(const u8 *)(const void *)(uintptr_t)(h + TLS_CASE_LHS_OFF)) == 0x81u,
+       "the byte at handle+4 is 0x81 - the payload pointer's TOP byte. `lwz r3,4(r3)` and "
+       "`lbz r3,4(r3)` share that displacement and differ only in the level, so this is what a body "
+       "that dropped the second dereference would return");
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x00000001u,
+       "and the answer is 1, NOT 0x81: the second dereference is what makes it correct");
+    tls_be32_st((void *)(uintptr_t)(h + 0x8u), 0xFFFFFFFFu);
+    ok(atn_LoadHandle_getStatus((const void *)(uintptr_t)h) == 0x00000001u,
+       "the handle's +8 word is not read: filling it with 0xFFFFFFFF leaves the answer at 1");
+    tls_be32_st((void *)(uintptr_t)(h + TLS_CASE_LHS_OFF), saved_h);
+    tls_be32_st((void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF), saved_p);
+    ok(tls_be32_ld((const void *)(uintptr_t)(h + TLS_CASE_LHS_OFF)) == saved_h &&
+       tls_be32_ld((const void *)(uintptr_t)(pay + TLS_CASE_LHS_OFF)) == saved_p,
+       "the case block's two words were put back");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4425,6 +4491,10 @@ int main(void) {
     /* AP-GR: the OTHER ten-bit extent of the same word - the pair's second half, the rotate's
      * DIRECTION, and its own exhaustive range proof. Case memory only, so nothing is restored. */
     test_texture_extent_hi();
+    tls_flush();
+    /* AP-GS: the FOURTH LoadHandle member - a citation shift from getName with ONE changed statement,
+     * the planting of a byte as a word's MSB, and the second dereference. Case memory only. */
+    test_loadhandle_status();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

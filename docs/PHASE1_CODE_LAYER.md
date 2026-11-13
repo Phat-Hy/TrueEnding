@@ -7010,3 +7010,169 @@ bodies on one word), the re-emitted fixture table, the header prototype, and **t
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 52. AP-GS (BATCH 43): A CITATION SHIFT IN THE LoadHandle FAMILY - one statement changes, and it changes twice
+
+`atn_LoadHandle_getStatus`, retail **0x80473EFC**, `size:0x1C` = **28 B**, **7 instructions**,
+`src/game_boss_cocoon_shockwave.c:413`, now in `port/code/cocoon_shockwave.c` beside the three members
+AP-FB and AP-FF already landed. No frame, no callee, no indirect dispatch, no data reference.
+
+```
+0x80473EFC  lwz   r3, 4(r3)     ; r3 = handle->payload
+0x80473F00  cmpwi r3, 0
+0x80473F04  bc 12, 2, +8        ; beq -> li r3,0 ; blr
+0x80473F08  lbz   r3, 4(r3)     ; r3 = payload[4]      <-- A BYTE, and +4 again
+0x80473F0C  blr
+0x80473F10  li    r3, 0
+0x80473F14  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 32/32 units (a FOURTH body in an existing unit)
+                                     91 + 49 + 761 passed (was 751: +10 test_loadhandle_status)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (64 kinds, was 63)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 63 16 of 16 (st,lo,nul) cells ;
+                                     answer census {0:20, 1:4, 0x7F:4, 0xFF:4} ;
+                                     and the null/coincidence split: 16 null rows + 4 zero-byte rows
+python build/asm_diff.py          -> 7 = 7 instructions, 28 bytes, DIFFERENCES 0
+python tools/cite_diff.py         -> 7 cited / 0 uncited   (AFTER a first run of 0 cited / 7 UNCITED)
+python build/a18_third.py         -> THIRD READING (kind 63): 64 compared, 0 mismatched ; 16 of 16
+                                     cells ; derives both displacements and the `lbz` width from the
+                                     text and compares the SIBLING at 0x80473F18 ; sensitivity:
+                                     widened 28 of 64, dropped dereference 32, always-0 24, +6 28, +5 28
+python build/a18_mutations.py     -> 14 / 16 / 12 / 14 / 14 / 12 differing, every one AGREEing with a
+                                     DERIVED prediction ; control after restore 0
+python tools/port_code_proto.py   -> 68 = 68 + 0 ; atn_LoadHandle_getStatus: 9 INERT (void)
+                                     declarations, RETURN-TYPE 0 ; call sites 29 = 18 + 11
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_chain.py        -> closure 178 -> 177 bodies ; 75 016 -> 74 988 PPC bytes (-28)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a SEVENTH time)
+```
+
+### 52.1 A CITATION SHIFT, AND THE ONE STATEMENT THAT CHANGES TWICE
+
+The family is `getName` at **0x80473F18** - twenty-eight bytes ABOVE this body, i.e. immediately after
+it - and the two share their first four instructions (`lwz r3,4(r3)` / `cmpwi r3,0` / `beq` / `li r3,0`
+/ `blr`). **Exactly one statement differs**, and it differs in TWO ways at once:
+
+```
+getName    addi r3, r3, 6      a POINTER, six bytes in
+getStatus  lbz  r3, 4(r3)      a BYTE, four bytes in
+```
+
+So the offset AND the width change together, and both are traps:
+
+* **(CCCCCC) THE SAME DISPLACEMENT AT TWO DEREFERENCE LEVELS.** `lwz r3,4(r3)` and `lbz r3,4(r3)` are
+  the same offset with a different register value - the first reads the handle's payload pointer, the
+  second reads the payload's status byte. **A transcription that dropped the second dereference would
+  read byte 4 of the HANDLE**, which is the payload pointer's TOP byte: `0x81` for the scratch payload,
+  non-zero, and therefore indistinguishable from a plausible status. M2 measures **16 of 32** and the
+  case prints that byte as `hb=` so the trap is a compared field; `test_loadhandle_status` asserts it
+  is `0x81` AND that the answer is not it.
+* **`lbz` TAKES THE MOST SIGNIFICANT BYTE**, so a case must plant the status as **`st << 24`**. The
+  first draft of the arm stored the small word, which puts the byte at `+7` where `lbz 4(payload)`
+  cannot see it - and **the comparison would still have read `differing: 0`**, because the port and the
+  oracle would have been reading the same wrong byte. That is AP-FF's trap (d) reaching the case
+  generator, and it is why `pw=` is printed: the census checks `pw == (st << 24) | lo` and the third
+  reading checks `(pw >> 24) == st`, so the PLANTING is a compared fact.
+
+### 52.2 (BBBBBB) A NULL CHECK AND A BYTE LOAD CAN RETURN THE SAME 0 - and the row that fixes one error breaks the other
+
+The null arm returns 0, and the byte arm returns 0 whenever the status byte is 0. **On those rows the
+guard is untestable.** Symmetrically, a body that loaded a WORD instead of a byte is invisible whenever
+the word's low 24 bits are 0. So the two errors need DIFFERENT rows, and one row cannot carry both:
+
+| row | answer | what it can see |
+|---|---|---|
+| byte 0, low 24 bits 0 | 0 | nothing: the guard and the width are both invisible |
+| byte 0, low 24 bits `0x123456` | 0 | **the widened load** (`0x123456` against 0) |
+| byte `0x7F`, low 24 bits 0 | `0x7F` | **the guard** (an unconditional 0 gives 0) |
+| pointer null, byte `0x01` | 0 | **the guard** (the payload was never read) |
+
+The first row is in the table anyway - it is the only one on which NOTHING is observable, and a case
+without it cannot say which of the other three it is relying on. `build/a6_shape.py` now prints the two
+sets separately rather than calling every zero row a coincidence:
+**`20 of 32 rows answer 0 - 16 NULL rows, where the GUARD is what makes the answer 0, and 4 non-null
+rows whose byte is 0, where an unconditional return 0 is invisible`**. The first version of that line
+called all twenty a coincidence, which mis-described the sixteen on which the guard is exactly what is
+being measured.
+
+### 52.3 (AAAAAA) FIRED TWICE IN THIS BATCH, AND THE TWO SHAPES ARE DIFFERENT
+
+AP-GR's trap was "two bodies share a STATEMENT SEQUENCE, so key the mutation on the citation". This
+batch produced two more instances, both caught by the `count(old) != 1` guard:
+
+1. **A WHOLE LINE SHARED BY TWO BODIES.** The guard line `if (r3 == 0u)  /* cmpwi r3, 0x0 */` is
+   IDENTICAL in `getName`, so M3's anchor matched twice and the first mutation run printed
+   `SKIPPED`. The fix is a TWO-LINE anchor: the next lines differ (`return (const char*)0;` against
+   `return 0u;`).
+2. **THE ANCHOR WENT STALE WHEN THE BODY GAINED ITS CITATIONS.** `cite_diff` read **0 cited / 7
+   uncited** on the first pass, because the port's comments carried no `@0x` addresses; adding them
+   changed three of the six anchors and the next run skipped ALL SIX. **An anchor is part of the
+   transcription**, so any edit that crosses one invalidates it - and the guard is what turns that into
+   a printed `SKIPPED` rather than a silently unmeasured mutation.
+
+**The lesson both instances share:** the guard is not a formality. It fired twice in one batch, in two
+different shapes, and each time the alternative was a suite that printed `6 of 6` without measuring six
+of anything.
+
+### 52.4 THE PAYLOAD, THE LATTICE, AND THE SIX MUTATIONS
+
+`st= lo= nul= pw= hb=` plus the return word. Three axes - the status byte `{0x00, 0x01, 0x7F, 0xFF}`
+(the `0x00` row for 52.2, and `0xFF` because one check separates `lbz` from `lbs` and from `lwz`), the
+low 24 bits `{0x000000, 0x123456}`, and `nul` - **4 x 2 x 2 = 16 cells over 32 ordinals**
+(`TLS_CASE_KINDS` is 64, so `2 048 / 64 = 32` exactly), each cell exactly twice.
+
+`14 / 16 / 12 / 14 / 14 / 12`, every prediction computed by simulating the mutated statement over the
+32 ordinals: **M1** the load widened to `lwz` = **14**; **M2** the second dereference dropped = **16**,
+every non-null row; **M3** the guard always taken = **12**, invisible on the `st = 0` rows; **M4** the
+payload displacement read as `+6` (the sibling's offset) = **14**; **M5** as `+5` = **14**; **M6** the
+handle displacement read as `+0` = **12**.
+
+**The third reading** is 64 compared / 0 mismatched with 16 of 16 cells, reads the retail text for both
+displacements and the `lbz` width, prints the sibling's distance and offset, and its five sensitivities
+are **28 / 32 / 24 / 28 / 28 of 64** - the first three of which are M1, M2 and M3 halved into cases,
+and the last two M4 and M5.
+
+**AND ONE INSTRUMENT CAUGHT WHAT THE OTHER FOUR COULD NOT:** `cite_diff` read `0 cited / 7 UNCITED`
+while `asm_diff`, the 2 048-case comparison, the census and the third reading were all green - because
+none of them looks at whether the port's own comments cite the retail words. That is (OOOOO) inside a
+single body: the instruments partition the evidence, and a transcription can be correct and still fail
+the one that reads its citations.
+
+### 52.5 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 751 -> **761**; `port_code_check` **2048 / differing 0 over 64 kinds**; `a6_shape`
+PASS with kind 63's **16 of 16** cells and its null/coincidence split; proto **68 = 68 + 0** with **9
+inert** `(void)` declarations and **RETURN-TYPE 0**; the closure **178 -> 177** bodies and **75 016 ->
+74 988** PPC bytes - this body IS on the chain, unlike AP-GR's.
+
+**UNMOVED AND SAID SO**: units (**32** - a fourth body in an existing unit); the link (**181 / CALLED
+180 / RESOLVED 65 / NEWLY 17**); the data layer (**642** - no data); the boot-order census (**READY 165
+/ BLOCKED 15**, (OOOOO) a SEVENTH time); `port_build --be` (989/989); host names; the native link's 180
+stubs; `--entry`'s halt; `port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: a mutation for the guard DROPPED rather than always-taken (dropping it dereferences a null
+guest pointer, which faults the probe rather than measuring anything - AP-GK's M6 was that shape and it
+is not worth reproducing); a shared kind with `atn_LoadHandle_getName` (a pointer return and a byte
+return are two different payloads); a name of our own (the map ALREADY carries
+`atn_LoadHandle_getStatus`, the decomp's name - the first batch in three where the name did not have to
+be derived).
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged, and that body is still 69 `bl` sites to 25 targets (12 native / 0 gap / 13 NEITHER), 9
+indirect sites, 11 unplaced words.
+
+**INTRODUCED**: `atn_LoadHandle_getStatus` in `port/code/cocoon_shockwave.c`, **kind 63** (64 kinds),
+`build/a18_third.py`, `build/a18_mutations.py`, the 64-kind update to the a6 census (kind 63's answer
+census, the `pw == (st << 24) | lo` planting check, the `hb` invariant and the null/coincidence split),
+`test_loadhandle_status` (10 checks), the re-emitted fixture table, the header prototype, and **two traps
+(BBBBBB)/(CCCCCC)** - plus (AAAAAA)'s TWO further instances.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

@@ -514,6 +514,15 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GS: the LoadHandle STATUS BYTE --------------------------------------------------- */
+        case TLS_CASE_LHSTATUS:
+            /* `atn_LoadHandle_getStatus(handle)` - the fourth LoadHandle member and a CITATION SHIFT
+             * from `atn_LoadHandle_getName`, whose case arm this branch sits above: `lwz r3,4(r3)` /
+             * null guard / `lbz r3,4(r3)`. The answer IS the return word, so the payload prints the
+             * four inputs (`st=`, `lo=`, `nul=`, `pw=`) and `hb=` - the byte at handle+4, which is what
+             * a body that dropped the SECOND dereference would return. */
+            ret = atn_LoadHandle_getStatus((const void *)(uintptr_t)TLS_CASE_LHS_H);
+            break;
         /* ---- AP-GR: THE SAME WORD's OTHER TEN BITS ------------------------------------------------- */
         case TLS_CASE_TEXEXT2:
             /* `fn_806163E0(obj)` - the sister, five instructions: `((*(u32 *)(obj+8) >> 10) & 0x3FF)

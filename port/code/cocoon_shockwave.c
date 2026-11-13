@@ -109,6 +109,52 @@ const char* atn_LoadHandle_getName(const void* handle) {
 }
 
 /* ---------------------------------------------------------------------------------------------
+ * u32 atn_LoadHandle_getStatus(const void* handle)   -- 28 PPC bytes, retail 0x80473EFC
+ *
+ *   lwz   r3, 0x4(r3)          r3 = handle->p
+ *   cmpwi r3, 0x0
+ *   beq   -> li r3, 0 ; blr
+ *   lbz   r3, 0x4(r3)          return p[4]        <-- A BYTE, not a word
+ *   blr
+ *
+ * **THE FOURTH MEMBER OF THE LoadHandle FAMILY AND A CITATION SHIFT FROM `atn_LoadHandle_getName`.**
+ * The two bodies are ADJACENT - this one is 28 B and `getName` starts where it ends, at 0x80473F18 and their
+ * first four instructions are IDENTICAL - `lwz r3,4(r3)` / `cmpwi r3,0` / `beq` to the same `li r3,0` /
+ * `blr` shape. **Exactly ONE statement differs**, and it differs in two ways at once: `addi r3,r3,6`
+ * becomes `lbz r3,4(r3)` - a different operation AND a different displacement. The three things that
+ * makes a trap:
+ *
+ *   (1) **`lbz` reads the MOST SIGNIFICANT byte of the word at +4.** To plant a status byte AT +4 a
+ *       case must store `st << 24`, not `st` - storing the small word puts the byte at +7 and the body
+ *       reads 0. That is AP-FF's trap (d) ("a boot flag written as a big-endian word puts the byte at
+ *       +3") reaching the CASE GENERATOR, and it is the first thing this batch's arm has to get right.
+ *   (2) **THE SAME DISPLACEMENT AT TWO DEREFERENCE LEVELS**: `lwz r3,4(r3)` and `lbz r3,4(r3)` have the
+ *       same offset and differ only in the register's value. A transcription that dropped the second
+ *       dereference reads byte 4 of the HANDLE - the top byte of the payload pointer, 0x81 for any
+ *       MEM1 payload - which is non-zero and therefore looks like a plausible status (trap (CCCCCC)).
+ *   (3) **THE TWO ARMS CAN RETURN THE SAME 0.** The null arm returns 0 and the byte arm returns 0
+ *       whenever the status byte IS 0, so on those rows the guard is untestable; symmetrically, a body
+ *       that loaded a WORD instead of a byte is invisible whenever the word's low 24 bits are 0
+ *       (trap (BBBBBB)). The case therefore carries one row with a NON-ZERO byte and one row with a
+ *       ZERO byte over a NON-ZERO low word - each row alone would leave one of the two errors
+ *       untestable.
+ *
+ * **NO NAME IN THE MAP**: `config/symbols.txt` calls it `atn_LoadHandle_getStatus` (the decomp's own
+ * name, size 0x1C), so unlike every AP-GQ/AP-GR body this one keeps the decomp's name - and the name is
+ * a claim this batch does not have to make, because the tree already made it.
+ * ------------------------------------------------------------------------------------------- */
+u32 atn_LoadHandle_getStatus(const void* handle) {
+    u32 r3 = tls_be32_ld((const u8*)handle + 0x4u);   /* lwz   r3, 0x4(r3)  @0x80473EFC */
+    if (r3 == 0u)                                     /* cmpwi r3, 0x0      @0x80473F00 */
+        return 0u;                                    /* bc 12,2 (beq)      @0x80473F04 */
+                                                      /* li    r3, 0x0      @0x80473F10 */
+    return (u32)(*(const u8*)(const void*)(uintptr_t)(r3 + 0x4u));
+                                                      /* lbz   r3, 0x4(r3)  @0x80473F08 */
+                                                      /* blr                @0x80473F0C */
+                                                      /* blr                @0x80473F14 */
+}
+
+/* ---------------------------------------------------------------------------------------------
  * void fn_804730E4(void* obj)                        -- 32 PPC bytes, retail 0x804730E4
  *
  *   lwz    r0, 0x4c(r3)        the reference count

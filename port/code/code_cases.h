@@ -623,7 +623,15 @@ enum tls_case_fn {
      * word, exactly as kind 61's. */
     TLS_CASE_TEXEXT2 = 62,       /* fn_806163E0 (retail 0x806163E0) */
 
-    TLS_CASE_KINDS = 63
+    /* 5c.46 AP-GS (BATCH 43): `atn_LoadHandle_getStatus` - retail 0x80473EFC, 28 B, **7
+     * instructions**, `src/game_boss_cocoon_shockwave.c:413`. The FOURTH LoadHandle member and a
+     * CITATION SHIFT from `atn_LoadHandle_getName` (landed AP-FF): the payload pointer at handle+4, a
+     * null guard, then **`lbz r3, 4(r3)`** - the status BYTE - where `getName` has `addi r3,r3,6`.
+     * `lbz` takes the MOST SIGNIFICANT byte of the word at +4. Its report arm is `st= lo= nul= pw= hb=`
+     * and the ANSWER is the return word. */
+    TLS_CASE_LHSTATUS = 63,      /* atn_LoadHandle_getStatus (retail 0x80473EFC) */
+
+    TLS_CASE_KINDS = 64
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2935,12 +2943,96 @@ static unsigned int tls_case_tx2_other(unsigned int index) {
 }
 
 
+/* =============================================================================================
+ * 5c.46 AP-GS: `atn_LoadHandle_getStatus` - THE HANDLE, THE PAYLOAD, AND THE BYTE AT +4.
+ *
+ * THREE AXES, and each of the three exists because a different error is otherwise invisible:
+ *
+ *   `st`   the STATUS BYTE. **It must be planted as `st << 24`**, because `lbz r3,4(r3)` takes the
+ *          MOST SIGNIFICANT byte of the word at payload+4 - storing the small word would put the byte
+ *          at +7 and the body would read 0 (AP-FF's trap (d) reaching the case generator). The table
+ *          carries 0x00 for one reason only: **the null arm and the byte arm return the SAME 0 when
+ *          the byte is 0** (trap (BBBBBB)).
+ *   `lo`   the word's LOW 24 BITS - 0x000000 tells nothing, and 0x123456 (bytes 0x12 0x34 0x56 at
+ *          +5/+6/+7) is the width witness: a body that loaded a WORD answers `(st << 24) | lo`, which
+ *          is why the `st = 0, lo = 0x123456` cell is the one that makes a widened load visible on a
+ *          row where the guard cannot be.
+ *   `nul`  whether the handle's payload POINTER is null. On those rows the answer is 0 whatever the
+ *          payload holds - and the payload is still PLANTED, so the case shows that the body never
+ *          looked at it.
+ *
+ * 4 x 2 x 2 = 16 cells over 32 ordinals (`TLS_CASE_KINDS` is 64, so 2 048 / 64 = 32 exactly), each
+ * cell exactly twice.
+ * ============================================================================================= */
+#define TLS_CASE_LHS_PAY    (TLS_CASE_SCRATCH + 0x4C000u)  /* the payload: byte 4 is the status */
+#define TLS_CASE_LHS_H      (TLS_CASE_SCRATCH + 0x4C100u)  /* the handle: +4 is the payload ptr */
+#define TLS_CASE_LHS_OFF    0x4u                           /* BOTH displacements - see (CCCCCC)  */
+#define TLS_CASE_LHS_LO0    0x00000000u                    /* the word's low 24 bits: nothing    */
+#define TLS_CASE_LHS_LO1    0x00123456u                    /* ... and 0x12/0x34/0x56 at +5/6/7   */
+#define TLS_CASE_LHS_OTHER  0x0000BEEFu                    /* what the handle's +8 word holds    */
+
+static const unsigned int tls_case_lhs_st[4] = {
+    0x00000000u,  /* THE COINCIDENCE ROW: the byte arm and the null arm BOTH answer 0 */
+    0x00000001u,  /* the smallest non-zero byte                                  */
+    0x0000007Fu,  /* inside ASCII                                               */
+    0x000000FFu,  /* the largest byte - the one a signed `lbz` would sign-extend */
+};
+
+static unsigned int tls_case_lhs_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 4u;
+}
+static unsigned int tls_case_lhs_byte(unsigned int index) {
+    return tls_case_lhs_st[tls_case_lhs_row(index)];
+}
+static unsigned int tls_case_lhs_lo(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 4u) % 2u ? TLS_CASE_LHS_LO1
+                                                             : TLS_CASE_LHS_LO0;
+}
+static unsigned int tls_case_lhs_nul(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 8u) % 2u;
+}
+/* THE WORD AT payload+4, big-endian: the status byte is its MOST SIGNIFICANT byte */
+static unsigned int tls_case_lhs_word(unsigned int index) {
+    return (tls_case_lhs_byte(index) << 24) | tls_case_lhs_lo(index);
+}
+/* the payload pointer the handle holds - 0 on the `nul` rows */
+static unsigned int tls_case_lhs_ptr(unsigned int index) {
+    return tls_case_lhs_nul(index) ? 0u : TLS_CASE_LHS_PAY;
+}
+/* the byte at handle+4: the TOP byte of the pointer, i.e. what a body that dropped the SECOND
+ * dereference would return. 0x81 for the scratch payload, 0x00 on the null rows - and it is printed
+ * so that check is a compared field and not a remark (trap (CCCCCC)). */
+static unsigned int tls_case_lhs_hb(unsigned int index) {
+    return (tls_case_lhs_ptr(index) >> 24) & 0xFFu;
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_LHSTATUS) {
+        /* AP-GS: `atn_LoadHandle_getStatus`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the
+         * twenty-fifth time (traps (VV)/(TT)).
+         *
+         * THE WORD AT payload+4 IS `st << 24 | lo`, and that shift is the arm's whole difficulty:
+         * `lbz r3,4(r3)` takes the MOST SIGNIFICANT byte, so a case that stored `st` as a WORD would
+         * put the status at +7 and the body would read 0 on every row - and the comparison would still
+         * read `differing: 0`, because the port and the oracle would be reading the same wrong byte.
+         * This is AP-FF's trap (d) at the case generator.
+         *
+         * THE PAYLOAD IS PLANTED EVEN ON THE `nul` ROWS, so the case shows that the body never looked
+         * at it: the answer is 0 there because the pointer is 0, not because the payload is empty. */
+        store(TLS_CASE_LHS_PAY + 0x0u, 0x00000000u);
+        store(TLS_CASE_LHS_PAY + TLS_CASE_LHS_OFF, tls_case_lhs_word(index));
+        store(TLS_CASE_LHS_PAY + 0x8u, 0xFFFFFFFFu);
+        store(TLS_CASE_LHS_H + 0x0u, 0x00000000u);
+        store(TLS_CASE_LHS_H + TLS_CASE_LHS_OFF, tls_case_lhs_ptr(index));
+        store(TLS_CASE_LHS_H + 0x8u, TLS_CASE_LHS_OTHER);
+        return;
+    }
     if (fn == TLS_CASE_TEXEXT2) {
         /* AP-GR: `fn_806163E0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-fourth
          * time (traps (VV)/(TT)).
@@ -4218,6 +4310,27 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_LHSTATUS) {
+        /* AP-GS: `atn_LoadHandle_getStatus`'s payload. The answer is the return word (field 2), so
+         * only the INPUTS are printed - and there are four of them because each is needed by one of
+         * the three errors this body can have:
+         *
+         *   `st=`  the status byte the case planted (at payload+4, i.e. the word's MSB).
+         *   `lo=`  the word's low 24 bits: non-zero makes a WIDENED load visible, on the very rows
+         *          where the byte is 0 and the guard cannot be seen.
+         *   `nul=` whether the handle's payload pointer is null.
+         *   `pw=`  the word at payload+4 as planted, i.e. `(st << 24) | lo` - printed so the third
+         *          reading can check the PLANTING as well as the answer.
+         *   `hb=`  the byte at handle+4, i.e. the payload pointer's top byte. That is exactly what a
+         *          body which dropped the second dereference would return, so printing it turns
+         *          (CCCCCC) into a compared field. */
+        n += __builtin_sprintf(line + n, " st=%02X lo=%06X nul=%u pw=%08X hb=%02X",
+                               tls_case_lhs_byte(index), tls_case_lhs_lo(index),
+                               tls_case_lhs_nul(index), tls_case_lhs_word(index),
+                               tls_case_lhs_hb(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_TEXEXT2) {
         /* AP-GR: `fn_806163E0`'s payload - THE SAME THREE FIELDS AS KIND 61, because the two bodies
          * take the same object and a getter's answer is its return word. `f=` needs no gloss: its

@@ -207,6 +207,14 @@ extern u8  lbl_8087F518;
 
 /* ---- game_boss_cocoon_shockwave.c / game_boss_cocoon_rush.c ---------------------------------- */
 const char *atn_LoadHandle_getName(const void *handle);
+
+/* 5c.46 AP-GS (BATCH 43): `atn_LoadHandle_getStatus` - retail 0x80473EFC, 28 B, 7 instructions,
+ * `src/game_boss_cocoon_shockwave.c:413`, `port/code/cocoon_shockwave.c`. The FOURTH LoadHandle member
+ * and a CITATION SHIFT from the line above: the handle's payload pointer at +4, a null guard, then
+ * **`lbz r3, 4(r3)`** - the status BYTE - where `getName` has `addi r3, r3, 6`. The two bodies are
+ * sixteen bytes apart and their first four instructions are identical. `lbz` reads the MOST
+ * SIGNIFICANT byte of the word at +4, so a case must plant `byte << 24` and not the byte. */
+u32 atn_LoadHandle_getStatus(const void *handle);
 void shockwave_freeEmitter(void *handle);
 void fn_804730E4(void *obj);
 

@@ -1383,6 +1383,19 @@ static u32 o_atn_LoadHandle_getName(CPUState* c, u32 handle) {
     return c->gpr[3];
 }
 
+/* ---- u32 atn_LoadHandle_getStatus(const void* handle) ---------------------------------------- */
+/* AP-GS: the FOURTH LoadHandle member, sixteen bytes BELOW `getName` and with the same first four
+ * instructions. The one statement that differs is `lbz r3, 0x4(r3)` against `addi r3, r3, 0x6`, and
+ * this model keeps the two dereference levels explicit - `handle + 4` gives the POINTER, then
+ * `r3 + 4` gives the BYTE - because the displacements are equal and only the register's value
+ * separates them (trap (CCCCCC)). `mem_read8` is the byte the retail's `lbz` reads. */
+static u32 o_atn_LoadHandle_getStatus(CPUState* c, u32 handle) {
+    u32 r3 = mem_read32(c, handle + 0x4u);          /* lwz   r3, 0x4(r3)  @0x80473EFC */
+    if (r3 == 0u) return 0u;                        /* cmpwi r3, 0x0      @0x80473F00 */
+                                                    /* bc 12,2 (beq)      @0x80473F04 */
+    return (u32)mem_read8(c, r3 + 0x4u);            /* lbz   r3, 0x4(r3)  @0x80473F08 */
+}
+
 /* ---- void fn_804730E4(void* obj) ------------------------------------------------------------- */
 static void o_fn_804730E4(CPUState* c, u32 obj) {
     u32 r0 = mem_read32(c, obj + 0x4cu);            /* lwz    r0, 0x4c(r3) @0x804730E4 */
@@ -2785,6 +2798,11 @@ int main(void) {
                                                  tls_case_bone_slot(index));
         } else if (fn == TLS_CASE_LH_NAME) {
             ret = o_atn_LoadHandle_getName(&s_cpu, TLS_CASE_OBJ);
+        } else if (fn == TLS_CASE_LHSTATUS) {
+            /* AP-GS: the handle AP-FF's arm does NOT use - `TLS_CASE_LHS_H` is the case's own block,
+             * because this body's +4 is a POINTER TO A PAYLOAD and the payload must be plantable both
+             * non-null and null. The probe is handed the same address. */
+            ret = o_atn_LoadHandle_getStatus(&s_cpu, TLS_CASE_LHS_H);
         } else if (fn == TLS_CASE_SHOCK_FREE) {
             o_shockwave_freeEmitter(&s_cpu, TLS_CASE_OBJ);
             ret = 0u;
