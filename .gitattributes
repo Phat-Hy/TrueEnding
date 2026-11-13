@@ -4,3 +4,7 @@
 # "does not apply" is a patch that no longer records anything).
 *.patch -text
 *.diff -text
+
+# The dossier is edited by every session; pinning its ending keeps its diffs about the change,
+# not about the line-terminator history of whoever wrote last.
+DEEPSEEK_HARNESS_HANDOVER.md -text

@@ -88,97 +88,94 @@
 > **§5a The extraction is CONTENT-VERIFIED where it can be, and the boot still fails - so the defect is narrow.**
 > Evidence the mapping is right: `config.ini` decodes as readable ASCII (`DebugMenuType Default / BootSequence
 > DebugMenu`), `sound/stream/*.brstm` start `RSTM`, `movie/*.thp` start `THP`, the FST **name table is 100 %
-> printable ASCII** across a multi-cluster read, `pack/filesystem.pkh` starts with a sane big-endian offset table, and
-> **all 26 distinct files the pre-event run reads are present with exactly the size the guest's own read log reports**
-> (142 reads checked: 0 missing, 0 short) - which also confirms the size unit independently. Two extractor runs
-> produce an identical tree, so it is deterministic. **What still fails:** the guest stalls in the loader -
-> `[TLS Frame 0] CXUncompressLZ+0x118`, then pinned at `fn_804714B0+0x7C`, `[StoreWatch] 370 028 889` against the
-> good tree's `605 564 373` - and the pre-event DVD trace shows it reading `pack/filesystem.pk` from frame 3 onward,
-> which never happens here, so the stall is between read #22 (`preload/boot.pk`, 1 395 999 B, present, correctly
-> sized) and read #23.
+> printable ASCII** across a multi-cluster read, `pack/filesystem.pkh` starts with a sane big-endian offset table,
+> and **all 26 distinct files the pre-event run reads are present with exactly the size the guest's own read log
+> reports** (142 reads checked: 0 missing, 0 short) - which also confirms the size unit independently. Two extractor
+> runs produce an identical tree, so it is deterministic. **What still fails:** the guest stalls in the loader -
+> `[TLS Frame 0] CXUncompressLZ+0x118`, then idle/spinning, no sequence, and `[StoreWatch]` far below the good
+> tree's `605 564 373`.
+>
+> **§5b The per-cluster IV: BE128 is right, decided by PROGRESS.** A wrong IV corrupts exactly 16 bytes per 31 744
+> (invisible in a file header, fatal to a compressed stream), and Track A's independent read uses **BE128**
+> (index in the last 8 bytes). Measured, and this is the metric that matters: index-first gets **22 DVD reads / 22
+> decompressions** and spins in the loader; **BE128 gets 39 / 145**; the pre-event tree gets 142 / 376. "A busier PC
+> is further" was the trap - the read/decompression counts are the measure. BE128 is the extractor's default,
+> `IV_FIRST=1` keeps the old variant for A/B. Neither boots, so the IV is not the blocker.
 >
 > **§5c THE VERDICT: THE IMAGE IS NOT A FAITHFUL DUMP, AND NO EXTRACTION FROM IT WILL BOOT.** Track A built an
-> independent FST + content table from the same ISO (docs/FST_TABLE_TRACK_A.tsv, docs/FST_CONTENT_TRACK_A.tsv,
+> independent FST + content table from the same ISO (`docs/FST_TABLE_TRACK_A.tsv`, `docs/FST_CONTENT_TRACK_A.tsv`,
 > written from the format without reading this repo's extractor). **All 26 distinct files the pre-event boot reads
 > are byte-identical between the two reads - first 16 bytes AND SHA-256 of the first 4 KB - 26 of 26, 0 differing,
-> 0 missing.** (The 26th only differs in NAME CASE: their table has sound/lastworld.brsar, this tree has
-> sound/LastWorld.brsar, identical RSAR payload 52534152… / 445bacf8….) Two independent implementations of
+> 0 missing.** (The 26th only differs in NAME CASE: their table has `sound/lastworld.brsar`, this tree has
+> `sound/LastWorld.brsar`, identical `RSAR` payload `52534152…` / `445bacf8…`.) Two independent implementations of
 > the same image agreeing on every byte the boot touches means **the reconstruction is not where the difference
 > lies**, and the image's own damage signature says the source is the problem: **17 corrupt FST entries** (all under
-> sound/stream, claimed file sizes summing to **20.43 GiB on a 7.93 GiB disc**), and **two unusable header fields**
-> (oot.bin+0x428 short by 51 293 B; the partition data-size at  x2BC short of config.ini's own offset by
-> 826 MB). Verdict, stated so nobody spends another session on the extractor: **oms/TheLastStory.iso cannot
-> rebuild the pre-event orig/; the gate stays blocked until a good dump or the owner's backup returns.**
+> `sound/stream`, claimed file sizes summing to **20.43 GiB on a 7.93 GiB disc**), and **two unusable header fields**
+> (`boot.bin+0x428` short by 51 293 B; the partition data-size at `0x2BC` short of `config.ini`'s own offset by
+> 826 MB). Verdict, stated so nobody spends another session on the extractor: **`roms/TheLastStory.iso` cannot
+> rebuild the pre-event `orig/`; the gate stays blocked until a good dump or the owner's backup returns.**
 >
-> **§5g THE EXACT BYTE RANGE A GOOD DUMP MUST SETTLE, AND A 30-SECOND PREFLIGHT SO NOBODY REPEATS THIS.**
-> The reconstructed tree completes **39 DVD reads that are identical to the pre-event run in name, offset,
-> length AND delivered size** (checked tuple by tuple, not just by name), and then diverges: the last one it gets
-> through is **pack/filesystem.pk off=450 502 336 len=31 936**, and the next request the *good* run issues (which
-> this tree never reaches) is **pack/filesystem.pk off=461 796 896 len=15 040**. So whoever gets a good dump
-> starts by diffing those two interior ranges of ilesystem.pk - everything before them is provably equal, and
-> the guest's own index parse agrees (identical requested offsets), which rules out the .pkh side.
->
-> **	ools/asset_preflight.ps1 (new, committed) is the check that would have saved this session's hours.** 400
-> frames, no compiler, no gate, ~7 s: it asserts **Seq: Boot at 180**, **Seq: Titl at 300**, **geometry at 300**
-> (recorded 516 vtx), **[StoreWatch] hook calls >= 5.0e8** (recorded 605 564 373) and **[TLS DVD] read lines >=
-> 120** (recorded 142), prints the fingerprint it observed, and exits non-zero with "do NOT run
-> tools\invariant.ps1". On the current tree it returns **FAIL in 7.0 s** with (none) / 0 vtx / 188 032 795 / 39
-> reads - the damaged-ISO signature - so a gate attempt can no longer be wasted on a broken asset tree.
->
-> **The instruments are saved as a real patch now.** logs_ap/apbt_instruments.patch (7 599 B, LF-only) carries all
-> three - TLS_PERF_NOWATCH (hook census), TLS_PERF_NODIAG (the six stores per dispatched block) and
-> TLS_PRESENT_SPLIT (publish feed / readback / blit, guest-tagged) - across the four files, and
-> git apply --check returns **0** against HEAD. Land it with
-> git apply logs_ap/apbt_instruments.patch once the assets boot, then the first run is the one that prices
-> AP-CB Stage 2.
-> **§5f THIS FOLDER IS NOW SELF-CONTAINED - the sibling Track A checkout was removed, so everything this tree
-> borrowed from it is a real copy here, and the baseline is reproducible from this folder alone.**
-> * **	ools/w64devkit/ was a JUNCTION** into G:/Program/TrueEnding-TrackA/tools/w64devkit; it is now a real
->   copy (**9 451 files, 716.7 MB**, GCC **16.2.0** + 
-inja.exe), and a rebuild with it reproduces
->   **7CD3FF41… byte for byte** - which is the proof the copy is the toolchain the baseline was measured with.
-> * **	ools/dolrecomp_patches/0001-inline-guest-memory-fast-path.patch** (new, committed, LF): the *uncommitted*
->   	ools/DolRecomp diff (src/cpu/cpu.c + cpu.h, 171 insertions) that the baseline binary is built with.
->   	ools/DolRecomp is a git-ignored nested checkout, so until now that change existed only on disk; 
->   git -C tools/DolRecomp apply --check --reverse <patch> returns **0**, i.e. the patch IS the tree's diff.
-> * **Track A's independent reference tables** copied to logs_ap/track_a_refs/ (FST_TABLE_TRACK_A.tsv,
->   FST_CONTENT_TRACK_A.tsv, st_table.py, st_content.py, TRACK_A_HANDOFF.md), provenance **Track A commit
->   23944ec3**. These are what the §5c 26/26 comparison was joined against.
-> * **Aurora's runtime backed up** to logs_ap/dll_backup/aurora_runtime/: the gated DLL **6E7D7182…** plus
->   webgpu_dawn.dll, SDL3.dll, dxcompiler.dll, dxil.dll, libpng16.dll, libzlib1.dll. The host honours
->   **TLS_AURORA_DLL**, so TLS_AURORA_DLL=logs_ap/dll_backup/aurora_runtime/libtls_aurora_live.dll runs the
->   gated renderer even if G:/Program/aurora-spike disappears - and the deps resolve beside it, which is how the
->   DLL finds them.
-> * **orig/main.dol** re-verified against its own .sha1: **d4f97b8…**.
-> Still outside and not needed by this tree: Track A's own checkout and tools, their 4.12 GB partial orig/DATA
-> (proved a truncated copy of this reconstruction in §5c), and the ISO itself, which is in oms/.
-> **§5e The last lead closed: the pre-event tree's sys/fst.bin was PROVENANCE, not a dependency.**
-> Track A reports that 	ools/debug/read_fst.py (a pre-event script) opens orig/DATA/sys/fst.bin, so the lost tree
-> came from a normal disc extraction with the sys/ + DATA/ split - a different provenance from this
-> reconstruction, and a plausible reason it booted. **It cannot be the boot difference here:** the runner serves
-> assets through exactly one root, orig/DATA/files (ecomp/replacements.c:1219, overridable by TLS_ASSET_ROOT),
-> host_asset_lookup() opens oot/<guest path> on demand with open and never reads sys/, st.bin or
-> anything outside that root (checked: no other asset path exists in ecomp/). So sys/fst.bin is evidence about
-> where the pre-event tree came from, not something a rebuild must supply.
-> **One real trap found in that function while checking:** the path it opens is normalised (\ -> /, leading
-> slashes stripped) and cached by **strcmp**, so the lookup is case-SENSITIVE even though Windows' open is not.
-> The disc's own name is sound/lastworld.brsar; this tree has sound/LastWorld.brsar. Harmless here, fatal on a
-> case-sensitive filesystem or if the cache is ever consulted before the open - **preserve the name table's bytes
-> exactly**, and if a second image arrives compare the NAME TABLE, not the filenames, to find the difference.
 > **§5d The clamp correction landed (Track A's catch).** Sizes are now bounded by the next higher file offset rather
 > than by EOF: clamping to EOF would write a plausible-length file with the *next* file's bytes on its tail - a
-> silent way to feed the guest corrupt data, and exactly what happened to the 17 corrupt sound/stream entries.
-> Effect: 2 files shrank (total 9.55 GB -> 5.33 GB), self-check still ilesystem.pkh = 755 268 PASS, and the boot
-> signature is **unchanged** (39 reads / 145 decompressions / SelectThread+0x150 / StoreWatch 188 032 795), which
-> is the proof the clamp only touched files outside the boot set.
-> **§5b The per-cluster IV was tested and is NOT the fix.** A wrong IV corrupts exactly 16 bytes per 31 744
-> (invisible in file headers, fatal to a compressed stream), so `IV_LAST=1` re-extracts the whole tree with the index
-> in the last 8 IV bytes: only **264 bytes of `boot.pk`** differ, the self-check still PASSes, and the guest moves
-> from a **loader spin to idle** (`SelectThread+0x150`, `[StoreWatch] 188 032 795`) - different behaviour, still no
-> sequence, so neither convention boots and `IV_LAST` is a diagnostic knob, not the answer. The tree is kept on the
-> default (index-first) variant. The **34 skipped entries** (18 path collisions, 13 non-printable names, 4
-> empty-name) are the remaining suspect list, together with a single wrong per-entry offset - which only an
-> independent FST table can catch, and Track A has offered to build one.
+> silent way to feed the guest corrupt data, and exactly what happened to the 17 corrupt `sound/stream` entries.
+> Effect: 2 files shrank (total 9.55 GB -> 5.33 GB), self-check still `filesystem.pkh = 755 268` PASS, and the boot
+> fingerprint is unchanged (`39 reads / 145 decompressions / StoreWatch 188 032 795`), which is the proof the clamp
+> only touched files outside the boot set.
+>
+> **§5e The last lead closed: the pre-event tree's `sys/fst.bin` was PROVENANCE, not a dependency.** Track A reports
+> that `tools/debug/read_fst.py` (a pre-event script) opens `orig/DATA/sys/fst.bin`, so the lost tree came from a
+> normal disc extraction with the `sys/` + `DATA/` split - a different provenance from this reconstruction, and a
+> plausible reason it booted. **It cannot be the boot difference here:** the runner serves assets through exactly one
+> root, `orig/DATA/files` (`recomp/replacements.c:1219`, overridable by `TLS_ASSET_ROOT`), `host_asset_lookup()`
+> opens `root/<guest path>` on demand with `fopen` and never reads `sys/`, `fst.bin` or anything outside that root
+> (checked: no other asset path exists in `recomp/`). So `sys/fst.bin` is evidence about where the pre-event tree
+> came from, not something a rebuild must supply. **One real trap found in that function while checking:** the path
+> is normalised (`\` -> `/`, leading slashes stripped) and cached by **`strcmp`**, so the lookup is case-SENSITIVE
+> even though Windows' `fopen` is not - the disc's own name is `sound/lastworld.brsar` and this tree has
+> `sound/LastWorld.brsar`, harmless here and fatal on a case-sensitive filesystem. Preserve the name table's bytes
+> exactly, and if a second image arrives compare the NAME TABLE, not the filenames.
+>
+> **§5f THIS FOLDER IS NOW SELF-CONTAINED - the sibling Track A checkout was removed, so everything this tree
+> borrowed from it is a real copy here, and the baseline is reproducible from this folder alone.**
+> * **`tools/w64devkit/` was a JUNCTION** into `G:/Program/TrueEnding-TrackA/tools/w64devkit`; it is now a real
+>   copy (**9 451 files, 716.7 MB**, GCC **16.2.0** + `ninja.exe`), and a rebuild with it reproduces
+>   **`7CD3FF41…` byte for byte** - the proof the copy is the toolchain the baseline was measured with.
+> * **`tools/dolrecomp_patches/0001-inline-guest-memory-fast-path.patch`** (committed, LF pinned by
+>   `.gitattributes`): the *uncommitted* `tools/DolRecomp` diff (`src/cpu/cpu.c` + `cpu.h`, 171 insertions) the
+>   baseline binary is built with. `tools/DolRecomp` is a git-ignored nested checkout, so that change existed only
+>   on disk; `git -C tools/DolRecomp apply --check --reverse <patch>` returns **0**.
+> * **Track A's independent reference tables** copied to `logs_ap/track_a_refs/` (`FST_TABLE_TRACK_A.tsv`,
+>   `FST_CONTENT_TRACK_A.tsv`, `fst_table.py`, `fst_content.py`, `TRACK_A_HANDOFF.md`), provenance **Track A commit
+>   `23944ec3`**. These are what the §5c 26/26 comparison was joined against.
+> * **Aurora's runtime backed up** to `logs_ap/dll_backup/aurora_runtime/`: the gated DLL **`6E7D7182…`** plus
+>   `webgpu_dawn.dll`, `SDL3.dll`, `dxcompiler.dll`, `dxil.dll`, `libpng16.dll`, `libzlib1.dll`. The host honours
+>   **`TLS_AURORA_DLL`**, so `TLS_AURORA_DLL=logs_ap/dll_backup/aurora_runtime/libtls_aurora_live.dll` runs the
+>   gated renderer even if `G:/Program/aurora-spike` disappears - the deps resolve beside the DLL, which is how it
+>   finds them.
+> * **`orig/main.dol`** re-verified against its own `.sha1`: **`ed4f97b8…`**.
+> Still outside and not needed by this tree: Track A's own checkout and tools, their 4.12 GB partial `orig/DATA`
+> (proved a truncated copy of this reconstruction in §5c), and the ISO itself, which is in `roms/`.
+>
+> **§5g THE EXACT BYTE RANGE A GOOD DUMP MUST SETTLE, AND A 30-SECOND PREFLIGHT SO NOBODY REPEATS THIS.**
+> The reconstructed tree completes **39 DVD reads that are identical to the pre-event run in name, offset, length
+> AND delivered size** (checked tuple by tuple, not just by name), and then diverges: the last one it gets through
+> is **`pack/filesystem.pk` off=450 502 336 len=31 936**, and the next request the *good* run issues (which this
+> tree never reaches) is **`pack/filesystem.pk` off=461 796 896 len=15 040**. So whoever gets a good dump starts by
+> diffing those two interior ranges of `filesystem.pk` - everything before them is provably equal, and the guest's
+> own index parse agrees (identical requested offsets), which rules out the `.pkh` side.
+>
+> **`tools/asset_preflight.ps1` (new, committed) is the check that would have saved this session's hours.** 400
+> frames, no compiler, no gate, ~7 s: it asserts **`Seq: Boot` at 180**, **`Seq: Titl` at 300**, **geometry at 300**
+> (recorded 516 vtx), **`[StoreWatch] hook calls >= 5.0e8`** (recorded 605 564 373) and **`[TLS DVD] read lines >=
+> 120`** (recorded 142), prints the fingerprint it observed, and exits non-zero with "do NOT run
+> `tools\invariant.ps1`". On the current tree it returns **FAIL in 7.0 s** with `(none) / 0 vtx / 188 032 795 / 39
+> reads` - the damaged-ISO signature - so a gate attempt can no longer be wasted on a broken asset tree.
+>
+> **The instruments are saved as a patch that actually applies.** `logs_ap/apbt_instruments.patch` (7 599 B, LF-only)
+> carries all three - `TLS_PERF_NOWATCH` (hook census), `TLS_PERF_NODIAG` (the six stores per dispatched block) and
+> `TLS_PRESENT_SPLIT` (publish feed / readback / blit, guest-tagged) - across the four files, and `git apply --check`
+> returns **0** against HEAD. Land it with `git apply logs_ap/apbt_instruments.patch` once the assets boot; the first
+> run after that is the one that prices AP-CB Stage 2.
 >
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
@@ -13981,7 +13978,7 @@ applied and **0005 applied too** (uniform 96 MiB, storage 96 MiB, vertex 32 MiB,
 the last two raised this session for multi-frame replays), with 	ls_gx_replay.exe rebuilt at those sizes, so it
 is replay-ready. Run git apply -R tools/aurora_spike/patches/0005-replay-staging-sizes.patch and rebuild before
 running aurora's ctest (the raised planes break its null-backend tests, AP-AM 6b). The runner binary is
-untouched this session (uild\\recomp\\tls_runner.exe, 30 Oct 01:33:01, 107.74 MB) and the runner build is a
+untouched this session (build\\recomp\\tls_runner.exe, 30 Oct 01:33:01, 107.74 MB) and the runner build is a
 no-op success (459 chunks cached, 0 to compile).
 
 **12e. A same-run cave pair, and what it says.** To get a layer reference for the *same* frame, a run captured
@@ -16211,7 +16208,7 @@ A deterministic code change produces the **same** handover frame on every attemp
 
 **Action for the next session:** re-run `pwsh tools/invariant.ps1` on an **idle** host and confirm **PASS attempt 1 at handover 1680**; until that is done, `gate11` is the last *valid* gate pass and `gate12`/`gate13` are recorded as contaminated, not as a red gate. If a future run fails with handover ≠ 1680, check the host before the code - that diagnostic (the handover frame is a host-load fingerprint) is worth more than the verdict itself.
 
-**12. Addendum - the live/harness difference is ONE SCALAR, not state.** Analysing the two pictures of frame 396 (uild/recomp/aurora_live_396.ppm vs logs_ap/at/live_ref.ppm) instead of only subtracting them:
+**12. Addendum - the live/harness difference is ONE SCALAR, not state.** Analysing the two pictures of frame 396 (build/recomp/aurora_live_396.ppm vs logs_ap/at/live_ref.ppm) instead of only subtracting them:
 
 * per-channel ratio **0.8563 / 0.8566 / 0.8569** (identical across R, G, B), Pearson correlation **0.98**;
 * the 8x8 block grid shows the *same* radial vignette in both (centre 85.9 vs 100.1, corners 60.7 vs 70.8) - the scene, the geometry and the shading agree.
@@ -16246,7 +16243,7 @@ The first two say the cave frame is not a *staging* or *history* problem: 22 553
 1. **Feed both sides from one capture** - which is exactly what 	ools/aurora_spike does today (--probe-copy on a recorded window). The layer-vs-aurora pairs already in the dossier (AP-AS, AP-AT, AP-AU: mean |d| 4.83 at guest 2800) are *this* experiment, and they are valid because both pictures come from one stream.
 2. **Make the live feed cheap enough not to perturb** - which is what the migration itself achieves when aurora *replaces* the layer rather than running beside it. A double-render measurement is therefore a *boundary* test (does the ABI work, does aurora accept our bytes, can we read a picture back: yes, all three, 1.5 % on a boot frame) and never an *equality* test.
 
-**15. Where P1 ends: the boundary is done, the equality test is the wrong test.** What is proven: a C ABI DLL built out of the harness; aurora initialising headless inside a running D3D11 process (ackend=2); the runner's guest memory mapped at the guest's own addresses; the runner's own FIFO (with display lists inlined by the same rule the capture uses) consumed by aurora's command processor; 18 EFB copies and 255/22 553 draws translated; and a 640x448 RGBA8 picture read back through an EFB copy probe that matches the harness's replay of the same capture to **1.5 %** on a frame the guest renders identically twice. What is not proven, and should not be claimed: that the two renderers agree on the *cave*, because the cave renders black live (depth/viewport state, the next thing to look at) and because a double-rendering configuration cannot hold the guest's timeline still.
+**15. Where P1 ends: the boundary is done, the equality test is the wrong test.** What is proven: a C ABI DLL built out of the harness; aurora initialising headless inside a running D3D11 process (backend=2); the runner's guest memory mapped at the guest's own addresses; the runner's own FIFO (with display lists inlined by the same rule the capture uses) consumed by aurora's command processor; 18 EFB copies and 255/22 553 draws translated; and a 640x448 RGBA8 picture read back through an EFB copy probe that matches the harness's replay of the same capture to **1.5 %** on a frame the guest renders identically twice. What is not proven, and should not be claimed: that the two renderers agree on the *cave*, because the cave renders black live (depth/viewport state, the next thing to look at) and because a double-rendering configuration cannot hold the guest's timeline still.
 
 ---
 
