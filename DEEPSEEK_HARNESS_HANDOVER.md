@@ -23321,7 +23321,7 @@ of it was a verdict column nobody read.**
 > `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is
 > `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §58.
 
-> **§5c.46 AP-GZ (BATCH 50, NEWEST): THREE NEGATED FLOATS - the first body in the layer whose answer is
+> **§5c.46 AP-GZ (BATCH 50): THREE NEGATED FLOATS - the first body in the layer whose answer is
 > a COMPUTED float, and the batch that MEASURED what `-a` means on this host.** `fn_806159A0` (retail
 > **0x806159A0**, `size:0x1C` = **28 B**, **7 instructions**, `src/GXLight.c:260`), the **third body in
 > `port/code/gx_light.c`**: `fneg f4, f1` / `fneg f1, f2` / `fneg f0, f3` / `stfs f4, 52(r3)` /
@@ -23380,3 +23380,206 @@ of it was a verdict column nobody read.**
 > **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of
 > 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is `base_next74`.
 > Detail: `docs/PHASE1_CODE_LAYER.md` §59.
+
+> **§5c.46 AP-HA (BATCH 51): A SIX-BIT INSERT AT SH = 0 - the batch where the two wrong folds are
+> the CORRECT function, and where a lattice collision was fixed by changing the LATTICE.**
+> `GXSetCurrentMtx` (retail **0x80618400**, `config/symbols.txt:14374` `size:0x20` = **32 B**, **8
+> instructions**, `src/GXTev.c:1089`), the **first body in a NEW unit, `port/code/gx_tev.c`** (the 35th):
+> `lwz r4, __GXData` / `lwz r0, 128(r4)` / `rlwimi r0, r3, 0, 26, 31` / `stw` / `lwz r0, 1532(r4)` /
+> `oris r0, r0, 0x0400` / `stw` / `blr`, i.e. a **6-bit** insert at `__GXData+0x80` from the argument's
+> LOW SIX BITS and value bit 26 OR'd into `__GXData+0x5FC`. NO frame, NO callee, NO branch, NO indirect
+> site, ONE data reference (`__GXData`, placed since AP-EX) - `port_body_price` = 32 B / 8 / 0 / 0 / 1
+> (1 site, 1 distinct, 0 not placed), so nothing was placed. `asm_diff` **8 = 8 / 32 bytes, DIFFERENCES
+> 1** and the one is the `.sda21` SPELLING (`__GXData` vs `376(r2)`, the same line AP-GY's body shows);
+> `cite_diff` **8 in range, 0 uncited**.
+>
+> **(GGGGGG) THE SLICE WAS DECIDED BY THE OPERAND COUNT, AND THE SAME TEST DEFERS THE SIBLING.** The brief
+> priced two candidates at 32 B / 8 / 0 callees / 1 placed word, and **both have an `asm` body in the
+> tree** (A: `src/GXTev.c:1089`; B: `src/GXTexture.c:1088`) - the first draft of §60.1 claimed B had none,
+> from a truncated search, and the correction is kept in the record because *the deletion of a fact from a
+> search result is not evidence of its absence*. What decides it is the call sites: A is **35 sites, 35 of
+> 35 `li r3, 0`, 0 loading f1..f3** and `GXSetCurrentMtx(u32 id)` takes ONE integer with a six-bit matrix
+> index, so **the SDK reading is SUPPORTED** (unlike AP-GY, where it had to be recorded as unsupported); B
+> is 45 sites, 43 literal, **0 float loads, and NO r4/r5/r6 read at all**, while
+> `GXSetTexCoordScaleManually(coord, enable, ss, ts)` needs FOUR arguments - the AP-GY contradiction again.
+> **A landed; B is DEFERRED with its price, its call-site census and its unresolved name in §60.1**, not
+> refused. A's second reason is the measurement: SH = 0 is where the source-mask derivation degenerates.
+>
+> **(HHHHHH) AT THE BOUNDARY WHERE THE DERIVATION DEGENERATES - AND THE ANSWER IS A REFUSAL STATED THREE
+> WAYS.** `build/a26_third.py` derives the destination mask from MB/ME (`26..31` -> `0x3F`), the SOURCE
+> mask by rotating it back by SH, and the shift from the two masks' lowest set bits: **`rotr(0x3F, 0) ==
+> 0x3F` and the shift is 0**, so the source window IS the destination window. Both of AP-GY's folds are
+> written by moving the destination's bit numbers by SH, so **at SH = 0 they are the CORRECT function**:
+> the third reading ASSERTS the identity and measures their sensitivity as **0 of 56 lines**, the census
+> ASSERTS their blindness is **28 of 28 rows** (the reverse of AP-GZ's "cannot hide" - here they cannot be
+> SEEN), and the mutation suite refuses to apply them with a derived prediction of **0 of 28**. What is
+> still wrong at SH = 0 is the mask's EXTENT, so the width is witnessed from BOTH sides: a 5-bit mask
+> differs on **14 of 28** rows, a 7-bit mask on **4 of 28**.
+>
+> **THE LATTICE IS 7 PATTERNS x 2 SEEDS x 2 SEEDS = 28 CELLS, exactly kind 72's ordinal count**, and the
+> pattern axis is a REQUIRED witness rather than decoration: **all 35 retail call sites pass `li r3, 0`**,
+> so the game never varies the field and the lattice is the only place it is non-zero. The seven patterns
+> are each of the six field bits ALONE plus **`0x40`, one bit above the field** - the only row on which the
+> mask's top is visible. **AND THE CENSUS CAUGHT A REAL DESIGN DEFECT**: with the house seed `0xA5A5A5A5`
+> it printed `KIND 72 CANNOT TELL drop1 FROM high: the same 2-row blindness set` (both are invisible where
+> the seed's field is zero and the argument's field is zero). The fix was to the LATTICE, not the check:
+> `s1`'s second value became **`0xA5A5A5A0`**, whose field is **exactly `0x20` = pattern 5**, so that cell
+> is the insert's NO-OP coincidence, `drop1`'s blindness moved to `{0x40, s1=0} ∪ {0x20, s1=0xA5A5A5A0}`,
+> and `or`'s grew from 14 to 16 - three mutations would otherwise have shared one row set.
+> **BLINDNESS 14 / 4 / 16 / 14 / 14 / 4; SIX MUTATIONS 14 / 24 / 12 / 14 / 14 / 24, all AGREE** with a
+> DERIVED prediction (M1 mask 0x1F, M2 mask 0x7E shift 1, M3 OR for insert, M4 assign the second field,
+> M5 `ori` for `oris`, M6 first store dropped), control 0. **THIRD READING 56 compared / 0 mismatched, 28
+> of 28 cells.** `test_gx_current_mtx` (15 checks) states the six bits, the bit above the field writing
+> nothing, the width at its bottom (`0x5A5A5A5A`-style seed with bit 5 set cleared by argument 0), the
+> preservation (`0xFFFFFFD2` from all ones), `0x41 -> 0x01`, the three second-field answers, the extent at
+> two displacements and the designed no-op cell. **WHAT MOVED**: units 34 -> **35** (a NEW unit), checks
+> 827 -> **842**, `port_code_check` **2048 / 0 over 73 kinds**, census PASS (28 of 28), proto **77 = 77 +
+> 0**, closure **169 -> 168** bodies and **74 752 -> 74 720** PPC bytes (-32), native source list 38 -> 39.
+> **(IIIII)**: `TLS_CASE_KINDS` 72 -> 73 moved the 29-row boundary from kinds 0..31 to kinds **0..3**
+> (measured: `2 048 = 73*28 + 4`), and kinds 70/71 keep 28 rows. **UNMOVED AND SAID SO**: the link (**181
+> / CALLED 180 / RESOLVED 65 / NEWLY 17**), READY 165 / BLOCKED 15 ((OOOOO) a FIFTEENTH time), 989/989,
+> host names PASS, 180 native stubs exit 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1, and the
+> data layer (1 site, 1 distinct, 0 not placed; no `defsym` added). **REFUSED**: the two folds as
+> mutations (60.2), a fixture row for kind 72, a second body, a name change (the name is decided), and
+> rewriting kinds 70/71 to share the new seed. **PLACED**: nothing. **NOT PLACED**: the 11 data words of
+> `atn_Model_updateAnimation` (unchanged) and the sibling body at **0x80617200** (deferred, priced, its
+> call-site census in 60.1). **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...` on
+> both copies re-hashed, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the
+> unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §60.
+
+> **§5c.46 AP-HB (BATCH 52): A THREE-BIT INSERT AT SH = 16 - the same instruction shape as
+> AP-GY at the OTHER degenerate shift, and the batch that PAID (KKKKKK) instead of discovering it.**
+> `GXSetTexCoordScaleManually` (retail **0x80617200**, `config/symbols.txt:14333` `size:0x20` = **32 B**,
+> **8 instructions**, `src/GXTexture.c:1088`), the **third body in `port/code/gx_texture.c`** - so
+> **units stay 35**: `lwz r4, __GXData` / `lwz r0, 596(r4)` / `rlwimi r0, r3, 16, 13, 15` / `stw` /
+> `lwz r0, 1532(r4)` / **`ori r0, r0, 0x0006`** (ONE `ori`, NO `oris` - bits 1 and 2) / `stw` / `blr`.
+> NO frame, NO callee, NO branch, NO indirect site, ONE data reference (`__GXData`, placed since AP-EX):
+> `port_body_price` = 32 B / 8 / 0 / 0 / 1 (1 site, 1 distinct, 0 not placed), so nothing was placed.
+> `asm_diff` **8 = 8 / 32 bytes, DIFFERENCES 1** - the `.sda21` SPELLING (`__GXData` vs `376(r2)`);
+> `cite_diff` **8 in range, 18 cited distinct, 0 uncited**.
+>
+> **THE DERIVATION, AND THE FAMILY NOW COVERS EVERY SH AT WHICH ANYTHING DEGENERATES.** MB..ME = `13..15`
+> is value mask **`0x00070000`**; the SOURCE mask is that mask rotated BACK by SH =
+> **`rotr32(0x70000, 16)` = `0x00000007`**; the shift from the two masks' lowest set bits is **16**. So
+> `w(+0x254) = (w & ~0x70000) | ((arg & 7) << 16)` and `w(+0x5FC) = w | 0x6`. **`2*SH = 0 (mod 32)` only
+> for `SH` in `{0, 16}`** - AP-HA met it at 0, this batch meets it at 16, and no third such shift exists.
+>
+> **(HHHHHH) THE ANSWER IS TWO DERIVED REFUSALS, AND (JJJJJJ)'s MIRROR IS WHY THEY ARE ASSERTED.** Both of
+> AP-GY's folds are built by moving the destination's PPC bit numbers by SH. At SH = 16 that movement is a
+> NO-OP IN BOTH DIRECTIONS: `13..15 + 16` and `13..15 - 16` are BOTH `29..31`, and `rotl(x,16) ==
+> rotr(x,16)` for every word. `build/a27_third.py` prints both derivations from the RETAIL text and
+> **checks the second EXHAUSTIVELY over the 32 source bit positions** - a proof rather than a sample,
+> because a rotate is a bit permutation - with a 2^16-value sweep as corroboration. Both mutations are
+> therefore the batch's own answer on every row: the census prints **27 of 27** for each and FAILS if
+> either separates a row, the third reading measures **0 of 54 lines**, and the suite refuses to apply
+> them with a prediction of **0 of 27**. **WHAT IS LIVE IS THE ROTATE BEING OMITTED** - the mask's own bits
+> taken as the SOURCE field, the natural misreading of `MB..ME` and the one AP-GY had to measure at SH =
+> 4: it differs from the body on **7 of the 9 patterns**, blind only on `0x00000000` and `0x00000008`,
+> MEASURED **6 of 27 rows**. `ori` is pinned against `oris 0x6` (bits 17/18) AND against the SIBLING
+> `fn_80617130`'s `ori r3, r3, 0x3` on the SAME `+0x5FC` word at `src/GXTexture.c:1082`.
+>
+> **(KKKKKK) PAID, AND THE BILL WAS (a) - MEASURED BEFORE A BYTE WAS WRITTEN** (`build/a27_bill.py`).
+> `KINDS` 73 -> 74 turns `2 048 = 73*28 + 4` into `74*27 + 50`: kinds **0..3 go 29 -> 28** and kinds
+> **50..73 go 28 -> 27**. The two LANDED 28-cell designs each lose exactly one cell - kind **70** misses
+> `(pattern 6, s1 = 0xA5A5A5A5, s2 = 0xA5A5A5A5)` and kind **72** misses `(pattern 6, s1 = 0xA5A5A5A0,
+> s2 = 0xA5A5A5A5)`, **exactly the cell the brief predicted** - and the measurement that decided the bill
+> is that **NEITHER LATTICE GAINS A COLLISION**: every adjacent blindness set stays distinct, which is
+> (JJJJJJ)'s actual test and the real risk. So the SMALL bill: `build/a24_third.py`'s and
+> `build/a26_third.py`'s `len(cell) != len(pats) * 4` became **`reachable_cells(kinds, len(pats))`** - the
+> assertion is not weakened, it is made a FUNCTION OF THE CASE TABLE - and both re-ran clean at 27 of 27.
+> `CASES` did NOT move (bill (b) refused). **AND THE HARDCODED NUMBERS WERE IN THE THIRD READINGS, NOT IN
+> THE CENSUS**: `build/a6_shape.py` already derives every kind's expectation from `kind + KINDS*m <
+> CASES`, so it printed `27 of 28` -> `27 of 27` and stayed PASS with no edit to those blocks - the
+> opposite of where the brief looked.
+>
+> **THE LATTICE IS 9 PATTERNS x 3 SEED PAIRS = 27 CELLS, designed at 27 from the start**, so unlike kinds
+> 70/72 it loses nothing: the patterns are `0`, each of the three source bits alone, all three, one bit
+> ABOVE the field, the mask's position one bit LOW, the mask's OWN VALUE, and two mask bits with one
+> clear; the three seed pairs each carry a named coincidence that is the blind half of a DIFFERENT
+> mutation - `s1 = 0x00020000` (its field IS pattern 2's answer, so that cell is the INSERT'S NO-OP) and
+> `s2 = 0x00060006` (both `ori` bits already set, where `oris 0x6` is invisible) and `s2 = 0xA5A5A5A5`
+> (bits 0,1,2 set, where the sibling's `ori 0x3` cannot be told from `ori 0x6`). **EIGHT LIVE MUTATIONS,
+> BLINDNESS 6 / 16 / 10 / 12 / 18 / 9 / 9 / 6 of 27, EVERY SET DISTINCT** (`oris`, `sib` and `ovr` are all
+> blind on 9 rows and on DIFFERENT rows - the count alone would not have been evidence). **EIGHT
+> MUTATIONS 21 / 11 / 17 / 15 / 18 / 18 / 18 / 21, all AGREE** with a DERIVED prediction, control 0, two
+> refusals 0 of 27. **THIRD READING 54 compared / 0 mismatched, 27 of 27 cells.** `test_gx_tex_scale` (16
+> checks) makes THE ROTATE the test's subject - `0x00000001 -> 0x00010000` beside `0x00010000 -> 0` and
+> `0x00070000 -> 0` - and pins the one `ori` against both neighbours, the width from both sides, the
+> preservation, the two designed coincidences, the extent at two displacements and a second block.
+> **WHAT MOVED**: checks 842 -> **858**, `port_code_check` **2048 / 0 over 74 kinds**, census PASS (27 of
+> 27), proto **78 = 78 + 0**, closure **168 -> 167** bodies and **74 720 -> 74 688** PPC bytes (-32,
+> exactly as priced), the fixture table re-emitted (84 rows before and after - kind 73 is skipped - but
+> every INDEX moved). **UNMOVED AND SAID SO**: **units (35 - a third body in an existing unit)**, the link
+> (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**), READY 165 / BLOCKED 15 ((OOOOO) a SIXTEENTH time),
+> 989/989, host names PASS, 180 native stubs exit 0, `port_code_price` 181 = 180 + 1, and the data layer
+> (1 site, 1 distinct, 0 not placed; no `defsym` added - **and the `642 = 397 + 242 + 3` census
+> REPRODUCED exactly this session, so AP-GY's "its argv was not reproduced" note is CLOSED in §61.5
+> rather than still open**). **REFUSED**: the two folds as mutations, a
+> fixture row for kind 73, **bill (b)** (`CASES` -> 2 368), and a third "generic fold template" mutation
+> whose expression shifts a 32-bit word by 32 and collapses to a constant zero - it models no function a
+> person would write, and §61.5 says so instead of omitting it. **PLACED**: nothing. **NOT PLACED**: the 11
+> data words of `atn_Model_updateAnimation` (unchanged). **AND ONE CORRECTION**: AP-HA's banner in
+> `port/code/gx_tev.c` said 0x80617200 was "defined nowhere in the tree" - FALSE, the tree's `asm` block is
+> at `src/GXTexture.c:1088` and `asm_diff` reads 8 = 8 on it; the truncated search that produced it is now
+> recorded in that banner, because **a truncated search is not evidence of absence**. **No runner byte
+> moved** (binary `A305A6E7...`, manifests `21DD1C9A...` on both copies, `0 of 2 259`, reconcile 2 887), so
+> **no gate is owed**; control not run, the unused tag is `base_next74`. Detail:
+> `docs/PHASE1_CODE_LAYER.md` §61.
+
+> **§5c.46 AP-HC (BATCH 53, NEWEST): AN INSTRUMENT BATCH - THREE TOOLS WERE LYING ABOUT THE NEXT BODY,
+> and all three were found by trying to diff `mem_realloc`.** **No body landed**; nothing in the code
+> layer could move, and every code-layer number in §61 stands (35/35, 91 + 49 + 858, 181 / CALLED 180,
+> 2048 / differing 0 over 74 kinds, census PASS, 78 = 78 + 0, closure 167 / 74 688, 989/989, 180 stubs
+> exit 0, 165/15, 181 = 180 + 1, data layer 642 = 397 + 242 + 3).
+> **1. `tools/port_retail.py` PRINTED A 110-INSTRUCTION BODY AS 120 LINES, OUT OF ORDER.**
+> `mem_realloc` dumped as `120 instruction(s)` with the tool's own warning beneath it, and the addresses
+> were non-monotonic (`...800847AC -> 8008480C -> ... -> 80084820 -> 800846FC`, a WRAP): the file held
+> **120 lines for 110 distinct addresses**, the ten repeats being exactly the two `bdnz` loop bodies,
+> each rendered TWICE by the chunk. `instruction_stream` returned them in FILE ORDER, unsorted and
+> un-deduplicated, so `asm_diff` compared a 120-line stream against a 110-instruction body. Fixed:
+> **de-duplicate on the (address, text) PAIR and sort by address**, and RETURN the removed count so the
+> tool PRINTS `10 DUPLICATE line(s) removed ... 110 distinct instruction(s), ordered by address` -
+> a body that silently shrinks is the same defect one level down. **AND THE WORKAROUND WAS ALREADY IN
+> THE TREE, THREE TIMES**: `build/dump_retail_tmp.py`, `build/dump2.py` and `build/dump3.py` each carry
+> their own `seen = {}` de-duplication - so somebody had hit this and patched it locally, in scratch,
+> three times, without ever reaching the tool. **A workaround copied into three scratch scripts is a
+> defect report nobody filed.**
+> **2. `build/asm_diff.py` REPORTED 18 DIFFERENCES ON A CORRECT BODY, AND EVERY ONE WAS THE
+> INSTRUMENT'S.** `@ha` is the **ADJUSTED** half, `(addr + 0x8000) >> 16`, not `addr >> 16` - because
+> `addi` **SIGN-EXTENDS** `@l`, which is why the pair for 0x80778598 is `0x8078` and `-0x7A68` and why
+> `0x80780000 - 0x7A68 = 0x80778598`. A reader who implements `@ha` as a plain shift gets an address
+> **0x8000 too low whenever bit 15 of the low half is set**, and this instrument did exactly that while
+> the `lis` normalisation written for signed/unsigned immediates could not fire (it tested `-?\d+` and
+> the operand is a SYMBOL). Two more: a symbolic `name@l` inside a load/store displacement was not
+> canonicalised at all, and `bl field_initContext` was unresolvable because **the decomp's names live in
+> `config/symbols.txt`, not `symbols.map`** (which calls it `fn_80084E50`) - AP-GF's rule, now applied
+> inside `asm_diff`. Fixed with one table and two recursions. **REGRESSION-CHECKED**: the six most
+> recently landed bodies all read EXACTLY as recorded - `GXSetTexCoordScaleManually` 8 = 8 / **1**,
+> `fn_806163C0` 5 = 5 / **0**, `fn_806163E0` 5 = 5 / **0**, `GXSetCurrentMtx` 8 = 8 / **1**,
+> `GXInitLightDistAttn` 9 = 9 / **1**, `fn_806159A0` 7 = 7 / **0** - so the repair is a strict NO-OP on
+> everything already proved, and `mem_realloc` goes **18 -> 2**, both the known `.sda21` spelling.
+> **3. `tools/port_body_price.py` PRICED A WHOLE GLOBAL STRUCT AS ONE WORD.** It read **`2 site(s), 1
+> distinct address(es), 0 NOT placed`** for a body that addresses **EIGHT** globals, because it matched
+> only `-N(r13)`/`(r2)` and every other one arrives as `lis`+`addi`. Fixed by tracking the register each
+> `lis` sets and forming `high << 16 + sign_extend(low)` at every consumer - **the ISA arithmetic, so no
+> symbol table is needed** - printed as its OWN block BESIDE the old line so no number the record quotes
+> is replaced. **AND THIS BLIND SPOT WAS ALREADY DOCUMENTED TWICE IN PROSE**:
+> `tools/port_platform.py:242` and `tools/port_code_check.py:115` both say `port_body_price.py` "reports
+> 0 data references" for a `lis`/`addi` address. **Same shape as the three scratch scripts: the knowledge
+> was in the tree, in three workarounds and two comments, and the instrument stayed wrong.**
+> **AND `mem_realloc` IS NOW DIFFABLE AND PRICED**: **110 = 110 / 440 bytes / DIFFERENCES 2**; 8 `bl`
+> sites to 4 distinct targets, **all four native** (so NOT a citation shift); **8 distinct data
+> addresses, 0 placements needed** - the one "unplaced" symbol is **`dungeon_destroyContext`'s CODE
+> address**, taken as a value and handed to `__register_global_object`, which the LINK resolves. **Its
+> case machinery already exists**: the body's one absolute base is `lbl_807C709C`, which IS
+> **`TLS_CASE_FLD_REC`** - the field record AP-GJ's kinds 43/44 already seat, poison and restore over
+> **116 words**. The interlock to build the lattice around is measured: `lbl_8087EF08` is a byte flag
+> gating a ~40-store initialisation, and the tail of BOTH paths reads **`[ctx+4]`**, which the
+> initialisation writes as **`0x20`**. `TLS_CASE_KINDS` 75 (that kind) **loses no lattice cell**; 76
+> does. **THREE TRAPS**: (LLLLLL) a tool's output is not a SET and not an ORDER; (MMMMMM) `@ha` is the
+> ADJUSTED half and `@l` is SIGN-EXTENDED; (NNNNNN) a data reference is also a `lis`+`addi` pair.
+> **REFUSED**: changing `canon_num`'s numerics globally (a real `-4(r1)` displacement must stay
+> negative), replacing the old data-reference line, and reporting interior offsets (`addi r3, r31,
+> 0x138`) as addresses. **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests
+> `21DD1C9A...` on both copies, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run,
+> the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §62.

@@ -857,6 +857,52 @@ void GXInitLightDistAttn(u32 sel);
  * and every call site is a `bl` inside an `asm` block, so the declaration is INERT. */
 void fn_806159A0(void *obj, f32 a, f32 b, f32 c);
 
+/* 5c.46 AP-HA (BATCH 51): `GXSetCurrentMtx` - retail **0x80618400**, `config/symbols.txt:14374`
+ * (`size:0x20` = **32 B**), **8 instructions**, `src/GXTev.c:1089`, `port/code/gx_tev.c` (a NEW unit,
+ * the thirty-fifth). The AP-GY shape one field wider: a **6-bit** insert into `__GXData+0x80` and a
+ * dirty-state OR into `__GXData+0x5FC` (`oris r0,r0,0x400` -> `|= 0x04000000`). NO frame, NO callee,
+ * NO branch, NO indirect site, ONE data reference (`__GXData`, placed since AP-EX).
+ *
+ * **SH = 0 IS THE FINDING**: `rlwimi r0,r3,0,26,31` masks PPC 26..31 = value 0x3F, and a left rotate
+ * by 0 maps value bit `v` to `v`, so the source mask `rotr(0x3F, 0)` IS `0x3F` - the argument's LOW
+ * SIX BITS, and **AP-GY's two wrong folds collapse into the correct function** (both subtract
+ * something from the destination's bit numbers; at SH = 0 there is nothing to subtract). The census
+ * therefore ASSERTS their blindness is 28 of 28 rather than measuring two functions, and what remains
+ * to get wrong is the mask's EXTENT.
+ *
+ * **THE NAME**: `config/symbols.txt:14374` and the tree's own `asm` block both call it
+ * `GXSetCurrentMtx`; `build/symbols.map` calls it `fn_80618400`. The layer keeps the tree's
+ * vocabulary (as `runtime_clampDouble` and `GXInitLightDistAttn` do) - and here, unlike AP-GY, **the
+ * SDK's ONE-integer operand count AGREES with the code** (all 35 `bl` sites pass `li r3, 0` and none
+ * loads f1..f3). The canonical signature takes the one integer; the tree's `(void)` declarations in
+ * FIFTEEN units are INERT (`port_code_proto`: 15 inert / 0 incompatible) because every call site is a
+ * `bl` inside an `asm` body. */
+void GXSetCurrentMtx(u32 id);
+
+/* 5c.46 AP-HB (BATCH 52): `GXSetTexCoordScaleManually` - retail **0x80617200**,
+ * `config/symbols.txt:14333` (`size:0x20` = **32 B**), **8 instructions**, `src/GXTexture.c:1088`,
+ * `port/code/gx_texture.c` (its THIRD body, so the unit count stays 35). A **3-bit** insert into
+ * `__GXData+0x254` from the argument's LOW THREE BITS (`rlwimi r0,r3,16,13,15` - destination mask
+ * PPC 13..15 = 0x00070000, source mask `rotr(0x70000,16)` = 0x00000007, shift 16), then ONE `ori`
+ * (`0x6`) into `__GXData+0x5FC`. NO frame, NO callee, NO branch, NO indirect site, ONE data
+ * reference (`__GXData`, placed since AP-EX) - so nothing is placed and no `defsym` line is added.
+ *
+ * **SH = 16 IS THE SECOND DEGENERATE SHIFT AND IT REFUSES BOTH OF AP-GY'S WRONG FOLDS** (trap
+ * (HHHHHH)): PPC 13..15 +16 and -16 are both 29..31 because 2*SH = 0 (mod 32), and
+ * `rotl(x,16) == rotr(x,16)` for every word - so both are DERIVED identities, refused with a
+ * prediction of 0 and asserted blind on every row rather than measured. What IS live is the rotate
+ * being OMITTED (`arg & 0x70000`), which is blind only on arguments 0 and 8. `build/a27_third.py`
+ * asserts both degeneracies from the RETAIL text and over the whole 32-bit word range.
+ *
+ * **THE NAME, DECIDED BY THE OPERAND COUNT (trap (GGGGGG))**: `config/symbols.txt:14333` and the
+ * tree's own `asm` block call this address `GXSetTexCoordScaleManually`; `build/symbols.map` calls
+ * it `fn_80617200`. The SDK's API of that name takes FOUR arguments and this body reads ONE GPR, so
+ * **the SDK reading is recorded as UNSUPPORTED** (AP-GY's precedent) and the symbol keeps the
+ * tree's vocabulary. The 45 `bl` sites agree with the mechanism, not the API: 43 of 45 carry a
+ * literal `li r3, N` (35x0, 7x1, 1x3), 43 of 43 literals are in 0..7, and 0 of 45 load f1..f3. The
+ * tree's `(void)` declarations are INERT to `port_code_proto.py` because it is an `asm` body. */
+void GXSetTexCoordScaleManually(u32 coord);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

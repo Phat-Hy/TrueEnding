@@ -2681,6 +2681,67 @@ static void o_fn_80615D20(CPUState* c, u32 sel) {
 
 
 /* =============================================================================================
+ * AP-HA: `GXSetCurrentMtx` - retail 0x80618400, **8 instructions**, `src/GXTev.c:1089`. A SECOND
+ * READING written the way the DISASSEMBLER reads it: `rlwimi r0, r3, 0, 26, 31` is expanded BY ITS
+ * DEFINITION, `o_rotl32(id, 0) & 0x3F`, and NOT folded into `id & 0x3F` as `port/code/gx_tev.c`
+ * writes it. **THE ROTATE IS THE IDENTITY HERE AND THAT IS THE BATCH'S FINDING**: the mask's numbers
+ * (PPC 26..31) are the DESTINATION, source value bit `v` lands at `v + SH`, so the source field is
+ * `rotr(0x3F, 0) = 0x3F` - the argument's low six bits. **AP-GY's two wrong folds are therefore the
+ * CORRECT function at this instruction** (both of them move the destination's bit numbers by SH, and
+ * SH is 0), which is why the census ASSERTS their blindness is every row instead of measuring them.
+ *
+ * The `oris` is one statement and one immediate: `r0 | 0x0400 << 16`, so the bit it sets is 26.
+ * ============================================================================================= */
+static void o_fn_80618400(CPUState* c, u32 id) {
+    u32 r0, r4;
+
+    r4 = mem_read32(c, 0x80888718u);                                   /* lwz    r4, __GXData   @0x80618400 */
+    r0 = mem_read32(c, r4 + 0x80u);                                    /* lwz    r0, 128(r4)    @0x80618404 */
+    r0 = (r0 & ~0x0000003Fu) | (o_rotl32(id, 0u) & 0x0000003Fu);       /* rlwimi r0,r3,0,26,31  @0x80618408 */
+    mem_write32(c, r4 + 0x80u, r0);                                    /* stw    r0, 128(r4)    @0x8061840C */
+    r0 = mem_read32(c, r4 + 0x5FCu);                                   /* lwz    r0, 1532(r4)   @0x80618410 */
+    r0 = r0 | 0x04000000u;                                             /* oris   r0, r0, 0x400  @0x80618414 */
+    mem_write32(c, r4 + 0x5FCu, r0);                                   /* stw    r0, 1532(r4)   @0x80618418 */
+    /*                                                                        blr                  @0x8061841C */
+}
+
+
+/* =============================================================================================
+ * AP-HB: `GXSetTexCoordScaleManually` - retail 0x80617200, **8 instructions**, `src/GXTexture.c:1088`.
+ * A SECOND READING written the way the DISASSEMBLER reads it: `rlwimi r0, r3, 16, 13, 15` is expanded
+ * BY ITS DEFINITION, `o_rotl32(coord, 16) & 0x00070000`, and NOT folded into
+ * `(coord & 7) << 16` as `port/code/gx_texture.c` writes it. **THAT FOLD IS THE ONE THING THIS BODY
+ * CAN GET WRONG, AND IT IS THIS BATCH'S M1**: the mask's numbers (`13..15`) name the DESTINATION in
+ * MSB-first numbering, and a left rotate by 16 moves source value bit `v` to `v+16`, so the source
+ * field is the argument's LOW THREE BITS - not the mask's own bits.
+ *
+ * **THE TWO DEGENERACIES OF SH = 16 ARE NOT APPLIED HERE, THEY ARE LEFT FOR THE THIRD READING TO
+ * ASSERT.** `build/a27_third.py` builds the destination mask from MB/ME rather than typing `0x70000`,
+ * derives the source mask by rotating it BACK by SH, and then checks the two identities this model
+ * would otherwise silently rely on: `mask(mb,me) == rotr32(mask(mb,me), 16)` (the direction of the
+ * rotation has no observable, because 16 is its own inverse) and `13..15 + 16 == 13..15 - 16` in PPC
+ * numbering (the subtraction fold is the same fold, because 2*SH = 0 mod 32). A model cannot prove
+ * either about itself, so it does not claim to.
+ *
+ * The `ori` is ONE statement: `ori rA, rS, IMM` zero-extends its immediate, so `0x6` sets value bits
+ * 1 and 2 and touches nothing else - an `oris 0x6` would set bits 17 and 18, which is why the case's
+ * second seed carries `0x00060006`.
+ * ============================================================================================= */
+static void o_fn_80617200(CPUState* c, u32 coord) {
+    u32 r0, r4;
+
+    r4 = mem_read32(c, 0x80888718u);                                   /* lwz    r4, __GXData   @0x80617200 */
+    r0 = mem_read32(c, r4 + 0x254u);                                   /* lwz    r0, 596(r4)    @0x80617204 */
+    r0 = (r0 & ~0x00070000u) | (o_rotl32(coord, 16u) & 0x00070000u);   /* rlwimi r0,r3,16,13,15 @0x80617208 */
+    mem_write32(c, r4 + 0x254u, r0);                                   /* stw    r0, 596(r4)    @0x8061720C */
+    r0 = mem_read32(c, r4 + 0x5FCu);                                   /* lwz    r0, 1532(r4)   @0x80617210 */
+    r0 = r0 | 0x00000006u;                                             /* ori    r0, r0, 0x6    @0x80617214 */
+    mem_write32(c, r4 + 0x5FCu, r0);                                   /* stw    r0, 1532(r4)   @0x80617218 */
+    /*                                                                        blr                  @0x8061721C */
+}
+
+
+/* =============================================================================================
  * AP-GO: `fn_800BDB40` - retail 0x800BDB40, 6 instructions. A SECOND READING whose ORDER is written
  * exactly as the retail's, because the order IS the batch: `cmpwi` (on the REGISTER), the `stw` of
  * the argument, the `bnelr`, and then the default's `lwz`/`stw`. A reader who "simplifies" it to
@@ -3278,6 +3339,22 @@ int main(void) {
              * two words the port's body does and the compared value is the guest memory it left
              * behind - the same handoff kind 58 makes, one field wider. */
             o_fn_80615D20(&s_cpu, tls_case_gxd_arg(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_GTXSCALE) {
+            /* AP-HB: `GXSetTexCoordScaleManually` - the same handoff as AP-GY's and AP-HA's kinds
+             * (the case planted the `__GXData` pointer at the image's own 0x80888718 and seeded
+             * +0x254 and +0x5FC), so the compared value is the guest memory this model left behind.
+             * What separates the three kinds is the WORDS, not the pointer: a 3-bit field at 16 with
+             * ONE `ori 0x6` here, a 3-bit field at 4 with `oris 0x100 | ori 0x4` at kind 70, a 6-bit
+             * field at 0 with `oris 0x400` at kind 72. `ret` is 0: the body returns nothing. */
+            o_fn_80617200(&s_cpu, tls_case_gtx_arg(index));
+            ret = 0u;
+        } else if (fn == TLS_CASE_GXCURMTX) {
+            /* AP-HA: `GXSetCurrentMtx` - the same handoff as AP-GY's kind, at the SAME two
+             * displacements (+0x80 and +0x5FC) with a SIX-bit insert and a one-bit OR, so the two
+             * kinds are told apart by the words they leave and not by the pointer they leave them
+             * behind. `ret` is 0: the body returns nothing and r3 is an input. */
+            o_fn_80618400(&s_cpu, tls_case_gxc_arg(index));
             ret = 0u;
         } else if (fn == TLS_CASE_GXGAMMA) {
             /* AP-GN: `fn_80615400` - the case planted the `__GXData` POINTER at the image's own

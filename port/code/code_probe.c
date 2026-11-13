@@ -97,6 +97,40 @@ int main(void) {
             for (i = 0; i < 3; ++i) store_word(TLS_CASE_DST + 4u * (unsigned int)i, 0u);
         }
         switch (fn) {
+        /* ---- AP-HB: A THREE-BIT INSERT AT SH = 16 AND ONE `ori` ---------------------------------- */
+        case TLS_CASE_GTXSCALE:
+            /* `GXSetTexCoordScaleManually(coord)` - 8 instructions, no callee, no branch, no return:
+             * it reads `__GXData`, INSERTS the argument's LOW THREE BITS into value bits 16..18 of
+             * the word at +0x254 (`rlwimi r0,r3,16,13,15`: destination mask PPC 13..15 = 0x00070000,
+             * source mask `rotr(0x70000,16)` = 0x00000007), stores it, then ORs 0x00000006 into the
+             * word at +0x5FC with ONE `ori` and stores that. The case planted the pointer at the
+             * image's own 0x80888718 and seeded BOTH fields, so `w1=`/`w2=` are the answers and the
+             * four neighbours are the extent at two displacements. `ret` is 0: the body returns
+             * nothing and r3 is an input.
+             *
+             * **THE ARGUMENT COMES FROM THE SHARED PATTERN TABLE, NOT FROM ARITHMETIC HERE.** The
+             * retail's 45 `bl` sites pass 0 (35x), 1 (7x) and 3 (1x) - never anything that exercises
+             * bits 1 and 2 of the field - so if the driver computed a value the nine patterns would
+             * be a fiction. */
+            GXSetTexCoordScaleManually(tls_case_gtx_arg(index));
+            ret = 0u;
+            break;
+        /* ---- AP-HA: A SIX-BIT INSERT AND A ONE-BIT OR --------------------------------------------- */
+        case TLS_CASE_GXCURMTX:
+            /* `GXSetCurrentMtx(id)` - 8 instructions, no callee, no branch, no return: it reads
+             * `__GXData`, INSERTS the argument's LOW SIX BITS into value bits 0..5 of the word at
+             * +0x80 (`rlwimi r0,r3,0,26,31`: mask PPC 26..31 = 0x3F, SH = 0 so the rotate is the
+             * IDENTITY), stores it, then ORs 0x04000000 into the word at +0x5FC and stores that. The
+             * case planted the pointer at the image's own 0x80888718 and seeded BOTH fields, so
+             * `w1=`/`w2=` are the answers and the four neighbours are the extent at two
+             * displacements. `ret` is 0: the body returns nothing and r3 is an input.
+             *
+             * **THE ARGUMENT COMES FROM THE SHARED GENERATOR AS A WORD.** It has to: the retail's 35
+             * call sites all pass `li r3, 0`, so if the driver computed a value here the field would
+             * be a constant and the lattice's single-bit arguments would be a fiction. */
+            GXSetCurrentMtx(tls_case_gxc_arg(index));
+            ret = 0u;
+            break;
         /* ---- AP-GZ: THREE NEGATED FLOATS IN ONE 12-BYTE WINDOW ---------------------------------- */
         case TLS_CASE_GXNEG:
             /* `fn_806159A0(obj, a, b, c)` - 7 instructions and no return: three `fneg` into `f4`,

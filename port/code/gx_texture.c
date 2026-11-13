@@ -124,3 +124,108 @@ u32 fn_806163E0(const void *obj) {
     /*                                                              blr                      @0x806163F0 */
     return r3;
 }
+
+/* =============================================================================================
+ * 5c.46 AP-HB (BATCH 52): `GXSetTexCoordScaleManually` - retail **0x80617200**,
+ * `config/symbols.txt:14333` (`size:0x20` = **32 B**), **8 instructions**, `src/GXTexture.c:1088`,
+ * now the THIRD body in `port/code/gx_texture.c` - so the unit count stays **35**.
+ *
+ * THE BODY, and the tree's OWN `asm` block IS the first reading (so `asm_diff` runs on this body,
+ * unlike AP-HA's sibling which has none here):
+ *
+ *     0x80617200  lwz    r4, __GXData        ; r4 = *(u32 *)0x80888718  (the .sda21 pointer)
+ *     0x80617204  lwz    r0, 596(r4)         ; the 3-bit field's word   (+0x254)
+ *     0x80617208  rlwimi r0, r3, 16, 13, 15  ; INSERT r3's LOW THREE BITS into PPC 13..15
+ *     0x8061720C  stw    r0, 596(r4)
+ *     0x80617210  lwz    r0, 1532(r4)        ; the dirty-state word     (+0x5FC)
+ *     0x80617214  ori    r0, r0, 0x0006      ; ONE `ori` - NO `oris` - so bits 1 and 2
+ *     0x80617218  stw    r0, 1532(r4)
+ *     0x8061721C  blr
+ *
+ * `asm_diff src/GXTexture.c GXSetTexCoordScaleManually build/retail_80617200.txt 0x80617200` reads
+ * **8 = 8 / 32 bytes, DIFFERENCES 1**, and the one difference is the `.sda21` SPELLING
+ * (`__GXData` vs `376(r2)`) that AP-GN's and AP-GY's landed bodies show for the same word - the
+ * same one difference AP-GY's record describes, and not a semantic one.
+ *
+ * **(HHHHHH) AT SH = 16, AND THE TRAP HAS A FLOOR HERE - TWICE, BOTH DERIVED.** `rlwimi RA,RS,SH,
+ * MB,ME` rotates RS left by SH and inserts the bits MB..ME OF THE ROTATED WORD. The mask's numbers
+ * are PPC (MSB-first), so:
+ *
+ *   destination:  PPC 13..15 -> value bits 18..16 -> mask **0x00070000** (width 3, LSB 16);
+ *   source:       a left rotate by SH maps value bit `v` to `v + SH`, so destination value 16..18
+ *                 comes from source value 0..2. Rotating the destination mask BACK by SH gives
+ *                 `rotr32(0x00070000, 16)` = **0x00000007**, and the shift from the two masks'
+ *                 lowest set bits is 31-16-0 ... = **16**.
+ *
+ *     w = (w & ~0x00070000) | ((r3 & 0x00000007) << 16)
+ *
+ * So this is AP-GY's source (the argument's low three bits) at a much HIGHER destination, and the
+ * TWO CANDIDATE FOLDS THAT WERE *WRONG* AT SH = 4 ARE NOT MERELY RIGHT HERE, THEY ARE DERIVED
+ * IDENTITIES - which is why they are REFUSED with a prediction of 0 rather than measured:
+ *
+ *   (1) THE SUBTRACTION FOLD IS AN IDENTITY. PPC 13..15 **+16** = 29..31 and 13..15 **-16** =
+ *       -3..-1 = 29..31 (mod 32), because 2 x SH = 32 = 0 (mod 32). AP-HA met the same collapse at
+ *       SH = 0; the family's remaining leaves sit at exactly the two shifts where the direction of
+ *       the fold cannot matter. **A latency a later reader should verify against the next body
+ *       rather than inherit: it is 2*SH = 0 (mod 32), i.e. SH in {0, 16} only.**
+ *   (2) THE ROTATE'S DIRECTION IS INVISIBLE. `rotl(x, 16) == rotr(x, 16)` for EVERY 32-bit word,
+ *       because 16 is its own inverse; `build/a27_third.py` ASSERTS the identity over the whole
+ *       word range rather than sampling it, and the census asserts the mutation's blindness is
+ *       27 of 27.
+ *
+ * **WHAT IS LIVE IS THE ROTATE BEING OMITTED** - `(arg & 0x00070000)` in place of
+ * `(arg & 7) << 16`, i.e. a reader who takes the mask's numbers as the SOURCE field (the natural
+ * misreading of `MB..ME`, and the one AP-GY had to measure at SH = 4). It differs on 7 of the
+ * lattice's 9 argument patterns and is blind only on `0x00000000` and `0x00000008` (one bit above
+ * the field): those two write the same 0 either way. **That is the mutation this body exists to
+ * measure**, and it is M1 in `build/a27_mutations.py`.
+ *
+ * **ONE `ori`, AND IT IS NOT `oris`.** The sibling body immediately before this one in the retail,
+ * `fn_80617130`, ends `ori r3, r3, 0x3` against the SAME `+0x5FC` word - so `ori 0x3` for
+ * `ori 0x6` is the SIBLING-CARRYOVER mutation, and it is in the suite as M9. `ori`'s immediate is
+ * ZERO-EXTENDED, so 0x6 sets value bits 1 and 2 (0x5FC |= 0x00000006); an `oris 0x6` would set bits
+ * 17 and 18 instead, which is M8 and has a genuinely blind half: the case's second seed already
+ * holds 0x00060006.
+ *
+ * **THE NAME NEEDED AN ARGUMENT AND THE OPERAND COUNT SUPPLIED IT (trap (GGGGGG)).**
+ * `config/symbols.txt:14333` AND the tree's own `asm` block both call this address
+ * `GXSetTexCoordScaleManually`; `build/symbols.map` calls it `fn_80617200`. The SDK's API of that
+ * name is `GXSetTexCoordScaleManually(coord, enable, ss, ts)` - **FOUR** arguments - while this body
+ * reads exactly **ONE** GPR (r3) and touches no r4/r5/r6. So **the SDK reading is recorded as
+ * UNSUPPORTED** (AP-GY's precedent at 0x80615D20), the symbol keeps the TREE's vocabulary because it
+ * is the tree's own `asm` name, and the canonical signature takes the one integer. The CALL SITES are
+ * the evidence and they agree with the mechanism rather than with the API - MEASURED this session
+ * with `build/a24_callers.py 0x80617200` and `build/a24_callers_r3.py 0x80617200`:
+ *
+ *     **45 `bl` sites; 43 carry a literal `li r3, N` in the 18 bytes before the call**
+ *     (`li r3, 0` x35, `li r3, 1` x7, `li r3, 3` x1), 2 are computed (0x80075328, 0x805D268C),
+ *     **0 of 45 load f1..f3** - and **43 of 43 literals are in 0..7, none outside**.
+ *
+ * Every literal inside the SDK's own texcoord range is consistent with the field being a texcoord
+ * id even though the four-argument signature is not supported; a field fed from value bits 16..18
+ * would need 0x10000 at every site, which no site has.
+ *
+ * **TWO NOTES ON THIS UNIT, NOW THAT IT HOLDS THREE BODIES.** (AAAAAA): the mutation instruments key
+ * on the `@0x80617208` CITATION and not on the statement's text, because `gx_texture.c`'s two older
+ * bodies contain the same `tls_be32_ld`/`tls_be32_st` shapes and a text key would find the wrong one.
+ * (ZZZZZ) The size is `config/symbols.txt`'s `size:0x20`; the dump `[0x80617200, 0x80617220)` and the
+ * config agree exactly here, and neither is inferred from how far a dump was asked to read.
+ * ============================================================================================= */
+void GXSetTexCoordScaleManually(u32 coord) {
+    u32 r0, r4;
+
+    r4 = tls_be32_ld((const void *)&__GXData);                 /* lwz    r4, __GXData        @0x80617200 */
+    r0 = tls_be32_ld((const void *)(uintptr_t)(r4 + 0x254u));  /* lwz    r0, 596(r4)         @0x80617204 */
+    /* `rlwimi r0,r3,16,13,15`: mask PPC 13..15 = value 0x00070000, and a left rotate by 16 fills
+     * value bits 16..18 from value bits 0..2 - so `rotr(0x70000, 16)` = 0x7 is the SOURCE mask and
+     * the argument's LOW THREE BITS are what travel. At SH = 16 this is the ONLY live reading of the
+     * rotate: the subtraction fold and the rotation's direction are both identities here (see the
+     * banner), which is why neither appears in the mutation suite as a measurement. */
+    r0 = (r0 & ~0x00070000u) | ((coord & 0x00000007u) << 16u);
+    /*                                                              rlwimi r0,r3,16,13,15 @0x80617208 */
+    tls_be32_st((void *)(uintptr_t)(r4 + 0x254u), r0);         /* stw    r0, 596(r4)         @0x8061720C */
+    r0 = tls_be32_ld((const void *)(uintptr_t)(r4 + 0x5FCu));  /* lwz    r0, 1532(r4)        @0x80617210 */
+    r0 |= 0x00000006u;                                         /* ori    r0, r0, 0x6         @0x80617214 */
+    tls_be32_st((void *)(uintptr_t)(r4 + 0x5FCu), r0);         /* stw    r0, 1532(r4)        @0x80617218 */
+    /*                                                              blr                         @0x8061721C */
+}

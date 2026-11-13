@@ -41,7 +41,24 @@ def symbol_map():
 
 
 def instruction_stream(lo, size):
-    """Every `// <addr>: <mnemonic>` comment in [lo, lo+size), from whichever chunk holds it."""
+    """Every `// <addr>: <mnemonic>` comment in [lo, lo+size), from whichever chunk holds it.
+
+    **AP-HC: THE RESULT IS ORDERED BY ADDRESS AND DE-DUPLICATED, AND BOTH ARE LOAD-BEARING.** The
+    first version collected the comments in FILE ORDER and returned whatever it found, which is the
+    same thing only as long as the chunk renders each instruction once and in increasing address
+    order. MEASURED on `mem_realloc` (0x800846FC, 440 B): the chunk renders the two `bdnz` loop
+    bodies TWICE, so the stream held **120 lines for 110 distinct addresses**, and the addresses ran
+    `...800847AC -> 8008480C -> ... -> 80084820 -> 800846FC` - a WRAP. `asm_diff` would then have
+    compared a 120-instruction stream against a 110-instruction body and reported a difference that
+    is the instrument's. `len(stream) != size // 4` already FIRED on it (that guard is the reason the
+    defect was found), but a guard is not a fix: a duplicate that happens to keep the count right, or
+    that reorders only PART of the stream, would have passed the guard and misled the diff.
+
+    The de-duplication is on the (address, text) PAIR, so two genuinely different renderings of one
+    address survive and are still visible; and the sort is by address, which is the order the ISA
+    executes. `dupes` is returned so a caller can SAY how many lines were dropped rather than
+    silently shrinking a body.
+    """
     hi = lo + size
     found = []
     for path in sorted(glob.glob(os.path.join(CHUNKS, '*.c'))):
@@ -57,8 +74,15 @@ def instruction_stream(lo, size):
             if lo <= a < hi:
                 found.append((a, m.group(2).strip()))
         if found:
-            return path, found
-    return None, found
+            break
+    seen = set()
+    ordered = []
+    for pair in sorted(found):
+        if pair in seen:
+            continue
+        seen.add(pair)
+        ordered.append(pair)
+    return (path if found else None), ordered, len(found) - len(ordered)
 
 
 def main():
@@ -70,7 +94,7 @@ def main():
     lo = int(a.addr, 16) if a.addr.lower().startswith('0x') else int(a.addr)
     size = int(a.size, 16) if a.size.lower().startswith('0x') else int(a.size)
     syms = symbol_map()
-    path, stream = instruction_stream(lo, size)
+    path, stream, dupes = instruction_stream(lo, size)
     if not stream:
         print('no chunk renders an instruction in [0x%08X, 0x%08X)' % (lo, lo + size))
         print('(the chunk files are the runner\'s own disassembly; a gap means the address is not')
@@ -78,6 +102,12 @@ def main():
         return 2
     print('%s : %d instruction(s) in [0x%08X, 0x%08X)' % (os.path.basename(path), len(stream),
                                                           lo, lo + size))
+    if dupes:
+        # AP-HC: SAY IT RATHER THAN SILENTLY SHRINKING THE BODY. A chunk that renders an instruction
+        # twice (a peeled loop) used to produce an out-of-order stream with repeats, which no diff
+        # can read; the lines were removed, and the count of them is the evidence that it happened.
+        print('  NOTE: %d DUPLICATE line(s) removed (the chunk renders them twice); %d distinct'
+              ' instruction(s), ordered by address' % (dupes, len(stream)))
     if len(stream) != size // 4:
         print('  NOTE: %d instruction(s) for %d byte(s) - a range that is not %d whole words'
               % (len(stream), size, size // 4))

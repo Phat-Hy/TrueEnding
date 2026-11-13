@@ -306,7 +306,7 @@ def fixture_table_lines(per_kind=3):
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
                     40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67,
-                    68, 69, 70, 71):
+                    68, 69, 70, 71, 72, 73):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -420,6 +420,22 @@ def fixture_table_lines(per_kind=3):
             #    `build/a6_shape.py`, `build/a25_third.py` (which derives the slot<-FPR mapping by
             #    REGISTER DATAFLOW and asserts the operation is a sign-bit flip) and
             #    `build/a25_mutations.py`.
+            # 72 TLS_CASE_GXCURMTX (AP-HA) is `arg= s1= s2= w1= w2= l1= h1= l2= h2=`: TWO answers at
+            #    two displacements (0x57C apart) plus the two poison words around EACH, so sixteen
+            #    words describe none of it - the same reason as 70. Its proof is the 2 048-case
+            #    comparison, `code_test.c`'s `test_gx_current_mtx()`, the kind-72 census and its
+            #    blindness sets in `build/a6_shape.py` (which ASSERTS that the two AP-GY folds are
+            #    invisible on every row at SH = 0), `build/a26_third.py` (which derives the mask from
+            #    MB/ME, the SOURCE mask by rotating it back by SH, and survives SH = 0) and
+            #    `build/a26_mutations.py`.
+            # 73 TLS_CASE_GTXSCALE (AP-HB) is the same shape as 70 with different displacements
+            #    (+0x254 and +0x5FC, 0x3A8 apart): two answers plus the two poison words around EACH,
+            #    so the sixteen-word window a fixture row can hold describes none of it. Its proof is
+            #    the 2 048-case comparison, `code_test.c`'s `test_gx_tex_scale()`, the kind-73 census
+            #    and its blindness sets in `build/a6_shape.py` (which ASSERTS that both of AP-GY's
+            #    folds are invisible on every row at SH = 16), `build/a27_third.py` (which derives the
+            #    mask from MB/ME, the SOURCE mask by rotating it back by SH, and asserts
+            #    `rotl(x,16) == rotr(x,16)` over all 32 bit positions) and `build/a27_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

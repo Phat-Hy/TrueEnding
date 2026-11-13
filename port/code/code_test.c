@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 72, 1, { 0x7FC00001 } },
-    { 73, 1, { 0x44A29AF5 } },
-    { 74, 1, { 0x423C0FB3 } },
-    { 75, 4, { 0x00000000, 0x420A66EF, 0xC485B316, 0x42E5A831 } },
-    { 76, 13, { 0x00000000, 0x3F7E1C64, 0x3BAE5F10, 0xBDF81A42, 0x00000000, 0x3DF851F3, 0xBD6883A3, 0x3F7DB203, 0x00000000, 0xBAD22878, 0xBF7F9564, 0xBD6970ED, 0x00000000 } },
-    { 77, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 78, 2, { 0x00000000, 0x6A0A13EE } },
-    { 79, 2, { 0xC00D7D4D, 0x420FFE48 } },
-    { 80, 1, { 0x4C000000 } },
-    { 81, 1, { 0x00000000 } },
-    { 82, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 74, 1, { 0x44817513 } },
+    { 75, 1, { 0x41616467 } },
+    { 76, 1, { 0x420F18BB } },
+    { 77, 4, { 0x00000000, 0x423FAC6A, 0x42D63BA2, 0xC0E9CBF0 } },
+    { 78, 13, { 0x00000000, 0x3F7BF5DC, 0x3E0A3C9D, 0x3DEA4830, 0x00000000, 0x3DF3583F, 0xBF7BB7AA, 0x3E0D5E34, 0x00000000, 0x3E0643FF, 0xBDFA6FDB, 0xBF7BDA0F, 0x00000000 } },
+    { 79, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 80, 2, { 0x00000000, 0x2FBB0750 } },
+    { 81, 2, { 0x420EE4B7, 0xC0007AAA } },
+    { 82, 1, { 0xC0019F75 } },
     { 83, 1, { 0x00000000 } },
-    { 85, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 86, 1, { 0x53DC6099 } },
-    { 87, 1, { 0xFFFFFFFF } },
-    { 88, 1, { 0x00000000 } },
-    { 99, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 100, 13, { 0x00000000, 0x45188E0B, 0xC26E7BBF, 0xC010384B, 0x4492E8B1, 0xC30C25F7, 0x4514B400, 0x45104C64, 0x44A4D49F, 0xC485EB4C, 0xC493BF12, 0xC49CD183, 0xC48F1C0F } },
-    { 101, 13, { 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000, 0x40800000, 0x3F000000, 0x437F0000, 0x00000000, 0x80000000 } },
+    { 84, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 85, 1, { 0x40047B70 } },
+    { 87, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 88, 1, { 0x6F52C093 } },
+    { 89, 1, { 0xFFFFFFFF } },
+    { 90, 1, { 0x00000000 } },
+    { 101, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 102, 13, { 0x00000000, 0x4465CB36, 0x44A8CBDD, 0x44AC8B8A, 0x44FA137A, 0xC480DACF, 0xC4034F08, 0xC495C09D, 0xC3B529BA, 0x435D4F41, 0x4083384F, 0x43A38246, 0xC4079C0F } },
-    { 111, 1, { 0xC00C06B3 } },
-    { 125, 1, { 0x00000000 } },
-    { 126, 1, { 0x00000000 } },
+    { 103, 13, { 0x00000000, 0xC2071A82, 0x400D17F9, 0x42076104, 0xC20A7893, 0xC00CA4D6, 0xC206963D, 0x4005E278, 0xC20F4377, 0xC005CA6A, 0x420A76C1, 0x4000E12C, 0x400DEA9B } },
+    { 104, 13, { 0x00000000, 0xC42C58D8, 0xC600BC20, 0xC60BD263, 0x460EFA5A, 0x3D52B900, 0x420C2D37, 0x42872E7F, 0xC2076684, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000 } },
+    { 113, 1, { 0xC20E9705 } },
     { 127, 1, { 0x00000000 } },
     { 128, 1, { 0x00000000 } },
     { 129, 1, { 0x00000000 } },
     { 130, 1, { 0x00000000 } },
     { 131, 1, { 0x00000000 } },
-    { 144, 1, { 0xFF800000 } },
-    { 145, 1, { 0x4490D47E } },
-    { 146, 1, { 0x42786F8C } },
-    { 147, 4, { 0x00000000, 0x44C9633C, 0x44CC1CE6, 0x45193056 } },
-    { 148, 13, { 0x00000000, 0xBC50CC40, 0xBC5E51E4, 0x3F7FF4A2, 0x00000000, 0xBF7FEB5C, 0xBCAFA180, 0xBC558999, 0x00000000, 0x3CB10CC2, 0xBF7FEAE5, 0xBC59C581, 0x00000000 } },
-    { 149, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 150, 2, { 0x00000000, 0xEA6C4DB6 } },
-    { 151, 2, { 0xC20618A5, 0xC00CF1C0 } },
-    { 152, 1, { 0x00000001 } },
-    { 153, 1, { 0x00000000 } },
-    { 154, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 155, 1, { 0x00000000 } },
-    { 157, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 158, 1, { 0x70749D19 } },
-    { 159, 1, { 0x00000002 } },
-    { 160, 1, { 0x81703006 } },
-    { 171, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 172, 13, { 0x00000000, 0xC50BBF2C, 0x449A59B2, 0xC493CCB0, 0x4490940A, 0x455FC5F0, 0xC20E8937, 0x448ED3F3, 0xC48B3459, 0x451A1BB1, 0xC48DA849, 0x449738D5, 0xC48F4150 } },
-    { 173, 13, { 0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x00000000, 0x00000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0x7FC00001, 0x0C000000, 0x4C000000, 0x40400000 } },
-    { 174, 13, { 0x00000000, 0x44856D0A, 0x4486DC87, 0xC48EC8E5, 0x43555733, 0xC48E63CC, 0xC511380A, 0x45128909, 0x4477D930, 0xC3068DF4, 0xC497F738, 0x4493A757, 0x448C35C9 } },
-    { 183, 1, { 0x420EEAEB } },
-    { 197, 1, { 0x00000000 } },
-    { 198, 1, { 0x00000000 } },
-    { 199, 1, { 0x00000000 } },
-    { 200, 1, { 0x00000000 } },
+    { 132, 1, { 0x00000000 } },
+    { 133, 1, { 0x00000000 } },
+    { 148, 1, { 0xC5147E06 } },
+    { 149, 1, { 0x4486874A } },
+    { 150, 1, { 0x4068E37D } },
+    { 151, 4, { 0x00000000, 0xC4968738, 0xC50E320A, 0x448D53F9 } },
+    { 152, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
+    { 153, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 154, 2, { 0x00000000, 0x73B2347A } },
+    { 155, 2, { 0x400D11C9, 0x420FF094 } },
+    { 156, 1, { 0x4203C5DF } },
+    { 157, 1, { 0x00000000 } },
+    { 158, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 159, 1, { 0x00000000 } },
+    { 161, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 162, 1, { 0xFB8D84B1 } },
+    { 163, 1, { 0x00000002 } },
+    { 164, 1, { 0x81703006 } },
+    { 175, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 176, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xCC89439A, 0xCE8A243E, 0xCC817E86, 0xCC885E1E, 0xC40CCEBB, 0xC60956DA, 0xC400BC33, 0xC4079393 } },
+    { 177, 13, { 0x00000000, 0xC20638E8, 0x40044727, 0x420F1A5A, 0x400D25F1, 0x4000E69C, 0xC008D14B, 0x4008762E, 0xC00147B5, 0xC20EB590, 0x40058BAF, 0xC005C542, 0x400443B9 } },
+    { 178, 13, { 0x00000000, 0xC48D6B43, 0xC0CC5A8B, 0x411A86D4, 0xC49707BC, 0xBE9ADD08, 0x4307C243, 0xC30F04F3, 0x42D4FDA8, 0x4306DFF7, 0xC3120322, 0x4319FD1C, 0x42147ACA } },
+    { 187, 1, { 0x420B153F } },
     { 201, 1, { 0x00000000 } },
     { 202, 1, { 0x00000000 } },
     { 203, 1, { 0x00000000 } },
+    { 204, 1, { 0x00000000 } },
+    { 205, 1, { 0x00000000 } },
+    { 206, 1, { 0x00000000 } },
+    { 207, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -5000,6 +5000,315 @@ static void test_gx_light_neg(void) {
        "stores through the pointer it was handed");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-HA (BATCH 51): `test_gx_current_mtx` - `GXSetCurrentMtx` (retail 0x80618400, `size:0x20`
+ * = 32 B, 8 instructions): a SIX-bit field insert into `__GXData+0x80` and a ONE-bit OR into
+ * `__GXData+0x5FC`.
+ *
+ * **THE TEST'S FIRST JOB IS TO SHOW THE FIELD IS SIX BITS WIDE, FROM BOTH SIDES**, because the
+ * retail never exercises it: all 35 call sites pass `li r3, 0`, so a body that ignored the argument
+ * would be indistinguishable from a correct one on every path the game takes. The checks therefore
+ * walk the case's own seven patterns - each bit of the field ALONE, then one bit ABOVE it - so
+ *
+ *     w = (w & ~0x3F) | (arg & 0x3F)
+ *
+ * is pinned at the low end (5 bits would leave the seed's bit 5 standing), at the top (7 bits would
+ * let 0x40 through) and in the middle (every single bit lands where it is named).
+ *
+ * **THE SECOND JOB IS (HHHHHH) AT SH = 0**: the two wrong folds AP-GY measured - "the source bits are
+ * the destination's PPC numbers minus SH" (`(r3 & (mask << SH)) >> SH`) and "the mask's numbers used
+ * as source positions" (`(r3 >> mask_lsb) & mask`) - are `(arg & 0x3F)` and `(arg & 0x3F)` here,
+ * because SH is 0 and the mask's lowest set bit is 0 too. They are not close to the correct function,
+ * they ARE it, so a test that claimed to separate them would be separating a function from itself:
+ * what the test can say is that the body's answer for the bit ABOVE the field is ZERO, which is the
+ * only statement available at this boundary.
+ * ============================================================================================= */
+static void test_gx_current_mtx(void) {
+    u32 i, k, bad;
+    u32 ptr;
+    u32 blk = TLS_CASE_GXC_OBJ;
+    u32 blk2 = TLS_CASE_GXC_OBJ + 0x700u;   /* a SECOND block, for the pointer check */
+    u32 w1 = blk + TLS_CASE_GXC_OFF1;
+    u32 w2 = blk + TLS_CASE_GXC_OFF2;
+
+    ok((u32)(uintptr_t)&__GXData == 0x80888718u,
+       "the `__GXData` pointer word is placed at 0x80888718 (the body's first instruction is "
+       "`lwz r4, 376(r2)`: 0x808885A0 + 376)");
+
+    ptr = tls_be32_ld((const void *)&__GXData);          /* the image's own word, saved  */
+    tls_be32_st((void *)&__GXData, blk);                 /* point it at case memory      */
+
+    /* ---- THE SIX BITS OF THE FIELD, ONE AT A TIME, FROM A ZERO WORD ------------------------------ */
+    bad = 0u;
+    for (k = 0; k < 6u; ++k) {
+        tls_be32_st((void *)(uintptr_t)w1, 0u);
+        GXSetCurrentMtx(1u << k);
+        if (tls_be32_ld((const void *)(uintptr_t)w1) != (1u << k))
+            bad = 1u;
+    }
+    ok(bad == 0u,
+       "each of the six field bits ALONE writes itself (1, 2, 4, 8, 0x10, 0x20) from a zero word: the "
+       "field is PPC 26..31 = value 0x3F, and the retail's call sites - all `li r3, 0` - never show "
+       "this, so the lattice is the only witness");
+
+    /* ---- THE MASK'S EXTENT, FROM BOTH SIDES ------------------------------------------------------ */
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXSetCurrentMtx(0x00000040u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "0x00000040 - ONE BIT ABOVE the field - writes NOTHING: a seven-bit mask (0x7F) would put it "
+       "at 0x40, and this is the only row that can see the mask's width at its top");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0x00000020u);
+    GXSetCurrentMtx(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "from a word whose bit 5 is SET, argument 0 CLEARS it: the insert replaces the whole six-bit "
+       "field, so a five-bit mask (0x1F) would leave 0x20 standing - the same width error at its "
+       "bottom");
+
+    /* ---- THE INSERT PRESERVES EVERYTHING ELSE ---------------------------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0xA5A5A5A5u);
+    GXSetCurrentMtx(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xA5A5A5A5u - 0x25u,
+       "from 0xA5A5A5A5 (whose six-bit field is 0x25) argument 0 leaves 0xA5A5A580: the field is "
+       "CLEARED and every other bit is kept - an OR would leave 0xA5A5A5A5");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0xFFFFFFFFu);
+    GXSetCurrentMtx(0x00000012u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xFFFFFFD2u,
+       "from all ones, argument 0x12 writes 0x12 into the field and touches no other bit "
+       "(0xFFFFFFD2): 0x12 = bits 4 and 1, which is also the two-bit pattern the same body reads");
+
+    /* ---- THE DEGENERATE ROTATE: the field's own low six bits, and nothing above it ---------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXSetCurrentMtx(0x00000041u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000001u,
+       "0x41 writes 0x01: the argument's bit 6 is DROPPED and its bit 0 lands at value bit 0 - at "
+       "SH = 0 the rotate is the identity, so the source window is the destination window and the two "
+       "wrong folds AP-GY measured are the SAME FUNCTION here (that is a refusal, not a check)");
+
+    /* ---- THE SECOND FIELD: `oris 0x400` is bit 26, and it is OR'd --------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w2, 0x00000000u);
+    GXSetCurrentMtx(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x04000000u,
+       "from a ZERO second word the answer is 0x04000000 - `oris r0,r0,0x400` shifts its immediate "
+       "left 16, so it sets value bit 26, and an `ori` would have set bit 10 (0x00000400) instead");
+
+    tls_be32_st((void *)(uintptr_t)w2, 0x5A5A5A5Au);
+    GXSetCurrentMtx(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x5E5A5A5Au,
+       "from 0x5A5A5A5A the answer is 0x5E5A5A5A: bit 26 is SET and the other bits are KEPT, so the "
+       "field is OR'd into, not assigned");
+
+    /* ---- THE CASE'S DESIGNED COINCIDENCE: the second s1 seed's field IS pattern 5 ----------------- */
+    tls_be32_st((void *)(uintptr_t)w1, TLS_CASE_GXC_S1_1);
+    GXSetCurrentMtx(TLS_CASE_GXC_S1_1 & 0x3Fu);
+    ok(tls_case_gxc_pat[5] == (TLS_CASE_GXC_S1_1 & 0x3Fu) &&
+       tls_be32_ld((const void *)(uintptr_t)w1) == TLS_CASE_GXC_S1_1,
+       "the case's SECOND s1 seed (0xA5A5A5A0) has the field exactly 0x20, i.e. pattern 5's bit, so "
+       "feeding pattern 5 back leaves the whole word UNCHANGED - the insert's no-op cell, a named "
+       "coincidence the lattice was built around (AP-GY's design idiom, one kind later)");
+
+    tls_be32_st((void *)(uintptr_t)w2, 0xA5A5A5A5u);
+    GXSetCurrentMtx(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0xA5A5A5A5u,
+       "from 0xA5A5A5A5 the word is UNCHANGED - it already holds bit 26, which is the second field's "
+       "coincidence and the row where an assignment and an OR agree (the case's `s2 = 0xA5A5A5A5` "
+       "half)");
+
+    /* ---- THE EXTENT: two 4-byte stores, four poison words untouched ------------------------------- */
+    for (i = 0; i < 8u; ++i) {
+        tls_be32_st((void *)(uintptr_t)(blk + 0x68u + 4u * i), TLS_CASE_GXC_POIS1 | i);
+        tls_be32_st((void *)(uintptr_t)(blk + 0x5E8u + 4u * i), TLS_CASE_GXC_POIS2 | i);
+    }
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    tls_be32_st((void *)(uintptr_t)w2, 0u);
+    GXSetCurrentMtx(0x0000003Fu);
+    ok(tls_be32_ld((const void *)(uintptr_t)(w1 - 0x04u)) == (TLS_CASE_GXC_POIS1 | 5u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w1 + 0x04u)) == (TLS_CASE_GXC_POIS1 | 7u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 - 0x04u)) == (TLS_CASE_GXC_POIS2 | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 + 0x04u)) == (TLS_CASE_GXC_POIS2 | 6u),
+       "the words just below and just above BOTH fields still hold the poison: two 4-byte stores "
+       "and nothing else, at two displacements 0x57C apart");
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x0000003Fu,
+       "and the all-six argument fills the field: 0x3F - the widest insert in the family, four bits "
+       "wider than AP-GY's");
+
+    /* ---- THE POINTER IS READ: a second block receives the writes ---------------------------------- */
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GXC_OFF1), 0u);
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GXC_OFF2), 0u);
+    tls_be32_st((void *)(uintptr_t)w1, 0x12345678u);
+    tls_be32_st((void *)&__GXData, blk2);
+    GXSetCurrentMtx(0x00000015u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GXC_OFF1)) == 0x00000015u &&
+       tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GXC_OFF2)) == 0x04000000u &&
+       tls_be32_ld((const void *)(uintptr_t)w1) == 0x12345678u,
+       "with `__GXData` pointed at a SECOND block the writes land there (0x15 and 0x04000000) and the "
+       "first block is untouched - the body dereferences the pointer it loads");
+
+    tls_be32_st((void *)&__GXData, ptr);                 /* put the image's word back    */
+    ok(tls_be32_ld((const void *)&__GXData) == ptr,
+       "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
+}
+
+/* =============================================================================================
+ * 5c.46 AP-HB (BATCH 52): `test_gx_tex_scale` - `GXSetTexCoordScaleManually` (retail 0x80617200,
+ * `size:0x20` = 32 B, 8 instructions): a THREE-bit field insert into `__GXData+0x254` at value bits
+ * 16..18, and ONE zero-extended `ori 0x6` into `__GXData+0x5FC`.
+ *
+ * **THE TEST'S FIRST JOB IS THE ROTATE, BECAUSE THE ROTATE IS THIS BATCH'S ONLY LIVE ERROR.** At
+ * SH = 16 every OTHER thing AP-GY had to measure is a derived identity - the subtraction fold and the
+ * rotation's direction are both the correct function - so what is left is whether the source is the
+ * argument's LOW THREE BITS (0x1..0x7, moved UP by 16) or the MASK'S OWN BITS (0x10000..0x70000, left
+ * where they are). The two readings disagree on 7 of the case's 9 patterns and agree only on 0 and 8,
+ * which is why the checks below pin exactly those cells:
+ *
+ *     GXSetTexCoordScaleManually(0x00000001u) -> w1 = 0x00010000   (the correct SOURCE)
+ *     GXSetTexCoordScaleManually(0x00010000u) -> w1 = 0x00000000   (the omitted rotate's cell)
+ *     GXSetTexCoordScaleManually(0x00000008u) -> w1 = 0x00000000   (one bit above the source)
+ *
+ * **THE SECOND JOB IS THE ONE `ori`.** `ori` zero-extends its immediate, so 0x6 is bits 1 and 2; an
+ * `oris 0x6` would set bits 17 and 18, and the SIBLING body `fn_80617130` (the very next function in
+ * the retail, `src/GXTexture.c:1082`) writes `0x3` on the SAME word - three different functions, all
+ * pinned below. THE RETAIL'S OWN CALL SITES DO NOT EXERCISE THE FIELD AT ALL (45 `bl` sites, 43
+ * literal: `li r3, 0` x35, `1` x7, `3` x1), so the lattice and this test are the only witnesses that
+ * the field is three bits wide and that its source is the low end of the word.
+ * ============================================================================================= */
+static void test_gx_tex_scale(void) {
+    u32 i, k, bad;
+    u32 ptr;
+    u32 blk = TLS_CASE_GTX_OBJ;
+    u32 blk2 = TLS_CASE_GTX_OBJ + 0x700u;   /* a SECOND block, for the pointer check */
+    u32 w1 = blk + TLS_CASE_GTX_OFF1;
+    u32 w2 = blk + TLS_CASE_GTX_OFF2;
+
+    ok((u32)(uintptr_t)&__GXData == 0x80888718u,
+       "the `__GXData` pointer word is placed at 0x80888718 (the body's first instruction is "
+       "`lwz r4, 376(r2)`: 0x808885A0 + 376)");
+
+    ptr = tls_be32_ld((const void *)&__GXData);          /* the image's own word, saved  */
+    tls_be32_st((void *)&__GXData, blk);                 /* point it at case memory      */
+
+    /* ---- THE THREE SOURCE BITS, ONE AT A TIME, FROM A ZERO WORD --------------------------------- */
+    bad = 0u;
+    for (k = 0; k < 3u; ++k) {
+        tls_be32_st((void *)(uintptr_t)w1, 0u);
+        GXSetTexCoordScaleManually(1u << k);
+        if (tls_be32_ld((const void *)(uintptr_t)w1) != (0x00010000u << k))
+            bad = 1u;
+    }
+    ok(bad == 0u,
+       "each of the three source bits ALONE lands at value bits 16..18 (0x10000, 0x20000, 0x40000) "
+       "from a zero word: the source mask is `rotr(0x70000,16)` = 0x7 and the shift is 16, so the "
+       "field is PPC 13..15 of the ROTATED word - not the argument's bits 16..18");
+
+    /* ---- THE ROTATE - the one statement this body can get wrong ---------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXSetTexCoordScaleManually(0x00010000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "0x00010000 - THE MASK'S OWN BIT - writes NOTHING: the omitted rotate (the mask's numbers taken "
+       "as the SOURCE field) would write 0x00010000 here, and this is the row that separates that "
+       "reading from the body on the lattice's own pattern 6");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXSetTexCoordScaleManually(0x00000008u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "0x00000008 - ONE BIT ABOVE the source field - writes NOTHING either: a four-bit source mask "
+       "(0xF) would put it at 0x00080000. Together with 0x00010000 this is the pair on which the "
+       "omitted rotate is BLIND, which is why the lattice needs both");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    GXSetTexCoordScaleManually(0x00070000u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "the MASK'S OWN VALUE (0x00070000) also writes NOTHING - the omitted rotate's loudest witness: "
+       "it would write 0x00070000, the whole field, where the body writes zero");
+
+    /* ---- THE MASK'S EXTENT, FROM BOTH SIDES ------------------------------------------------------ */
+    tls_be32_st((void *)(uintptr_t)w1, 0x00010000u);
+    GXSetTexCoordScaleManually(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00000000u,
+       "from a word whose bit 16 is SET, argument 0 CLEARS it: the insert replaces the whole three-bit "
+       "field, so a two-bit mask (0x30000) would leave 0x10000 standing - the width error at its bottom");
+
+    tls_be32_st((void *)(uintptr_t)w1, 0xFFFFFFFFu);
+    GXSetTexCoordScaleManually(0x00000005u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xFFFDFFFFu,
+       "from all ones, argument 5 writes 0x50000 into the field and touches no other bit "
+       "(0xFFFFFFFF -> 0xFFF8FFFF | 0x00050000 = 0xFFFDFFFF): three bits, replaced, nothing else");
+
+    /* ---- THE INSERT PRESERVES EVERYTHING ELSE ---------------------------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w1, 0xA5A5A5A0u);
+    GXSetTexCoordScaleManually(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0xA5A0A5A0u,
+       "from 0xA5A5A5A0 (whose field is 0x50000) argument 0 leaves 0xA5A0A5A0: the field is CLEARED "
+       "and every other bit is kept - an OR would leave 0xA5A5A5A0");
+
+    /* ---- THE SECOND WORD: ONE `ori`, THREE CANDIDATE FUNCTIONS ---------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w2, 0x00000000u);
+    GXSetTexCoordScaleManually(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x00000006u,
+       "from a ZERO second word the answer is 0x00000006 - `ori` zero-extends its immediate, so it "
+       "sets value bits 1 and 2; an `oris 0x6` would set bits 17 and 18 (0x00060000) and the sibling "
+       "body `fn_80617130`'s `ori 0x3` would set bits 0 and 1 (0x00000003)");
+
+    tls_be32_st((void *)(uintptr_t)w2, 0x5A5A5A5Au);
+    GXSetTexCoordScaleManually(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == 0x5A5A5A5Eu,
+       "from 0x5A5A5A5A the answer is 0x5A5A5A5E: bits 1 and 2 are SET and every other bit is KEPT, so "
+       "the constant is OR'd into, not assigned");
+
+    /* ---- THE CASE'S TWO DESIGNED COINCIDENCES --------------------------------------------------- */
+    tls_be32_st((void *)(uintptr_t)w1, TLS_CASE_GTX_S1_1);
+    GXSetTexCoordScaleManually(tls_case_gtx_pat[2]);
+    ok(tls_case_gtx_pat[2] == 0x00000002u &&
+       (TLS_CASE_GTX_S1_1 & TLS_CASE_GTX_MASK) == (0x00000002u << 16) &&
+       tls_be32_ld((const void *)(uintptr_t)w1) == TLS_CASE_GTX_S1_1,
+       "the case's seed 1 has `s1 = 0x00020000`, whose field is EXACTLY pattern 2's answer, so feeding "
+       "pattern 2 back leaves the whole word UNCHANGED - the insert's no-op cell, and the row on which "
+       "a DROPPED first store is invisible (a named coincidence the lattice is built around)");
+
+    tls_be32_st((void *)(uintptr_t)w2, TLS_CASE_GTX_S2_1);
+    GXSetTexCoordScaleManually(0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)w2) == TLS_CASE_GTX_S2_1 &&
+       (TLS_CASE_GTX_S2_1 & 0x00000006u) == 0x00000006u,
+       "the same seed's `s2 = 0x00060006` ALREADY holds both `ori` bits, so the word is UNCHANGED - the "
+       "column on which an `oris 0x6` is invisible (0x60000 is already set) and the one that lets the "
+       "lattice separate M6 from M8");
+
+    /* ---- THE EXTENT: two 4-byte stores, four poison words untouched ------------------------------- */
+    for (i = 0; i < 8u; ++i) {
+        tls_be32_st((void *)(uintptr_t)(blk + 0x240u + 4u * i), TLS_CASE_GTX_POIS1 | i);
+        tls_be32_st((void *)(uintptr_t)(blk + 0x5E8u + 4u * i), TLS_CASE_GTX_POIS2 | i);
+    }
+    tls_be32_st((void *)(uintptr_t)w1, 0u);
+    tls_be32_st((void *)(uintptr_t)w2, 0u);
+    GXSetTexCoordScaleManually(0x00000007u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(w1 - 0x04u)) == (TLS_CASE_GTX_POIS1 | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w1 + 0x04u)) == (TLS_CASE_GTX_POIS1 | 6u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 - 0x04u)) == (TLS_CASE_GTX_POIS2 | 4u) &&
+       tls_be32_ld((const void *)(uintptr_t)(w2 + 0x04u)) == (TLS_CASE_GTX_POIS2 | 6u),
+       "the words just below and just above BOTH fields still hold the poison: two 4-byte stores and "
+       "nothing else, at two displacements 0x3A8 apart");
+    ok(tls_be32_ld((const void *)(uintptr_t)w1) == 0x00070000u,
+       "and the all-three argument fills the field: 0x00070000 - the widest insert this body can do, "
+       "and the value the omitted rotate would produce from the WRONG argument");
+
+    /* ---- THE POINTER IS READ: a second block receives the writes ---------------------------------- */
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GTX_OFF1), 0u);
+    tls_be32_st((void *)(uintptr_t)(blk2 + TLS_CASE_GTX_OFF2), 0u);
+    tls_be32_st((void *)(uintptr_t)w1, 0x12345678u);
+    tls_be32_st((void *)&__GXData, blk2);
+    GXSetTexCoordScaleManually(0x00000003u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GTX_OFF1)) == 0x00030000u &&
+       tls_be32_ld((const void *)(uintptr_t)(blk2 + TLS_CASE_GTX_OFF2)) == 0x00000006u &&
+       tls_be32_ld((const void *)(uintptr_t)w1) == 0x12345678u,
+       "with `__GXData` pointed at a SECOND block the writes land there (0x00030000 and 0x00000006) and "
+       "the first block is untouched - the body dereferences the pointer it loads");
+
+    tls_be32_st((void *)&__GXData, ptr);                 /* put the image's word back    */
+    ok(tls_be32_ld((const void *)&__GXData) == ptr,
+       "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -5212,6 +5521,20 @@ int main(void) {
      * `0.0f - a`), the three slots' distinctness, the extent at both ends, the designed seed-equals-
      * answer row, and a second object. Case memory only, so nothing is restored. */
     test_gx_light_neg();
+    tls_flush();
+    /* AP-HA: A SIX-BIT INSERT AT THE DEGENERATE ROTATE - the field's width from BOTH sides (the
+     * retail's 35 call sites all pass 0, so the lattice is the only witness), the insert's
+     * preservation, `oris 0x400` as bit 26 rather than bit 10, the store extent at two
+     * displacements, and a second block. It restores the image's `__GXData` word at the end, because
+     * the image's `.bss` is shared with the other tests that plant it. */
+    test_gx_current_mtx();
+    tls_flush();
+    /* AP-HB: A THREE-BIT INSERT AT SH = 16 AND ONE `ori` - **THE ROTATE IS THE WHOLE TEST**, because
+     * this is the one batch whose live error is the rotate being OMITTED: the mask's own bits
+     * (0x10000..0x70000) must write NOTHING while the same bits at the source (0x1..0x7) must land at
+     * 16..18. `ori 0x6` is pinned against the sibling's `ori 0x3` and against an `oris 0x6`. It
+     * restores the image's `__GXData` word at the end (trap (RRRR)). */
+    test_gx_tex_scale();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

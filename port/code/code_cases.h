@@ -692,7 +692,57 @@ enum tls_case_fn {
      * words around the 12-byte window, and the readback is `sd= a= b= c= w0= w1= w2= lo= hi=`. */
     TLS_CASE_GXNEG = 71,         /* fn_806159A0 (retail 0x806159A0) */
 
-    TLS_CASE_KINDS = 72
+    /* 5c.46 AP-HA (BATCH 51): `GXSetCurrentMtx` - retail 0x80618400, `size:0x20` = 32 B, **8
+     * instructions**, `src/GXTev.c:1089`. The AP-GY shape ONE FIELD WIDER and at the DEGENERATE
+     * ROTATE: a 6-bit insert into `__GXData+0x80` from the argument's **LOW SIX BITS**
+     * (`rlwimi r0,r3,0,26,31` - mask 0x3F, SH = 0, so `rotr(mask, 0) == mask`), then
+     * `oris r0,r0,0x400` into `__GXData+0x5FC`. NO return word (r3 is read, not written), so the
+     * compared fields are the TWO words the body rewrites plus the two poison words around EACH.
+     * Its report arm is `arg= s1= s2= w1= w2= l1= h1= l2= h2=` (see the arm).
+     *
+     * **SH = 0 IS THE BATCH'S FINDING AND IT IS A REFUSAL**: AP-GY's two wrong folds both subtract
+     * the shift from the destination's PPC bit numbers, so at SH = 0 they are the CORRECT function on
+     * every input - the census ASSERTS their blindness is 28 of 28 and the mutation suite does not
+     * pretend to measure them. What remains observable is the mask's EXTENT, which is why the
+     * pattern axis carries a bit ABOVE the field (`0x40`) as well as each of the six bits alone.
+     *
+     * THE LATTICE IS 7 ARGUMENT PATTERNS x 2 SEEDS AT +0x80 x 2 SEEDS AT +0x5FC = 28 CELLS, exactly
+     * the ordinal count kind 72 gets once `TLS_CASE_KINDS` is 73 (`2 048 / 73` leaves 28), so every
+     * cell is visited and the census prints `28 of 28`. */
+    TLS_CASE_GXCURMTX = 72,      /* GXSetCurrentMtx (retail 0x80618400) */
+
+    /* 5c.46 AP-HB (BATCH 52): `GXSetTexCoordScaleManually` - retail 0x80617200,
+     * `config/symbols.txt:14333` (`size:0x20` = 32 B), **8 instructions**, `src/GXTexture.c:1088`.
+     * A 3-bit insert into `__GXData+0x254` from the argument's **LOW THREE BITS**
+     * (`rlwimi r0,r3,16,13,15` - destination mask PPC 13..15 = 0x00070000, source mask
+     * `rotr(0x70000,16)` = 0x00000007, shift 16), then ONE `ori` (**0x6**, bits 1 and 2 - NOT an
+     * `oris`) into `__GXData+0x5FC`. NO return word (r3 is read, not written), so the compared
+     * fields are the TWO words the body rewrites plus the two poison words around EACH. Its report
+     * arm is `arg= s1= s2= w1= w2= l1= h1= l2= h2=` (see the arm).
+     *
+     * **SH = 16 IS THE SECOND DEGENERATE SHIFT, AND IT REFUSES BOTH OF AP-GY'S WRONG FOLDS**: the
+     * subtraction fold is an identity because PPC 13..15 +-16 are both 29..31 (2*SH = 0 mod 32), and
+     * `rotl(x,16) == rotr(x,16)` for every word, so the rotation's direction has no observable. Both
+     * are asserted blind on every row by `build/a6_shape.py` and REFUSED, not measured. What IS live
+     * is the rotate OMITTED (`arg & 0x70000`), blind only on arguments 0 and 8.
+     *
+     * THE LATTICE IS 9 ARGUMENT PATTERNS x 3 SEED PAIRS = 27 CELLS, exactly the ordinal count kind
+     * 73 gets once `TLS_CASE_KINDS` is 74 (`2 048 = 74*27 + 50`, so kinds 50..73 get 27), so every
+     * cell is visited exactly once and the census prints `27 of 27`.
+     *
+     * **(KKKKKK) IS PAID BY THIS KIND, AND THE BILL WAS *OPTION (a)*.** `TLS_CASE_KINDS` 73 -> 74
+     * takes kinds 50..73 from 28 rows to 27 and kinds 0..3 from 29 to 28, and the two LANDED
+     * exactly-28-cell designs - kind 70 (AP-GY) and kind 72 (AP-HA) - each lose ONE cell:
+     * measured, both lose `(pattern 6, s1 = the second seed, s2 = the second seed)`, because
+     * ordinal 27 of each is no longer generated. `build/a27_bill.py` re-derived both lattices at 27
+     * rows and **neither gained a blindness collision** (the ADJACENT blindness sets stay
+     * distinct), so the bill is the SMALL one: `build/a24_third.py`'s and `build/a26_third.py`'s
+     * `len(cell) != len(pats) * 4` assertion now DERIVES the reachable cell count from
+     * `TLS_CASE_KINDS` and `CASES` instead of assuming the full 28. `CASES` did NOT move, so the
+     * fixture table and every historical record's own numbers stand as measured. */
+    TLS_CASE_GTXSCALE = 73,      /* GXSetTexCoordScaleManually (retail 0x80617200) */
+
+    TLS_CASE_KINDS = 74
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -3497,11 +3547,263 @@ static unsigned int tls_case_gxn_hi_seed(unsigned int index) {
     return tls_case_gxn_sd(index) ? 0u : TLS_CASE_GXN_POIS2;
 }
 
+/* =============================================================================================
+ * 5c.46 AP-HA: `GXSetCurrentMtx` (retail 0x80618400) - THE BLOCK AND THE LATTICE.
+ *
+ * The body inserts the argument's LOW SIX BITS into `__GXData+0x80` (`rlwimi r0,r3,0,26,31`: mask
+ * PPC 26..31 = 0x3F and SH = 0, so `rotr(mask, 0) == mask`) and then ORs `0x04000000` into
+ * `__GXData+0x5FC` (`oris r0,r0,0x400`). Both fields are at the SAME displacements as AP-GY's body's
+ * two fields, which is why the case can reuse that block's shape - and why the two kinds can be told
+ * apart by their words alone: the masks are 6-bit vs 3-bit and the constants are bit 26 vs bits 24/2.
+ *
+ * So the case owns THREE things:
+ *
+ *   (1) THE POINTER WORD `__GXData` at the image's own `.sda21` address 0x80888718, pointed at the
+ *       case's block - the same handoff AP-GN's kind 58, AP-GY's kind 70 and AP-GZ's kind 71 make.
+ *   (2) TWO SEED WORDS, one per field, and each seed axis is the blind half of a DIFFERENT mutation:
+ *         `s1 = 0x00000000` - an insert and an OR are the SAME function on this half (with nothing in
+ *             the word there is nothing for the OR to fail to clear);
+ *         `s1 = 0xA5A5A5A0` - every bit OUTSIDE the six-bit field is set and the field itself is
+ *             **EXACTLY 0x20, i.e. pattern 5's bit**, so `(pattern 5, s1 = this)` is the insert's
+ *             NO-OP cell: the word is written back to what it already held, which is a named
+ *             coincidence (the same design AP-GY's lattice has) and NOT an oversight. Off pattern 5
+ *             this seed witnesses both the CLEARING (bits 0..5 that the argument does not set are
+ *             cleared) and the PRESERVATION (every bit above 5 survives) at once;
+ *         `s2 = 0x00000000` - the second field's coincidence: `0 | 0x04000000` is also what an
+ *             ASSIGNMENT writes;
+ *         `s2 = 0xA5A5A5A5` - **it holds BOTH candidate bits already** (bit 26 for `oris 0x400`, bit
+ *             10 for a mis-shifted `ori 0x400`), so the correct answer is the seed unchanged and a
+ *             dropped 16-bit shift is invisible there - the same coincidence AP-GY's `s2` axis has,
+ *             one constant apart.
+ *   (3) THE ARGUMENT, seven patterns. **THE RETAIL NEVER PASSES A NONZERO FIELD** - all 35 `bl` sites
+ *       pass `li r3, 0` - so the lattice is the ONLY place the six-bit field is ever exercised, and it
+ *       must carry each bit ALONE (or the field is indistinguishable from a constant 0):
+ *
+ *        idx  argument   what the pattern is FOR
+ *         0  00000001     field bit 0 alone
+ *         1  00000002     field bit 1 alone
+ *         2  00000004     field bit 2 alone
+ *         3  00000008     field bit 3 alone
+ *         4  00000010     field bit 4 alone
+ *         5  00000020     field bit 5 alone - the TOP of the six-bit field
+ *         6  00000040     ONE BIT ABOVE THE FIELD: the mask's EXTENT witness
+ *
+ *       Pattern 6 is the batch's SH = 0 answer to (HHHHHH): the two wrong FOLDS that AP-GY had to
+ *       measure are the identity here (both subtract SH from the destination's bit numbers, and SH is
+ *       0), so the only field error left with an observable is WIDTH - a five-bit mask loses bit 5 of
+ *       the seed (witnessed by pattern 5), a seven-bit mask reaches bit 6 (witnessed by pattern 6,
+ *       where the correct answer keeps the seed's bit 6 and writes nothing).
+ *
+ * 7 x 2 x 2 = 28 cells, which is EXACTLY the ordinal count kind 72 gets once `TLS_CASE_KINDS` is 73
+ * (`2 048 / 73` leaves 28 for every kind from 4 up), all of them from the constant.
+ * ============================================================================================= */
+#define TLS_CASE_GXC_OBJ   (TLS_CASE_SCRATCH + 0x52000u)  /* the fake __GXData block, 0x608 used */
+#define TLS_CASE_GXC_PTR   0x80888718u                    /* `__GXData` itself (.sda21), as AP-GN */
+#define TLS_CASE_GXC_OFF1  0x80u                          /* the 6-bit field's word             */
+#define TLS_CASE_GXC_OFF2  0x5FCu                         /* the OR'd bit's word                */
+#define TLS_CASE_GXC_S1_1  0xA5A5A5A0u                    /* seed 1: every bit but the field set, and
+                                                           * the field is EXACTLY 0x20 = pattern 5, so
+                                                           * that cell is the insert's NO-OP          */
+#define TLS_CASE_GXC_S2_1  0xA5A5A5A5u                    /* seed 2: BOTH candidate bits ALREADY SET */
+#define TLS_CASE_GXC_OR    0x04000000u                    /* `oris 0x400` = value bit 26         */
+#define TLS_CASE_GXC_MASK  0x0000003Fu                    /* PPC 26..31, the six-bit field       */
+#define TLS_CASE_GXC_PATS  7u
+#define TLS_CASE_GXC_POIS1 0xC1C10000u                    /* the poison run around +0x80         */
+#define TLS_CASE_GXC_POIS2 0xC2C20000u                    /* the poison run around +0x5FC        */
+
+static const unsigned int tls_case_gxc_pat[TLS_CASE_GXC_PATS] = {
+    0x00000001u,   /* field bit 0 alone                                     */
+    0x00000002u,   /* field bit 1 alone                                     */
+    0x00000004u,   /* field bit 2 alone                                     */
+    0x00000008u,   /* field bit 3 alone                                     */
+    0x00000010u,   /* field bit 4 alone                                     */
+    0x00000020u,   /* field bit 5 alone - the TOP of the field              */
+    0x00000040u,   /* ONE BIT ABOVE the field: the mask's EXTENT witness     */
+};
+
+static unsigned int tls_case_gxc_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_GXC_PATS;
+}
+static unsigned int tls_case_gxc_arg(unsigned int index) {
+    return tls_case_gxc_pat[tls_case_gxc_row(index)];
+}
+static unsigned int tls_case_gxc_s1sel(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_GXC_PATS) % 2u;
+}
+static unsigned int tls_case_gxc_s2sel(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / (TLS_CASE_GXC_PATS * 2u)) % 2u;
+}
+static unsigned int tls_case_gxc_s1(unsigned int index) {
+    return tls_case_gxc_s1sel(index) ? TLS_CASE_GXC_S1_1 : 0u;
+}
+static unsigned int tls_case_gxc_s2(unsigned int index) {
+    return tls_case_gxc_s2sel(index) ? TLS_CASE_GXC_S2_1 : 0u;
+}
+
+/* =============================================================================================
+ * 5c.46 AP-HB (BATCH 52): kind 73 - `GXSetTexCoordScaleManually` (retail **0x80617200**, 32 B,
+ * 8 instructions, `src/GXTexture.c:1088`).
+ *
+ * THE BODY: `lwz r4, __GXData` / `lwz r0, 0x254(r4)` / `rlwimi r0, r3, 16, 13, 15` / `stw` /
+ * `lwz r0, 0x5fc(r4)` / **`ori r0, r0, 0x6`** (ONE `ori`, NO `oris`) / `stw` / `blr`, i.e.
+ *
+ *     w(+0x254) = (w & ~0x00070000) | ((arg & 0x7) << 16)
+ *     w(+0x5FC) = w | 0x00000006
+ *
+ * THE DERIVATION, and it is the same one AP-GY's and AP-HA's batches established: the mask's numbers
+ * are PPC (MSB-first), so `13..15` is value bits 18..16 = **0x00070000**; the SOURCE mask is that
+ * mask ROTATED BACK by SH = 16, `rotr32(0x70000, 16)` = **0x00000007**; and the shift derived from
+ * the two masks' lowest set bits is **16**. `build/a27_third.py` re-derives all three from the retail
+ * text and asserts them.
+ *
+ * **(HHHHHH) AT SH = 16: TWO DERIVED REFUSALS, NOT TWO MEASUREMENTS.** Both of AP-GY's wrong folds
+ * are built by moving the destination's bit numbers by SH. Here 2*SH = 32 = 0 (mod 32), so
+ * `13..15 + 16` and `13..15 - 16` are BOTH `29..31` - the subtraction fold IS the correct function -
+ * and `rotl(x, 16) == rotr(x, 16)` for every word, so reversing the rotation is also the correct
+ * function. A mutation for either is a difference with NO OBSERVABLE; the census ASSERTS both are
+ * blind on 27 of 27 rows and the mutation suite REFUSES them with a derived prediction of 0.
+ *
+ * **WHAT IS LIVE IS THE ROTATE OMITTED** - `(arg & 0x00070000)` where the body computes
+ * `(arg & 0x7) << 16`. It is blind only on `0x00000000` and `0x00000008`, MEASURED (6 of 27 rows),
+ * which is exactly the handover's "differs on 7 of the 9 patterns".
+ *
+ * THE NINE ARGUMENT PATTERNS, and what each is FOR:
+ *
+ *        idx  argument    what the pattern is FOR
+ *         0  00000000    the all-zero cell: the insert writes 0, and BOTH blind mutations need it
+ *         1  00000001    source bit 0 alone -> destination bit 16
+ *         2  00000002    source bit 1 alone -> destination bit 17, and against seed 1 (whose field
+ *                        IS 0x00020000) this is THE INSERT'S NO-OP CELL
+ *         3  00000004    source bit 2 alone -> destination bit 18, the TOP of the field
+ *         4  00000007    all three source bits: the widest insert this body can perform
+ *         5  00000008    ONE BIT ABOVE THE FIELD: writes nothing, and it is the SECOND row on which
+ *                        the omitted rotate is invisible (0x8 & 0x70000 == 0)
+ *         6  00010000    the MASK'S OWN POSITION one bit LOW: an omitted rotate would write it
+ *         7  00070000    the MASK'S OWN VALUE: the omitted rotate's loudest witness (0x70000)
+ *         8  00060000    two bits of the mask, one CLEAR - separates "the mask's bits as the source"
+ *                        from "the argument's low bits, shifted"
+ *
+ * THE THREE SEED PAIRS, each carrying a NAMED COINCIDENCE that is the blind half of a DIFFERENT
+ * mutation (the AP-GY/AP-HA idiom, one kind later):
+ *
+ *        seed 0  s1 = 00000000  s2 = 00000000   the plain cell: the field clear, the second word clear
+ *        seed 1  s1 = 00020000  s2 = 00060006   s1's field is pattern 2's answer, so pattern 2 leaves
+ *                                               the word UNCHANGED (the insert's no-op cell); and
+ *                                               s2 ALREADY HOLDS BOTH `ori` bits, so `oris 0x6`
+ *                                               instead of `ori 0x6` is invisible on this whole column
+ *        seed 2  s1 = A5A5A5A0  s2 = A5A5A5A5   every bit but the field set, and s2's bits 0,1,2 all
+ *                                               set - which is the row where the SIBLING body's
+ *                                               `ori r3,r3,0x3` (fn_80617130, the very next function
+ *                                               in the retail, on the SAME +0x5FC word) agrees with
+ *                                               `ori 0x6` and cannot be told from it
+ *
+ * 9 x 3 = 27 cells, which is EXACTLY the ordinal count kind 73 gets once `TLS_CASE_KINDS` is 74
+ * (`2 048 = 74*27 + 50`, so every kind from 50 up gets 27), all of them from the constant.
+ * ============================================================================================= */
+#define TLS_CASE_GTX_OBJ   (TLS_CASE_SCRATCH + 0x53000u)  /* the fake __GXData block, 0x608 used */
+#define TLS_CASE_GTX_PTR   0x80888718u                    /* `__GXData` itself (.sda21), as AP-GN */
+#define TLS_CASE_GTX_OFF1  0x254u                         /* the 3-bit field's word              */
+#define TLS_CASE_GTX_OFF2  0x5FCu                         /* the `ori`'d bits' word              */
+#define TLS_CASE_GTX_MASK  0x00070000u                    /* PPC 13..15, the three-bit field     */
+#define TLS_CASE_GTX_SRC   0x00000007u                    /* rotr(0x70000, 16): the source mask  */
+#define TLS_CASE_GTX_OR    0x00000006u                    /* ONE `ori` - 0x6, bits 1 and 2       */
+#define TLS_CASE_GTX_PATS  9u
+#define TLS_CASE_GTX_SEEDS 3u
+#define TLS_CASE_GTX_S1_1  0x00020000u                    /* seed 1's s1: pattern 2's own field,
+                                                           * so that cell is the insert's no-op  */
+#define TLS_CASE_GTX_S2_1  0x00060006u                    /* seed 1's s2: BOTH `ori` bits already
+                                                           * set, and a `oris 0x6` would be too  */
+#define TLS_CASE_GTX_S1_2  0xA5A5A5A0u                    /* seed 2's s1: every other bit set    */
+#define TLS_CASE_GTX_S2_2  0xA5A5A5A5u                    /* seed 2's s2: bits 0,1,2 all set, the
+                                                           * sibling `ori 0x3`'s blind half      */
+#define TLS_CASE_GTX_POIS1 0xB3B30000u                    /* the poison run around +0x254        */
+#define TLS_CASE_GTX_POIS2 0xB4B40000u                    /* the poison run around +0x5FC        */
+
+static const unsigned int tls_case_gtx_pat[TLS_CASE_GTX_PATS] = {
+    0x00000000u,   /* the all-zero cell                                             */
+    0x00000001u,   /* source bit 0 alone -> destination bit 16                      */
+    0x00000002u,   /* source bit 1 alone -> destination bit 17 (seed 1's no-op)      */
+    0x00000004u,   /* source bit 2 alone -> destination bit 18, the field's top       */
+    0x00000007u,   /* all three source bits: the widest insert                       */
+    0x00000008u,   /* ONE BIT ABOVE the field: writes nothing                        */
+    0x00010000u,   /* the mask's position ONE BIT LOW                                */
+    0x00070000u,   /* the mask's OWN VALUE: the omitted rotate's loudest witness      */
+    0x00060000u,   /* two mask bits, one clear                                       */
+};
+
+static unsigned int tls_case_gtx_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_GTX_PATS;
+}
+static unsigned int tls_case_gtx_arg(unsigned int index) {
+    return tls_case_gtx_pat[tls_case_gtx_row(index)];
+}
+static unsigned int tls_case_gtx_seed(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_GTX_PATS) % TLS_CASE_GTX_SEEDS;
+}
+static unsigned int tls_case_gtx_s1(unsigned int index) {
+    unsigned int s = tls_case_gtx_seed(index);
+    return s == 1u ? TLS_CASE_GTX_S1_1 : (s == 2u ? TLS_CASE_GTX_S1_2 : 0u);
+}
+static unsigned int tls_case_gtx_s2(unsigned int index) {
+    unsigned int s = tls_case_gtx_seed(index);
+    return s == 1u ? TLS_CASE_GTX_S2_1 : (s == 2u ? TLS_CASE_GTX_S2_2 : 0u);
+}
+
 /* Write the operands of case `index` into guest memory through `store`. */static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_GTXSCALE) {
+        /* AP-HB: `GXSetTexCoordScaleManually`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM - and above
+         * AP-HA's arm, which held that position - for the thirty-fourth time (traps (VV)/(TT)).
+         *
+         * IT PLANTS THE POINTER WORD AT THE IMAGE'S OWN ADDRESS, because the body's FIRST
+         * instruction is `lwz r4, __GXData` and the image's `.bss` holds zero there: without it the
+         * body would dereference guest address 0.
+         *
+         * IT POISONS EIGHT WORDS AROUND EACH FIELD and then seeds the field itself, so the report's
+         * `l1=`/`h1=`/`l2=`/`h2=` are poison survivors: a `stw` that moved or widened is a differing
+         * word rather than an assumption (trap (WWWW)). The runs start at `+0x240` and `+0x5E8` - the
+         * same starts AP-GY's arm uses, so the boundary INDICES are 4 and 6 in both - but the poison
+         * CONSTANTS are this kind's own (0xB3B3/0xB4B4), so kind 70 and kind 73 cannot be confused
+         * for one another by their extent words. The two runs cannot collide (`+0x254` and `+0x5FC`
+         * are 0x3A8 apart) and the block is 0x608 bytes of `TLS_CASE_GTX_OBJ`, which is above
+         * AP-HA's last block (`+0x52000`). */
+        unsigned int j;
+        for (j = 0; j < 8u; ++j)
+            store(TLS_CASE_GTX_OBJ + 0x240u + 4u * j, TLS_CASE_GTX_POIS1 | j);
+        store(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF1, tls_case_gtx_s1(index));
+        for (j = 0; j < 8u; ++j)
+            store(TLS_CASE_GTX_OBJ + 0x5E8u + 4u * j, TLS_CASE_GTX_POIS2 | j);
+        store(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF2, tls_case_gtx_s2(index));
+        store(TLS_CASE_GTX_PTR, TLS_CASE_GTX_OBJ);
+        return;
+    }
+    if (fn == TLS_CASE_GXCURMTX) {
+        /* AP-HA: `GXSetCurrentMtx`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM - and above AP-GZ's
+         * arm, which held that position - for the thirty-third time (traps (VV)/(TT)).
+         *
+         * IT PLANTS THE POINTER WORD AT THE IMAGE'S OWN ADDRESS, because the body's FIRST
+         * instruction is `lwz r4, __GXData` and the image's `.bss` holds zero there: without it the
+         * body would dereference guest address 0.
+         *
+         * IT POISONS EIGHT WORDS AROUND EACH FIELD and then seeds the field itself, so the report's
+         * `l1=`/`h1=`/`l2=`/`h2=` are poison survivors: a `stw` that moved or widened is a differing
+         * word rather than an assumption (trap (WWWW)). The first run starts at `+0x68`, so the
+         * field's own word (`+0x80`) and BOTH of its neighbours (`+0x7C`, `+0x84`) are inside it and
+         * the seed is written LAST - the same shape AP-GY's `+0x240` run has around `+0x254`. The two
+         * runs cannot collide (`+0x80` and `+0x5FC` are 0x57C apart) and the block is 0x608 bytes of
+         * `TLS_CASE_GXC_OBJ`, which is above AP-GZ's last block (`+0x51000`). */
+        for (i = 0; i < 8; ++i)
+            store(TLS_CASE_GXC_OBJ + 0x68u + 4u * i, TLS_CASE_GXC_POIS1 | i);
+        store(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF1, tls_case_gxc_s1(index));
+        for (i = 0; i < 8; ++i)
+            store(TLS_CASE_GXC_OBJ + 0x5E8u + 4u * i, TLS_CASE_GXC_POIS2 | i);
+        store(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF2, tls_case_gxc_s2(index));
+        store(TLS_CASE_GXC_PTR, TLS_CASE_GXC_OBJ);
+        return;
+    }
     if (fn == TLS_CASE_GXNEG) {
         /* AP-GZ: `fn_806159A0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the thirty-second
          * time (traps (VV)/(TT)).
@@ -4972,6 +5274,84 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_GTXSCALE) {
+        /* AP-HB: `GXSetTexCoordScaleManually`'s payload - NINE fields, INPUTS FIRST and ANSWERS
+         * LAST so a reader can check the derivation left to right and a third reading can
+         * recompute both answers from the printed inputs alone:
+         *
+         *   `arg=`  THE ARGUMENT WORD, and also the pattern's NAME: the nine patterns are pairwise
+         *           distinct, so a separate `pat=` label would be a second statement of the same
+         *           fact (kind 72 makes the same argument one kind earlier). A label that could
+         *           disagree with the word it labels is a field that can be wrong.
+         *   `s1=`   the seed word at `+0x254` BEFORE the call (one of 0, 0x00020000, 0xA5A5A5A0).
+         *   `s2=`   the seed word at `+0x5FC` BEFORE the call (0, 0x00060006 or 0xA5A5A5A5).
+         *   `w1=`   the word at `+0x254` AFTER the call: **the argument's low three bits at value
+         *           bits 16..18, and every other bit of `s1` preserved**. A two-bit mask, a mask one
+         *           bit high, an omitted rotate, an OR and a clobbered word are five different values
+         *           here - and the omitted rotate is the one this body exists to measure.
+         *   `w2=`   the word at `+0x5FC` AFTER the call: `s2 | 0x00000006`. An assignment, an
+         *           `oris 0x6` (bits 17 and 18), or the SIBLING body's `ori 0x3` are three different
+         *           functions, each with its own blind column in the seed axis.
+         *   `l1=`/`h1=`  the words at `+0x250` and `+0x258`, and
+         *   `l2=`/`h2=`  the words at `+0x5F8` and `+0x600`: the EXTENT proof at BOTH displacements.
+         *
+         * The return word (field 2 above) is 0 on every row: r3 is an INPUT here, so printing a
+         * fabricated return would be a claim about a register nobody writes. THE POINTER WORD IS NOT
+         * PRINTED - the case wrote it, so printing it would compare the case with itself (trap
+         * (VVV)); what it is FOR is that a wrong read of `__GXData` lands the two stores elsewhere,
+         * and then `w1=`/`w2=` are the poison instead of the answers. */
+        n += __builtin_sprintf(line + n,
+                               " arg=%08X s1=%08X s2=%08X"
+                               " w1=%08X w2=%08X l1=%08X h1=%08X l2=%08X h2=%08X",
+                               tls_case_gtx_arg(index),
+                               tls_case_gtx_s1(index), tls_case_gtx_s2(index),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF1),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF2),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF1 - 0x04u),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF1 + 0x04u),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF2 - 0x04u),
+                               read(TLS_CASE_GTX_OBJ + TLS_CASE_GTX_OFF2 + 0x04u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
+    if (fn == TLS_CASE_GXCURMTX) {
+        /* AP-HA: `GXSetCurrentMtx`'s payload - EIGHT fields, INPUTS FIRST and ANSWERS LAST:
+         *
+         *   `arg=`  THE ARGUMENT WORD. It is also the pattern's NAME: the seven patterns are
+         *           pairwise distinct, so a separate `pat=` label would be a second statement of the
+         *           same fact (kind 70 prints one because its `p`/`m` folds make the argument ambiguous
+         *           to a reader - here the word IS the label, and a label that could disagree with the
+         *           word it labels is a field that can be wrong).
+         *   `s1=`   the seed word at `+0x80` BEFORE the call (0 or 0xA5A5A5A0 - the second of which
+         *           has the field exactly 0x20, so pattern 5 writes it back unchanged).
+         *   `s2=`   the seed word at `+0x5FC` BEFORE the call (0 or 0xA5A5A5A5).
+         *   `w1=`   the word at `+0x80` AFTER the call: **the argument's low six bits in PPC 26..31
+         *           and every other bit of `s1` preserved**. A narrow mask, a wide mask, a mask one
+         *           bit high, an OR and a clobbered word are five different values here.
+         *   `w2=`   the word at `+0x5FC` AFTER the call: `s2 | 0x04000000`. An assignment, or an
+         *           `ori 0x400` whose 16-bit shift was dropped (bit 10), is a different word.
+         *   `l1=`/`h1=`  the words at `+0x7C` and `+0x84`, and
+         *   `l2=`/`h2=`  the words at `+0x5F8` and `+0x600`: the EXTENT proof at BOTH displacements.
+         *
+         * The return word (field 2 above) is 0 on every row: r3 is an INPUT here, so printing a
+         * fabricated return would be a claim about a register nobody writes. THE POINTER WORD IS NOT
+         * PRINTED - the case wrote it, so printing it would compare the case with itself (trap (VVV));
+         * what it is FOR is that a wrong read of `__GXData` lands the two stores elsewhere, and then
+         * `w1=`/`w2=` are the poison instead of the answers. */
+        n += __builtin_sprintf(line + n,
+                               " arg=%08X s1=%08X s2=%08X"
+                               " w1=%08X w2=%08X l1=%08X h1=%08X l2=%08X h2=%08X",
+                               tls_case_gxc_arg(index),
+                               tls_case_gxc_s1(index), tls_case_gxc_s2(index),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF1),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF2),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF1 - 0x04u),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF1 + 0x04u),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF2 - 0x04u),
+                               read(TLS_CASE_GXC_OBJ + TLS_CASE_GXC_OFF2 + 0x04u));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_GXNEG) {
         /* AP-GZ: `fn_806159A0`'s payload - NINE fields, inputs first and answers last:
          *

@@ -137,6 +137,28 @@ def resolve(name, cfg, smap):
     return None, 0, 'NOT-FOUND'
 
 
+def resolve_operand(opnd, cfg, smap):
+    """An `asm` operand's SYMBOL -> absolute guest address, or None.
+
+    **AP-HC**: the retail renders an absolute-address pair as `lis rX, <high>` + `addi rX, rX, <low>`,
+    so the SYMBOL never appears in the stream - which is why the `.sda21`-only detector above saw one
+    address in a body that touches seven. The decomp's `asm` block does name them (`lbl_807C709C@ha`,
+    `dungeon_destroyContext@l`), and `config/symbols.txt` is the table that resolves those names.
+    Accepts `name`, `name@ha`, `name@h`, `name@l`, and `lbl_<hex>`.
+    """
+    t = opnd.strip()
+    t = re.sub(r'@(ha|h|l)$', '', t)
+    m = re.fullmatch(r'lbl_([0-9A-Fa-f]{8})', t)
+    if m:
+        return int(m.group(1), 16)
+    if t in cfg:
+        return cfg[t][0]
+    for a, (n, _sz) in smap.items():
+        if n == t:
+            return a
+    return None
+
+
 def retail_text(addr, size):
     p = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'port_retail.py'),
                         hex(addr), str(size), '--follow'],
@@ -239,10 +261,72 @@ def price(name, cfg, smap, gap, native, placed, rev):
           % (len(dnames), len(uniq), sum(1 for (_e, _n, p) in uniq if not p)))
     for (ea, nm, isplaced) in sorted(uniq):
         print('    %08X  %-28s %s' % (ea, nm, 'placed' if isplaced else 'UNPLACED'))
+    # **AP-HC: A DATA REFERENCE IS NOT ONLY AN `-N(r13)` / `(r2)` ACCESS.** The line above sees the
+    # `.sdata`/`.sda21` forms only, which is what THIS TOOL has always reported - and on `mem_realloc`
+    # that read **2 sites / 1 distinct** for a body that addresses **SEVEN** distinct globals, because
+    # the other six are formed as `lis rX, <high>` + `addi rX, rX, <low>` (the general absolute-address
+    # idiom) and this detector never looked at them. **A body that reads and writes a whole global
+    # struct was priced as if it touched one word.**
+    #
+    # THE ADDRESS IS COMPUTED, NOT LOOKED UP: the retail stream carries NO symbol for these (only the
+    # decomp's `asm` block does), so this tracks the register set by each `lis` and forms
+    # `high << 16 + sign_extend(low)` at every consumer. That is the ISA's own arithmetic and it is why
+    # `lis r5, 32888` + `addi r5, r5, -31336` comes back as 0x80778598 and not as 0x80778598 -+ 0x8000:
+    # **`@ha` is the ADJUSTED half and `addi` SIGN-EXTENDS the low one**, which is the pair's contract.
+    # Interior offsets (`addi r3, r31, 0x138`) are deliberately NOT reported: they are fields of a
+    # struct whose own base is already in the set, and counting them would turn one global into twenty.
+    abs_addrs = []
+    pending = {}
+    for a in insns:
+        rest = body[a][9:].strip()
+        m = re.match(r'lis\s+(r\d+)\s*,\s*(-?\d+)$', rest)
+        if m:
+            pending[m.group(1)] = (int(m.group(2)) & 0xFFFF) << 16
+            continue
+        m = re.match(r'(addi|addis|ori)\s+(r\d+)\s*,\s*(r\d+)\s*,\s*(-?\d+)$', rest)
+        if m:
+            base = pending.get(m.group(3))
+            if base is not None:
+                imm = int(m.group(4))
+                if m.group(1) == 'ori':
+                    v = (base + (imm & 0xFFFF)) & 0xFFFFFFFF
+                elif m.group(1) == 'addis':
+                    v = (base + ((imm & 0xFFFF) << 16)) & 0xFFFFFFFF
+                else:
+                    v = (base + (imm - 0x10000 if imm >= 0x8000 else imm)) & 0xFFFFFFFF
+                pending[m.group(2)] = v
+                abs_addrs.append((a, v))
+            continue
+        for m in re.finditer(r'(-?\d+)\((r\d+)\)', rest):
+            base = pending.get(m.group(2))
+            if base is None:
+                continue
+            imm = int(m.group(1))
+            abs_addrs.append((a, (base + (imm - 0x10000 if imm >= 0x8000 else imm)) & 0xFFFFFFFF))
+    abseen = set()
+    abuniq = []
+    for (_a, ea) in abs_addrs:
+        # A GLOBAL, not an interior field: the address has to BE a symbol's address.
+        if ea in abseen or ea not in smap:
+            continue
+        abseen.add(ea)
+        abuniq.append((ea, smap[ea][0]))
+    abunpl = 0
+    if abuniq:
+        print('  ABSOLUTE ADDRESSES formed by `lis` + `addi` (NOT seen by the line above): %d distinct'
+              % len(abuniq))
+        for (ea, nm) in sorted(abuniq):
+            good = (nm in placed) or (('lbl_%08X' % ea) in placed)
+            if not good:
+                abunpl += 1
+            print('    %08X  %-28s %s' % (ea, nm, 'placed' if good else 'UNPLACED'))
+        total = set(e for (e, _n) in abuniq) | set(e for (e, _n, _p) in uniq)
+        print('  -> this body touches %d distinct data address(es) in TOTAL, %d of them NOT placed'
+              % (len(total), abunpl + sum(1 for (_e, _n, p) in uniq if not p)))
     return {'insns': len(insns), 'calls': len({t for (_a, t) in direct}),
             'gap': len(gap_hits), 'neither': len(unk), 'indirect': len(indirect),
             'saved': 0 if save_lo is None else 32 - save_lo,
-            'unplaced': sum(1 for (_e, _n, p) in uniq if not p)}
+            'unplaced': abunpl + sum(1 for (_e, _n, p) in uniq if not p)}
 
 
 def main(argv):
