@@ -1114,7 +1114,8 @@ armed YES line, `[NativeFifo]` **27 655 053 streams / 1 259 363 038 B / 0 differ
 `[NativeCheck]` 0, no leak, frame block total **37 884 706 with 0 of 118 sampled frames differing**,
 binary **`A305A6E7…`** (`logs_ap/exe_batch72.sha256`), manifests **`21DD1C9A…`** on both copies.
 
-**And Phase 1 has moved FORTY-ONE batches since AP-FC without touching it**: the code layer is now
+**And Phase 1 has moved FORTY-ONE batches since AP-FC without touching it, SEVEN of them in the
+AP-GP..AP-GV session that wrote this brief**: the code layer is now
 **`229 = RESOLVED 65 + still-missing 164`** on the TRACKED baseline — **164 real bodies plus the CRT's
 `WinMain` fallback** — while the LINK itself reads **181 distinct** because `main` landed and pulled its
 20 unwritten callees in, three of which are now paid (**`NEWLY undefined (17)`**, all named).
@@ -1196,17 +1197,20 @@ cannot read the handover or vtx2100: **READ THE FRAME ROWS**, not the RENDER/STA
 ## Then verify the inherit, and stop if any disagrees
 
 ```powershell
-git log --oneline -4                         # HEAD is the AP-GP batch (BATCH 40), which CARRIES this brief; under it are AP-GO (39), AP-GN (38) and AP-GM (37). If the newest commit is not AP-GP, STOP and re-read this file.
+git log --oneline -4                         # HEAD is the AP-GV batch (BATCH 46), which CARRIES this brief; under it are AP-GU (45), AP-GT (44) and AP-GS (43). If the newest commit is not AP-GV, STOP and re-read this file - the batch numbers move every session and this line is the one that goes stale first.
 python tools/port_split_bl.py --check-rows   # 0 of 2259
 python tools/port_reconcile_rows.py          # clean (2887 rows defined)
 Get-FileHash port\native\manifest.tsv, build\manifest_full.tsv   # 21DD1C9A… on both
 Get-FileHash build\recomp\tls_runner.exe     # A305A6E7… = logs_ap\exe_batch72.sha256
 python tools/port_endian.py --scan           # 1140 / 74 / 296 and THREE identities that add up
 python tools/port_image.py                   # the retail DOL census, the stack derivation, the SDA pair
-python tools/port_platform.py                # 5/5 + 31/31, 91 + 49 + 728, link 181 distinct, CALLED 180 = A176+B1+C2+D1, identity 229 = 65 + 164, NEWLY undefined: 17 (all named)
-python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (61 kinds)
-python build/a6_shape.py build/code_check/probe.out   # SHAPE CENSUS: PASS (61 kinds, per-kind 33/34 ; every kind's census checked against ITS formula)
+python tools/port_platform.py                # 5/5 + 33/33, 91 + 49 + 784, link 181 distinct, CALLED 180 = A176+B1+C2+D1, identity 229 = 65 + 164, NEWLY undefined: 17 (all named)
+python tools/port_code_check.py              # cases compared: 2048 ; differing: 0  (68 kinds)
+python build/a6_shape.py build/code_check/probe.out   # SHAPE CENSUS: PASS (68 kinds, per-kind 30/31 ; every kind's census checked against ITS formula)
 python build/a12_third.py                    # THIRD READING (kind 57): 70 compared, 0 mismatched ; sensitivity 12 of 70
+#  NOTE: every a1x/a2x reading and mutation count BELOW was measured at the TLS_CASE_KINDS of ITS batch,
+#  and the ordinal count is a function of that constant (trap (IIIII)) - so a reading re-run today reads a
+#  DIFFERENT number of cases while still being 0-mismatched. That is expected, not a regression.
 python build/a12_mutations.py                # 6 / 2 / 4 / 6 / 6 / 21 differing
 python build/a13_third.py                    # THIRD READING (kind 58): 68 compared, 0 mismatched ; the mask DERIVED from MB/ME
 python build/a13_mutations.py                # 21 / 17 / 17 / 12 / 34 / 21 differing (CASES, not lines)
