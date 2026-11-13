@@ -903,6 +903,27 @@ void GXSetCurrentMtx(u32 id);
  * tree's `(void)` declarations are INERT to `port_code_proto.py` because it is an `asm` body. */
 void GXSetTexCoordScaleManually(u32 coord);
 
+/* 5c.46 AP-HD (BATCH 54): `mem_realloc(old, size)` - retail **0x800846FC**, `config/symbols.txt:1567`
+ * (`size:0x1B8` = **440 B**), **110 instructions**, `src/game_field.c:479`, `port/code/field.c` (its
+ * THIRD body, so the unit count stays 35). The initialisation its siblings perform, then
+ * `fn_800832AC(&record, old, *(record + 4), size)`.
+ *
+ * **IT IS `mem_free`'s BODY WITH ONE ARGUMENT DIFFERENT, AND THAT IS A MEASUREMENT.** A multiset
+ * difference of the two retail streams (110 vs 107 lines) leaves only the frame (0x20 vs 0x10), one
+ * extra saved register (r29), and **`or r6, r30, r30` where `mem_free` has `li r6, 0`** - so the
+ * size travels exactly where the sibling puts a constant. That also makes the sibling-carryover
+ * mutation exact rather than hypothetical: `or r6,r30,r30` -> `li r6,0` is a body already in this
+ * tree.
+ *
+ * NO frame handed to a callee, NO indirect site, ONE branch (the lazy guard), **8 `bl` sites to 4
+ * distinct targets all already native**, and **8 distinct data addresses, ALL placed** (seven via
+ * `lis`/`addi`, one via `.sda21`) - so nothing is placed and no `defsym` is added. The NAME is both
+ * tables' (`mem_realloc` in `config/symbols.txt:1567`; `build/symbols.map` calls it `fn_800846FC`),
+ * so there is no (GGGGGG) decision to make: the tree's name is the one the tree's 734 call sites
+ * use. The canonical signature takes the two integers and returns the callee's `r3`, which is what
+ * the retail leaves there. */
+void *mem_realloc(u32 old, u32 size);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

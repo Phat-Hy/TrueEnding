@@ -8776,3 +8776,210 @@ edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...` o
 `0 of 2 259` rows, reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
 
 
+## 63. AP-HD (BATCH 54): `mem_realloc` IS ITS SIBLING WITH ONE INSTRUCTION CHANGED - and the record could not see that instruction until the case learned to compare the DISPATCH
+
+`mem_realloc` (retail **0x800846FC**, `config/symbols.txt:1567` `size:0x1B8` = **440 B**, **110
+instructions**, `src/game_field.c:479`), the **third body in `port/code/field.c`** - so the unit count
+stays **35**:
+
+```
+0x800846FC  stwu   r1, -32(r1)          ; a 0x20 frame - the siblings' is 0x10
+0x80084710  or     r30, r4, r4          ; the SECOND argument (the size) is kept
+0x80084718  or     r29, r3, r3          ; and the first
+0x8008471C  lbz    r0, -26552(r13)      ; THE LAZY GUARD - the body's only branch
+0x80084724  bc     4, 2, 0x80084880     ; bne -> straight to the tail
+  ...       the ~40-store initialisation: ten scattered stores, a `bdnz` loop of 7 over +0x58..
+            +0xC4, eight more stores at +0xC8..+0xE4, a second `bdnz` loop of 5 over +0x E8..
+            +0x134, five `field_initContext` calls, `[+0x1B0] = 0`, `fn_80082CAC`,
+            `__register_global_object` and the flag byte set to 1
+0x8008488C  or     r6, r30, r30         ; ** THE SIZE - where `mem_free` writes `li r6, 0` **
+0x80084894  bl     0x800832AC           ; fn_800832AC(&record, old, *(record+4), size)
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 35/35 units (a THIRD body in an existing unit)
+                                     91 + 49 + 869 passed (was 858: +11 test_mem_realloc)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (75 kinds, was 74)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 74 27 of 27 (pat, sd, c) cells
+python build/asm_diff.py          -> src vs retail: 110 = 110 instructions / 440 bytes, DIFFERENCES 2
+                                     and BOTH are the `.sda21` SPELLING (`lbl_8087EF08` vs
+                                     `-26552(r13)`) - the body READS and WRITES that byte
+python tools/cite_diff.py         -> 110 in range, 324 cited distinct, 0 uncited
+python build/a29_third.py         -> THIRD READING (kind 74): 54 compared, 0 mismatched, 27 of 27
+                                     cells, 27 DISTINCT digests; derives both loop counts (7 and 5)
+                                     from the operands, all 19 scattered stores' source registers
+                                     from the stream, and asserts the 19/16 multiset difference
+                                     against `mem_free`
+python build/a28_mutations.py     -> FOUR mutations: differ on 18 / 27 / 18 / 27, all AGREE with a
+                                     DERIVED prediction ; control 0 ; ONE refusal at 27 of 27 blind
+python tools/port_code_proto.py   -> 79 = 79 + 0 ; call sites 29 = 18 + 11 (UNCHANGED shape)
+python tools/port_chain.py        -> closure 167 -> 166 bodies ; 74 688 -> 74 248 PPC bytes (-440)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a SEVENTEENTH time)
+python tools/port_code_price.py   -> 181 = 180 + 1             (UNCHANGED)
+```
+
+`port_body_price.py` reads **8 `bl` sites to 4 distinct targets, ALL FOUR NATIVE** (`fn_80082CAC`,
+`fn_800832AC`, `field_initContext`, `__register_global_object`), **0 indirect sites**, and - after
+AP-HC's repair - **8 distinct data addresses, 0 data placements needed**. The one address the tool
+calls UNPLACED is **`dungeon_destroyContext`'s CODE address** (`0x80082BE0`, taken as a value and
+handed to `__register_global_object`), which the LINK resolves and the data layer was never going to
+place.
+
+### 63.1 THE BODY IS THE SIBLING'S, AND THE DIFFERENCE IS ONE INSTRUCTION - MEASURED, NOT ASSERTED
+
+`mem_free` is 0x800844D8 (428 B, 107 instructions) and `field_initGridPoints` is 0x80084A78 (the same
+107 at +0x5A0), both landed in AP-GJ and both in this file. A multiset difference of the two retail
+streams leaves
+
+| | count | what it is |
+|---|---|---|
+| only in `mem_realloc` | **19** | `stwu r1,-32`/`addi r1,r1,32` (the 0x10-wider frame), `stw`/`lwz` of **r29** (one more saved register), `or r30,r4,r4` and `or r29,r3,r3` (both arguments kept), `or r4,r29,r29`, **`or r6, r30, r30`**, the four 0x04-shifted frame slots, and five `bc`s whose targets differ |
+| only in `mem_free` | **16** | the same frame at 0x10, the single saved r30, `or r30,r3,r3`, `or r4,r30,r30`, **`li r6, 0`**, and five `bc`s |
+
+**So the one SEMANTIC difference in the whole body is `or r6, r30, r30` against `li r6, 0`**, and
+`build/a29_third.py` asserts exactly that from the retail text: it disassembles both bodies, takes the
+multiset difference, requires 19/16, and requires `or r6, r30, r30` to be exclusive to this one and
+`li r6, 0` to the sibling. **The first version of that assertion said 19/17 and FAILED** - the honest
+count is 19 and 16, and the correction is in the script. That also makes the mutation set exact rather
+than hypothetical: `M1` is not a guess about what a transcriber might write, it is the body already in
+this file one function up.
+
+### 63.2 THE CASE COULD NOT SEE THE ONE INSTRUCTION THAT MATTERS, AND THE FIX WAS TO COMPARE THE DISPATCH
+
+The first lattice was 3 `(old,size)` pairs x 3 record seeds x 3 call counts = 27 cells, and it read
+`differing: 0` on the first run. Then the mutation suite measured **M1 (`r6 = r30` -> `r6 = 0`, i.e.
+`mem_free`) as invisible on ALL 27 ROWS.** The record after the call does not depend on the fourth
+argument at all - because `fn_800832AC` forwards its arguments through a `bctrl` to a vtable slot, the
+harness's stub answers 0 whatever it is handed, and the RECORD is untouched by the choice.
+
+**That is a lattice defect, not a check defect, and the fix is the observable the layer already had.**
+`alloc_dispatch` passes `(self+off, request, arg3, KIND)` to the callee, so the SIZE arrives as the
+callee's own `r6` - and `code_cases.h` already carries a recorder (`tls_mn_rec`) that keeps `r3..r7`
+plus a digest (`tls_mn_digest`), which kinds 43/44 use as `lg=`. Kind 74 now resets the log in its
+write arm and prints **`n= lost= lg=`**. MEASURED after the change: M1 differs on **18 of 27** rows -
+exactly the rows whose size is not already 0, because on those the mutant's tail call IS the correct
+one (pattern 0's size is 0, the lattice's named coincidence).
+
+**A second, smaller defect came out of the same run**: the saved-LR store's mutation was also
+invisible, because the case poisoned `0x20` bytes of the frame while the body's LAST prologue store is
+`stw r0, 36(r1)` = base+0x04. **The poison run is now `0x40`**, and `fw=` (the word at `r1+0x24`)
+makes it a compared field.
+
+### 63.3 THE LATTICE: 3 x 3 x 3 = 27, AND THE RANGE PROOF IS ONE STATEMENT IN TWO DIRECTIONS
+
+| axis | values | what it drives |
+|---|---|---|
+| `p` | `(old, size)` = `(blk+0x00, 0)`, `(blk+0x40, 4)`, `(blk+0x80, 0x20)` | **pattern 0's size is 0, so on it the tail call IS `mem_free`'s, byte for byte** - the named coincidence, and the cell that makes M1's blindness a derivation |
+| `sd` | the whole record seeded `0xA5A5A5A5`, `0x00000000`, `0xFFFFFFFF` | what the initialisation does NOT overwrite, so a store that moved is a differing digest |
+| `c` | 1, 2 or 3 calls | **the lazy guard**: the flag is seeded to 0, so call 1 initialises and sets it and calls 2..3 take the `bne` |
+
+**FOUR LIVE MUTATIONS, EVERY PREDICTION DERIVED, AND ONE REFUSAL THAT IS THE OTHER HALF OF A PAIR:**
+
+| | mutation | derived blindness | MEASURED differing |
+|---|---|---|---|
+| M1 | **the sibling carryover**: `r6 = 0` | the 9 rows whose size is already 0 | **18 of 27** |
+| M2 | the FLAG STORE dropped | 0 - `fl=` is a compared field | **27 of 27** |
+| M3 | the FIRST zeroing loop 6 times instead of 7 | the 9 rows whose seed is already 0 | **18 of 27** |
+| M4 | the saved-LR store moved one word up | 0 - `fw=` is a compared field | **27 of 27** |
+| - | **REFUSED**: the FIRST loop **8** times instead of 7 | **all 27** | not applied |
+
+**THE REFUSAL IS A DERIVATION FROM THE STORE ORDER**: the extra iteration writes `+0xC8..+0xD4`, and
+the eight-store block that FOLLOWS the loop writes `+0xC8..+0xD4` too - in the retail's own order,
+after the loop. So the extra work is overwritten before anything can read it: a difference with **no
+observable**, which is (JJJJJJ)'s mirror. **So one statement, tested at both ends of its range, is
+blind in nine rows in one direction and in all twenty-seven in the other** - a single-direction test
+would have called the loop correct.
+
+**AND ONE MUTATION WAS DESIGNED AND DROPPED, FOR (JJJJJJ)**: "the SECOND zeroing loop 4 times instead
+of 5" is blind on exactly the same nine seed-0 rows as M3, because both loops write the same VALUE
+into the same KINDS of words - the only axis that can hide either is the seed. Two mutations with one
+blindness set cannot be told apart by this lattice, and the rule is to fix the lattice or the set
+rather than weaken the check. The SET moved: the first loop's two directions give the strictly better
+pair, so the second loop's variant is not carried, and this section is what says so instead of the
+mutation quietly disappearing.
+
+### 63.4 WHAT THE THIRD READING CAN AND CANNOT RECOMPUTE - SAID OUT LOUD
+
+`build/a29_third.py` is the first third reading in the layer whose body ends in a **native call**, and
+that changes what a third reading can be. It RECOMPUTES from the instruction stream: the frame size
+(the `stwu` and the matching `addi r1, r1, N` must agree), **both loop counts** from the
+`addi`/`addi`/`addi`/`subf`/`rlwinm` register flow (`(end + 15 - start) >> 4` = **7** and **5**),
+**all 19 scattered stores' SOURCE REGISTERS** (the first is `stw r7, 28828(r8)` - based on the PAGE,
+not on `r31`, and reading it as a `D(r31)` invented a +0x709C slot and missed +0x0, which the first
+run reported as "the stream does not store to +0x0"), the chain node's address, and which register the
+tail's fourth argument comes from.
+
+It RECOMPUTES from the printed inputs: `sd=`, `old=`, `sz=`, `c=` against `code_cases.h`, and the five
+compared words the INITIALISATION alone decides (`fl=`, `w4=`, `w1B0=`, `head=`, `fw=`).
+
+**IT CANNOT RECOMPUTE `ri=`, `dg=` OR `lg=`** - two digests over the 464-byte record and one over the
+dispatch log - because those depend on what `field_initContext`, `fn_80082CAC` and `fn_800832AC` did.
+**That is not a gap a cleverer reading can close**; it is closed by the case comparing those fields on
+both sides, and by the mutation suite saying whether the case can SEE a difference at all. What the
+reading adds is that no row can be internally inconsistent (five derived words checked on every row)
+and that the digests are **27 distinct values over 27 rows** - a collapsed digest would mean the
+record stopped depending on the lattice. **A reader who wants the full claim should read the three
+instruments together; any one of them alone is weaker than this record says.**
+
+### 63.5 (KKKKKK) PAID AGAIN, AND THIS TIME IT WAS FREE - MEASURED BEFORE THE KIND WAS WRITTEN
+
+`KINDS` 74 -> 75 turns `2 048 = 74*27 + 50` into **`75*27 + 23`**, so kinds **0..22 keep 28 rows** and
+kinds **23..74 get 27**. **The three lattices whose cell count is exactly the ordinal count - kind 70
+(28 cells), kind 72 (28) and kind 73 (27) - ALL STAY AT 27 ROWS, so NO CELL IS LOST.** Measured with
+`build/a27_forward.py` before the batch wrote a line, and confirmed by the census: kinds 70, 72 and 73
+still print `27 of 27`. 27 kinds (23..49) each lose ONE row, which moves no cell and no denominator
+because every census denominator is derived from `kind + KINDS*m < CASES`. **And the bill was cheaper
+than AP-HB's because AP-HB paid bill (a) permanently**: `a24_third.py` and `a26_third.py` assert
+against `reachable_cells(kinds, npat)` and needed no edit at all. **`KINDS` 76 is where a SECOND cell
+goes** (`76*26 + 72`, kinds 72..75 to 26) - so the one after this is not free.
+
+### 63.6 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: checks 858 -> **869** (+11 `test_mem_realloc`); `port_code_check` **2048 / differing 0 over
+75 kinds**; census PASS with kind 74's block **above** the verdict, **27 of 27** cells, four derived
+blindness statements, the asserted range pair and the two asserted claims; proto **78 -> 79**
+(`79 = 79 + 0`); the closure **167 -> 166** bodies and **74 688 -> 74 248** PPC bytes (-440, the body's
+own size, exactly as priced); the fixture table re-emitted with every index moved (84 rows before and
+after, because kind 74 is skipped). **The (KKKKKK) bill is free** - §63.5.
+
+**UNMOVED AND SAID SO**: units (**35** - a third body in an existing unit); the link (**181 / CALLED
+180 / RESOLVED 65 / NEWLY 17**) - every one of the body's 4 callee targets was already native, so this
+is not a citation shift; the boot-order census (**READY 165 / BLOCKED 15**, (OOOOO) a SEVENTEENTH
+time); `port_build --be` (**989/989**, 9 excluded); host names; the native link's **180 stubs** and
+`run exit 0`; `--entry`'s halt at `__init_cpp_exceptions`; `port_code_price` **181 = 180 + 1**; and the
+data layer - **8 distinct data addresses, 0 placements**, so **no `defsym` line was added**.
+
+**REFUSED**: **the second zeroing loop's `short` mutation** (§63.3 - one blindness set with M3's);
+**the first loop's `long` variant as a MEASUREMENT** (it is this batch's refusal, blind on all 27
+rows); a fixture row for kind 74 (fourteen fields, two digests over a fixed 464-byte record and one
+over the call log - a sixteen-word window describes none of it); and a second body in the batch.
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads -
+unchanged.
+
+**INTRODUCED**: `mem_realloc` in **`port/code/field.c`** (third body) with the 19/16 derivation, the
+sibling comparison and the three instrument notes in its banner; **kind 74** (`TLS_CASE_MEMREALLOC`, 75
+kinds) with its 3 x 3 x 3 lattice, its write arm (**the thirty-sixth "above every range arm" arm**),
+its fourteen-field report arm and the case block that REUSES `TLS_CASE_FLD_REC` and adds
+`TLS_CASE_FLD_R1_REAL` / `TLS_CASE_FLD_CHAIN`; `o_mem_realloc` in `oracle_ref.c` and its driver arm
+(**written out rather than factored into the sibling, because a shared helper would be a third copy of
+the semantics with a mutation that is invisible in both**); `test_mem_realloc` (11 checks) and its
+call in `code_test.c`'s `main`; `build/a29_third.py`, `build/a28_mutations.py` (in `build/`, which
+`.gitignore` covers); the kind-74 table, parse and census blocks in `build/a6_shape.py` and its `KINDS`
+constant; the re-emitted fixture table and the skip-list edit in `tools/port_code_check.py`; the header
+prototype.
+
+**ONE ASSERTION WAS CORRECTED BY ITS OWN FAILURE, AND THE CORRECTION IS KEPT**: `test_mem_realloc`'s
+first version asserted that both zeroing loops left their LAST word (`+0xC4`, `+0x134`) at zero, and
+it FAILED - those words are free-list slots the TAIL re-writes, so a loop's extent cannot be asserted
+after the call. The test now asserts only that the loops RAN (each array's first word is no longer the
+poison) and NAMES `build/a28_mutations.py`'s `short1` as the extent proof - a claim the allocator
+cannot invalidate.
+
+**No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...` on **both** copies,
+`0 of 2 259` rows, reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

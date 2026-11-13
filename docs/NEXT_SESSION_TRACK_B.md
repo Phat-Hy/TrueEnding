@@ -8,94 +8,93 @@
 > 2. **The code layer reads `229 = RESOLVED 65 + still-missing 164`** on the tracked baseline, the LINK
 >    reads **181 distinct / `CALLED 180 = A176 + B1 + C2 + D1`**, `NEWLY undefined 17`, and the native
 >    build links **180 stubs**, `--run` exit 0, `--entry` HALTing at `__init_cpp_exceptions` by name.
-> 3. **35 units, `91 + 49 + 858` vectors, `2048 / differing 0` over 74 kinds, `989/989` with 9 excluded,
->    `78 = 78 + 0` protos, data UNMOVED** (AP-HB's body reads ONE word, `__GXData`, placed since
->    AP-EX — `port_body_price` reads 1 site / 1 distinct / 0 not placed, so nothing could move and no
->    `defsym` line was added). **THE `642` CENSUS WAS REPRODUCED THIS SESSION** —
->    `port_defsym.py --from build/link_undefined.txt --from build/link_undefined_platform.txt --from
->    port/defsym_extra.txt --map build/symbols.map` prints **`642 = 397 + 242 + 3`, UNMOVED**, so the
->    figure is quotable again with its argv beside it (AP-GY's "not reproduced" note is now closed in
->    §61.5 rather than deleted). Verify, do not trust (the command list is below and every
->    number is printed by one of them).
+> 3. **35 units, `91 + 49 + 869` vectors, `2048 / differing 0` over 75 kinds, `989/989` with 9 excluded,
+>    `79 = 79 + 0` protos, data UNMOVED** (AP-HD's body touches 8 distinct data addresses, ALL placed —
+>    `port_body_price` reads 0 data placements needed, so no `defsym` line was added). The `642` figure
+>    was REPRODUCED at AP-HB with its argv beside it in §61.5, so it is quotable again. Verify, do not
+>    trust (the command list is below and every number is printed by one of them).
 > 4. **Phase 1's timeline is DONE**: `atn_HUD_projectWorldPoints`, `atn_Model_updateMatrices` and the
->    game's own `main` are landed, and TWENTY-ONE bodies have landed since — `mem_free` +
+>    game's own `main` are landed, and TWENTY-TWO bodies have landed since — `mem_free` +
 >    `field_initGridPoints` (107 instructions each, AP-GJ), `msl_releaseRefCount` (30, AP-GK),
->    `LCDisable` (10, AP-GL), `runtime_clampDouble` (23, AP-GM), `fn_80615400` (5, AP-GN — the
->    smallest body in the layer), `fn_800BDB40` (6, AP-GO), `fn_80607120` (8, AP-GP), `fn_806163C0`
->    (5, AP-GQ), `fn_806163E0` (5, AP-GR), `atn_LoadHandle_getStatus` (7, AP-GS), `fn_80477FA4` (7,
->    AP-GT), `fn_80477FC0` (7, AP-GU), `fn_80477FDC` + `fn_80477FF8` (7 each, AP-GV), `fn_80615700` (7,
->    AP-GW), `fn_80478198` (8, AP-GX), `GXInitLightDistAttn` (9, AP-GY), `fn_806159A0` (7, AP-GZ — the
->    first COMPUTED-float answer), `GXSetCurrentMtx` (8, AP-HA) and **`GXSetTexCoordScaleManually`
->    (8, AP-HB — the SECOND degenerate shift, in `port/code/gx_texture.c` as its THIRD body, so units
->    stayed 35, and the batch that PAID (KKKKKK) rather than discovering it)**.
->    **`atn_Model_updateAnimation` is UNBLOCKED and is still the job; its CLOSURE is now 167 bodies /
->    74 688 PPC bytes.**
+>    `LCDisable` (10, AP-GL), `runtime_clampDouble` (23, AP-GM), `fn_80615400` (5, AP-GN),
+>    `fn_800BDB40` (6, AP-GO), `fn_80607120` (8, AP-GP), `fn_806163C0` (5, AP-GQ), `fn_806163E0` (5,
+>    AP-GR), `atn_LoadHandle_getStatus` (7, AP-GS), `fn_80477FA4` (7, AP-GT), `fn_80477FC0` (7, AP-GU),
+>    `fn_80477FDC` + `fn_80477FF8` (7 each, AP-GV), `fn_80615700` (7, AP-GW), `fn_80478198` (8, AP-GX),
+>    `GXInitLightDistAttn` (9, AP-GY), `fn_806159A0` (7, AP-GZ), `GXSetCurrentMtx` (8, AP-HA),
+>    `GXSetTexCoordScaleManually` (8, AP-HB) and **`mem_realloc` (110, AP-HD — the batch that found
+>    its own case COULD NOT SEE the body's one distinguishing instruction and added the DISPATCH LOG
+>    to fix it)**.
+>    **`atn_Model_updateAnimation` is UNBLOCKED and is still the job; its CLOSURE is now 166 bodies /
+>    74 248 PPC bytes.**
 > 5. **It is a MULTI-SESSION body and you should NOT land it in one**: 4 392 B ≈ 1 098 instructions,
 >    69 `bl`s to 25 targets (12 native, 0 in the gap, 13 NEITHER), 9 indirect sites, **11 unplaced
 >    data words**. Take ONE slice per session and prove it the layer's way (transliteration + oracle +
 >    case + third reading + mutations + §-record + banner).
-> 5b. **THE NEXT SLICE IS `mem_realloc` (retail 0x800846FC) — AND ITS (KKKKKK) BILL IS ALREADY
->     MEASURED TO COST NO LATTICE CELL.** Priced this session with `port_body_price.py mem_realloc`:
->     **440 B (`size:0x1B8`) / 110 instructions**, `src/game_field.c:479` has the tree's own
->     `asm void mem_realloc(void)` body (whole-tree grep — 734 mentions, ONE of them a definition), so
->     `asm_diff` runs. **8 `bl` sites to 4 distinct targets, ALL FOUR ALREADY NATIVE**
->     (`fn_80082CAC`, `fn_800832AC`, `field_initContext`/`fn_80084E50`, `__register_global_object`),
->     0 in the link gap, 0 NEITHER — **so this is NOT a citation shift**: all four callees are landed,
->     which is why the body is finishable at all. 0 indirect sites. **8 DISTINCT DATA ADDRESSES, 0
->     DATA PLACEMENTS NEEDED** — and that number is `8`, not the `1` an earlier draft of this section
->     quoted: **it is 7 via `lis`+`addi` plus 1 via `.sda21`**, and the price tool could see only the
->     `.sda21` one until AP-HC fixed it (§62.3). All seven are placed (AP-GJ's
->     `mem_free`/`field_initGridPoints` address the SAME singleton); the eighth "unplaced" symbol is
->     **`dungeon_destroyContext`'s CODE address**, taken as a value and handed to
->     `__register_global_object` — the LINK resolves it, the data layer never would. So nothing is
->     placed and no `defsym` is added, and that is now CHECKED rather than assumed. It belongs in the
->     EXISTING unit `port/code/field.c` (which already holds `mem_free` and
->     `field_initGridPoints`), so **units stay 35**. `port_chain` should read
->     **167 → 166 bodies / 74 688 → 74 248 PPC bytes** (-440, the body's own size).
+> 5b. **THE NEXT SLICE IS `GXSetViewport` (retail 0x80618570) — THE CHEAPEST BODY LEFT ON THE CLOSURE,
+>     AND IT IS THREE ALREADY-MASTERED SHAPES IN ONE 44-BYTE BODY.** Priced this session:
+>     **44 B (`size:0x2C`) / 11 instructions**, `src/GXTev.c:1198` has the tree's own `asm` body (so
+>     `asm_diff` runs), **0 call sites to anything** — no callee, no indirect site, ONE branch at the
+>     end (`blr`):
 >
->     **IT IS NOW FULLY DIFFABLE, WHICH IT WAS NOT BEFORE AP-HC**: `asm_diff src/game_field.c
->     mem_realloc build/retail_800846FC.txt 0x800846FC` reads **110 = 110 / 440 bytes, DIFFERENCES
->     2**, and both differences are the known `.sda21` spelling (`lbl_8087EF08` vs `-26552(r13)`) —
->     the same one-word class every `.sda21` body shows, here twice because the body reads AND writes
->     the flag. **THE FIRST ATTEMPT READ 18 DIFFERENCES AND EVERY ONE WAS THE INSTRUMENT'S**; §62.2 has
->     the table. The dump read 120 instructions out of order until §62.1.
+>     ```
+>     0x80618570  lwz   r3, 376(r2)     ; __GXData (.sda21)
+>     0x80618574  stfs  f1, 1348(r3)    ; +0x544
+>     0x80618578  stfs  f2, 1352(r3)    ; +0x548
+>     0x8061857C  stfs  f3, 1356(r3)    ; +0x54C
+>     0x80618580  stfs  f4, 1360(r3)    ; +0x550
+>     0x80618584  stfs  f5, 1364(r3)    ; +0x554
+>     0x80618588  stfs  f6, 1368(r3)    ; +0x558
+>     0x8061858C  lwz   r0, 1532(r3)    ; +0x5FC
+>     0x80618590  oris  r0, r0, 0x1000
+>     0x80618594  stw   r0, 1532(r3)
+>     0x80618598  blr
+>     ```
 >
->     **AND THE CASE MACHINERY FOR IT ALREADY EXISTS**: the body's one absolute base is
->     **`lbl_807C709C`**, and that is **`TLS_CASE_FLD_REC`** — the field record AP-GJ's kinds 43/44
->     already seat, poison and restore, with `TLS_CASE_FLD_RECW` = **116 words** covering the whole
->     struct. The interlock to build the lattice around is measured: **`lbl_8087EF08` is a byte flag
->     that gates a ~40-store initialisation**, and the tail of BOTH paths reads **`[ctx+4]`**, a word
->     the initialisation writes as **`0x20`** — so the flag=1 path's answer depends on what the CASE
->     seeded, and the flag=0 path cannot. That is a two-arm lattice over a block the layer knows how to
->     seed, not a new mechanism.
+>     **SIX CONSECUTIVE `stfs` WITH NO RETURN IS AP-GW's KIND 68 EXACTLY** (`fn_80615700`, six `stfs`
+>     into `obj+0x10..+0x24`, whose case, census, third reading and mutations are landed and reusable);
+>     **the `lwz r4, __GXData` + `lwz/stw 1532` + `oris` IS AP-GY's KIND 70 AND AP-HA's KIND 72**; and
+>     the only NEW thing is that the six floats land at a HIGH displacement (+0x544) of a POINTER the
+>     body loads, so the case needs `__GXData` planted (AP-EX, already done by four kinds) AND a
+>     0x18-byte float window whose neighbours are poisoned. **1 data reference, placed** — so nothing
+>     is placed and no `defsym` is added. It belongs in **`port/code/gx_tev.c`** (which already holds
+>     `GXSetCurrentMtx`), so **units stay 35**.
 >
->     **A `(ZZZZZ)` EXAMPLE SITS IN ITS OWN PRICE OUTPUT**: the chunk dump once printed `120
->     instruction(s) in [0x800846FC, 0x800848B4)` for a body the config calls 110 instructions — the
->     window is 0x1B8 = 440 B = 110 instructions. **The size is the config's `size:`, never how far a
->     dump was asked to read** — and since AP-HC, never how many lines the dump happens to contain
->     either.
+>     **THE NAME IS SUPPORTED BY THE OPERAND COUNT, WHICH IS THE FIRST TIME IN FOUR BATCHES**:
+>     `GXSetViewport(fx, fy, fw, fh, nearz, farz)` takes **SIX floats**, and this body reads
+>     **f1..f6** and no GPR beyond r3 — the SDK reading and the code AGREE, so there is no (GGGGGG)
+>     decision to argue. **The 9 `bl` sites confirm the mechanism**: they load `f1..f6` before the call
+>     (`build/a24_callers.py 0x80618570` prints `lfs f6, 34004(r2)` among the words before the second
+>     site), and `build/a24_callers_r3.py` is not the relevant census here — the FLOAT census is.
 >
->     **`(GGGGGG)` IS ALREADY KNOWN TO BITE HERE, TWICE**: `config/symbols.txt:1567` calls this address
->     `mem_realloc` and `build/symbols.map:1567` calls it `fn_800846FC`; and its third callee is
->     `field_initContext` in the config but `fn_80084E50` in the map — a disagreement INSIDE this
->     body's callee list, where the port's landed name is the one that matters. Decide both in
->     writing, keep the tree's vocabulary, and use the call sites as evidence.
->
->     **THE (KKKKKK) BILL FOR ITS KIND IS MEASURED AND IT IS CHEAP** (`build/a27_forward.py`):
->     `KINDS` 74 → 75 turns `2 048 = 74*27 + 50` into **`75*27 + 23`**, so kinds **0..22 get 28 rows**
->     and kinds **23..74 get 27**. **The three lattices whose cell count is exactly the ordinal count —
->     kind 70 (28 cells), kind 72 (28) and kind 73 (27) — ALL STAY AT 27 ROWS, so NO CELL IS LOST by
->     this kind.** 27 kinds (23..49) each lose ONE row, which moves no cell and no denominator (every
->     census denominator is derived from `kind + KINDS*m < CASES`), but the batch must still re-run
->     `build/a6_shape.py` and re-assert that **no two blindness sets collided**. **`KINDS` 76 IS WHERE
->     IT BITES**: `76*26 + 72`, kinds 72..75 drop to 26, and kind 72 AND kind 73 each lose a SECOND
->     cell. So: **the next batch's kind is nearly free, the one after it is not.**
->
->     **AND BILL (a) IS NOW PERMANENTLY PAID IN CODE**: `build/a24_third.py` and `build/a26_third.py`
->     assert against `reachable_cells(kinds, npat)` rather than `npat * 4`, so a kind addition no
->     longer needs those two files edited. Re-run them anyway — a lost cell can still create a
->     COLLISION, and only the census can see that.
-> 6. **The traps that will bite you first**: (LLLLLL) **A TOOL'S OUTPUT IS NOT A SET AND NOT AN
+>     **(KKKKKK) AND THIS ONE IS *NOT* FREE — MEASURED, NOT ASSUMED** (`build/a27_forward.py`):
+>     `KINDS` 75 -> 76 turns `2 048 = 75*27 + 23` into **`76*26 + 72`**, so kinds **0..71 keep 27
+>     rows** and kinds **72..75 get 26**. That takes a cell from **kind 72** (which has 28 cells and
+>     already visits 27), **kind 73** (27 cells) and **kind 74** (27 cells) — three landed lattices,
+>     each losing ONE cell, so all three must have their blindness sets re-derived **and re-checked
+>     for a COLLISION** (the measurement that decided AP-HB's bill). **The apparatus adapts by
+>     itself** — the census derives every denominator from `kind + KINDS*m < CASES`, and both third
+>     readings and both mutation suites derive their counts (`reachable_cells`) — so the bill is a
+>     RE-RUN plus the collision check rather than an edit. **It must still be MEASURED and SAID**, and
+>     the new kind should be designed to 26 cells from the start (e.g. 13 patterns x 2 seeds, or
+>     9 x 3 minus one) so it loses nothing itself.
+>     After it, the next cheapest are `GXSetArray` (64 B / 16 instructions / 0 callees),
+>     `GXDrawDone` (72 B / 18 / **1 NEITHER callee**), `GXSetTevIndirect` (88 B / 22 / 0 callees) and
+>     `GXFlush` (92 B / 23 / **2 NEITHER callees**).
+> 6. **The traps that will bite you first**: (OOOOOO) **A BODY WHOSE SEMANTICS END IN A NATIVE CALL
+>    MAY NOT PUT ITS ONE DECISIVE ARGUMENT IN THE RECORD AT ALL — compare the DISPATCH LOG.** AP-HD's
+>    `mem_realloc` differs from `mem_free` by ONE instruction (the tail's fourth argument), and the
+>    record was **identical on all 27 lattice rows** whether that argument was the SIZE or the
+>    sibling's constant, because the callee receives it through a `bctrl` and the harness's stub
+>    answers 0 regardless. `differing: 0` said nothing. The fix was the observable the layer already
+>    had — `code_cases.h`'s recorder and `tls_mn_digest`, printed as `lg=` — after which the mutation
+>    differed on 18 of 27 rows. **A case that agrees with itself on an instruction it cannot see is
+>    the same defect as a bare kind, one level deeper**; (PPPPPP) **A POST-CALL ASSERTION CANNOT PROVE A
+>    STORE'S EXTENT IF A CALLEE RE-WRITES THE WORD** — AP-HD's test first asserted that both zeroing
+>    loops left their LAST word at zero and FAILED, because those words are free-list slots the tail
+>    appends to; the extent is proved by a MUTATION (blind exactly on the seed-0 rows) instead. **A
+>    poison run must reach the LAST store's word** — the same batch's frame poison was 0x20 while the
+>    body's last prologue store is at `r1+0x24`, so the movement mutation was invisible until the run
+>    became 0x40; (LLLLLL) **A TOOL'S OUTPUT IS NOT A SET AND NOT AN
 >    ORDER** — `tools/port_retail.py` printed a 110-instruction body as **120 lines, out of address
 >    order**, and the ten repeats were the two loop bodies rendered twice; the (address, text) pair
 >    must be de-duplicated, the stream sorted by address, and the REMOVED COUNT printed. **And the
@@ -189,9 +188,9 @@
 > `python tools/port_build.py --be`, `python tools/port_host_names.py`, and whichever
 > `build/a27_third.py` / `build/a27_mutations.py` the slice needs.
 
-> The banner below is the newest one (**AP-HC**); anything older is in this file's history:
+> The banner below is the newest one (**AP-HD**); anything older is in this file's history:
 > `git log --oneline -- docs/NEXT_SESSION_TRACK_B.md`. The per-section record — decisions, proofs,
-> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §62 (AP-HC)**, then §61 (AP-HB), §60 (AP-HA), §59 (AP-GZ), §58 (AP-GY), §57 (AP-GX), §56 (AP-GW), §55 (AP-GV), §54 (AP-GU), §53 (AP-GT), §52 (AP-GS), §51 (AP-GR), §50 (AP-GQ), §49 (AP-GP), §48 (AP-GO), §47
+> refusals and every trap — is **`docs/PHASE1_CODE_LAYER.md` §63 (AP-HD)**, then §62 (AP-HC), §61 (AP-HB), §60 (AP-HA), §59 (AP-GZ), §58 (AP-GY), §57 (AP-GX), §56 (AP-GW), §55 (AP-GV), §54 (AP-GU), §53 (AP-GT), §52 (AP-GS), §51 (AP-GR), §50 (AP-GQ), §49 (AP-GP), §48 (AP-GO), §47
 > (AP-GN), §46 (AP-GM), §45 (AP-GL), §44 (AP-GK), §43 (AP-GJ), §42 (AP-GI), §41 (AP-GH), §40 (AP-GG),
 > §39 (AP-GF), §38 (AP-GE), §37 (AP-GD), §36 (AP-GC), §35 (AP-GB), §34 (AP-GA), §33 (AP-FZ), §32
 > (AP-FY), §31 (AP-FX), §30 (AP-FW), §29 (AP-FV), §28 (AP-FU), §27 (AP-FT), §26 (AP-FS), §25 (AP-FR),
@@ -199,11 +198,60 @@
 > The platform layer's own record is **`docs/PHASE1_PLATFORM_MODEL.md` §13 (AP-GC)** — the DMA engine,
 > plus AP-GI's `tls_platform_set_virtual_time_step` and AP-GL's `tls_platform_lc_dcbi` /
 > `tls_platform_lc_seed_valid` in `port/platform/tls_platform.h`.
-> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-HC at the END of that file** — read
+> **`DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 has banners up to AP-HD at the END of that file** — read
 > them from the END, newest last, or read this file.
 
 
-> **§5c.46 AP-HC (BATCH 53, NEWEST): AN INSTRUMENT BATCH — THREE TOOLS WERE LYING ABOUT THE NEXT
+> **§5c.46 AP-HD (BATCH 54, NEWEST): `mem_realloc` IS ITS SIBLING WITH ONE INSTRUCTION CHANGED - and
+> the case could not see that instruction until it learned to compare the DISPATCH.**
+> `mem_realloc` (retail **0x800846FC**, `config/symbols.txt:1567` `size:0x1B8` = **440 B**, **110
+> instructions**, `src/game_field.c:479`), the **third body in `port/code/field.c`** - units stay
+> **35**. ONE branch, NO indirect site, **8 `bl` sites to 4 distinct targets ALL ALREADY NATIVE**,
+> **8 distinct data addresses with 0 placements** - so no `defsym` line. `asm_diff` **110 = 110 / 440
+> bytes, DIFFERENCES 2**, both the `.sda21` spelling (`lbl_8087EF08` vs `-26552(r13)`), which appears
+> twice because the body READS and WRITES that byte; `cite_diff` **110 in range, 0 uncited**.
+> **IT IS THE SIBLING'S BODY, MEASURED**: a multiset difference of the two retail streams leaves **19
+> instructions only here and 16 only there** - the 0x10-wider frame, one more saved register, the two
+> argument moves, and **`or r6, r30, r30` where `mem_free` writes `li r6, 0`**. That one instruction is
+> the whole semantic difference, so the sibling-carryover mutation is not a guess: it is the body
+> already in this file one function up. `build/a29_third.py` disassembles BOTH and requires exactly
+> that (its first version said 19/17 and FAILED - the honest count is 19 and 16).
+> **(OOOOOO) THE LATTICE COULD NOT SEE THE ONE INSTRUCTION THAT MATTERS.** The 3x3x3 lattice read
+> `differing: 0` at once, and then `r6 = 0` (i.e. `mem_free`) measured as **invisible on all 27 rows** -
+> the record does not depend on that argument at all, because the callee receives it through a `bctrl`
+> and the harness's stub answers 0 regardless. **The fix was the observable the layer already had**:
+> `alloc_dispatch` passes the KIND as the callee's own `r6`, and `code_cases.h` already carries the
+> recorder kinds 43/44 print as `lg=`, so kind 74 now prints **`n= lost= lg=`** - after which the
+> sibling carryover differs on **18 of 27** rows, exactly those whose size is not already 0 (pattern 0's
+> size IS 0: the lattice's named coincidence, and the cell that turns the blindness into a derivation).
+> **(PPPPPP) TWO MORE DEFECTS FELL OUT OF THE SAME RUN**: the frame poison covered 0x20 bytes while the
+> body's LAST prologue store is at `r1+0x24`, so the saved-LR movement was invisible (the run is now
+> 0x40 and `fw=` is a compared field); and `test_mem_realloc` first asserted that both zeroing loops
+> left their LAST word at zero and FAILED, because those words are free-list slots the TAIL re-writes -
+> a loop's extent cannot be asserted after the call, so it is proved by the `short1` MUTATION instead.
+> **THE RANGE PROOF IS ONE STATEMENT IN TWO DIRECTIONS**: the first loop one iteration SHORT is blind on
+> the nine seed-0 rows; one iteration LONG is blind on **all 27**, because the extra iteration writes
+> `+0xC8..+0xD4` and the eight-store block that FOLLOWS the loop re-writes those words - **REFUSED as a
+> difference with no observable**, and a single-direction test would have called the loop correct. **AND
+> ONE MUTATION WAS DROPPED FOR (JJJJJJ)**: the SECOND loop's `short` variant is blind on exactly M3's
+> nine rows, so the SET moved rather than the check. **FOUR MUTATIONS DIFFER ON 18 / 27 / 18 / 27, all
+> AGREE with a DERIVED prediction, control 0.** **THIRD READING 54 compared / 0 mismatched, 27 of 27
+> cells, 27 DISTINCT digests**, deriving both loop counts (7 and 5) from the operands and all 19
+> scattered stores' source registers from the stream - **and SAYING what it cannot recompute** (`ri=`,
+> `dg=`, `lg=`, which depend on three native callees): not a gap a cleverer reading closes, but one the
+> case plus the mutation suite closes, and any one instrument alone is weaker than the record says.
+> **WHAT MOVED**: checks 858 -> **869**, `port_code_check` **2048 / 0 over 75 kinds**, census PASS (27
+> of 27), proto **79 = 79 + 0**, closure **167 -> 166** bodies and **74 688 -> 74 248** PPC bytes (-440,
+> the body's own size, exactly as priced), fixture table re-emitted. **(KKKKKK) WAS FREE AND WAS
+> MEASURED FIRST**: `KINDS` 75 leaves kinds 70/72/73 at 27 rows, so NO cell is lost, and it cost nothing
+> because AP-HB paid bill (a) permanently (`reachable_cells`). **`KINDS` 76 is where a SECOND cell
+> goes.** **UNMOVED AND SAID SO**: units 35, the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**),
+> READY 165 / BLOCKED 15 ((OOOOO) a SEVENTEENTH time), 989/989, host names PASS, 180 native stubs exit
+> 0, `--entry`'s halt, `port_code_price` 181 = 180 + 1, and the data layer (0 placements, no `defsym`).
+> **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests `21DD1C9A...` on both
+> copies, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run, the unused tag is
+> `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §63.
+> **§5c.46 AP-HC (BATCH 53): AN INSTRUMENT BATCH — THREE TOOLS WERE LYING ABOUT THE NEXT
 > BODY, and all three were found by trying to diff `mem_realloc`.** No body landed; nothing in the
 > code layer could move. `tools/port_retail.py` printed **120 instructions for a 110-instruction
 > body**, out of address order, with **ten repeats** (the two `bdnz` loop bodies, each rendered twice
@@ -2446,7 +2494,7 @@ runner byte**, so the binary hash, the manifests, the `2 048 / differing 0` comp
 build are untouched.
 
 `python tools/port_platform.py` must read **5/5 AND N/N** units compiling, **N passed 0 failed on ALL
-THREE test sets** (`91` / `49` / `858` today), the link's distinct count with its provenance split, and
+THREE test sets** (`91` / `49` / `869` today), the link's distinct count with its provenance split, and
 **baseline = RESOLVED + still-missing** with `NEWLY undefined` as its own line;
 `port_code_check.py` must read `differing: 0`; `port_code_proto.py` must read **0 incompatibles**; and
 `python tools/port_build.py --be` must still read **989/989, 9 excluded** (and print its prune), and
@@ -2459,8 +2507,8 @@ differing 0, charge = ledger with any delta explained line by line, the referenc
 enabled row, an armed register check that did not grow, and a control run first with nothing else
 running.
 
-**Naming**: the section tags are a namespace — `AP-EE … AP-HB` are used; **`AP-HC` is free**, and the
-next trap letter after **(KKKKKK)**. A second
+**Naming**: the section tags are a namespace — `AP-EE … AP-HD` are used; **`AP-HE` is free**, and the
+next trap letter after **(PPPPPP)**. A second
 batch of the same mechanism shares the tag with `(BATCH 1)` / `(BATCH 2)`. **The control tag for the
 next session is `base_next74`** (still unused — AP-HB moved no runner byte either, so it ran no
 control; `base_next70` is AP-GI's and read **321 000 blks at frames 180 AND

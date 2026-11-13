@@ -306,7 +306,7 @@ def fixture_table_lines(per_kind=3):
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
                     40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61, 62, 63, 64, 65, 66, 67,
-                    68, 69, 70, 71, 72, 73):
+                    68, 69, 70, 71, 72, 73, 74):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -436,6 +436,15 @@ def fixture_table_lines(per_kind=3):
             #    folds are invisible on every row at SH = 16), `build/a27_third.py` (which derives the
             #    mask from MB/ME, the SOURCE mask by rotating it back by SH, and asserts
             #    `rotl(x,16) == rotr(x,16)` over all 32 bit positions) and `build/a27_mutations.py`.
+            # 74 TLS_CASE_MEMREALLOC (AP-HD) is the field-record kind: `sd= old= sz= c= fl= w4= w1B0=
+            #    head= ri= dg= fw= n= lost= lg=` - FOURTEEN fields, of which two are digests over a
+            #    464-byte record at a FIXED image address and one is a digest of the CALL LOG. A
+            #    fixture row holds sixteen words from ONE base address and can describe none of it;
+            #    the log field in particular cannot be a memory window at all. Its proof is the
+            #    2 048-case comparison, `code_test.c`'s `test_mem_realloc()` (which asserts the SIZE
+            #    reaches the callee as a different recorded dispatch), the kind-74 census and its four
+            #    derived blindness sets plus the two asserted claims in `build/a6_shape.py`,
+            #    `build/a29_third.py` and `build/a28_mutations.py`.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

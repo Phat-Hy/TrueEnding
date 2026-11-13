@@ -742,7 +742,34 @@ enum tls_case_fn {
      * fixture table and every historical record's own numbers stand as measured. */
     TLS_CASE_GTXSCALE = 73,      /* GXSetTexCoordScaleManually (retail 0x80617200) */
 
-    TLS_CASE_KINDS = 74
+    /* 5c.46 AP-HD (BATCH 54): `mem_realloc` - retail 0x800846FC, `config/symbols.txt:1567`
+     * (`size:0x1B8` = **440 B**), **110 instructions**, `src/game_field.c:479`, the THIRD body in
+     * `port/code/field.c` - so the unit count stays **35**.
+     *
+     * **IT IS `mem_free`'s BODY (0x800844D8, 428 B, 107 instructions, landed AP-GJ) WITH ONE
+     * INSTRUCTION CHANGED**: a multiset difference of the two retail streams leaves only the frame
+     * (0x20 vs 0x10), one extra saved register (r29) and **`or r6, r30, r30` where the sibling has
+     * `li r6, 0`** - the SIZE travels exactly where `mem_free` puts a constant. Everything else (the
+     * lazy guard, the ~40-store initialisation, the two `bdnz` zeroing loops, the five
+     * `field_initContext` calls, `fn_80082CAC`, `__register_global_object`, the flag) is the
+     * sibling's, byte for byte.
+     *
+     * THE LATTICE IS 3 (old,size) PAIRS x 3 RECORD SEEDS x 3 CALL COUNTS = 27 CELLS, exactly the 27
+     * ordinals kind 74 gets once `TLS_CASE_KINDS` is 75 (`2 048 = 75*27 + 23`). **Its named
+     * coincidence is that pattern 0's size is 0, which makes the tail `fn_800832AC(record, old,
+     * record[4], 0)` - i.e. THIS BODY WITH SIZE 0 IS `mem_free`**, so the sibling-carryover mutation
+     * has a blind cell instead of being invisible everywhere. The `c` axis is the LAZY GUARD's: the
+     * flag is seeded to 0, so call 1 initialises and calls 2..3 take the branch - which is where a
+     * model that re-initialised would zero the free lists the tail appends to.
+     *
+     * Report arm: `sd= old= sz= c= fl= w4= w1B0= head= ri= dg=` (see the arm). **(KKKKKK)**: this
+     * kind takes `TLS_CASE_KINDS` to 75, which turns `2 048 = 74*27 + 50` into `75*27 + 23` - so
+     * kinds **0..22** keep 28 rows and kinds **23..74** get 27, and **the three lattices whose cell
+     * count equals the ordinal count (kinds 70, 72 and 73) all STAY at 27, so NO CELL IS LOST**.
+     * Measured with `build/a27_forward.py` before the kind was written. */
+    TLS_CASE_MEMREALLOC = 74,    /* mem_realloc (retail 0x800846FC) */
+
+    TLS_CASE_KINDS = 75
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2544,6 +2571,80 @@ static unsigned int tls_case_digest(unsigned int addr, unsigned int words,
 #define TLS_CASE_FLD_R1_MEM   0x81804000u                    /* `mem_free`'s modelled r1 base     */
 #define TLS_CASE_FLD_R1_GRID  0x81805000u                    /* `field_initGridPoints`'s          */
 
+/* =============================================================================================
+ * 5c.46 AP-HD (BATCH 54): kind 74 - `mem_realloc` (retail **0x800846FC**, 440 B, 110 instructions,
+ * `src/game_field.c:479`). It is the THIRD body to use the field record, so `TLS_CASE_FLD_REC`
+ * (0x807C709C) and `TLS_CASE_FLD_RECW` (116 words) are REUSED rather than duplicated - AP-GJ seated,
+ * poisoned and restored that block for kinds 43/44 and the same block is this body's one absolute
+ * base.
+ *
+ * **WHAT IS NEW IS ONE ARGUMENT.** `mem_free`'s tail is `fn_800832AC(record, arg, record[4], 0)`
+ * (measured: `li r6, 0` at 0x80084660); this body's is the SAME call with `or r6, r30, r30` at
+ * 0x8008488C - **the SIZE travels where the sibling puts a constant**. So the lattice's job is to
+ * make the fourth argument observable, and the rest of the body (the lazy guard, the ~40-store
+ * initialisation, the two `bdnz` loops, the five `field_initContext` calls, `fn_80082CAC`,
+ * `__register_global_object`, the flag) is the sibling's, already covered by kinds 43/44.
+ *
+ * THE THREE AXES, 3 x 3 x 3 = 27 CELLS, exactly the 27 ordinals kind 74 gets once
+ * `TLS_CASE_KINDS` is 75 (`2 048 = 75*27 + 23`, so kinds 23..74 get 27):
+ *
+ *   `p`   the (old, size) pair - **and pattern 0's size is 0, which makes the call
+ *         fn_800832AC(record, old, record[4], 0) - i.e. mem_realloc WITH SIZE 0 IS mem_free,
+ *         byte for byte on the tail.** That is the lattice's named coincidence, and it is why the
+ *         sibling-carryover mutation (M1) has a blind cell rather than being invisible everywhere.
+ *   `sd`  the record's seed BEFORE the call: all-0xA5A5A5A5, all-zero, all-0xFFFFFFFF. On the
+ *         first call the initialisation overwrites the scattered words and both arrays, so the seed
+ *         survives only where the init does NOT write - which is what makes a store that MOVED a
+ *         differing digest rather than an assumption.
+ *   `c`   the number of calls, 1..3. **THIS IS THE LAZY GUARD'S AXIS**: with the flag seeded to 0
+ *         the FIRST call runs the whole initialisation and sets it to 1, and every later call takes
+ *         the `bne` straight to the tail. A model that re-initialised would zero the free lists the
+ *         tail appends to, so `c >= 2` is where that error is visible.
+ *
+ * The digest `dg=` covers all 116 words, so a store that moved, widened or vanished is a differing
+ * word; `ri=` is the SIBLING's init digest (the twelve scattered stores, both arrays and +0x1B0, in
+ * retail order), which separates "the init ran" from "the tail changed something".
+ * ============================================================================================= */
+#define TLS_CASE_FLD_R1_REAL  0x81807000u                    /* `mem_realloc`'s modelled r1 base  */
+#define TLS_CASE_FLD_CHAIN    0x807C7090u                    /* lbl_807C7090 - the chain node     */
+#define TLS_CASE_REA_PATS     3u
+#define TLS_CASE_REA_SEEDS    3u
+#define TLS_CASE_REA_CALLS    3u
+
+/* the (old, size) pairs: an OFFSET into `TLS_CASE_FLD_BLK`, and the SIZE this body hands on.
+ * Sizes 0, 4 and 0x20 are all small because the fourth argument is a SIZE CLASS the allocator
+ * indexes with - a wild value would walk outside the record rather than prove anything. */
+static const unsigned int tls_case_rea_arg[TLS_CASE_REA_PATS][2] = {
+    { 0x000u, 0x0000u },   /* size 0: the tail IS `mem_free`'s - the named coincidence       */
+    { 0x040u, 0x0004u },   /* one word                                                       */
+    { 0x080u, 0x0020u },   /* the record's own default [ctx+4], so arg3 and kind coincide    */
+};
+static const unsigned int tls_case_rea_seed[TLS_CASE_REA_SEEDS] = {
+    0xA5A5A5A5u,   /* the poison kinds 43/44 use: the init must overwrite what it owns   */
+    0x00000000u,   /* a ZERO record: several of the init's stores write 0 over 0         */
+    0xFFFFFFFFu,   /* the complement                                                     */
+};
+
+static unsigned int tls_case_rea_pattern(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % TLS_CASE_REA_PATS;
+}
+static unsigned int tls_case_rea_sd(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / TLS_CASE_REA_PATS) % TLS_CASE_REA_SEEDS;
+}
+static unsigned int tls_case_rea_calls(unsigned int index) {
+    return 1u + ((index / (unsigned int)TLS_CASE_KINDS) / (TLS_CASE_REA_PATS * TLS_CASE_REA_SEEDS))
+               % TLS_CASE_REA_CALLS;
+}
+static unsigned int tls_case_rea_old(unsigned int index) {
+    return TLS_CASE_FLD_BLK + tls_case_rea_arg[tls_case_rea_pattern(index)][0];
+}
+static unsigned int tls_case_rea_size(unsigned int index) {
+    return tls_case_rea_arg[tls_case_rea_pattern(index)][1];
+}
+static unsigned int tls_case_rea_recseed(unsigned int index) {
+    return tls_case_rea_seed[tls_case_rea_sd(index)];
+}
+
 static unsigned int tls_case_fld_row(unsigned int index) {
     return (index / (unsigned int)TLS_CASE_KINDS) % 8u;
 }
@@ -3754,6 +3855,41 @@ static unsigned int tls_case_gtx_s2(unsigned int index) {
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_MEMREALLOC) {
+        /* AP-HD: `mem_realloc`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM - and above AP-HB's arm,
+         * which held that position - for the thirty-fifth time (traps (VV)/(TT)).
+         *
+         * IT SEEDS THE RECORD AT ITS OWN IMAGE ADDRESS. The body's one absolute base is
+         * `lbl_807C709C`, formed as `lis`/`addi` IMMEDIATES - there is no pointer word to plant, so
+         * unlike the `__GXData` kinds this arm must write the real record and the two drivers must
+         * both read it back from there. That is exactly what AP-GJ's kinds 43/44 do with the same
+         * block, which is why the constants are REUSED rather than invented.
+         *
+         * IT SEEDS THE FLAG TO **0**, so the first call runs the whole initialisation and sets it to
+         * 1: the `c` axis is then a real measurement of the lazy guard rather than a planted flag.
+         * A post-init record would be a THIRD COPY of the init's semantics (trap (VVV)).
+         *
+         * IT POISONS the 12-byte CHAIN NODE just below the record (`lbl_807C7090`), the eight
+         * argument blocks and the body's own 0x20-byte frame, so `head=`, the `blk` words and the
+         * prologue stores are survivors rather than assumptions. */
+        unsigned int j;
+        tls_case_calls_reset();
+        tls_mn_reset();
+        for (j = 0; j < (unsigned int)TLS_CASE_FLD_RECW * 4u; j += 4u)
+            store(TLS_CASE_FLD_REC + j, tls_case_rea_recseed(index));
+        for (j = 0; j < (unsigned int)TLS_CASE_FLD_BLKSZ * 8u; j += 4u)
+            store(TLS_CASE_FLD_BLK + j, 0xA5A5A5A5u);
+        for (j = 0; j < 0x0Cu; j += 4u)
+            store(TLS_CASE_FLD_CHAIN + j, 0xA5A5A5A5u);
+        /* 0x40 bytes, NOT 0x20: the body's frame is `stwu r1, -0x20` and its LAST store is
+         * `stw r0, 36(r1)` - r1+0x24 = base+0x04. Poisoning only 0x20 bytes leaves that word
+         * outside the run, and then `fw=` reads 0 whether the store happened or not - MEASURED: the
+         * movement mutation was invisible on all 27 rows until this became 0x40. */
+        for (j = 0; j < 0x40u; j += 4u)
+            store(TLS_CASE_FLD_R1_REAL - 0x20u + j, 0xA5A5A5A5u);
+        store(TLS_CASE_FLD_FLAG, 0u);
+        return;
+    }
     if (fn == TLS_CASE_GTXSCALE) {
         /* AP-HB: `GXSetTexCoordScaleManually`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM - and above
          * AP-HA's arm, which held that position - for the thirty-fourth time (traps (VV)/(TT)).
@@ -5274,6 +5410,76 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_MEMREALLOC) {
+        /* AP-HD: `mem_realloc`'s payload - TEN fields, INPUTS FIRST and ANSWERS LAST so a reader can
+         * check the derivation left to right and a third reading can recompute the answers from the
+         * printed inputs alone:
+         *
+         *   `sd=`   the record's seed BEFORE the call (0xA5A5A5A5, 0, or 0xFFFFFFFF).
+         *   `old=`  the FIRST argument - a poisoned 0x40-byte block.
+         *   `sz=`   the SECOND argument, **the word this body exists to place**: it is the fourth
+         *           argument of the tail call, where `mem_free` passes a constant 0.
+         *   `c=`    how many times the drivers called the body (1..3) - the LAZY GUARD's axis.
+         *   `fl=`   the flag byte AFTER the calls, as a BYTE (`>> 24` of the big-endian word): 1 on
+         *           every row, because call 1 always runs the initialisation and sets it. A row that
+         *           read 0 would mean the flag store moved. **The first version printed the whole
+         *           WORD (`16777216`, i.e. 0x01000000) - correct but unreadable, and a reader could
+         *           not tell 1 from 0x1000000 at a glance.**
+         *   `w4=`   the record's `+4` word - the value the tail loads with `lwz r5, 4(r3)` and hands
+         *           to the callee as its THIRD argument. After an initialisation it is 0x20, WHICH IS
+         *           WHY THE `sd` AXIS CANNOT REACH THAT ARGUMENT: whatever the case seeded there, the
+         *           initialisation overwrites it before the tail reads it. The seed's effect on the
+         *           tail therefore travels through the OTHER words - the free lists - and that is
+         *           what `dg=` measures.
+         *   `w1B0=` the record's `+0x1B0` word: the last of the init's scattered stores.
+         *   `head=` the chain node's first word (`lbl_807C7090`): what
+         *           `__register_global_object` wrote on the first call. It is CONSTANT across this
+         *           kind's rows, because kinds 43/44 registered the same chain node long before, so
+         *           it witnesses THAT the store happened and not what it depended on.
+         *   `ri=`   a digest over the words THE INITIALISATION OWNS - the twelve scattered stores,
+         *           both zeroed arrays and `+0x1B0`, in retail order - **read AFTER the call**, so it
+         *           witnesses the init's stores AND whatever the tail subsequently did to those same
+         *           words. (The first draft of this comment claimed it separated the two; it cannot,
+         *           because the drivers can only read after the call. Both are in `dg=` as well; `ri=`
+         *           is the narrower window, which is what makes a store that MOVED distinguishable
+         *           from one that merely changed a word the tail also touches.)
+         *   `dg=`   a digest over ALL 116 words of the record, so a store that moved, widened or
+         *           vanished is a differing word rather than an assumption.
+         *   `fw=`   the body's own FRAME word at `r1+0x24` - where `stw r0, 36(r1)` puts the saved
+         *           LINK REGISTER, and the modelled LR is 0. The case poisoned the frame with
+         *           0xA5A5A5A5, so this field is 0 exactly when that store happened and
+         *           0xA5A5A5A5 exactly when it did not: **without it a prologue store that moved or
+         *           vanished is invisible**, and the first draft of this arm did not print it.
+         *   `lg=`   the digest of the RECORDED DISPATCHES, and **this is the field that makes the
+         *           body's one semantic instruction observable at all**. `fn_800832AC` forwards its
+         *           four arguments - `(self+off, request, arg3, KIND)` - through a `bctrl` to a
+         *           vtable slot, so the SIZE this body places in r6 appears as the callee's own
+         *           argument register. MEASURED: with `dg=` alone, replacing `or r6, r30, r30` with
+         *           `li r6, 0` (i.e. `mem_free`) was invisible on **all 27 rows**, because the
+         *           recorded stub answers 0 whatever it is handed and the RECORD does not depend on
+         *           the argument. The log is the observable, and `n=`/`lost=` say how many dispatches
+         *           were recorded.
+         *
+         * The return word (field 2 above) is the CALLEE's `r3` - the one value this body returns -
+         * so it is compared, not fabricated. */
+        n += __builtin_sprintf(line + n,
+                               " sd=%08X old=%08X sz=%08X c=%u fl=%02X"
+                               " w4=%08X w1B0=%08X head=%08X ri=%08X dg=%08X fw=%08X"
+                               " n=%u lost=%u lg=%08X",
+                               tls_case_rea_recseed(index),
+                               tls_case_rea_old(index), tls_case_rea_size(index),
+                               tls_case_rea_calls(index),
+                               (read(TLS_CASE_FLD_FLAG) >> 24) & 0xFFu,
+                               read(TLS_CASE_FLD_REC + 0x04u),
+                               read(TLS_CASE_FLD_REC + 0x1B0u),
+                               read(TLS_CASE_FLD_CHAIN),
+                               tls_case_fld_initdigest(read),
+                               tls_case_digest(TLS_CASE_FLD_REC, TLS_CASE_FLD_RECW, read),
+                               read(TLS_CASE_FLD_R1_REAL - 0x20u + 0x24u),
+                               s_mn_n, s_mn_lost, tls_mn_digest());
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_GTXSCALE) {
         /* AP-HB: `GXSetTexCoordScaleManually`'s payload - NINE fields, INPUTS FIRST and ANSWERS
          * LAST so a reader can check the derivation left to right and a third reading can

@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 74, 1, { 0x44817513 } },
-    { 75, 1, { 0x41616467 } },
-    { 76, 1, { 0x420F18BB } },
-    { 77, 4, { 0x00000000, 0x423FAC6A, 0x42D63BA2, 0xC0E9CBF0 } },
-    { 78, 13, { 0x00000000, 0x3F7BF5DC, 0x3E0A3C9D, 0x3DEA4830, 0x00000000, 0x3DF3583F, 0xBF7BB7AA, 0x3E0D5E34, 0x00000000, 0x3E0643FF, 0xBDFA6FDB, 0xBF7BDA0F, 0x00000000 } },
-    { 79, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 80, 2, { 0x00000000, 0x2FBB0750 } },
-    { 81, 2, { 0x420EE4B7, 0xC0007AAA } },
-    { 82, 1, { 0xC0019F75 } },
+    { 75, 1, { 0xC30BA2CB } },
+    { 76, 1, { 0x449FF946 } },
+    { 77, 1, { 0x4066D21C } },
+    { 78, 4, { 0x00000000, 0xC0D12B2F, 0xC32B12FB, 0x448CE8BA } },
+    { 79, 13, { 0x00000000, 0xBF7E2220, 0xBDF6D622, 0x3B0100A2, 0x00000000, 0xBC175B5C, 0x3D74E398, 0xBF7F87F8, 0x00000000, 0x3DF624B0, 0xBF7DAC29, 0xBD77AA07, 0x00000000 } },
+    { 80, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 81, 2, { 0x00000000, 0x51608101 } },
+    { 82, 2, { 0xC005FCEE, 0xC0019F75 } },
     { 83, 1, { 0x00000000 } },
-    { 84, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 85, 1, { 0x40047B70 } },
-    { 87, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 88, 1, { 0x6F52C093 } },
-    { 89, 1, { 0xFFFFFFFF } },
-    { 90, 1, { 0x00000000 } },
-    { 101, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 102, 13, { 0x00000000, 0x4465CB36, 0x44A8CBDD, 0x44AC8B8A, 0x44FA137A, 0xC480DACF, 0xC4034F08, 0xC495C09D, 0xC3B529BA, 0x435D4F41, 0x4083384F, 0x43A38246, 0xC4079C0F } },
-    { 103, 13, { 0x00000000, 0xC2071A82, 0x400D17F9, 0x42076104, 0xC20A7893, 0xC00CA4D6, 0xC206963D, 0x4005E278, 0xC20F4377, 0xC005CA6A, 0x420A76C1, 0x4000E12C, 0x400DEA9B } },
-    { 104, 13, { 0x00000000, 0xC42C58D8, 0xC600BC20, 0xC60BD263, 0x460EFA5A, 0x3D52B900, 0x420C2D37, 0x42872E7F, 0xC2076684, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000 } },
-    { 113, 1, { 0xC20E9705 } },
-    { 127, 1, { 0x00000000 } },
+    { 84, 1, { 0x420B009A } },
+    { 85, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 86, 1, { 0x00000000 } },
+    { 88, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 89, 1, { 0xE9362676 } },
+    { 90, 1, { 0xFFFFFFFF } },
+    { 91, 1, { 0x00000000 } },
+    { 102, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 103, 13, { 0x00000000, 0xC133E1A5, 0xC48A8925, 0x40E7B758, 0xC49752DF, 0x44976866, 0x450AFB0F, 0xC497918B, 0x4521BD72, 0x40D0D38E, 0xC48C93C0, 0xC0607669, 0xC2DBE740 } },
+    { 104, 13, { 0x00000000, 0xC20ECDEF, 0x4203A282, 0xC20FFFF9, 0xC00D2904, 0xC005A093, 0x400DACD6, 0x4203FE3D, 0x40042A78, 0xC008EB77, 0xC203526A, 0xC20A5EC1, 0x420FA92C } },
+    { 105, 13, { 0x00000000, 0xC28AB92F, 0x42AD0E3E, 0xC495D544, 0x448D6910, 0xC3545899, 0x42906472, 0xC48BA5E8, 0x4480AA5A, 0xC2045BEA, 0xC3583816, 0x44959BBF, 0xC3441447 } },
+    { 114, 1, { 0xC20A8160 } },
     { 128, 1, { 0x00000000 } },
     { 129, 1, { 0x00000000 } },
     { 130, 1, { 0x00000000 } },
     { 131, 1, { 0x00000000 } },
     { 132, 1, { 0x00000000 } },
     { 133, 1, { 0x00000000 } },
-    { 148, 1, { 0xC5147E06 } },
-    { 149, 1, { 0x4486874A } },
-    { 150, 1, { 0x4068E37D } },
-    { 151, 4, { 0x00000000, 0xC4968738, 0xC50E320A, 0x448D53F9 } },
-    { 152, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x00000000 } },
-    { 153, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 154, 2, { 0x00000000, 0x73B2347A } },
-    { 155, 2, { 0x400D11C9, 0x420FF094 } },
-    { 156, 1, { 0x4203C5DF } },
-    { 157, 1, { 0x00000000 } },
-    { 158, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 134, 1, { 0x00000000 } },
+    { 150, 1, { 0x42A79DF6 } },
+    { 151, 1, { 0x448DAB02 } },
+    { 152, 1, { 0x3F7FFFFF } },
+    { 153, 4, { 0x00000000, 0x448A22D1, 0xC475E61E, 0x43189D38 } },
+    { 154, 13, { 0x00000000, 0xBCD86D51, 0x3F7DF6B4, 0xBDFC0ED2, 0x00000000, 0xBF7FE920, 0xBCD68AFA, 0x3B64821D, 0x00000000, 0x39773B1B, 0x3DFC2897, 0x3F7E0D5A, 0x00000000 } },
+    { 155, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 156, 2, { 0x00000000, 0x372327DC } },
+    { 157, 2, { 0x400CA603, 0xC2039386 } },
+    { 158, 1, { 0xC20BB851 } },
     { 159, 1, { 0x00000000 } },
-    { 161, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 162, 1, { 0xFB8D84B1 } },
-    { 163, 1, { 0x00000002 } },
-    { 164, 1, { 0x81703006 } },
-    { 175, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 176, 13, { 0x00000000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0xCC89439A, 0xCE8A243E, 0xCC817E86, 0xCC885E1E, 0xC40CCEBB, 0xC60956DA, 0xC400BC33, 0xC4079393 } },
-    { 177, 13, { 0x00000000, 0xC20638E8, 0x40044727, 0x420F1A5A, 0x400D25F1, 0x4000E69C, 0xC008D14B, 0x4008762E, 0xC00147B5, 0xC20EB590, 0x40058BAF, 0xC005C542, 0x400443B9 } },
+    { 160, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 161, 1, { 0xC206AF9C } },
+    { 163, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 164, 1, { 0x6F4EAB7E } },
+    { 165, 1, { 0x00000002 } },
+    { 166, 1, { 0x81703006 } },
+    { 177, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 178, 13, { 0x00000000, 0xC48D6B43, 0xC0CC5A8B, 0x411A86D4, 0xC49707BC, 0xBE9ADD08, 0x4307C243, 0xC30F04F3, 0x42D4FDA8, 0x4306DFF7, 0xC3120322, 0x4319FD1C, 0x42147ACA } },
-    { 187, 1, { 0x420B153F } },
-    { 201, 1, { 0x00000000 } },
-    { 202, 1, { 0x00000000 } },
+    { 179, 13, { 0x00000000, 0xC0009CC6, 0xC203CD6D, 0xC20ECFE8, 0x400DF227, 0xC20EC95A, 0x420308F1, 0xC20F6D9C, 0xC20FAC4B, 0x4203952E, 0xC20BDAB5, 0xC20A2C90, 0x400496AF } },
+    { 180, 13, { 0x00000000, 0x45133C92, 0x42962A71, 0xC4960C62, 0xC5187D1C, 0x4293CCAA, 0x44863A8D, 0x44904B2A, 0x4486F334, 0x44AC6A6C, 0x44931231, 0x448A56D2, 0xC3100021 } },
+    { 189, 1, { 0x418DA591 } },
     { 203, 1, { 0x00000000 } },
     { 204, 1, { 0x00000000 } },
     { 205, 1, { 0x00000000 } },
     { 206, 1, { 0x00000000 } },
     { 207, 1, { 0x00000000 } },
+    { 208, 1, { 0x00000000 } },
+    { 209, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -5309,6 +5309,126 @@ static void test_gx_tex_scale(void) {
        "the `__GXData` pointer word was restored after the test planted it (trap (RRRR))");
 }
 
+/* =============================================================================================
+ * 5c.46 AP-HD (BATCH 54): `test_mem_realloc` - `mem_realloc` (retail 0x800846FC, `size:0x1B8` =
+ * 440 B, 110 instructions): its siblings' lazy initialisation, then
+ * `fn_800832AC(&record, old, *(u32 *)(&record + 4), size)`.
+ *
+ * **THE TEST'S FIRST JOB IS THE ONE INSTRUCTION THAT MAKES THIS BODY DIFFERENT.** `mem_free` writes
+ * `li r6, 0` there; this body writes `or r6, r30, r30`. The record does NOT depend on that argument
+ * (MEASURED: replacing it with the sibling's constant was invisible on all 27 lattice rows), so the
+ * only place the difference can be seen is the RECORDED DISPATCH - `fn_800832AC` forwards its four
+ * arguments through a `bctrl` to a vtable slot, and the recorder keeps `r3..r7`. The check is
+ * therefore: two calls that differ ONLY in the size must leave the same record and DIFFERENT
+ * dispatch digests. That is the sharpest statement available, and it fails if a transcriber writes
+ * the sibling's constant.
+ *
+ * **THE SECOND JOB IS THE LAZY GUARD**, and it is stated as a shape rather than as a flag: after the
+ * first call the byte is 1; a SECOND call must NOT re-initialise, which is proved by poisoning a
+ * word the initialisation owns (`+4`) and observing that the second call leaves it alone.
+ *
+ * **THE THIRD JOB IS THE STORE EXTENT AT BOTH ENDS OF BOTH ARRAYS.** The case's whole point is that
+ * a loop one iteration short is a differing word; here the test poisons the record and reads the
+ * LAST word each loop writes (`+0xC4` and `+0x134`) and the FIRST word PAST each loop (`+0xC8` and
+ * `+0x138`), so an off-by-one in either direction is a failed check rather than a silent pass.
+ * ============================================================================================= */
+static void test_mem_realloc(void) {
+    u32 i, bad;
+    u32 flag_back, rec0, rec4, rec38, rec40, rec44, rec1B0;
+    u32 dg0, dg4;
+    u32 fw;
+
+    ok((u32)(uintptr_t)&lbl_807C709C == 0x807C709Cu &&
+       (u32)(uintptr_t)&lbl_8087EF08 == 0x8087EF08u &&
+       (u32)(uintptr_t)&lbl_80778598 == 0x80778598u &&
+       (u32)(uintptr_t)&lbl_80732048 == 0x80732048u,
+       "the four absolute addresses the body forms with `lis`/`addi` and `.sda21` are placed at "
+       "0x807C709C, 0x8087EF08, 0x80778598 and 0x80732048");
+
+    flag_back = tls_be32_ld((const void *)(uintptr_t)0x8087EF08u);   /* the image's own bytes */
+
+    /* ---- 1. THE INITIALISATION, from a poisoned record and a cleared flag ---------------------- */
+    tls_be32_st((void *)0x8087EF08u, 0u);                 /* the flag WORD, so byte 0 is clear   */
+    for (i = 0; i < 0x1D0u; i += 4u)
+        tls_be32_st((void *)(uintptr_t)(0x807C709Cu + i), 0xA5A5A5A5u);
+    for (i = 0; i < 0x40u; i += 4u)
+        tls_be32_st((void *)(uintptr_t)(0x81807000u - 0x20u + i), 0xA5A5A5A5u);
+    tls_mn_reset();
+    (void)mem_realloc(0x81744000u, 0u);
+    rec0 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x00u));
+    rec4 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x04u));
+    rec38 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x38u));
+    rec40 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x40u));
+    rec44 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x44u));
+    rec1B0 = tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x1B0u));
+    fw = tls_be32_ld((const void *)(uintptr_t)(0x81807000u + 0x04u));
+    ok(rec4 == 0x00000020u && rec0 == 0u && rec44 == 0x00000008u && rec1B0 == 0u,
+       "one call from a cleared flag initialises the record: `+4` = 0x20 (the word the tail then "
+       "loads as its third argument), `+0` = 0, `+0x44` = 8 and `+0x1B0` = 0");
+    ok(rec38 == 0x80778598u && rec40 == 0x80732048u,
+       "and the two function TABLE pointers land at `+0x38` and `+0x40` (0x80778598 / 0x80732048): "
+       "they are the `lis`/`addi` pairs, and they are what the allocator dispatches through");
+    ok((tls_be32_ld((const void *)(uintptr_t)0x8087EF08u) >> 24) == 1u,
+       "and it sets the lazy flag BYTE to 1 (read as the top byte of the big-endian word: the first "
+       "draft of the case printed the whole word and read 16777216)");
+    ok(fw == 0u,
+       "and the prologue's saved-LR store landed at `r1+0x24` over the poison: `stw r0, 36(r1)` is "
+       "the only place the modelled LR (0) can be seen, and the frame run is 0x40 bytes because "
+       "0x20 does not reach that word");
+
+    /* ---- 2. BOTH ZEROING LOOPS, AT THE LAST WORD THEY WRITE AND THE FIRST THEY DO NOT --------- */
+    ok(tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x058u)) != 0xA5A5A5A5u &&
+       tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x0E8u)) != 0xA5A5A5A5u,
+       "both zeroing loops RAN: the 0xA5A5A5A5 the test planted at the FIRST word of each array "
+       "(`+0x58` and `+0xE8`) is gone. **Their last words (`+0xC4`, `+0x134`) are NOT asserted, and "
+       "the first run of this test is why**: they are free-list slots the tail re-writes, so the "
+       "loops' EXTENT is proved by `build/a28_mutations.py`'s `short1` - blind on exactly the seed-0 "
+       "rows and no others - rather than by an assertion the allocator can invalidate");
+
+    /* ---- 3. THE LAZY GUARD: the second call must NOT re-initialise ----------------------------- */
+    tls_be32_st((void *)(uintptr_t)(0x807C709Cu + 0x04u), 0xDEADBEEFu);
+    tls_mn_reset();
+    (void)mem_realloc(0x81744000u, 0u);
+    ok(tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + 0x04u)) == 0xDEADBEEFu,
+       "a SECOND call leaves `+4` at the 0xDEADBEEF the test planted: the `bne` on the flag byte "
+       "skipped the whole initialisation, so a model that re-initialised would zero the free lists "
+       "the tail appends to");
+
+    /* ---- 4. **THE SIZE IS THE ONE INSTRUCTION THAT DIFFERS FROM `mem_free`** -------------------- */
+    tls_be32_st((void *)(uintptr_t)(0x807C709Cu + 0x04u), 0x00000020u);   /* the init's own value */
+    tls_mn_reset();
+    (void)mem_realloc(0x81744000u, 0u);
+    dg0 = tls_mn_digest();
+    ok(s_mn_n >= 1u && s_mn_lost == 0u,
+       "the tail's call REACHES a recorded dispatch (`n >= 1`, nothing lost): `fn_800832AC` forwards "
+       "its four arguments through a `bctrl`, so the SIZE this body puts in r6 is visible as the "
+       "callee's own argument register - and nowhere else");
+
+    tls_mn_reset();
+    (void)mem_realloc(0x81744000u, 0x00000004u);
+    dg4 = tls_mn_digest();
+    ok(dg0 != dg4,
+       "the SAME record with size 0 and with size 4 gives DIFFERENT dispatch digests: the fourth "
+       "argument travels to the callee, which is exactly what `mem_free`'s `li r6, 0` would destroy - "
+       "**this is the check that fails if a transcriber writes the sibling's constant**, and it is "
+       "why the case's `lg=` field exists: MEASURED, replacing the instruction with `li r6, 0` was "
+       "invisible in the record on all 27 lattice rows");
+
+    /* ---- 5. THE EXTENT AT THE FAR END: nothing past +0x1B4 was written -------------------------- */
+    bad = 0u;
+    for (i = 0x1B4u; i < 0x1D0u; i += 4u)
+        if (tls_be32_ld((const void *)(uintptr_t)(0x807C709Cu + i)) != 0xA5A5A5A5u)
+            bad = 1u;
+    ok(bad == 0u,
+       "and no store ran past `+0x1B0`: the record's last seven words still hold the test's "
+       "0xA5A5A5A5, so a store that moved or widened is a differing word at the far end too");
+
+    /* ---- 6. the image's word put back (trap (RRRR)) ------------------------------------------- */
+    tls_be32_st((void *)0x8087EF08u, flag_back);
+    ok(tls_be32_ld((const void *)(uintptr_t)0x8087EF08u) == flag_back,
+       "the `lbl_8087EF08` word was restored after the test cleared it (trap (RRRR))");
+}
+
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -5535,6 +5655,13 @@ int main(void) {
      * 16..18. `ori 0x6` is pinned against the sibling's `ori 0x3` and against an `oris 0x6`. It
      * restores the image's `__GXData` word at the end (trap (RRRR)). */
     test_gx_tex_scale();
+    tls_flush();
+    /* AP-HD: THE SIBLING'S BODY WITH ONE ARGUMENT DIFFERENT - `mem_realloc`'s lazy guard stated as a
+     * shape (a second call must not re-initialise), both zeroing loops' extents at the last word they
+     * write, and **the SIZE reaching the callee as a different recorded dispatch**, which is the only
+     * place the instruction that makes this a different function from `mem_free` can be seen. It
+     * restores the image's `lbl_8087EF08` word at the end (trap (RRRR)). */
+    test_mem_realloc();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

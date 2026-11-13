@@ -23526,7 +23526,7 @@ of it was a verdict column nobody read.**
 > **no gate is owed**; control not run, the unused tag is `base_next74`. Detail:
 > `docs/PHASE1_CODE_LAYER.md` §61.
 
-> **§5c.46 AP-HC (BATCH 53, NEWEST): AN INSTRUMENT BATCH - THREE TOOLS WERE LYING ABOUT THE NEXT BODY,
+> **§5c.46 AP-HC (BATCH 53): AN INSTRUMENT BATCH - THREE TOOLS WERE LYING ABOUT THE NEXT BODY,
 > and all three were found by trying to diff `mem_realloc`.** **No body landed**; nothing in the code
 > layer could move, and every code-layer number in §61 stands (35/35, 91 + 49 + 858, 181 / CALLED 180,
 > 2048 / differing 0 over 74 kinds, census PASS, 78 = 78 + 0, closure 167 / 74 688, 989/989, 180 stubs
@@ -23583,3 +23583,65 @@ of it was a verdict column nobody read.**
 > 0x138`) as addresses. **PLACED**: nothing. **No runner byte moved** (binary `A305A6E7...`, manifests
 > `21DD1C9A...` on both copies, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not run,
 > the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §62.
+
+> **§5c.46 AP-HD (BATCH 54, NEWEST): `mem_realloc` IS ITS SIBLING WITH ONE INSTRUCTION CHANGED - and
+> the case could not see that instruction until it learned to compare the DISPATCH.**
+> `mem_realloc` (retail **0x800846FC**, `config/symbols.txt:1567` `size:0x1B8` = **440 B**, **110
+> instructions**, `src/game_field.c:479`), the **third body in `port/code/field.c`** - units stay
+> **35**. Its frame is 0x20, it saves r29/r30/r31, it runs the SAME lazy guard and the SAME ~40-store
+> initialisation as `mem_free`/`field_initGridPoints` (AP-GJ, same file), and then calls
+> `fn_800832AC(&record, old, *(record+4), size)`. ONE branch, NO indirect site, **8 `bl` sites to 4
+> distinct targets ALL ALREADY NATIVE**, and **8 distinct data addresses with 0 placements** - so no
+> `defsym` line. `asm_diff` **110 = 110 / 440 bytes, DIFFERENCES 2**, both the `.sda21` spelling
+> (`lbl_8087EF08` vs `-26552(r13)`), which appears twice because the body READS and WRITES that byte;
+> `cite_diff` **110 in range, 0 uncited**.
+> **IT IS THE SIBLING'S BODY, AND THAT IS A MEASUREMENT, NOT A READING**: a multiset difference of the
+> two retail streams leaves **19 instructions only here and 16 only there** - the 0x10-wider frame, one
+> more saved register, the two argument moves, and **`or r6, r30, r30` where `mem_free` writes
+> `li r6, 0`**. **That one instruction is the whole semantic difference**, so the mutation suite's
+> sibling-carryover mutation is not a guess about what a transcriber might write - it is the body
+> already in this file one function up. `build/a29_third.py` disassembles BOTH bodies, takes the
+> difference and requires it to be exactly that (and the first version of the assertion said 19/17 and
+> FAILED - the honest count is 19 and 16).
+> **(JJJJJJ)/(OOOOOO) THE LATTICE COULD NOT SEE THE ONE INSTRUCTION THAT MATTERS, AND THE FIX WAS THE
+> OBSERVABLE THE LAYER ALREADY HAD.** The 3 `(old,size)` x 3 record-seed x 3 call-count lattice read
+> `differing: 0` immediately - and then the mutation suite measured `r6 = 0` (i.e. `mem_free`) as
+> **invisible on all 27 rows**, because the record does not depend on that argument at all: the
+> callee's forwarding is a `bctrl` and the harness's stub answers 0 whatever it is handed.
+> **`alloc_dispatch` passes the KIND as the callee's own `r6`, and `code_cases.h` already carries the
+> recorder kinds 43/44 use as `lg=`** - so kind 74 resets the log in its write arm and prints
+> **`n= lost= lg=`**, and the sibling carryover now differs on **18 of 27** rows: exactly those whose
+> size is not already 0, because pattern 0's size IS 0 (the lattice's named coincidence, and the cell
+> that turns the blindness into a derivation). A second defect fell out of the same run: the saved-LR
+> store's mutation was invisible because the frame poison covered 0x20 bytes while the body's LAST
+> prologue store is at `r1+0x24` - **the run is now 0x40 and `fw=` is a compared field**.
+> **THE RANGE PROOF IS ONE STATEMENT IN TWO DIRECTIONS**: the first zeroing loop one iteration SHORT is
+> blind on the nine seed-0 rows (a missing store of 0 over an already-0 word); one iteration LONG is
+> blind on **all 27**, because the extra iteration writes `+0xC8..+0xD4` and the eight-store block that
+> FOLLOWS the loop re-writes those words - **so it is REFUSED as a difference with no observable**, and
+> a single-direction test would have called the loop correct. **AND ONE MUTATION WAS DROPPED FOR
+> (JJJJJJ)**: the SECOND loop's `short` variant is blind on exactly M3's nine rows - two mutations with
+> one blindness set - so the SET moved rather than the check (§63.3 says so instead of the mutation
+> quietly disappearing). **FOUR MUTATIONS DIFFER ON 18 / 27 / 18 / 27, all AGREE with a DERIVED
+> prediction, control 0.** **THIRD READING 54 compared / 0 mismatched, 27 of 27 cells, 27 DISTINCT
+> digests**, and it derives both loop counts (7 and 5) from the operands and all 19 scattered stores'
+> source registers from the stream - **while SAYING what it cannot recompute** (`ri=`, `dg=`, `lg=`,
+> which depend on three native callees): that is not a gap a cleverer reading closes, it is closed by
+> the case plus the mutation suite, and any one instrument alone is weaker than the record says.
+> **WHAT MOVED**: checks 858 -> **869** (+11 `test_mem_realloc`), `port_code_check` **2048 / 0 over 75
+> kinds**, census PASS (27 of 27), proto **79 = 79 + 0**, closure **167 -> 166** bodies and **74 688 ->
+> 74 248** PPC bytes (-440, the body's own size, exactly as priced), fixture table re-emitted (84 rows
+> before and after - kind 74 is skipped - but every INDEX moved). **(KKKKKK) WAS FREE THIS TIME AND WAS
+> MEASURED FIRST**: `KINDS` 75 turns `74*27+50` into `75*27+23`, and **the three exactly-ordinal-count
+> lattices (70, 72, 73) all stay at 27 rows, so NO CELL IS LOST** - and it cost nothing to fix because
+> AP-HB paid bill (a) permanently (`reachable_cells`). **`KINDS` 76 is where a SECOND cell goes.**
+> **UNMOVED AND SAID SO**: units 35, the link (**181 / CALLED 180 / RESOLVED 65 / NEWLY 17**), READY
+> 165 / BLOCKED 15 ((OOOOO) a SEVENTEENTH time), 989/989, host names PASS, 180 native stubs exit 0,
+> `--entry`'s halt, `port_code_price` 181 = 180 + 1, and the data layer (0 placements, no `defsym`).
+> **REFUSED**: the second loop's `short`, the first loop's `long` (as a measurement), a fixture row for
+> kind 74, and a second body. **PLACED**: nothing. **AND ONE ASSERTION WAS CORRECTED BY ITS OWN
+> FAILURE**: `test_mem_realloc` first asserted both zeroing loops left their LAST word at zero - it
+> FAILED, because those words are free-list slots the tail re-writes, so the extent is now proved by
+> the `short1` mutation instead. **No runner byte moved** (binary `A305A6E7...`, manifests
+> `21DD1C9A...` on both copies, `0 of 2 259`, reconcile 2 887), so **no gate is owed**; control not
+> run, the unused tag is `base_next74`. Detail: `docs/PHASE1_CODE_LAYER.md` §63.

@@ -97,6 +97,26 @@ int main(void) {
             for (i = 0; i < 3; ++i) store_word(TLS_CASE_DST + 4u * (unsigned int)i, 0u);
         }
         switch (fn) {
+        /* ---- AP-HD: THE SIBLING'S BODY WITH THE SIZE WHERE IT PUTS A CONSTANT -------------------- */
+        case TLS_CASE_MEMREALLOC:
+            /* `mem_realloc(old, size)` - 110 instructions, 8 `bl` sites (all four targets native),
+             * no indirect site and ONE branch, which is the lazy guard on `lbl_8087EF08`. The case
+             * seeded that byte to 0, so the FIRST call runs the whole ~40-store initialisation and
+             * sets it; calls 2..`c` take the `bne` straight to the tail. The tail is
+             * `fn_800832AC(&record, old, *(u32 *)(&record + 4), size)` - `mem_free`'s call with
+             * `size` where the sibling passes 0, and the ONLY instruction in the 110 that makes this
+             * a different function from the body three dozen lines up in `port/code/field.c`.
+             *
+             * **THE CASE IS CALLED MORE THAN ONCE ON PURPOSE** (kinds 43/44's idiom): a model that
+             * re-initialised would ZERO the free lists the tail appends to, so the guard is only
+             * observable through a second call. The return word is the CALLEE's r3. */
+            {
+                unsigned int k;
+                for (k = 0; k < tls_case_rea_calls(index); ++k)
+                    ret = (unsigned int)(uintptr_t)mem_realloc(tls_case_rea_old(index),
+                                                              tls_case_rea_size(index));
+            }
+            break;
         /* ---- AP-HB: A THREE-BIT INSERT AT SH = 16 AND ONE `ori` ---------------------------------- */
         case TLS_CASE_GTXSCALE:
             /* `GXSetTexCoordScaleManually(coord)` - 8 instructions, no callee, no branch, no return:

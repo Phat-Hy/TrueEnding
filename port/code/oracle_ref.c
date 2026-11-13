@@ -115,6 +115,7 @@ static void o_atn_HUD_projectWorldPoints(CPUState* c, u32 self_, u32 obj_);
  * truncated to 32 bits on the way in (the calls are in `main`'s undriven block, so nothing has run
  * them yet, and that is exactly the kind of latent defect that only shows when a case reaches it). */
 static u32 o_mem_free(CPUState* c, u32 arg);
+static u32 o_mem_realloc(CPUState* c, u32 old, u32 size);
 static u32 o_field_initGridPoints(CPUState* c, u32 arg);
 static void o_msl_releaseRefCount(CPUState* c, u32 p);
 static void o_LCDisable(CPUState* c);
@@ -2360,6 +2361,150 @@ l_tail:
     (void)r1;                                            /* blr                   @0x80084680 */
 }
 
+/* =============================================================================================
+ * AP-HD: `mem_realloc` - retail 0x800846FC, **110 instructions**, `src/game_field.c:479`. A SECOND
+ * READING of a body that is `mem_free`'s with one instruction changed, and the model is written to
+ * make that visible rather than to be short: the frame is 0x20 at its own address, THREE registers
+ * are saved (r29, r30, r31), `r30 = r4` and `r29 = r3` are kept, and the tail's `r6` is **r30** -
+ * where the sibling three dozen lines up writes `li r6, 0`.
+ *
+ * **THE MODEL IS DELIBERATELY NOT FACTORED INTO THE SIBLING.** Factoring the shared initialisation
+ * into a helper would be the tempting edit and the one that destroys the proof: the two bodies would
+ * then share a THIRD copy of the semantics, and a mutation aimed at the shared helper would be
+ * invisible in both (trap (VVV) with a side effect). Written out, `or r6, r30, r30` vs `li r6, 0` is
+ * the ONLY line that differs and the diff is the finding.
+ *
+ * `o_fn_800832AC` is the same model the port's `fn_800832AC` transcribes, so the chain
+ * `mem_realloc -> fn_800832AC` runs the real allocator behind the call on BOTH sides.
+ * ============================================================================================= */
+static u32 o_mem_realloc(CPUState* c, u32 old, u32 size) {
+    u32 r1 = TLS_CASE_FLD_R1_REAL - 0x20u;                      /* stwu r1, -32(r1)      @0x800846FC */
+    u32 r0, r3, r4, r5, r6, r7, r8, r9, ctr;
+    u32 r29 = 0u, r30 = 0u, r31 = 0u;                    /* the CALLEE-SAVED entry values, DECLARED 0 */
+
+    r0 = 0u;                                       /* mflr r0               @0x80084700 */
+    mem_write32(c, r1 + 0x24u, r0);    /* stw  r0, 36(r1)       @0x80084704 */
+    mem_write32(c, r1 + 0x1Cu, r31);   /* stw  r31, 28(r1)      @0x80084708 */
+    mem_write32(c, r1 + 0x18u, r30);   /* stw  r30, 24(r1)      @0x8008470C */
+    r30 = size;                          /* or   r30, r4, r4      @0x80084710 */
+    mem_write32(c, r1 + 0x14u, r29);   /* stw  r29, 20(r1)      @0x80084714 */
+    r29 = old;                           /* or   r29, r3, r3      @0x80084718 */
+    r0 = mem_read8(c, 0x8087EF08u);     /* lbz  r0, -26552(r13)  @0x8008471C */
+    r0 = (u32)(s32)(s8)(u8)r0;                           /* extsb. r0, r0         @0x80084720 */
+    if (r0 != 0u) goto l_tail;                           /* bne  0x80084880       @0x80084724 */
+
+    /* ---- 1. the static record, and the two zeroed arrays -------------------------------------- */
+    r8 = 0x807C709Cu - 0x709Cu;        /* lis  r8, lbl_807C709C@ha @0x80084728 */
+    r31 = r8 + 0x709Cu;                                  /* addi r31, r8, @l      @0x80084730 */
+    r7 = 0u;                                             /* li   r7, 0            @0x80084734 */
+    r9 = r31 + 0x58u;                                    /* addi r9, r31, 88      @0x80084738 */
+    r3 = r31 + 0xC8u;                                    /* addi r3, r31, 200     @0x80084740 */
+    r5 = 0x80778598u;                  /* lis/addi r5, lbl_80778598 @0x8008472C @0x80084744 */
+    r4 = 0x80732048u;                  /* lis/addi r4, lbl_80732048 @0x8008473C @0x80084748 */
+    r6 = 0x20u;                                          /* li   r6, 32           @0x8008474C */
+    r0 = 0x08u;                                          /* li   r0, 8            @0x80084750 */
+    /*                              cmplw r9, r3 - the CR0 both `bge`s read  @0x80084754 */
+    if (r9 >= r3) goto l_second;                         /* bge  0x800847B0       @0x80084780 */
+    mem_write32(c, r8 + 0x709Cu, r7);  /* stw  r7, @l(r8)       @0x80084758 */
+    mem_write32(c, r31 + 0x04u, r6);   /* stw  r6, 4(r31)       @0x8008475C */
+    mem_write32(c, r31 + 0x38u, r5);   /* stw  r5, 56(r31)      @0x80084760 */
+    mem_write32(c, r31 + 0x3Cu, r7);   /* stw  r7, 60(r31)      @0x80084764 */
+    mem_write32(c, r31 + 0x40u, r4);   /* stw  r4, 64(r31)      @0x80084768 */
+    mem_write32(c, r31 + 0x44u, r0);   /* stw  r0, 68(r31)      @0x8008476C */
+    mem_write32(c, r31 + 0x50u, r7);   /* stw  r7, 80(r31)      @0x80084770 */
+    mem_write32(c, r31 + 0x54u, r7);   /* stw  r7, 84(r31)      @0x80084774 */
+    mem_write32(c, r31 + 0x48u, r7);   /* stw  r7, 72(r31)      @0x80084778 */
+    mem_write32(c, r31 + 0x4Cu, r7);   /* stw  r7, 76(r31)      @0x8008477C */
+    r0 = r3 + 0x0Fu;                                     /* addi r0, r3, 15       @0x80084784 */
+    r0 = r0 - r9;                                        /* subf r0, r9, r0       @0x80084788 */
+    r0 = r0 >> 4;                                        /* srwi r0, r0, 4        @0x8008478C */
+    ctr = r0;                                            /* mtctr r0              @0x80084790 */
+    /*                              bge 0x800847B0 (the SAME CR0)             @0x80084794 */
+    do {
+        mem_write32(c, r9 + 0x08u, r7);   /* stw r7, 8(r9)     @0x80084798 */
+        mem_write32(c, r9 + 0x0Cu, r7);   /* stw r7, 12(r9)    @0x8008479C */
+        mem_write32(c, r9, r7);             /* stw r7, 0(r9)     @0x800847A0 */
+        mem_write32(c, r9 + 0x04u, r7);   /* stw r7, 4(r9)     @0x800847A4 */
+        r9 = r9 + 0x10u;                                    /* addi r9, r9, 16   @0x800847A8 */
+    } while (--ctr != 0u);                               /* bdnz 0x80084798       @0x800847AC */
+
+l_second:
+    r7 = r31 + 0xE8u;                                    /* addi r7, r31, 232     @0x800847B0 */
+    r3 = r31 + 0x138u;                                   /* addi r3, r31, 312     @0x800847B4 */
+    r5 = 0u;                                             /* li   r5, 0            @0x800847C0 */
+    r0 = 0x06u;                                          /* li   r0, 6            @0x800847C4 */
+    r6 = 0x80778560u;                  /* lis/addi r6, lbl_80778560 @0x800847B8 @0x800847C8 */
+    r4 = 0x80732088u;                  /* lis/addi r4, lbl_80732088 @0x800847BC @0x800847CC */
+    /*                              cmplw r7, r3 - the CR0 both `bge`s read  @0x800847D0 */
+    if (r7 >= r3) goto l_calls;                          /* bge  0x80084824       @0x800847F4 */
+    mem_write32(c, r31 + 0xC8u, r6);   /* stw  r6, 200(r31)     @0x800847D4 */
+    mem_write32(c, r31 + 0xCCu, r5);   /* stw  r5, 204(r31)     @0x800847D8 */
+    mem_write32(c, r31 + 0xD0u, r4);   /* stw  r4, 208(r31)     @0x800847DC */
+    mem_write32(c, r31 + 0xD4u, r0);   /* stw  r0, 212(r31)     @0x800847E0 */
+    mem_write32(c, r31 + 0xE0u, r5);   /* stw  r5, 224(r31)     @0x800847E4 */
+    mem_write32(c, r31 + 0xE4u, r5);   /* stw  r5, 228(r31)     @0x800847E8 */
+    mem_write32(c, r31 + 0xD8u, r5);   /* stw  r5, 216(r31)     @0x800847EC */
+    mem_write32(c, r31 + 0xDCu, r5);   /* stw  r5, 220(r31)     @0x800847F0 */
+    r0 = r3 + 0x0Fu;                                     /* addi r0, r3, 15       @0x800847F8 */
+    r0 = r0 - r7;                                        /* subf r0, r7, r0       @0x800847FC */
+    r0 = r0 >> 4;                                        /* srwi r0, r0, 4        @0x80084800 */
+    ctr = r0;                                            /* mtctr r0              @0x80084804 */
+    /*                              bge 0x80084824 (the SAME CR0)             @0x80084808 */
+    do {
+        mem_write32(c, r7 + 0x08u, r5);   /* stw r5, 8(r7)     @0x8008480C */
+        mem_write32(c, r7 + 0x0Cu, r5);   /* stw r5, 12(r7)    @0x80084810 */
+        mem_write32(c, r7, r5);             /* stw r5, 0(r7)     @0x80084814 */
+        mem_write32(c, r7 + 0x04u, r5);   /* stw r5, 4(r7)     @0x80084818 */
+        r7 = r7 + 0x10u;                                    /* addi r7, r7, 16   @0x8008481C */
+    } while (--ctr != 0u);                               /* bdnz 0x8008480C       @0x80084820 */
+
+l_calls:
+    /* ---- 2./3. five sub-contexts, the vtable, the chain node and the flag ---------------------- */
+    r3 = r31 + 0x138u;                                   /* addi r3, r31, 312     @0x80084824 */
+    o_field_initContext(c, r3);            /* bl   field_initContext @0x80084828 */
+    r3 = r31 + 0x150u;                                   /* addi r3, r31, 336     @0x8008482C */
+    o_field_initContext(c, r3);            /* bl   field_initContext @0x80084830 */
+    r3 = r31 + 0x168u;                                   /* addi r3, r31, 360     @0x80084834 */
+    o_field_initContext(c, r3);            /* bl   field_initContext @0x80084838 */
+    r3 = r31 + 0x180u;                                   /* addi r3, r31, 384     @0x8008483C */
+    o_field_initContext(c, r3);            /* bl   field_initContext @0x80084840 */
+    r3 = r31 + 0x198u;                                   /* addi r3, r31, 408     @0x80084844 */
+    o_field_initContext(c, r3);            /* bl   field_initContext @0x80084848 */
+    r0 = 0u;                                             /* li   r0, 0            @0x8008484C */
+    mem_write32(c, r31 + 0x1B0u, r0);  /* stw  r0, 432(r31)     @0x80084850 */
+    r3 = r31;                                            /* mr   r3, r31          @0x80084854 */
+    o_fn_80082CAC(c, r3);                  /* bl   fn_80082CAC      @0x80084858 */
+    r3 = 0x807C709Cu;                  /* lis/addi r3, lbl_807C709C @0x8008485C @0x80084868 */
+    r5 = 0x807C7090u;                  /* lis/addi r5, lbl_807C7090 @0x80084864 @0x80084870 */
+    r4 = 0x80082BE0u;                                     /* lis/addi r4, dungeon_destroyContext @0x80084860 @0x8008486C */
+    /* the chain node, written inline as `o_mem_free` does - the SAME three words the port's shared
+     * transcription writes. */
+    mem_write32(c, 0x807C7090u, s_o_chain_head);   /* chain->next       @0x80084874 */
+    mem_write32(c, 0x807C7094u, 0x80082BE0u);       /* chain->destructor  @0x80084874 */
+    mem_write32(c, 0x807C7098u, 0x807C709Cu);       /* chain->object      @0x80084874 */
+    s_o_chain_head = 0x807C7090u;
+    r0 = 1u;                                             /* li   r0, 1            @0x80084878 */
+    mem_write8(c, 0x8087EF08u, (u8)r0);            /* stb  r0, -26552(r13)  @0x8008487C */
+
+l_tail:
+    /* ---- 4. the ONLY thing every call does --------------------------------------------------- */
+    /* **THE ONE LINE THAT DIFFERS FROM `mem_free`:** the sibling writes `r6 = 0` at 0x80084660;
+     * this body moves r30 - the SIZE argument - into r6 at 0x8008488C. */
+    r3 = 0x807C709Cu;                  /* lis/addi r3, lbl_807C709C @0x80084880 @0x80084888 */
+    r4 = r29;                                            /* or   r4, r29, r29     @0x80084884 */
+    r6 = r30;                                            /* or   r6, r30, r30     @0x8008488C */
+    r5 = mem_read32(c, r3 + 0x04u); /* lwz r5, 4(r3)     @0x80084890 */
+    r3 = o_fn_800832AC(c, r3, r4, r5, r6);     /* bl fn_800832AC    @0x80084894 */
+    r0 = mem_read32(c, r1 + 0x24u); /* lwz r0, 36(r1)    @0x80084898 */
+    r31 = mem_read32(c, r1 + 0x1Cu); /* lwz r31, 28(r1)  @0x8008489C */
+    r30 = mem_read32(c, r1 + 0x18u); /* lwz r30, 24(r1)  @0x800848A0 */
+    r29 = mem_read32(c, r1 + 0x14u); /* lwz r29, 20(r1)  @0x800848A4 */
+    (void)r0;                                            /* mtlr r0              @0x800848A8 */
+    r1 = r1 + 0x20u;                                     /* addi r1, r1, 32       @0x800848AC */
+    (void)r1;                                            /* blr                   @0x800848B0 */
+    return r3;
+}
+
 static u32 o_field_initGridPoints(CPUState* c, u32 arg) {
     u32 r1 = TLS_CASE_FLD_R1_GRID - 0x10u;                      /* stwu r1, -16(r1)      @0x80084A78 */
     u32 r0, r3, r4, r5, r6, r7, r8, r9, ctr;
@@ -3340,6 +3485,14 @@ int main(void) {
              * behind - the same handoff kind 58 makes, one field wider. */
             o_fn_80615D20(&s_cpu, tls_case_gxd_arg(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_MEMREALLOC) {
+            /* AP-HD: `mem_realloc` - the same handoff kinds 43/44 make (the RECORD is at its own
+             * image address, so there is nothing to plant: the case seeded it and both drivers read
+             * it back from there), and the same call COUNT, because the `c` axis is the lazy guard's.
+             * `ret` is the callee's r3 - the one value the body returns. */
+            unsigned int k;
+            for (k = 0; k < tls_case_rea_calls(index); ++k)
+                ret = o_mem_realloc(&s_cpu, tls_case_rea_old(index), tls_case_rea_size(index));
         } else if (fn == TLS_CASE_GTXSCALE) {
             /* AP-HB: `GXSetTexCoordScaleManually` - the same handoff as AP-GY's and AP-HA's kinds
              * (the case planted the `__GXData` pointer at the image's own 0x80888718 and seeded
