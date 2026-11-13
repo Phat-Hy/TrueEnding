@@ -43,7 +43,10 @@
 > Gfx and +9.9 ms of CPU** (the CPU half is the byte-wise tap, AP-BS §4's 10 ms, still unlanded on this branch).
 > **So the plan's §13 premise is stale in the field too, not just at boot: 48-58 ms of guest CPU at 321 000 blocks is
 > 150-181 ns/block, against the plan's "150-200 ms / ≈470 ns".** The 3-6 fps a playtest reports is the aurora arm on
-> a busier host (AP-BS §8: the gate's own run measured 6.9 fps at frame 2 100).
+> a busier host (AP-BS §8: the gate's own run measured 6.9 fps at frame 2 100). **Reproduce this whole table from the
+> evidence files with `pwsh tools/speed_report.ps1 -Log logs_ap/perf/eb_A1_aurora.log`** (and `eb_B1_layer.log`):
+> it reads the runner's own per-30-frame rows out of any log, names the renderer, classifies the run
+> RENDER/STALL/NO-FIELD, and takes `-MaxFieldMs 33.3` as the speed assertion the gate still lacks.
 >
 > **§2 THE STALL HAZARD, REPRODUCED.** Of four aurora-armed 2 200-frame runs, **two stalled**: the guest never
 > reached `Seq: Game`, `GX: 0 vtx` at 2 100, and the field window reads **12.80 ms CPU / 60 fps** - a 5x "speedup"
