@@ -305,7 +305,7 @@ def fixture_table_lines(per_kind=3):
         except ValueError:
             continue
         if kind in (12, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 38,
-                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60):
+                    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 60, 61):
             # 12 TLS_CASE_TOWN: a CALL LOG, not a word list;
             # 17 TLS_CASE_SHOCK_FREE: three words at UNRELATED addresses, which (base, count)
             #    cannot express;
@@ -381,6 +381,12 @@ def fixture_table_lines(per_kind=3):
             #    the store extent, so a contiguous 16-word window would describe NONE of it. Its proof
             #    is the 2 048-case comparison, `code_test.c`'s `test_vi_pending_bits()`, the kind-60
             #    census and invariant in `build/a6_shape.py`, and `build/a15_third.py`.
+            # 61 TLS_CASE_TEXEXT (AP-GQ) is `f= g= sel=` and the ANSWER IS THE RETURN WORD (field 2) -
+            #    a GETTER writes no memory, so there is no region to describe and only three labels
+            #    plus the return. Its proof is the 2 048-case comparison, `code_test.c`'s
+            #    `test_texture_extent()`, the kind-61 census and invariant in `build/a6_shape.py`, and
+            #    `build/a16_third.py`, which derives BOTH masks (this body's and its sister's) from the
+            #    two retail texts and checks that they PARTITION the word.
             continue
         n = seen.get(kind, 0)
         if n >= per_kind:

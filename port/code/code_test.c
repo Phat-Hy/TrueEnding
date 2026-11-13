@@ -213,62 +213,62 @@ static const fixture s_fixture[] = {
     { 57, 1, { 0x00000000 } },
     { 58, 1, { 0x00000000 } },
     { 59, 1, { 0x00000000 } },
-    { 61, 1, { 0x448BD4EC } },
-    { 62, 1, { 0x4505397E } },
-    { 63, 1, { 0x406A9FF7 } },
-    { 64, 4, { 0x00000000, 0x7FC00000, 0x7F800000, 0x7F800000 } },
-    { 65, 13, { 0x00000000, 0xBF7BCBAA, 0xBE009616, 0xBE04C374, 0x00000000, 0xBE1048D5, 0x3F7BAD7B, 0x3DEF1871, 0x00000000, 0x3DE7051D, 0x3E084A82, 0xBF7C12E2, 0x00000000 } },
-    { 66, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 67, 2, { 0x00000000, 0x3669D953 } },
-    { 68, 2, { 0xC00C6CF8, 0x42034BF7 } },
-    { 69, 1, { 0x00000000 } },
-    { 70, 1, { 0x4203D9B4 } },
-    { 71, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 72, 1, { 0x40400000 } },
-    { 74, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 75, 1, { 0xD5B8867C } },
-    { 76, 1, { 0xFFFFFFFF } },
-    { 77, 1, { 0x00000000 } },
-    { 88, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 89, 13, { 0x00000000, 0xC3570E69, 0x4300E98E, 0xC0300AD3, 0xC27BB8A8, 0xC49166D4, 0x450ADF62, 0xC096B02D, 0xC516B9DA, 0x3F6C4216, 0x449B541C, 0x42AEA366, 0xC49E9789 } },
-    { 90, 13, { 0x00000000, 0x4001520D, 0x42064C08, 0xC203FFC7, 0x420B3A7A, 0xC2078791, 0xC00D9BBC, 0xC008C3EB, 0x4203884E, 0xC009F355, 0x40012CB0, 0xC00C584F, 0xC005E962 } },
-    { 91, 13, { 0x00000000, 0x428013C4, 0x44864B1B, 0x42886281, 0x42AB888F, 0xC4A8E328, 0xC485E224, 0x410F69C6, 0xC177DDFC, 0x4100826C, 0x43037D44, 0x40745AFB, 0xC2129A92 } },
-    { 100, 1, { 0xC009AE42 } },
-    { 114, 1, { 0x00000000 } },
+    { 62, 1, { 0x409A1F30 } },
+    { 63, 1, { 0x415708D4 } },
+    { 64, 1, { 0x7FC00000 } },
+    { 65, 4, { 0x00000000, 0x40890418, 0x4231273C, 0xC4933F1B } },
+    { 66, 13, { 0x00000000, 0x3F7C523C, 0x3DFBC695, 0x3DED40CC, 0x00000000, 0xBDDE83FE, 0x3F7C8B9A, 0xBDFAD99F, 0x00000000, 0xBE0471F4, 0x3DDD77BB, 0x3F7C55EC, 0x00000000 } },
+    { 67, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 68, 2, { 0x00000000, 0x58515304 } },
+    { 69, 2, { 0x420AECFB, 0x420BFE1E } },
+    { 70, 1, { 0x42027769 } },
+    { 71, 1, { 0x00000000 } },
+    { 72, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 73, 1, { 0x400569F4 } },
+    { 75, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 76, 1, { 0x6ED82B80 } },
+    { 77, 1, { 0xFFFFFFFF } },
+    { 78, 1, { 0x00000000 } },
+    { 89, 16, { 0x8170B7FC, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x18DDE6C0, 0x18DDE6C1, 0x18DDE6C1, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
+    { 90, 13, { 0x00000000, 0xC4907912, 0xC30E4276, 0xC0D26BE2, 0x448119D9, 0x4489A571, 0x449B3278, 0xC487CBC5, 0xC227ED7E, 0x4481FF5C, 0x435AE558, 0xC2A2102A, 0xC48B13E3 } },
+    { 91, 13, { 0x00000000, 0x40056DAE, 0x4206D935, 0x40001910, 0x400C992F, 0x420274C2, 0xC2062D39, 0xC004F544, 0x400C7FD3, 0x420A8316, 0xC0085F7D, 0xC00C9AB8, 0xC0001EB7 } },
+    { 92, 13, { 0x00000000, 0xC294CC22, 0xC289225F, 0xC295A8B6, 0xC1F04DE7, 0x4318A0B1, 0x4475C0E4, 0x44A72535, 0xC23A4461, 0x4081720D, 0xC49D9464, 0xC4811E93, 0x41D34510 } },
+    { 101, 1, { 0x420FF9E9 } },
     { 115, 1, { 0x00000000 } },
     { 116, 1, { 0x00000000 } },
     { 117, 1, { 0x00000000 } },
     { 118, 1, { 0x00000000 } },
     { 119, 1, { 0x00000000 } },
     { 120, 1, { 0x00000000 } },
-    { 122, 1, { 0xC4810A72 } },
-    { 123, 1, { 0x415D8FD1 } },
-    { 124, 1, { 0x4206DBE1 } },
-    { 125, 4, { 0x00000000, 0x4331A06C, 0xC518745B, 0xC49F19A3 } },
-    { 126, 13, { 0x00000000, 0xBD1FF9B4, 0x3E0009B3, 0x3F7DCB45, 0x00000000, 0xBB2571C5, 0xBF7DFD7C, 0x3E0008F7, 0x00000000, 0x3F7FCDC8, 0x3B1C0566, 0x3D20037B, 0x00000000 } },
-    { 127, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
-    { 128, 2, { 0x00000000, 0x4551D880 } },
-    { 129, 2, { 0x40085947, 0x400CC5FA } },
-    { 130, 1, { 0xC2029B45 } },
-    { 131, 1, { 0x00000000 } },
-    { 132, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
-    { 133, 1, { 0xC20AE340 } },
-    { 135, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
-    { 136, 1, { 0x7C5C4D05 } },
-    { 137, 1, { 0x00000002 } },
-    { 138, 1, { 0x81703006 } },
-    { 149, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
-    { 150, 13, { 0x00000000, 0xC1ED0557, 0xC1A5EDCC, 0xC20DE021, 0xC2950A89, 0xC4CA92FA, 0xC4CD3C2A, 0xC4A3F1CB, 0xC4A3AD4C, 0xC46DCFBB, 0xC475BF2B, 0xC43D98FE, 0xC3CB958B } },
-    { 151, 13, { 0x00000000, 0x42071032, 0x4000B1E9, 0x420BD234, 0x400D5803, 0x40089D86, 0x4008572D, 0x400C4EA8, 0x400DE1E7, 0xC004761A, 0x40014EB1, 0xC203785C, 0x400CB80B } },
+    { 121, 1, { 0x00000000 } },
+    { 124, 1, { 0xC48B9F99 } },
+    { 125, 1, { 0x41596B70 } },
+    { 126, 1, { 0x423C6391 } },
+    { 127, 4, { 0x00000000, 0xC49C377C, 0x449DF830, 0xC124A500 } },
+    { 128, 13, { 0x00000000, 0x80000000, 0x3F800000, 0x00000000, 0x00000000, 0xBF800000, 0x80000000, 0x80000000, 0x00000000, 0x80000000, 0x80000000, 0x3F800000, 0x00000000 } },
+    { 129, 12, { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3F800000, 0x3F800000, 0x3F800000 } },
+    { 130, 2, { 0x00000000, 0x06C6CBE2 } },
+    { 131, 2, { 0x41E8BD81, 0x41DAF8EC } },
+    { 132, 1, { 0x42037237 } },
+    { 133, 1, { 0x00000000 } },
+    { 134, 3, { 0x00000000, 0x8078FD70, 0x00000000 } },
+    { 135, 1, { 0x00000000 } },
+    { 137, 8, { 0x00000000, 0x807785D8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x5A5A5A5A } },
+    { 138, 1, { 0x6E1CED10 } },
+    { 139, 1, { 0x00000002 } },
+    { 140, 1, { 0x81703006 } },
+    { 151, 16, { 0x8170B91C, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0x11BBCD81, 0x11BBCD80, 0x11BBCD81, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5, 0xA5A5A5A5 } },
     { 152, 13, { 0x00000000, 0xC00CF79F, 0x4207E072, 0x7FC00000, 0x7F800000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x7FC00000, 0x4C8CF79F, 0xCE87E071, 0x4C84C517, 0x4C8C4C65 } },
-    { 161, 1, { 0x4000AC55 } },
-    { 175, 1, { 0x00000000 } },
-    { 176, 1, { 0x00000000 } },
+    { 153, 13, { 0x00000000, 0x4005D190, 0x4009F7AF, 0x42074142, 0xC20F8FB9, 0xC00DF5C4, 0x40048653, 0x4009D796, 0xC20AA9FD, 0xC0096338, 0xC0094D37, 0x420AC92A, 0xC20BE681 } },
+    { 154, 13, { 0x00000000, 0x4497CD49, 0x449BCE69, 0x449CA126, 0xC22C4561, 0x4495FEE8, 0x429A94FC, 0x44A8DA57, 0xC496A0AD, 0x427807E9, 0xC4A12F7B, 0x41940359, 0xC492CF02 } },
+    { 163, 1, { 0x420FDBD7 } },
     { 177, 1, { 0x00000000 } },
     { 178, 1, { 0x00000000 } },
     { 179, 1, { 0x00000000 } },
     { 180, 1, { 0x00000000 } },
     { 181, 1, { 0x00000000 } },
+    { 182, 1, { 0x00000000 } },
+    { 183, 1, { 0x00000000 } },
     /* 28 kind(s) covered */
 };
 
@@ -4069,6 +4069,95 @@ static void test_vi_pending_bits(void) {
        tls_be32_ld((const void *)(uintptr_t)(latch + 4u)) == saved[4],
        "all five image words the test planted were restored (trap (RRRR))");
 }
+/* =============================================================================================
+ * 5c.46 AP-GQ (BATCH 41): `test_texture_extent` - `fn_806163C0` (retail 0x806163C0, 20 B, 5
+ * instructions): `((*(u32 *)(obj + 8) & 0x3FF) + 1) & 0xFFFF`.
+ *
+ * THE TEST'S OWN JOB IS THE **RANGE PROOF**, and that is why it is not just a table of answers. The
+ * last instruction (`rlwinm r3, r0, 0, 16, 31`) is the identity on every value the first four can
+ * produce - `x & 0x3FF` is in [0, 0x3FF], so `+1` is in [1, 0x400] and no bit above 10 is ever set -
+ * and a claim like that is only worth anything if it is checked EXHAUSTIVELY. `checks 9` walks ALL
+ * 1 024 reachable field values and asserts the answer is `field + 1` and that the sixteen-bit clamp
+ * never fires. A mutation that deletes the clamp therefore reads differing 0, and the 0 is CORRECT.
+ *
+ * THE SAME INSTRUCTION AT A DIFFERENT WIDTH IS DECISIVE, and check 3 is that row: at ten bits the
+ * clamp turns `0x3FF + 1` into 0. So the body has an instruction that is dead at 16 and load-bearing
+ * at 10, and the case needs the field's all-ones row to see the difference.
+ *
+ * THE OBJECT IS CASE MEMORY (`TLS_CASE_TX_OBJ` is in the scratch block), not an image address, so
+ * nothing here has to be restored (trap (RRRR) does not apply: no `lbl_` is written).
+ * ============================================================================================= */
+static void test_texture_extent(void) {
+    const u32 obj = TLS_CASE_TX_OBJ;
+    u32 saved, i;
+
+    saved = tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_TX_OFF));
+    tls_be32_st((void *)(uintptr_t)(obj + 0x4u), 0x00000123u);
+    tls_be32_st((void *)(uintptr_t)(obj + 0xCu), 0x00000456u);
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x00000000u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000001u,
+       "a ZERO field answers 1 - the +1 is applied to a field of 0");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x00000001u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000002u,
+       "a field of 1 answers 2");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x000003FFu);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000400u,
+       "the field's ALL ONES answers 0x400 - the +1 CARRIES into bit 10, so a body that clamped to "
+       "ten bits would answer 0 here and agree with the retail NOWHERE ELSE");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x000FFC00u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000001u,
+       "the SISTER's ten-bit field (bits 10..19), all ones, answers 1 - this body reads bits 0..9 and "
+       "nothing else. A `>> 10`, an `0xFFC00` mask or an `0x7FF` mask all answer something else");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x3FF00000u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000001u,
+       "bits 20..29 - above BOTH fields - answer 1");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0xFFFFFFFFu);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000400u,
+       "an all-ones WORD answers 0x400: the mask takes ten bits, not the lot");
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x12345678u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000279u,
+       "0x12345678 answers 0x279 - the low ten bits are 0x278. A BYTE-SWAPPED read would see "
+       "0x78563412 and answer 0x13, so this row pins the endianness as well");
+
+    /* the neighbours are a DIFFERENT ten-bit field, and one of them is the value a `+0xC` slip reads */
+    tls_be32_st((void *)(uintptr_t)(obj + 0x4u), 0x000003FFu);
+    tls_be32_st((void *)(uintptr_t)(obj + 0xCu), 0x000003FFu);
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), 0x00000100u);
+    ok(fn_806163C0((const void *)(uintptr_t)obj) == 0x00000101u,
+       "the field at +8 is what is read: with +4 and +0xC both holding 0x3FF (which would answer "
+       "0x400) an offset slip is 0x101 against 0x400");
+
+    /* ---- THE RANGE PROOF: all 1 024 reachable field values, and the clamp at sixteen bits ---- */
+    {
+        u32 bad_val = 0u, bad_clamp = 0u, max = 0u;
+        for (i = 0; i < 1024u; ++i) {
+            u32 got;
+            tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), i);
+            got = fn_806163C0((const void *)(uintptr_t)obj);
+            if (got != i + 1u) ++bad_val;
+            if (got > 0xFFFFu) ++bad_clamp;
+            if (got > max) max = got;
+        }
+        ok(bad_val == 0u,
+           "for ALL 1 024 reachable field values the answer is exactly field + 1");
+        ok(max == 0x400u,
+           "the largest answer over that range is 0x400, so the `rlwinm ..., 16, 31` clamp can never "
+           "clear a set bit - it is DEAD on every input, over the whole reachable set and not a sample");
+        ok(bad_clamp == 0u,
+           "and no answer ever reaches bit 16, which is the same statement from the other side");
+    }
+
+    tls_be32_st((void *)(uintptr_t)(obj + TLS_CASE_TX_OFF), saved);
+    ok(tls_be32_ld((const void *)(uintptr_t)(obj + TLS_CASE_TX_OFF)) == saved,
+       "the case block's word was put back");
+}
 int main(void) {
     tls_boot_state st;
     int64_t c1;    if (!tls_boot_map_regions()) {
@@ -4241,6 +4330,10 @@ int main(void) {
      * plants both image words and the three poisons between them, so it runs LAST and restores all
      * five (trap (RRRR)). */
     test_vi_pending_bits();
+    tls_flush();
+    /* AP-GQ: the texture-extent getter - the ten-bit field, the carry, and the EXHAUSTIVE range proof
+     * that its last instruction is dead. It writes only case memory, so nothing is restored. */
+    test_texture_extent();
     __builtin_printf("=== %d passed, %d failed ===\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }

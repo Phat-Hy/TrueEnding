@@ -609,7 +609,14 @@ enum tls_case_fn {
      * `v= hit= fs= ls= f= l= m0= m1= nb=` (see the arm). */
     TLS_CASE_VIDMODE = 60,       /* fn_80607120 (retail 0x80607120) */
 
-    TLS_CASE_KINDS = 61
+    /* 5c.46 AP-GQ (BATCH 41): `fn_806163C0` - retail 0x806163C0, 20 B, **5 instructions**,
+     * `src/GXTexture.c:74`. A field getter: `((*(u32 *)(obj + 8) & 0x3FF) + 1) & 0xFFFF`. Its sister
+     * `fn_806163E0` reads the SAME word as `((w >> 10) & 0x3FF) + 1`, so the word holds two ten-bit
+     * extents. NO frame, NO callee, NO branch, NO data. Its report arm is `f= g= sel=` and the ANSWER
+     * is the return word, because a getter writes nothing (see the arm). */
+    TLS_CASE_TEXEXT = 61,        /* fn_806163C0 (retail 0x806163C0) */
+
+    TLS_CASE_KINDS = 62
 };
 
 static unsigned int tls_case_lcg(unsigned int* s) {
@@ -2787,12 +2794,116 @@ static unsigned int tls_case_vm_latch(unsigned int index) {
  * itself (trap (VVV)). */
 
 
+/* =============================================================================================
+ * 5c.46 AP-GQ: `fn_806163C0` - THE OBJECT AND THE LATTICE.
+ *
+ * A GETTER WRITES NOTHING, so its compared word is the RETURN and the case's job is to make the
+ * INPUT space cover every way the five instructions can be got wrong. Two axes, and BOTH are
+ * observable - which is the bar an axis has to clear:
+ *
+ *   `row`  the word at `obj + 8`. Six values, each chosen for one specific wrong reading:
+ *            0x00000000  the field is 0, so the answer is 1 - the LOWEST result
+ *            0x00000001  the field is 1, so the answer is 2 - no carry, no masking to hide behind
+ *            0x000003FF  the field is ALL TEN BITS, so `+1` CARRIES into bit 10 and the answer is
+ *                        0x400. **This is the only row on which a final mask of `0x3FF` differs
+ *                        from `0xFFFF`** - i.e. the only row that can tell a ten-bit clamp from the
+ *                        retail's sixteen-bit one.
+ *            0x000FFC00  the SISTER's ten-bit field, all ones, and the tested field ZERO. The answer
+ *                        must be 1: a body that used `0x000FFC00`'s mask, or `>> 10`, or `0x7FF`,
+ *                        answers something else. Byte-swapped this word reads 0x00FC0F00, whose
+ *                        field is 0x300, so this row also witnesses the byte order.
+ *            0x3FF00000  bits 20..29 - above BOTH fields
+ *            0xFFFFFFFF  everything, so the field is 0x3FF and the answer is 0x400 again
+ *   `sel`  WHICH OF TWO OBJECTS is passed. The other object's word is `w ^ 0x000003FF`, i.e. its
+ *          field is the BITWISE COMPLEMENT of the tested one, so the two answers differ on EVERY
+ *          row: a body that ignored its argument (a hardcoded address, a `.sda21` global) cannot
+ *          pass a single cell. `g=` prints the other word so nothing is hidden.
+ *
+ * 6 x 2 = 12 cells over 33 ordinals (2 048 / 62), so cells `(3,1)`, `(4,1)` and `(5,1)` get two rows
+ * and the other nine get three. **There is no poison axis and no neighbour field**, because the body
+ * stores nothing and reads exactly one word: a second "survives" field would be an axis nothing
+ * depends on, which is worse than no axis at all.
+ * ============================================================================================= */
+#define TLS_CASE_TX_OBJ     (TLS_CASE_SCRATCH + 0x4A000u)  /* the object `sel = 0` passes  */
+#define TLS_CASE_TX_OBJ2    (TLS_CASE_SCRATCH + 0x4A100u)  /* ... and `sel = 1`            */
+#define TLS_CASE_TX_OFF     0x8u                           /* the word both bodies read    */
+#define TLS_CASE_TX_N0      0x00000123u                    /* obj+4  - a different field   */
+#define TLS_CASE_TX_N1      0x00000456u                    /* obj+0xC - a different field  */
+#define TLS_CASE_TX_NEG     0xBAD00000u                    /* obj+0  - outside every field */
+#define TLS_CASE_TX_SPLIT   0x000003FFu                    /* ten bits: `w ^ SPLIT` complements the field */
+#define TLS_CASE_TX_MASK    0x000003FFu                    /* the ten-bit field           */
+#define TLS_CASE_TX_CMASK   0x0000FFFFu                    /* the final sixteen-bit clamp */
+
+static const unsigned int tls_case_tx_w[6] = {
+    0x00000000u,  /* field 0        -> answer 1                     */
+    0x00000001u,  /* field 1        -> answer 2                     */
+    0x000003FFu,  /* field ALL ONES -> answer 0x400 (THE CARRY ROW) */
+    0x000FFC00u,  /* the SISTER's field, all ones -> answer 1       */
+    0x3FF00000u,  /* bits above both fields       -> answer 1       */
+    0xFFFFFFFFu,  /* everything                   -> answer 0x400    */
+};
+
+static unsigned int tls_case_tx_row(unsigned int index) {
+    return (index / (unsigned int)TLS_CASE_KINDS) % 6u;
+}
+static unsigned int tls_case_tx_sel(unsigned int index) {
+    return ((index / (unsigned int)TLS_CASE_KINDS) / 6u) % 2u;
+}
+/* the word the PASSED object holds, the word the OTHER one holds, and which object that is */
+static unsigned int tls_case_tx_f(unsigned int index) {
+    unsigned int w = tls_case_tx_w[tls_case_tx_row(index)];
+    return tls_case_tx_sel(index) ? (w ^ TLS_CASE_TX_SPLIT) : w;
+}
+static unsigned int tls_case_tx_g(unsigned int index) {
+    unsigned int w = tls_case_tx_w[tls_case_tx_row(index)];
+    return tls_case_tx_sel(index) ? w : (w ^ TLS_CASE_TX_SPLIT);
+}
+static unsigned int tls_case_tx_obj(unsigned int index) {
+    return tls_case_tx_sel(index) ? TLS_CASE_TX_OBJ2 : TLS_CASE_TX_OBJ;
+}
+static unsigned int tls_case_tx_other(unsigned int index) {
+    return tls_case_tx_sel(index) ? TLS_CASE_TX_OBJ : TLS_CASE_TX_OBJ2;
+}
+
+
 /* Write the operands of case `index` into guest memory through `store`. */
 static void tls_case_write(unsigned int index, void (*store)(unsigned int addr, unsigned int bits)) {
     unsigned int w[TLS_CASE_WORDS];
     int fn = tls_case_function(index);
     int i;
     tls_case_words(index, w);
+    if (fn == TLS_CASE_TEXEXT) {
+        /* AP-GQ: `fn_806163C0`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-third
+         * time (traps (VV)/(TT)).
+         *
+         * TWO OBJECTS, and the whole point is that only ONE of them is passed:
+         *   `TLS_CASE_TX_OBJ`  holds `f=` at +8
+         *   `TLS_CASE_TX_OBJ2` holds `g=` at +8, which is `f ^ 0x3FF` - the tested field's BITWISE
+         *                      COMPLEMENT - so the two objects give DIFFERENT answers on every row.
+         * Both get the same three neighbours (+0, +4, +0xC), so an offset error reads a neighbour
+         * rather than something the case never wrote.
+         *
+         * `TLS_CASE_TX_N1` AT `obj+0xC` IS BOTH A NEIGHBOUR AND A REAL TRAP: the sister body
+         * `fn_806163E0` reads the SAME word at +8, so a `+0xC` mis-derivation is the most likely
+         * offset error there is, and 0x456's ten-bit field (0x56) answers 0x57 - a value no row
+         * produces.
+         *
+         * **THE TWO WORDS ARE PLANTED ACCORDING TO `sel`, NOT ACCORDING TO THE OBJECT.** The PASSED
+         * object always gets `f=` and the other always gets `g=`; `sel` therefore decides which of the
+         * two words the body sees, and `f=`/`g=` are the words at +8 of the passed and unpassed
+         * objects respectively - the first version planted them the other way round and the report's
+         * `f=` named the word of the object that was NOT passed, which the answer census in
+         * `build/a6_shape.py` caught on 15 of the 33 rows. */
+        store(tls_case_tx_obj(index) + 0x0u, TLS_CASE_TX_NEG);
+        store(tls_case_tx_obj(index) + 0x4u, TLS_CASE_TX_N0);
+        store(tls_case_tx_obj(index) + TLS_CASE_TX_OFF, tls_case_tx_f(index));
+        store(tls_case_tx_obj(index) + 0xCu, TLS_CASE_TX_N1);
+        store(tls_case_tx_other(index) + 0x0u, TLS_CASE_TX_NEG);
+        store(tls_case_tx_other(index) + 0x4u, TLS_CASE_TX_N0);
+        store(tls_case_tx_other(index) + TLS_CASE_TX_OFF, tls_case_tx_g(index));
+        store(tls_case_tx_other(index) + 0xCu, TLS_CASE_TX_N1);
+        return;
+    }
     if (fn == TLS_CASE_VIDMODE) {
         /* AP-GP: `fn_80607120`. THIS ARM SITS FIRST, ABOVE EVERY RANGE ARM, for the twenty-second
          * time (traps (VV)/(TT)).
@@ -4019,6 +4130,26 @@ static void tls_case_report(unsigned int index, unsigned int (*read)(unsigned in
     int n = 0, count = 0, i;
 
     n += __builtin_sprintf(line + n, "%04u %02d %08X", index, fn, ret_bits);
+    if (fn == TLS_CASE_TEXEXT) {
+        /* AP-GQ: `fn_806163C0`'s payload. **A GETTER'S ANSWER IS THE RETURN WORD** (field 2 above),
+         * because the body writes no memory at all - so the report only prints the INPUTS, and every
+         * one of them is needed to recompute the answer without sharing the case's table:
+         *
+         *   `f=`   the word at `obj + 8` of the object that was PASSED.
+         *   `g=`   the word at `obj + 8` of the object that was NOT passed. It is `f ^ 0x3FF`, so a
+         *          body that ignored its argument (a hardcoded address, a global) would answer from
+         *          the wrong one and differ on EVERY cell - printing it is what makes that check
+         *          possible without the third reading knowing which object `sel` names.
+         *   `sel=` the case's own axis label.
+         *
+         * The return word is printed FIRST (field 2) and again nowhere: three labels and the answer is
+         * four fields, so this kind is NOT a bare kind. */
+        n += __builtin_sprintf(line + n, " f=%08X g=%08X sel=%u",
+                               tls_case_tx_f(index), tls_case_tx_g(index),
+                               tls_case_tx_sel(index));
+        __builtin_printf("%s\n", line);
+        return;
+    }
     if (fn == TLS_CASE_VIDMODE) {
         /* AP-GP: `fn_80607120`'s payload. The body returns r3 UNCHANGED, so the return word (field 2)
          * is the argument itself and is compared for free - a body that used r3 as a temp for the

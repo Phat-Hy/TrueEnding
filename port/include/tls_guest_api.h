@@ -744,6 +744,16 @@ u32 fn_80607120(u32 mode);
 extern u8 lbl_8087FEA4;
 extern u8 lbl_8087FE98;
 
+/* 5c.46 AP-GQ (BATCH 41): `fn_806163C0` - retail 0x806163C0, 20 B, 5 instructions,
+ * `src/GXTexture.c:74`, `port/code/gx_texture.c`. A field getter on a texture object:
+ * `((*(u32 *)(obj + 8) & 0x3FF) + 1) & 0xFFFF`. Its sister `fn_806163E0` (retail 0x806163E0, 28 B,
+ * `src/GXTexture.c:84`) reads the SAME word and returns `((w >> 10) & 0x3FF) + 1` - two ten-bit
+ * extents packed into one word, each returned as field + 1. **THE TREE DECLARES BOTH `(void)`** (the
+ * `port_split.py` shape) while the retail reads r3 and returns a value in r3; this prototype returns
+ * `u32` the way AP-GP's `fn_80607120` and AP-FR's `fn_80099F74` do, and every tree declaration is
+ * INERT (all eighteen call sites are inside `asm` blocks), so it only moves that count. */
+u32 fn_806163C0(const void *obj);
+
 /* THE 19 DATA SYMBOLS `main` READS OR WRITES, AND THEY ARE EXTERNS HERE (the 25 PROTOTYPES are
  * not - see the note above: a prototype with parameters breaks the stub generator, a data extern
  * cannot). Sixteen are `.sda21` pointer/byte words (the price tool counts 15 of them;

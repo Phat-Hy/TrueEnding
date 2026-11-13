@@ -6695,3 +6695,161 @@ and the two externs, the three defsym additions, and **two traps (VVVVV)/(WWWWW)
 **No runner byte moved** - nothing under `recomp/` or `port/native/` was touched and no `src/` file was
 edited - so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
 reconcile 2 887, and the control was not run (the unused tag is `base_next74`).
+
+## 50. AP-GQ (BATCH 41): A TWENTY-BYTE GETTER, THE PAIR IT IS HALF OF, and an instruction that is PROVABLY DEAD
+
+`fn_806163C0`, retail **0x806163C0**, `size:0x14` = **20 B**, **5 instructions**, `src/GXTexture.c:74`,
+now `port/code/gx_texture.c`. No frame, no callee, no branch, **no data reference at all** — the
+cheapest body left on `atn_Model_updateAnimation`'s chain, and the first code-layer slice since AP-GL's
+`LCDisable` with zero data words.
+
+```
+0x806163C0  lwz    r0, 8(r3)          ; the object's word at +8
+0x806163C4  rlwinm r3, r0, 0, 22, 31  ; keep MSB bits 22..31 = the LOW TEN bits
+0x806163C8  addi   r0, r3, 1          ; +1
+0x806163CC  rlwinm r3, r0, 0, 16, 31  ; keep MSB bits 16..31 = the LOW SIXTEEN bits
+0x806163D0  blr
+```
+
+```
+python tools/port_platform.py     -> 5/5 + 32/32 units (gx_texture.c is a NEW unit)
+                                     91 + 49 + 740 passed (was 728: +12 test_texture_extent)
+                                     link 181 distinct, CALLED 180 = A176 + B1 + C2 + D1  (UNMOVED)
+python tools/port_code_check.py   -> 2048 ; differing: 0      (62 kinds, was 61)
+python build/a6_shape.py          -> SHAPE CENSUS: PASS, kind 61 12 of 12 (f,sel) cells ;
+                                     answer census {1:14, 2:3, 0x3FF:3, 0x400:13} ;
+                                     carry rows (ten-bit field ALL ONES) 13 of 33
+python build/asm_diff.py          -> 5 = 5 instructions, 20 bytes, DIFFERENCES 0  (a first)
+python tools/cite_diff.py         -> 5 cited / 0 uncited
+python build/a16_third.py         -> THIRD READING (kind 61): 66 compared, 0 mismatched ;
+                                     12 of 12 cells ; reads BOTH bodies' text and PROVES the partition
+                                     (source bits 0..9 | 10..19) and the DEAD clamp (1 024 values) ;
+                                     sensitivity: MSB flip 48 of 66, ten-bit clamp 26, sister 38,
+                                     other object 66, +1 dropped 66
+python build/a16_mutations.py     -> 24 / 33 / 13 / 0 / 19 / 33 differing, every one AGREEing with a
+                                     DERIVED prediction ; control after restore 0
+python tools/port_code_proto.py   -> 66 = 66 + 0 ; fn_806163C0: 10 INERT (void) declarations,
+                                     RETURN-TYPE 0 ; call sites 29 = 18 + 11 (UNCHANGED)
+python tools/port_defsym.py       -> 642 = 397 + 242 + 3      (UNCHANGED - no data move)
+python tools/port_body_price.py   -> 0 data references, 0 unplaced, 0 callees
+python tools/port_chain.py        -> closure 179 -> 178 bodies ; 75 036 -> 75 016 PPC bytes (-20)
+python tools/port_build.py --be   -> 989/989, 9 excluded       (UNCHANGED)
+python tools/port_host_names.py   -> CHECK: PASS
+python tools/port_native_link.py --run   -> LINKED, 180 stubs, exit 0
+python tools/port_boot_order.py   -> READY 165 / BLOCKED 15    (UNCHANGED - (OOOOO) a FIFTH time)
+python tools/port_code_price.py   -> 181 = 180 + 1 (WinMain)   (UNCHANGED)
+```
+
+### 50.1 THE PAIR IS THE IDENTITY, AND NEITHER BODY CAN SHOW IT ALONE
+
+`fn_806163E0` (retail **0x806163E0**, 28 B, `src/GXTexture.c:84`) is five instructions that differ in
+exactly one: `rlwinm r3, r0, 22, 22, 31` where this body has `0, 22, 31`. So
+
+```
+fn_806163C0(obj) = ((w >>  0) & 0x3FF) + 1        w = *(u32 *)(obj + 8)
+fn_806163E0(obj) = ((w >> 10) & 0x3FF) + 1
+```
+
+**two TEN-BIT fields packed into ONE word, each returned as field + 1, each clamped to sixteen bits.**
+`build/a16_third.py` reads BOTH retail streams, builds both masks from MB/ME bit by bit, **maps each
+destination bit back through the rotate** (`ROL(x,SH)`'s bit `i` is `x`'s bit `i - SH`, a MINUS sign
+that the first version had as a plus and which made the pair look overlapping), and prints
+
+```
+source bits - C0 reads [0..9] ; E0 reads [10..19]
+the pair is a PARTITION - both read ten bits (destination mask 0x3FF each) but from DISJOINT source
+bits, 0..9 and 10..19, and the two rotl amounts (0 and 22) are what separates them
+```
+
+**The two DESTINATION masks are the SAME** — a first version of that check demanded
+`mask & mask == 0` for two equal masks, which is unsatisfiable, and would have failed a correct
+reading. The partition is a statement about SOURCE bits and only about source bits. That is also why
+the sister is worth reading without being landed: it is the only witness to what the word at `+8`
+*means*, and an independent oracle for the mask derivation (its `extrwi r3,r0,10,12` and this body's
+`clrlwi r3,r0,22` are the same field width arrived at from opposite ends).
+
+### 50.2 (XXXXX) A MUTATION THAT READS 0 BECAUSE THE STATEMENT IS **DEAD** IS NOT A BLIND CASE — AND THE DISTINCTION IS A RANGE PROOF
+
+AP-GO's (TTTTT) named one cause of a zero: the patch changed nothing that matters. **This batch has the
+other cause, and it is a different fact about the same zero: the statement cannot change the answer on
+any input, ever.**
+
+`x & 0x3FF` is in `[0, 0x3FF]`, so `+1` is in `[1, 0x400]` and `& 0xFFFF` cannot clear a set bit.
+M4 **deletes** the final `rlwinm` and reads **differing 0** — and 0 is CORRECT. The proof is
+EXHAUSTIVE, not sampled, and it is stated three times from three directions:
+
+* `code_test.c`'s `test_texture_extent` walks all **1 024** reachable field values and asserts the
+  answer is `field + 1`, that the maximum is `0x400`, and that no answer reaches bit 16;
+* `build/a16_third.py`'s `range_proof` walks the same range from the parsed instruction;
+* `build/a16_mutations.py` asserts it before it predicts, and prints `PREDICTED 0 of 33 ordinal(s)`
+  with the note *the statement is DEAD, not invisible*.
+
+**And the same instruction at a different width is decisive.** As `& 0x3FF` it turns `0x3FF + 1` into
+0, and M3 measures **13 of 33** — which is exactly the number of rows whose ten-bit field is all ones,
+the number the census PRINTS (`carry rows 13 of 33`) and the number the third reading's ten-bit-clamp
+sensitivity reads (`26 of 66` lines, i.e. 13 cases). **So one instruction is dead at 16 and
+load-bearing at 10, and the case carries the one row that makes the difference visible.**
+
+### 50.3 (YYYYY) THE INSTRUMENT EXPANDS A MNEMONIC BY ITS DEFINITION; A PERSON READS IT BY ITS NAME
+
+The decomp writes `clrlwi r3, r0, 22`. That is `rlwinm r3, r0, 0, 22, 31` — **the immediate is the
+number of bits CLEARED from the MSB end, so `22` KEEPS ten.** A reader who takes `22` as "keep the
+leftmost 22 bits" gets `0xFFFFFC00`, the exact complement, and M1 measures **24 of 33** for it.
+
+**`asm_diff` reads `DIFFERENCES: 0` on this body** — a zero it shares with `__init_user` (AP-GE, §38) and AP-FY's 259-instruction root, but here it comes from the instrument EXPANDING a mnemonic by its definition — and
+that is not luck: it expands `clrlwi rA,rS,n` to `rlwinm rA,rS,0,n,31` before comparing, i.e. it
+applies precisely the ISA rule the trap is about. **The tool is immune because it expands by the
+definition; the trap lives in the name.** (`cite_diff` reads 5 cited / 0 uncited.)
+
+### 50.4 A GETTER'S COMPARED WORD IS THE RETURN — so the case's own LABELS are part of the instrument, and `differing: 0` cannot check them
+
+The body writes no memory, so the payload is `f= g= sel=` and **the answer is the return word** (field
+2). Two consequences, one of which cost a run:
+
+* **the second axis had to be made OBSERVABLE.** `sel` picks which of two objects is passed, and the
+  other object's word is `f ^ 0x3FF` — the tested field's BITWISE COMPLEMENT — so the two objects give
+  different answers on every row. A body that ignored its argument (a hardcoded address, a `.sda21`
+  global) cannot pass a single cell; the third reading's "other object" sensitivity reads 66 of 66.
+* **THE FIRST VERSION PLANTED THE TWO WORDS BY OBJECT RATHER THAN BY `sel`**, so on the `sel = 1` rows
+  `f=` named the word of the object that was *not* passed. **The comparison read `differing: 0` both
+  before and after the fix** — the port and the oracle agreed, because they were handed the same
+  pointer — and what caught it was `build/a6_shape.py`'s **answer census**, recomputing
+  `((f & 0x3FF) + 1) & 0xFFFF` from the PRINTED word: **15 of 33 rows** disagreed with their own label.
+  A case can be perfectly consistent and still be mislabelled, and only arithmetic over its own printed
+  fields can say so. That is (UUU) one level down: `differing: 0` is a statement about the PAIR.
+
+### 50.5 WHAT MOVED, WHAT WAS REFUSED, WHAT WAS NOT PLACED, WHAT WAS INTRODUCED
+
+**MOVED**: units 31 -> **32**; checks 728 -> **740**; `port_code_check` **2048 / differing 0 over 62
+kinds**; `a6_shape` PASS with kind 61's **12 of 12** cells and its two census lines; proto **66 = 66 +
+0** with **10 inert** `(void)` declarations and **RETURN-TYPE 0**; the closure **179 -> 178** bodies and
+**75 036 -> 75 016** PPC bytes. **`asm_diff` reads 0 differences for the first time.**
+
+**UNMOVED AND SAID SO**: the link (**181 distinct / CALLED 180 / RESOLVED 65 / NEWLY undefined 17**),
+the data layer (**642 = 397+242+3** — this body reads no static data at all, so unlike every batch since
+AP-GM there is nothing to place), the boot-order census (**READY 165 / BLOCKED 15** — (OOOOO) a FIFTH
+time: all eighteen call sites are inside `asm` blocks and no compiled C anywhere calls this body, so it
+is in none of the tree-based lists), `port_build --be` (989/989), host names, the native link's 180
+stubs, `--entry`'s halt, and `port_code_price`'s 181 = 180 + 1.
+
+**REFUSED**: a name for either body (the map says `fn_806163C0` size 0x14 and `fn_806163E0` size 0x1C;
+the ten-bit-extent-plus-one packing and the eighteen paired call sites make "2 x texobj extent
+accessors" the LIKELY identity, and "likely" is not evidence — AP-GN's rule); **a kind for the sister** (it would
+double the case for a mask the third reading already derives, and the pair relationship is a fact about
+the two texts, not about a lattice); **a poison axis** (a getter stores nothing, so a "survives" field
+would be an axis nothing depends on — worse than no axis); and **a mutation for `clrlwi` itself** (the
+mnemonic is the reader's problem; the instruction the port emits is the same one).
+
+**PLACED**: nothing. **NOT PLACED**: the 11 data words `atn_Model_updateAnimation` itself reads — that
+body is still not written, and it remains 69 `bl` sites to 25 targets (12 native / 0 gap / 13 NEITHER),
+9 indirect sites, 11 unplaced words.
+
+**INTRODUCED**: `port/code/gx_texture.c`, **kind 61** (62 kinds), `build/a16_third.py`,
+`build/a16_mutations.py`, the 62-kind update to the a6 census (the answer census, the `g == f ^ 0x3FF`
+invariant, the no-zero invariant and the carry-row count), `test_texture_extent` (12 checks, including
+the 1 024-value range proof), the re-emitted fixture table, the header prototype, and **two traps
+(XXXXX)/(YYYYY)**.
+
+**No runner byte moved** — nothing under `recomp/` or `port/native/` was touched and no `src/` file was
+edited — so **no gate is owed**: binary `A305A6E7...`, manifests `21DD1C9A...`, `0 of 2 259` rows,
+reconcile 2 887, and the control was not run (the unused tag is `base_next74`).

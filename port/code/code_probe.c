@@ -514,6 +514,15 @@ int main(void) {
             msl_releaseRefCount((void *)(uintptr_t)TLS_CASE_MSL_OBJ);
             ret = 0u;
             break;
+        /* ---- AP-GQ: THE TEXTURE-EXTENT GETTER ---------------------------------------------------- */
+        case TLS_CASE_TEXEXT:
+            /* `fn_806163C0(obj)` - 5 instructions, no callee, no store: `((*(u32 *)(obj+8) & 0x3FF)
+             * + 1) & 0xFFFF`. A getter's answer IS the return word, so `ret` is the whole payload and
+             * the report prints only the two INPUT words (`f=`, `g=`) - see code_cases.h. The case
+             * plants BOTH objects and passes exactly one, so a body that ignored its argument cannot
+             * pass a single cell. */
+            ret = fn_806163C0((const void *)(uintptr_t)tls_case_tx_obj(index));
+            break;
         /* ---- AP-GP: THE CHANGE-DETECTING ENQUEUE -------------------------------------------------- */
         case TLS_CASE_VIDMODE:
             /* `fn_80607120(mode)` - 8 instructions and no callee: read the latch, and only if the

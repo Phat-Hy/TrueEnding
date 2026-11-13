@@ -2652,6 +2652,34 @@ static u32 o_fn_80607120(CPUState* c, u32 mode) {
 
 
 
+/* =============================================================================================
+ * AP-GQ: `fn_806163C0` - retail 0x806163C0, 5 instructions. A SECOND READING that spells the two
+ * masks as the `rlwinm` the retail prints rather than the `clrlwi` the decomp writes, so the
+ * DERIVATION of the mask is visible as a derivation:
+ *
+ *     `clrlwi rA, rS, n`  =  `rlwinm rA, rS, 0, n, 31`  - clear the n LEFTMOST (MSB) bits, i.e. KEEP
+ *     MSB bits n..31, which are the LOW `32 - n` bits. So n = 22 keeps TEN (`0x3FF`) and n = 16 keeps
+ *     SIXTEEN (`0xFFFF`).
+ *
+ * Nothing here is folded: the two masks appear as the same `o_rlwinm_mask(mb, me)` the other bodies
+ * use, so a batch that got the DIRECTION wrong in both readings would still have to get it wrong in
+ * the same place twice (trap (RRRRR) is why that matters, and (YYYYY) is why the mnemonic is a trap).
+ *
+ * **THE LAST INSTRUCTION IS PROVABLY DEAD** and the model keeps it anyway: `x & 0x3FF` is in
+ * [0, 0x3FF], so `+1` is in [1, 0x400] and `& 0xFFFF` cannot clear a set bit. Modelling it costs
+ * nothing and lets the mutation suite MEASURE the zero it predicts (trap (XXXXX)).
+ * ============================================================================================= */
+static u32 o_fn_806163C0(CPUState* c, u32 obj) {
+    u32 r0, r3 = obj;
+
+    r0 = mem_read32(c, r3 + 0x8u);                       /* lwz  r0, 0x8(r3)      @0x806163C0 */
+    r3 = r0 & 0x000003FFu;                               /* rlwinm r3,r0,0,22,31  @0x806163C4 */
+    r0 = r3 + 1u;                                        /* addi r0, r3, 0x1      @0x806163C8 */
+    r3 = r0 & 0x0000FFFFu;                               /* rlwinm r3,r0,0,16,31  @0x806163CC */
+    return r3;                                           /* blr                   @0x806163D0 */
+}
+
+
 int main(void) {
     unsigned int index;
 
@@ -3022,6 +3050,10 @@ int main(void) {
              * port's body does and the compared value is the guest memory it left behind. */
             o_fn_80615400(&s_cpu, tls_case_gx_value(index));
             ret = 0u;
+        } else if (fn == TLS_CASE_TEXEXT) {
+            /* AP-GQ: `fn_806163C0` - the case planted TWO objects and this side is handed the same
+             * one the probe is, so `ret` is the answer and the two input words are the case's. */
+            ret = o_fn_806163C0(&s_cpu, tls_case_tx_obj(index));
         } else if (fn == TLS_CASE_VIDMODE) {
             /* AP-GP: `fn_80607120` - the case planted BOTH real words (the pending-bit word at the
              * image's own 0x8087FE98 and the latch at 0x8087FEA4) and poisoned the three words
