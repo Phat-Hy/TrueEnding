@@ -80,11 +80,38 @@ milliseconds-per-session.
 
 ---
 
-## 5. How this file stays true
+## 5. How this file stays true — the living-document contract
 
-* When a phase lands: move it to "done" in §3 with its measured number, update `AGENTS.md` §0's table,
-  and run `pwsh tools/mission_check.ps1 -Gate`.
-* When a phase's cost turns out wrong: say so here, in the phase row, rather than deleting the row.
-* The invariants in `AGENTS.md` §0 are not optional in any phase: a picture change is a defect unless
-  deliberately re-recorded; every number names its binary and renderer; check for a reference
-  implementation before writing one; measure, then claim, or say "unmeasured".
+**This roadmap is not a plan, it is the current plan.** It is updated *in the session that changes
+reality*, not in a later one — otherwise the next session inherits a false plan and re-derives what
+the file already knew.
+
+**Update it when any of these happens, in the same session:**
+* a phase **lands** → move it to "done" in §3 with its measured number, and add a §6 entry;
+* a phase's **cost or exit criterion turns out wrong** → edit that row and say what the measurement
+  was that moved it; **never delete a row** — strike it (`~~…~~`) and explain beneath it, because a
+  wrong estimate is evidence too;
+* a **new dependency or blocker appears** → add it to the row's "blocked by" and, if it is not in the
+  table yet, add a row;
+* a **number in §2 changes** (speed, picture, reach) → update §2 and `AGENTS.md` §0's table together,
+  then run `pwsh tools/mission_check.ps1 -Gate`;
+* **anything "comes up" that the plan did not anticipate** → §4 is for unknowns; a surprise that
+  changes the order of the work belongs in §3 as a row, and a surprise that changes what "finished"
+  means belongs in §1.
+
+**Two rules that make the log useful rather than decorative:** append, do not rewrite; and every
+entry names the binary (`docs/CANONICAL_HASHES.md`), the phase it touched, and the measurement that
+justifies the change. `tools/mission_check.ps1` fails if this file and `AGENTS.md` §0 disagree about
+the baseline, or if no phase is marked **NEXT** — so the two documents cannot drift silently.
+
+---
+
+## 6. Change log (append-only)
+
+| date | phase | change | why |
+|---|---|---|---|
+| 2026-11-14 | — | **file created**, ten phases, critical path 1→2→4→5→6→7 | the project had measurements and a gate but no plan to a finished port |
+| 2026-11-14 | 0 | gate re-established: assets restored via `DolphinTool`, PASS attempt 1 twice (runner `7CD3FF41`, then `17BFAC11`) | the "damaged image" verdict was withdrawn (§5i); work could restart |
+| 2026-11-14 | 1 | **stage 2 pre-flighted, not started**: prize measured (17-43 ms per present), re-record approved, DLL rebuild proven picture-neutral, touchpoints verified | makes the next session execute instead of research |
+| 2026-11-14 | 4 | added as a phase (the guest's real per-frame demand) | the 321 000-block figure is a cap, and no plan can size phase 5 without the demand |
+

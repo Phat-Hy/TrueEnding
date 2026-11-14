@@ -34,6 +34,12 @@
 > **What is genuinely still unmeasured** (say so rather than implying otherwise): the guest's real per-frame block
 > demand (the 321 000 cap is a ceiling, not a demand), aurora's own GPU cost per draw, and whether Stage 2's GPU
 > filter lands within ±1 LSB of the CPU one — that last one is the first thing Stage 2 must answer.
+>
+> **Keep `docs/ROADMAP.md` true as you go — it is the current plan, not a snapshot.** When a phase lands, a number
+> moves, an estimate turns out wrong, or something simply *comes up*: edit that phase row and append a §6
+> change-log entry **in the same session**, then run `pwsh tools/mission_check.ps1`. A session that changes the tree
+> and not the plan has handed the next one a false plan — which is the most expensive thing this project can pass
+> on, because it costs a session before anyone notices.
 
 > **§5c.46 AP-BT (THE LAST SECTION): THE FIELD A/B IS MEASURED — aurora 8.9 fps vs the fallback's 18.0 fps at the
 > same frames, and the round trip is 46 ms of a 112 ms field frame — BUT THE SESSION ENDED WITH THE WORKSPACE

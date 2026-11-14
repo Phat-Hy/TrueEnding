@@ -20,7 +20,7 @@ New Game → Chapter 1 field at **≥ 30 fps** — with **`src/` untouched** by 
 | speed | field **8.9 fps** (aurora) / **18.0 fps** (fallback layer) at guest 1 890-2 190; guest CPU 48-58 ms = 150-181 ns/block at the 321 000-block cap |
 | **next action** | **implement AP-CB Stage 2** (shared-texture present) from `docs/STAGE2_PLAN.md`; prize measured at **17-43 ms per present**, re-record **approved** |
 
-**The four invariants that outlive any single session:**
+**The five invariants that outlive any single session:**
 1. **A picture change is a defect unless it was re-recorded deliberately** — the gate answers pixels,
    nothing else. Run it on an **idle** host; only a handover of **1 680** is evidence.
 2. **Name the binary and the renderer in every number.** `build/` is shared and git-ignored; the
@@ -33,6 +33,11 @@ New Game → Chapter 1 field at **≥ 30 fps** — with **`src/` untouched** by 
 4. **Measure, then claim; or say "unmeasured".** The dossier's costliest entries are the verdicts
    written before the measurement — and this file's §0 line above is only true while the gate is
    green, so **re-run it before repeating it.**
+5. **Update `docs/ROADMAP.md` in the session that changes reality** — a phase that lands, a number
+   that moves, an estimate that turns out wrong, or anything that "comes up": edit the phase row and
+   append a §6 change-log entry **the same session**, then run `pwsh tools/mission_check.ps1`. The
+   roadmap is the current plan, not a snapshot; a session that changes the tree and not the plan has
+   handed the next session a false one.
 
 **Read next:** **`docs/ROADMAP.md`** — the blueprint to a *finished* port: what "finished" means, the
 ten phases with one measurable exit criterion each, and the critical path (`1 → 2 → 4 → 5 → 6 → 7`;
