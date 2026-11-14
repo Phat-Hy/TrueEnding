@@ -47,11 +47,24 @@ Write-Host ''
 Write-Host ("disk cleanup - {0}" -f $(if ($Apply) { 'APPLYING' } else { 'dry run (pass -Apply to delete)' }))
 Write-Host ''
 
-# orig\DATA
+# orig\DATA is NOT deleted blindly any more. It was fair game while it was a failed reconstruction;
+# since AP-BT 5i it is the WORKING asset tree (Dolphin extraction, preflight PASS, gate PASS), so it is
+# guarded: reported and removed only if the preflight says it cannot boot.
 $origData = 'orig\DATA'
-$n = if (Test-Path $origData) { (Get-ChildItem $origData -Recurse -File -Force | Measure-Object).Count } else { 0 }
-Report 'orig\DATA (broken reconstruction)' (DirBytes $origData) $n
-if ($Apply -and (Test-Path $origData)) { Remove-Item -LiteralPath $origData -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path $origData) {
+    $boots = $false
+    if (Test-Path (Join-Path $root 'build\recomp\tls_runner.exe')) {
+        & pwsh -NoProfile -File (Join-Path $root 'tools\asset_preflight.ps1') -Log 'logs_ap\cleanup_preflight.log' *> $null
+        $boots = ($LASTEXITCODE -eq 0)
+    }
+    if ($boots) {
+        Write-Host ('  {0,-36} KEPT - the preflight PASSes on it' -f 'orig\DATA (working assets)')
+    } else {
+        $n = (Get-ChildItem $origData -Recurse -File -Force | Measure-Object).Count
+        Report 'orig\DATA (preflight FAILS)' (DirBytes $origData) $n
+        if ($Apply) { Remove-Item -LiteralPath $origData -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
 
 # build/recomp shots
 foreach ($pat in '*.ppm', '*.bmp') {
@@ -81,8 +94,8 @@ Write-Host '  Kept: tools\w64devkit, build\recomp objects/chunks/exe, build\reco
 Write-Host '        logs_ap\*.log, orig\main.dol, port\, logs_ap\dll_backup\ (gated DLL + runtime)'
 Write-Host ''
 Write-Host '  NOT deleted here, and the reason:'
-Write-Host '    roms\TheLastStory.iso   7.93 GB - a DAMAGED dump (17 corrupt FST entries). Delete it'
-Write-Host '                            only after a new dump passes'
+Write-Host '    roms\TheLastStory.iso   7.93 GB - a FAITHFUL dump (DolphinTool verify: no problems).'
+Write-Host '                            Keep it while you may need to re-extract; else it is 8 GB back.'
 Write-Host '                            `python tools\extract_disc_data.py --validate <new.iso>`.'
 Write-Host '    build\SLSEXJ            0.87 GB - decomp output; not needed by the port, but the only'
 Write-Host '                            copy of it.'
