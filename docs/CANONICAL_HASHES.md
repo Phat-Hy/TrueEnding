@@ -12,7 +12,7 @@ number. `tools/asset_preflight.ps1` / `tools/speed_report.ps1` name both automat
 | artifact | SHA-256 | size | what it is |
 |---|---|---|---|
 | `build/recomp/tls_runner.exe` | **`7CD3FF41E5521686EDEEAA07060AFF06C541CFBF79A1DB0F9A5B6AC4DAE6C97A`** | 140 014 618 B | **the baseline.** Reproduced byte-for-byte three times: after the AP-BS measurement, after the toolchain recovery, and after the toolchain was copied into this tree. Every AP-BS/AP-BT figure was measured on it |
-| (instrumented variant) | `17BFAC112919A6FDEE0E174809E461541FAC704E6F9C3691970E47171E864DF8` | 140 016 380 B | baseline **+ the three inert instruments** (`TLS_PERF_NOWATCH`, `TLS_PERF_NODIAG`, `TLS_PRESENT_SPLIT`). **Not shipped** - a moved runner byte owes a gate PASS and none was run. Rebuild it with `git apply logs_ap/apbt_instruments.patch` |
+| `build/recomp/tls_runner.exe` (current) | **`17BFAC112919A6FDEE0E174809E461541FAC704E6F9C3691970E47171E864DF8`** | 140 016 380 B | baseline **+ the three inert instruments** (`TLS_PERF_NOWATCH`, `TLS_PERF_NODIAG`, `TLS_PRESENT_SPLIT`), **landed and gate-verified**: PASS attempt 1 at the unchanged references (`logs_ap/gate_apbt_instr.log`). Reproduce with `git apply logs_ap/apbt_instruments.patch` + `tools/dolrecomp_patches/0001` + GCC 16.2.0, or by building HEAD (the patch is applied in the tree) |
 
 **How to reproduce `7CD3FF41`:** clean tree at `3e99b95f` (AP-BS) or any later commit (nothing under `recomp/` has moved since) + `tools/DolRecomp` carrying
 `tools/dolrecomp_patches/0001-inline-guest-memory-fast-path.patch` (`git -C tools/DolRecomp apply`

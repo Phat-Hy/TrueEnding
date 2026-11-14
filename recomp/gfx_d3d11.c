@@ -4639,12 +4639,35 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
      * A failed blit - a readback that did not deliver, a device that went away - falls through and the
      * layer's picture is presented instead: a frame is never presented black because of the promotion. */
     if (aurora_published) {
+        /* TLS_PRESENT_SPLIT=1 (5c.46 AP-BT): the blit is a CPU bilinear resample of 921 600 pixels
+         * into a mapped staging texture, and it is the second half of the round trip AP-CB Stage 2
+         * would delete (the first is the readback, timed in aurora_live_host.c). Printed every 100
+         * presents. Inert unless asked. */
+        static int s_blit_split = -1;
+        static double s_blit_ms;
+        static unsigned s_blit_n;
+        extern int g_runner_current_frame;
+        LARGE_INTEGER bqf = {0}, bt0 = {0}, bt1 = {0};
+        if (s_blit_split < 0) s_blit_split = getenv("TLS_PRESENT_SPLIT") ? 1 : 0;
+        if (s_blit_split) { QueryPerformanceFrequency(&bqf); QueryPerformanceCounter(&bt0); }
         if (!aurora_blit_presented_frame()) {
             s_aurora_blit_fail++;
             if (s_aurora_blit_fail <= 8 || (s_aurora_blit_fail % 200) == 0) {
                 printf("[AuroraPublish] blit failed on frame %d - the layer's picture is presented\n",
                        s_d3d11_dump_count);
                 fflush(stdout);
+            }
+        }
+        if (s_blit_split) {
+            QueryPerformanceCounter(&bt1);
+            if (bqf.QuadPart > 0)
+                s_blit_ms += (double)(bt1.QuadPart - bt0.QuadPart) * 1000.0 / (double)bqf.QuadPart;
+            if (++s_blit_n >= 100) {
+                printf("[PresentSplit] guest %d: blit %.2f ms (mean of %u presents)\n",
+                       g_runner_current_frame, s_blit_ms / (double)s_blit_n, s_blit_n);
+                fflush(stdout);
+                s_blit_ms = 0.0;
+                s_blit_n = 0;
             }
         }
     }

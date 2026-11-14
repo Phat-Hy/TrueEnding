@@ -369,6 +369,16 @@ const uint8_t* tls_aurora_published(uint32_t* w, uint32_t* h) {
     return s_pub_buf;
 }
 
+/* TLS_PRESENT_SPLIT=1 (5c.46 AP-BT): time the two halves of the publish separately, because they
+ * are different problems. The FEED is the DLL's CPU-side ingestion of this frame's command stream;
+ * the READBACK is a GPU wait (aurora renders, then a staged copy of the 640x448 EFB is mapped back),
+ * and it is the only term AP-CB Stage 2 can delete. Printed every 100 publishes, tagged with the
+ * GUEST frame: the present counter is a different axis (a 2 200-guest-frame run issues ~1 773
+ * presents - handover AP-BX section 1). Inert unless asked. */
+static int s_split_on = -1;
+static double s_split_feed_ms, s_split_readback_ms;
+static unsigned s_split_n;
+
 int tls_aurora_publish_frame(void) {
 #ifdef _WIN32
     s_pub_ok = 0;
@@ -384,18 +394,40 @@ int tls_aurora_publish_frame(void) {
         if (!s_map || !s_mem1) return 0;
         if (!s_map(s_mem1, s_mem1_size, s_mem2, s_mem2_size)) return 0;
         s_mapped = 1;
-    }
-    const size_t need = 640u * 448u * 4u;
+    }    const size_t need = 640u * 448u * 4u;
     if (s_pub_cap < need) {
         s_pub_buf = (uint8_t*)realloc(s_pub_buf, need);
         s_pub_cap = s_pub_buf ? need : 0;
         if (!s_pub_buf) return 0;
     }
     int draws = 0, copies = 0;
+    LARGE_INTEGER split_qf = {0}, split_t0 = {0}, split_t1 = {0}, split_t2 = {0};
+    if (s_split_on < 0) s_split_on = getenv("TLS_PRESENT_SPLIT") ? 1 : 0;
+    if (s_split_on) {
+        QueryPerformanceFrequency(&split_qf);
+        QueryPerformanceCounter(&split_t0);
+    }
     s_frame(s_buf, (uint32_t)s_len, 1, &draws, &copies);
     s_len = 0;                                  /* consumed: the end-of-present feed sees empty */
+    if (s_split_on) QueryPerformanceCounter(&split_t1);
     uint32_t w = 0, h = 0;
     int bytes = s_readback(s_pub_buf, (uint32_t)s_pub_cap, &w, &h);
+    if (s_split_on) {
+        extern int g_runner_current_frame;
+        QueryPerformanceCounter(&split_t2);
+        if (split_qf.QuadPart > 0) {
+            s_split_feed_ms += (double)(split_t1.QuadPart - split_t0.QuadPart) * 1000.0 / (double)split_qf.QuadPart;
+            s_split_readback_ms += (double)(split_t2.QuadPart - split_t1.QuadPart) * 1000.0 / (double)split_qf.QuadPart;
+        }
+        if (++s_split_n >= 100) {
+            printf("[PresentSplit] guest %d: publish feed %.2f ms, readback %.2f ms (mean of %u publishes)\n",
+                   g_runner_current_frame, s_split_feed_ms / (double)s_split_n,
+                   s_split_readback_ms / (double)s_split_n, s_split_n);
+            fflush(stdout);
+            s_split_feed_ms = s_split_readback_ms = 0.0;
+            s_split_n = 0;
+        }
+    }
     s_pub_frames++;
     if (bytes <= 0 || w == 0 || h == 0) {
         s_pub_fail++;

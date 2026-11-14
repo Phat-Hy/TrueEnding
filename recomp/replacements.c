@@ -3038,8 +3038,15 @@ static void tls_res_load_probe(CPUState* ctx) {
 }
 
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
+#ifndef TLS_PERF_NODIAG
+    /* AP-EB: the two diagnostic rings that run on EVERY dispatched block. The recent-call
+     * ring is a 64-entry record written by six stores per dispatch, and the tail ring is an
+     * env-cached check plus a 256-entry record when armed; both are read only by the
+     * end-of-run / crash dumps. -DTLS_PERF_NODIAG compiles them out to price them against
+     * the everything-else dispatcher; the shipped build never defines it. */
     tls_record_recent_call(ctx, address);
     tls_tail_push(ctx, address);
+#endif
 
     /* Remember the Chapter-1 field task object (5c.46 AP-AG). `0x811671C0` in the measured
      * run is one instance; the address is heap-allocated and moves between runs, so the

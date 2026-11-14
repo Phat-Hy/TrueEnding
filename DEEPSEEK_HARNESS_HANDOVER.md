@@ -241,6 +241,38 @@
 >   dossier, a commit message and a message to Track A. The one cheap check that would have caught it on day one is
 >   the reference tool that was on disk the whole time (`G:/Program/Dolphin-x64/DolphinTool.exe`, with `verify` and
 >   `extract`); **check for a reference implementation before writing one.**
+> **§5j THE SESSION'S ACTUAL RESULT: assets restored, the gate green twice, the three instruments landed and
+> gate-verified, and AP-CB STAGE 2 PRICED at last - the round trip is 17-43 ms of every present.** With `orig/DATA`
+> recovered through DolphinTool (§5i), the work that was blocked all session became possible in the last hour:
+>
+> * **Two gate PASSes, both attempt 1, both at the unchanged references** - one on the untouched baseline
+>   (`7CD3FF41…`, `logs_ap/gate_apbt_assets.log`, 356 s) and one **after the instruments were landed**
+>   (`17BFAC11…`, `logs_ap/gate_apbt_instr.log`, 356 s): handover **1 680**, content `54CB46BD…` 38.20 / 0.00 %,
+>   popup `A81F3E35…` 89.89 / 1.85 %, save **1 348 992 / 29 344**, exit 0. So the three instruments change no pixel
+>   and **are shipped**: `logs_ap/apbt_instruments.patch` is applied, and the tree's binary is now **`17BFAC11…`**
+>   (reproduce with that patch + `tools/dolrecomp_patches/0001` + GCC 16.2.0).
+> * **`TLS_PRESENT_SPLIT=1`, run at last, prices the present two ways** (field-capable run: handover 1 680,
+>   **261 681 vtx** at guest 2 100, 2 200 frames, millisecond per present):
+>
+> | window (guest) | publish feed | **readback** | **blit** | total |
+> |---|---|---|---|---|
+> | 299 / 503 / 903 (boot, title) | 11.2 / 11.0 / 11.2 | 5.2 / 5.5 / 5.4 | 11.7 / 11.6 / 11.7 | 28.1 / 28.1 / 28.3 |
+> | 1 503 (title/load) | 12.7 | 6.8 | 11.6 | 31.1 |
+> | 1 866 (field) | 11.8 | 6.6 | 11.7 | 30.1 |
+> | 2 024 (field) | 11.4 | 5.9 | 11.7 | 29.0 |
+> | **2 127 (deep field)** | 19.8 | **31.5** | 11.7 | **63.0** |
+>
+> The two terms AP-CB Stage 2 deletes are the **readback** (a GPU wait: 5.2-7.0 ms at boot/title, **31.5 ms in the
+> deep field**) and the **blit** (a fixed CPU resample of 921 600 pixels: **11.6-11.7 ms at every single present**,
+> scene-independent, which is exactly what a GPU quad replaces for ~0.1 ms). Together: **17 ms per present at the
+> title, 43 ms in the deep field.** The feed (11-20 ms) is the DLL's command ingestion and stays.
+> * **So the approved re-record is now justified by a measured prize**, not an estimate: Stage 2 should take the
+>   field frame from **127 ms to ~97 ms (7.8 -> ~10.3 fps)** at the window mean, and from **214 ms to ~171 ms** at
+>   guest 2 100 - before touching the guest's own 56 ms of CPU. That is the next session's job, and it is the first
+>   time the number it chases has been measured rather than argued.
+> * **What is NOT touched by any of it**: the field's CPU term (56 ms, 175 ns/block at 321 000 blocks, still capped),
+>   aurora's own GPU work, and the guest's decompression cost. Stage 2 removes a round trip; it does not make the
+>   game's code cheaper, and §1's arithmetic still says 30 fps needs the CPU term as well.
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
 > access=read address=0x62a400000038`, then `Buffer mapping Aborted: Buffer was destroyed before mapping was

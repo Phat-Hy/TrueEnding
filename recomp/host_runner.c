@@ -552,8 +552,14 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
         if (!dolrecomp_call(ctx, ctx->pc)) return 0;
         if (ctx->exception) return 0;
         blocks++;
+#ifndef TLS_PERF_NOWATCH
+        /* AP-EB hook census (handover §13 experiment 2): these two are pure
+         * instrumentation - inert unless a watch is armed - but they are two out-of-line
+         * calls per dispatched block. Compile them out with -DTLS_PERF_NOWATCH to price
+         * them; the shipped build never defines it. */
         host_watch_os_current_thread(ctx, pc_before);
         host_watch_addrs(ctx, pc_before);
+#endif
 
         if ((blocks & 1023u) == 0u && s_slice_sample_count < 64) {
             s_slice_samples[s_slice_sample_count++] = ctx->pc;
@@ -561,9 +567,11 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
         if ((blocks & 31u) == 0u && s_pch_enabled_cached) {
             host_pc_hist_sample(ctx->pc);
         }
+#ifndef TLS_PERF_NOWATCH
         if ((blocks & 7u) == 0u) {
             host_watch_task_vtables(ctx, pc_before);
         }
+#endif
 
         // A dispatch that leaves PC where it was cannot make progress. Inside
         // the DOL image that is legitimate (the guest's own spin loops, e.g. the
