@@ -2,6 +2,38 @@
 
 ## NEXT SESSION — START HERE
 
+> **📌 MESSAGE TO THE NEXT SESSION (from AP-BT, 2026-11-14) — read this, then §0 of `AGENTS.md`, then §5c.37.**
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.** The picture half is
+> green; the speed half is the work. Nothing about this project is blocked, and the tree is in the best state it has
+> been in: assets boot, the gate PASSes attempt 1, the instruments are landed and gate-verified, and the present's
+> cost has been measured for the first time.
+>
+> **Do this first — five commands, ~10 minutes, and none of them is research:**
+> 1. `git log --oneline -5` and `python tools/recomp_harness.py build-runner` → the binary must be **`17BFAC11…`**
+>    (if it is not, stop and read `docs/CANONICAL_HASHES.md` before measuring anything).
+> 2. `pwsh tools/asset_preflight.ps1` → **PASS** in ~7 s (`Boot`@180, `Titl`@300, 516 vtx, `StoreWatch 605 564 373`).
+>    If it fails, `docs/RESTORE_ASSETS.md` is four commands and it ends with a gate PASS.
+> 3. `pwsh tools/invariant.ps1 -Log logs_ap\gate_start.log` on an **idle** host → PASS attempt 1 at handover 1 680.
+>    A non-1 680 attempt is a loaded host, not a verdict.
+> 4. Read `docs/STAGE2_PLAN.md`.
+> 5. Start Stage 2: the fork patch behind `TLS_AURORA_SHARED=1`, then the DLL's shared texture + fence, then the
+>    runner's quad. **The prize is 17-43 ms per present, measured (§5j); the re-record is authorised (§4/§5h).**
+>
+> **Three things this session learned the expensive way — they generalise, so take them with you:**
+> * **Check for a reference implementation before writing one.** `DolphinTool` (with `verify` and `extract`) sat on
+>   this disk while a session hand-rolled a disc extractor and then declared the *image* damaged. It was never
+>   damaged; the extractor was (§5i). The same instinct applies to GX: Aurora first, never a new compensation hack.
+> * **Agreement between two of your own things is not a check.** Two hand-rolled extractors matched 26/26 because
+>   they shared an assumption. A reference disagreed in exactly 16 bytes per cluster, and the gate then agreed with
+>   the reference (§5i).
+> * **Write the verdict after the measurement, and name the binary that produced it.** Most of what went wrong this
+>   session was a claim written one step too early; most of what went right was a number with a hash beside it.
+>
+> **What is genuinely still unmeasured** (say so rather than implying otherwise): the guest's real per-frame block
+> demand (the 321 000 cap is a ceiling, not a demand), aurora's own GPU cost per draw, and whether Stage 2's GPU
+> filter lands within ±1 LSB of the CPU one — that last one is the first thing Stage 2 must answer.
+
 > **§5c.46 AP-BT (THE LAST SECTION): THE FIELD A/B IS MEASURED — aurora 8.9 fps vs the fallback's 18.0 fps at the
 > same frames, and the round trip is 46 ms of a 112 ms field frame — BUT THE SESSION ENDED WITH THE WORKSPACE
 > HALF-BROKEN: the extracted disc tree and the GCC toolchain were DELETED by the removal of

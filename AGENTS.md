@@ -4,6 +4,42 @@ This file provides system context, specialized role personas, and skill capabili
 
 ---
 
+## 0. THE MISSION — every session reads this first, and keeps it true
+
+**Objective, in one sentence:** take *The Last Story* (Wii, SLSEXJ) from **static recompilation of the
+retail DOL** to **full visual and functional parity with Dolphin, at playable speed** — title menu →
+New Game → Chapter 1 field at **≥ 30 fps** — with **`src/` untouched** by the port work.
+
+**Where that stands today (2026-11-14, AP-BT):**
+
+| | |
+|---|---|
+| picture | **gate GREEN**: `pwsh tools/invariant.ps1` PASSes attempt 1 at handover **1 680**, content `54CB46BD…` 38.20 / 0.00 %, popup `A81F3E35…` 89.89 / 1.85 %, save 1 348 992 / 29 344 |
+| binaries | runner **`17BFAC11…`** (rebuild: `python tools/recomp_harness.py build-runner`), DLL **`2105601B…`** (gated `6E7D7182…` backed up) — **always quote the hash and the renderer** |
+| assets | `orig/DATA` from `DolphinTool extract -g`; `pwsh tools/asset_preflight.ps1` PASSes in 7 s |
+| speed | field **8.9 fps** (aurora) / **18.0 fps** (fallback layer) at guest 1 890-2 190; guest CPU 48-58 ms = 150-181 ns/block at the 321 000-block cap |
+| **next action** | **implement AP-CB Stage 2** (shared-texture present) from `docs/STAGE2_PLAN.md`; prize measured at **17-43 ms per present**, re-record **approved** |
+
+**The four invariants that outlive any single session:**
+1. **A picture change is a defect unless it was re-recorded deliberately** — the gate answers pixels,
+   nothing else. Run it on an **idle** host; only a handover of **1 680** is evidence.
+2. **Name the binary and the renderer in every number.** `build/` is shared and git-ignored; the
+   renderer falls back **silently** without `TLS_AURORA=1` (the only tell is `no aurora device`).
+   `docs/CANONICAL_HASHES.md` is the table.
+3. **Check for a reference implementation before writing one.** A session was lost to a hand-rolled
+   disc extractor while `DolphinTool` (with `verify` and `extract`) sat on the disk; two hand-rolled
+   extractors agreeing with each other was not a check (handover §5i). The same rule applies to
+   GX semantics: **Aurora first**, never a new compensation hack.
+4. **Measure, then claim; or say "unmeasured".** The dossier's costliest entries are the verdicts
+   written before the measurement — and this file's §0 line above is only true while the gate is
+   green, so **re-run it before repeating it.**
+
+**Read next:** `DEEPSEEK_HARNESS_HANDOVER.md` → the `§0`-`§5k` banner at the top (state, retraction,
+the present's split, Stage 2 pre-flight), then `§5c.37` for engine state. Everything before `§5c` is
+history and several of its conclusions are disproven.
+
+---
+
 ## 1. Project Directives
 - **RENDERER STRATEGY — AURORA-FIRST (decided 2026-10-29, read this before touching `recomp/gfx_d3d11.c`).**
   Our GX layer is hand-written and the measurements say what it costs: `gfx_d3d11.c` 4 091 + `gx_pipeline.c`
