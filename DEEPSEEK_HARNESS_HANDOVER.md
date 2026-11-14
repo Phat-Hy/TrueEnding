@@ -273,6 +273,29 @@
 > * **What is NOT touched by any of it**: the field's CPU term (56 ms, 175 ns/block at 321 000 blocks, still capped),
 >   aurora's own GPU work, and the guest's decompression cost. Stage 2 removes a round trip; it does not make the
 >   game's code cheaper, and §1's arithmetic still says 30 fps needs the CPU term as well.
+> **§5k STAGE 2 IS PRE-FLIGHTED, AND THE DLL TURNS OUT TO BE REBUILDABLE-BUT-NOT-REPRODUCIBLE - which is fine, and
+> the gate says so.** The last three things the implementation depends on were checked rather than assumed:
+> * **The DLL builds from the fork and the result is picture-identical.** `ninja -C G:/Program/aurora-spike/build2
+>   libtls_aurora_live.dll` runs **355 steps in 67 s** and produces **`2105601B…`** (58 605 667 B) - **not**
+>   the gated `6E7D7182…` (58 603 459 B), because the fork's working tree carries 15+ modified files (the 0001-0009
+>   patch set plus whatever else the earlier sessions left there) and a full rebuild recompiles all of it. **The
+>   rebuilt DLL PASSes the gate on attempt 1 at the unchanged references** (`logs_ap/gate_dll_rebuild.log`), so the
+>   hash difference is **picture-neutral**: Stage 2 may start from the current fork state, and `6E7D7182…` stays
+>   doubled-backed-up as the fallback (`logs_ap/dll_backup/` and `.../aurora_runtime/`). Recorded consequence: **a
+>   DLL hash no longer identifies a picture** - only the gate does, and it is green.
+> * **The three code touchpoints exist and their line numbers are verified**, not quoted: the feature list at
+>   `lib/webgpu/gpu.cpp:881` (push chain 891-896), `aurora::gfx::efb::present_source()` at `lib/gfx/efb.hpp:16`, and
+>   Dawn's `GetD3D12Device` / `SharedTextureMemoryD3D12ResourceDescriptor` at
+>   `build\_deps\dawn_prebuilt-src\include\dawn\native\D3D12Backend.h:67/:91` - **Dawn's headers live in the shared
+>   `build\_deps`, not in `build2`**, which is the kind of detail that costs an hour if discovered mid-patch.
+> * **The plan is written as `docs/STAGE2_PLAN.md`** - decision-complete for the next session: the fork patch
+>   (opt-in `TLS_AURORA_SHARED=1` so the shipped path stays green while the new one is built), the DLL-side shared
+>   texture + fence + additive ABI, the D3D11 `OpenSharedResource1` + fence wait + full-screen quad (including the
+>   two shaders main does not have, since the GPU resample only ever lived on track-b), and a five-rung verification
+>   ladder ending in `tools/speed_report.ps1` with the expected field-frame move (111-127 ms -> ~97 ms).
+> **So: the next session executes, it does not research.** The measured prize is 17-43 ms per present (§5j), the
+> re-record is authorised (§4/§5h), the assets boot, the gate is green twice, and the only remaining risk is
+> engineering - the adapter-LUID match, the fence, and whether the GPU filter is within ±1 LSB of the CPU one.
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
 > access=read address=0x62a400000038`, then `Buffer mapping Aborted: Buffer was destroyed before mapping was

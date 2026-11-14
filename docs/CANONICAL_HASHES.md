@@ -25,6 +25,7 @@ compiler changes the hash; a different `cpu.h` changes the hash.
 | artifact | SHA-256 | size | state |
 |---|---|---|---|
 | `libtls_aurora_live.dll` | **`6E7D718206E75AF760828B2CFCA0DE40CD3AEDFCAEBB8732F91ECDFB8EB929C3`** | 58 603 459 B | **the gated DLL** (AP-BR). All AP-BS/AP-BT numbers used it. Backup: `logs_ap/dll_backup/libtls_aurora_live.dll.6E7D7182`, and again with its runtime in `logs_ap/dll_backup/aurora_runtime/` |
+| `libtls_aurora_live.dll` (rebuilt) | `2105601B3EDF0CB73844E18D9499A40D5C06F61B7379EBD9599EDCCA6417F0D3` | 58 605 667 B | **the current fork state rebuilt** (`ninja`, 355 steps): it does NOT reproduce `6E7D7182` because the fork carries 15+ modified files, but it **PASSes the gate attempt 1 at the unchanged references** (`logs_ap/gate_dll_rebuild.log`), so the difference is picture-neutral. Stage 2 starts here; the gated `6E7D7182` stays backed up as the fallback |
 | `libtls_aurora_live.dll` | `D3F7E31D0F636C5D864114E5C36EEF20373672DF6B1A3B6E069B4CFC6AD2617B` | 58 849 863 B | **never run.** It was on disk when this session started and it **aborts at guest ~358** (`0xC0000005`, `Buffer mapping Aborted`, `std::terminate`). If the log stops early with an access violation inside the DLL, this is why |
 
 The host loads `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` by **absolute path**
