@@ -39,8 +39,8 @@ exit. `TLS_AURORA_PUBLISH=1` is what makes it present.
 | artifact | hash | size | state |
 |---|---|---|---|
 | `orig/main.dol` | SHA-1 **`ed4f97b86dcca0634e9b6ff33e8648f2a779f1c5`** (matches `orig/main.dol.sha1`) | 8 178 976 B | **intact and canonical.** The recompiled chunks come from this file |
-| `orig/DATA/` | no hash - a directory | 5.33 GB, 12 896 files | **NOT canonical: a reconstruction from a damaged image.** It boots to a loader stall (`tools/asset_preflight.ps1` returns FAIL in 7 s). §5c of the dossier |
-| `roms/TheLastStory.iso` | **`A384884F30A6A3DB740EDBC2B6A43D611518FDD6F051A4BF87305ACCF6D84F3B`** | 8 511 160 320 B | **a damaged dump** (17 corrupt FST entries; 20.43 GiB of claimed file sizes on a 7.93 GiB disc). Recording the hash so a second copy can be recognised as *the same* bad image or a *different* one |
+| `orig/DATA/` | no hash - a directory | 4.70 GB, 12 913 files | **canonical: extracted by `DolphinTool extract -g`.** Boots, `tools/asset_preflight.ps1` PASSes, and the gate PASSes attempt 1 on it (`logs_ap/gate_apbt_assets.log`). Includes `sys/`. A hand-rolled extraction of the same image (`tools/extract_disc_data.py`) does NOT boot - wrong per-cluster IV, §5i |
+| `roms/TheLastStory.iso` | **`A384884F30A6A3DB740EDBC2B6A43D611518FDD6F051A4BF87305ACCF6D84F3B`** (SHA-1 `8695d622…`, CRC32 `930b68b4`) | 8 511 160 320 B | **a faithful dump** - `DolphinTool verify` prints `Problems Found: No`. §5c called it damaged; that was wrong (§5i). Every extraction argument about it must start from Dolphin, not from this repo's reader |
 
 ## The gate's references (`tools/invariant.ps1`, unchanged)
 

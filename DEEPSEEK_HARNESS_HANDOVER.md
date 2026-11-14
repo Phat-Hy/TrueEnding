@@ -110,7 +110,7 @@
 > is further" was the trap - the read/decompression counts are the measure. BE128 is the extractor's default,
 > `IV_FIRST=1` keeps the old variant for A/B. Neither boots, so the IV is not the blocker.
 >
-> **§5c THE VERDICT: THE IMAGE IS NOT A FAITHFUL DUMP, AND NO EXTRACTION FROM IT WILL BOOT.** Track A built an
+> **§5c WITHDRAWN - SEE §5i: the image IS a faithful dump (`DolphinTool verify` reports no problems), the assets are restored, and the gate PASSes on them. The text below is kept only as the record of a wrong verdict, because how it was reached is the lesson.** Track A built an
 > independent FST + content table from the same ISO (`docs/FST_TABLE_TRACK_A.tsv`, `docs/FST_CONTENT_TRACK_A.tsv`,
 > written from the format without reading this repo's extractor). **All 26 distinct files the pre-event boot reads
 > are byte-identical between the two reads - first 16 bytes AND SHA-256 of the first 4 KB - 26 of 26, 0 differing,
@@ -120,8 +120,8 @@
 > lies**, and the image's own damage signature says the source is the problem: **17 corrupt FST entries** (all under
 > `sound/stream`, claimed file sizes summing to **20.43 GiB on a 7.93 GiB disc**), and **two unusable header fields**
 > (`boot.bin+0x428` short by 51 293 B; the partition data-size at `0x2BC` short of `config.ini`'s own offset by
-> 826 MB). Verdict, stated so nobody spends another session on the extractor: **`roms/TheLastStory.iso` cannot
-> rebuild the pre-event `orig/`; the gate stays blocked until a good dump or the owner's backup returns.**
+> 826 MB). Verdict, stated so nobody spends another session on the extractor: **~~`roms/TheLastStory.iso` cannot
+> rebuild the pre-event `orig/`~~ - withdrawn in §5i: it can, with DolphinTool, and the gate PASSes.**
 >
 > **§5d The clamp correction landed (Track A's catch).** Sizes are now bounded by the next higher file offset rather
 > than by EOF: clamping to EOF would write a plausible-length file with the *next* file's bytes on its tail - a
@@ -203,6 +203,44 @@
 >   is accepted or rejected on that line, before anyone spends five minutes extracting it.**
 >
 >
+> **§5i RETRACTION AND CORRECTION: THE IMAGE WAS NEVER DAMAGED, AND THE ASSETS ARE RESTORED - the fault was this
+> repo's own extractor, in two places, and the gate PASSes on the recovered tree.** §5c's verdict ("the image is not
+> a faithful dump, no extraction will boot") is **WRONG and is withdrawn**. What is actually true, in the order it was
+> measured:
+> * **The image is a faithful dump.** `G:/Program/Dolphin-x64/DolphinTool.exe verify -i roms/TheLastStory.iso` prints
+>   **`Problems Found: No`** (CRC32 `930b68b4`, SHA-1 `8695d622…`). Dolphin verifies the partition hash tree, so this
+>   is a reference implementation's verdict, not arithmetic of mine.
+> * **`DolphinTool extract -i <iso> -o <dir> -g` produces the correct tree**: `DATA/{files,sys,disc,…}`,
+>   **12 913 files / 4.69 GB**, and the entries §5c called corrupt have ordinary sizes
+>   (`sound/stream/BGM_BATT203_BatZangulge.brstm` **8 690 496 B**, `VO_PLD007_0320.brstm` **15 776 B**,
+>   `BGM_BATT301_BatLast.brstm` **9 934 048 B**). 12 913 is also exactly the count Track A's independent walk
+>   reported, so §5c's "17 corrupt FST entries / 20.43 GiB on a 7.93 GiB disc" was **this repo's misreading**, not a
+>   property of the disc.
+> * **It boots, it preflights, and it gates.** `tools/asset_preflight.ps1` **PASSes** on the recovered tree
+>   (`Boot`@180, `Titl`@300 with 516 vtx, `[StoreWatch] 605 564 373`, 142 DVD reads - the exact pre-event
+>   fingerprint), and `tools/invariant.ps1` **PASSes on attempt 1** at the unchanged references
+>   (`logs_ap/gate_apbt_assets.log`: handover **1 680**, content `54CB46BD…` 38.20 / 0.00 %, popup `A81F3E35…`
+>   89.89 / 1.85 %, save **1 348 992 / 29 344**, exit 0, 356 s) on the unchanged binaries (runner `7CD3FF41…`,
+>   DLL `6E7D7182…`). **The tree is installed as `orig/DATA`** (4.70 GB, incl. `sys/` - the pre-event layout).
+> * **Where my extractor was wrong, measured.** (i) **Per-cluster IV**: comparing its `preload/boot.pk` with
+>   Dolphin's, **701 bytes differ and every one is in the first 16 bytes of a cluster** (44 clusters × ~16), i.e. the
+>   CBC IV and nothing else; the IV that reproduces Dolphin's bytes at cluster 188 253 is
+>   `aeb0f252de18211763e7b9fbebd001ea`, which is **not** a plain cluster index in either placement - so the
+>   convention is *unsolved*, not merely mis-parameterised. (ii) **Per-entry sizes** for ~17 files were parsed
+>   wrong, which produced the phantom "20.43 GiB". Both defects are load-bearing for decompression, which is why the
+>   tree stalled at 39 DVD reads.
+> * **THE LESSON, and it is the expensive one:** Track A's independent extractor agreed with mine **26 of 26** on the
+>   boot set, and that agreement was read as corroboration - but their walk shared the IV convention *I gave them*
+>   (BE128). **Two implementations sharing an assumption are not a check; a reference implementation is.** Dolphin
+>   disagreed with both, in exactly the right 16 bytes, and the project's own gate then agreed with Dolphin.
+> * **What to use now:** `DolphinTool` is the supported extraction path
+>   (`docs/RESTORE_ASSETS.md` has the four commands). `tools/extract_disc_data.py` is **reduced to a forensic
+>   reader**: its partition/FST walking is useful for diagnosis, **its file bytes must not be trusted**, and
+>   `--validate` no longer means "is this image good" (use `DolphinTool verify`) - see the banner it now prints.
+> * **Cost, stated plainly:** this session spent hours on a defect it had invented, and then wrote it into the
+>   dossier, a commit message and a message to Track A. The one cheap check that would have caught it on day one is
+>   the reference tool that was on disk the whole time (`G:/Program/Dolphin-x64/DolphinTool.exe`, with `verify` and
+>   `extract`); **check for a reference implementation before writing one.**
 > **§6 The DLL on disk was NOT the gated one.** `G:/Program/aurora-spike/build2/libtls_aurora_live.dll` was
 > **`D3F7E31D…`** (the `merge-default` build), and it **aborts at guest ~358**: `[replay] exception 0xC0000005 …
 > access=read address=0x62a400000038`, then `Buffer mapping Aborted: Buffer was destroyed before mapping was

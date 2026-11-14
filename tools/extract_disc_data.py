@@ -1,4 +1,21 @@
-"""Extract the DATA partition of a retail (encrypted) Wii ISO into orig/DATA  (AP-BT recovery).
+"""PARTITION/FST FORENSIC READER - **its file bytes are NOT trustworthy: use DolphinTool instead.**
+
+Superseded for extraction by Dolphin's own reference implementation, which is on this machine:
+
+    G:\\Program\\Dolphin-x64\\DolphinTool.exe verify  -i <image>             # is the dump good?
+    G:\\Program\\Dolphin-x64\\DolphinTool.exe extract -i <image> -o <dir> -g  # the DATA partition
+
+That pair produced the tree this repo now uses (`orig/DATA`, 12 913 files), which boots, passes
+`tools/asset_preflight.ps1`, and PASSes the gate on attempt 1. THIS script's tree does not boot, for
+two measured reasons (handover §5i): its **per-cluster IV is wrong** (701 bytes of `preload/boot.pk`
+differ from Dolphin's, every one of them in the first 16 bytes of a cluster, and the IV that
+reproduces Dolphin's bytes is not a plain cluster index in either placement), and it **misparses the
+sizes of ~17 entries**. Its partition-table and FST walking is still useful for diagnosis, which is
+the only use it should get. `--validate` judges THIS READER's interpretation, not the image - for the
+image itself run `DolphinTool verify`.
+
+ORIGINAL PURPOSE, kept for context: extract the DATA partition of a retail (encrypted) Wii ISO into
+orig/DATA (AP-BT recovery).
 
 WHY THIS EXISTS: the extracted disc tree the runner reads (orig/DATA/files/...) lived in the
 sibling checkout G:/Program/TrueEnding-TrackA, which another process deleted this session -
@@ -258,8 +275,13 @@ def main():
           f"plaintext region, {chosen['out']} out of range, {chosen['over']} run past the end, {bad_gap} "
           f"cannot be described by the FST, {badnames} non-printable names, {empties} empty names")
     ok = (chosen["out"] == 0) and (chosen["over"] == 0) and (bad_gap == 0) and (badnames == 0)
-    print("sanity verdict: " + ("PASS - this image's FST describes its data" if ok
-                                else "FAIL - this image cannot be extracted faithfully"))
+    # The verdict is about THIS READER, not about the image: the image on disk passes
+    # `DolphinTool verify` while this reader reports failures on it (§5i). Never call an image bad
+    # on this line.
+    print("reader verdict: " + ("PASS - this reader's interpretation is self-consistent"
+                                if ok else
+                                "FAIL - THIS READER disagrees with itself; the image may still be good "
+                                "(run DolphinTool verify)"))
 
     if "--validate" in sys.argv:
         print("validate-only: no files written")
