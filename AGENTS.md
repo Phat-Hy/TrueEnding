@@ -34,9 +34,11 @@ New Game → Chapter 1 field at **≥ 30 fps** — with **`src/` untouched** by 
    written before the measurement — and this file's §0 line above is only true while the gate is
    green, so **re-run it before repeating it.**
 
-**Read next:** `DEEPSEEK_HARNESS_HANDOVER.md` → the `§0`-`§5k` banner at the top (state, retraction,
-the present's split, Stage 2 pre-flight), then `§5c.37` for engine state. Everything before `§5c` is
-history and several of its conclusions are disproven.
+**Read next:** **`docs/ROADMAP.md`** — the blueprint to a *finished* port: what "finished" means, the
+ten phases with one measurable exit criterion each, and the critical path (`1 → 2 → 4 → 5 → 6 → 7`;
+phase **1 is NEXT**). Then `DEEPSEEK_HARNESS_HANDOVER.md` → the message block and the `§0`-`§5k` banner
+(state, retraction, the present's split, Stage 2 pre-flight), then `§5c.37` for engine state.
+Everything before `§5c` is history and several of its conclusions are disproven.
 
 ---
 

@@ -10,6 +10,13 @@
 
 **A dual-track byte-matching decompilation and native 60 FPS PC port of *The Last Story* (Nintendo Wii, 2011).**
 
+> **Objective, roadmap and current state:** the one-sentence objective and the measured position live in
+> [`AGENTS.md` §0](AGENTS.md#0-the-mission--every-session-reads-this-first-and-keeps-it-true); the plan to a
+> *finished* port — what "finished" means, ten phases each with one measurable exit criterion, and the critical
+> path — is [`docs/ROADMAP.md`](docs/ROADMAP.md). Phase **1 (shared-texture present) is NEXT**; the speed table
+> below is the measured baseline it starts from. `pwsh tools/mission_check.ps1` verifies that §0 still describes
+> the tree.
+
 </div>
 
 ---

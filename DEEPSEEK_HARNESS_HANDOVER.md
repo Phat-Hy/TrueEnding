@@ -2,7 +2,8 @@
 
 ## NEXT SESSION — START HERE
 
-> **📌 MESSAGE TO THE NEXT SESSION (from AP-BT, 2026-11-14) — read this, then §0 of `AGENTS.md`, then §5c.37.**
+> **📌 MESSAGE TO THE NEXT SESSION (from AP-BT, 2026-11-14) — read this, then §0 of `AGENTS.md`, then
+> `docs/ROADMAP.md` (the blueprint to a finished port, ten phases, phase 1 is NEXT), then §5c.37.**
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.** The picture half is
 > green; the speed half is the work. Nothing about this project is blocked, and the tree is in the best state it has

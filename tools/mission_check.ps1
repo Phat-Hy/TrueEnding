@@ -40,6 +40,17 @@ Write-Host ("mission check  runner  claimed {0}… / built {1}…" -f $claimRunn
 Write-Host ("mission check  DLL     claimed {0}… / on disk {1}" -f $claimDll, $dllShort)
 Write-Host ("mission check  assets  preflight {0}" -f $(if ($preflightOk) { 'PASS' } else { 'FAIL' }))
 
+# The blueprint must exist, name the same baseline, and say which phase is next - otherwise the
+# objective survives only as prose in AGENTS.md with no plan attached to it.
+$roadmapPath = 'docs\ROADMAP.md'
+if (-not (Test-Path $roadmapPath)) { Fail 'docs/ROADMAP.md is missing: the objective has no plan attached. Restore it from git.' }
+$roadmap = Get-Content $roadmapPath -Raw
+if ($roadmap -notmatch [regex]::Escape($claimRunner)) {
+    Fail ("docs/ROADMAP.md does not name the runner {0}… that AGENTS.md section 0 claims: the blueprint's baseline and the mission disagree. Update one of them deliberately." -f $claimRunner)
+}
+if ($roadmap -notmatch '\*\*NEXT\*\*') { Fail 'docs/ROADMAP.md has no phase marked **NEXT** - a session landing here would not know what to do.' }
+Write-Host 'mission check  plan    docs/ROADMAP.md present, baseline matches, a NEXT phase is named'
+
 if ($runnerHash.Substring(0, 8) -ne $claimRunner) {
     Fail ("AGENTS.md section 0 says the runner is {0}… but the tree builds {1}…. The doc is stale: update the table (or explain the change) before publishing any number." -f $claimRunner, $runnerHash.Substring(0, 8))
 }
