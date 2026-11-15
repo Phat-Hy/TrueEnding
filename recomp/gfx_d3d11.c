@@ -2255,6 +2255,214 @@ static int s_efb_census_on(void) {
  * G/B pairs, per tile). This is what produces the water reflection, the menu blur and
  * the guest's own VI framebuffers - none of which existed while the copy was ignored
  * (handover 5c.11). */
+/* ==============================================================================================
+ * THE EFB COPY'S ROW LOOP, SPECIALISED PER DESTINATION FORMAT (dossier 5z 21, 2026-11-16)
+ *
+ * WHY. With the pipelined present in place (5z 19) the EFB copy phase stopped waiting on dawn -
+ * `[CopyCensus]`'s `shared read: wait` fell from 10.44 ms/present to 0.00 - and what had been hiding
+ * behind that wait became the largest term in the frame: `loop` 6.68 ms/present, our own per-pixel
+ * conversion, at 1.58 M px/present (~4.2 ns/px on this host).
+ *
+ * WHAT IT WAS DOING WRONG. The general loop walks pixels and, for EVERY pixel, re-tests the whole
+ * destination-format chain (is_display_copy, s_linear, s_copy_fmt, r8-8x4, then eight format
+ * comparisons), re-derives (gy/4), (gy%4), gx/4, gx%4, recomputes the source address, and in the R4
+ * branch recomputes tiles_x8 from dst_w. A copy's destination layout is fixed for its whole rectangle,
+ * so all of that is a per-COPY decision, not a per-pixel one.
+ *
+ * WHAT THIS DOES. One switch per ROW selects a tight pixel loop for that destination layout; the
+ * per-row work (source row, clamp split, tile row base) is computed once per row. The writes are
+ * byte-for-byte the ones the general loop performs, with the same packing expressions - this is a
+ * restructuring, not a redefinition, so the gate is the test that it changed nothing on screen. It
+ * handles the layouts the census measured as dominant (RGB5A3 640x448 is 36 % of the pixels, RGBA8
+ * tiled and R4 18 % each, RGB565 9 %) and returns 0 for anything else.
+ *
+ * TLS_EFB_COPY_FASTLOOP=0 disables it on the same binary; TLS_EFB_COPY_FASTLOOP_AB=<n> runs the two
+ * paths on alternate groups of n copies inside ONE run, timing each arm's loop and pixels, so host
+ * drift cannot move the comparison (the in-run rule of 5z 16, and cleaner here: our own CPU loop has
+ * no feedback path to the guest at all).
+ * ============================================================================================ */
+
+static int s_efb_fastloop = -2;        /* -2 unread, 0 off, 1 on */
+static int s_efb_fastloop_ab = -1;     /* -1 unread, 0 off, else the group size */
+static unsigned s_efb_copy_index;      /* copies seen, for the A/B's arm selection */
+static double s_efb_ab_ms[2], s_efb_ab_px[2];
+static unsigned s_efb_ab_n[2];
+
+static int efb_fastloop_on(void) {
+    if (s_efb_fastloop == -2) {
+        const char* e = getenv("TLS_EFB_COPY_FASTLOOP");
+        s_efb_fastloop = (e && e[0] == '0') ? 0 : 1;
+    }
+    return s_efb_fastloop;
+}
+
+static int efb_fastloop_ab(void) {
+    if (s_efb_fastloop_ab < 0) {
+        const char* e = getenv("TLS_EFB_COPY_FASTLOOP_AB");
+        s_efb_fastloop_ab = (e && *e) ? atoi(e) : 0;
+    }
+    return s_efb_fastloop_ab;
+}
+
+/* Which arm this copy belongs to: 0 = the general loop, 1 = the specialised one. */
+static int efb_fastloop_arm(void) {
+    const int ab = efb_fastloop_ab();
+    if (ab > 0) return (int)((s_efb_copy_index / (unsigned)ab) & 1u);
+    return efb_fastloop_on();
+}
+
+enum {
+    K_NONE = 0,
+    K_DISPLAY565,   /* is_display_copy && !s_linear : row-linear 16bpp scanout           */
+    K_LINEAR,       /* s_linear                   : row-linear RGBA8                    */
+    K_RGBA8_TILE,   /* GX_TF_RGBA8 (6) and the default: 64-byte 4x4 tiles              */
+    K_RGB5A3,       /* 5 or 11                    : 32-byte 4x4 tiles of big-endian u16 */
+    K_RGB565,       /* 4 or 10                    : ditto, 565 packing                 */
+    K_RA8_IA8,      /* 3 or 9                     : 32-byte 4x4 tiles, 2 bytes/texel    */
+    K_A8,           /* 7                          : 32-byte 4x4 tiles of alpha          */
+    K_R8,           /* 8 or 1                     : 32-byte 4x4 tiles of red            */
+    K_R4            /* 0                          : 32-byte 8x8 tiles, 4 bits per texel  */
+};
+
+static int efb_copy_kind(uint32_t format, int is_display_copy, int linear, int copy_fmt) {
+    if (is_display_copy) return linear ? K_NONE : K_DISPLAY565;
+    if (linear) return K_LINEAR;
+    /* The r8-8x4 variant re-shapes the tiling per pixel in the general loop; leave it there. */
+    if (efb_r8_tile_8x4() && (format == 8 || format == 1)) return K_NONE;
+    if (!copy_fmt) return K_RGBA8_TILE;
+    switch (format) {
+        case 4: case 10: return K_RGB565;
+        case 5: case 11: return K_RGB5A3;
+        case 3: case 9:  return K_RA8_IA8;
+        case 7:          return K_A8;
+        case 8: case 1:  return K_R8;
+        case 0:          return K_R4;
+        default:         return K_RGBA8_TILE;
+    }
+}
+
+/* Runs one destination layout. Returns 1 when it wrote the rectangle, 0 when the caller must fall
+ * back to the general loop (an unsupported layout, or a source/step it cannot walk). */
+static int efb_copy_rows_fast(uint8_t* guest, const uint8_t* aurora_src,
+                              uint32_t aurora_w, uint32_t aurora_h,
+                              uint32_t x0, uint32_t y0, uint32_t dst_w, uint32_t dst_h,
+                              uint32_t format, int kind, uint32_t tiles_x, uint32_t step) {
+    if (kind == K_NONE || !aurora_src || aurora_w == 0 || aurora_h == 0 || step != 1) return 0;
+    /* A copy may name a rectangle wider than the picture; the general loop clamps every such read to
+     * the last column, so all tail pixels read the SAME source pixel. Splitting the row up front
+     * removes a clamp and a compare from the pixel loop. */
+    const uint32_t in_w = (x0 < aurora_w) ? ((aurora_w - x0 < dst_w) ? (aurora_w - x0) : dst_w) : 0;
+    const uint32_t tail_ax = (aurora_w > x0) ? (aurora_w - 1) : 0;
+    uint32_t tiles_x8 = 0;
+    if (kind == K_R4) tiles_x8 = (dst_w + 7) / 8;
+
+    for (uint32_t gy = 0; gy < dst_h; gy++) {
+        uint32_t ay = y0 + gy;
+        if (ay >= aurora_h) ay = aurora_h - 1;
+        const uint8_t* srow = aurora_src + (size_t)ay * aurora_w * 4;
+        const uint8_t* p = srow + (size_t)x0 * 4;
+        const uint8_t* tail_p = srow + (size_t)tail_ax * 4;
+        const uint32_t tile_r4 = (gy / 4) * tiles_x;
+        const uint32_t within_r4 = (gy % 4) * 4;
+
+        switch (kind) {
+        case K_DISPLAY565: {
+            uint16_t* out = (uint16_t*)guest + (size_t)(y0 + gy) * 640u + x0;
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                out[gx] = (uint16_t)(((sp[2] >> 3) << 11) | ((sp[1] >> 2) << 5) | (sp[0] >> 3));
+            }
+            break;
+        }
+        case K_LINEAR: {
+            uint8_t* px = guest + (size_t)gy * dst_w * 4;
+            for (uint32_t gx = 0; gx < dst_w; gx++, px += 4) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                px[0] = sp[2]; px[1] = sp[1]; px[2] = sp[0]; px[3] = sp[3];
+            }
+            break;
+        }
+        case K_RGB565: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                const uint32_t tile = tile_r4 + gx / 4, within = within_r4 + gx % 4;
+                uint16_t v = (uint16_t)(((sp[2] >> 3) << 11) | ((sp[1] >> 2) << 5) | (sp[0] >> 3));
+                uint8_t* t16 = guest + (size_t)tile * 32 + within * 2;
+                t16[0] = (uint8_t)(v >> 8);
+                t16[1] = (uint8_t)(v & 0xFF);
+            }
+            break;
+        }
+        case K_RGB5A3: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                const uint32_t tile = tile_r4 + gx / 4, within = within_r4 + gx % 4;
+                const uint32_t b = sp[0], g = sp[1], r = sp[2], a = sp[3];
+                uint16_t v = (uint16_t)(((a >> 7) << 15) | (((r * 31) / 255) << 10) |
+                                        (((g * 31) / 255) << 5) | ((b * 31) / 255));
+                uint8_t* t16 = guest + (size_t)tile * 32 + within * 2;
+                t16[0] = (uint8_t)(v >> 8);
+                t16[1] = (uint8_t)(v & 0xFF);
+            }
+            break;
+        }
+        case K_RA8_IA8: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                const uint32_t tile = tile_r4 + gx / 4, within = within_r4 + gx % 4;
+                uint8_t* t8 = guest + (size_t)tile * 32 + within * 2;
+                t8[0] = sp[3];
+                t8[1] = (format == 9) ? sp[2]
+                                      : (uint8_t)((sp[2] * 77 + sp[1] * 150 + sp[0] * 29) >> 8);
+            }
+            break;
+        }
+        case K_A8: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                guest[(size_t)(tile_r4 + gx / 4) * 32 + within_r4 + gx % 4] = sp[3];
+            }
+            break;
+        }
+        case K_R8: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                guest[(size_t)(tile_r4 + gx / 4) * 32 + within_r4 + gx % 4] = sp[2];
+            }
+            break;
+        }
+        case K_R4: {
+            const uint32_t tile8_row = (gy / 8) * tiles_x8;
+            const uint32_t byte_row = (gy % 8) * 4;
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                const uint32_t tile8 = tile8_row + gx / 8;
+                const uint32_t byte_i = byte_row + (gx % 8) / 2;
+                const uint8_t nib = (uint8_t)((sp[2] >> 4) & 0x0F);
+                uint8_t* t4 = guest + (size_t)tile8 * 32 + byte_i;
+                if ((gx & 1u) == 0) *t4 = (uint8_t)((*t4 & 0x0Fu) | (uint8_t)(nib << 4));
+                else                *t4 = (uint8_t)((*t4 & 0xF0u) | nib);
+            }
+            break;
+        }
+        case K_RGBA8_TILE: {
+            for (uint32_t gx = 0; gx < dst_w; gx++) {
+                const uint8_t* sp = (gx < in_w) ? (p + (size_t)gx * 4) : tail_p;
+                uint8_t* tb = guest + (size_t)(tile_r4 + gx / 4) * 64;
+                const uint32_t within = within_r4 + gx % 4;
+                tb[within * 2 + 0] = sp[3];
+                tb[within * 2 + 1] = sp[2];
+                tb[32 + within * 2 + 0] = sp[1];
+                tb[32 + within * 2 + 1] = sp[0];
+            }
+            break;
+        }
+        default: break;
+        }
+    }
+    return 1;
+}
+
 static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0,
                                     uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                     uint32_t pitch, uint32_t exec) {
@@ -2765,12 +2973,20 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
              * the whole function (staging, dirty marking, probes), and a rewrite of the loop needs to
              * know the loop's share of it. */
             LARGE_INTEGER lc_t0 = {{0}}, lc_t1 = {{0}}, lc_f = {{0}};
-            const int lc_timed = s_efb_census_on();
+            const int lc_timed = s_efb_census_on() || efb_fastloop_ab() > 0;
             if (lc_timed) {
                 QueryPerformanceFrequency(&lc_f);
                 QueryPerformanceCounter(&lc_t0);
             }
-            for (uint32_t gy = 0; gy < dst_h; gy++) {                const uint8_t* row = NULL;
+            const int fc_kind = efb_copy_kind(format, is_display_copy, s_linear, s_copy_fmt);
+            int fc_done = 0;
+            s_efb_copy_index++;
+            if (efb_fastloop_arm() && fc_kind != K_NONE &&
+                efb_copy_rows_fast(guest, aurora_src, aurora_w, aurora_h, x0, y0, dst_w, dst_h,
+                                   format, fc_kind, tiles_x, step)) {
+                fc_done = 1;
+            }
+            if (!fc_done) for (uint32_t gy = 0; gy < dst_h; gy++) {                const uint8_t* row = NULL;
                 if (!aurora_src) {
                     uint32_t py = (uint32_t)(s_d3d11.vp_y + ((float)(y0 + gy * step) + 0.5f) * sy);
                     if (py >= desc.Height) py = desc.Height - 1;
@@ -2872,9 +3088,19 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
             }
             if (lc_timed) {
                 QueryPerformanceCounter(&lc_t1);
-                if (lc_f.QuadPart > 0)
-                    s_efb_census_loop_ms += (double)(lc_t1.QuadPart - lc_t0.QuadPart) * 1000.0 /
-                                            (double)lc_f.QuadPart;
+                if (lc_f.QuadPart > 0) {
+                    const double lc_ms = (double)(lc_t1.QuadPart - lc_t0.QuadPart) * 1000.0 /
+                                         (double)lc_f.QuadPart;
+                    s_efb_census_loop_ms += lc_ms;
+                    /* The in-run A/B (5z 21): bucket this copy's loop time and pixels by which path
+                     * ran, so the comparison is one run's two arms, not two runs of a loaded host. */
+                    if (efb_fastloop_ab() > 0) {
+                        const int ab_a = fc_done ? 1 : 0;
+                        s_efb_ab_ms[ab_a] += lc_ms;
+                        s_efb_ab_px[ab_a] += (double)dst_w * dst_h;
+                        s_efb_ab_n[ab_a]++;
+                    }
+                }
             }
             /* THE COPY IS A GUEST WRITE (phase 2, dirty-page resync). Everything above wrote
              * straight into guest RAM through `guest`, so no guest store and no tls_store_note()
@@ -5762,6 +5988,19 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
                 printf(" | shared read: wait %.2f map %.2f copy %.2f ms/present (%u waits per %u presents)",
                        s_shared_wait_ms / np, s_shared_map_ms / np, s_shared_copy_ms / np,
                        s_shared_waits, s_ph_n);
+                /* The fast-loop A/B (5z 21): ns per PIXEL per arm, which is the quantity the change
+                 * is about - a per-copy total would be moved by the mix of copy sizes in the window. */
+                if (s_efb_ab_n[0] || s_efb_ab_n[1]) {
+                    const double nsA = s_efb_ab_px[0] > 0.0 ? s_efb_ab_ms[0] * 1e6 / s_efb_ab_px[0] : 0.0;
+                    const double nsB = s_efb_ab_px[1] > 0.0 ? s_efb_ab_ms[1] * 1e6 / s_efb_ab_px[1] : 0.0;
+                    printf(" | LOOP-AB general %.2f ns/px (%u copies, %.1f Mpx) vs specialised %.2f ns/px "
+                           "(%u copies, %.1f Mpx) = %.2fx",
+                           nsA, s_efb_ab_n[0], s_efb_ab_px[0] / 1e6,
+                           nsB, s_efb_ab_n[1], s_efb_ab_px[1] / 1e6,
+                           nsB > 0.0 ? nsA / nsB : 0.0);
+                    s_efb_ab_ms[0] = s_efb_ab_ms[1] = s_efb_ab_px[0] = s_efb_ab_px[1] = 0.0;
+                    s_efb_ab_n[0] = s_efb_ab_n[1] = 0;
+                }
                 printf("\n");
                 fflush(stdout);
                 s_efb_census_copies = s_efb_census_pixels = 0;

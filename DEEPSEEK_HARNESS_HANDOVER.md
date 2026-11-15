@@ -21236,3 +21236,104 @@ warning was recorded and I still took the shortcut.
 **Corollary for the harness:** a build failure that removes the output binary turns a source problem into an
 *artifact* problem. Before any risky source edit, copy the built runner aside — that one habit would have
 made this report unnecessary.
+
+#### 20e. RESOLUTION, same session: the work was in a dangling STASH, and the rebuild proves it
+
+The loss in 20a was recovered **in the same session**, and the recovery is verified the strongest way this
+project has: **the rebuilt runner hashes `58484B42…` — the exact gate-verified Land A binary** — and the gate
+passes attempt 1 at the LAND-A references (`logs_ap/gate_after_recovery.log`: popup `B6342AEC…` 29.79,
+content `E7745C6E…` 100.50, handover 1 680, save 1 348 992 / 29 344).
+
+**Where it was.** A **dangling commit** — `git stash`'s own WIP commit from 2026-11-15 22:34 — whose
+`recomp/gfx_d3d11.c` is 336 748 B and carries every feature 20a listed as lost
+(`aurora_shared_cpu_picture`, `s_shared_cache`/`AuroraSharedTextureCache`, `tls_aurora_presenting`,
+`TLS_EFB_COPY_AURORA(_SHARED)`, `s_efb_census_*`, `[PhaseSplit]`, `[CopyCensus]`, `TLS_EFB_COPY_SKIP`,
+`rs_cull_none`). `git stash list` was **empty** — the stashes had been dropped — but a dropped stash's
+commit object survives until gc, so `git fsck --lost-found` still lists it. **A stash that is dropped is not
+a stash that is gone.**
+
+**The two mistakes that made this harder than it was.**
+1. `git checkout -- <file>` on a tree with uncommitted work is a **delete**, not an undo (20d). The inverse of
+   a bad edit is the edit reversed, not a reset.
+2. My first recovery sweep **filtered candidate blobs by size** (`280-320 KB`) to skip noise — and the
+   instrumented file is **336 748 B**, so the one blob that mattered was excluded from the report I wrote.
+   **A filter that encodes an assumption is how a recovery search fails silently.** Enumerate first, filter
+   second, and always print what the filter removed.
+
+**The lasting fixes, both applied:**
+* the whole tree is now **committed** (`152a9502`), so `HEAD` carries the work this report nearly lost;
+* the recovered source is copied aside as `logs_ap/keep_gfx_d3d11_58484B42.c`, next to the LF copy of the
+  stash blob — because the second half of 20d's lesson is that **a build that deletes its output on failure
+  turns a source mistake into a lost artifact**.
+
+### 21. THE EFB COPY'S PIXEL LOOP, SPECIALISED PER FORMAT — 2.1-2.4x, priced in one run (2026-11-16, third session)
+
+**Why this section exists.** §5z 19 shipped the pipelined present, which removed the copy path's *wait* on
+dawn (`shared read: wait` 10.44 → 0.00 ms/present) and left our own per-pixel conversion exposed as the
+largest remaining term in the frame: **`loop` 6.68 ms/present** at 1.58 M px/present. That is our code, so it
+was mine to take — and it is the first change this session aimed at the CPU side of the copy path.
+
+#### 21a. What was wrong
+
+The general loop decides the destination layout **inside the pixel loop**: `is_display_copy`, `s_linear`,
+`s_copy_fmt`, the r8-8x4 variant, then up to eight `format` comparisons — per pixel — plus `gy/4`, `gy%4`,
+`gx/4`, `gx%4`, a recomputed source address, and (in the R4 branch) `tiles_x8` recomputed from `dst_w`. A
+copy's layout is fixed for its whole rectangle, so all of it belongs one level up.
+
+**The change** moves the decision to a `switch` **per row** and computes the row-invariant work once: the
+source row pointer, the clamp split (`[CopyCensus]` showed copies that name rectangles wider than the
+picture, where every out-of-range pixel reads the *last* column — so the row is split into an in-range
+prefix and a constant tail pointer), and the tile-row base. The writes are byte-for-byte what the general
+loop wrote, with the same packing expressions; the gate is the proof.
+
+It handles the layouts the census measured as dominant (RGB5A3 640x448 = 36 % of the pixels, RGBA8-tiled and
+R4 18 % each, RGB565 9 %) and **returns 0 for anything it does not know**, leaving the general loop to run —
+so the change cannot silently mishandle a format nobody measured.
+
+#### 21b. How it was priced: an in-run A/B on our own CPU
+
+`TLS_EFB_COPY_FASTLOOP_AB=<n>` runs the two paths on **alternate groups of n copies inside one run**, timing
+each arm's loop and pixels and printing **ns per pixel per arm** — the quantity the change is about (a
+per-copy total would be moved by the mix of copy sizes in the window). The host has failed `host_quiet` all
+session; this comparison needs no quiet host because both arms interleave, and it is the cleanest case of the
+technique yet (§5z 16): our own loop has no feedback path to the guest at all.
+
+**Six consecutive windows of one run, every one agreeing:**
+
+| window (guest) | general | specialised | ratio |
+|---|---|---|---|
+| 1 699 | 3.53 ns/px | 1.45 ns/px | **2.44x** |
+| 1 799 | 3.39 | 1.51 | 2.24x |
+| 1 899 | 3.31 | 1.51 | 2.19x |
+| 1 999 | 3.50 | 1.68 | 2.08x |
+| 2 099 | 3.42 | 1.50 | 2.27x |
+| 2 199 | 3.47 | 1.46 | 2.37x |
+
+**2.1-2.4x on the loop**, i.e. ≈3.2 ms of a 5.5 ms loop at the field's pixel counts.
+
+#### 21c. What shipped, and what it reads
+
+Default **on**; `TLS_EFB_COPY_FASTLOOP=0` restores the general loop on the same binary, and both are
+**gate PASS attempt 1 at the LAND-A references** (`logs_ap/gate_fl_on_final.log`, `gate_fl_off_final.log`:
+popup `B6342AEC…` 29.79 / content `E7745C6E…` 100.50, handover 1 680, save intact) — picture-identical by
+test in both configurations.
+
+**The field, same gate script, loaded host (a state record, not a claim):**
+
+| rows 1 890-2 190 | before the loop | after |
+|---|---|---|
+| window | 37.60 ms / 26.6 fps | **36.30 ms / 27.5 fps** |
+| light half | 18.68 ms / 53.5 fps | **17.89 ms / 55.9 fps** |
+| `Gfx/Present` | 9.33 ms | **7.49 ms** |
+
+Runner **`5B63C52F…`**.
+
+#### 21d. What is left of the copy path, and what is not
+
+The loop is now ≈1.5 ns/px, which is close to one pass over the data; the remaining copy cost is
+`fn`'s non-loop parts (`pic` 0.3-1.0 ms acquiring the picture, `map` 0.2-0.9 ms on the staging path) — the
+mapping is the honest next target, not the loop. **`[CopyCensus]` now also prints the LOOP-AB line**, so the
+next change to this loop can be priced the same way in one run.
+
+**The lesson.** *Per-pixel decisions are per-copy decisions that were never hoisted* — and the way to know
+which per-pixel work matters is to time it per arm, not to reason about instruction counts.

@@ -398,6 +398,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # primitives (picture-identical, verified by the gate) whose only cost is one draw command,
                # which is how the per-draw overhead was finally measured. Gate runs must not inherit either.
                'TLS_AURORA_AB_DUP','TLS_AURORA_DUP_DRAWS',
+               # 2026-11-16 (5z 21): the EFB copy's specialised row loop and its in-run A/B.
+               # Both arms are gate-verified picture-identical, but a gate run must measure ONE of them.
+               'TLS_EFB_COPY_FASTLOOP','TLS_EFB_COPY_FASTLOOP_AB',
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',
