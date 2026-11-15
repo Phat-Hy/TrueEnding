@@ -26,6 +26,10 @@
 bool g_interactive_mode = false;
 bool g_auto_start_game = false; // Default: clean natural boot into Title Screen
 int g_runner_current_frame = 0;
+/* 2026-11-16 (5z 23): the in-run CPU A/B arm. -1 = off (shipped). Read by
+ * dolrecomp_dispatch_replacement in replacements.c; set once per frame from
+ * TLS_CPU_AB_TOGGLE. An int so `>= 0` is the whole inert test. */
+int g_cpu_ab_arm = -1;
 static HWND s_hwnd = NULL;
 static bool s_window_closed = false;
 static GfxConfig s_gfx_config = {0};
@@ -1889,6 +1893,50 @@ int main(int argc, char** argv) {
         tls_input_new_frame();
         tls_service_controller_input(&cpu);
 
+        /* THE IN-RUN INTERLEAVED A/B FOR THE *CPU* COLUMN (2026-11-16, 5z 23).
+         *
+         * The renderer has had `TLS_AURORA_AB_TOGGLE` since 5z 16 and it is the only reason any
+         * renderer number exists on this host (which fails `host_quiet` for whole sessions). The
+         * CPU column had no equivalent, so every guest-side change had to be priced with two runs
+         * on a loaded host - i.e. it could not be priced at all.
+         *
+         * WHAT IT MAY BE USED FOR, and the boundary is the renderer's: switches whose two arms are
+         * PICTURE-IDENTICAL ON THEIR OWN (diagnostics, layout, inert instruments). A switch that
+         * changes the guest's picture cannot be alternated in-run - the guest's EFB copies read the
+         * rendered frame - and neither can a guest-state change.
+         *
+         * `TLS_CPU_AB_TOGGLE=<n>` and `TLS_CPU_AB_ARM1=<bits>` (default 1) alternate arm 0 (the
+         * shipped setting, every diagnostic on) and arm ARM1 every n frames, and the per-frame row
+         * prints `| CpuAB: arm A`. A row is ONE frame's timing and an arm is held for n consecutive
+         * frames, so no row is a mix.
+         *
+         * WHY `TLS_CPU_AB_INVERT` EXISTS. Alternating inside one run was not enough: the paired
+         * adjacent rows are 30 frames apart and the scene moves ~6 ms of CPU in that gap, which
+         * hides a 1 ms switch (measured - 50 pairs of the recent-call ring gave |mean|/se = 1.0).
+         * So the other half of the protocol is a SECOND run with the polarity flipped
+         * (`TLS_CPU_AB_INVERT=1`): then a given guest frame is arm 0 in one run and ARM1 in the
+         * other, the scene at that frame is the same one, and `tools/cpu_ab.ps1 -CompareLog` takes
+         * the frame-matched difference. That is the paired test; the same-run alternation is what
+         * makes it robust to a run-long drift.
+         * Inert unless set: `g_cpu_ab_arm` stays -1 and every check is `>= 0`. */
+        {
+            static int s_ab_n = -2, s_ab_arm1 = 1, s_ab_invert = 0;
+            if (s_ab_n == -2) {
+                const char* e = getenv("TLS_CPU_AB_TOGGLE");
+                const char* a = getenv("TLS_CPU_AB_ARM1");
+                s_ab_n = e ? atoi(e) : -1;
+                if (a) { int v = atoi(a); if (v > 0) s_ab_arm1 = v; }
+                s_ab_invert = getenv("TLS_CPU_AB_INVERT") ? 1 : 0;
+            }
+            if (s_ab_n > 0) {
+                int sel = (int)((frame / (u32)s_ab_n) % 2u);
+                if (s_ab_invert) sel ^= 1;
+                g_cpu_ab_arm = sel ? s_ab_arm1 : 0;
+            } else {
+                g_cpu_ab_arm = -1;
+            }
+        }
+
         // 3. Run CPU blocks for the active thread(s)
         int frame_blocks = 0;
         int ran = 0;
@@ -2083,9 +2131,14 @@ int main(int argc, char** argv) {
                              wd, wc, wp);
                 }
             }
-            printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)%s idl=%d%s%s\n",
+            /* The in-run CPU A/B's arm for THIS row (5z 23). A row is one frame's timing, and the
+             * arm is constant for TLS_CPU_AB_TOGGLE consecutive frames, so this label identifies
+             * the setting the row actually measured. Absent when the toggle is off. */
+            char abarm[32] = "";
+            if (g_cpu_ab_arm >= 0) snprintf(abarm, sizeof(abarm), " | CpuAB: arm %d", g_cpu_ab_arm);
+            printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)%s idl=%d%s%s%s\n",
                    frame, frame_blocks, ms_vb, ms_cpu, ms_gfx, ms_tot, ms_tot > 0.0 ? 1000.0 / ms_tot : 0.0, tcpu,
-                   tls_is_system_idle(&cpu) ? 1 : 0, split, work);
+                   tls_is_system_idle(&cpu) ? 1 : 0, split, work, abarm);
             fflush(stdout);
         }
 

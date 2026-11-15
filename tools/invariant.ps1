@@ -464,6 +464,11 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # shell. `-ArmEnv 'TLS_BLOCKS_FROM=1890:500000'` is the only way to measure that arm
                # (applied after this loop, like every other arm), and it is how the price was taken.
                'TLS_BLOCKS_FROM',
+               # 2026-11-16 (5z 23): the in-run CPU A/B. It alternates an inert switch every N
+               # frames and prints the arm on the timing's own row; both arms are picture-identical
+               # on their own (the switch only skips diagnostics), but a gate run must measure one
+               # setting, so it can never be inherited.
+               'TLS_CPU_AB_TOGGLE','TLS_CPU_AB_ARM1','TLS_CPU_AB_INVERT',
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',

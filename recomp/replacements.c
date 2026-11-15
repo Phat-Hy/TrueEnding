@@ -3131,25 +3131,38 @@ static inline int tls_repl_gate_hit(u32 address) {
 #endif /* !TLS_PERF_NO_REPLGATE */
 
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
+    /* 2026-11-16 (5z 23): the per-dispatch diagnostics are switched by the IN-RUN CPU A/B's arm so
+     * they can be priced on a loaded host. -1 (the shipped state) means "everything exactly as
+     * before": every test below is `arm >= 0` first. bit 0 = the recent-call ring off, bit 1 = the
+     * rest of the preamble (the tail ring, the field-task capture, TLS_DUMP_AT_PC, TLS_TRACE_FROM,
+     * TLS_MEMCPY_PROBE) off. None of them touches guest state; they only record. */
+    extern int g_cpu_ab_arm;
 #ifndef TLS_PERF_NODIAG
-    /* AP-EB: the two diagnostic rings that run on EVERY dispatched block. The recent-call
-     * ring is a 64-entry record written by six stores per dispatch, and the tail ring is an
-     * env-cached check plus a 256-entry record when armed; both are read only by the
-     * end-of-run / crash dumps. -DTLS_PERF_NODIAG compiles them out to price them against
-     * the everything-else dispatcher; the shipped build never defines it. */
-    tls_record_recent_call(ctx, address);
-    tls_tail_push(ctx, address);
+    if (!(g_cpu_ab_arm >= 0 && (g_cpu_ab_arm & 1))) tls_record_recent_call(ctx, address);
+    if (!(g_cpu_ab_arm >= 0 && (g_cpu_ab_arm & 2))) {
+        tls_tail_push(ctx, address);
+
+        /* Remember the Chapter-1 field task object (5c.46 AP-AG). `0x811671C0` in the measured
+         * run is one instance; the address is heap-allocated and moves between runs, so the
+         * pointer is captured from the single dispatch of the task's update instead of being
+         * hardcoded. Used by TLS_FORCE_FIELD_STATE (host_runner.c) to test whether this object's
+         * state machine is what holds the game back. Inert unless the env is read. */
+        if (address == 0x80368280u) {
+            extern u32 g_field_task_obj;
+            if (!g_field_task_obj) g_field_task_obj = ctx->gpr[3];
+        }
+    }
+#else
+    (void)address;
 #endif
 
-    /* Remember the Chapter-1 field task object (5c.46 AP-AG). `0x811671C0` in the measured
-     * run is one instance; the address is heap-allocated and moves between runs, so the
-     * pointer is captured from the single dispatch of the task's update instead of being
-     * hardcoded. Used by TLS_FORCE_FIELD_STATE (host_runner.c) to test whether this object's
-     * state machine is what holds the game back. Inert unless the env is read. */
-    if (address == 0x80368280u) {
-        extern u32 g_field_task_obj;
-        if (!g_field_task_obj) g_field_task_obj = ctx->gpr[3];
-    }
+    /* 5z 23: the REST of the per-dispatch preamble, under the A/B's bit 1. Every block in here is
+     * "read an env-cached flag, almost always find it off" - TLS_DUMP_AT_PC, TLS_TRACE_FROM and
+     * TLS_MEMCPY_PROBE - plus two `address == <const>` compares that are false on essentially every
+     * dispatch. The arm's whole point is to price that per-block scaffolding against the shipped
+     * build; the shipped build leaves g_cpu_ab_arm at -1, so this guard is one load and a test and
+     * everything inside runs exactly as before. */
+    if (!(g_cpu_ab_arm >= 0 && (g_cpu_ab_arm & 2))) {
 
     /* Dump guest memory at the moment a chosen function is ENTERED, not at a frame
      * boundary (handover 5c.46 AP-R). A frame-end dump of the hero bake's source proved
@@ -3279,6 +3292,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             }
         }
     }
+    }   /* end of the A/B bit-1 preamble guard (5z 23) */
 
     // Host callback sentinel: the runner enters guest callbacks (OSAlarm
     // handlers, DVD/IPC completion routines) with LR = TLS_HOST_CALLBACK_SENTINEL

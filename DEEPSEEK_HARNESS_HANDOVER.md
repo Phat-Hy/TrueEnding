@@ -21559,3 +21559,109 @@ That is a decision-shaped fact for the owner, not a task list, and it is recorde
 session does not spend itself on 2.9 ms items and call it progress. The alternatives worth costing first:
 restoring a rebuildable lifter (which re-baselines `asset_preflight`'s StoreWatch fingerprint and needs the
 note emission written back), or reducing **what the guest draws** rather than how fast it draws it.
+
+### 23. THE GUEST CPU HAS NO MEASURABLE INCREMENTAL LEVER EITHER — and the instrument that says so (2026-11-16, fourth session)
+
+**Why this section exists.** §5z 22f concluded that 30 fps needs a **51 % cut of the guest CPU** and that
+no remaining profile term is half of it — so the cut has to be structural rather than a grind. The obvious
+next question is the cheap one: **can the remaining incremental items even be priced on this host?** They
+could not, because the renderer had an in-run interleaved A/B (§5z 16) and the CPU column had none: every
+guest-side change still needed two runs on a host that fails `host_quiet` for whole sessions. This session
+built the missing instrument, and it answered with a **null**.
+
+#### 23a. Two designs that failed before the one that worked
+
+`TLS_CPU_AB_TOGGLE=<n>` sets `g_cpu_ab_arm` once per frame, the per-frame row prints `| CpuAB: arm A`, and
+`dolrecomp_dispatch_replacement` skips diagnostics according to the arm's bits (bit 0 = the recent-call
+ring, bit 1 = the rest of the preamble). A row is **one frame's** timing and an arm is held for n whole
+frames, so no row is a mix. That much was easy; **the statistics were the work**, and two designs had to
+be discarded with their numbers:
+
+| design | result | why it failed |
+|---|---|---|
+| **4 arms rotating every 30 frames**, one run | arm 1 −1.64, arm 2 **+0.64**, arm 3 −2.41 ms CPU | each arm got 12-13 rows out of a window whose rows range **5 … 47 ms** (the light/heavy phases of §5z 11), so each arm's mean mixes phases unevenly. se ≈ 3.5 ms: every number is inside noise, two of them point the wrong way |
+| **2 arms alternating every 30 frames**, paired adjacent rows | ring: mean **−0.89 ms**, sd 6.11, se 0.86, **\|mean\|/se = 1.0** | adjacent rows are 30 frames apart and **the scene moves ~6 ms of CPU in 30 frames**. Pairing removes the run-long drift but not the scene, and the scene is bigger than the switch |
+| **2 arms + inverted polarity across TWO runs** (`TLS_CPU_AB_INVERT`) | ring: sd 4.35, **se 0.61** | the SAME guest frame is arm 0 in one run and arm 1 in the other, so the scene is identical and cancels exactly; the same-run alternation keeps the run-long drift distributed across both halves. **This is the design that works** |
+
+#### 23b. The two results, and they are both null
+
+Frame-matched, 51 frames in 1890-3400, se 0.61-0.73 ms:
+
+| switch (arm 1) | mean delta, CPU column | \|mean\|/se | verdict |
+|---|---|---|---|
+| **the recent-call ring** (six-store crash ring, 6.75 % of the profile's samples together with its call) | **−0.08 ms** | **0.1** | **NULL** |
+| **the rest of the per-dispatch preamble** (`tls_tail_push`, the field-task capture, `TLS_DUMP_AT_PC`, `TLS_TRACE_FROM`, `TLS_MEMCPY_PROBE`) | **−0.42 ms** | **0.6** | **NULL** |
+
+**So the per-block diagnostic scaffolding is not a lever**, and the number that motivated the attempt is
+**withdrawn**: compiling both rings out (`-DTLS_PERF_NODIAG`, runner `2342CB75…`) read **−2 014 samples
+(−5.77 %)** in a single-run profile comparison against `5B63C52F…`, which looked like ~1.3 ms — but two
+runs of the *same* shipped binary spread **870 samples**, so that figure was inside noise, and the
+frame-matched test now says the effect is ≤ 1 ms at a standard error of 0.6. **Real CPU time in a profile
+is not the same claim as a shorter frame**, and this is the cleanest instance of that in the dossier: the
+sampler's 5.9 % + 1.8 % is genuine, and removing it does not move the frame.
+
+#### 23c. A first-hand application of §5x's rule: the ring packing was built, gated, and REVERTED
+
+Before the instrument existed, the obvious reading of the ring was "six parallel arrays = six cache lines
+per dispatch", so the record was packed into one 24-byte struct — **information-preserving**, the same six
+values, the same dump output, 64 entries. It built (`ED219CDE…`), it passed the gate on both arms, and one
+profiled run read 33 913 samples against 34 918 (**−2.88 %**). **Then it was interleaved properly**: two
+runs each, A C A C, gave **+436 then −554 samples — the pairs disagree in sign**, i.e. the packing is
+inside noise. Per §5x's rule it was **reverted**, and the revert is verified the strongest way the project
+has: the rebuild reproduces **`5B63C52F…` exactly** and `git diff` on the file is empty. The layout argument
+was sound and the effect was not measurable; that is the whole of the finding.
+
+#### 23d. The inherited "the lifter cannot be rebuilt" claim, re-verified rather than trusted
+
+§0 and §6 have carried, since 2026-11-14, that `tools/dolrecomp.exe` emits `tls_store_note(0x<cia>u, …)`
+beside every lifted store and that **`tools/DolRecomp/src` contains no such emission**. That is a
+load-bearing claim (§5z 22f uses it to say the code-shape cut is blocked), so it was checked directly:
+
+* the binary contains **four literal format strings** — `tls_store_note(0x%08Xu, ea, (%s)ctx->gpr[%u]);`,
+  the `f32` and `f64` variants, and a loop form for block stores — and **no source file in the tree
+  contains `tls_store_note` except `cpu/cpu.h` and `cpu/cpu.c`** (which are the runtime hook, not the
+  emitter). `tools/dolrecomp.exe` and `tools/DolRecomp/build/dolrecomp.exe` are the same binary
+  (`B44D10ED…`).
+* A previous session had already left a lift test in `build/lifttest/`, and it **reproduces the shipped
+  chunk byte-for-byte** — `chunk_0000_text0_80004000.c` hashes `950BC015782F1910` in both trees, with the
+  same **82** emitter notes and **49** `mem_write32` calls. So the chunks are reproducible **by that
+  binary**, which is exactly why the binary is the tool of record.
+* **A date trap worth recording, because it nearly reversed the conclusion:** `emitter.c`'s mtime is
+  **2 Nov**, which is *newer* than the binary (**27 Oct**) — so the inherited claim looks wrong if it is
+  read as "the binary is newer than its sources". The mtime is a later touch/checkout; the **content** is
+  what decides, and the content confirms the claim. A timestamp is not a provenance argument.
+
+**What this leaves for the code-shape question, unchanged and now better evidenced:** the emitter is a
+binary, reproducing it from source needs at minimum those four emissions written back (and the binary's
+emitter also casts where this tree's does not, so it is a different revision), and re-lifting must be
+checked by **chunk hash**, not by intent. That is the prerequisite §5z 22f named, and it is a session of
+its own.
+
+#### 23e. What landed, and what it costs
+
+**Landed** — all inert, gate **PASS attempt 1 at the LAND-A references** with no env set
+(`logs_ap/perf/gate_cpuab_final_inert.log`) and with the arms armed in **both polarities**
+(`cpuab_ring_pol0/pol1.log`, `cpuab_pre_pol0/pol1.log`), which is also the proof that the two arms are
+picture-identical on the live path:
+
+| change | notes |
+|---|---|
+| `recomp/host_runner.c`: `g_cpu_ab_arm`, `TLS_CPU_AB_TOGGLE` / `TLS_CPU_AB_ARM1` / `TLS_CPU_AB_INVERT`, and `\| CpuAB: arm N` on the per-frame row | `-1` when off, and every check in the dispatch is `>= 0` first |
+| `recomp/replacements.c`: the arm's two bits skip the recent-call ring and the rest of the per-dispatch preamble | nothing in those blocks touches guest state; the sentinel check and the replacement gate are **outside** the guard |
+| `tools/cpu_ab.ps1`: per-arm table, paired analysis, and `-CompareLog` for the frame-matched two-run test | prints `\|mean\|/se` and says VERDICT: resolvable / **NULL** rather than leaving a reader to eyeball a difference |
+| `tools/invariant.ps1`: the three variables added to the scrub list | a gate run must measure one setting |
+
+**Its own cost, stated rather than claimed free:** the shipped path now evaluates one load of a
+non-volatile global and one test per dispatch. That is **not measurable here** — it is well inside the
+method's own standard error (0.61 ms) — so it is recorded as an unmeasured residual, and the option if it
+ever needs to be exact is compile-time arms with two binaries (which is what `-DTLS_PERF_NODIAG` does).
+Runner **`902F23B0…`**; the asset fingerprint is **unchanged at 310 362 181**.
+
+#### 23f. The lesson
+
+*An instrument that only works on an idle host is not an instrument on this project's host — and the
+two-run protocol that replaced it is not enough either until the polarity is inverted.* Alternating inside
+one run protects against drift; frame-matching across runs protects against the scene; **only doing both
+at once** protects against both. Each half alone produced a confident number that was noise (−1.64 and
+−0.89 ms "wins" that a proper test reads as 0.0), which is exactly the failure mode this project has paid
+for most often, arriving this time through the tool rather than through the renderer.
