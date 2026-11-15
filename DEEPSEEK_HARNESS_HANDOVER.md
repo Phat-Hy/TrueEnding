@@ -2,7 +2,9 @@
 
 ## NEXT SESSION — START HERE
 
-> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, fourth session — THE BLOCK BUDGET IS PRICED AND THE OWNER HAS ANSWERED: A COMPLETE FIXED FRAME COSTS TWICE AS MUCH, AND UNDER THE CAP WHETHER A FRAME IS FINISHED IS A LOTTERY)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 22** (this session). §5z 9-21 is the session before it.
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, fourth session — THE BUDGET IS PRICED AND DECIDED, THE GUEST CPU HAS NO MEASURABLE INCREMENTAL LEVER, AND PHASE 6 IS UNBLOCKED BECAUSE THE FIELD CAN NOW BE WALKED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 22, 23 and 24** (this session). §5z 9-21 is the session before it.
+>
+> **IF YOU READ ONE THING, READ §5z 24: the port can now DRIVE THE FIELD.** The field is stick-driven and `TLS_INPUT_SCRIPT` could only press buttons, so every scripted run had a centred stick — 1 000 frames of `UP` held changed the capture **not at all**, which looks exactly like a wedge. `LUP`/`LDOWN`/`LLEFT`/`LRIGHT` and the `R…` camera twin are now **stick windows**; with them the character moves and the guest stops idling to **draw** (`gx_beginQuadBatch`). `0x8036F5D8` is still not reached (9 200 frames, 11 forward windows, 0 hits), so phase 6 is a **directed search** now — §5z 24f gives the order.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
 >
