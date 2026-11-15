@@ -21337,3 +21337,31 @@ next change to this loop can be priced the same way in one run.
 
 **The lesson.** *Per-pixel decisions are per-copy decisions that were never hoisted* — and the way to know
 which per-pixel work matters is to time it per arm, not to reason about instruction counts.
+
+#### 21e. The profile after the land, and what it says is left
+
+Re-taken on the shipped binary (`TLS_PROFILE=1`, frames 1890-2190, 33 700 samples):
+
+| function | share | was (three binaries back) |
+|---|---|---|
+| `mem_write32` | **6.75 %** | 6.28 % |
+| `mem_read32` | **6.26 %** | 5.48 % |
+| `dolrecomp_dispatch_replacement` | 5.86 % | 5.07 % |
+| `tls_run_blocks` | 5.39 % | 4.71 % |
+| `ppc_psq_load` | 4.14 % | 4.27 % |
+| `gx_pipeline_feed_byte` | 3.86 % | 3.64 % |
+| **`d3d11_efb_copy_to_guest`** | **1.27 %** | **2.84 %** |
+| `loop_805F50B0` (the guest's own idle loop) | 2.79 % | 2.63 % |
+
+**The copy loop's share halved** — the land is visible in the profile, not just in the census. What is
+left, in order: the **guest memory path 13.0 %** (two inline accessors, each a handful of global loads plus
+the page/range resolution per access), the **dispatch chassis 11.3 %** (`tls_run_blocks` +
+`dolrecomp_dispatch_replacement`, ~9 ns per block over 321 000 blocks), and the **paired-single emulation
+~13 %** (`psq_*` + `fma` + `paired_binary_nan`, guest semantics).
+
+`loop_805F50B0` at 2.79 % is the guest parking in its own idle loop because **the block budget cut the frame
+mid-work** — the profile is showing the budget's cost as CPU that produces nothing.
+
+None of the three remaining items is a single-win lever: each is a per-access or per-block cost whose
+picture-identical share is sub-millisecond, and the per-access ones are guest-semantics surfaces where a
+wrong hoist is a picture change. **The next material step is not a micro-optimisation.**
