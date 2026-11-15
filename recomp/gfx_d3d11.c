@@ -2,6 +2,10 @@
 #include <windows.h>
 #include <initguid.h>
 #include <d3d11.h>
+/* AP-CB Stage 2 (docs/STAGE2_PLAN.md): the shared-texture present needs D3D11.1 (OpenSharedResource1)
+ * and D3D11.5 (OpenSharedFence). Both come after <initguid.h>, so their IIDs are defined here. */
+#include <d3d11_1.h>
+#include <d3d11_4.h>
 #include <dxgi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +16,7 @@
 #include "gfx_backend.h"
 #include "gx_pipeline.h"
 #include "aurora_live_host.h"
+#include "cpu/cpu.h"   /* tls_dirty_mark_range: the EFB copy below writes guest RAM (phase 2) */
 
 const void* host_resolve_gx_guest_addr(uint32_t addr);
 
@@ -483,6 +488,12 @@ typedef struct {
 static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0,
                                     uint32_t x1, uint32_t y1, uint32_t format, int half_scale,
                                     uint32_t pitch, uint32_t exec);
+
+/* THE SHARED PRESENT'S PICTURE, ON THE CPU (dossier §5w). Defined with the quad path far below;
+ * declared here because `TLS_EFB_COPY_AURORA` in d3d11_efb_copy_to_guest needs it: the shared
+ * present keeps no CPU picture, so `tls_aurora_published()` is NULL there, and this reads the same
+ * picture out of the shared D3D11 texture instead. Returns NULL when the shared path is not in play. */
+static const uint8_t* aurora_shared_cpu_picture(uint32_t* w, uint32_t* h);
 
 /* Non-zero while d3d11_service_pending_copies() is replaying a queued copy. Read by
  * d3d11_efb_copy_to_guest to decide the copy's SOURCE: a replayed copy must sample the
@@ -2202,6 +2213,42 @@ static void efb_dst_decode_texel(const uint8_t* guest, uint32_t format, uint32_t
     }
 }
 
+/* COPY CENSUS (2026-11-16, phase-3 follow-up). The `[PhaseSplit]` line prices the guest's copies in
+ * milliseconds but not their SHAPE, and a rewrite of the pixel loop needs the shape: which format,
+ * which write branch, and which destination sizes dominate. This counts them, and it is inert
+ * without TLS_PRESENT_SPLIT (the same env that arms the phase timer, so a speed run does not pay
+ * for it). One branch per copy, not per pixel; the destination sizes are kept as a small sorted
+ * histogram and printed by the phase line. */
+typedef struct { uint32_t w, h; int fmt, mode; unsigned n; } EfbCensusShape;
+static unsigned s_efb_census_copies, s_efb_census_pixels;
+static unsigned s_efb_census_mode[3];      /* 0=xfb640 1=linear 2=tiled */
+static unsigned s_efb_census_fmt[16];
+static unsigned s_efb_census_aurora, s_efb_census_layer;
+static EfbCensusShape s_efb_census_shape[24];
+static int s_efb_census_shape_n;
+static double s_efb_census_loop_ms;
+static double s_efb_census_fn_ms;      /* whole d3d11_efb_copy_to_guest, timed by the service loop */
+static double s_efb_census_pic_ms;     /* acquiring the shared/published picture inside it        */
+static double s_efb_census_om_ms;      /* the OMSetRenderTargets(NULL)/rebind pair around each copy */
+static double s_efb_census_dirty_ms;   /* tls_dirty_mark_range                                     */
+static double s_efb_qpc_freq(void) {
+    static double f;
+    if (f <= 0.0) { LARGE_INTEGER q; QueryPerformanceFrequency(&q); f = (double)q.QuadPart; }
+    return f;
+}
+static double s_efb_qpc_ms(LARGE_INTEGER a, LARGE_INTEGER b) {
+    double f = s_efb_qpc_freq();
+    return f > 0.0 ? (double)(b.QuadPart - a.QuadPart) * 1000.0 / f : 0.0;
+}
+static int s_efb_census_on(void) {
+    static int s = -1;
+    if (s < 0) {
+        const char* e = getenv("TLS_PRESENT_SPLIT");
+        s = (e && *e && *e != '0') ? 1 : 0;
+    }
+    return s;
+}
+
 /* GX EFB -> texture copy (BP 0x52). Reads the requested GX-space rectangle out of the
  * backbuffer and writes it into guest memory as a GX RGBA8 texture, in the same 4x4
  * tile layout that decode_gx_texture() reads (32 bytes of A/R pairs, then 32 bytes of
@@ -2440,25 +2487,130 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
         have_backbuffer = true;
     }
 
+    /* TLS_EFB_COPY_AURORA=1 (2026-11-15, §5w): SOURCE THE COPY FROM AURORA'S PICTURE.
+     *
+     * Why this exists. §5v measured the copy dependency directly: with the layer's vertex path
+     * skipped (`TLS_GX_NO_RASTER=1`) aurora's *field* frame is byte-identical (gate: 54CB46BD both
+     * ways) but the *popup* frame is not (44E1F0FC against A81F3E35), because the guest's EFB copies
+     * - which this function performs inline - read the LAYER's frame, and the popup's composite
+     * samples what they wrote. So the copies are the one thing that keeps the layer's raster alive.
+     * Aurora already renders that picture: `tls_aurora_published()` is 640x448 RGBA8, the guest's
+     * EFB coordinate space exactly, so the copy can read it instead - and the semantics line up with
+     * what an inline copy already means ("the last completed frame"), because a published frame IS
+     * the last completed frame.
+     *
+     * THIS IS THE DEFAULT NOW (2026-11-15, dossier §5w 8-10). Measured, one binary, gate frames,
+     * `Seq: Game` at 1 680 in every arm: the content frame is byte-identical to the old behaviour
+     * (`CA211041…`) and the popup moves once (`A8E78736…` 89.86 -> `2040A5EA…` 88.80) - a deliberate
+     * re-record, because the guest's composite should sample the frame that is actually presented.
+     * With the copies reading aurora, removing the layer's vertex path changes NOTHING in the picture,
+     * and the configuration is **4.6-6.8 ms faster** than the old one (§5w 9).
+     *
+     * THREE WAYS IN, in order:
+     *   1. `tls_aurora_published()` - the CPU blit's picture, when the present read it back;
+     *   2. `aurora_shared_cpu_picture()` - on the SHIPPED path (shared present, no readback) the
+     *      picture is read out of the shared D3D11 texture **here, at copy time, after the fence**, on
+     *      the frames that actually perform a guest copy (a handful per run). The per-PRESENT variant
+     *      was measured at `Seq: Game` 1 080/1 380/1 680 with `Gfx/Present` 36-50 ms against ~27 and is
+     *      therefore not what this does;
+     *   3. the layer's frame, with one printed line - which is also what every non-aurora run gets
+     *      (TLS_LAYER=1 or TLS_AURORA unset leave no picture to read, and the layer IS the presenter).
+     *
+     * ESCAPE HATCH: `TLS_EFB_COPY_AURORA=0` restores the old source (the layer's previous-frame
+     * snapshot / live back buffer) on this binary; `TLS_EFB_COPY_AURORA_SHARED=0` keeps (1) but
+     * refuses the shared read, i.e. falls back to the layer on the shipped present. */
+    const uint8_t* aurora_src = NULL;
+    uint32_t aurora_w = 0, aurora_h = 0;
+    LARGE_INTEGER pic_t0 = {{0}}, pic_t1 = {{0}};
+    const int pic_timed = s_efb_census_on();
+    if (pic_timed) QueryPerformanceCounter(&pic_t0);
+    {
+        static int s_copy_aurora = -1;
+        if (s_copy_aurora < 0) {
+            const char* e = getenv("TLS_EFB_COPY_AURORA");
+            s_copy_aurora = (e && e[0] == '0') ? 0 : 1;      /* DEFAULT ON */
+        }
+        if (s_copy_aurora) {
+            aurora_src = tls_aurora_published(&aurora_w, &aurora_h);
+            if (!aurora_src) {
+                static int s_shared_src = -1;
+                if (s_shared_src < 0) {
+                    const char* e = getenv("TLS_EFB_COPY_AURORA_SHARED");
+                    s_shared_src = (e && e[0] == '0') ? 0 : 1;   /* DEFAULT ON */
+                }
+                if (s_shared_src) aurora_src = aurora_shared_cpu_picture(&aurora_w, &aurora_h);
+            }
+            if (!aurora_src) {
+                static int s_no_pub = 0;
+                if (s_no_pub++ < 4) {
+                    extern int g_runner_current_frame;
+                    printf("[EfbCopyAurora] frame %d: no aurora picture to read (no readback, no shared "
+                           "texture, or TLS_EFB_COPY_AURORA=0) - the copies read the layer's frame\n",
+                           g_runner_current_frame);
+                    fflush(stdout);
+                }
+            } else if (aurora_w != 640 || aurora_h != 448) {
+                static int s_bad_size = 0;
+                if (s_bad_size++ < 4) {
+                    printf("[EfbCopyAurora] aurora picture is %ux%u, expected 640x448 - the identity "
+                           "mapping below assumes the guest's EFB size\n", aurora_w, aurora_h);
+                    fflush(stdout);
+                }
+            }
+        }
+    }
+    if (pic_timed) {
+        QueryPerformanceCounter(&pic_t1);
+        s_efb_census_pic_ms += s_efb_qpc_ms(pic_t0, pic_t1);
+    }
+
     D3D11_TEXTURE2D_DESC desc;
     ID3D11Texture2D_GetDesc(source, &desc);
     desc.Usage = D3D11_USAGE_STAGING;
     desc.BindFlags = 0;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     desc.MiscFlags = 0;
+    /* THE LAYER'S FRAME IS ONLY READ BACK WHEN THE COPY WILL ACTUALLY SAMPLE IT (2026-11-16,
+     * phase 3, dossier §5y). Every copy used to create its own staging texture of the layer's
+     * 1280x720 `source`, CopyResource it and Map it - a full GPU->CPU readback plus an allocation,
+     * PER COPY - and then, when the guest's copies read aurora (`TLS_EFB_COPY_AURORA`, the
+     * default), throw all of it away: the pixel loop replaces its source pointer with aurora's
+     * published buffer (identity mapping, below). The field issues 8-15 copies a frame, so this
+     * was ~12-14 ms of `Gfx/Present` spent copying a picture nobody read (measured with
+     * `TLS_PRESENT_SPLIT=1`'s [PhaseSplit] line, `efbcopy 12.49 / 14.32 ms` at guest 2 099/2 199).
+     * With no aurora picture (TLS_LAYER=1, a failed publish, `TLS_EFB_COPY_AURORA=0`) the readback
+     * is exactly as before.
+     *
+     * NOTE for the source probes: TLS_EFB_SAMPLE, TLS_EFB_SAMPLE_FRAME and TLS_EFB_CHAIN sample the
+     * LAYER's buffer, so they now require it to exist - i.e. they do nothing on a run whose copies
+     * read aurora. Set `TLS_EFB_COPY_AURORA=0` to use them, which is what they were written for (they
+     * answered "which frame did the copy sample" before the swap). */
     ID3D11Texture2D* staging = NULL;
-    if (SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    memset(&mapped, 0, sizeof(mapped));
+    const uint8_t* src = NULL;
+    int have_src = 0;
+    /* TLS_EFB_COPY_READBACK=1 restores the unconditional layer readback on this binary, so the
+     * saving can be priced as a same-binary A/B (the copy path is otherwise identical). */
+    static int s_force_readback = -1;
+    if (s_force_readback < 0) s_force_readback = getenv("TLS_EFB_COPY_READBACK") ? 1 : 0;
+    if (aurora_src && !s_force_readback) {
+        have_src = 1;                  /* the loop samples aurora_src; nothing to read back */
+    } else if (SUCCEEDED(ID3D11Device_CreateTexture2D(s_d3d11.device, &desc, NULL, &staging))) {
         ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)staging, (ID3D11Resource*)source);
-        D3D11_MAPPED_SUBRESOURCE mapped;
         if (SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)staging, 0, D3D11_MAP_READ, 0, &mapped))) {
-            const uint8_t* src = (const uint8_t*)mapped.pData;
+            src = (const uint8_t*)mapped.pData;
+            have_src = 1;
+        }
+    }
+    if (have_src) {
             /* Is the source we are about to sample actually the drawn frame? Scan a
              * coarse grid of the mapped backbuffer and report its brightness range.
              * TLS_EFB_SAMPLE=1. */
             {
                 static int s_sample = -1;
                 if (s_sample < 0) s_sample = getenv("TLS_EFB_SAMPLE") ? 1 : 0;
-                if (s_sample) {
+                if (s_sample && src) {
                     static int s_samples = 0;
                     extern int g_runner_current_frame;
                     if (g_runner_current_frame >= 1100 && s_samples < 4) {
@@ -2491,7 +2643,7 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                     s_sf = f ? atoi(f) : -1;
                 }
                 extern int g_runner_current_frame;
-                if (s_sf >= 0 && g_runner_current_frame == s_sf) {
+                if (src && s_sf >= 0 && g_runner_current_frame == s_sf) {
                     float sx0 = (s_d3d11.vp_w > 0.0f) ? (s_d3d11.vp_w / 640.0f) : (float)desc.Width / 640.0f;
                     float sy0 = (s_d3d11.vp_h > 0.0f) ? (s_d3d11.vp_h / 480.0f) : (float)desc.Height / 480.0f;
                     unsigned long sr = 0, sg = 0, sb = 0, n = 0;
@@ -2550,39 +2702,98 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
              * branch that will actually be taken. Several rounds chased "who writes
              * 0x903CD1C0" through lifted stores, the copy chain and the loader, and all three
              * said no - so make the copy path state its own extent (handover 5c.45 K). */
+            /* THE COPY'S WRITE EXTENT, computed once and used twice: the log below (when armed)
+             * and the dirty-page mark after the loop. The three shapes are the writer's own three
+             * branches, so this is what the loop actually writes, not an estimate:
+             *   xfb640  a scanout copy into a 640-wide frame buffer at row y0 (+2 bytes a pixel)
+             *   linear  RGBA8, dst_w*dst_h*4 exactly
+             *   tiled   4x4 or 8x4 tiles; 64 bytes a tile is the largest form written (RGBA8's
+             *           AR+GB halves), so it bounds the 32-byte formats as well
+             * `mark_bytes` is the MAX of that and dst_w*dst_h*4, because the XFB destination starts
+             * at row y0 of the frame buffer and can reach further than a bound built from the
+             * rectangle alone - under-marking is a stale texture, over-marking is 4 KiB of copy. */
+            size_t copy_bytes;
+            const char* copy_mode;
+            if (is_display_copy && !s_linear) {
+                copy_mode = "xfb640";
+                copy_bytes = (size_t)((y0 + dst_h) * 640u + (x0 + dst_w)) * 2u;
+            } else if (s_linear) {
+                copy_mode = "linear";
+                copy_bytes = (size_t)dst_w * dst_h * 4u;
+            } else {
+                copy_mode = "tiled";
+                copy_bytes = (size_t)((dst_h + 3) / 4) * ((dst_w + 3) / 4) * 32u;
+            }
             {
                 static int s_log = -1;
                 static int s_n = 0;
                 if (s_log < 0) s_log = getenv("TLS_EFB_COPY_LOG") ? 1 : 0;
                 if (s_log && s_n < 400) {
                     s_n++;
-                    size_t bytes;
-                    const char* mode;
-                    if (is_display_copy && !s_linear) {
-                        mode = "xfb640";
-                        bytes = (size_t)((y0 + dst_h) * 640u + (x0 + dst_w)) * 2u;
-                    } else if (s_linear) {
-                        mode = "linear";
-                        bytes = (size_t)dst_w * dst_h * 4u;
-                    } else {
-                        mode = "tiled";
-                        bytes = (size_t)((dst_h + 3) / 4) * ((dst_w + 3) / 4) * 32u;
-                    }
                     printf("[EfbCopyRange] dst=0x%08X %ux%u step=%u mode=%s bytes=%zu end=0x%08X\n",
-                           dst_guest, dst_w, dst_h, step, mode, bytes,
-                           (unsigned)(dst_guest + bytes));
+                           dst_guest, dst_w, dst_h, step, copy_mode, copy_bytes,
+                           (unsigned)(dst_guest + copy_bytes));
                     fflush(stdout);
                 }
             }
+            /* The census (see s_efb_census_* above). */
+            {
+                int s_census = s_efb_census_on();
+                if (s_census) {
+                    int mi = (copy_mode[0] == 'x' || copy_mode[0] == 'X') ? 0 : (copy_mode[0] == 'l' ? 1 : 2);
+                    int i, found = 0;
+                    s_efb_census_copies++;
+                    s_efb_census_pixels += dst_w * dst_h;
+                    s_efb_census_mode[mi]++;
+                    if (format < 16) s_efb_census_fmt[format]++;
+                    if (aurora_src) s_efb_census_aurora++; else s_efb_census_layer++;
+                    for (i = 0; i < s_efb_census_shape_n; i++) {
+                        if (s_efb_census_shape[i].w == dst_w && s_efb_census_shape[i].h == dst_h &&
+                            s_efb_census_shape[i].fmt == (int)format &&
+                            s_efb_census_shape[i].mode == mi) {
+                            s_efb_census_shape[i].n++; found = 1; break;
+                        }
+                    }
+                    if (!found && s_efb_census_shape_n < (int)(sizeof(s_efb_census_shape) / sizeof(s_efb_census_shape[0]))) {
+                        EfbCensusShape* sh = &s_efb_census_shape[s_efb_census_shape_n++];
+                        sh->w = dst_w; sh->h = dst_h; sh->n = 1; sh->fmt = (int)format; sh->mode = mi;
+                    }
+                }
+            }
 
-            for (uint32_t gy = 0; gy < dst_h; gy++) {
-                uint32_t py = (uint32_t)(s_d3d11.vp_y + ((float)(y0 + gy * step) + 0.5f) * sy);
-                if (py >= desc.Height) py = desc.Height - 1;
-                const uint8_t* row = src + (size_t)py * mapped.RowPitch;
+            /* The loop's OWN cost, when the census is armed: the [PhaseSplit] `efbcopy` bracket prices
+             * the whole function (staging, dirty marking, probes), and a rewrite of the loop needs to
+             * know the loop's share of it. */
+            LARGE_INTEGER lc_t0 = {{0}}, lc_t1 = {{0}}, lc_f = {{0}};
+            const int lc_timed = s_efb_census_on();
+            if (lc_timed) {
+                QueryPerformanceFrequency(&lc_f);
+                QueryPerformanceCounter(&lc_t0);
+            }
+            for (uint32_t gy = 0; gy < dst_h; gy++) {                const uint8_t* row = NULL;
+                if (!aurora_src) {
+                    uint32_t py = (uint32_t)(s_d3d11.vp_y + ((float)(y0 + gy * step) + 0.5f) * sy);
+                    if (py >= desc.Height) py = desc.Height - 1;
+                    row = src + (size_t)py * mapped.RowPitch;
+                }
                 for (uint32_t gx = 0; gx < dst_w; gx++) {
-                    uint32_t px = (uint32_t)(s_d3d11.vp_x + ((float)(x0 + gx * step) + 0.5f) * sx);
-                    if (px >= desc.Width) px = desc.Width - 1;
-                    const uint8_t* p = row + (size_t)px * 4;
+                    const uint8_t* p = NULL;
+                    if (aurora_src) {
+                        /* IDENTITY MAPPING (§5w): the published buffer is the guest's EFB, so a
+                         * guest EFB coordinate is the buffer's coordinate - no viewport, no
+                         * resample, no +0.5. Clamped, because a copy may name a rectangle that
+                         * reaches past the visible 640x448 (the guest's own scissor normally
+                         * prevents it, and a clamp is what the back-buffer path does too). */
+                        uint32_t ax = x0 + gx * step;
+                        uint32_t ay = y0 + gy * step;
+                        if (ax >= aurora_w) ax = aurora_w ? aurora_w - 1 : 0;
+                        if (ay >= aurora_h) ay = aurora_h ? aurora_h - 1 : 0;
+                        p = aurora_src + ((size_t)ay * aurora_w + ax) * 4;
+                    } else {
+                        uint32_t px = (uint32_t)(s_d3d11.vp_x + ((float)(x0 + gx * step) + 0.5f) * sx);
+                        if (px >= desc.Width) px = desc.Width - 1;
+                        p = row + (size_t)px * 4;
+                    }
                     uint8_t b = p[0], g = p[1], r = p[2], a = p[3];
                     if (is_display_copy && !s_linear) {
                         uint16_t* out = (uint16_t*)guest;
@@ -2659,6 +2870,35 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                     }
                 }
             }
+            if (lc_timed) {
+                QueryPerformanceCounter(&lc_t1);
+                if (lc_f.QuadPart > 0)
+                    s_efb_census_loop_ms += (double)(lc_t1.QuadPart - lc_t0.QuadPart) * 1000.0 /
+                                            (double)lc_f.QuadPart;
+            }
+            /* THE COPY IS A GUEST WRITE (phase 2, dirty-page resync). Everything above wrote
+             * straight into guest RAM through `guest`, so no guest store and no tls_store_note()
+             * was involved - and that is exactly what track-b's shadow instrument reported: without
+             * this mark the entire MEM2 miss set was these destinations (the game's EFB-copy
+             * texture slots at 0x9000/0x9037/0x9053 ...), each a 0.5-1.7 MB run whose old bytes
+             * were the loader's fill pattern.
+             *
+             * The extent is the writer's own (see copy_bytes above), with dst_w*dst_h*4 as a floor
+             * because that is exact for the RGBA8 and linear forms and an over-mark there costs
+             * only 4 KiB a page. Marking too few pages is a stale texture, which is the failure the
+             * shadow exists to catch. */
+            {
+                size_t mark_bytes = (size_t)dst_w * dst_h * 4u;
+                if (copy_bytes > mark_bytes) mark_bytes = copy_bytes;
+                if (mark_bytes > 0x10000000u) mark_bytes = 0x10000000u;   /* never a 4 GB range */
+                LARGE_INTEGER d0 = {{0}}, d1 = {{0}};
+                if (s_efb_census_on()) QueryPerformanceCounter(&d0);
+                tls_dirty_mark_range(dst_guest, (u32)mark_bytes);
+                if (s_efb_census_on()) {
+                    QueryPerformanceCounter(&d1);
+                    s_efb_census_dirty_ms += s_efb_qpc_ms(d0, d1);
+                }
+            }
             /* Per-copy chain probe. Hardware's `DumpEFBTarget` writes every EFB copy
              * destination in execution order, so the only honest comparison is the same
              * thing on the host: every copy of one frame in stream order, at the
@@ -2693,7 +2933,7 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                 const bool chain_on =
                     (s_chain_frame >= 0 && (int)s_d3d11.frame_counter == s_chain_frame) ||
                     (s_chain_guest >= 0 && g_runner_current_frame == s_chain_guest);
-                if (chain_on && s_chain_idx < 40) {
+                if (src && chain_on && s_chain_idx < 40) {
                     if (s_chain_frame_seen != s_chain_frame) { s_chain_frame_seen = s_chain_frame; s_chain_idx = 0; }
                     float qx = (s_d3d11.vp_w > 0.0f) ? (s_d3d11.vp_w / 640.0f) : (float)desc.Width / 640.0f;
                     float qy = (s_d3d11.vp_h > 0.0f) ? (s_d3d11.vp_h / 480.0f) : (float)desc.Height / 480.0f;
@@ -2770,7 +3010,7 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                     s_chain_idx++;
                 }
             }
-            ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)staging, 0);
+            if (staging) ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)staging, 0);
             /* Dump a copy destination as a PPM, decoded with the same tile layout, so the
              * picture the guest will sample can be compared with the Dolphin reference
              * dump. TLS_EFB_DUMP=<frame> dumps the copies issued in that frame. */
@@ -2834,9 +3074,8 @@ static void d3d11_efb_copy_to_guest(uint32_t dst_guest, uint32_t x0, uint32_t y0
                     fflush(stdout);
                 }
             }
-        }
-        ID3D11Texture2D_Release(staging);
     }
+    if (staging) ID3D11Texture2D_Release(staging);
     if (have_backbuffer) ID3D11Texture2D_Release(source);
 }
 
@@ -3033,18 +3272,35 @@ static void d3d11_service_pending_copies(uint32_t* cursor, uint32_t up_to_vertex
     while (*cursor < count) {
         const GxPendingEfbCopy* c = gx_pipeline_get_pending_copy(*cursor);
         if (!c || c->vertex_mark > up_to_vertex) break;
+        /* TLS_EFB_COPY_SKIP=1: DROP the copy (price probe only). It answers one question that the
+         * per-phase timer cannot: how much of the frame the whole copy path costs, as opposed to how
+         * its parts are distributed. The picture is wrong by construction (composites sample stale
+         * destinations), so this is never a shipping option - the same class as TLS_GX_NO_RASTER. */
+        {
+            static int s_skip = -1;
+            if (s_skip < 0) s_skip = getenv("TLS_EFB_COPY_SKIP") ? 1 : 0;
+            if (s_skip) { (*cursor)++; continue; }
+        }
         if (s_order) {
             printf("[CopyOrder] before batch=%d: copy #%u dst=0x%08X %ux%u src=(%u,%u)-(%u,%u) vmark=%u\n",
                    at_batch, *cursor, c->dst_guest, c->x1 - c->x0 + 1, c->y1 - c->y0 + 1,
                    c->x0, c->y0, c->x1, c->y1, c->vertex_mark);
             fflush(stdout);
         }
+        LARGE_INTEGER fn0 = {{0}}, fn1 = {{0}}, om0 = {{0}}, om1 = {{0}};
+        const int census = s_efb_census_on();
+        if (census) QueryPerformanceCounter(&om0);
         ID3D11DeviceContext_OMSetRenderTargets(s_d3d11.context, 0, NULL, NULL);
+        if (census) { QueryPerformanceCounter(&om1); s_efb_census_om_ms += s_efb_qpc_ms(om0, om1); }
+        if (census) QueryPerformanceCounter(&fn0);
         s_replaying_copy++;
         d3d11_efb_copy_to_guest(c->dst_guest, c->x0, c->y0, c->x1, c->y1, c->real_format,
                                 c->half_scale, c->pitch, c->exec);
         s_replaying_copy--;
+        if (census) { QueryPerformanceCounter(&fn1); s_efb_census_fn_ms += s_efb_qpc_ms(fn0, fn1); }
+        if (census) QueryPerformanceCounter(&om0);
         ID3D11DeviceContext_OMSetRenderTargets(s_d3d11.context, 1, &s_d3d11.rtv, s_d3d11.dsv);
+        if (census) { QueryPerformanceCounter(&om1); s_efb_census_om_ms += s_efb_qpc_ms(om0, om1); }
         /* TLS_COPY_PROBE=<frame>: for ONE frame, give every serviced copy an identity and its
          * own bytes, so "the same destination is written twice with different content" and
          * "the tail samples a copy of its own output" are measured instead of inferred
@@ -3246,8 +3502,583 @@ static int aurora_blit_presented_frame(void) {
     return 1;
 }
 
+/* ============================================================================================
+ * AP-CB STAGE 2: THE SHARED-TEXTURE PRESENT (docs/STAGE2_PLAN.md).
+ *
+ * WHAT THIS REPLACES. `aurora_blit_presented_frame()` below maps a staging texture and runs a CPU
+ * bilinear loop over 921 600 pixels - a flat 11.7 ms per present, on top of the 5.2-31.5 ms readback
+ * the DLL already paid to get the picture out of the GPU (`TLS_PRESENT_SPLIT`, dossier 5j).
+ *
+ * WHAT THIS DOES. The DLL (tools/aurora_spike/aurora_live.cpp) copies the EFB into a 640x448 RGBA8
+ * ID3D12Resource and closes a shared fence; the two NT handles cross the C ABI in aurora_live_host.c.
+ * Here they are opened ONCE with `OpenSharedResource1` / `OpenSharedFence`, the CPU waits for the
+ * frame's fence value, and one Draw(3, 0) puts the picture on the back buffer through the sampler
+ * instead of a loop.
+ *
+ * WHY A QUAD AND NOT CopyResource. The picture is 640x448 and the back buffer is the window's size,
+ * so a plain copy cannot map one to the other; the resample has to happen somewhere, and a GPU
+ * sampler is the cheapest place. The CPU loop's sample positions are reproduced exactly (see
+ * VSFullscreen/PSCopyBilinear in tools/compile_shaders.py), so the difference is bounded by the
+ * sampler's fixed-point weights - the +/-1 LSB docs/STAGE2_PLAN.md expects and re-records.
+ *
+ * THE FENCE IS NOT OPTIONAL. Without it the quad would sample a texture dawn is still writing, which
+ * one frame in N would show as a torn or stale image and would be read as a renderer defect. The wait
+ * is bounded (2 s) and a timeout is COUNTED, not hidden: the frame is still drawn, because a stale
+ * picture is better than a black one, and the counter says it happened.
+ * ============================================================================ */
+static ID3D11Device1* s_shared_dev1;
+static ID3D11Device5* s_shared_dev5;
+static ID3D11Texture2D* s_shared_texture;
+static ID3D11ShaderResourceView* s_shared_srv;
+static uint64_t s_shared_texture_handle;
+/* THE PIPELINED PUBLISH CACHES PER HANDLE (Land A, dossier §5z 7d). With `TLS_AURORA_SHARED_PIPE=1`
+ * the DLL exports TWO shared textures and the present alternates between them, so a single-handle
+ * cache would re-open (and re-create an SRV) on every frame. Two entries, keyed by the NT handle: the
+ * DLL creates its resources once and never recreates them, so after the first two presents this is a
+ * two-compare lookup. Slot 0 is also the only one the shipped single-texture path ever uses. */
+typedef struct {
+    uint64_t handle;   /* 0 = unused */
+    ID3D11Texture2D* tex;
+    ID3D11ShaderResourceView* srv;
+    float uv[4];       /* the quad's UV constants for THIS texture's height */
+} AuroraSharedTextureCache;
+static AuroraSharedTextureCache s_shared_cache[2];
+static ID3D11Fence* s_shared_fence;
+static uint64_t s_shared_fence_handle;
+static HANDLE s_shared_event;
+static ID3D11VertexShader* s_quad_vs;
+static ID3D11PixelShader* s_quad_ps;
+static ID3D11SamplerState* s_quad_sampler;
+static ID3D11Buffer* s_quad_uv_cb;
+static float s_quad_uv[4];
+static unsigned long s_quad_frames, s_quad_fails, s_quad_timeouts;
+static double s_quad_wait_ms;
+
+/* Create the pipeline objects and QI the two device interfaces. Everything here is once per process;
+ * a failure is permanent and prints once, and the caller then falls back to the CPU blit. */
+static int aurora_quad_ensure(void) {
+    static int s_fatal;
+    if (s_fatal) return 0;
+    if (!s_quad_vs && FAILED(ID3D11Device_CreateVertexShader(s_d3d11.device, s_gx_vs_full_bytecode,
+                                                             sizeof(s_gx_vs_full_bytecode), NULL,
+                                                             &s_quad_vs))) {
+        s_quad_vs = NULL;
+    }
+    if (!s_quad_ps && FAILED(ID3D11Device_CreatePixelShader(s_d3d11.device, s_gx_ps_copy_bytecode,
+                                                            sizeof(s_gx_ps_copy_bytecode), NULL,
+                                                            &s_quad_ps))) {
+        s_quad_ps = NULL;
+    }
+    if (!s_quad_sampler) {
+        D3D11_SAMPLER_DESC sd;
+        memset(&sd, 0, sizeof(sd));
+        sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        /* CLAMP is what the CPU loop's x0/y0/x1/y1 clamping does at the edges. */
+        sd.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        sd.MinLOD = 0.0f;
+        sd.MaxLOD = D3D11_FLOAT32_MAX;
+        ID3D11Device_CreateSamplerState(s_d3d11.device, &sd, &s_quad_sampler);
+    }
+    if (!s_quad_uv_cb) {
+        D3D11_BUFFER_DESC bd;
+        memset(&bd, 0, sizeof(bd));
+        bd.ByteWidth = 16; /* one float4: (uScale, vScale, vClamp, unused) */
+        bd.Usage = D3D11_USAGE_DEFAULT;
+        bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        ID3D11Device_CreateBuffer(s_d3d11.device, &bd, NULL, &s_quad_uv_cb);
+    }
+    if (!s_shared_dev1 &&
+        FAILED(ID3D11Device_QueryInterface(s_d3d11.device, &IID_ID3D11Device1, (void**)&s_shared_dev1))) {
+        s_shared_dev1 = NULL;
+    }
+    if (!s_shared_dev5 &&
+        FAILED(ID3D11Device_QueryInterface(s_d3d11.device, &IID_ID3D11Device5, (void**)&s_shared_dev5))) {
+        s_shared_dev5 = NULL;
+    }
+    if (!s_quad_vs || !s_quad_ps || !s_quad_sampler || !s_quad_uv_cb || !s_shared_dev1 ||
+        !s_shared_dev5) {
+        s_fatal = 1;
+        printf("[AuroraShared] the D3D11 quad path is unavailable (vs=%d ps=%d sampler=%d cb=%d "
+               "device1=%d device5=%d) - the CPU blit presents\n",
+               s_quad_vs != NULL, s_quad_ps != NULL, s_quad_sampler != NULL, s_quad_uv_cb != NULL,
+               s_shared_dev1 != NULL, s_shared_dev5 != NULL);
+        fflush(stdout);
+        return 0;
+    }
+    return 1;
+}
+
+/* Open the texture and fence the DLL exported, once PER HANDLE. The handles are stable for the
+ * process lifetime, so the re-open path exists only for safety (a DLL that recreated its resource
+ * would be a new handle) - and with the pipelined publish there are two of them, alternating, which
+ * is why this is a two-entry cache rather than one texture: re-opening an NT handle and re-creating
+ * its SRV on every frame would be a per-frame cost the pipe is not allowed to buy back. */
+static int aurora_quad_open(uint64_t texture_handle, uint32_t tw, uint32_t th, uint64_t fence_handle) {
+    int idx = -1;
+    for (int i = 0; i < 2; i++) {
+        if (s_shared_cache[i].tex && s_shared_cache[i].handle == texture_handle) { idx = i; break; }
+    }
+    if (idx < 0) {
+        int use = -1;
+        for (int i = 0; i < 2; i++) {
+            if (!s_shared_cache[i].tex) { use = i; break; }
+        }
+        /* Both entries in use and neither is this handle: reuse the one NOT being presented. */
+        if (use < 0) use = (s_shared_texture && s_shared_texture == s_shared_cache[0].tex) ? 1 : 0;
+        idx = use;
+        if (s_shared_texture == s_shared_cache[idx].tex || s_shared_srv == s_shared_cache[idx].srv) {
+            s_shared_texture = NULL;
+            s_shared_srv = NULL;
+        }
+        if (s_shared_cache[idx].srv) {
+            ID3D11ShaderResourceView_Release(s_shared_cache[idx].srv);
+            s_shared_cache[idx].srv = NULL;
+        }
+        if (s_shared_cache[idx].tex) {
+            ID3D11Texture2D_Release(s_shared_cache[idx].tex);
+            s_shared_cache[idx].tex = NULL;
+        }
+        s_shared_cache[idx].handle = 0;
+        HRESULT hr = ID3D11Device1_OpenSharedResource1(s_shared_dev1, (HANDLE)(uintptr_t)texture_handle,
+                                                      &IID_ID3D11Texture2D,
+                                                      (void**)&s_shared_cache[idx].tex);
+        if (FAILED(hr) || !s_shared_cache[idx].tex) {
+            s_shared_cache[idx].tex = NULL;
+            printf("[AuroraShared] OpenSharedResource1 failed: 0x%08lX - the CPU blit presents\n",
+                   (unsigned long)hr);
+            fflush(stdout);
+            return 0;
+        }
+        D3D11_TEXTURE2D_DESC d;
+        ID3D11Texture2D_GetDesc(s_shared_cache[idx].tex, &d);
+        hr = ID3D11Device_CreateShaderResourceView(s_d3d11.device,
+                                                  (ID3D11Resource*)s_shared_cache[idx].tex, NULL,
+                                                  &s_shared_cache[idx].srv);
+        if (FAILED(hr)) {
+            ID3D11Texture2D_Release(s_shared_cache[idx].tex);
+            s_shared_cache[idx].tex = NULL;
+            printf("[AuroraShared] CreateShaderResourceView on the shared texture failed: 0x%08lX\n",
+                   (unsigned long)hr);
+            fflush(stdout);
+            return 0;
+        }
+        s_shared_cache[idx].handle = texture_handle;
+        printf("[AuroraShared] opened the shared picture in D3D11 (slot %d): %ux%u DXGI format %d "
+               "(visible %ux%u)\n", idx, d.Width, d.Height, (int)d.Format, tw, th);
+        fflush(stdout);
+        /* The UV constants, derived ONCE from the texture D3D11 actually opened - not from the
+         * numbers the DLL reported - so a size change can never be half-applied:
+         *   uScale = 1                       the picture is the full width
+         *   vScale = visible / texHeight     rows 0..visible-1 spread over the back buffer
+         *   vClamp = (visible - 0.5) / texH  saturate on the last visible row's centre, which is the
+         *                                    CPU blit's y1 clamp (see PSCopyBilinear)
+         * The CPU loop reads sw = 640, sh = 448 and scales those over the WHOLE back buffer, so the
+         * horizontal scale is 1:1 in texture terms and only V needs the ratio. */
+        s_shared_cache[idx].uv[0] = 1.0f;
+        s_shared_cache[idx].uv[1] = (d.Height != 0) ? (float)th / (float)d.Height : 1.0f;
+        s_shared_cache[idx].uv[2] = (d.Height != 0) ? ((float)th - 0.5f) / (float)d.Height : 1.0f;
+        s_shared_cache[idx].uv[3] = 0.0f;
+    }
+    s_shared_texture = s_shared_cache[idx].tex;
+    s_shared_srv = s_shared_cache[idx].srv;
+    s_shared_texture_handle = texture_handle;
+    /* Upload the quad's UV constants when they change (i.e. on the first open and whenever the pipe
+     * alternates to a texture of a different height - normally never). */
+    if (s_quad_uv[0] != s_shared_cache[idx].uv[0] || s_quad_uv[1] != s_shared_cache[idx].uv[1] ||
+        s_quad_uv[2] != s_shared_cache[idx].uv[2]) {
+        memcpy(s_quad_uv, s_shared_cache[idx].uv, sizeof(s_quad_uv));
+        ID3D11DeviceContext_UpdateSubresource(s_d3d11.context, (ID3D11Resource*)s_quad_uv_cb, 0, NULL,
+                                              s_quad_uv, 0, 0);
+    }
+    /* fence_handle == 0 means the DLL does not export a fence: AP-CB Stage 2 synchronises on the
+     * queue-completion event instead (dawn's shared-texture release is the call that faults). */
+    if (fence_handle != 0 && (!s_shared_fence || s_shared_fence_handle != fence_handle)) {
+        if (s_shared_fence) {
+            ID3D11Fence_Release(s_shared_fence);
+            s_shared_fence = NULL;
+        }
+        HRESULT hr = ID3D11Device5_OpenSharedFence(s_shared_dev5, (HANDLE)(uintptr_t)fence_handle,
+                                                   &IID_ID3D11Fence, (void**)&s_shared_fence);
+        if (FAILED(hr) || !s_shared_fence) {
+            s_shared_fence = NULL;
+            printf("[AuroraShared] OpenSharedFence failed: 0x%08lX - the CPU blit presents\n",
+                   (unsigned long)hr);
+            fflush(stdout);
+            return 0;
+        }
+        s_shared_fence_handle = fence_handle;
+        printf("[AuroraShared] opened the shared fence in D3D11\n");
+        fflush(stdout);
+    }
+    if (!s_shared_event) s_shared_event = CreateEventA(NULL, FALSE, FALSE, NULL);
+    return s_shared_srv != NULL;
+}
+
+/* THE SHARED PICTURE ON THE CPU (dossier §5w). `tls_aurora_published()` is the CPU blit's picture
+ * and is NULL while the shared present presents, which would leave `TLS_EFB_COPY_AURORA` unable to
+ * run on the shipped path. This reads the picture out of the shared D3D11 texture the quad already
+ * has open and hands it to the host as the published picture - ONE staging copy and one map per
+ * PRESENT (not per copy), after the fence, which is where the guarantee already lives.
+ *
+ * WHY AT PRESENT TIME AND NOT IN THE COPY (measured, and it cost two runs): reading the shared
+ * texture from inside the EFB copy - mid-frame, before the present - gave a run that DIVERGED from
+ * its own timeline (`Seq: Game` at guest frame 1 500, parked in the idle loop by 2 820, 9 807 vtx)
+ * with a bright picture (luma 194) where the field is 38. The guest composites what these copies
+ * write, so a stale or unsynchronised source is not a picture difference - it is guest-state
+ * corruption. At present time the texture holds the frame that was just published, the fence has
+ * signalled, and the semantics are the readback's exactly: "the last completed frame". */
+/* WHERE THE SHARED PICTURE'S TIME GOES (2026-11-16). The census showed `pic` at 8-9 ms/present with
+ * fewer than one read per present, i.e. the cost is in the READ, not in the memo hits - so split the
+ * read into its three possible stalls. `wait` is `tls_aurora_shared_wait` (the DLL's "dawn has
+ * finished writing this frame" drain), `map` is CopyResource+Map (a GPU->CPU staging sync), `copy` is
+ * the row memcpy. Printed with [CopyCensus]. */
+static double s_shared_wait_ms, s_shared_map_ms, s_shared_copy_ms;
+static unsigned s_shared_waits, s_shared_maps;
+
+static uint8_t* s_shared_cpu;
+static size_t s_shared_cpu_cap;
+static uint32_t s_shared_cpu_w, s_shared_cpu_h;
+static ID3D11Texture2D* s_shared_cpu_st;
+static UINT s_shared_cpu_st_w, s_shared_cpu_st_h;
+/* THE PICTURE IS READ ONCE PER PUBLISHED FRAME, NOT ONCE PER COPY (2026-11-16, phase 3).
+ *
+ * The header comment above says "one staging copy and one map per PRESENT (not per copy)" - which
+ * was the design - but the code did it on every CALL, and the guest issues 3-15 EFB copies per field
+ * frame (`[AuroraLive] ... 15 copy cmd(s)`), so the field was paying **12-14 ms per frame** for
+ * identical bytes (measured with TLS_PRESENT_SPLIT=1's [PhaseSplit] line:
+ * `efbcopy 12.49 / 14.32 ms` at guest 2 099 / 2 199, against a 1.24 MB staging read each time).
+ * `s_aurora_publish_gen` is incremented once per publish in d3d11_present, so it is the identity of
+ * "which aurora frame is in this texture"; the source cannot change inside one guest frame, and the
+ * semantics of the copy are unchanged by reading it once. (`s_shared_frames` in aurora_live_host.c
+ * counts the same publishes but is not visible here.)
+ *
+ * The counters are printed with the [PhaseSplit] line so the claim stays checkable: calls should
+ * stay at the copy count and reads should collapse to ~1 per present. */
+static unsigned long s_shared_cpu_gen;
+/* Incremented once per PUBLISH in d3d11_present; the identity of the picture in the shared texture. */
+static unsigned long s_aurora_publish_gen;
+static int s_shared_cpu_valid;
+static unsigned s_shared_cpu_calls, s_shared_cpu_reads;
+
+static const uint8_t* aurora_shared_cpu_picture(uint32_t* w, uint32_t* h) {
+    if (!s_shared_texture || !s_d3d11.device || !s_d3d11.context) return NULL;
+    s_shared_cpu_calls++;
+    /* The fence: dawn's queue must have finished the frame this texture was written by. */
+    if (!tls_aurora_shared_presented(NULL, NULL, NULL, NULL, NULL)) return NULL;
+    /* Same published frame as the buffer already holds: hand it back, no bus traffic. */
+    if (s_shared_cpu_valid && s_shared_cpu_gen == s_aurora_publish_gen) {
+        if (w) *w = s_shared_cpu_w;
+        if (h) *h = s_shared_cpu_h;
+        return s_shared_cpu;
+    }
+    { LARGE_INTEGER a = {{0}}, b = {{0}}; QueryPerformanceCounter(&a);
+      tls_aurora_shared_wait(2000);
+      QueryPerformanceCounter(&b); s_shared_wait_ms += s_efb_qpc_ms(a, b); s_shared_waits++; }
+    D3D11_TEXTURE2D_DESC d;
+    ID3D11Texture2D_GetDesc(s_shared_texture, &d);
+    if (!d.Width || !d.Height) return NULL;
+    /* THE LAYOUT IS AN ASSUMPTION, SO CHECK IT. Everything below (and the 4-bytes-per-pixel copy in
+     * d3d11_efb_copy_to_guest's identity path) is RGBA8 at the guest's EFB size. The DLL creates the
+     * shared texture as RGBA8 - DXGI format 28 - but an adapter is free to hand back something else,
+     * and silently handing the guest's own composite the wrong channel order is exactly the class of
+     * defect this project keeps paying for. A mismatch falls back to the layer's frame, loudly. */
+    if ((int)d.Format != 28) {
+        static int s_bad_fmt = 0;
+        if (s_bad_fmt++ < 4) {
+            printf("[EfbCopyAurora] shared texture is DXGI format %d, not 28 (RGBA8) - the swap cannot "
+                   "read it; the copies keep reading the layer's frame\n", (int)d.Format);
+            fflush(stdout);
+        }
+        return NULL;
+    }
+    const size_t need = (size_t)d.Width * (size_t)d.Height * 4u;    if (s_shared_cpu_cap < need) {
+        uint8_t* p = (uint8_t*)realloc(s_shared_cpu, need);
+        if (!p) return NULL;
+        s_shared_cpu = p;
+        s_shared_cpu_cap = need;
+    }
+    if (!s_shared_cpu_st || s_shared_cpu_st_w != d.Width || s_shared_cpu_st_h != d.Height) {
+        if (s_shared_cpu_st) { ID3D11Texture2D_Release(s_shared_cpu_st); s_shared_cpu_st = NULL; }
+        D3D11_TEXTURE2D_DESC sd = d;
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        sd.MiscFlags = 0;
+        sd.ArraySize = 1;
+        sd.MipLevels = 1;
+        if (FAILED(ID3D11Device_CreateTexture2D(s_d3d11.device, &sd, NULL, &s_shared_cpu_st)) || !s_shared_cpu_st) {
+            s_shared_cpu_st = NULL;
+            return NULL;
+        }
+        s_shared_cpu_st_w = d.Width;
+        s_shared_cpu_st_h = d.Height;
+    }
+    {
+        D3D11_MAPPED_SUBRESOURCE m;
+        int map_ok;
+        LARGE_INTEGER a = {{0}}, b = {{0}};
+        QueryPerformanceCounter(&a);
+        ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)s_shared_cpu_st,
+                                         (ID3D11Resource*)s_shared_texture);
+        map_ok = SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context,
+                                                   (ID3D11Resource*)s_shared_cpu_st, 0,
+                                                   D3D11_MAP_READ, 0, &m));
+        QueryPerformanceCounter(&b);
+        s_shared_map_ms += s_efb_qpc_ms(a, b);
+        s_shared_maps++;
+        if (!map_ok) return NULL;
+        {
+            LARGE_INTEGER c = {{0}}, e = {{0}};
+            QueryPerformanceCounter(&c);
+            for (UINT y = 0; y < d.Height; y++) {
+                memcpy(s_shared_cpu + (size_t)y * (size_t)d.Width * 4u,
+                       (const uint8_t*)m.pData + (size_t)y * m.RowPitch, (size_t)d.Width * 4u);
+            }
+            QueryPerformanceCounter(&e);
+            s_shared_copy_ms += s_efb_qpc_ms(c, e);
+        }
+        ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_shared_cpu_st, 0);
+    }
+    s_shared_cpu_w = d.Width;
+    s_shared_cpu_h = d.Height;
+    /* Remember which published frame this is, so the other copies of the same guest frame reuse it. */
+    s_shared_cpu_gen = s_aurora_publish_gen;
+    s_shared_cpu_valid = 1;
+    s_shared_cpu_reads++;
+    if (w) *w = s_shared_cpu_w;
+    if (h) *h = s_shared_cpu_h;
+    return s_shared_cpu;
+}
+
+
+/* Wait for the DLL's fence value, then draw. Returns 1 when the back buffer holds aurora's frame. */
+static int aurora_quad_presented_frame(uint64_t texture_handle, uint32_t tw, uint32_t th,
+                                       uint64_t fence_handle, uint64_t fence_value) {
+    if (!aurora_quad_ensure()) return 0;
+    if (!aurora_quad_open(texture_handle, tw, th, fence_handle)) return 0;
+
+    /* WAIT BEFORE SAMPLING. The DLL queues the copy on dawn's D3D12 queue and this is a different
+     * device, so nothing here is ordered against it: the picture is only safe once dawn reports that
+     * its queue has drained. AP-CB Stage 2 has no shared fence - the DLL drives a queue-completion
+     * callback instead, because dawn's fence-based shared-texture release is the call that faults
+     * (see tools/aurora_spike/aurora_live.cpp). A timeout is counted and the draw still happens: a
+     * stale picture beats a black one, and the counter is what turns "looks fine" into evidence. */
+    if (!tls_aurora_shared_wait(2000)) s_quad_timeouts++;
+    (void)fence_value;   /* no shared fence in this design; kept so the ABI stays additive */
+
+
+    {
+        static int s_split = -1;
+        LARGE_INTEGER qf = {0}, t0 = {0}, t1 = {0};
+        if (s_split < 0) s_split = getenv("TLS_PRESENT_SPLIT") ? 1 : 0;
+        if (s_split) {
+            QueryPerformanceFrequency(&qf);
+            QueryPerformanceCounter(&t0);
+        }
+        /* The fence value is a count, not a flag: waiting for the value dawn stamped on THIS frame's
+         * write is what makes the sample safe. 0 means the DLL has not written anything yet. */
+        if (fence_value > 0 && s_shared_event) {
+            if (SUCCEEDED(ID3D11Fence_SetEventOnCompletion(s_shared_fence, fence_value, s_shared_event))) {
+                if (WaitForSingleObject(s_shared_event, 2000) != WAIT_OBJECT_0) {
+                    s_quad_timeouts++;
+                    if (s_quad_timeouts <= 4 || (s_quad_timeouts % 200) == 0) {
+                        printf("[AuroraShared] fence %llu did not signal within 2 s (timeout %lu) - "
+                               "drawing anyway, the picture may be one frame old\n",
+                               (unsigned long long)fence_value, s_quad_timeouts);
+                        fflush(stdout);
+                    }
+                }
+            }
+        }
+        if (s_split) {
+            QueryPerformanceCounter(&t1);
+            if (qf.QuadPart > 0) {
+                s_quad_wait_ms += (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)qf.QuadPart;
+                if (s_quad_frames % 100 == 99) {
+                    printf("[PresentSplit] shared-present fence wait %.2f ms (mean of 100)\n",
+                           s_quad_wait_ms / 100.0);
+                    fflush(stdout);
+                    s_quad_wait_ms = 0.0;
+                }
+            }
+        }
+    }
+
+    ID3D11Texture2D* back_buffer = NULL;
+    if (FAILED(IDXGISwapChain_GetBuffer(s_d3d11.swap_chain, 0, &IID_ID3D11Texture2D,
+                                        (void**)&back_buffer)))
+        return 0;
+    D3D11_TEXTURE2D_DESC desc;
+    ID3D11Texture2D_GetDesc(back_buffer, &desc);
+    ID3D11Texture2D_Release(back_buffer);
+    if (!s_d3d11.rtv || desc.Width == 0 || desc.Height == 0) return 0;
+
+    /* The CPU blit's state, not the GX batch loop's: no blend, no depth test, no scissor, and the
+     * WHOLE back buffer as the viewport (the CPU path stretched 640x448 over desc.Width x desc.Height
+     * and did not letterbox, so the quad must not either). */
+    ID3D11DeviceContext_OMSetRenderTargets(s_d3d11.context, 1, &s_d3d11.rtv, NULL);
+    ID3D11DeviceContext_OMSetBlendState(s_d3d11.context, NULL, NULL, 0xFFFFFFFF);
+    ID3D11DeviceContext_OMSetDepthStencilState(s_d3d11.context, NULL, 0);
+    /* THE RASTERIZER STATE IS NOT OPTIONAL, and its absence was the whole "the shared present goes
+     * black" mystery (dossier §5w). Everything else this quad touches is set here, but the rasterizer
+     * state was not - so the draw inherited whatever was bound: `rs_cull_none` when the layer's batch
+     * loop had run this frame, and D3D11's DEFAULT state (CullMode = BACK) when it had not. With the
+     * layer's vertex path skipped (`TLS_GX_NO_RASTER=1`) no batch is ever drawn, the default state
+     * stays bound, the full-screen triangle is back-face culled, and the frame is black even though
+     * the copy is perfect - measured: the shared texture read back mean RGB 33.96/35.19/34.92 with the
+     * back buffer at 0.00/0.00/0.00, 0 of 57 600 samples non-black. Binding the state explicitly makes
+     * the quad independent of anything the layer did or did not leave behind. `rs_cull_none` also has
+     * ScissorEnable = FALSE, which is the CPU blit's semantics: the whole back buffer, no scissor. */
+    if (s_d3d11.rs_cull_none) {
+        ID3D11DeviceContext_RSSetState(s_d3d11.context, s_d3d11.rs_cull_none);
+    }
+    D3D11_VIEWPORT vp;
+    vp.TopLeftX = 0.0f;
+    vp.TopLeftY = 0.0f;
+    vp.Width = (FLOAT)desc.Width;
+    vp.Height = (FLOAT)desc.Height;
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+    ID3D11DeviceContext_RSSetViewports(s_d3d11.context, 1, &vp);
+    D3D11_RECT scissor;
+    scissor.left = 0;
+    scissor.top = 0;
+    scissor.right = (LONG)desc.Width;
+    scissor.bottom = (LONG)desc.Height;
+    ID3D11DeviceContext_RSSetScissorRects(s_d3d11.context, 1, &scissor);
+    ID3D11DeviceContext_IASetInputLayout(s_d3d11.context, NULL);
+    ID3D11DeviceContext_IASetPrimitiveTopology(s_d3d11.context, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_VSSetShader(s_d3d11.context, s_quad_vs, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(s_d3d11.context, s_quad_ps, NULL, 0);
+    ID3D11DeviceContext_PSSetConstantBuffers(s_d3d11.context, 0, 1, &s_quad_uv_cb);
+    ID3D11DeviceContext_PSSetShaderResources(s_d3d11.context, 0, 1, &s_shared_srv);
+    ID3D11DeviceContext_PSSetSamplers(s_d3d11.context, 0, 1, &s_quad_sampler);
+    ID3D11DeviceContext_Draw(s_d3d11.context, 3, 0);
+    /* Unbind: the SRV points at a texture dawn writes, and leaving it bound would keep a reference on
+     * a resource the next frame's fence is about to overwrite. */
+    {
+        ID3D11ShaderResourceView* none = NULL;
+        ID3D11DeviceContext_PSSetShaderResources(s_d3d11.context, 0, 1, &none);
+    }
+
+    /* TLS_AURORA_SHARED_DUMP=<guest frame> (2026-11-15, dossier §5w): READ BOTH HALVES BACK ON THE CPU,
+     * AFTER the draw. A black screenshot has two very different causes - the copy wrote black into the
+     * texture, or the quad's draw did not land - and a PPM cannot tell them apart. Here the shared
+     * texture and the back buffer are copied to staging textures at the named guest frame and their
+     * mean colours printed side by side: the texture non-black with the back buffer black means the
+     * DRAW failed; both black means the COPY produced nothing. Inert unless the variable is set. */
+    {
+        static int s_dump_guest = -2;
+        static int s_dumped = 0;
+        if (s_dump_guest == -2) {
+            const char* d = getenv("TLS_AURORA_SHARED_DUMP");
+            s_dump_guest = d ? atoi(d) : -1;
+        }
+        extern int g_runner_current_frame;
+        if (s_dump_guest >= 0 && !s_dumped && g_runner_current_frame == s_dump_guest) {
+            s_dumped = 1;
+            ID3D11Texture2D* bb = NULL;
+            if (SUCCEEDED(IDXGISwapChain_GetBuffer(s_d3d11.swap_chain, 0, &IID_ID3D11Texture2D, (void**)&bb)) && bb) {
+                ID3D11Texture2D* texs[2] = { s_shared_texture, bb };
+                const char* tags[2] = { "shared texture", "backbuffer" };
+                for (int k = 0; k < 2; k++) {
+                    D3D11_TEXTURE2D_DESC sd;
+                    ID3D11Texture2D_GetDesc(texs[k], &sd);
+                    sd.Usage = D3D11_USAGE_STAGING;
+                    sd.BindFlags = 0;
+                    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                    sd.MiscFlags = 0;
+                    ID3D11Texture2D* st = NULL;
+                    if (FAILED(ID3D11Device_CreateTexture2D(s_d3d11.device, &sd, NULL, &st)) || !st) continue;
+                    ID3D11DeviceContext_CopyResource(s_d3d11.context, (ID3D11Resource*)st, (ID3D11Resource*)texs[k]);
+                    D3D11_MAPPED_SUBRESOURCE m;
+                    if (SUCCEEDED(ID3D11DeviceContext_Map(s_d3d11.context, (ID3D11Resource*)st, 0,
+                                                          D3D11_MAP_READ, 0, &m))) {
+                        double r = 0.0, g = 0.0, b = 0.0;
+                        unsigned long n = 0, nonblack = 0;
+                        for (UINT y = 0; y < sd.Height; y += 4) {
+                            const uint8_t* row = (const uint8_t*)m.pData + (size_t)y * m.RowPitch;
+                            for (UINT x = 0; x < sd.Width; x += 4) {
+                                const uint8_t* p = row + (size_t)x * 4;
+                                r += p[0]; g += p[1]; b += p[2]; n++;
+                                if (p[0] | p[1] | p[2]) nonblack++;
+                            }
+                        }
+                        if (n == 0) n = 1;
+                        printf("[AuroraSharedDump] guest %d %-14s %ux%u: mean RGB %.2f/%.2f/%.2f, %lu of %lu samples non-black\n",
+                               g_runner_current_frame, tags[k], sd.Width, sd.Height, r / n, g / n, b / n, nonblack, n);
+                        fflush(stdout);
+                        ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)st, 0);
+                    }
+                    ID3D11Texture2D_Release(st);
+                }
+                ID3D11Texture2D_Release(bb);
+            }
+        }
+    }
+
+    s_quad_frames++;
+    if (s_quad_frames == 1 || (s_quad_frames % 500) == 0) {
+        printf("[AuroraShared] presented %lu frame(s) with the GPU quad (%ux%u -> %ux%u back buffer), "
+               "%lu failure(s), %lu fence timeout(s)\n",
+               s_quad_frames, tw, th, desc.Width, desc.Height, s_quad_fails, s_quad_timeouts);
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* 1 when the last present put AURORA's picture in the back buffer, 0 when it left the layer's own
+ * frame standing (TLS_LAYER=1, no aurora module, or a publish that fell back). Read by
+ * gx_pipeline.c's vertex seams - see the comment at the assignment in d3d11_present. */
+int tls_aurora_presenting = 0;
+
+/* ============================================================================================
+ * WHERE THE `Gfx/Present` COLUMN GOES (phase 3, 2026-11-16). Inert without TLS_PRESENT_SPLIT.
+ *
+ * The runner's per-frame line splits a frame into `CPU` (the guest's blocks) and `Gfx/Present`
+ * (everything from the end of the guest's frame to the end of update_display_window). That column
+ * is ~24 ms of the shipped field frame - now as large as the guest's CPU - and until now it was
+ * ONE number: the DLL's per-frame ingestion (`TLS_AURORA_SHARED...`), our own quad, the layer's
+ * batch pass, the EFB snapshot, the telemetry, and the swap chain's Present were all inside it
+ * together. Phase 3 cannot price anything it cannot separate, so this splits the present into its
+ * four real terms:
+ *
+ *   publish   tls_aurora_publish_frame(): dirty-page sync + the DLL's feed + its shared-take
+ *             (which is where the queue-completion wait lives)
+ *   layer     the layer's own batch pass, texture uploads, per-batch EFB copies and the
+ *             screenshot/snapshot preparation - i.e. everything the fallback renderer does on a
+ *             frame whose picture aurora presents
+ *   snapshot  d3d11_capture_efb_snapshot(): a GPU->CPU copy of the EFB (this is the term that
+ *             feeds the layer's copy source, so it is a candidate the moment the guest's copies
+ *             read aurora - see TLS_EFB_COPY_AURORA)
+ *   present   IDXGISwapChain_Present(): includes the vsync wait when vsync is on, so a large value
+ *             here is a PACING fact, not renderer work
+ *
+ * Printed every 100 presents with the GUEST frame, because the present counter is a different axis.
+ * ============================================================================================ */
+static int s_ph_on = -1;
+static LARGE_INTEGER s_ph_freq, s_ph_mark[10];
+static double s_ph_sum[8];
+static unsigned s_ph_n;
+static void ph_mark(int i) { QueryPerformanceCounter(&s_ph_mark[i]); }
+static double ph_between(int a, int b) {
+    return s_ph_freq.QuadPart > 0
+        ? (double)(s_ph_mark[b].QuadPart - s_ph_mark[a].QuadPart) * 1000.0 / (double)s_ph_freq.QuadPart
+        : 0.0;
+}
+
 bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
     if (!s_d3d11.device || !s_d3d11.swap_chain) return false;
+
+    if (s_ph_on < 0) {
+        const char* e = getenv("TLS_PRESENT_SPLIT");
+        s_ph_on = (e && *e && *e != '0') ? 1 : 0;
+        if (s_ph_on) QueryPerformanceFrequency(&s_ph_freq);
+    }
+    if (s_ph_on) ph_mark(0);
 
     s_d3d11.frame_counter += s_flush_only ? 0 : 1;
 
@@ -3264,6 +4095,15 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
             aurora_published = tls_aurora_publish_frame();
         }
     }
+    /* 2026-11-15 (dossier §5w 11): WHOSE PICTURE WILL THE BACK BUFFER SHOW? Published here, one
+     * statement after the answer exists, and read by gx_pipeline.c's vertex seams - which build the
+     * layer's own raster only when the LAYER is the presenter. Under aurora that raster is invisible
+     * (aurora's quad covers it) and its work is 4-7 ms of the field frame; but it is still built for
+     * `TLS_LAYER=1`, for a run where aurora failed to load, and for a frame whose publish fell back -
+     * so the fallback renderer keeps working exactly as it did. */
+    tls_aurora_presenting = aurora_published;
+    if (aurora_published) s_aurora_publish_gen++;
+    if (s_ph_on) ph_mark(1);            /* end of publish */
 
     // Check if guest resolution changed
     if (fb_width != s_d3d11.fb_width || fb_height != s_d3d11.fb_height) {
@@ -3293,8 +4133,29 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
     uint32_t gx_vtx_count = 0;
     const GxVertex* gx_vtx = gx_pipeline_get_vertices(&gx_vtx_count);
 
+    /* 2026-11-16 (phase 3, dossier §5y): THE XFB DECODE IS NOT RUN WHEN AURORA PRESENTS.
+     *
+     * This block converts the guest's 640x448 YUYV scanout to RGBA (286 720 pixels, ~8 integer ops
+     * each) and then maps a 1.1 MB dynamic texture and copies it row by row - every frame, whenever
+     * `gx_vtx_count == 0`. Under aurora that is ALWAYS true (the layer builds no raster when aurora
+     * presents, dossier §5w 11), so the shipped configuration was paying the whole conversion for a
+     * texture that only the layer's own full-screen quad samples - and that quad's picture is
+     * overwritten by aurora's the same frame. Measured with `TLS_PRESENT_SPLIT=1`'s [PhaseSplit]
+     * line: it is a double-digit share of the `layer` phase, which is itself ~13-15 ms of the frame.
+     *
+     * The condition is the presenter, exactly as §5w 11's raster gate is: `tls_aurora_presenting`
+     * is set from the ACTUAL publish result two statements above, so a failed publish, a missing
+     * DLL, `TLS_LAYER=1` and `TLS_AURORA_SHARED=0`'s fallback all still decode and still show the
+     * layer's picture. `TLS_XFB_ALWAYS_DECODE=1` restores the old unconditional decode for an A/B. */
+    static int s_xfb_always = -1;
+    if (s_xfb_always < 0) {
+        const char* e = getenv("TLS_XFB_ALWAYS_DECODE");
+        s_xfb_always = (e && *e && *e != '0') ? 1 : 0;
+    }
+    const int xfb_needed = (s_xfb_always || !tls_aurora_presenting);
+
     // Only decode and upload software XFB texture when no hardware GX primitives are rendered
-    if (gx_vtx_count == 0 && yuyv_data && s_d3d11.rgba_staging) {
+    if (xfb_needed && gx_vtx_count == 0 && yuyv_data && s_d3d11.rgba_staging) {
         int total_pixels = fb_width * fb_height;
         const uint8_t* src = yuyv_data;
         uint32_t* dst = s_d3d11.rgba_staging;
@@ -3345,6 +4206,8 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
             ID3D11DeviceContext_Unmap(s_d3d11.context, (ID3D11Resource*)s_d3d11.fb_texture, 0);
         }
     }
+
+    if (s_ph_on) ph_mark(5);            /* end of the XFB decode/upload block */
 
     // Set Render Target and Hardware Depth-Stencil Buffer
     ID3D11DeviceContext_OMSetRenderTargets(s_d3d11.context, 1, &s_d3d11.rtv, s_d3d11.dsv);
@@ -3633,7 +4496,9 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
      * d3d11_service_pending_copies). Frame-start copies (vertex_mark 0) and anything the
      * guest issued before its first draw are serviced here, i.e. against the clear. */
     uint32_t efb_copy_cursor = 0;
+    if (s_ph_on) ph_mark(6);            /* end of setup + clear */
     d3d11_service_pending_copies(&efb_copy_cursor, 0, -1);
+    if (s_ph_on) ph_mark(7);            /* end of the deferred EFB-copy service */
 
     // Draw GX decoded primitives if present
     if (gx_vtx && gx_vtx_count > 0 && s_d3d11.gx_vbo && s_d3d11.gx_vs && s_d3d11.gx_ps) {
@@ -4650,7 +5515,28 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
         LARGE_INTEGER bqf = {0}, bt0 = {0}, bt1 = {0};
         if (s_blit_split < 0) s_blit_split = getenv("TLS_PRESENT_SPLIT") ? 1 : 0;
         if (s_blit_split) { QueryPerformanceFrequency(&bqf); QueryPerformanceCounter(&bt0); }
-        if (!aurora_blit_presented_frame()) {
+        /* AP-CB Stage 2 first: when the DLL handed over a shared texture there is no CPU picture at
+         * all, so the blit below cannot run (`tls_aurora_published` returns NULL). A failed quad
+         * leaves the layer's own frame standing, which is the same "never black" rule the blit
+         * failure path uses. */
+        int presented_ok = 0;
+        {
+            static int s_quad_used;
+            uint64_t qtex = 0, qfence = 0, qvalue = 0;
+            uint32_t qw = 0, qh = 0;
+            if (tls_aurora_shared_presented(&qtex, &qw, &qh, &qfence, &qvalue)) {
+                presented_ok = aurora_quad_presented_frame(qtex, qw, qh, qfence, qvalue);
+                if (presented_ok) s_quad_used = 1;
+                /* The present-time CPU picture that used to live here (published every frame so the
+                 * EFB copies could read it) was MEASURED NOT SHIPPABLE (dossier §5w 7): one 1.2 MB
+                 * staging copy + map per present moved the guest's progression (`Seq: Game` at
+                 * 1 080/1 380/1 680 against 1 680) and cost 36-50 ms of `Gfx/Present`. It is a copy-
+                 * time read now, behind TLS_EFB_COPY_AURORA_SHARED, and this hook is gone so the
+                 * default path carries nothing. */
+            }
+            if (!presented_ok) presented_ok = aurora_blit_presented_frame();
+        }
+        if (!presented_ok) {
             s_aurora_blit_fail++;
             if (s_aurora_blit_fail <= 8 || (s_aurora_blit_fail % 200) == 0) {
                 printf("[AuroraPublish] blit failed on frame %d - the layer's picture is presented\n",
@@ -4769,7 +5655,9 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
         gx_pipeline_end_frame(0);   /* a flush is not the guest's frame boundary */
         return true;
     }
+    if (s_ph_on) ph_mark(2);            /* end of the layer's own pass */
     d3d11_capture_efb_snapshot();
+    if (s_ph_on) ph_mark(3);            /* end of the EFB snapshot */
     /* TLS_PRESENT_ON_XFB=1 flips the window only on frames where the guest performed an
      * XFB (scanout) copy, i.e. only on frames the guest itself considers finished.
      * Measured with the per-frame probe:
@@ -4826,6 +5714,71 @@ bool d3d11_present(const uint8_t* yuyv_data, int fb_width, int fb_height) {
      * replay of a recorded capture feeds one aurora frame per recorded frame (one present), which
      * is the model that matches the layer (5c.46 AP-BI/AP-BJ). A flush passes 0. */
     gx_pipeline_end_frame(xfb_boundary_this_frame > 0 ? 1 : 2);   /* the guest's own display boundary */
+    if (s_ph_on) {
+        extern int g_runner_current_frame;
+        double d[7];
+        unsigned i;
+        ph_mark(4);                     /* end of the present */
+        d[0] = ph_between(0, 1);        /* publish                                       */
+        d[1] = ph_between(1, 5);        /* XFB decode + upload                            */
+        d[2] = ph_between(5, 6);        /* render target, clear, state                    */
+        d[3] = ph_between(6, 7);        /* deferred EFB-copy service                      */
+        d[4] = ph_between(7, 2);        /* shots + everything else before the snapshot    */
+        d[5] = ph_between(2, 3);        /* EFB snapshot                                   */
+        d[6] = ph_between(3, 4);        /* XFB policy + swap chain Present + end_frame    */
+        for (i = 0; i < 7; i++) s_ph_sum[i] += d[i];
+        if (++s_ph_n >= 100) {
+            printf("[PhaseSplit] guest %d: publish %.2f, xfb %.2f, setup %.2f, efbcopy %.2f, "
+                   "rest %.2f, snapshot %.2f, present %.2f ms (mean of %u presents; "
+                   "shared picture: %u call(s), %u read(s))\n",
+                   g_runner_current_frame,
+                   s_ph_sum[0] / (double)s_ph_n, s_ph_sum[1] / (double)s_ph_n,
+                   s_ph_sum[2] / (double)s_ph_n, s_ph_sum[3] / (double)s_ph_n,
+                   s_ph_sum[4] / (double)s_ph_n, s_ph_sum[5] / (double)s_ph_n,
+                   s_ph_sum[6] / (double)s_ph_n, s_ph_n,
+                   s_shared_cpu_calls, s_shared_cpu_reads);
+            fflush(stdout);
+            {
+                /* The copy census for the same 100 presents (see s_efb_census_*). Printed as
+                 * copies/presents and pixels/presents, because that is how the loop's cost scales. */
+                int i;
+                double np = (double)s_ph_n > 0 ? (double)s_ph_n : 1.0;
+                printf("[CopyCensus] guest %d: %.1f copy/present, %.0f px/present (%.2f px/copy) | "
+                       "mode xfb %u lin %u tile %u | src aurora %u layer %u | fmt",
+                       g_runner_current_frame, s_efb_census_copies / np, s_efb_census_pixels / np,
+                       s_efb_census_copies ? (double)s_efb_census_pixels / s_efb_census_copies : 0.0,
+                       s_efb_census_mode[0], s_efb_census_mode[1], s_efb_census_mode[2],
+                       s_efb_census_aurora, s_efb_census_layer);
+                for (i = 0; i < 16; i++) if (s_efb_census_fmt[i]) printf(" %d:%u", i, s_efb_census_fmt[i]);
+                printf(" | shapes");
+                for (i = 0; i < s_efb_census_shape_n; i++)
+                    printf(" %ux%u:f%d/m%d:%u", s_efb_census_shape[i].w, s_efb_census_shape[i].h,
+                           s_efb_census_shape[i].fmt, s_efb_census_shape[i].mode,
+                           s_efb_census_shape[i].n);
+                printf(" | fn %.2f pic %.2f loop %.2f dirty %.2f om %.2f ms/present",
+                       s_efb_census_fn_ms / np, s_efb_census_pic_ms / np,
+                       s_efb_census_loop_ms / np, s_efb_census_dirty_ms / np,
+                       s_efb_census_om_ms / np);
+                printf(" | shared read: wait %.2f map %.2f copy %.2f ms/present (%u waits per %u presents)",
+                       s_shared_wait_ms / np, s_shared_map_ms / np, s_shared_copy_ms / np,
+                       s_shared_waits, s_ph_n);
+                printf("\n");
+                fflush(stdout);
+                s_efb_census_copies = s_efb_census_pixels = 0;
+                s_efb_census_mode[0] = s_efb_census_mode[1] = s_efb_census_mode[2] = 0;
+                for (i = 0; i < 16; i++) s_efb_census_fmt[i] = 0;
+                s_efb_census_aurora = s_efb_census_layer = 0;
+                s_efb_census_shape_n = 0;
+                s_efb_census_loop_ms = 0.0;
+                s_efb_census_fn_ms = s_efb_census_pic_ms = s_efb_census_dirty_ms = s_efb_census_om_ms = 0.0;
+                s_shared_wait_ms = s_shared_map_ms = s_shared_copy_ms = 0.0;
+                s_shared_waits = 0;
+            }
+            for (i = 0; i < 7; i++) s_ph_sum[i] = 0.0;
+            s_ph_n = 0;
+            s_shared_cpu_calls = s_shared_cpu_reads = 0;
+        }
+    }
     return true;
 }
 

@@ -868,6 +868,56 @@ float4 PSTev(PSInput input) : SV_Target
     if (!TevAlphaTest(outColor.a, tev_alpha_test)) discard;
     return outColor;
 }
+
+/* ============================================================================================
+ * AP-CB STAGE 2 (docs/STAGE2_PLAN.md): present the shared texture as one full-screen triangle.
+ *
+ * This replaces the CPU bilinear resample in `aurora_blit_presented_frame()` (11.7 ms per present,
+ * measured) with a single Draw(3, 0) out of a D3D12 texture D3D11 opened by NT handle. The triangle
+ * is generated from SV_VertexID, so the draw needs no vertex buffer, no index buffer and no input
+ * layout - D3D11 allows a NULL input layout when the vertex shader reads nothing but SV_VertexID.
+ *
+ * THE UV MAPPING IS THE CPU BLIT'S, deliberately. The CPU loop sampled at
+ * `((x + 0.5) * sw / dw) - 0.5` in texel space, i.e. u = (x + 0.5) / dw at the centre of pixel x.
+ * A viewport-wide triangle interpolates u linearly from 0 at the left edge to 1 at the right edge, so
+ * the centre of pixel x gets exactly (x + 0.5)/dw as well. Both filters clamp at the edges
+ * (D3D11_TEXTURE_ADDRESS_CLAMP == the CPU's y0/x0/y1/x1 clamping), so the two can differ only by the
+ * sampler's fixed-point weights - which is the +/-1 LSB the Stage 2 plan expects and re-records.
+ * ============================================================================ */
+struct FSScreen {
+    float4 pos : SV_Position;
+    float2 uv  : TEXCOORD0;
+};
+
+FSScreen VSFullscreen(uint id : SV_VertexID) {
+    FSScreen o;
+    // Vertices 0,1,2 -> uv (0,0), (0,2), (2,0): one triangle that covers the whole viewport with the
+    // visible region inside uv 0..1.
+    float2 uv = float2((id == 2) ? 2.0 : 0.0, (id == 1) ? 2.0 : 0.0);
+    o.pos = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    o.uv = uv;
+    return o;
+}
+
+/* (uScale, vScale, vClamp, unused).
+ *
+ * The shared texture is the EFB's size (640x480) but the guest only ever displays its top 640x448
+ * rows, and the CPU blit this replaces mapped destination pixel y to source row
+ * `(y + 0.5) * 448 / dh - 0.5` and then CLAMPED its second tap to row 447. A plain bilinear sample of
+ * a 480-row texture reproduces that mapping but not the clamp: at the bottom edge it would blend row
+ * 447 with row 448, which the CPU loop never does. vClamp = (447 + 0.5) / texHeight makes the sample
+ * coordinate saturate on row 447's centre, so the last destination row matches exactly too. */
+cbuffer PresentUV : register(b0) {
+    float4 g_uv;
+};
+
+float4 PSCopyBilinear(FSScreen input) : SV_Target {
+    float2 uv = input.uv * float2(g_uv.x, g_uv.y);
+    uv.y = min(uv.y, g_uv.z);
+    // RGB from the picture; alpha forced opaque, exactly as the CPU blit does (o[3] = 255). The EFB's
+    // own alpha is not what is on screen and is not part of the picture the gate hashes.
+    return float4(tex0.Sample(samLinear, uv).rgb, 1.0f);
+}
 """
 
 vs_bytecode = compile_hlsl(hlsl_source, "VSMain", "vs_4_0")
@@ -875,12 +925,17 @@ ps_opaque_bytecode = compile_hlsl(hlsl_source, "PSOpaque", "ps_4_0")
 ps_alpha_bytecode = compile_hlsl(hlsl_source, "PSAlpha", "ps_4_0")
 ps_alpha_flat_bytecode = compile_hlsl(hlsl_source, "PSAlphaFlat", "ps_4_0")
 ps_tev_bytecode = compile_hlsl(hlsl_source, "PSTev", "ps_5_0")
+# AP-CB Stage 2: the full-screen present quad.
+vs_fullscreen_bytecode = compile_hlsl(hlsl_source, "VSFullscreen", "vs_4_0")
+ps_copy_bytecode = compile_hlsl(hlsl_source, "PSCopyBilinear", "ps_4_0")
 
 print(f"Compiled VS: {len(vs_bytecode)} bytes")
 print(f"Compiled PSOpaque: {len(ps_opaque_bytecode)} bytes")
 print(f"Compiled PSAlpha: {len(ps_alpha_bytecode)} bytes")
 print(f"Compiled PSAlphaFlat: {len(ps_alpha_flat_bytecode)} bytes")
 print(f"Compiled PSTev: {len(ps_tev_bytecode)} bytes")
+print(f"Compiled VSFullscreen: {len(vs_fullscreen_bytecode)} bytes")
+print(f"Compiled PSCopyBilinear: {len(ps_copy_bytecode)} bytes")
 
 def to_c_array(name: str, data: bytes) -> str:
     lines = [f"static const uint8_t {name}[{len(data)}] = {{"]
@@ -901,6 +956,11 @@ out_text = f"""// Auto-generated GX 3D shaders with 4D Clip-space Position and H
 {to_c_array('s_gx_ps_alpha_flat_bytecode', ps_alpha_flat_bytecode)}
 
 {to_c_array('s_gx_ps_tev_bytecode', ps_tev_bytecode)}
+
+// AP-CB Stage 2 (docs/STAGE2_PLAN.md): the shared-texture present quad.
+{to_c_array('s_gx_vs_full_bytecode', vs_fullscreen_bytecode)}
+
+{to_c_array('s_gx_ps_copy_bytecode', ps_copy_bytecode)}
 
 // Backward compatibility alias
 #define s_gx_ps_bytecode s_gx_ps_alpha_bytecode

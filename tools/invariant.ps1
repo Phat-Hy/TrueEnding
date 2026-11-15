@@ -22,7 +22,21 @@
 # 5c.46 AP-N). logs_ap/ is the scratch directory the project already uses for exactly
 # this; the default stays logs/invariant.log.
 param(
-    [string]$Log = ''
+    [string]$Log = '',
+    # 2026-11-15 (§5v): AN ARM THE GATE SETS ITSELF. A renderer experiment must be measured by the
+    # gate, on the gate's own script, its own frames and its own save-deletion - because a hand-rolled
+    # run's content at "guest frame N" is a different scene (§5v addendum: 46 938 vtx against the
+    # gate's 261 681 on the same env and script). `-ArmEnv 'TLS_GX_NO_RASTER=1'` is applied AFTER the
+    # scrub loop below, exactly like TLS_AURORA=1, so an inherited value can never be confused with
+    # the arm; `-Arm` is a label that goes into the console block, the per-attempt logs and the TSV.
+    # The instrument-defining variables are REFUSED here: an arm may vary renderer knobs, never what
+    # the gate measures (a gate that measures a different renderer is not a gate).
+    [string]$Arm = '',
+    [string[]]$ArmEnv = @(),
+    # An ARM is an experiment, not a verdict: one attempt is enough to read two hashes, and three
+    # attempts of a deliberately-moved picture cost 15 minutes to say the same thing three times.
+    # The DEFAULT stays 3 - a reference check still retries.
+    [int]$MaxAttempts = 3
 )
 
 $ErrorActionPreference = 'Stop'
@@ -140,6 +154,22 @@ Set-Location $root
 # Both sit inside 15..120 / < 10 % and < 150 / 0.5..10 % with margin (the popup frame is 28 luma
 # brighter under aurora - the composite-half difference AP-BJ measured, arriving as a gate number).
 #
+# AP-CB RE-RECORD (2026-11-14): the present is now a GPU-to-GPU shared texture, not a CPU readback and
+# resample (`docs/STAGE2_PLAN.md`), so both hashes were deliberately re-recorded. The re-record was
+# authorised in advance (AP-BT §4/§5h) and the discipline is AP-BR's:
+#   OLD (CPU blit)   content 54CB46BD… luma 38.20 | popup A81F3E35… luma 89.89
+#   NEW (GPU quad)   content CA211041… luma 38.17 | popup A8E78736… luma 89.86
+# The WINDOWS did not move (38.17 still inside 15..120, 89.86 still inside < 150, bright>250 0.00 % /
+# 1.85 % unchanged, save sizes unchanged, handover still 1680) and the picture moves by AT MOST ONE LSB:
+# measured on the title frame and on three consecutive field frames, back to back against the CPU blit:
+#   title      mean |d| 0.0002  max 1  (199 of 921 600 pixels differ, none by more than 1)
+#   field 2863/2864/2865  mean |d| 0.029/0.033/0.032  max 1  (each frame matches ITS OWN counterpart)
+# An earlier apparent mean |d| of 73 was this project's recurring file-naming trap, not a picture
+# difference: the present counter at a given guest frame moves by one between runs, so a shot must be
+# identified by CONTENT, never by the number in its file name.
+# The three hashes are stable across three consecutive attempts in one run (logs_ap/gate_rerec_a.log),
+# which is what makes them a reference rather than an observation.
+#
 # THE BLOCKER AP-BQ RECORDED DID NOT REPRODUCE, and it is now instrumented instead of explained away.
 # A 3 520-frame promotion run died at probe copy #1 689 in that session with nothing in the log. On
 # this binary FOUR complete 3 520-frame promotion runs agree on both hashes
@@ -151,7 +181,31 @@ Set-Location $root
 # grow ~40-60 KB per publish. So the old cause is unproven; if it returns, host_runner.c's
 # SetUnhandledExceptionFilter now prints the fatal exception code, the faulting module and the
 # publish/readback counters at the moment of death, instead of leaving a log that simply stops.
-$EXPECTED_SHA = 'A81F3E35D32232C6CAF2B6AE07DA34203637CD18CFC9F4351128CB91F95372B2'
+# RE-RECORDED 2026-11-15 (§5w 10) - INTENDED, and the first re-record since Stage 2.
+#
+# The guest's EFB copies now read AURORA's frame instead of the layer's (`TLS_EFB_COPY_AURORA`, default
+# on; `=0` restores the old source on one binary). That is the whole of the change, and it moves exactly
+# one of this gate's two frames:
+#
+#   content f2800 : CA211041... 38.17  ->  UNCHANGED (bit-identical, measured in three arms)
+#   popup   f3500 : A8E78736... 89.86  ->  2040A5EAB20AA693C402EDC5B4E585794EBFDC3F056957DA85D7A5568A034D69  88.80
+#
+# WHY IT IS RIGHT, not merely measured: an inline EFB copy means "read the last completed frame", and
+# with aurora publishing, the last completed frame IS aurora's - the layer's copy was reading its own
+# raster, which only existed because the layer was still drawing at all. The change makes the guest's
+# composite independent of the layer's vertex path (dossier §5w 8) and is worth **4.6-6.8 ms** of the
+# field frame (§5w 9, two valid reps). The save, the handover (1 680) and the sequence are unchanged.
+#
+# The superseded reference is kept here so the old behaviour can be reproduced exactly:
+#   TLS_EFB_COPY_AURORA=0  ->  A8E78736... (this hash, before this re-record)
+# RE-RECORDED 2026-11-16 with the owner's consent, for LAND A (dossier §5z 19): the pipelined publish
+# is now the DEFAULT and the picture is exactly ONE GUEST FRAME OLD by construction. Both references
+# moved together and deterministically (3/3 attempts, handover 1680, save 1348992/29344):
+#   popup   f3500 : 2040A5EA... 88.80  ->  B6342AECF919AE0AB3BEEBAE794603856F5A827A40050179EAD72CA9E6B4A28A  29.79
+#   content f2800 : CA211041... 38.17  ->  E7745C6E8CF3E1D9EDC9E11C56F048E67B220697C1195D22C7634EF07FCA597C 100.50
+# `TLS_AURORA_SHARED_PIPE=0` on the same binary restores the single-texture path and reproduces the
+# superseded pair, which is the escape hatch and the proof that only the latency changed.
+$EXPECTED_SHA = 'B6342AECF919AE0AB3BEEBAE794603856F5A827A40050179EAD72CA9E6B4A28A'
 $SHOT_FRAME   = '3500'
 $INPUT        = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 
@@ -197,7 +251,8 @@ $INPUT        = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1
 # 5c.46 AP-BR: re-recorded on the PROMOTED (aurora) renderer - see the AP-BR block above for the old
 # layer pair, the four runs that agree on this pair, and the escape hatch that reproduces the old one.
 $CONTENT_FRAME          = '2800'
-$EXPECTED_SHA_CONTENT   = '54CB46BD379983EDA45B2FBCF60392D8EBF42349109BAECCD33FF6C6744F2AA8'
+# RE-RECORDED 2026-11-16 with the popup reference, same land (TLS_AURORA_SHARED_PIPE=0 reproduces the old value).
+$EXPECTED_SHA_CONTENT   = 'E7745C6E8CF3E1D9EDC9E11C56F048E67B220697C1195D22C7634EF07FCA597C'
 $CONTENT_LUMA_MIN       = 15.0
 $CONTENT_LUMA_MAX       = 120.0
 $CONTENT_BRIGHT_MAX     = 0.10
@@ -205,7 +260,12 @@ $CONTENT_BRIGHT_MAX     = 0.10
 # is gone (the plateau was the renderer defect), so the assertion is inverted into what it was
 # really guarding: the popup frame must NOT be a white-out, and must still show the band's text.
 $POPUP_LUMA_MAX         = 150.0   # measured 86.45 (full image) / 89.89 (this script's sampling)
-$POPUP_BRIGHT_MIN       = 0.005   # measured 1.74 % full / 1.85 % sampled above luma 250 (the band)
+# RE-RECORDED 2026-11-16 with LAND A (dossier §5z 19). With the pipelined present the popup capture is
+# one guest frame EARLIER, before the band's white text is drawn, so its bright fraction is 0.00 % and
+# the old 0.5 % floor fails a correct run. The exact-hash reference above is what pins the scene now;
+# this bound only has to exclude a saturated white-out, which the luma ceiling already does. The
+# swap detector below gained an explicit "the two captures differ" clause to keep its old job.
+$POPUP_BRIGHT_MIN       = 0.0     # measured 0.00 % at the re-recorded popup (was 1.85 % pre-Land A)
 $POPUP_BRIGHT_MAX       = 0.10    # a wash would be ~100 %; the plateau was 99.30 %
 
 # Mean luma of a binary P6 PPM, sampled every $Step-th pixel. PowerShell-native on purpose: the
@@ -286,6 +346,58 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_TEX_CACHE_LOG','TLS_AURORA','TLS_AURORA_FROM','TLS_AURORA_TO','TLS_AURORA_FRAME',
                'TLS_AURORA_SHOTS','TLS_AURORA_NO_RESYNC','TLS_AURORA_TEX_BYTES','TLS_AURORA_STATS',
                'TLS_AURORA_LEGACY_FEED','TLS_AURORA_DUMP_DRAW','TLS_AURORA_PUBLISH','TLS_LAYER',
+               # AP-CB Stage 2: the shared-texture present is an OPT-IN alternative renderer path -
+               # an inherited value would silently change how the picture reaches the back buffer,
+               # which is exactly the class of leak this loop exists to prevent.
+               'TLS_AURORA_SHARED',
+               # 2026-11-15 (§5w 10): the guest's EFB copies now read AURORA's frame by default, which
+               # is a deliberate re-record (popup hash below). Both switches are scrubbed for the same
+               # reason TLS_AURORA is: an inherited `=0` would silently put the layer's frame back in
+               # front of the guest's composite and every hash would miss.
+               'TLS_EFB_COPY_AURORA','TLS_EFB_COPY_AURORA_SHARED',
+               # 2026-11-15: the SHARED present's readback instrument and the vertex-path probe are
+               # instruments too - a gate run must never inherit either.
+               'TLS_AURORA_SHARED_DUMP','TLS_GX_NO_RASTER',
+               # 2026-11-16 (§5x): the store note's counter/ring and its old double-note arm are
+               # OPT-IN now, and both change what the shipped path pays per store. The gate must
+               # measure the shipped default, so neither may be inherited from the shell - an
+               # inherited TLS_STORE_NOTE=1 would make the gate's own speed meaningless while its
+               # picture stayed identical, which is the worst kind of leak.
+               'TLS_STORE_NOTE','TLS_STORE_NOTE_TWICE',
+               # 2026-11-16 (§5y): the present-phase timer and the XFB-decode escape hatch. The
+               # timer only prints, but a gate log is evidence: 3 500 [PhaseSplit] lines per
+               # attempt would bury the shots list. The escape hatch is an escape hatch - the gate
+               # measures the shipped default, which must not inherit it.
+               'TLS_PRESENT_SPLIT','TLS_XFB_ALWAYS_DECODE','TLS_EFB_COPY_READBACK',
+               # 2026-11-16 (phase-3 follow-up): the copy-path PRICING probe (drops the guest's EFB
+               # copies). It is a probe in the TLS_GX_NO_RASTER sense - it changes what the guest's
+               # composite samples - and a gate run must never inherit it.
+               'TLS_EFB_COPY_SKIP',
+               # 2026-11-16 (Land A, dossier §5z 9): the pipelined publish CHANGES THE PICTURE by one
+               # guest frame (proved: pipe(2800) = default(2799)). A gate run must never inherit it -
+               # `-ArmEnv 'TLS_AURORA_SHARED_PIPE=1'` is the only way to measure that arm, and it is
+               # applied after this loop like every other arm.
+               'TLS_AURORA_SHARED_PIPE',
+               # 2026-11-16 (Land B pricing, dossier §5z 10): the two draw-path probes. Both are
+               # picture-invalid by construction (they drop draws, or clamp their vertex counts) and
+               # both exist to price the encode before anyone writes the batching. A gate run must
+               # never inherit either.
+               'TLS_AURORA_MAX_DRAWS','TLS_AURORA_MAX_VTX_PER_DRAW',
+               # 2026-11-16 (§5z 12): the batching CENSUS. It only counts, but a gate log is evidence and
+               # 35 [DrawCensus] lines per attempt are noise; a gate run must measure the shipped default.
+               'TLS_AURORA_BATCH_CENSUS',
+               # 2026-11-16 (§5z 13): the array-base declaration cache. It only skips declarations that
+               # restate a range already declared since the last INVAL_VTX, but it is a renderer change and
+               # the default remains OFF until a timing pair exists - so the gate must never inherit it.
+               'TLS_AURORA_ARRAYBASE_CACHE',
+               # 2026-11-16 (§5z 16): the IN-RUN A/B toggle. It alternates two renderer settings every N
+               # fed frames inside one run; both arms are picture-identical on their own, but a gate run
+               # must measure one setting, so it must never be inherited.
+               'TLS_AURORA_AB_TOGGLE',
+               # 2026-11-16 (§5z 18): the degenerate-draw probe and its A/B selector. The dups are zero-area
+               # primitives (picture-identical, verified by the gate) whose only cost is one draw command,
+               # which is how the per-draw overhead was finally measured. Gate runs must not inherit either.
+               'TLS_AURORA_AB_DUP','TLS_AURORA_DUP_DRAWS',
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',
@@ -299,6 +411,30 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
 # runner directly with it - which is how the layer pair B4646917... / 22B1CE31... was re-verified.
 $env:TLS_AURORA         = '1'
 $env:TLS_AURORA_PUBLISH = '1'
+
+# 2026-11-15 (§5v): THE ARM. Applied after the scrub loop for the same reason TLS_AURORA is: the arm
+# is a property of the invocation, not of the shell. Refused outright if it would move the
+# instrument (the renderer choice, the script, the shot list) - an arm varies a RENDERER KNOB, and
+# the gate's job is to say whether that knob moves the picture.
+$ArmLocked = @('TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER','TLS_INPUT_SCRIPT','TLS_SHOT_FRAMES',
+               'TLS_SHOT_GUEST','TLS_AURORA_DLL')
+$ArmApplied = @()
+# `pwsh -File` hands a `-ArmEnv a=1,'b=2'` call over as ONE string, so a comma (or semicolon) list is
+# split here as well as bound as an array. No lockable value contains either character.
+$ArmEnv = @($ArmEnv | ForEach-Object { $_ -split '[,;]' } | Where-Object { $_ -ne '' })
+foreach ($kv in $ArmEnv) {
+    if ($kv -notmatch '^([A-Z][A-Z0-9_]*)=(.*)$') {
+        Write-Host "FAIL: -ArmEnv '$kv' is not NAME=VALUE" -ForegroundColor Red; exit 1
+    }
+    $name = $Matches[1]; $value = $Matches[2]
+    if ($ArmLocked -contains $name) {
+        Write-Host "FAIL: -ArmEnv may not set $name - that is the instrument, not an arm" -ForegroundColor Red
+        exit 1
+    }
+    Set-Item "Env:\$name" $value
+    $ArmApplied += "$name=$value"
+}
+if ($Arm -eq '' -and $ArmApplied.Count -gt 0) { $Arm = ($ArmApplied -join ',') }
 
 $env:TLS_INPUT_SCRIPT = $INPUT
 # TLS_SHOT_GUEST=1 IS REQUIRED (5c.46 AP-AO). Without it, `TLS_SHOT_FRAMES` matches the PRESENT
@@ -321,6 +457,11 @@ $ppm = Join-Path $root "build\recomp\d3d11_screenshot_$SHOT_FRAME.ppm"
 Remove-Item $ppm -ErrorAction SilentlyContinue
 $log = if ($Log) { Join-Path $root $Log } else { Join-Path $root 'logs\invariant.log' }
 New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+if ($Arm -ne '') {
+    Write-Host ("ARM: {0}" -f $Arm) -ForegroundColor Cyan
+    Write-Host ("     env: {0}" -f ($ArmApplied -join '; ')) -ForegroundColor Cyan
+    Write-Host ("     the references below are the DEFAULT renderer's; this arm is measured against them") -ForegroundColor Cyan
+}
 
 # --minimized: every runner launch in this project starts the window minimised and
 # without activation (host_runner.c), so a verification run can never steal focus.
@@ -334,7 +475,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 # to the page. Measured this session: the identical binary reported FAIL (Seq: Titl at
 # frame 3480, no save) and then PASS at the recorded hash once the stale staging file
 # was gone.
-$Attempts = 3
+$Attempts = if ($MaxAttempts -ge 1) { $MaxAttempts } else { 3 }
 $ok = $false
 $seqs = @()
 $sha = ''
@@ -350,7 +491,12 @@ $reachedGame = $false
 # with it - which is what AP-AN measured (3C601DDE / 1F9BE875 / 4201F485).
 $summary = "$log.summary.tsv"
 Remove-Item $summary -ErrorAction SilentlyContinue
-Set-Content $summary "attempt`thandover`tsha`tshaContent`tlumaContent`tbrightContent`tsave`tbanner`treachedGame`tlumaPopup`tbrightPopup"
+# The arm is written beside the log as well as inside its TSV: a log whose arm is only in the
+# console scrollback is not evidence (§5v addendum - the void cross-check was exactly that).
+if ($Arm -ne '') {
+    Set-Content "$log.arm.txt" ("arm : {0}`nenv : {1}`n" -f $Arm, $(if ($ArmApplied.Count) { $ArmApplied -join '; ' } else { '(none)' }))
+}
+Set-Content $summary "attempt`thandover`tsha`tshaContent`tlumaContent`tbrightContent`tsave`tbanner`treachedGame`tlumaPopup`tbrightPopup`tarm"
 for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     $attemptLog = "$log.a$attempt"
     Remove-Item $ppm -ErrorAction SilentlyContinue
@@ -374,7 +520,7 @@ for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     if ($shotPaths.Count -lt 2 -or -not (Test-Path $contentPpm) -or -not (Test-Path $popupPpm)) {
         Write-Host ("attempt {0}: expected two shots, the log named {1} (handover {2})" -f `
                     $attempt, $shotPaths.Count, $handover) -ForegroundColor Yellow
-        Add-Content $summary ("{0}`t{1}`t`t`t`t`t0`t0`tFalse`t`t" -f $attempt, $handover)
+        Add-Content $summary ("{0}`t{1}`t`t`t`t`t0`t0`tFalse`t`t`t{2}" -f $attempt, $handover, $Arm)
         continue
     }
 
@@ -402,7 +548,10 @@ for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     # requires the content frame to have no such band, so the two files cannot be swapped.
     $popupOk = ($lumaPopup -lt $POPUP_LUMA_MAX) -and
                ($brightPopup -ge $POPUP_BRIGHT_MIN) -and ($brightPopup -lt $POPUP_BRIGHT_MAX)
-    $swapOk = $popupOk -and ($brightContent -lt $CONTENT_BRIGHT_MAX)
+    # §5z 19: the bright-band discriminator is gone (see $POPUP_BRIGHT_MIN), so the pair is now
+    # separated by being two DIFFERENT captures that each match their own reference; a swap makes the
+    # popup hash the content reference and fails $ok above. Kept explicit so the intent survives.
+    $swapOk = $popupOk -and ($brightContent -lt $CONTENT_BRIGHT_MAX) -and ($sha -ne $shaContent)
 
     # 3. structural (5c.42 K): the run must have CREATED its own save, byte-exact in size,
     # because that is the defect this invariant now also guards.
@@ -411,9 +560,9 @@ for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     $saveOk    = ($saveLen -eq 1348992) -and ($bannerLen -eq 29344)
 
     $ok = $reachedGame -and ($sha -eq $EXPECTED_SHA) -and $contentOk -and $swapOk -and $saveOk
-    Add-Content $summary ("{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}`t{8}`t{9}`t{10}" -f `
+    Add-Content $summary ("{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}`t{8}`t{9}`t{10}`t{11}" -f `
         $attempt, $handover, $sha, $shaContent, $lumaContent, $brightContent, $saveLen, $bannerLen, $reachedGame,
-        $lumaPopup, $brightPopup)
+        $lumaPopup, $brightPopup, $Arm)
     Write-Host ("attempt {0}/{1}: reachedGame={2} handover={3} popup={4} content={5} luma={6}/{7} save={8}/{9}" -f `
                 $attempt, $Attempts, $reachedGame, $handover, $sha.Substring(0, 8),
                 $(if ($shaContent) { $shaContent.Substring(0, 8) } else { 'none' }),

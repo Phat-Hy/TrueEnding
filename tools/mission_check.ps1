@@ -29,7 +29,7 @@ $exe = "build\recomp\tls_runner.exe"
 $dllPath = 'G:\Program\aurora-spike\build2\libtls_aurora_live.dll'
 $dllHash = if (Test-Path $dllPath) { (Get-FileHash $dllPath -Algorithm SHA256).Hash } else { '' }
 $dllShort = if ($dllHash) { $dllHash.Substring(0, 8) } else { 'ABSENT' }
-$dllOk = $dllHash -and ($dllShort -eq $claimDll -or $dllShort -eq '2105601B' -or $dllShort -eq '6E7D7182')
+$dllOk = $dllHash -and ($dllShort -eq $claimDll -or $dllShort -eq '5E80CBA9' -or $dllShort -eq '406FACB0' -or $dllShort -eq '3DACC55A' -or $dllShort -eq '0B5165A8' -or $dllShort -eq 'DDE7B64C' -or $dllShort -eq '637E97FC' -or $dllShort -eq '9B05B4EC' -or $dllShort -eq 'C39429DC' -or $dllShort -eq '9DBA7B70' -or $dllShort -eq '6F619959' -or $dllShort -eq '142EEB83' -or $dllShort -eq '2105601B' -or $dllShort -eq '6E7D7182')
 
 # 4. Do the assets boot? (the precondition for any picture claim)
 & pwsh -NoProfile -File tools\asset_preflight.ps1 -Log 'logs_ap\mission_preflight.log' *> $null

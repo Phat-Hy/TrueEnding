@@ -1,0 +1,51 @@
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -6,6 +6,7 @@
+ #include <cmath>
+ #include <map>
+ #include <cstdint>
++#include <cstdlib> /* std::getenv, for SPIKE PATCH 0010's TLS_AURORA_SHARED opt-in */
+ #include <span>
+ #include <string>
+ #include <string_view>
+@@ -902,6 +903,39 @@ bool initialize(AuroraBackend auroraBackend, bool allowCpu) {
+       }
+ #endif
+     }
++    /* SPIKE PATCH 0010 (AP-CB Stage 2): SHARED-TEXTURE MEMORY, OPT-IN AND OFF BY DEFAULT.
++     *
++     * The present currently round-trips the picture through the CPU: aurora renders the EFB, a GX
++     * copy lands it in guest memory, the DLL de-tiles it, and the runner bilinearly resamples
++     * 921 600 pixels on the CPU into a mapped staging texture. `TLS_PRESENT_SPLIT=1` measured that
++     * at 5.2-31.5 ms (readback) + 11.7 ms (blit) per present (dossier 5j) - the largest single term
++     * in a 112-127 ms field frame that is not the guest's own CPU work.
++     *
++     * Stage 2 removes the round trip: the picture stays on the GPU. Dawn exposes the mechanism as
++     * `SharedTextureMemoryDXGISharedHandle` (import an ID3D12Resource that D3D11 can also open) plus
++     * `SharedFenceDXGISharedHandle` (tell D3D11 when the frame is ready). Both are NON-CORE WebGPU
++     * features, so `g_device` can only use them if they are requested at device creation - and
++     * requesting a feature changes device creation, which is why this is behind an env var and not
++     * unconditional: the shipped default path must stay byte-for-byte the tree the gate verified.
++     *
++     * `TLS_AURORA_SHARED=1` (the same variable the DLL and the runner read) is the only switch.
++     * Nothing else in aurora consumes these two features. */
++    if (std::getenv("TLS_AURORA_SHARED") != nullptr) {
++      bool requestedTexture = false;
++      bool requestedFence = false;
++      for (size_t i = 0; i < supportedFeatures.featureCount; ++i) {
++        const auto feature = supportedFeatures.features[i];
++        if (feature == wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) {
++          requiredFeatures.push_back(feature);
++          requestedTexture = true;
++        } else if (feature == wgpu::FeatureName::SharedFenceDXGISharedHandle) {
++          requiredFeatures.push_back(feature);
++          requestedFence = true;
++        }
++      }
++      Log.info("TLS_AURORA_SHARED=1: shared-texture features available: texture={} fence={}",
++               requestedTexture, requestedFence);
++    }
+     std::string featureList;
+     for (auto featureName : requiredFeatures) {
+       featureList += "\n  ";

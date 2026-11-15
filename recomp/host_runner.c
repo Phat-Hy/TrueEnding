@@ -15,6 +15,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
+#include <intrin.h>   /* __rdtsc for the TLS_PERF_SPLIT instrument */
 #include "gfx_backend.h"
 #include "aurora_live_host.h"
 #include "audio_player.h"
@@ -336,7 +337,24 @@ static inline bool tls_is_system_idle(CPUState* ctx) {
  * word is 0, so it reads guest address 0x0C and calls 0x01FFFFFC. These two
  * objects are the ones TaskManager still holds when that happens; report every
  * change to their vtable word together with the block that performed it, so the
- * writer - not its victim - is named. */
+ * writer - not its victim - is named.
+ *
+ * OFF BY DEFAULT, and it has to be: it reads TWO guest words every 8th dispatched block, i.e.
+ * 40 000 guest reads per field frame, and the sampling profiler attributes **5.4 % of the field's
+ * CPU** to `tls_run_blocks` for that loop alone (the hottest single address in the profile is
+ * `lea s_addrs.10`, the watch's own array). `TLS_PERF_SPLIT` was right that the per-block chassis
+ * is ≈ 0 ms - the sampler was looking at this watchpoint, not at the loop. It has already done its
+ * job (the writer behind the handoff crash was named), so it is opt-in like every other
+ * instrument: TLS_WATCH_TASK_VTABLES=1. */
+static int host_watch_task_vtables_on(void) {
+    static int s_on = -1;
+    if (s_on < 0) {
+        const char* e = getenv("TLS_WATCH_TASK_VTABLES");
+        s_on = (e && *e && *e != '0') ? 1 : 0;
+    }
+    return s_on;
+}
+
 static void host_watch_task_vtables(CPUState* ctx, u32 block_pc) {
     static const u32 s_addrs[2] = {0x80ADC930u, 0x80B7C950u};
     static u32 s_prev[2] = {0xDEADBEEFu, 0xDEADBEEFu};
@@ -383,20 +401,26 @@ static void host_report_runaway_slice(int frame, int frame_blocks, const char* w
  * pair cannot work and the caller spins. Sample it every block while
  * TLS_WATCH_CURRENT_THREAD=1 and name the block that changed it. */
 static u32 s_first_thread = 0; /* thread running at the first dispatch: the boot/main thread */
-static void host_watch_os_current_thread(CPUState* ctx, u32 block_pc) {
+/* The env-read half of the watch's gate, factored out so the dispatch loop can hoist it to
+ * slice entry instead of paying a call + a cached-env load per dispatched block (see
+ * tls_run_blocks). The answer cannot change inside a slice: it is one getenv, cached. */
+static int host_watch_current_thread_on(void) {
     static int s_enabled = -1;
+    if (s_enabled < 0) s_enabled = getenv("TLS_WATCH_CURRENT_THREAD") ? 1 : 0;
+    return s_enabled;
+}
+
+static void host_watch_os_current_thread(CPUState* ctx, u32 block_pc) {
     static u32 s_prev = 0;
     static int s_reports = 0;
     static int s_bad_reports = 0;
     static int s_have_prev = 0;
-    /* Remember the thread running at the first dispatch: that is the boot/main
-     * thread, and reporting its state at shutdown distinguishes "still blocked on
-     * a queue" from "returned, so it no longer exists". */
-    if (!s_first_thread) s_first_thread = mem_read32(ctx, 0x800000E4);
-    if (s_enabled < 0) {
-        s_enabled = getenv("TLS_WATCH_CURRENT_THREAD") ? 1 : 0;
-    }
-    if (!s_enabled) return;
+    /* The "thread running at the first dispatch" capture (s_first_thread) used to live here,
+     * unconditionally, which is what forced a per-block call even when the watch was off. It
+     * is now done by the dispatch loop itself, at the same point in the block (after the
+     * dispatch, while s_first_thread is still unset), so the shutdown report it feeds is
+     * unchanged. */
+    if (!host_watch_current_thread_on()) return;
     u32 cur = mem_read32(ctx, 0x800000E4);
     if (!s_have_prev) { s_prev = cur; s_have_prev = 1; return; }
     if (cur == s_prev) return;
@@ -435,15 +459,21 @@ static void host_watch_os_current_thread(CPUState* ctx, u32 block_pc) {
  * Sampling once per dispatched block catches stores of any width (byte, word,
  * memcpy), which a mem_write32 hook would miss. It follows a stalled manager's
  * pending-operation pointer and thread-queue heads without hardcoding addresses. */
-static void host_watch_addrs(CPUState* ctx, u32 block_pc) {
-    static int s_init = -1;
-    static u32 s_addr[4];
-    static u32 s_prev[4];
-    static int s_n = 0;
-    static int s_reports = 0;
-    static int s_from = -1, s_to = -1;
-    if (s_init < 0) {
-        s_init = 1;
+/* File scope rather than function-local: the dispatch loop asks "is a watch armed" ONCE per
+ * slice (host_watch_addrs_ready) and then calls the watch only when the answer is yes. The
+ * old shape called this function on every dispatched block and let it discover that it was
+ * unarmed - 321 000 call+prologue+load+ret pairs a frame for a watch almost never armed. */
+static u32 s_addr[4];
+static u32 s_prev[4];
+static int s_n = 0;
+static int s_reports = 0;
+static int s_from = -1, s_to = -1;
+static int s_init = -1;
+
+static void host_watch_addrs_configure(void) {
+    if (s_init >= 0) return;
+    s_init = 1;
+    {
         const char* env = getenv("TLS_WATCH_ADDR");
         if (env) {
             const char* p = env;
@@ -467,6 +497,15 @@ static void host_watch_addrs(CPUState* ctx, u32 block_pc) {
         { const char* f = getenv("TLS_WATCH_FROM"); s_from = f ? atoi(f) : -1; }
         { const char* t = getenv("TLS_WATCH_TO");   s_to   = t ? atoi(t) : -1; }
     }
+}
+
+static int host_watch_addrs_ready(void) {
+    host_watch_addrs_configure();
+    return s_n != 0;
+}
+
+static void host_watch_addrs(CPUState* ctx, u32 block_pc) {
+    host_watch_addrs_configure();
     if (s_n == 0) return;
     if (s_from >= 0 && g_runner_current_frame < s_from) return;
     if (s_to >= 0 && g_runner_current_frame > s_to) return;
@@ -539,26 +578,214 @@ static void host_pc_hist_report(int frame, u32 frame_blocks) {
     fflush(stdout);
 }
 
+/* PHASE 5 INSTRUMENT state - see the note in tls_run_blocks(). Zero unless TLS_PERF_SPLIT=1. */
+unsigned long long tls_split_in_cycles = 0;
+unsigned long long tls_split_blocks = 0;
+static double s_tsc_per_s = 0.0;
+
+/* The TSC runs at a constant rate but not at the core frequency, so it has to be calibrated
+ * against QueryPerformanceCounter before its cycles mean anything in ms. Done once, for 50 ms,
+ * and only when an instrument asks for it. */
+static double tls_tsc_per_s(void) {
+    if (s_tsc_per_s > 0.0) return s_tsc_per_s;
+    LARGE_INTEGER f, a, b;
+    if (!QueryPerformanceFrequency(&f) || f.QuadPart == 0) return 0.0;
+    QueryPerformanceCounter(&a);
+    unsigned long long t0 = __rdtsc();
+    Sleep(50);
+    QueryPerformanceCounter(&b);
+    unsigned long long t1 = __rdtsc();
+    double dt = (double)(b.QuadPart - a.QuadPart) / (double)f.QuadPart;
+    if (dt <= 0.0) return 0.0;
+    s_tsc_per_s = (double)(t1 - t0) / dt;
+    return s_tsc_per_s;
+}
+
+/* Cost of one address -> function lookup, measured rather than inferred: `dolrecomp_find_original`
+ * is pure (no side effects, no guest state), so a batch of calls in a loop prices it without
+ * changing anything. Reported as ns per lookup on the 30-frame line. */
+static double tls_split_lookup_ns(u32 pc) {
+    double hz = tls_tsc_per_s();
+    if (hz <= 0.0) return -1.0;
+    volatile unsigned long long sink = 0;
+    const int n = 4096;
+    unsigned long long c0 = __rdtsc();
+    for (int i = 0; i < n; i++)
+        sink = (sink ^ (unsigned long long)(size_t)dolrecomp_find_original(pc + (u32)((i & 7) * 4)));
+    unsigned long long c1 = __rdtsc();
+    (void)sink;
+    return (double)(c1 - c0) / (double)n * 1e9 / hz;
+}
+
+/* POOR-MAN'S SAMPLING PROFILER (TLS_PROFILE=1).
+ *
+ * The phase-5 split instrument (see tls_run_blocks) says the ENTIRE field guest CPU happens
+ * inside the dispatched block, which retires "the chassis is the cost" as an explanation - but
+ * it does not say what inside the block costs. Guessing from the emitted C is how this project
+ * has been wrong before, so: a sampler thread suspends the CPU thread for ~4 us every 200 us,
+ * reads its RIP, and stores it. The main thread arms the sampler only for the CPU phase of a
+ * frame (TLS_PROFILE_FROM=<frame> < frame <= TLS_PROFILE_TO=<frame>), so the samples are guest
+ * execution and not aurora's GPU wait.
+ *
+ * The RIPs are dumped raw (u64 samples + a header) and symbolized offline against `nm -n` of the
+ * same exe, because that keeps the instrument free of any symbol machinery and lets a Python
+ * script re-aggregate without another run (tools/profile_map.py).
+ *
+ * Numbers it CANNOT give: guest PC (it is host RIP), and anything inside the aurora DLL (a RIP in
+ * another module is recorded as module_base 0 and reported as `<external>`), which is what
+ * TLS_PRESENT_SPLIT is for. */
+static volatile LONG s_prof_armed = 0;
+static volatile LONG s_prof_quit = 0;
+static unsigned long long* s_prof_buf = NULL;
+static unsigned s_prof_cap = 0;
+static volatile unsigned s_prof_n = 0;
+static unsigned long long s_prof_module_base = 0;
+static void* s_prof_thread_handle = NULL;
+
+static DWORD WINAPI prof_sampler_thread(LPVOID arg) {
+    (void)arg;
+    HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                          FALSE, (DWORD)(uintptr_t)arg);
+    if (!h) return 0;
+    LARGE_INTEGER freq, a, b;
+    QueryPerformanceFrequency(&freq);
+    CONTEXT c;
+    while (!InterlockedCompareExchange(&s_prof_quit, 0, 0)) {
+        if (InterlockedCompareExchange(&s_prof_armed, 1, 1)) {
+            if (SuspendThread(h) != (DWORD)-1) {
+                c.ContextFlags = CONTEXT_CONTROL;
+                if (GetThreadContext(h, &c)) {
+                    unsigned i = s_prof_n;
+                    if (i < s_prof_cap) {
+                        s_prof_buf[i] = (unsigned long long)c.Rip;
+                        s_prof_n = i + 1u;
+                    }
+                }
+                ResumeThread(h);
+            }
+        }
+        /* 200 us busy-wait: Sleep(1) is 1-15 ms depending on the timer resolution, which would
+         * sample ~20 times a frame instead of ~400. */
+        QueryPerformanceCounter(&a);
+        do { QueryPerformanceCounter(&b); }
+        while ((b.QuadPart - a.QuadPart) * 1000000LL < freq.QuadPart * 200LL);
+    }
+    CloseHandle(h);
+    return 0;
+}
+
+static int s_prof_from = -1, s_prof_to = -1;
+static void prof_configure(void) {
+    static int done = 0;
+    if (done) return;
+    done = 1;
+    if (!getenv("TLS_PROFILE")) return;
+    const char* f = getenv("TLS_PROFILE_FROM");
+    const char* t = getenv("TLS_PROFILE_TO");
+    s_prof_from = f ? atoi(f) : 0;
+    s_prof_to = t ? atoi(t) : 0x7FFFFFFF;
+    s_prof_cap = 262144u;
+    s_prof_buf = (unsigned long long*)malloc((size_t)s_prof_cap * sizeof(unsigned long long));
+    if (!s_prof_buf) { s_prof_cap = 0; return; }
+    s_prof_module_base = (unsigned long long)(uintptr_t)GetModuleHandleA(NULL);
+    /* The handle is opened inside the thread from the MAIN thread's id, passed by value: the CPU
+     * thread is the one that calls prof_configure(), so GetCurrentThreadId() here is its id. */
+    s_prof_thread_handle = CreateThread(NULL, 0, prof_sampler_thread,
+                                        (LPVOID)(uintptr_t)GetCurrentThreadId(), 0, NULL);
+    if (s_prof_thread_handle) SetThreadPriority(s_prof_thread_handle, THREAD_PRIORITY_ABOVE_NORMAL);
+    fprintf(stderr, "[Profile] sampler armed for frames %d..%d, cap %u samples\n", s_prof_from, s_prof_to, s_prof_cap);
+}
+
+static void prof_finish(void) {
+    if (!s_prof_thread_handle) return;
+    InterlockedExchange(&s_prof_armed, 0);
+    InterlockedExchange(&s_prof_quit, 1);
+    WaitForSingleObject(s_prof_thread_handle, 2000);
+    FILE* f = fopen("logs_ap/profile_rips.bin", "wb");
+    if (f) {
+        unsigned long long hdr[3] = { 0x544C5350524F4631ULL /* "TLSPROF1" */,
+                                      s_prof_module_base, (unsigned long long)s_prof_n };
+        fwrite(hdr, sizeof(hdr), 1, f);
+        fwrite(s_prof_buf, sizeof(unsigned long long), s_prof_n, f);
+        fclose(f);
+        fprintf(stderr, "[Profile] wrote %u samples to logs_ap/profile_rips.bin\n", s_prof_n);
+    }
+}
+
 static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
     u32 blocks = 0;
     s_slice_sample_count = 0;
     static int s_pch_enabled_cached = -1;
     if (s_pch_enabled_cached < 0) s_pch_enabled_cached = host_pc_hist_enabled();
+    /* PHASE 5 INSTRUMENT (TLS_PERF_SPLIT=1): how much of the frame's guest CPU is the CHASSIS
+     * (the per-block loop, the dispatcher lookup, the replacement gate, the watch hooks) and how
+     * much is the lifted block body? Without this split, "the emitter is the lever" is an
+     * assumption: direct-threaded exits can only remove chassis cost, and register caching only
+     * block-body cost, so the two changes need different numbers to justify them.
+     *
+     * Only every 8th block is sampled (the two __rdtsc calls would otherwise add ~40 cycles to
+     * every one of 321 000 blocks a frame, which is exactly the term being measured). The
+     * instrument reports in-call cycles; the chassis figure is the frame's own CPU ms minus that,
+     * so the sampling overhead lands in neither term twice. */
+    static int s_split = -1;
+    if (s_split < 0) s_split = getenv("TLS_PERF_SPLIT") ? 1 : 0;
+    const unsigned s_split_mask = 7u;
+
+    /* HOISTED INSTRUMENT GATES (phase 5, 2026-11-15). Four of the per-block questions - "is
+     * the split instrument on", "is the current-thread watch armed", "is an address watch
+     * armed", "is the task-vtable watch on" - were re-answered inside the loop on every
+     * dispatched block, each as an out-of-line call with its own cached-env load and, for the
+     * address watch, its own TLS_WATCH_ADDR parse check. Their answers are getenv properties:
+     * they cannot change inside a slice. Hoisting them costs four loads and a branch per
+     * SLICE, and removes two call/return pairs, two prologue loads and one static-array
+     * address computation per BLOCK - 321 000 blocks a frame.
+     *
+     * The rest of the loop (the idle predicate's two guest reads, the PC-progress compare, the
+     * budget compare) is NOT hoistable: those change as the block runs, and §5t's finding is
+     * that the loop's cost is these CHECKS, not its exits.
+     *
+     * TLS_LOOP_NO_HOIST=1 restores the per-block calls on this same binary, so the pair that
+     * prices this change never compares two builds. */
+    static int s_no_hoist = -1;
+    if (s_no_hoist < 0) s_no_hoist = getenv("TLS_LOOP_NO_HOIST") ? 1 : 0;
+    const int old_watch_path = s_no_hoist != 0;
+    const int w_thread = host_watch_current_thread_on();
+    const int w_addrs = host_watch_addrs_ready();
+    const int w_vtables = host_watch_task_vtables_on();
     while (max_blocks == 0u || blocks < max_blocks) {
         if (tls_is_system_idle(ctx)) {
             break;
         }
         u32 pc_before = ctx->pc;
-        if (!dolrecomp_call(ctx, ctx->pc)) return 0;
+        if (s_split && (blocks & s_split_mask) == 0u) {
+            unsigned long long c0 = __rdtsc();
+            int ok = dolrecomp_call(ctx, ctx->pc);
+            unsigned long long c1 = __rdtsc();
+            tls_split_in_cycles += (c1 - c0);
+            tls_split_blocks += 1u;
+            if (!ok) return 0;
+        } else if (!dolrecomp_call(ctx, ctx->pc)) {
+            return 0;
+        }
         if (ctx->exception) return 0;
         blocks++;
 #ifndef TLS_PERF_NOWATCH
         /* AP-EB hook census (handover §13 experiment 2): these two are pure
-         * instrumentation - inert unless a watch is armed - but they are two out-of-line
-         * calls per dispatched block. Compile them out with -DTLS_PERF_NOWATCH to price
-         * them; the shipped build never defines it. */
-        host_watch_os_current_thread(ctx, pc_before);
-        host_watch_addrs(ctx, pc_before);
+         * instrumentation, so with the gates hoisted the shipped loop pays one predictable
+         * register test per block instead of two calls. `-DTLS_PERF_NOWATCH` still compiles
+         * them out entirely, which is the shape a future session should measure against.
+         *
+         * s_first_thread (the thread running at the first dispatch, reported at shutdown) is
+         * captured HERE now, unchanged in timing - after the dispatch, while still zero -
+         * because the current-thread watch itself is no longer called when it is off. */
+        if (__builtin_expect(s_first_thread == 0, 0)) s_first_thread = mem_read32(ctx, 0x800000E4);
+        if (__builtin_expect(old_watch_path, 0)) {
+            host_watch_os_current_thread(ctx, pc_before);
+            host_watch_addrs(ctx, pc_before);
+        } else {
+            if (__builtin_expect(w_thread, 0)) host_watch_os_current_thread(ctx, pc_before);
+            if (__builtin_expect(w_addrs, 0)) host_watch_addrs(ctx, pc_before);
+        }
 #endif
 
         if ((blocks & 1023u) == 0u && s_slice_sample_count < 64) {
@@ -568,7 +795,7 @@ static inline int tls_run_blocks(CPUState* ctx, u32 max_blocks) {
             host_pc_hist_sample(ctx->pc);
         }
 #ifndef TLS_PERF_NOWATCH
-        if ((blocks & 7u) == 0u) {
+        if (__builtin_expect(w_vtables, 0) && (blocks & 7u) == 0u) {
             host_watch_task_vtables(ctx, pc_before);
         }
 #endif
@@ -1463,9 +1690,47 @@ int main(int argc, char** argv) {
 
     printf("[Runner] Starting execution from entry point 0x%08X (limit: %u blocks/slice, frames: %d, target FPS: %d%s)...\n",
            cpu.pc, max_blocks, max_frames, target_fps, target_fps <= 0 ? " [uncapped]" : "");
+    prof_configure();
 
     int result = 0;
     int frame = 0;
+#ifdef _WIN32
+    /* THREAD-CYCLE CLOCK (phase 2): the `CPU:` column above is a QPC wall interval around the
+     * guest's block loop, so it counts time the OS took the thread away. Measured on this host
+     * (2026-11-14): the SAME binary, same scene, read 46.85 / 61.77 / 75.51 ms of field CPU in
+     * three runs minutes apart, purely as other desktop software woke up - a 60 % spread that is
+     * enough to hide or invent a phase-5 optimisation. QueryThreadCycleTime counts the cycles THIS
+     * THREAD actually ran, so preemption does not land in the number. Cycles are converted with a
+     * one-off calibration (a 20 ms QPC spin), and the result is printed as `TCPU:` on the
+     * per-30-frame line and summed per run. Inert on a host that does not support it. */
+    double s_cyc_per_s = 0.0;
+    static void* s_qct_p = NULL;
+    {
+        HMODULE k32 = GetModuleHandleA("kernel32.dll");
+        typedef BOOL (WINAPI *qct_fn)(HANDLE, PULONG64);
+        qct_fn qct = k32 ? (qct_fn)(void*)GetProcAddress(k32, "QueryThreadCycleTime") : NULL;
+        s_qct_p = (void*)qct;
+        if (qct) {
+            LARGE_INTEGER cq0, cq1, cf;
+            ULONG64 cy0 = 0, cy1 = 0;
+            QueryPerformanceFrequency(&cf);
+            QueryPerformanceCounter(&cq0);
+            qct(GetCurrentThread(), &cy0);
+            do { QueryPerformanceCounter(&cq1); }
+            while ((double)(cq1.QuadPart - cq0.QuadPart) * 1000.0 / (double)cf.QuadPart < 20.0);
+            qct(GetCurrentThread(), &cy1);
+            if (cq1.QuadPart > cq0.QuadPart && cy1 > cy0) {
+                s_cyc_per_s = (double)(cy1 - cy0) * (double)cf.QuadPart /
+                              (double)(cq1.QuadPart - cq0.QuadPart);
+            }
+        }
+        if (s_cyc_per_s > 0.0) {
+            printf("[Runner] thread-cycle clock calibrated: %.3f GHz (TCPU is preemption-free guest CPU time)\n",
+                   s_cyc_per_s / 1e9);
+            fflush(stdout);
+        }
+    }
+#endif
     for (; max_frames == 0 || frame < max_frames; frame++) {
 #ifdef _WIN32
         g_instr_frame = frame;
@@ -1522,6 +1787,8 @@ int main(int argc, char** argv) {
         host_service_alarms(&cpu);
         LARGE_INTEGER t1, t2, t4;
         QueryPerformanceCounter(&t1);
+        ULONG64 tcpu_c0 = 0, tcpu_c1 = 0;
+        if (s_qct_p) ((BOOL (WINAPI *)(HANDLE, PULONG64))s_qct_p)(GetCurrentThread(), &tcpu_c0);
 
         /* Frame-gated dump: once, at the requested frame, while the guest state that
          * wrote those bytes is still current. */
@@ -1625,9 +1892,40 @@ int main(int argc, char** argv) {
         // 3. Run CPU blocks for the active thread(s)
         int frame_blocks = 0;
         int ran = 0;
+        tls_split_in_cycles = 0;
+        tls_split_blocks = 0;
+        if (s_prof_buf && frame >= s_prof_from && frame <= s_prof_to)
+            InterlockedExchange(&s_prof_armed, 1);
+        /* PHASE 4 INSTRUMENT: `TLS_BLOCKS_FROM=<frame>:<blocks>` raises (or lowers) the per-frame
+         * block budget from a given guest frame onward, and does nothing before it.
+         *
+         * WHY IT MUST BE FRAME-GATED. Raising the cap for the whole run is the trap AP-BV recorded:
+         * `--blocks 2000000` makes FRAME 0 consume 2 021 000 blocks and the run never reaches frame
+         * 1 (40 minutes inside CXUncompressLZ). The boot genuinely wants more than 6x the default
+         * cap; the field is a different question, and it can only be asked after boot.
+         *
+         * The question it answers is phase 4's: 321 000 blocks/frame is the CAP (300 000 +
+         * 5 000 + 4 x 4 000 of drains), not the demand. If a raised budget still reports the cap,
+         * the guest wants at least that much; if it reports less, the guest yielded and the number
+         * it yielded at IS the demand. `idl=` on the frame line says which happened. */
+        u32 frame_cap = max_blocks;
+        {
+            static int s_bf_from = -2;
+            static u32 s_bf_cap = 0;
+            if (s_bf_from == -2) {
+                const char* e = getenv("TLS_BLOCKS_FROM");
+                s_bf_from = -1;
+                if (e && *e) {
+                    const char* colon = strchr(e, ':');
+                    s_bf_from = atoi(e);
+                    s_bf_cap = colon ? (u32)strtoul(colon + 1, NULL, 0) : 0;
+                }
+            }
+            if (s_bf_cap && s_bf_from >= 0 && frame >= s_bf_from) frame_cap = s_bf_cap;
+        }
         if (!tls_is_system_idle(&cpu)) {
             cpu.downcount = 50000;
-            ran = tls_run_blocks(&cpu, max_blocks);
+            ran = tls_run_blocks(&cpu, frame_cap);
             frame_blocks += ran;
             result = ran;
             if (cpu.exception != 0) {
@@ -1671,6 +1969,8 @@ int main(int argc, char** argv) {
             }
         }
         QueryPerformanceCounter(&t2);
+        if (s_prof_buf) InterlockedExchange(&s_prof_armed, 0);
+        if (s_qct_p) ((BOOL (WINAPI *)(HANDLE, PULONG64))s_qct_p)(GetCurrentThread(), &tcpu_c1);
 
         if (host_pc_hist_enabled() && frame_blocks >= 300000) {
             static int s_hist_reports = 0;
@@ -1748,8 +2048,44 @@ int main(int argc, char** argv) {
             double ms_cpu = (double)(t2.QuadPart - t1.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
             double ms_gfx = (double)(t4.QuadPart - t2.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
             double ms_tot = (double)(t_end.QuadPart - t_start.QuadPart) * 1000.0 / (double)qpc_freq.QuadPart;
-            printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)\n",
-                   frame, frame_blocks, ms_vb, ms_cpu, ms_gfx, ms_tot, ms_tot > 0.0 ? 1000.0 / ms_tot : 0.0);
+            /* TCPU: the same window measured in the thread's own cycles (see the calibration
+             * above). Printed only when the calibration succeeded, so an old-format parser and a
+             * host without QueryThreadCycleTime both still read the line. */
+            char tcpu[48] = "";
+            if (s_cyc_per_s > 0.0 && tcpu_c1 > tcpu_c0) {
+                double ms_tcpu = (double)(tcpu_c1 - tcpu_c0) * 1000.0 / s_cyc_per_s;
+                snprintf(tcpu, sizeof(tcpu), " TCPU: %.2fms", ms_tcpu);
+            }
+            /* TLS_PERF_SPLIT: the frame's CPU window divided into the part spent inside the
+             * dispatched block (lookup + body) and the part spent in the chassis around it. */
+            char split[112] = "";
+            {
+                static int s_split_print = -1;
+                if (s_split_print < 0) s_split_print = getenv("TLS_PERF_SPLIT") ? 1 : 0;
+                double hz = s_split_print ? tls_tsc_per_s() : 0.0;
+                if (hz > 0.0 && tls_split_blocks > 0) {
+                    /* 8 blocks are dispatched per sampled block, so scale the sampled cycles. */
+                    double ms_in = (double)tls_split_in_cycles * 8.0 * 1000.0 / hz;
+                    double ms_look = tls_split_lookup_ns(cpu.pc);
+                    snprintf(split, sizeof(split), " | Split: in-call %.2fms chassis %.2fms lookup %.1fns/%llu",
+                             ms_in, ms_cpu - ms_in, ms_look, tls_split_blocks);
+                }
+            }
+            /* THE WORKLOAD OF THESE 30 FRAMES (2026-11-16, third session, dossier §5z 11). The 500-
+             * publish anchor is a run-identity statement; this is a WINDOW statement, on the same row
+             * as the timings, so a field mean can never again be quoted beside a workload taken from
+             * a different part of the run. Absent when aurora did not publish (the layer fallback). */
+            char work[80] = "";
+            {
+                unsigned long wd = 0, wc = 0, wp = 0;
+                if (tls_aurora_workload_take(&wd, &wc, &wp)) {
+                    snprintf(work, sizeof(work), " | AuroraWork: %lu draw(s), %lu copy(s)/frame (%lu publ.)",
+                             wd, wc, wp);
+                }
+            }
+            printf("[Runner] Frame %d (%d blks) | VBlank: %.2fms, CPU: %.2fms, Gfx/Present: %.2fms | Total: %.2fms (%.1f FPS)%s idl=%d%s%s\n",
+                   frame, frame_blocks, ms_vb, ms_cpu, ms_gfx, ms_tot, ms_tot > 0.0 ? 1000.0 / ms_tot : 0.0, tcpu,
+                   tls_is_system_idle(&cpu) ? 1 : 0, split, work);
             fflush(stdout);
         }
 
@@ -1767,6 +2103,7 @@ int main(int argc, char** argv) {
     }
 
     printf("\n[Runner] Execution paused after run_blocks (result = %d)\n", result);
+    prof_finish();
     void* p_tex = resolve_guest_pointer(&cpu, 0x90742780);
     if (p_tex) {
         const u8* b = (const u8*)p_tex;
@@ -2043,10 +2380,19 @@ int main(int argc, char** argv) {
         extern int tls_store_ring_n;
         extern unsigned long tls_store_note_calls;
         extern int tls_store_watch_on;
+        extern int tls_note_flags;
         extern u32 tls_store_ring_cia[64], tls_store_ring_ea[64], tls_store_ring_val[64];
         extern u32 tls_store_ring_frame[64];
-        printf("[StoreWatch] hook calls=%lu armed=%d in-range=%d\n",
-               tls_store_note_calls, tls_store_watch_on, tls_store_ring_n);
+        /* 2026-11-16: the COUNTER is part of the opt-in instrument now (cpu.h), so a run without
+         * TLS_STORE_NOTE=1 must say so rather than print a zero that reads as "no stores". The
+         * instrument exists for the asset fingerprint (`tools/asset_preflight.ps1`, which sets it)
+         * and for `tools/flag_ab.ps1`'s pricing arms; the shipped path does not pay for it. */
+        if (tls_note_flags & 1 /* TLS_NOTE_COUNT */)
+            printf("[StoreWatch] hook calls=%lu armed=%d in-range=%d\n",
+                   tls_store_note_calls, tls_store_watch_on, tls_store_ring_n);
+        else
+            printf("[StoreWatch] hook calls=counter off (TLS_STORE_NOTE=1) armed=%d in-range=%d\n",
+                   tls_store_watch_on, tls_store_ring_n);
         for (int i = 0; i < tls_store_ring_n && i < 64; i++) {
             char sym[80];
             tls_sym_format(tls_store_ring_cia[i], sym, sizeof(sym));
@@ -2089,6 +2435,13 @@ int main(int argc, char** argv) {
         int aurora_armed = tls_aurora_live_on;
 
         tls_debug_dump_full(&cpu, frame, "Runner Execution Completed");
+
+        /* The dirty-page resync's verification instrument (phase 2, merged from track-b): before the
+         * CPU state is released, flush the tail and compare the shadow (fed ONLY by the marked
+         * pages) against the runner's planes. It prints the pages a bypassing writer changed,
+         * by address, or "clean". Harmless when the aurora path never armed - and it is the only
+         * thing standing between a missed mark and a silent stale texture the gate cannot see. */
+        tls_aurora_dirty_report();
 
 #ifdef _WIN32
         if (enable_window) {

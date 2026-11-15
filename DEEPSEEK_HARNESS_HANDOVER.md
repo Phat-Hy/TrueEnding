@@ -2,8 +2,490 @@
 
 ## NEXT SESSION — START HERE
 
-> **📌 MESSAGE TO THE NEXT SESSION (from AP-BT, 2026-11-14) — read this, then §0 of `AGENTS.md`, then
-> `docs/ROADMAP.md` (the blueprint to a finished port, ten phases, phase 1 is NEXT), then §5c.37.**
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, third session, FINAL — LAND A SHIPPED AND THE FIELD IS AT 26.6 fps, LAND B IS CLOSED BY MEASUREMENT, AND THE ONE DECISION LEFT IS THE BLOCK BUDGET)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 9-19** (this session, in order: Land A priced and proved one frame late, then **shipped** with both references re-recorded; the field window is two populations; Land B priced at ~22 ms then **closed** — draws cost ~50 ns to issue; the array-base cache counted, measured and **shipped**; an in-run A/B that measures on a loaded host; the scan-skip's cause, which is a lesson about what an index is). §5y and §5x are the sessions before it.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified this session:** runner **`58484B42…`**, DLL **`5E80CBA9…`**. **LAND A IS THE DEFAULT** — the owner accepted one guest frame of present latency. Gate **PASS attempt 1** at the LAND-A references: handover **1 680**, popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344, **3/3 attempts identical** (`logs_ap/gate_pipe_shipped2.log`). **`TLS_AURORA_SHARED_PIPE=0` reproduces the superseded `2040A5EA…` 88.80 / `CA211041…` 38.17 exactly, 3/3** (`gate_pipe_hatch.log`) — that is the proof the picture moved only by the latency. `mission_check.ps1` PASS; `asset_preflight.ps1` PASS at the unchanged fingerprint **310 362 181**; the no-aurora fallback is `B4646917…` 36.51 / `22B1CE31…` 46.18 with **303 927 vtx**.
+>
+> **The shipped field, on a loaded host (a state record, not a claim):** **37.60 ms / 26.6 fps** on the window — light half **18.68 ms / 53.5 fps** (23 draws/frame), heavy half **53.37 ms / 18.7 fps** (16 230 draws/frame), `Gfx/Present` **9.33 ms**. Before Land A the same window read 53.36 ms / 18.7 fps with `Gfx/Present` 25.70.
+>
+> **What this session established, in the order it matters.**
+> 1. **30 fps is reached on the light phase and not on the heavy one, and the difference is geometry, not draw calls.** `TLS_AURORA_AB_DUP=<n>` emits n extra **zero-area** draws per real draw (picture-identical — gate PASS with them armed), which let the in-run A/B split per-draw from per-vertex cost: **≈40-50 ns of `push` + ≈40 ns of `rewrite` per draw, linear at 1x and 2x and in three scene phases** ⇒ the *entire* per-draw overhead at 16 230 draws/frame is **≤1.3 ms**. **So Land B is closed: merging recovers ≤1.3 ms of the ~22 ms the draw-cap probe removed, and the fan→triangle conversion would triple the vertices to buy that ~1 ms. Do not build it in any form** (§5z 18).
+> 2. **The lever that is left is what the guest draws.** At a **321 000-block cap every field frame is cut mid-work** and the guest's demand is **≈5·10⁵ blocks/frame**; completing a frame parks the guest in its own idle loop `0x805F50B0` and **moves both references again** (`CA211041…` → `AA30EED4…`, `A8E78736…` → `49F13D71…` — pre-Land-A values; re-measure, do not reuse). That is an owner decision, and it is the only remaining structural one.
+> 3. **The array-base declaration cache ships (default on).** It counted **12 852 → 309 commands/frame, 7.01 → 0.16 MB/frame**, priced at `push` **0.33-4.65 ms lower in 5/5 windows**, and the gate passed both ways. `TLS_AURORA_ARRAYBASE_CACHE=0` is the escape hatch. **It qualified because aurora's own handler treats a restatement with unchanged `data`/`size`/`le` as a no-op** — and §5z 15 is the counter-example that makes that argument trustworthy.
+> 4. **Two instruments now measure without a quiet host.** `TLS_AURORA_AB_TOGGLE=<N>` alternates two settings every N fed frames *inside one run* and prints both arms' `[FeedSplit]` terms, so contention lands equally on both; it is legitimate **only for picture-identical arms** (a picture-changing arm makes the guest's EFB copies see two pictures). The host failed `host_quiet.ps1` on every sample for eleven rounds and the session still produced every number it needed.
+> 5. **A handoff with two sides has two defaults.** Flipping only the host armed one shared slot, the pipe export returned 0, and the gate produced the *no-aurora* hashes on a machine with aurora armed. What found it was the DLL's own `event armed (1 slot(s))` line against the design's requirement of two.
+>
+> **Do this first (30 minutes).** `git status`; `python tools/recomp_harness.py build-runner` → **`58484B42…`**; `pwsh tools/host_quiet.ps1`; the 300-frame anchor (gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) → **frame 270 CPU 5-9 ms**; `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181**; `pwsh tools/invariant.ps1` → **PASS attempt 1 at 1 680 against `B6342AEC…` / `E7745C6E…`**; `pwsh tools/speed_report.ps1` on that log → read the field window's **light and heavy rows separately**, and note `Gfx/Present` should be ~9 ms, not ~26. If it reads ~26, the pipe is not armed and you are looking at the superseded path.
+>
+> **Then, in this order:**
+> 1. **The owner's answer on the block budget.** Raising the cap finishes each frame; it is the only lever left that addresses the heavy phase, and it will move both references. Everything downstream (a new field number, phase 10's assertion) keys off that decision.
+> 2. **The guest CPU, which needs no decision.** Guest FP/PS **25.55 %**, lifted guest code **23.02 %**, the memory path **17.17 %** with `mem_write32` the top function at **6.28 %** and `mem_read32` at **5.48 %**. These are picture-identical targets, so the in-run A/B can price them on a loaded host.
+> 3. **Only then** anything about the renderer, and only with a number in hand.
+>
+> **Six things you must not do.** Do not re-lift the 459 chunks. Do not resurrect direct-threaded exits. Do not hash a hand-rolled run against a reference. Do not delete the layer's per-vertex calls. Do not quote a profiled run's milliseconds, or a frame time **without its host window, its workload and its population**. And do not price a code-shape change with an env arm — rebuild the old sources and interleave binaries (§5x 2) — though the in-run A/B (§5z 16) is a legitimate comparison for **picture-identical** runtime switches.
+>
+> **The four lessons, updated.** *A bracket is not a component* (§5z 7b → 10: the "copy loop" was 2.9 ms of a 14 ms phase). *A wait can be real and still not yours* — and it can be yours to **overlap but not delete** (Land A recovered 12-13 of the predicted 22 ms, because the other side of the handshake is work you still need). *A ceiling computed by removing a thing is not a ceiling on the cheapest way to remove it* (§5z 18: the draw-cap probe removed draws **and** their vertices and the split showed the removee was the geometry). And *the instrument that validates a measurement can be blinded by the land that made the renderer right* — vtx went to 0, the anchor lost its window, the window held two populations; each fix was telemetry, and the last was **indexing the telemetry by the same key as the claim**.
+
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, third session — THE COPY "LOOP" WAS 2.9 ms, THE WAITS ARE DAWN'S, THE WORKLOAD ANCHOR EXISTS, AND THE NEXT TWO LANDS ARE SPECIFIED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z** and its subsections **7b, 7c, 7d** (this session: the `[CopyCensus]` decomposition, the `TLS_EFB_COPY_SKIP` pricing, the `[FeedSplit]` inside the DLL, the workload anchor and the two specified lands). §5y and §5x are the two sessions before it. Everything earlier is history except **§5n** (block budget) and **§5c.37** (engine state).
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this:** the build reproduces **`59A0E747…`** (`chunks '-march=x86-64-v3' support '-'`); `host_quiet.ps1` PASS; the 300-frame anchor reads **frame 270 CPU 5.48 ms** (band 5-9); `asset_preflight.ps1` PASS at the unchanged fingerprint (516 vtx, 310 362 181, 142 DVD); gate **PASS attempt 1** at handover **1 680**, `CA211041…` 38.17 / `2040A5EA…` 88.80, save 1 348 992 / 29 344 (`logs_ap/gate_p4_ship3.log`, TSV row 1); DLL **`142EEB83…`**; `mission_check.ps1` PASS. The **no-aurora fallback still reproduces** `B4646917…` 36.51 / `22B1CE31…` 46.18 with 303 927 vtx.
+>
+> **What this session established (two corrections and one new target).**
+> 1. **The guest's EFB copies were never an 8-20 ms loop.** `[CopyCensus]` splits the 14.11 ms `efbcopy` phase into **completion wait 10.44 + staging map 1.30 + memcpy 0.12 + the pixel loop 2.89 + dirty/OM 0.00** (8.5 copies/present, 985 600 px/present). `TLS_EFB_COPY_SKIP=1` prices the whole path at only **−2.39 / −5.26 ms**, because with the copies gone the **quad** pays the same completion wait. **Item closed: do not rewrite the tiled loop expecting milliseconds** (a tile-oriented rewrite is queued as a ~2 ms, picture-identical candidate only).
+> 2. **The DLL publish is three terms.** `[FeedSplit]` reads **feed 11.59 = `rewrite_frame` 3.42 + `feed_fifo` 0.20 + `push_encoder_task` 7.96** (whose first statement is `gx::fifo::drain()`: our thread waiting for the GX parser to record the frame) plus **submit wait 11.78**. **`resync_guest_planes()` reads 0.00** — the 128 MB-per-frame plane copy §5y listed is not running; the dirty-page path is the sync. Do not "delete" it as if it were a term.
+> 3. **The new target, with a cost attached:** the guest issues **2 825 draw commands per field frame** while the layer merges the same stream into **83 batches**, and the submit wait is **11.78 ms ≈ 4.2 µs/draw** (title: 312 draws / 0.93 ms). So **batching consecutive same-state draws in the adapter has a ~10 ms ceiling** — a semantic change (state equality must be proven from BP/CP), not a patch.
+>
+> **The measurement trap is now closed — use it.** `speed_report.ps1`'s class line and `flag_ab.ps1`'s validity used to read the LAYER's `GX: N vtx`, which is **0 by design** under aurora, so every shipped-renderer field number since §5w 11 was unanchored (this session's own windows read **49.5 / 52.4 ms** where §5y's read **34.3 / 35.1** on the same binary, with identical boot speed, `host_quiet` PASS and no throttling — a different scene phase). Now: the anchor is `[AuroraPublish] fed N frame(s) | last N: mean D draw(s), C copy cmd(s)/frame` (**a window mean**), `speed_report` prints a `workload` line and no longer calls a shipped aurora run a STALL, and `flag_ab -MinDraws` refuses an arm that fed no geometry. **A null A/B now works** and reads **+0.35 ms CPU / +0.21 ms total** — this host's noise floor, so **a claim under ~0.5 ms needs reps.**
+>
+> **Do this first (30 minutes, do not skip it):** `git status`; `python tools/recomp_harness.py build-runner` → **`59A0E747…`**; `pwsh tools/host_quiet.ps1` PASS; the 300-frame anchor (gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) → **frame 270 CPU 5-9 ms**; `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181**; `pwsh tools/invariant.ps1` → **PASS attempt 1 at 1 680** (attempt number from the `.summary.tsv`). Then one `speed_report.ps1` window **whose workload you write down**.
+>
+> **Then, in the order §5z 7d specifies:**
+> 1. **Land A — pipeline the publish** (two shared textures, present the previous frame): removes **~22 ms** of serialised waiting and is the only >10 ms change left. **It moves the copy source one published frame older, so the popup hash may move** (`A8E78736…` 89.86 → `2040A5EA…` 88.80 was the last such move) — build it behind `TLS_AURORA_SHARED_PIPE=1` (default off), gate it, and **bring the owner the one hash and the ms**; it is a re-record decision, not a session's call.
+> 2. **Land B — batch same-state draws in the adapter**: ~10 ms ceiling, same frame and same source, so it can pass the gate unchanged if the state equality is right. Price it first (one arm at ~83 draws/frame should show the encode fall from 11.8 to ~0.5 ms).
+> 3. **Then** the guest CPU (FP/PS 25.55 %, memory path 17.17 %, GX pipeline 10.87 %) — and note **its criterion is currently unassertable without a workload statement** (phase 5's row and phase 10's say so).
+>
+> **The owner's decisions that are still open:** the **block budget** (321 000 cuts every field frame mid-work; demand ≈5·10⁵; completing it moves both references — `CA211041…` → `AA30EED4…`, popup → `49F13D71…`), the **crash-ring trade**, **FP/PS semantics**, and — new — **whether Land A's one-frame present latency and its popup hash are acceptable**. The **DLL rebuild is no longer an owner decision**: it was taken and is gate-verified picture-neutral.
+>
+> **Six things you must not do.** Do not re-lift the 459 chunks. Do not resurrect direct-threaded exits. Do not hash a hand-rolled run against a reference. Do not delete the layer's per-vertex calls (the fallback presents the layer's picture and needs its XFB decode and copy readback, both gated on the presenter). **Do not quote a profiled run's milliseconds**, do not **quote a frame time without its host window and its workload**, and do not price a code-shape change with an env arm (rebuild the old sources and interleave binaries — §5x 2).
+>
+> **The three lessons.** *A bracket is not a component* — `efbcopy` was called "the per-pixel loop" for a session because one timer spanned five things, and pricing the whole path (`TLS_EFB_COPY_SKIP`) is what stopped a 2.9 ms loop being rewritten as if it were 14 ms. *A wait can be real and still not be yours* — the 10.4 ms completion wait is the frame's, not the copy's. And *the instrument that validates a measurement can be blinded by the land that made the renderer right* — vtx went to 0 as a correctness win, and telemetry, not a protocol, is the fix.
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, second half — PHASE 3 IS ANSWERED: THE `Gfx/Present` COLUMN IS NOT GPU WORK, AND THE FRAME IS AT ~34 ms / 29 fps)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5y** (phase 3: the `[PhaseSplit]` instrument, what the column is made of, and the two present-side lands) and **§5x** (the store-note land and the measurement trap). Then **§5w 11-12** for how the field got to 24 ms of CPU. Everything earlier is history except **§5n** (block budget) and **§5c.37** (engine state).
+
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this:** build reproduces **`162B0BFA…`** (`chunks '-march=x86-64-v3' support '-'`); `host_quiet.ps1` PASS; `asset_preflight.ps1` PASS at the unchanged fingerprint (516 vtx, 310 362 181, 142 DVD); gate **PASS attempt 1** at handover 1 680, `2040A5EA…` / `CA211041…`, save 1 348 992 / 29 344 (`logs_ap/gate_p3_final.log`); `mission_check.ps1` PASS; DLL **`5B1C5989…`** unchanged. **Field: 12.1 ms guest CPU / 34.3-35.1 ms total / 28.5-29.1 fps** — two `speed_report.ps1` runs back to back on a quiet host. **30 fps is 1.03-1.05× away on the truncated frame.**
+>
+> **What phase 3 established, and it is the important part.** The `Gfx/Present` column was assumed to be aurora's GPU work. It is not: `nvidia-smi` reads 38-41 % utilisation at 2 490 MHz, the fence wait is 0.00 ms, the aurora quad is 0.01 ms and the EFB snapshot 0.00 ms. The column is **DLL publish 19.2-19.4 ms** (feed `rewrite_frame`+`feed_fifo` 9.67 + a **9.36 ms spin waiting for dawn's render worker to submit**) **+ the guest's own EFB copies 8.8-20 ms** (`d3d11_service_pending_copies`, 8-15 copies a frame) **+ our layer pass ~0.5 ms**. New inert instrument: `TLS_PRESENT_SPLIT=1` prints `[PhaseSplit]`.
+>
+> **Two lands fell out of it (gate PASS attempt 1 at the unchanged references, no-aurora fallback still reproduces `B4646917…` / `22B1CE31…`):** (a) the layer's YUYV scanout decode does not run when aurora presents (286 720 pixels + a 1.1 MB upload per frame, feeding a quad that is `#if 0`); (b) **the EFB copy no longer takes the layer's 1280x720 staging readback when it samples aurora's picture** — it created and mapped a staging texture **per copy**, 8-15 times a frame, and threw it away. Plus the shared picture is memoised per published frame (8.5 → 1.0 reads/present). **−3.40 / −7.66 ms same-binary pairs**, −0.6 to −2.0 ms cross-binary. Escape hatches on the same binary: `TLS_XFB_ALWAYS_DECODE=1`, `TLS_EFB_COPY_READBACK=1`.
+>
+> **Do this first (30 minutes, do not skip it):** `git status` + `python tools/recomp_harness.py build-runner` → **`162B0BFA…`**; `host_quiet.ps1` PASS; anchor 300 frames → frame 270 CPU 7-9 ms; `asset_preflight.ps1` → PASS at **310 362 181** (it sets `TLS_STORE_NOTE=1` itself); `tools/invariant.ps1` → **PASS attempt 1 at 1 680** (attempt number from the `.summary.tsv`). **Then take a `speed_report.ps1` window twice, back to back, and write down the regime** — this session saw the same binary read 34.3 and 46-52 ms twenty minutes apart.
+>
+> **Then, in the profile's/measurement's order:**
+> 1. **The DLL publish — 19 ms, now the largest single term, and entirely DLL-side** (`tools/aurora_spike/aurora_live.cpp`). `rewrite_frame()` re-emits the whole FIFO every frame and `tls_aurora_live_shared()` spins until the render worker submits. **Priced, not started.** It needs a DLL rebuild and therefore a re-verified DLL hash (`mission_check.ps1` asserts `5B1C5989…`) — treat that as a deliberate land with its own gate.
+> 2. **The guest's EFB copies — 8-20 ms in our own per-pixel loop** (`d3d11_efb_copy_to_guest`): 8-15 copies a frame, ~2.4 M pixel writes, tiled/format-converting. The *readback* half is gone; the loop is the term. A row-wise rewrite of the tiled path is the obvious candidate and it is verifiable at the popup frame.
+> 3. **FP/PS semantics (25.55 % of guest CPU)** — owner's decision; needs a correctness argument, not a speed one.
+> 4. **The crash-ring trade** (`tls_record_recent_call` 1.44 %) — owner's.
+>
+> **The owner's decisions that are still open:** the **block budget** (321 000 cuts every field frame mid-work; demand ≈5·10⁵; completing it moves both references — `CA211041…` → `AA30EED4…`, popup → `49F13D71…`), the **crash-ring trade**, **FP/PS semantics**, and now also **whether the DLL may be rebuilt** for the publish work.
+>
+> **Five things you must not do.** Do not re-lift the 459 chunks. Do not resurrect direct-threaded exits. Do not hash a hand-rolled run against a reference. Do not delete the layer's per-vertex calls (the no-aurora fallback presents the layer's picture — and after this session, that fallback also needs its XFB decode and its copy readback, both of which are gated on the presenter for exactly that reason). **Do not quote a profiled run's milliseconds**, and now also: **do not quote a frame time without its host window** — this session's own numbers moved 40 % while `host_quiet.ps1` passed both times.
+>
+> **The two lessons.** First: **a column is not an explanation.** "Aurora's GPU work is 24 ms" survived four sessions because nobody had split the column; the split took one instrument and one `nvidia-smi` sample, and it moved the next optimisation from the GPU to the DLL. Second: **the dead work was hiding under a comment that described the right design** — `aurora_shared_cpu_picture()`'s header says "one staging copy and one map per PRESENT (not per copy)" and the code did it per copy, 8-15 times a frame; the comment was written when the design was right and nobody re-read the code against it.
+
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16 — THE HOTTEST FUNCTION IN THE BINARY WAS AN INSTRUMENT, AND WITH IT GONE THE FRAME IS NO LONGER CPU-BOUND)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT; its remaining items are decisions), then **§5x** (this session: the store-note land, the measurement trap it cost, the negative result on the memory path, and the re-recorded layer reference). Then §5w 11 and 12 for the vertex-path land and the profile it produced. Everything earlier is history except **§5n** (block budget) and **§5c.37** (engine state).
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this (not inherited):** the rebuild reproduces **`01485D24…`** and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS; the anchor (300 frames) reads **frame 270 CPU 6.13 ms** (the 7-9 ms band); `asset_preflight.ps1` PASS with the **unchanged** fingerprint (516 vtx, **StoreWatch 310 362 181**, 142 DVD lines); the gate **PASS attempt 1** at handover **1 680**, content **`CA211041…` 38.17**, popup **`2040A5EA…` 88.80**, save 1 348 992 / 29 344 (`logs_ap/gate_storenote_fast.log`, TSV row 1). DLL **`5B1C5989…`**. **Field: 22.6-22.7 ms guest CPU / 48.2-48.6 ms total ≈ 20.6-20.7 fps** — two valid interleaved pairs against `B3982E67` rebuilt as the A arm. The session started at 24.3 / 49.7-50.2.
+>
+> **What landed (one change, gate PASS attempt 1, its escape hatches on the same binary).** `tls_store_note` was the single hottest function in the binary (6.45 % of field CPU, ~1.5 M calls a frame, called *twice* per lifted store) and **it is now opt-in with an inline fast path**. The split matters: the **4 KiB page marking** feeds the aurora mirror's dirty resync and is *production* work, so it stays — inline, and verified complete by the shadow check (`0 page(s) differ`); the **counter and the store-watch ring** moved behind `TLS_STORE_NOTE=1` / `TLS_STORE_WATCH`, the old double note behind `TLS_STORE_NOTE_TWICE=1`, and the emitter's per-store note is now a compare that returns without a call. **Worth −1.32 / −1.42 ms CPU, −1.07 / −1.25 ms total.** The named coupling was honoured: `asset_preflight.ps1` asserts the counter, so **it now sets `TLS_STORE_NOTE=1` itself** and still reads 310 362 181; a run without it prints `counter off` instead of a false zero.
+>
+> **What did NOT land, and this is as important.** The memory path is **at its floor**: the one structural idea left (folding the three per-store flag loads into one word) built, gate PASSed, and measured as **nothing** (6 pairs, signs 3/3, mean −0.15 ms; the profile share did not move) — **reverted**. The profile attribute-shift is the trap in it: the memory path's share rose 12.68 → 17.17 % purely because the note's page marking moved into `mem_write32`, which is now the top function at 6.28 %. **Probe hooks: 8.03 → 2.09 %**, and the only hook left is `tls_record_recent_call` 1.44 % — the crash post-mortem ring, still an **owner's trade**.
+>
+> **The stale reference is fixed, with its instrument named.** `TLS_LAYER=1` reads **`B4646917…` 36.51 / `22B1CE31…` 46.18** at guest 2 800 / 3 500 (`tools/shot_arm.ps1 -ArmEnv 'TLS_LAYER=1' -Shots '2800,3500'`, save deleted, `--minimized`, 303 927 vtx, handover 1 680) on **two binaries**. The `04EFD101…` / `D7EBEB58…` that both tables carried until today does not reproduce and **its instrument was never written down**; it is now a superseded note. Do not restore it.
+>
+> **Do this first (about 30 minutes, and do not skip it):**
+> 1. `git status` (two repos: the tree and `tools/DolRecomp`) + `python tools/recomp_harness.py build-runner` → must reproduce **`01485D24…`**. If it does not, read `docs/CANONICAL_HASHES.md` before measuring anything.
+> 2. `pwsh tools/host_quiet.ps1` → PASS. Anchor: 300 frames, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1`, the gate script → **frame 270 CPU 7-9 ms**. If it is > 30 ms, check the machine and `TLS_JOY_ALWAYS_PROBE` before suspecting a regression.
+> 3. `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181** (it sets the variable the counter needs). Then `pwsh tools/invariant.ps1 -Log logs_ap\gate_<name>.log` → **PASS attempt 1 at 1 680**, `2040A5EA…` / `CA211041…`; the attempt number comes from the **`.summary.tsv`**, never the console. Note: an attempt that dies with `[replay] exception 0xC0000005` **inside the DLL** at ~frame 120 is a pre-existing intermittent fault (seen twice in this project's logs), not a picture regression — retry.
+>
+> **Then, in the profile's order (§5x 3) — this is where the session's work changes the plan:**
+> 1. **Phase 3 — aurora's own GPU cost, which is now the LARGEST single term in the frame.** `Gfx` ~24 ms vs ~23 ms of guest CPU; it is the only term in either column that has never been broken down, it is unblocked, and it must fall for 30 fps *and* for the CPU target to matter. Start with `TLS_PRESENT_SPLIT` and the DLL's own timings (`TLS_AURORA_SHARED_STATS`), then a per-draw/per-vertex cost.
+> 2. **FP/PS semantics 25.55 %** (`ppc_psq_load` 4.27 + `ppc_psq_store` 3.81 + `fma` 3.15 + `psq_*` helpers) — a **correctness** argument first; the owner's decision.
+> 3. **The crash-ring trade** (`tls_record_recent_call` 1.44 %) — an opt-in switch buys ~0.3-0.4 ms and a crash stops explaining itself. **Owner's.**
+> 4. **Do not re-open the memory path.** It was investigated this session and is at its floor; the flag-fold is a recorded negative result with its numbers.
+>
+> **The decisions that are the owner's, not a session's:** the **block budget** (321 000 blocks cuts every field frame mid-work; the guest's demand is ≈5·10⁵; completing the frame moves both references — `CA211041…` → `AA30EED4…`, popup → `49F13D71…`); the **crash-ring trade**; and **FP/PS semantics**.
+>
+> **Five things you must not do.** Do not re-lift the 459 chunks. Do not resurrect direct-threaded exits. Do not hash a hand-rolled run against a reference. Do not delete the layer's per-vertex calls (the no-aurora fallback presents the layer's picture). **Do not quote a profiled run's milliseconds** — the sampler inflates them; the *shares* are the evidence.
+>
+> **And the sixth, learned this session, because it nearly went into the docs as fact: do not price a code-shape change with an env arm.** `-ArmEnv ',TLS_STORE_NOTE=1'` looked like the old code shape and read a **−4.8 / −10.2 ms** win where the truth is **−1.32 / −1.42**: the arm pays a call through a new out-of-line symbol, so its inlining and layout are not the old binary's. **Revert the sources, rebuild, confirm the hash reproduces (`B3982E67…` did, byte-for-byte), and then interleave.** Seven minutes of chunk compilation is what an honest A arm costs.
+>
+> **The lessons.** The second sibling of §5u's *"an instrument that is off must cost nothing"*: §5u removed the *decision* from the loop, this session removed the *call* — and both were invisible to every aggregate because the cost was attributed to the caller. And: **a profile's shares are a hypothesis about attribution, not a fact about work** — the memory path "grew" 5 pp the moment the note's page marking moved into it, while the frame got 1.4 ms faster.
+
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-15, night — THE VERTEX PATH IS GONE FROM THE FIELD FRAME, THE FIELD IS AT 20 fps, AND THE HOTTEST FUNCTION LEFT IS AN INSTRUMENT)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT and its remaining items are decisions), then **§5w 10, 11 and 12** (§10 the copy swap, §11 the vertex-path land, §12 the profile that says what to do next). Everything earlier is history except **§5n** (block budget) and **§5c.37** (engine state). The blocks below are this session's earlier state; §5w 3b supersedes §5v's open question.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this (not taken from the block below):** rebuild reproduces **`B3982E67…`** and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS; anchor 300 frames → **frame 270 CPU ~7 ms**; `asset_preflight.ps1` PASS with the unchanged fingerprint (516 vtx at frame 300, **StoreWatch 310 362 181**, 142 DVD lines); gate **PASS attempt 1** at handover **1 680** with content **`CA211041…` 38.17** and the **re-recorded** popup **`2040A5EA…` 88.80**, save 1 348 992 / 29 344 (`logs_ap/gate_p5w11_layer_raster.log`, TSV row 1). DLL **`5B1C5989…`**. **Field: 24.3 ms guest CPU / 49.7-50.2 ms total ≈ 20 fps** (two valid reps, gate script) — this session started at 55.8-58.5 ms / 17.0-17.9 fps.
+>
+> **Four things landed, each gate PASS attempt 1, each with its escape hatch on the same binary.**
+> 1. **The shared present's black-out was our own bug**: `aurora_quad_presented_frame()` set every state except the **rasterizer state**, so the full-screen triangle inherited D3D11's default `CullMode = BACK` on exactly the frames where the layer's batch loop had not run. `TLS_AURORA_SHARED_DUMP` proved it (shared texture mean RGB 33.96/35.19/34.92, back buffer **0 of 57 600** samples non-black); one `RSSetState(rs_cull_none)` fixed it (§5w 3b).
+> 2. **The guest's EFB copies now read AURORA's frame by default** (`TLS_EFB_COPY_AURORA`, `TLS_EFB_COPY_AURORA_SHARED`; `=0` restores the layer's source). The popup was **re-recorded deliberately** with the gate's own measurement: content unchanged bit-for-bit, popup `A8E78736…` 89.86 → **`2040A5EA…` 88.80**. Semantics, not convenience: an inline copy means "the last completed frame", and that frame is aurora's now (§5w 10).
+> 3. **The layer builds its raster only when the layer PRESENTS** (`gx_raster_unused()` driven by `tls_aurora_presenting`, set from the *actual publish result*). Worth **−4.27 / −5.05 ms CPU, −7.59 / −6.74 ms total**, gate PASS attempt 1 at the **unchanged** references. `TLS_GX_LAYER_RASTER=1` forces the old path. **The three per-vertex calls were NOT deleted on purpose**: `TLS_LAYER=1` (and any frame whose publish falls back) still needs them, and that was verified intact — 303 927 vtx, `B4646917…` / `22B1CE31…` (§5w 11).
+> 4. **The gate can now measure an ARM** (`tools/invariant.ps1 -ArmEnv/-Arm/-MaxAttempts`, arm recorded in the TSV and `<log>.arm.txt`, instrument-defining variables refused by name), plus `tools/shot_arm.ps1` (one gross check: black or not / arm-vs-arm) and `tools/p5w_verify.ps1` (the whole quiet-window check as one command, which **refuses** while `host_quiet.ps1` fails).
+>
+> **Do this first (about 30 minutes, and do not skip it):**
+> 1. `git status` + `python tools/recomp_harness.py build-runner` → must print `chunks '-march=x86-64-v3'` and reproduce **`B3982E67…`**. If it does not, read `docs/CANONICAL_HASHES.md` before measuring anything.
+> 2. `pwsh tools/host_quiet.ps1` → PASS. Anchor: 300 frames with `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` and the gate script → **frame 270 CPU 7-9 ms**. If it is > 30 ms, check the machine and `TLS_JOY_ALWAYS_PROBE` before suspecting a regression.
+> 3. `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181**. Then `pwsh tools/invariant.ps1 -Log logs_ap\gate_<name>.log` → **PASS attempt 1 at 1 680**, `2040A5EA…` / `CA211041…`; take the attempt number from the **`.summary.tsv`**, never the console.
+>
+> **Then, in the profile's order (§5w 12) — the old ordering is superseded:**
+> 1. **The instruments are now the biggest single item: `tls_store_note` 6.45 % + `tls_record_recent_call` 1.58 % = 8.03 % (≈2 ms)** under the owner label "probe hooks (should be inert)". Make the store note **opt-in**, exactly as the vtable watchpoint (§5t) and the address watch (§5u) were — **but one coupling makes it more than a one-liner: `asset_preflight.ps1` asserts the 310 362 181 StoreWatch count as an asset fingerprint, so that check must set the enabling variable in the same change**, or the fingerprint silently becomes 0.
+> 2. **The memory path 12.68 %** (`mem_read32` 5.91, `mem_write32` 2.45) — micro-work, no removal.
+> 3. **Phase 3: aurora's own GPU cost.** With our CPU side now 24 ms, the DLL/Dawn term (8.64 % of *sampled CPU*, plus the ~27-28 ms of GPU the earlier measurement found) is arguably the largest term left. Unblocked and parallel.
+> 4. **FP/PS semantics ~24 %** (guest FP/paired-single helpers 23.98 %) — needs a **correctness** argument, not a speed argument.
+> 5. **A stale reference, deliberately not edited**: `docs/CANONICAL_HASHES.md` records `04EFD101…` / `D7EBEB58…` for the `TLS_LAYER=1` hatch, but this binary's layer path reads **`B4646917…` / `22B1CE31…`** (the older documented pair). Re-record it or name its instrument — do not leave both.
+>
+> **The decisions that are the owner's, not a session's:** the **block budget** (321 000 blocks cuts every field frame mid-work, the guest's demand is ≈5·10⁵, and completing the frame moves both references — `CA211041…` → `AA30EED4…` and the popup → `49F13D71…`); **the crash-ring trade** (now the same land as item 1 above); and **FP/PS semantics**, which needs the correctness argument first.
+>
+> **Five things you must not do.** Do not re-lift the 459 chunks. Do not resurrect direct-threaded exits. Do not hash a hand-rolled run against a reference (§5v addendum: 46 938 vtx against the gate's 261 681). **Do not delete the layer's per-vertex calls** even though the field no longer runs them — the no-aurora fallback presents the layer's picture and was verified to still work. **Do not quote a profiled run's milliseconds**: the sampler suspends the CPU thread every 200 µs and inflated this profile to 37 ms at frame 2 100 — the *shares* are the evidence, the ms are not.
+>
+> **Three traps this session paid for.** (a) **`pwsh -File` does not carry a PowerShell array**: it expands the elements into separate arguments, `-ArmEnv` swallows the following tokens, and a run comes back with the wrong environment *and* the wrong input script — it silently ran three 3 600-frame arms on the title screen until the handover check caught it. Join env lists into one token (comma for arms, semicolon for variables within an arm). (b) **`flag_ab.ps1` now defaults `-MinVtx 0`**: under aurora the layer legitimately draws **0 vtx**, so a non-zero guard labels every shipped run INVALID. (c) **A loaded host makes the gate void, not weak**: `ff7remake_` and later two `B2B Studio` processes produced handovers 540/1080/1140/1560/1800 and three different scenes; both `host_quiet.ps1` and `flag_ab.ps1` refuse, and `tools/p5w_verify.ps1` exits 2. Also: **C: hit 0 bytes free** from the harness's per-session snapshots — DSH now runs through `G:\Program\dsh-data\launch-dsh.cmd` (its own temp on G:), `C:\Users\hypha\.dsh` is a junction to G:, and a daily task prunes stale snapshots. Nothing else on the machine was moved.
+>
+> **The two lessons.** The first is the sibling of §5u's *"an instrument that is off must cost nothing"*: **a presenter must set every state it depends on** — "it worked" meant "the rest of the frame left the right state behind", and the day the rest of the frame stopped drawing, the presenter stopped presenting. The second, from the probe: **a counter can prove a copy runs; only a picture can prove what it saw** — the black-out was found by reading the shared texture and the back buffer back side by side, not by reasoning about ordering.
+
+---
+
+> **📌 UPDATE, SAME SESSION, LATER — THE PRESENT'S BLACK-OUT IS FIXED, AND THE VERTEX PATH HAS NO BLOCKERS LEFT.** Read §5w **3b** with this block. The shared present went black with the raster off because **our own quad never set the rasterizer state**: `aurora_quad_presented_frame()` bound every other state, so the full-screen triangle inherited D3D11's **default `CullMode = BACK`** on exactly the frames where the layer's batch loop had not run. `TLS_AURORA_SHARED_DUMP` proved it (shared texture mean RGB 33.96/35.19/34.92, back buffer **0 of 57 600** samples non-black) and one `RSSetState(rs_cull_none)` fixes it: **gate PASS attempt 1** (`logs_ap/gate_p5w_rasterstate.log`, runner `104C2F96…`), probe-on and probe-off **byte-identical at guest 1 900/2 200/2 500/2 800**, and the gate arm with the raster off now **reproduces the content reference `CA211041…`** (`logs_ap/gate_p5w_probe_after_fix.log`). So **the copies are closed** (`TLS_EFB_COPY_AURORA=1`) **and the present is closed** (one line). **What remained was then closed in the same session, on an idle host (§5w 8):** the gate on `ABA07347…` is **PASS attempt 1** at the unchanged references, and the copy-time read works — raster ON vs OFF are **byte-identical at both gate frames with `Seq: Game` at 1 680 in every arm**, so the swap's whole picture effect is the popup (`A8E78736…` 89.86 → `2040A5EA…` 88.80) and the layer's raster is picture-invisible on the shipped present. **BOTH OF THOSE ARE NOW DONE, AND SO IS THE VERTEX PATH ITSELF.** The swap is the default and the popup was re-recorded deliberately (§5w 10); the layer now builds its raster **only when the layer presents** (§5w 11), which is gate PASS attempt 1 at the **unchanged** references and worth **−4.27 / −5.05 ms CPU, −7.59 / −6.74 ms total**. The shipped field is **24.3 ms CPU / 49.7-50.2 ms total ≈ 20 fps** (from 55.8-58.5 / 17.0-17.9 at the start of the session), runner **`B3982E67…`**, and the no-aurora fallback still draws (`TLS_LAYER=1` → 303 927 vtx, `B4646917…` / `22B1CE31…`). **What is left is a fresh profile's answer, not a plan** (§5w 12): the profile was four lands stale and has been re-taken — **the hottest single function in the field is now `tls_store_note` at 6.45 %**, an *instrument*, with `tls_record_recent_call` at 1.58 % (**8.03 % together ≈ 2 ms**), followed by the memory path 12.68 %, guest FP/PS 23.98 % and lifted guest code 23.91 %. Making the store note opt-in is the next land by size, but it changes an **asset-fingerprint that `asset_preflight.ps1` asserts** (310 362 181 StoreWatch calls), so that check must set the enabling variable in the same change. The block below is this session's earlier state, and its §3 is superseded by §5w 3b.
+>
+> **The whole quiet window is now ONE COMMAND: `pwsh tools/p5w_verify.ps1`.** It refuses to run while `host_quiet.ps1` fails (exit 2 — a loaded host makes everything below it void, which is exactly how the last gate attempt was wasted), then runs the gate and reads the attempt number from the `.summary.tsv`, then runs three shot arms on one instrument and one shot list — *A* copies read the layer's frame (shipped), *B* copies read aurora through the copy-time shared read, *C* the same with the raster off — and prints the two questions: **B vs A** is what the swap changes in the picture (the owner's re-record), **C vs B** is whether the raster is picture-invisible on the shipped present. Exit 0 = all three answered yes.
+>
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-15, late — THE COPY DEPENDENCY IS CLOSED, AND THE SHARED PRESENT IS NOW THE ONLY THING BETWEEN THIS TREE AND A PICTURE-CORRECT `TLS_GX_NO_RASTER`)** — read this, then **§5w** (this session), then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT, and its four decisions are under the phase table), then §5v (the probe and the black shared present) and §5u (the loop hoist). Everything earlier is history except **§5n** (block budget) and **§5c.37** (engine state).
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this (not taken from the block below):** the rebuild reproduces **`0EC1B792…`** byte-for-byte and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS; **anchor 300 frames → frame 270 CPU 6.84 ms** (the 7-9 ms band); `asset_preflight.ps1` PASS with **StoreWatch 310 362 181**; gate **PASS attempt 1** at handover **1 680**, `A8E78736…` / `CA211041…`, save 1 348 992 / 29 344 (`logs_ap/gate_p5v_ctl.log`, TSV row 1). Field **55.8-58.5 ms / 17.0-17.9 fps**, deep **79.0 ms**, guest CPU **28.6-30.7 ms field**. **The shipped runner is now `651A87ED…`** and the DLL **`5B1C5989…`** (both gate PASS attempt 1, `logs_ap/gate_p5w_copyaurora_inert.log`).
+>
+> **Three things changed, and one of them is the item §5v said was blocked.**
+> 1. **`tools/invariant.ps1` can now measure an ARM** (`-ArmEnv`, `-Arm`): applied after the scrub loop, refusing the instrument-defining variables by name, recorded in `<log>.arm.txt` and a new `arm` TSV column, with `-MaxAttempts 1` for experiments. A renderer question no longer needs a hand-rolled run — which §5v's addendum proved can never be compared to a reference.
+> 2. **The §5v picture question is settled at gate grade.** With the CPU-blit transport, aurora's **field frame is byte-identical** with the layer's raster on or off (`54CB46BD…` both ways), and the **popup frame is not** (`44E1F0FC…` vs `A81F3E35…`) — so the layer's raster was load-bearing in exactly one place: the guest's EFB copies.
+> 3. **THE COPY DEPENDENCY IS CLOSED.** `TLS_EFB_COPY_AURORA=1` sources the copies from `tls_aurora_published()` (640x448 RGBA8, identity mapping, clamped), and **raster ON vs OFF then hash IDENTICALLY at guest 1 900 / 2 500 / 2 800 / 3 500** (`7B48F9A5`, `8E618E34`, `54CB46BD`, `44E1F0FC`). The layer's vertex path is picture-invisible once the copies read aurora. **Two consequences, both stated and neither glossed:** it is a **deliberate picture move** (popup `A81F3E35…` 89.89 → `44E1F0FC…` 88.82 — the same hash the probe gave with the *layer's* copies), so it is an **owner's re-record decision**; and it **cannot ship on the shared path yet**, because the shared present keeps no CPU picture (`tls_aurora_published()` returns NULL and the switch falls back with one printed line).
+>
+> **What is left, precisely.** The **shared present** goes **uniformly black** whenever the layer does not draw (luma 0.00 at every sampled frame; the CPU-blit transport of the same frames is a correct picture), and four instruments now bound it: the DLL's `TLS_AURORA_SHARED_STATS=1` reads **queued = submitted = taskRuns = copies = 2 000, refused = 0, done = 1 999 in BOTH arms** (the encoder task executes every frame, the frame is submitted, dawn completes it); `TLS_AURORA_SHARED_NO_COPY=1` (skip the write) falls back to the layer and reads the **layer's** `B4646917…` 36.51 where the write path reads `CA211041…` 38.17 — so the working arm really is the shared texture; `TLS_AURORA_SHARED_DRAIN=1` (`publish()`+`drain()` before the pass is sealed, because `feed_fifo()` only *appends* to aurora's FIFO) **does not fix it**; and the black is not aurora's render (the other transport proves it). **The open question is what the copy captures.** Next instruments, in order: capture the source texture at *push* time (the callback reads `g_frameBuffer` at callback time), dump the shared D3D11 texture to a PPM at a shot frame, and try writing through a plain `wgpu::Texture` copied into the shared resource.
+>
+> **Do this first (about 30 minutes, and do not skip it):**
+> 1. `git status` + `python tools/recomp_harness.py build-runner` → must print `chunks '-march=x86-64-v3'` and reproduce **`651A87ED…`**. If it does not, read `docs/CANONICAL_HASHES.md` before measuring anything.
+> 2. `pwsh tools/host_quiet.ps1` → PASS. Then anchor: 300 frames, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` + the gate script → **frame 270 CPU 7-9 ms** (this session: 6.84). If it is > 30 ms, check the machine and `TLS_JOY_ALWAYS_PROBE` before suspecting a regression.
+> 3. `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181**. Then `pwsh tools/invariant.ps1 -Log logs_ap\gate_<name>.log` → **PASS attempt 1 at 1 680**, and take the attempt number from the **`.summary.tsv`**, never from the console.
+>
+> **Then, in this order:**
+> 1. **Fix or replace the shared handover** (the instruments above; it is a transport question with a size now — the picture is 640x448 RGBA8, ~1.1 MB, and a D3D11 staging copy of the shared texture is the cheap way to feed the copies on the shipped path). Until it is fixed, the copies can only read aurora on the CPU-blit transport, which costs the readback.
+> 2. **Then the re-record** that `TLS_EFB_COPY_AURORA` implies (popup `A81F3E35…` → `44E1F0FC…`, content unchanged at `54CB46BD…`), which is the owner's call, and only after it the vertex path itself.
+> 3. Do **not** ship `TLS_GX_NO_RASTER=1` (it still changes what a guest EFB copy reads back when the copies read the layer), and do **not** use `tools/shot_arm.ps1` to hash against a reference — it exists for "black or not" and for arm-against-arm on one instrument.
+>
+> **The decisions that are the owner's, not a session's (all four are in `docs/ROADMAP.md` under the phase table):** the **vertex path** (3-10 ms; **the copy half is closed, the present half is not**), the **memory path ~10.8 %** (micro-work, no removal), **`tls_record_recent_call` 1.4 %** (an opt-in switch buys ~1 % and a crash stops explaining itself), and **FP/PS semantics ~19.5 %** (needs a correctness argument, not a speed argument). **The block-budget decision stands untouched**: every field frame is cut mid-work at 321 000 blocks, the guest's demand is ≈5·10⁵, and completing the frame moves both references (`CA211041…` → `AA30EED4…`, `A8E78736…` → `49F13D71…`). Phase 3 (aurora's own ~27-28 ms of GPU per field frame) is unblocked and parallel.
+>
+> **Three things you must not do, each learned the hard way:** **do not re-lift the 459 chunks** (the lifter binary is newer than its sources and is the only thing that reproduces the shipped chunks byte-for-byte); **do not resurrect direct-threaded exits** (the loop's cost is checks, not exits); **do not hash a hand-rolled run against a reference** (§5v addendum — 46 938 vtx against 261 681).
+>
+> **Three traps this session paid for.** A PowerShell parameter named **`$Input`** is the automatic pipeline enumerator — it set an **empty** `TLS_INPUT_SCRIPT` and the guest sat on the title for a whole run while the gate reached Game at 1 680. A hand-rolled run **must delete the save** or its frame numbers are a different timeline (luma 204 where the gate reads 38.17). And **the screenshot names are PRESENT counters**, with a hard-coded capture set at present 100…1 800, so a requested guest frame below 1 800 cannot be identified from the log's order (`tools/shot_arm.ps1` now refuses those and says why).
+>
+> **The lesson to carry.** Four instruments (a counter, a skipped write, a forced drain, a second transport) turned "the shared present goes black" from a mystery into a bounded question — and the decisive step was not a theory but making **the gate itself** able to hold one variable. **A counter can prove a copy runs; only a picture can prove what it saw.**
+
+---
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-15, evening — TWO THINGS LANDED, THE VERTEX PATH IS PRICED, AND PRICING IT TURNED ONE UNKNOWN INTO A SHARPER ONE)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT, and its four decisions are written under the phase table), then **§5u** (the loop hoist) and **§5v + its addendum** (the probe, the black shared present, and a cross-check that failed). Everything earlier is history except `§5n` (block budget) and `§5c.37` (engine state).
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **The state you inherit, verified in the session that wrote this (not taken from the block below):** rebuild reproduces **`CF67858C…`** byte-for-byte and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS; **anchor 300 frames → frame 270 CPU 7.05 ms** (the 7-9 ms band, so the machine was healthy and no reboot question arose); `asset_preflight.ps1` PASS with **StoreWatch 310 362 181** exactly as recorded; gate **PASS attempt 1** at handover **1 680**, `A8E78736…` / `CA211041…`, save 1 348 992 / 29 344 (`logs_ap/gate_next.log`, TSV row 1). The previous block's state was true. **The shipped runner is now `0EC1B792…`** (`logs_ap/gate_noraster_probe.log`, PASS attempt 1). Field **55.8-58.5 ms / 17.0-17.9 fps**, deep **79.0 ms**, guest CPU **28.6-30.7 ms field** against the **≤ 20 ms** criterion.
+>
+> **Two changes landed, both gate-verified.**
+> 1. **The dispatch loop's instrument gates are hoisted** (`EF552149…`, `logs_ap/gate_hoist.log`). `tls_run_blocks` called `host_watch_os_current_thread` **and** `host_watch_addrs` on **every dispatched block** — **642 000 call/prologue/load/ret sequences per field frame** to learn that no watch was armed. Now resolved once per slice; `TLS_LOOP_NO_HOIST=1` restores the old path on the same binary. Priced by the sampler (one binary, both ways): the loop + address-watch cluster **2 339 → 1 465 of 41 626 samples (−2.1 pp ≈ −0.5 ms)** and `host_watch_addrs`' own **1.38 %** row disappears. The frame pair **disagrees in sign** (−2.53 / +0.12 ms) and is reported as **no evidence** — that is what a 0.5 ms effect is on this host, and the sample count is the evidence.
+> 2. **`TLS_GX_NO_RASTER=1`** (`0EC1B792…`, inert without the env var, gate PASS attempt 1 with it unset): skips **only** the layer's `decode_single_vertex` + `clip_and_emit_triangle` + `emit_primitive_triangles` at both vertex seams. The FIFO byte stream, the parser state machine, the BP/CP registers, the inline EFB copies and `tls_aurora_tap_bytes` are untouched, so it is a measurement, not a change.
+>
+> **What the probe measured — read this before planning anything about the vertex path (§5v):**
+> * **It is worth −3.05 / −9.79 ms** of field CPU (two valid interleaved pairs on one binary, gate script, 2 200 frames; both arms at handover 1 680). The sign agrees, the magnitude does not — this host's 1-2 ms pair noise — and the profile's 12 % predicts ~3.6 ms, the low end. Say **"3-10 ms"**, not one number.
+> * **The guest does not need the layer's raster**: with the probe on it still reaches `Seq: Game` at 1 680, keeps `Tasks: 3`, and parks in its own idle loop `0x805F50B0` with **0 vtx**. No wedge.
+> * **Aurora does not need it either**: the bytes and draw counts fed to aurora are **identical** with the probe on or off (802 785 bytes / **9 232 draws** at guest 2 098; 1 619 997 / 25 029 at 2 099).
+> * **The picture does, on the shipped present path**: the gate with the probe on is **black — luma 0, hash `847B7F79…`, all three attempts** — while handover, sequence and the save are unchanged. With `TLS_AURORA_SHARED=0` (CPU-blit present) the same probe yields a real field picture (mean RGB **85.47 / 95.75 / 80.74**). So the **shared-texture handover** is where the black comes from, and **why** is unestablished: the quad draws (`presented 3 000+ frame(s), 0 failure(s), 0 fence timeout(s)`), the fence signals, and aurora's feed is byte-identical.
+> * **The menu/popup frame is where a copy dependency would show** — it is that frame the layer's EFB copies feed, and it is the frame whose content differs; the field frame is not the one to watch.
+>
+> **A cross-check that FAILED, and the rule it re-establishes (§5v addendum).** Hashing hand-rolled CPU-blit runs at the gate's frames looked decisive — probe ON gave content `54CB46BD…`, the *documented* CPU-blit reference — and it is **void**: the hand-rolled control run drew **46 938 vtx at guest 2100 against the gate's 261 681** (aurora 9 259 draws against 19 197). Same script, same env, same 3 520 frames, different scene. **Only the gate's two frames are comparable across runs.** A hand-rolled run may answer a gross question (black or not, reached Game or not); it may never be hashed against a reference.
+>
+> **Do this first (about 30 minutes, and do not skip it):**
+> 1. `git status` + `python tools/recomp_harness.py build-runner` → must print `chunks '-march=x86-64-v3'` and reproduce **`0EC1B792…`**. If it does not, read `docs/CANONICAL_HASHES.md` before measuring anything.
+> 2. `pwsh tools/host_quiet.ps1` → PASS. Then anchor: 300 frames, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` + the gate script → **frame 270 CPU 7-9 ms** (this session: 7.05). If it is > 30 ms, check the machine and `TLS_JOY_ALWAYS_PROBE` before suspecting a regression.
+> 3. `pwsh tools/asset_preflight.ps1` → PASS at **310 362 181**. Then `pwsh tools/invariant.ps1 -Log logs_ap\gate_<name>.log` → **PASS attempt 1 at 1 680**, and take the attempt number from the **`.summary.tsv`**, never from the console.
+>
+> **Then, in this order — the first item is the cheap one and everything else waits on it:**
+> 1. **Settle the shared-handover black-out with gate-grade evidence.** Give the gate an arm it sets itself (a script-side env, so the comparison uses the gate's own frames and its own save-deletion), or print `tls_aurora_live_shared_stats` at exit and compare its `copies` against frames in both arms. The suspects, in order: the DLL's `push_encoder_task` may be sealing a pass whose draws are not in it; the shared write may be conditioned on a *readback* request that the shared arm skips (aurora_live.cpp: `want_readback && shared`); the fence value the quad waits on may not advance. **One question, one run, with the probe in hand.**
+> 2. **Then the copy-source swap**, which is the smaller migration the probe now points at: `d3d11_efb_copy_to_guest` in `recomp/gfx_d3d11.c` samples the **layer's** snapshot/back buffer (see the source selection at ~2440 and the mapping at ~2533/2593). The candidate is to sample **aurora's published frame** instead — `tls_aurora_published()` gives 640×448 RGBA8 (identity mapping), the shared D3D11 texture gives the same on the shipped path — and the semantics line up: an inline copy reads the *last completed frame* today, and aurora's published picture is exactly that. Test it with the probe on, at the **popup frame**.
+> 3. Do **not** ship `TLS_GX_NO_RASTER=1`. It deliberately changes what a guest EFB copy reads back.
+>
+> **The decisions that are the owner's, not a session's (all four are in `docs/ROADMAP.md` under the phase table):** the **vertex path** (3-10 ms, blocked by the two items above), the **memory path ~10.8 %** (micro-work, no removal), **`tls_record_recent_call` 1.4 %** (an opt-in switch buys ~1 % and a crash stops explaining itself), and **FP/PS semantics ~19.5 %** (needs a correctness argument, not a speed argument). **And the block-budget decision stands untouched**: every field frame is cut mid-work at 321 000 blocks, the guest's demand is ≈5·10⁵, and completing the frame moves both references (`CA211041…` → `AA30EED4…`, `A8E78736…` → `49F13D71…`). Phase 3 (aurora's own ~27-28 ms of GPU per field frame) is unblocked and parallel.
+>
+> **Three things you must not do, each learned the hard way:** **do not re-lift the 459 chunks** (the lifter binary is newer than its sources and is the only thing that reproduces the shipped chunks byte-for-byte); **do not resurrect direct-threaded exits** (the loop's cost is checks, not exits — and after this session the *calls* around them are gone too); **do not hash a hand-rolled run against a reference** (see the addendum — 46 938 vtx against 261 681).
+>
+> **The two lessons to carry.** First, from the land: an instrument that is **off** must cost **nothing** — the address watch spent **1.38 % of the frame** deciding, 321 000 times a second, that nobody had armed it, and no aggregate flagged it because it was *called from* the loop, so its cost was split across two profile rows. Second, from the probe: **a switch that only removes work tells you what the work costs; the picture tells you what else depended on it** — and this session's sharpest finding came from running the *gate* on the probe, not from the profile, the roadmap, or a plausible story about copy ordering.
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-14, evening — PHASE 5 IS UNDER WAY: THREE CHANGES LANDED, THE "LOST PEAK STATE" MYSTERY CLOSED AS A NON-MYSTERY, AND THE REMAINING ITEMS ARE NOW DECISIONS RATHER THAN REMOVALS)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT), then **§5q** (the 11× regime), **§5r** (channel-1), **§5s** (store hook), **§5t** (the chassis watchpoint). Everything earlier is history except `§5n` (block budget) and `§5c.37` (engine state).
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State, verified in the session that wrote this:** gate **GREEN on runner `CF67858C…`, PASS attempt 1** (`logs_ap/gate_vtable.log`: handover 1 680, `A8E78736…` / `CA211041…`, save 1 348 992 / 29 344); `asset_preflight.ps1` **PASS** with a **re-recorded** fingerprint (`StoreWatch calls = 310 362 181`, threshold `>= 250 000 000`); `mission_check.ps1` **PASS**. Field **55.8-58.5 ms / 17.0-17.9 fps** (aurora, shared-texture present, heavy class 261 681 vtx), **deep field 79.0 ms / 12.7 fps**, guest CPU **28.6-30.7 ms field / 33.6 ms deep**.
+>
+> **Four things changed today, and each one is measured:**
+> 1. **The "11× lost peak state" was never the machine.** `tls_service_controller_input` polled two **absent** joystick ids every frame, and `joyGetPosEx` costs ~10 ms per call on this host: **~21 ms/frame**, and 106-130 ms/frame inside the runner. Cached now, re-probed every 2 s (`TLS_JOY_ALWAYS_PROBE=1` = old path). Pairs: **−87.16 / −82.69 ms**, 4/4 valid, fixed arm = the shipped 60.7 ms. The GPU's 210 MHz and the 85-95 % outside-exe profile were **symptoms**. Gate PASS attempt 1. **A reboot was never needed and was never taken.**
+> 2. **The channel-1 XF colour had no reader** (`TLS_TEV_RASCHAN` is off by design; aurora never sees a `GxVertex`). Now computed only when a reader exists (`TLS_XF_ALWAYS_COLOR1=1` = old). Pairs **−2.63 / −2.69 / −3.17 ms**, three agreeing, gate PASS attempt 1.
+> 3. **The store hook ran twice per lifted store.** The inline accessor notes, records its ea, and the emitter's note that follows it one statement later skips (`TLS_STORE_NOTE_TWICE=1` = old). **StoreWatch 605 564 373 → 310 362 181** over 400 frames — that counter is the evidence; the frame pair is **−1.31 / +0.05 ms**, i.e. below this host's resolution, and the docs say so.
+> 4. **The "dispatch chassis" was a debugger watchpoint** (`host_watch_task_vtables`, two guest reads every 8th block = 40 000 reads/frame, no run-time switch). Now `TLS_WATCH_TASK_VTABLES=1`. Same-binary profile pair: `tls_run_blocks` **4.92 % → 5.81 %** (the watch was ~0.9 % ≈ 0.3 ms).
+>
+> **Three instrument caveats, all found today — apply them before you believe any number:**
+> * a **per-function share is only comparable between runs of the same binary** (a function's symbol range moves when the binary changes: `tls_store_note`'s share went *up* while its calls halved);
+> * a profile's **low tail** is suspect (`1.86 %` was attributed to a function whose output is provably absent from that run's log);
+> * a **bracket-based instrument measures itself** — `TLS_PERF_SPLIT`'s two `rdtsc` (~40 cycles) land inside the interval it prices, which is why it reported a −0.14 ms chassis while the loop really costs ~18 cycles/block.
+>
+> **Do this first (20 minutes, and do not skip the reboot question):**
+> 1. `git status` + `git log --oneline -3`; rebuild with `python tools/recomp_harness.py build-runner` and confirm it prints `codegen flags: chunks '-march=x86-64-v3'` and reproduces **`CF67858C…`** (it is deterministic; if it does not, read `docs/CANONICAL_HASHES.md` before measuring anything).
+> 2. `pwsh tools/host_quiet.ps1` → PASS.
+> 3. **The old control binary is NO LONGER a control**: `build/recomp/ab/abl_base.exe` is `2B07723D`, which *predates* the joystick fix, so a 600-frame control run with it can read ~110 ms **on a healthy machine** whenever the host's joystick stack is slow. Anchor with the current runner instead: 300 frames, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` + the gate script, **frame 270 CPU ≈ 7-9 ms**. If it reads >30 ms, check the machine *and* `TLS_JOY_ALWAYS_PROBE` before suspecting a regression.
+> 4. `pwsh tools/asset_preflight.ps1` → PASS (310 362 181 ± noise), then `pwsh tools/invariant.ps1 -Log logs_ap\gate_next.log` → **PASS attempt 1 at 1 680**, and read the attempt number from the `.summary.tsv`.
+>
+> **Phase 5, what is left, in the order the measurements support — and every one needs a decision, not a patch:**
+> * **vertex path ~12 %** (`decode_single_vertex` 6.6 %, `clip_and_emit_triangle` 3.6 %, `emit_primitive_triangles` 1.8 %). It frames the layer's draws — **invisible under aurora, covered by its quad** — but the same batch list drives `d3d11_service_pending_copies`' ordering and `tls_gxcap_copy`, and the guest reads those copies. **A renderer-architecture change**: either aurora owns the copy ordering (and the layer's draw can be skipped) or the batch path stays. Biggest remaining item; needs the owner's call.
+> * **memory path ~10.8 %** — `mem_read32` 4.8 %, `mem_write32` 2.2 %; already the inline fast path, so this is micro-work, not a removal.
+> * **`tls_record_recent_call` 1.4 %** — the 6-store per-dispatch ring whose only consumer is the crash post-mortem. **Explicitly an owner trade** (§5p said so); an opt-in switch would buy ~1 % and a crash would stop explaining itself.
+> * **FP / paired-single ~19.5 %** — semantic work; `fma` is hardware FMA with an already-conditional single-precision tie correction. Not a target without a correctness argument.
+> * **loop bookkeeping ~1.4 ms** (~18 cycles/block: PC-progress compare, budget compare, cached-env branches). The one *small, well-scoped* thing left: hoisting the cached-env branches into loop locals. ~0.3 ms, at the edge of resolvability — worth a pair, not a session.
+>
+> **Two things you must not do, both learned today:**
+> * **Do not re-lift the 459 chunks from `tools/DolRecomp` sources.** The shipped `tools/dolrecomp.exe` emits `tls_store_note(0x<cia>u, …)` beside every store, and **the sources in `tools/DolRecomp/src` do not contain that emission** — the binary is newer than its sources. Re-lifting with the *binary* reproduces the shipped chunks **byte-for-byte** (`chunk_0000` = `950BC015782F1910`, verified today); re-lifting with a lifter **rebuilt from this tree** would silently drop the cia-carrying notes and change the store-watch fingerprint, which is why the store-hook fix was done at *runtime* (cpu.h) instead of by re-lifting.
+> * **Do not resurrect direct-threaded exits.** The loop's cost is checks, not exits (§5t), and the two instruments that seemed to disagree now agree.
+>
+> **The honest note to carry:** the session's biggest win was not a phase-5 change at all — it was discovering that a per-frame call into the host's device stack had been read as "the machine lost its peak state" for three sessions. The pattern in all four of today's lands is the same: **the cost was in code whose output nobody read, or in an instrument nobody switched off.** Before the next change, ask *who consumes this* and *is this probe inert* — those two questions found all four.
+
+> **⚡ CORRECTION ADDED THE SAME EVENING (2026-11-14, later still), BEFORE YOU ACT ON THE BLOCK BELOW: ITS
+> LAST ITEM IS NO LONGER TRUE. The "machine lost its peak state" (11×) was **not** the machine — it was
+> `joyGetPosEx` called twice per frame for two absent pads (~10 ms per call on a host whose WinMM joystick
+> stack answers that way), it is **fixed** in `recomp/replacements.c`, measured as **−87.16 / −82.69 ms** of
+> field CPU in two agreeing interleaved pairs on one binary, and gate-verified **PASS attempt 1** on runner
+> `9D057341…` (`logs_ap/gate_joy.log`). **No reboot is needed, no absolute number has to be treated as void
+> for that reason, and the shipped field is the documented 60.7 ms / 16.5 fps.** Read **§5q** (and §5q's
+> §9-§10) before the host-rule paragraphs below; everything else in this block stands.**
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-14, later the same day — PHASE 5 OPENED, RE-SCOPED BY A
+> PROFILE, AND ITS FIRST CHANGE MEASURED AND REVERTED; THE MACHINE ALSO LOST ITS PEAK STATE) — read this,
+> then §0 of `AGENTS.md`, then `docs/ROADMAP.md` (phase 5 is NEXT), then **§5p** (the profile, the two
+> closed flag experiments, the measured-and-reverted change, the doubled store hook, the two host
+> discoveries), then §5n (the block budget) and §5c.37 for engine state.**
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+> **Four things changed today, and three of them are corrections.** (1) **Phase 5 was opened by a
+> profile**, and the profile says the phase was mis-named: the field frame is **not** mostly lifted guest
+> code (**19 %**) — **our own GX CPU pipeline is 26-27 %**, the FP/paired-single helpers are 18-20 %, and
+> the per-block chassis is **≈ 0 ms**, so **direct-threaded exits are retired as the lever**. (2) The two
+> codegen experiments the last handover left open are **closed and neither is a win**: `-flto` **cannot
+> run** in this toolchain (GCC 16.2.0 built without LTO) and `-march` on the support objects is **inside
+> the noise**. (3) The first profile-driven change (skip the dead normal transform in
+> `xf_channel_colour`) was built, **measured as 4/4 valid interleaved pairs on one binary, found to be
+> inside the noise (−2.77 / +2.03 ms), and reverted** — it is parked at `logs_ap/fastchan_gx_pipeline.c`.
+> (4) **The machine's guest-CPU operating point fell 11× while every instrument said it was idle**, on the
+> shipped binary, so absolute field numbers are only comparable within one regime — **reboot before
+> measuring, and anchor with a 600-frame control run**.
+>
+> | dimension | state |
+> |---|---|
+> | picture | gate GREEN at `CA211041…` / `A8E78736…` — **PASS attempt 1**, handover **1 680**, luma 38.17 / 89.86, save 1 348 992 / 29 344 (`logs_ap/gate_p5.log`). **Cap-specific**: at a 600k budget they become `AA30EED4…` / `49F13D71…`. **The attempt number is only in `<log>.summary.tsv`** — the console PASS block does not name it, and one run today PASSed on attempt 2 (attempt 1 hashed `A3229B19…` / `BA7275C8…`) |
+> | binaries | runner **`E52B3D09…`** (the two phase-5 instruments — `TLS_PERF_SPLIT`, `TLS_PROFILE` — **inert without their env vars**, gate PASS attempt 1), the pre-instrument baseline **`2B07723D…`** (also gate-verified, chunks at `-march=x86-64-v3`), DLL **`24CBBE18…`** (unchanged since Stage 2). `mission_check` PASS |
+> | speed — **read the caveat** | field **60.7 ms / 16.5 fps**, deep **82.5 / 12.1**, a **complete** field frame **95.1 ms**, guest CPU **30.2 / 36.1 ms = 50 % of the frame** at the 321 000-block cap. **Those were measured in the morning regime**; the same binary later read **110 ms at frame 300** (see the host row). Quote them with that caveat until a control run re-establishes the regime |
+> | **where the field CPU goes (measured, §5p §4)** | **our GX CPU pipeline 26-27 %** (`xf_channel_colour` 7.3-7.6 %, `decode_single_vertex` 4.8-5.2 %, `clip_and_emit_triangle` 3.2 %, `xf_light_accumulate` ~2 %, `gx_pipeline_feed_byte` 2.8 %), **guest FP + paired-single helpers 18-20 %**, **lifted guest code 19 %**, **guest memory path ~10 %**, **dispatch chassis 8 %** (the replacement gate 3.6 %), **probe hooks 4.5-5.5 %**, 8-9 % outside the exe. Instruments: `TLS_PERF_SPLIT=1` (chassis 48.25 of 48.11 ms **inside** the block; lookup **1.6 ns**) and `TLS_PROFILE=1` + `python tools/profile_map.py -Category` |
+> | **two next targets, both scoped (§5p §9, §12)** | (a) **channel 1's lighting is only observable when an enabled TEV stage selects `colorchan == 1`** (`s_tev_orders[i].colorchan`) — not computing it when no stage does would remove the **whole 7.3 %**, not the dead normal; (b) **every lifted store pays `tls_store_note` twice** (inline `mem_write32` notes with `cia=0`, the emitter notes again with the real `cia`; measured 706 notes vs 681 stores in one chunk) — fixing it needs an emitter `_raw` store variant, a re-lift, **and a deliberate re-baseline of the preflight's `StoreWatch >= 500 000 000`, which counts both calls (605 564 373 over 400 frames)** |
+> | block budget | every field frame is **cut mid-work**: 321 000/frame is hit on **117 of 118** sampled frames, none end idle; the real demand is **≈5·10⁵ blocks** (500k renders 314 094 vtx / 143 batches vs the cap's 261 681 / 70), where the guest parks in its idle loop `0x805F50B0`; completing the frame **moves both references** |
+> | reach | Boot → Title → New Game → **first field only**; the story chain `0x8036F5D8` has never been entered |
+> | **host rule (now three separate effects)** | (i) contention swings a fixed workload **±30 %** — quote only interleaved pairs; (ii) **load moves the guest's ENTRY PATH**: the same binary/script/env reached `Seq: Game` at guest frame **780 / 960 / 1 080 / 1 380** instead of **1 680** on a loaded host, and frame 2100 drew **9 846 … 404 706 vtx**, while the **gate failed all three attempts** (a loaded host, not a verdict); (iii) **the peak state can vanish on an IDLE host** — the shipped `2B07723D` read frame 300 at **110.28 ms** after **8.4-9.9 ms** the same morning (**11×**), `Gfx` normal, `TCPU` agreeing. **Remedy: reboot; anchor: `build\recomp\ab\abl_base.exe`, 600 frames, frame-300 CPU ≈ 8-10 ms.** `pwsh tools/host_quiet.ps1` fails any process above half a core and `tools/flag_ab.ps1` refuses to start while it fails |
+>
+> **Do this first — six commands, ~20 minutes**
+> 1. **Reboot the machine.** Not a formality: the paragraph above is a measured 11× and it survived a game
+>    being closed and a quiet host. A session that measures before this step produces numbers that look
+>    like regressions and are not.
+> 2. `git log --oneline -5` + `python tools/recomp_harness.py build-runner` → **`2B07723D…`**, or
+>    **`E52B3D09…`** if the phase-5 instruments are in, and the build must print
+>    `codegen flags: chunks '-march=x86-64-v3'`. If it does not, read `docs/CANONICAL_HASHES.md` before
+>    measuring anything.
+> 3. `pwsh tools/host_quiet.ps1` → PASS (it names the offender and exits 1).
+> 4. **Control run:** `build\recomp\ab\abl_base.exe --window --minimized --novsync --fps 60 --frames 600`
+>    with the gate's script → frame 300 CPU should be ~8-10 ms. If it is ~110 ms, the machine is still in
+>    the slow regime: **stop, reboot, do not measure**, and say so.
+> 5. `pwsh tools/asset_preflight.ps1` → PASS; `pwsh tools/invariant.ps1 -Log logs_ap\gate_next.log` → PASS
+>    **attempt 1** at 1 680 — and confirm the attempt number from `logs_ap\gate_next.log.summary.tsv`.
+> 6. Then phase 5, in the profile's order: **(a)** TEV `colorchan == 1` skip (7.3 %), **(b)** the doubled
+>    store hook (~1.5 % + half the page marking), **(c)** FP/PS helpers (~19 %), **(d)** the memory path.
+>    Each one: `pwsh tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv "NONE,<switch>=1" ...`
+>    (one binary, interleaved, within-pair difference), then the gate, then the roadmap. If a pair
+>    disagrees in sign, the answer is "no evidence" and the change does not land — that is what happened
+>    to the first attempt today, and it cost one afternoon instead of a false 20 %.
+>
+> **The eight invariants — not optional in any phase**
+> 1. A picture change is a defect unless deliberately re-recorded. Only handover **1 680** on an idle host
+>    is evidence, and **the attempt number comes from the summary TSV**, not the console.
+> 2. Name the binary **and** the renderer in every number. `TLS_AURORA_SHARED=0` is the CPU-blit A/B.
+> 3. Check for a reference implementation before writing one — aurora's own header, Dolphin's own source,
+>    track-b's own commits, **the compiler's own flags**, and now **the code you are about to "optimise"
+>    (today's 7.3 % function was already doing its work twice for one of its two results)**.
+> 4. Measure, then claim; or say "unmeasured". A screenshot's filename does not identify a frame, a
+>    remembered speed number does not identify a workload, a frame time does not identify a block budget,
+>    a build does not identify its codegen, **and a run does not identify its host regime**.
+> 5. **A speed number is only evidence as an interleaved pair on one binary.** `tools/flag_ab.ps1` runs
+>    that pair (including a runtime switch on the *same* binary via `-ArmEnv`), validates that both runs
+>    reached the field, and prints the within-pair difference. `TCPU` rules out preemption; `Gfx` is the
+>    load-stable column. Runtime A/B switches on the shipped binary: `TLS_GX_SLOWFEED=1`,
+>    `TLS_AURORA_BLIND=1`, `TLS_AURORA_NO_RESYNC=1`, `TLS_AURORA_DIRTY_NOSYNC=1`, `TLS_AURORA_SHARED=0`,
+>    `-DTLS_PERF_NO_REPLGATE`, `TLS_CFLAGS_CHUNKS=`, `TLS_XF_NO_FASTCHAN=1` (on the parked build only).
+> 6. **The gate's references are only valid at the block budget they were recorded at.** `idl=` and
+>    `TLS_BLOCKS_FROM` are the instruments; a budget change owes a deliberate re-record, and a speed win at
+>    a fixed budget does not move the picture (measured three times now).
+> 7. The instruments must be inert: `TLS_PERF_SPLIT` and `TLS_PROFILE` change nothing unless set, and the
+>    gate run on the instrumented binary is what proves it. Any new probe owes the same check.
+> 8. Update `docs/ROADMAP.md` in the session that changes reality — phase row, §6 entry, then
+>    `pwsh tools/mission_check.ps1`.
+>
+> **What is still genuinely unmeasured — do not inherit a false certainty**
+> Whether the TEV `colorchan == 1` skip pays at all: the field **lights both channels**, so the 7.3 % is
+> real lighting work *unless* no stage selects channel 1 — which nobody has counted yet. What the doubled
+> store hook is worth (≈1.5 % is an estimate, not a measurement). Aurora's own per-draw/per-vertex GPU
+> cost (`Gfx` 29.1 ms of the truncated field, 46.4 of the deep field, never broken down — phase 3, and
+> still the largest untouched non-guest term). **What causes the 11× state loss** — thermal, package power,
+> core scheduling, or memory; only its existence and its symptom are measured. Whether the shipping budget
+> should rise to ~5·10⁵ and when (the roadmap assumes after phase 5, and says why). What the truncation
+> costs the picture beyond the two gate frames. Whether ±1 LSB holds beyond Stage 2's four frames. And the
+> shared present has still never run on an adapter without DXGI shared handles.
+>
+> **Do not**
+> Measure before `host_quiet.ps1` passes · trust an absolute field number across a reboot or a session gap
+> without a 600-frame control run · quote one unpaired speed run · quote a frame time without its block
+> budget, a binary without its codegen flags, or a run without its `Seq:`/`vtx` · land a change whose pair
+> disagrees with itself · read the gate's attempt number off the console · present aurora's picture with a
+> `CommandEncoder` you created or with `queue_texture_copy` (both fault inside `webgpu_dawn.dll`; use
+> `push_encoder_task`) · run the gate before the preflight passes · hand-roll an extractor or a rasteriser ·
+> ship a pixel change without the re-record · delete `orig/DATA` · leave the roadmap behind.
+>
+> **Route ahead** — `docs/ROADMAP.md` §3: **5** field guest CPU (now ordered by the profile, **≤ 20 ms**,
+> 30 fps is **1.8×** away on the truncated frame and **2.9×** on a complete one) → **6** enter the story
+> chain (`0x8036F5D8`) → **7** chapter progression → 8-10. Phase 3 (aurora's GPU cost) is parallel and
+> unblocked. Critical path **5 → 6 → 7**.
+>
+> **The honest note to carry:** this session's biggest result is a correction, not a win. A profiler
+> replaced the phase's premise (the emitter is 19 % of the frame, not the frame), two candidate flags
+> closed as unavailable and worthless, the first change written from the profile measured **zero** and was
+> reverted, and the machine then took an order of magnitude away while every instrument said it was idle.
+> The lesson is the same one the 35 % flag taught, from the other side: **the thing you are sure of is the
+> thing to measure first** — and when a number moves 11× on an unchanged binary, measure the machine before
+> the change.
+
+
+> **📌 MESSAGE TO THE NEXT SESSION (from AP-CB, 2026-11-14) — read this, then §0 of `AGENTS.md`, then
+> `docs/ROADMAP.md` (the blueprint; phase 1 is DONE, phase 2 is NEXT), then §5l and §5l-bis (what
+> Stage 2 cost and how it landed), then §5c.37 for engine state. The AP-BT brief below is superseded
+> on "next action" and on three numbers; its picture, gate and guest-cost analysis still hold.**
+>
+> **⚠ SUPERSEDED THREE TIMES SINCE (phases 2 and 4, the architecture flag, and then phase 5 being
+> re-scoped by a profile — all the same day).** The banner at the top of this file is the current one: the
+> runner is **`E52B3D09…`** (`2B07723D…` + two inert instruments; chunks at `-march=x86-64-v3`), the field
+> is **60.7 ms / 16.5 fps** on the gate's script *as measured in that morning's machine regime* — the same
+> binary later read **11× slower** on an idle host, so re-anchor with a control run before quoting it — a
+> *complete* field frame is 95.1 ms, and the guest CPU is **50 %** of the frame at the 321 000-block budget
+> that ends every frame. **Phase 5 is no longer "the emitter"**: a profile puts lifted guest code at 19 %
+> of the field CPU and our own GX pipeline at 26-27 % — read §5p. Everything AP-CB says here about *how*
+> Stage 2 was found and fixed (the encoder-task API, the false "blocked" verdict, the nine failed
+> configurations) is still the right account and is kept as history; see §5l/§5l-bis.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+> **The present is now GPU-to-GPU and it works.** The field moved 10.4 → 12.7 fps, the present's cost
+> fell 44 → 14 ms, and the picture is within ±1 LSB. Nothing is blocked. The next work is no longer
+> the renderer's present — it is the guest's CPU, which is now 44-48 % of every frame.
+>
+> **Where the tree is — all of this is verified, not remembered**
+> `main` at `3eb11e97` plus AP-CB's uncommitted work (12 files: `recomp/aurora_live_host.c/.h`,
+> `recomp/gfx_d3d11.c`, `tools/aurora_spike/{aurora_live.cpp,spike_target.cmake,patches/0010-*}`,
+> `tools/{compile_shaders.py,invariant.ps1,speed_report.ps1}`, and the five docs). Tree clean otherwise
+> except `logs_ap/` and `port/`. Runner **`26D07122…`** (reproduces from
+> `python tools/recomp_harness.py build-runner`), DLL **`24CBBE18…`**, backed up as
+> `logs_ap/dll_backup/libtls_aurora_live.dll.24CBBE18`; the older gated `6E7D7182…` and its runtime are
+> still there as the fallback pair (`2105601B…` was never backed up — rebuild it from the fork if
+> needed). **Nothing is committed; that is the owner's call.**
+>
+> | dimension | state |
+> |---|---|
+> | picture | gate GREEN at the **re-recorded** references: PASS attempt 1, handover **1 680**, content `CA211041…` 38.17 / 0.00 %, popup `A8E78736…` 89.86 / 1.85 %, save 1 348 992 / 29 344 |
+> | assets | `orig/DATA` from `DolphinTool extract -g` (12 913 files); `pwsh tools/asset_preflight.ps1` PASSes in 7 s |
+> | speed | field **12.7 fps / 78.8 ms**, deep field **8.0 fps / 125.0 ms**, present **14 ms** (was 44), title **33.7 fps** |
+> | guest | CPU 34.6 ms field / 60.2 ms deep at the 321 000-block **cap** = 108 / 188 ns/block = **44-48 % of the frame** |
+> | reach | Boot → Title → New Game → first field only; the story chain `0x8036F5D8` has never been entered |
+>
+> **Do this first — five commands, ~10 minutes**
+> 1. `git log --oneline -5` and `python tools/recomp_harness.py build-runner` → the binary must be
+>    **`26D07122…`**. If it is not, stop and read `docs/CANONICAL_HASHES.md` before measuring anything.
+> 2. `pwsh tools/asset_preflight.ps1` → PASS. If it fails, `docs/RESTORE_ASSETS.md` is four commands.
+> 3. `pwsh tools/invariant.ps1 -Log logs_ap\gate_next.log` on an **idle** host → PASS attempt 1 at
+>    1 680 with `CA211041…` / `A8E78736…`. A non-1 680 attempt is a loaded host, not a verdict.
+> 4. Read `docs/ROADMAP.md` §3. **Phase 2 is NEXT**; phase 1 is struck through with its numbers.
+> 5. Start phase 2 — but read this first: **the cached-blit win is now DEAD CODE.** It existed to make
+>    the CPU blit cheaper and there is no CPU blit any more (`TLS_AURORA_SHARED=0` brings it back for
+>    an A/B only). Merge the other three (dirty-page resync, bulk tap, dispatch gate) and **delete**
+>    the cached blit rather than porting it.
+>
+> **The five invariants — not optional in any phase**
+> 1. A picture change is a defect unless it was deliberately re-recorded. The gate answers pixels,
+>    nothing else. Only handover 1 680 on an idle host is evidence.
+> 2. Name the binary and the renderer in every number. `build/` is shared and git-ignored, the renderer
+>    falls back silently without `TLS_AURORA=1`, and `speed_report.ps1` now distinguishes *aurora
+>    shared-texture present* from *aurora CPU blit* — quote which one. `TLS_AURORA_SHARED=0` is the
+>    CPU-blit A/B and reproduces the **old** references `54CB46BD…` / `A81F3E35…`; that is the clean
+>    way to show what a present-side change did.
+> 3. Check for a reference implementation before writing one. **This session paid for that lesson
+>    twice:** the Stage 2 blocker was `register_encoder_task_type`/`push_encoder_task` in aurora's own
+>    public header `aurora/gfx.hpp` — nine builds went into hand-rolled attempts at what the API
+>    already documents. Read the header of the thing you are extending.
+> 4. Measure, then claim; or say "unmeasured". **Second lesson, and it cost two false readings:** a
+>    screenshot's FILENAME does not identify a frame — the present counter at a given guest frame moves
+>    by one between runs. Identify shots by content, or the same PPM will look like a 73-mean-|d|
+>    regression and like a phantom layer-pair change, and neither will be real. Always take a control
+>    run of the *old* path on the *same* binary.
+> 5. Update `docs/ROADMAP.md` in the session that changes reality — row, §6 entry, then
+>    `pwsh tools/mission_check.ps1`. A session that changes the tree and not the plan hands you a false
+>    plan, and this session's own first half is an example: it recorded "blocked" and the second half
+>    had to retract it.
+>
+> **What is still genuinely unmeasured — do not inherit a false certainty**
+> The guest's real per-frame block demand (321 000 is a cap, not the demand). Aurora's own GPU cost per
+> draw/vertex — the Gfx term is 43-65 ms and has never been broken down (phase 3). Whether ±1 LSB holds
+> on frames other than the four measured (title + field 2863/2864/2865). And the shared present has
+> **never run on a machine whose adapter lacks DXGI shared handles**: the fallback is correct by
+> construction (the DLL reports UNAVAILABLE, the probe copy still runs) but it has not been exercised —
+> if you touch that path, force `TLS_AURORA_SHARED=0` and then force the import to fail, do not assume.
+>
+> **Do not**
+> Record a screenshot by its filename · present aurora's picture with a `CommandEncoder` you created or
+> with `queue_texture_copy` (both measured to fault inside `webgpu_dawn.dll`; use `push_encoder_task`) ·
+> run the gate before the preflight passes · hand-roll an extractor or a rasteriser · ship a pixel
+> change without the re-record · delete `orig/DATA` · leave the roadmap behind.
+>
+> **Route ahead** — `docs/ROADMAP.md` §3: **2** merge track-b's wins (**field ≤ 70 ms**, and delete the
+> cached blit) → **4** the guest's real demand → **5** guest CPU 34.6 → ~20 ms (emitter: direct-threaded
+> exits + register caching) → **6** enter the story chain → **7** chapter progression → 8-10 parity
+> sweep, I/O, the 30 fps gate assertion. Critical path **2 → 4 → 5 → 6 → 7**.
+>
+> **The honest note to carry:** Stage 2 bought 2.3 fps and it was the last cheap renderer win in sight.
+> 30 fps needs the guest's code shape, which is phase 5, and it has not been started.
+
+---
+
+> ⬇️ **Everything from here down is the AP-BT brief (2026-11-14, before Stage 2 landed). It is kept as
+> history. Its "next action", its field/fps figures and its Stage 2 pre-flight are superseded by the
+> block above; its analysis of the guest's cost, the gate's discipline and the present's split is still
+> the best account in this file.**
+>
+> **📌 MESSAGE TO THE NEXT SESSION (from AP-BT, 2026-11-14 — AMENDED by AP-CB the same day) — read this, then
+> §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then §5l (AP-CB, at the end of this file), then §5c.37.**
+>
+> **⚠ AP-CB has since LANDED phase 1 (Stage 2, shared-texture present): field 96.2 → 78.8 ms, present
+> 44 → 14 ms, picture within ±1 LSB, gate re-recorded and PASSing. Read §5l — it is short, and its
+> failure table is why the fix took one session instead of three. The runner hash is now
+> `26D07122…`, not `17BFAC11…`; phase 2 is NEXT.**
+>
+> **Everything below this amended banner is AP-BT's brief and remains accurate about the picture, the gate and
+> the speed baseline — only its "next action" has moved.**
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.** The picture half is
 > green; the speed half is the work. Nothing about this project is blocked, and the tree is in the best state it has
@@ -17592,3 +18074,3165 @@ Two smaller independent items are also open: (a) the promotion's ~25-35 % readba
 play (publish every Nth frame, or present without a CPU round-trip — the gate must stay on the full-rate
 path); (b) the gate should gain a **speed assertion**, or the next PASS will again say nothing about whether
 the game is playable.
+
+---
+
+## 5l. AP-CB — Stage 2 attempted: written, gated, blocked inside Dawn (2026-11-14)
+
+**Read this before planning phase 1.** The full plan is `docs/STAGE2_PLAN.md`; its §Outcome is the
+record. This section is the short form and the eight measurements, so no session repeats them.
+
+**State: the prize is still on the table and nothing else moved.** Runner **`2CC5E532…`**, DLL
+**`D668E99A…`**; **gate PASS attempt 1 at handover 1 680 and the unchanged references**
+(`logs_ap/gate_st2_final.log`), field speed still **8.9 fps**. Every Stage 2 change is behind
+`TLS_AURORA_SHARED=1` and provably inert: the default path's pixels are byte-identical to the baseline.
+
+**What was built (all landed, all inert by default):** fork patch
+`tools/aurora_spike/patches/0010-shared-texture-feature.patch` (opt-in shared-texture features); the
+DLL's own `ID3D12Device` + 640x480 RGBA8 shared resource + NT handle + a `tls_aurora_live_shared` /
+`_shared_wait` / `_shared_stats` ABI; the runner's `OpenSharedResource1` + full-screen quad +
+`VSFullscreen`/`PSCopyBilinear`; and `TLS_AURORA_SHARED` in the gate's scrub list.
+
+**The measurements, in the order they were taken** (`logs_ap/st2_*.log`):
+
+| # | configuration | result |
+|---|---|---|
+| 1 | import + `CreateTexture`, nothing else | 400 frames, exit 0 — the NT-handle import is sound |
+| 2 | `OpenSharedResource1` on the runner's D3D11 device | **works**: `opened ... 640x480 DXGI format 28` — the two devices share an adapter, so AP-CB §5's named risk is retired |
+| 3 | import without `ALLOW_SIMULTANEOUS_ACCESS` | Dawn **rejects**: *Resource did not have D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS flag* — the flag is mandatory |
+| 4 | `BeginAccess`/`EndAccess` around an empty frame | 400 frames, exit 0 |
+| 5 | `wgpuQueueOnSubmittedWorkDone` callback, no write | 200 frames, exit 0 |
+| 6 | EFB→shared copy, never drained | 400 frames, exit 0 |
+| 7 | **copy + drain** | **AV inside `webgpu_dawn.dll`** — the write itself |
+| 8 | `EndAccess` after a real write (4 variants) | **AV**, same site — the release path |
+| 9 | own `CommandEncoder` + `g_queue.Submit` (any timing) | *Device lost: D3D12 closing pending command list failed* — the render worker owns the backend's single command list; only `gfx::queue_texture_copy` is legal |
+
+**Verdict:** this prebuilt Dawn cannot complete a shared-texture round trip. It requires the
+simultaneous-access flag on import and then faults in the release/write path. Dawn is an MSVC
+prebuilt DLL with **no source in this checkout**, so the fix is not available here.
+
+**Next, cheapest first:** (1) write the picture with a *recorded render pass* (`begin_color_pass` into
+the shared texture's view — the only write path not yet tried, and the shape of
+`present_target.cpp:368-371`); (2) build Dawn from source with a fix (a toolchain project of its own);
+(3) take the present cost out of the readback instead, a smaller prize that this Dawn can do.
+
+**Also found, and it is a pre-existing defect:** the layer escape-hatch pair in the docs
+(`TLS_LAYER=1` → `B4646917…` / `22B1CE31…`) **does not reproduce**. Measured three times —
+twice on the *pristine* AP-BT baseline runner `17BFAC11` and once on AP-CB's — the layer reproduces
+**`04EFD101…` / `D7EBEB58…`** deterministically. AP-CB did not move the layer; the recorded pair is
+stale. `docs/ROADMAP.md` §2 now carries the real pair and marks it for a deliberate re-record.
+---
+
+## 5l-bis. AP-CB, continued — STAGE 2 LANDED (same session as §5l)
+
+§5l above ends with "blocked inside Dawn". That verdict was wrong in an instructive way: the blocker was
+not Dawn's shared-texture support but **how this file was writing into the texture**. The fix is one
+paragraph of aurora's own public header that should have been read first:
+
+> `aurora/gfx.hpp` — **`register_encoder_task_type`** / **`push_encoder_task`**: *"Invoked on the render
+> worker thread with the frame's command encoder, positioned between two render passes. The callback may
+> begin/end compute passes and record copies on the encoder …"*, plus **`afterSubmit`**: *"Invoked on the
+> render worker after the frame command buffer containing the encoder task has been submitted."*
+
+A copy recorded **on the frame's own encoder, via an encoder task**, executes cleanly into a shared
+texture. A copy recorded through the recorder's op list, or through a host-created encoder, does not.
+
+**Two things beyond the copy were needed, and both were measured rather than assumed:**
+
+1. **A handshake, not a flag.** The task runs on the worker, so when the host asks for "this frame's
+   picture" the command buffer may not even be in the queue. Three counters — QUEUED (host),
+   SUBMITTED (`afterSubmit`), COMPLETED (queue-work-done) — plus a 50 ms budget turn that into a fact.
+2. **`wgpuInstanceWaitAny` on the queue-work-done future.** Waiting on the callback's Win32 event is a
+   frame late *every* time, because the callback is only dispatched when the instance's event queue is
+   processed; the counter said so on every frame (*"did not finish frame 1 (completed 0)"*). `WaitAny`
+   blocks on the same completion synchronously.
+
+**Measured, one binary, `TLS_PRESENT_SPLIT=1`** (runner `26D07122…`, DLL `24CBBE18…`):
+
+| phase | CPU blit (`TLS_AURORA_SHARED=0`) | shared texture (shipped) |
+|---|---|---|
+| title 300 | 65.0 ms / 15.4 fps | **29.7 ms / 33.7 fps** |
+| field 1890-2190 | 96.2 ms / 10.4 fps | **78.8 ms / 12.7 fps** |
+| deep 2400-3400 | 147.0 ms / 6.8 fps | **125.0 ms / 8.0 fps** |
+| present per frame | readback 32.6 + blit 11.7 = **44 ms** | copy 9.4 + wait 5.7 = **14 ms** |
+
+**Picture: max 1 LSB.** Title mean |d| 0.0002; field frames 2863/2864/2865 mean |d| 0.029/0.033/0.032,
+each matching *its own* counterpart. (An earlier apparent mean |d| of 73 was the project's recurring
+file-naming trap — the present counter at a given guest frame moves by one between runs — not a picture
+difference. Identify shots by content, never by the number in the filename.)
+
+**Re-recorded deliberately** (authorised in advance): content `54CB46BD…` → `CA211041…` (luma 38.20 →
+38.17), popup `A81F3E35…` → `A8E78736…` (89.89 → 89.86). Gate **PASS attempt 1**
+(`logs_ap/gate_st2_landed.log`). `TLS_AURORA_SHARED=0` is now the CPU-blit A/B and reproduces the old
+references.
+
+**The frame is now the guest's.** CPU 34.6 ms field / 60.2 ms deep at the 321 000-block cap = 44-48 % of
+the frame. That is why the critical path is 2 → 4 → 5 and why phase 5 (the emitter's code shape, not
+another flag) is the remaining 30 fps work.
+
+---
+
+## 5m. PHASE 2 LANDED — track-b's three live wins merged, the dead one deleted (2026-11-14, this session)
+
+**State: gate green at the UNCHANGED references.** Runner **`ABB99B95…`** (140 034 076 B), DLL
+**`24CBBE18…`** (untouched). `pwsh tools/invariant.ps1` **PASS attempt 1** three times this session
+(`logs_ap/gate_p2.log`, `gate_p2b.log`, `gate_p2final.log`), every one at handover **1 680**, content
+`CA211041…` 38.17 / 0.00 %, popup `A8E78736…` 89.86 / 1.85 %, save 1 348 992 / 29 344 — i.e. **phase 2
+moved no pixel**, which is what a performance merge owes.
+
+### The four items, and what happened to each
+
+| item (track-b commit) | what it was | outcome |
+|---|---|---|
+| **bulk tap** (`b453ce56`) | the aurora tap forced `gx_pipeline_feed_bytes` onto its byte-wise slow path, ~1.9 M `tls_aurora_tap_byte` calls a field frame, purely so the tap could see every byte | **merged**: `tls_aurora_tap_bytes()` feeds one call per command from the fast parser, at every consumption point it has (NOP runs, primitives, BP/CP/XF loads, the 9-byte display-list header before the recursion, indexed XF loads). The slow path is capture-only again. `TLS_GX_SLOWFEED=1` restores the old path **on the same binary** for an A/B |
+| **dispatch gate** (`b453ce56`) | `dolrecomp_dispatch_replacement` is called once per guest block (~321 000 per field frame) and body-tests a 355-case switch | **merged**: a 1024-slot open-addressed hash of the switch's own labels, generated by `tools/gen_repl_gate.py` **at build time** (so a new `case` cannot escape the gate) into `recomp/tls_repl_gate_table.inc`, checked in. `-DTLS_PERF_NO_REPLGATE` rebuilds it ungated. A learned pc→handler memo is still forbidden: handlers `return 0` conditionally |
+| **dirty-page resync** (`dfac830f` + `e12e319a`) | the DLL copied both 64 MB planes over aurora's mirror before every fed frame — 128 MB to deliver ~3.7 MB | **merged, host side only**: the pages the guest's own stores marked are copied instead. The toolchain half (DolRecomp patch 0002: a bitmap written inside `tls_store_note`, inert until `tls_dirty_arm`) **was already in this tree's nested checkout** — no new patch, no chunk re-lift. The DLL's own copy is disarmed from the host by re-registering `tls_aurora_live_map()` with size 0, so the DLL is untouched |
+| **cached blit** (`bc5caded`) | cached the coefficients of the CPU bilinear resample | **not ported, deliberately**: it makes the *CPU blit* cheaper and the shipped present is a GPU quad. `main` never had it, so there was nothing to delete — `TLS_AURORA_SHARED=0` is now the only user of that blit, for A/B |
+
+### Measured
+
+All numbers on the gate's own script (`TLS_INPUT_SCRIPT` 600-1812), `--window --minimized --novsync
+--fps 60 --frames 3520`, field window 1890-2190, **interleaved pairs on one binary**, the "old" arm being
+`TLS_GX_SLOWFEED=1 TLS_AURORA_BLIND=1`:
+
+| phase | pair 1 new | pair 1 old | pair 2 new | pair 2 old |
+|---|---|---|---|---|
+| field total | **78.01 ms / 12.8 fps** | 104.75 / 9.5 | **100.81 / 9.9** | 114.55 / 8.7 |
+| field CPU / Gfx | 46.85 / **29.60** | 65.80 / **37.68** | 69.91 / **29.91** | 75.00 / **38.65** |
+| deep total | **114.53 / 8.7** | 128.30 / 7.8 | **126.73 / 7.9** | 155.34 / 6.4 |
+| deep CPU / Gfx | 61.42 / 53.10 | 79.21 / 49.08 | 82.29 / 44.43 | 99.04 / 56.30 |
+
+Read it this way: **`Gfx` is the load-stable column** (GPU-bound) and it moves by the same −8.1 ms in
+both pairs — that is the resync win, and it is the number to trust. `CPU` is **not resolvable to better
+than ±20 ms on this host** (next section), so the CPU-side claim rests on (a) both pairs putting the
+merged path at or below the old one, and (b) the mechanism being a strict reduction in work per byte
+one pass per command instead of one call per byte.
+
+**The dirty resync is verified, not assumed.** The shadow — a copy fed **only** by the pages the bitmap
+named — differs from the runner's planes in **0 of 65 536 pages** over **3 093** synced feeds on the
+gate's run (and 3 317 on an unscripted one): 940.5 pages / 3.7 MB copied per fed frame, 57 284
+out-of-line page marks per fed frame. Registered bypass writers: the four locked-cache DMA copies,
+`mmio_external_write`'s physical-MEM1 path, both DVD read sites, the ISFS reply buffers, and the layer's
+own EFB-copy destinations (marked with the writer's own extent, `max(copy_bytes, dst_w*dst_h*4)`).
+
+**The CPU-blit escape hatch was re-checked, and it is exact.** `TLS_AURORA_SHARED=0` on `ABB99B95…` with
+the gate's script still hashes content **`54CB46BD379983ED…`** and popup **`A81F3E35D32232C6…`**
+(`logs_ap/p2_cpublit_ab.log`) — the pre-Stage-2 pair, to the byte, on a binary that now copies only
+dirty pages into aurora's mirror. So the merge moved neither the shipped GPU-quad picture nor the
+CPU-blit one, and both documented A/Bs are alive.
+
+### The host is not idle — a new, measured constraint on every future speed claim
+
+The **same binary on the same scene** read field CPU **46.9 / 61.8 / 69.9 / 75.5 ms** in four runs
+minutes apart. Two `B2B Studio` processes are pegging ~3 cores continuously on this machine. A new
+per-frame `TCPU` (`QueryThreadCycleTime`, calibrated once at startup, printed on the 30-frame line)
+tracks `CPU` within 1 ms, which rules out preemption: the spread is SMT/memory-bandwidth contention,
+and it is outside this project's control.
+
+Consequences, all of them now in `docs/ROADMAP.md` §2/§4:
+* a speed number is only evidence as an **interleaved pair on one binary**, never as one run against a
+  remembered one cross-session;
+* **phase 10's 30 fps assertion must carry a host rule** (quiet host, or min-of-N), because a ±30 %
+  swing is larger than every remaining candidate win except phase 5's;
+* the roadmap's old `78.8 ms` field figure was measured on a **lighter scene** than the gate's (its own
+  `[TLS Frame 2100]` says `50916 vtx … PC: SelectThread`, the gate's says `261681 vtx`), so phase 2's
+  "≤ 70 ms" target compared two different workloads and has been struck with the reason.
+
+### What is still unmeasured after this session
+
+The guest's **real** per-frame block demand (still the 321 000 cap — phase 4). Aurora's own per-draw /
+per-vertex cost (`Gfx` is 29.6 ms of the field, 53.1 of the deep field, never broken down — phase 3).
+Whether ±1 LSB holds beyond the four frames measured in Stage 2 (this session's changes were required to
+move **no** pixel, and the gate says they did not, which is a different claim than the LSB bound). And
+the shared present still has not run on an adapter without DXGI shared handles.
+
+### Reproduce this section
+
+```
+python tools/recomp_harness.py build-runner                     # must print 459 cached, 472 objects -> ABB99B95…
+pwsh tools/asset_preflight.ps1                                  # PASS
+pwsh tools/invariant.ps1 -Log logs_ap\gate_x.log                # PASS attempt 1, 1 680, CA211041/A8E78736
+pwsh tools/phase2_ab.ps1 -Frames 3520 -Tag x                    # the interleaved A/B: 4 shape-N + 1 shape-S pair
+pwsh tools/speed_report.ps1 -Log logs_ap\perf\x_S_new.log       # the table above, with a TCPU column
+```
+
+**When this is committed** (the owner's call — nothing in this session was): the three new files are
+`tools/gen_repl_gate.py`, **`recomp/tls_repl_gate_table.inc`** and `tools/phase2_ab.ps1`. The `.inc` is
+**generated** by `build-runner` but should be **tracked**, so a build does not dirty the tree and the
+gate's address list is reviewable in the diff — track-b's own rule. `build/`, `logs_ap/` and `port/`
+stay untracked.
+
+---
+
+## 5n. PHASE 4 ANSWERED — the frame we have been measuring is a TRUNCATED frame (2026-11-14, same session)
+
+**State: gate green.** Runner **`FC491055…`** (`ABB99B95` + the two phase-4 instruments), DLL
+**`24CBBE18…`**. `pwsh tools/invariant.ps1` **PASS attempt 1** at handover 1 680 with the instruments
+inert (`logs_ap/gate_p4.log`).
+
+### The two instruments (both inert without their env var)
+
+* **`TLS_BLOCKS_FROM=<frame>:<blocks>`** — raises the per-frame block budget only **from** a given guest
+  frame. The whole-run form is AP-BV's trap: `--blocks 2000000` makes *frame 0* eat 2 021 000 blocks and
+  the run never reaches frame 1 (40 minutes in `CXUncompressLZ`). The field question can only be asked
+  after boot, so the budget is frame-gated.
+* **`idl=`** on the per-30-frame line — after the frame's block running, is the guest at an idle address
+  with no run queue and no pending work? `idl=1` means the frame ended because the guest **yielded**;
+  `idl=0` means it was **cut** by the budget.
+
+### The answer, in five measurements
+
+1. **The guest never yields at the shipped budget.** In the gate's own run: **117 of 118** sampled
+   frames consumed exactly 321 000 blocks and **zero** frames ended idle. (321 000 = 300 000 + 5 000
+   + 4 × 4 000 of drains.) So the cap is not a ceiling the guest occasionally reaches — it is the thing
+   that ends every frame.
+2. **Its real demand is ≈5·10⁵ blocks per field frame.** Raising the budget only from frame 1890
+   (`logs_ap/perf/p4_*.log`), at guest frame 2100:
+
+   | budget | blocks | vtx | batches | CPU | total |
+   |---|---|---|---|---|---|
+   | 321 000 (shipped) | 321 000 | 261 681 | 70 | 85.1 ms | 122.0 ms |
+   | 400 000 | 421 000 | **310 956** | **127** | 115.0 | 200.0 |
+   | 500 000 | 521 000 | **314 094** | **143** | 127.1 | 194.0 |
+   | 600 000 | 621 000 | 314 061 | 150 | 153.3 | 227.4 |
+   | 1 200 000 | 1 221 000 | 314 427 | 143 | 167.6 | 252.6 |
+   | 2 400 000 | 2 421 000 | 313 038 | 145 | 160.1 | 231.1 |
+
+   Drawing **saturates by 400 000-500 000** (310 956 → 314 094 vtx, and nothing above 500k adds any).
+   The field-window mean goes **77.1 → 139.8 ms** at 500k: the frame we quote is a truncated frame's.
+3. **Where it waits.** Past saturation the sampled PC is **`0x805F50B0 (SelectThread+0x150)`** — the OS
+   idle loop, literally `while (*(0x8087F840) == 0) {}` — while `0x8087F840` is **non-zero** because the
+   *host* poked it (it ORs bit 0 in each frame to make the guest reschedule). `tls_is_system_idle()` then
+   reports "busy" and the runner keeps feeding blocks that do nothing: 1.2M and 2.4M cost the same wall
+   time as 700k, i.e. ~2 ns a block.
+4. **A complete frame costs 139.8 ms** at the field-window mean and **194 ms** at guest 2100 (was 77.1 /
+   122.0). That is the number 30 fps has to divide: **~4.2× (5.9× at the heaviest frames)**, not the
+   2.4× the roadmap carried before this measurement.
+5. **The picture depends on the budget — the gate's references are cap-specific.** Completing the frame
+   moves **both** references: content `CA211041…` → **`AA30EED4B4813B2F…`**, popup `A8E78736…` →
+   **`49F13D71EAE7A3E6…`** (`logs_ap/perf/p4_cap600_gate.log`, one run each — an **observation, not a
+   recorded reference**; a re-record would need two idle-host runs). The same guest frames draw far more
+   geometry: **2760: 300 513 → 407 781 vtx**, **3300: 163 710 → 320 877**. So the frame the gate has been
+   certifying since the cap was introduced is a frame the guest had not finished composing.
+
+### What this changes, and what it does not
+
+* **It changes the price of 30 fps.** Every "30 fps" sentence in this file written before this section
+  assumed a 78 ms frame; the complete frame is ~140 ms. 30 fps needs ~4.2×, and phase 5's emitter (2-2.5×
+  on track-b's own measurements) is no longer the whole distance.
+* **It does not change the gate's verdict.** Both references are reproducible, and this session's phase 2
+  merge — and `TLS_AURORA_SHARED=0` — reproduce them exactly at the shipped budget. What it changes is
+  what they *mean*: they certify a deterministic, truncated render.
+* **It creates a decision, stated for the owner in `docs/ROADMAP.md` §3**: raise the shipping budget to
+  ~5·10⁵ (a complete frame, 1.8× the cost today, both references re-recorded), or keep 321 000 until
+  phase 5 has made the guest fit. The roadmap assumes the latter, which is why phase 5's exit criterion
+  now names its block budget.
+* **It records a trap:** the idle-loop spin past 5·10⁵ blocks looks like an optimisation target. At the
+  shipped budget **it does not exist** (every sampled frame is 100 % real work), so no session should
+  spend one on it until the budget rises.
+
+### Reproduce
+
+```
+# the ladder: budget from frame 1890 only, then read the per-frame rows
+$env:TLS_BLOCKS_FROM='1890:500000'
+build\recomp\tls_runner.exe --window --minimized --novsync --fps 60 --frames 2200
+# did the guest yield?  look at idl= on the [Runner] Frame lines (0 = cut by the budget)
+# where does it wait?   TLS_PC_HIST=1 TLS_PC_HIST_FROM=2100, then the top-PC block
+# the picture question: TLS_BLOCKS_FROM='1890:600000' + the gate's script and shot list
+```
+
+---
+
+## 5o. THE ARCHITECTURE BASELINE WAS WRONG — `-march=x86-64-v3` is 35 % of the guest CPU, and it is free (2026-11-14, same session)
+
+**State: gate green, and the field is faster than this file has ever recorded it.** Runner
+**`2B07723D…`**, DLL **`24CBBE18…`**. `pwsh tools/invariant.ps1` **PASS attempt 1** at handover 1 680
+with the **unchanged** references (`logs_ap/gate_v3.log`).
+
+### What was wrong
+
+The 459 lifted chunks had been compiled at `-O1` for **generic x86-64** since the project began. Every
+measurement in this file that says "the guest is code-shape bound" was taken on code the compiler had
+been told to keep portable to a 2003 CPU. Nobody had written the *instruction set* down as a thing to
+A/B — `-O2` was tested (and lost 9 %), so the optimisation level looked settled and the architecture
+looked like a constant.
+
+### The measurement (interleaved pairs, one scene, one script, 2200 frames)
+
+| arm | field CPU | field Gfx | field total | fps | guest 2100 CPU |
+|---|---|---|---|---|---|
+| generic x86-64 (`TLS_CFLAGS_CHUNKS=`) | 46.95 / 46.13 ms | 30.07 / 34.87 | **78.53 / 82.58** | 12.7 / 12.1 | 74.5 / 74.0 ms |
+| **`-march=x86-64-v3`** | **30.54 / 30.33** | 28.77 / 27.38 | **60.87 / 59.22** | **16.4 / 16.9** | **43.8 / 45.9** |
+
+Drawing is **bit-identical** (261 681 vtx at guest 2100 on both arms), the gate PASSes at the unchanged
+references on attempt 1, and `-march=native` on this i7-13620H (GCC reports `-march=alderlake`,
+AVX2+BMI2, no AVX-512) produced a **byte-identical binary** to `x86-64-v3` — so the ISA *level* is the
+whole win, and it is portable to any Haswell-or-later x86-64.
+
+### What it is now
+
+| | before | after |
+|---|---|---|
+| field | 78.0 ms / 12.8 fps | **60.7 ms / 16.5 fps** |
+| deep field | 114.5 / 8.7 | **82.5 / 12.1** |
+| guest CPU field / deep | 46.9 / 61.4 ms (60 %) | **30.2 / 36.1 ms (50 %)** |
+| complete (untruncated) field frame | 139.8 ms | **95.1 ms** |
+| 30 fps from here | 4.2× | **1.8×** truncated, **2.9×** complete |
+
+### Changes, and the rule that follows
+
+* `tools/recomp_harness.py`: **`-march=x86-64-v3` is the DEFAULT for the chunks**;
+  `TLS_CFLAGS_CHUNKS` / `TLS_CFLAGS_SUPPORT` override it for an A/B, and the flag string is **stamped**
+  into `build/recomp/cflags.stamp` so a changed flag set forces a full recompile (459 chunks, ~6 min).
+  Without that stamp an incremental build relinks objects built under the old flags and reports a hash
+  that means nothing.
+* **`-O2` under v3 was tested the same session and LOSES**: 30.26 / 30.45 ms field CPU at `-O1` against
+  31.33 / 32.04 at `-O2` (interleaved pairs, `logs_ap/perf/o2_*.log`), and the `Gfx` column was 6 ms
+  worse in both arms. So the historic "`-O2` costs the chunks" result survives the ISA change and `-O1`
+  stays. **Still untested**: `-flto` (the link step would need it too, and a 472-object LTO link is an
+  unknown), and `-march` on the **support** objects (`recomp/*.c` — where our own layer lives, and where
+  the `Gfx` term comes from). Each is a ~10-20 minute experiment and each is a *candidate*, because the
+  baseline moved.
+* **The harness bug that cost one build**: `TLS_CFLAGS_*` was passed as a single argv element, so
+  `'-march=x86-64-v3 -O2'` reached `cc1` as one flag and every chunk failed with *bad value 'x86-64-v3
+  -O2' for '-march='*. The string is now split into argv words. The first failed build cost 6 minutes
+  and printed "one or more chunks failed to compile" — the compiler's own message was in the console,
+  not in the summary, which is why it took a second run to see it.
+* **The general lesson, and it is invariant 3's cousin**: a constant that nobody has written down as an
+  experiment is not a measurement. `-O1` had been chosen by measurement; the architecture had been
+  chosen by default, and it was worth more than either phase this session.
+
+### Reproduce
+
+```
+$env:TLS_CFLAGS_CHUNKS=''                 # the generic-ISA control
+python tools/recomp_harness.py build-runner   # 459 chunks, ~6 min
+# then the A/B pairs, 2200 frames each, alternating arms:
+#   TLS_AURORA=1 TLS_AURORA_PUBLISH=1 TLS_PRESENT_SPLIT=1 + the gate's script
+python tools/recomp_harness.py build-runner   # no env var = the shipped v3 default
+```
+
+
+---
+
+## 5p. PHASE 5 OPENED BY A PROFILE — and the phase's own name was the first casualty (2026-11-14, same session)
+
+**State: gate green on a new instrumented runner.** Runner **`E52B3D09…`**, DLL **`24CBBE18…`**.
+`pwsh tools/invariant.ps1` **PASS attempt 1** at handover **1 680** with the **unchanged** references —
+content `CA211041…` 38.17 / 0.00 %, popup `A8E78736…` 89.86 / 1.85 %, save 1 348 992 / 29 344
+(`logs_ap/gate_p5.log`). The two instruments added to the runner are **inert without their env vars**,
+and that gate run is the check that says so.
+
+This section is written because the phase it opens was **re-scoped by measurement in its first session**,
+and the next session must not spend three sessions implementing the two changes the roadmap used to name.
+
+### 1. The two flag experiments §5o left open — both answered, neither a win
+
+| candidate | result |
+|---|---|
+| **`-flto`** (chunks + link) | **not available**: the bundled **GCC 16.2.0 was built without LTO**. `-flto` at compile gives `cc1.exe: error: LTO support has not been enabled in this configuration`, and its `Configured with:` line has no `--enable-lto`. The 459 chunks fail to compile in 4 s. **This is not "unmeasured", it is unavailable without a different compiler** |
+| **`-march=x86-64-v3` on the SUPPORT objects** (`recomp/*.c`, where the GX layer lives) | **inside the noise.** Interleaved pairs, gate script, 2 200 frames: field CPU **34.18** (34.15 / 34.21) for the shipped generic support objects against **33.55** (32.95 / 34.16) for v3 support objects; `Gfx` 24.57/27.28 vs 24.29/25.95. The same binary read **1.2 ms apart between its own two reps**, so a 0.6 ms mean difference is not resolvable. `logs_ap/perf/sup_*.log`. **The support default stays generic** |
+
+The negative result is worth as much as a positive one here: §5o's list said each remaining candidate
+was plausible "because the baseline moved". One was unavailable and one was worth nothing, and both are
+now off the list instead of in the next session's plan.
+
+### 2. A real defect in the flag stamp, found by using it
+
+Setting up the support-object A/B exposed **two bugs in one mechanism** in `tools/recomp_harness.py`:
+
+* an **empty** override (`TLS_CFLAGS_SUPPORT=`, and the same for `TLS_CFLAGS_CHUNKS=`) re-stamped the
+  file but did **not** force a recompile, because the guard also required non-empty flags
+  (`if force_support and support_flags`). §5o's own documented "generic ISA control" recipe would
+  therefore have relinked **v3 objects** and reported a hash that meant nothing;
+* the stamp was written **before** compiling, so it recorded the *requested* flags rather than the flags
+  the objects on disk were built with. Once one rebuild was skipped the stamp could never detect the
+  mismatch again.
+
+Together they produced the tell: restoring the shipped binary gave **`6D10460D…` instead of `2B07723D…`**,
+and the only visible symptom was the *absence* of `Compiling …` lines. Both are fixed: an empty flag
+string forces that scope's rebuild, and the stamp is written **only after a successful link**. A clean
+after-fix rebuild of all 459 chunks reproduced **`2B07723D…` byte-for-byte**, which also proves the build
+is deterministic.
+
+### 3. Instrument A — `TLS_PERF_SPLIT`: where the frame's CPU is, per block
+
+`rdtsc` brackets around every 8th `dolrecomp_call`, plus a batch of 4 096 `dolrecomp_find_original`
+calls to price the lookup (it is pure, so timing it changes nothing). Printed on the 30-frame line as
+`| Split: in-call X ms chassis Y ms lookup Z ns/N`.
+
+| frame | CPU | in-call | chassis | lookup |
+|---|---|---|---|---|
+| 2 100 | 48.11 ms | **48.25 ms** | −0.14 ms | **1.6 ns** |
+| 2 190 | 46.54 ms | 44.08 ms | 2.46 ms | 1.5 ns |
+
+**Read it as: the per-block chassis is ≈ 0.** The loop bookkeeping, the idle predicate, the three watch
+hooks and the address→function lookup do not cost a millisecond's worth of the field frame — and the
+lookup is **1.6 ns**, i.e. the 459-entry lookup chain phase 2 worried about is free. The one chassis term
+that does show up in the profile is the **replacement gate** (3.6 %, §4).
+
+**Consequence, stated plainly because the plan said the opposite: direct-threaded block exits cannot give
+phase 5 what it was promised.** There is no chassis to remove. (The emitter's cross-chunk call path is
+also, separately, **dead code**: `emit_set_chunk_table()` is never called by the pipeline, so
+`tools/chunk_shape.py` counts **0** emitted direct cross-chunk calls in 510 MB of generated C. Wiring it
+up would still be worth only the small chassis remainder, and it would need the HLE replacement
+addresses excluded — not a phase, a footnote.)
+
+### 4. Instrument B — `TLS_PROFILE`: a 200 µs sampling profiler, and the field profile
+
+A sampler thread suspends the CPU thread every ~200 µs, reads `RIP` with `GetThreadContext`, and stores
+it; the main thread arms it only for the CPU phase of frames `TLS_PROFILE_FROM..TLS_PROFILE_TO`. Raw
+samples go to `logs_ap/profile_rips.bin` and are symbolized **offline** by `tools/profile_map.py`
+(`nm -n` of the same exe, RVAs on both sides because the exe is ASLR-relocated at run time). About 140
+lines of instrument, no dependency on symbols at run time, and the same dump can be re-aggregated
+without another run.
+
+**Two valid field runs** (38 107 and 53 954 samples, both `Seq: Game`, `idl=0`):
+
+| owner | run 1 | run 3 |
+|---|---|---|
+| **our GX CPU pipeline** (`xf_*`, `decode_single_vertex`, `clip_and_emit_triangle`, `gx_pipeline_*`, `d3d11_*`) | **26.4 %** | **27.4 %** |
+| **guest FP + paired-single helpers** (`ppc_psq_*`, `psq_*`, `fma`, `paired_*`) | **18.5 %** | **19.7 %** |
+| **lifted guest code** (`func_*`, `loop_*`) | **19.5 %** | **19.0 %** |
+| **guest memory path** (`mem_read*`, `mem_write*`, `resolve_addr`) | 9.8 % | 10.1 % |
+| **dispatch chassis** (`tls_run_blocks`, `dolrecomp_*`) | 8.6 % | 8.0 % |
+| **probe hooks** (`tls_store_note`, `tls_record_recent_call`) | 5.5 % | 4.5 % |
+| outside this exe (aurora DLL / Dawn / OS) | 8.9 % | 8.2 % |
+
+Top single functions, run 1: `xf_channel_colour` **7.3 %**, `tls_run_blocks` 5.0 %, `decode_single_vertex`
+4.8 %, `mem_read32` 4.4 %, `dolrecomp_dispatch_replacement` **3.6 %**, `tls_store_note` **3.3 %**,
+`clip_and_emit_triangle` 3.2 %, `ppc_psq_load` 2.9 %, `gx_pipeline_feed_byte` 2.8 %, `ppc_psq_store`
+2.6 %, `tls_record_recent_call` **2.2 %**, `fma` 2.1 %, `d3d11_efb_copy_to_guest` 2.1 %.
+
+**What this says.** The lifted guest code — the only thing an emitter change can touch — is **19 %** of the
+frame. The largest single block is **our own GX CPU pipeline at 27 %**, of which
+`xf_channel_colour` alone is 7.3-7.6 %: it is called **unconditionally for every vertex** (channel 1, for
+the TEV's RASC input) and it does the full normal-matrix transform, a normalize (sqrt), and two light
+loops before it can return 0. Second is the **paired-single/FP emulation path at ~19 %**, which is guest
+SIMD shifting work onto helpers. Third are **probe hooks that are supposed to be inert** — a per-store
+call and an unconditional "recent call" ring — at **4.5-5.5 %**.
+
+**Phase 5's ordering, therefore, is now: probe hooks → GX per-vertex path → FP/PS helpers → memory path,
+with the emitter's code shape as one row rather than the phase.** Each of those has an env A/B and the
+gate; none of them needs a re-lift.
+
+Two of them need a *decision* before they need a patch, and that is why neither was touched this session:
+`tls_store_note` **cannot** be removed (the phase-2 dirty-page resync is fed by it — 3.3 % is the price of
+that mechanism), and `tls_record_recent_call` is a **6-store ring written on every dispatch** (~1.2-2.2 %)
+whose *only* consumer is the crash post-mortem. Making it opt-in would buy about a millisecond and would
+also mean a crash no longer explains itself; that trade belongs to the owner, not to a profiling session.
+The GX per-vertex path is the honest first target: `xf_channel_colour` is called **unconditionally for
+every vertex** and does its normal-matrix transform, normalize and two light loops *before* the branch that
+can return 0 — a reordering question first, and a picture question second.
+
+*A first attempt at pricing the hooks directly (`-DTLS_PERF_NOWATCH` and `-DTLS_PERF_NO_REPLGATE`, five
+arms in one interleaved pass) is **unreadable and is not quoted as a number**: the middle two arms took
+95 s and 93 s against 77-79 s for the others, i.e. the host drifted inside the pass, and the
+"gate removed" arm read 7 ms *slower* than the baseline, which no mechanism can cause. The profile's
+2-3 % for those hooks stands on its own sampling; if it is ever worth acting on, the A/B needs one pair
+per pass, not five arms.*
+
+### 5. Two invalid runs, and the rule they re-taught
+
+The second profile run profiled **the title screen** — `Seq: Titl`, 2 154 vtx at guest 2 100 — because it
+was launched from a **fresh shell with no environment**: no `TLS_INPUT_SCRIPT`, no `TLS_AURORA`. That is
+§5c.37 B verbatim ("environment variables do not survive between shell invocations"), and the only reason
+it was caught is that the profile's own `Seq:`/`vtx` line was checked before believing the ranking. Its
+numbers are in this section's table only to be *excluded*.
+
+The third run was valid (`Seq: Game`, `idl=0`) but drew **50 910 vtx at guest 2 100 where the first drew
+261 681** — same script, same environment, same 2 200 frames. So the *field window's workload* is not
+reproducible across runs even though the gate's two reference frames are byte-reproducible. **A speed or
+profile claim must quote the run's own `vtx`.** Two profiles are comparable only when `Seq:` and `vtx` agree
+in magnitude; the owner aggregates above are within 1-2 points despite that, which is why they are stated
+as a range.
+
+### 5b. The gate's attempt number lives in the summary TSV, not in the console block
+
+Worth recording because it nearly went into this file wrong. The first gate run on the new runner
+(`logs_ap/gate_p5probe.log`) printed a **PASS** block on the console, and that block does *not* say which
+attempt matched. Its summary TSV says: attempt 1 reached Game at 1 680 but hashed
+**`A3229B19…` / `BA7275C8…`** (luma 42.23 / 29.79) and attempt **2** hashed the references. So that run was
+a **PASS on attempt 2**, which is weaker evidence than the rule wants — and the console alone would have
+been read as attempt 1. The gate was re-run (`logs_ap/gate_p5.log`) and PASSed on **attempt 1** (a single
+row in the TSV, reference hashes). **Read `.summary.tsv`, not the console, when the attempt number
+matters.**
+
+### 6. What this session did NOT do
+
+* **No emitter change was written.** That is deliberate: the measurement that would have justified one
+  says it is worth at most the 19 % of the frame in lifted guest code, and the top of that list is a
+  7.3 % per-vertex lighting call in our own layer.
+* **No picture change, no re-record.** Every tree change was an instrument (inert without its env var), a
+  build-harness fix, or documentation.
+* **The `-flto` and support-`-march` results are single-session negatives**, and the support `-march` A/B
+  was one pair per arm per rep on a host whose own variance is 1.2 ms — see the numbers in §1 if it is
+  ever re-tried.
+
+### 7. Reproduce this section
+
+```
+python tools/recomp_harness.py build-runner                 # must print codegen flags: chunks '-march=x86-64-v3'
+pwsh tools/asset_preflight.ps1                              # PASS
+pwsh tools/invariant.ps1 -Log logs_ap\gate_x.log            # PASS attempt 1, 1680, CA211041/A8E78736
+
+# the chassis split (instrument: E52B3D09)
+$env:TLS_PERF_SPLIT='1'   # + TLS_AURORA=1 TLS_AURORA_PUBLISH=1 TLS_INPUT_SCRIPT=<gate script>, 2200 frames
+# read `| Split: in-call .. chassis .. lookup ..` on the [Runner] Frame lines
+
+# the profile (check Seq: Game and vtx before believing it)
+$env:TLS_PROFILE='1'; $env:TLS_PROFILE_FROM='1890'; $env:TLS_PROFILE_TO='2190'
+build\recomp\tls_runner.exe --window --minimized --novsync --fps 60 --frames 2200
+python tools/profile_map.py -Top 30 -Category
+
+# the code shape of the lift itself
+python tools/chunk_shape.py
+```
+
+### 8. Changes (files) — 0 changes to `src/`
+
+`recomp/host_runner.c` (the two instruments: split + sampler, both inert), `tools/profile_map.py` (new),
+`tools/chunk_shape.py` (new), `tools/flag_ab.ps1` (new: interleaved A/B for two *different* binaries, with
+the hashes printed), `tools/recomp_harness.py` (the flag-stamp fix + `TLS_LDFLAGS`), `docs/ROADMAP.md`
+(§2 rows, phase 5 re-scoped, §4, §6), `AGENTS.md` §0, `docs/CANONICAL_HASHES.md`, this section.
+
+### 9. The first profile-driven change was WRITTEN, MEASURED ON A QUIET HOST, AND REVERTED: no resolvable win
+
+`xf_channel_colour` is the top single function in the field profile (7.3-7.6 % of CPU, §4). It
+transforms and normalises the vertex normal (3x3 multiply, a sqrt, three multiplies) for **every
+vertex and every channel**, but the normal is only read inside `xf_light_channel`'s light loops, and
+it tests "channel 1 is zero below two colour channels" *after* the lighting it discards. The
+value-preserving fix (both tests moved ahead of the work; `TLS_XF_NO_FASTCHAN=1` restoring the old
+order) is kept at **`logs_ap/fastchan_gx_pipeline.c`** and is **not in the tree**.
+
+**The measurement finally happened** (the owner closed the game that was occupying the host). Four
+runs, interleaved A/B on ONE binary (`F3279DB2`), gate script, 2 200 frames, **4/4 valid**: every arm
+reached `Seq: Game` at handover **1 680** and drew **261 681 vtx** at guest 2 100, `Gfx` 29.4-30.3 ms
+in all four. Field CPU:
+
+| rep | fast path | `TLS_XF_NO_FASTCHAN=1` | difference |
+|---|---|---|---|
+| 1 | 115.12 ms | 117.89 ms | **−2.77** |
+| 2 | 117.93 ms | 115.90 ms | **+2.03** |
+
+**The pairs disagree in sign, so the effect is inside the noise: no evidence of a win, and the change
+was reverted** (rebuild reproduces `E52B3D09…` exactly). The likely reason is mechanical and worth
+carrying forward: **the game lights both channels**, so `need_normal` is true for the vertices that
+matter and the skipping branch rarely fires. That redirects the next attempt to the *other* half of
+the idea: channel 1's lighting is only observable when an **enabled TEV stage selects `colorchan ==
+1`** (`s_tev_orders[i].colorchan`, parsed at `gx_pipeline.c:2124/2130`), so *not computing it at all*
+when no stage selects it would remove the whole 7.3 %, not the dead normal. That is a semantic
+argument (TEV cannot read what no stage selects) and needs the gate before it is believed — but it is
+a bigger and better-founded change than the one measured here.
+
+**And the numbers in that table are why the absolute values are marked void**: see §11 — this
+machine's guest CPU was reading **11×** slower than it had that morning, on the shipped binary, in the
+same session.
+
+### 10. The A/B harness now refuses to summarize a run that never entered the field
+
+`tools/flag_ab.ps1` gained three things, each because of a mistake made in this session:
+
+* **a reach check** — every row carries `Handover`, `Seq` and `Vtx2100`, and a run is *valid* only
+  when `Seq: Game` appears at the expected handover (default 1 680) with `vtx >= MinVtx`. The summary
+  prints the invalid runs instead of averaging them, and it prints **within-pair differences** rather
+  than arm means, because the pair is the evidence and the host drifts across the pass. Earlier in
+  this session four runs that never left the title (handover 780, 2 154 vtx) were about to be quoted
+  as a measurement; this check is the cost of that lesson;
+* **`-ArmEnv`** — per-arm environment, so a runtime switch can be measured **on one binary** (the
+  strongest form of the pair: identical bytes, different path). `-ArmEnv "NONE,TLS_XF_NO_FASTCHAN=1"`;
+* **`-DryRun`**, after the arm parsing silently collapsed two arms into one.
+
+The parsing bug is worth one line because it will happen again: the local was named `$armEnv` and the
+parameter `$ArmEnv`, and **PowerShell variable names are case-insensitive**, so the ArrayList was
+re-bound to the `[string]` parameter and printed `need at least two arms`. The local is `$envList`.
+
+### 11. HOST LOAD MOVES THE GUEST'S ENTRY PATH — a stronger statement than "±30 % timing noise"
+
+This session's host rule said contention swings a *fixed workload* ±30 %. Today it was measured
+moving the **workload itself**. The same binary, script, environment and frame count reached
+`Seq: Game` at guest frame **780, 960, 1080, 1380 and 1680** in different runs, and guest frame 2 100
+drew between **9 846 and 404 706 vtx** — because a load-slowed host makes the scripted presses land on
+a different attract-screen state, so the run enters the field at a different point and a different
+scene is on screen at any given frame.
+
+Consequences, all of them now enforced by the harness rather than remembered:
+
+* a field speed number requires the run to reach the **gate's** handover (1 680) and to draw real
+  geometry at the anchor frame — `flag_ab.ps1` now checks both and labels the rest INVALID;
+* the **gate itself fails on a loaded host** (three attempts, three different handovers, white-out
+  frames) — that is the retry policy doing its job, not a picture regression, and it is why the
+  parked change in §9 could not be landed;
+* before any measurement, `pwsh tools/host_quiet.ps1` - it samples every other process for 3 s and
+  FAILs any single process above **half a core sustained**. On this session's host it measured a game
+  at **206 % of one core** (6.17 CPU-s in 3 s) and refused; `tools/flag_ab.ps1` now runs that check as
+  a **precondition** and will not start an A/B while it fails (`-Force` exists only for a run whose
+  numbers will not be quoted). **Wait for the host to be quiet; do not average through it.**
+
+#### 11b. The machine's PEAK state also goes away — 11×, measured with a control run
+
+After the game was closed the host was quiet (max 10 % of one core, `host_quiet.ps1` PASS) and the A/B
+in §9 was run. Its absolute numbers were **~3.4×** the morning's (`field CPU 115-118 ms` against 30-34;
+a 2 200-frame run took **296 s** against 79). A control run settled what that was: the **shipped
+baseline `2B07723D`** — a binary that measured frame 300 at **8.4-9.9 ms CPU** this morning — now
+measured **110.28 ms** at frame 300 and **118.96 ms** at frame 390, with `Gfx` normal (12.69 / 29.15)
+and `TCPU` agreeing with `CPU` (108.21 / 112.64), i.e. the thread really ran that long. Power scheme
+High performance, `CurrentClockSpeed` reported at base 2 400 MHz, no other process above ~10 % of a core.
+
+So on this laptop the guest-CPU operating point can drop by an order of magnitude **while every
+instrument says the machine is idle**, and `Gfx` (GPU-bound) does not move, which is what makes it so
+easy to mistake for a code regression. **Consequences for the next session:**
+
+* absolute field numbers from before and after such a transition are **not comparable at all** — the
+  ±30 % rule understates this by a factor of twenty;
+* a **pair** is still meaningful inside one regime (that is why §9's verdict stands), but a pair whose
+  arms straddle the transition is not;
+* the remedy is a **reboot / power-cycle**, not patience. If a field CPU figure arrives at 3-10× the
+  table value, check that first, and take a control run with `2B07723D`
+  (`build/recomp/ab/abl_base.exe`) before suspecting the change under test. A 600-frame control costs
+  about a minute.
+
+### 12. Every lifted store pays the store hook TWICE — found by reading the two call sites, not by profiling
+
+`tls_store_note()` is 3.3 % of the field CPU in the profile, and the profile cannot say why it is that
+expensive: the answer is that it runs **twice per lifted store**.
+
+* `tools/DolRecomp/src/cpu/cpu.h`'s inline `mem_write32/16/8` call `tls_store_note(0, addr, value)`
+  *before* resolving the address (the cia is not known there);
+* the emitter also emits `tls_store_note(0x<cia>u, ea, value)` beside every store it lifts, because
+  that is the only place the instruction's own address exists (5c.45 G).
+
+So a lifted store does both. Measured on one chunk: **706 emitted `tls_store_note` calls against 681
+emitted `mem_write32` calls** - a 1:1 pairing, on top of the inline call inside each of them. The
+dirty-page marking is idempotent so the picture and the resync are unaffected, but the hook's cost and
+its counter are both doubled: **`tls_store_note_calls` = 605 564 373 over 400 frames is ~2 calls per
+store**, and the real per-frame store count is about half what that number suggests.
+
+The fix is well scoped and needs a re-lift (an emitter change, not a layer change): emit a
+`mem_write32_raw()` that skips the inline note, so a lifted store notes exactly once with its own cia,
+while HLE and interpreted stores keep the inline call. **It also re-baselines a gate**: `tools/asset_preflight.ps1`
+asserts `StoreWatch calls >= 500 000 000`, which counts the doubled calls, so the number must be
+re-recorded in the same change and the reason written down. Expected value ≈ **1.5 % of field CPU**
+(half of 3.3 %) plus half the page-marking work; not measured, because the host could not run a valid
+pair (§11).
+
+---
+
+## 5q. THE 11× REGIME LOSS, DECOMPOSED: THE FRAME'S "CPU" IS A GPU-PATH BLOCK, AND THE dGPU SITS AT 210 MHz WHILE IT DRAWS (2026-11-14, evening)
+
+**State: NO code change, NO picture change, gate NOT re-run.** This session's job was to say *what the slow
+regime is*, because every phase-5 number is void inside it. The measurements below are solid; the two causal
+mechanisms at the end are **hypotheses, and neither is proven**.
+
+### 1. The prescribed first step, run and failed — the reboot has not happened
+
+`pwsh tools/host_quiet.ps1` → **PASS** (0.68 CPU-s by other processes in a 3 s window, max 8 % of one core).
+Then the control run, `build/recomp/ab/abl_base.exe` (**`2B07723D…`**) 600 frames, gate script
+(`TLS_AURORA=1 TLS_AURORA_PUBLISH=1 TLS_PRESENT_SPLIT=1`, `logs_ap/perf/control_p5s2.log`):
+
+| frame | CPU | Gfx | TCPU |
+|---|---|---|---|
+| 300 | **121.82 ms** | 21.70 | 112.93 |
+| 390 | 120.59 | 34.34 | 113.62 |
+
+Against `8.4-9.9 ms` this morning and §11b's own 110.28 ms. **The slow regime is still in force.** Uptime at the
+start of this session was **9 h 48 m** (boot 12:33) — the machine had not been rebooted, so §11b's prescription
+was not executed. Nothing in this section is an absolute speed number, and no phase-5 A/B was run.
+
+### 2. The split: before the scene draws the frame is 99.9 % in-exe; after it, 85-95 % is outside the exe
+
+The title screen starts **drawing** at guest frame ≈ 195 (the aurora shared/dirty path arms at that moment,
+`[AuroraDirty] armed`, `[AuroraShared] ARMED`). Sampling the same binary on both sides of that line
+(`TLS_PROFILE=1`, `E52B3D09…`):
+
+| run | frames | CPU | samples | outside the exe |
+|---|---|---|---|---|
+| aurora, **before** the scene draws | 40-150 | 32-39 ms | 6 764 | **0.13 %** (9) |
+| aurora, **after** | 210-290 | 113-137 ms | 54 567 | **85.26 %** (46 526) |
+| **layer** (`TLS_AURORA` unset), after | 210-290 | 112-115 ms | 43 608 | **94.83 %** (41 355) |
+
+The pre-draw profile is *in-exe* and looks like a loading phase: lifted guest code 53.5 %, dispatch chassis
+20.4 %, probe hooks 19.9 % (`tls_store_note` 15.1 %, `tls_record_recent_call` 4.8 %), memory path 5.1 %.
+The post-draw profile is the opposite: the guest work is **1.4 %** of the samples.
+
+**The layer run is the important one**: aurora was **not loaded** in it (`[Runner] no aurora device`), so 94.8 % of
+that frame's CPU is the **D3D11 driver / OS**, not aurora and not Dawn. The block is on the GPU path in both
+renderers.
+
+### 3. It is not the present, and it is not new guest work
+
+* `TLS_PRESENT_SPLIT=1` on the same frames: **feed 0.96 ms, readback 0.53 ms, fence wait 0.00 ms, blit 0.06 ms**
+  (means of 100). The present machinery is not the 80-100 ms.
+* The morning's own log for the same script and the same guest frames (§5p's `profile_run3`, fast regime):
+
+  | frame | 30 | 90 | 150 | 180 | 210 | 240 | 270 |
+  |---|---|---|---|---|---|---|---|
+  | morning CPU | 12.56 | 14.11 | 12.19 | 9.99 | **7.14** | 6.35 | 6.99 |
+  | this evening CPU | 38.71 | 35.80 | 39.34 | 32.84 | **137.25** | 130.32 | 133.45 |
+
+  Same 321 000 blocks, same 516 vtx, same script. So there are **two** effects, not one: a **~3×** slowdown
+  *before* anything is drawn (Gfx 0.30 ms there, so no GPU work is involved — this one is in-exe and is the
+  machine's own state), and a **~16×** one once the scene draws (a driver block, §2).
+
+### 4. The dGPU never leaves its minimum clock while it draws — measured
+
+`nvidia-smi` sampled every 4 s during a 400-frame run of `2B07723D…` (same script):
+
+```
+P4, 210 MHz, 25 %, 13.0 W, 57     <- frames 210-390: CPU 113.59 / 118.08 / 118.22 ms, Gfx 21-32 ms
+P4, 225 MHz, 22 %, 12.8 W, 57
+P4, 255 MHz, 33 %, 13.0 W, 58
+P4, 210 MHz, 32 %, 13.0 W, 58
+P4, 210 MHz, 40 %, 13.3 W, 58
+```
+
+`clocks.max.graphics` is **3 105 MHz**; the active throttle reason is **GpuIdle**; the card is on **AC**
+(`PowerOnline=True`, 98 %, High performance, the "Best performance" power-mode overlay). At 210 MHz the GPU is
+~15× slower than at boost, and 22-41 % *engine utilisation* while the clock does not rise is the tell.
+
+Two related facts, both measured, neither yet causal:
+
+* the **Intel UHD Graphics iGPU is disabled**: `Status = Error`, `ConfigManagerErrorCode = 22`. The desktop runs
+  on the RTX 4060 alone. (Whether that predates the loss is not known.)
+* `nvidia-smi -lgc` is **refused** for this user (no administrator rights, exit 4), so **the one experiment that
+  would settle causality — lock the clocks, re-measure the same 300 frames — could not be run**.
+
+### 5. A candidate trigger, and it is only a candidate
+
+Every `Kernel-Power` Modern-Standby transition of the day was listed. The **last known-good measurement** is
+`profile_run3.log` (frame 300 = **7.96 ms CPU**), written at **20:15:06**; the machine entered and exited
+**Modern Standby at 20:15:25**, nineteen seconds later, and **every run after that is slow** (`gate_p5` at
+20:27, the fastchan gate at 21:17-21:26 which failed three attempts, the A/B at 21:30-22:00 at 115-118 ms,
+`control_2B07723D` at 22:15 at 110.28, and this session's 113-121 ms). But **earlier standby cycles did not
+break it** — the `sup_*` A/B at 19:44 was fast, after the 19:27 standby — so an S0ix cycle alone is not
+sufficient. **Standby is a candidate, not a cause.**
+
+### 6. What this changes, and what it does not
+
+* **It changes how the frame's CPU column must be read in this regime.** 85-95 % of it is a driver block that has
+  nothing to do with the guest. So (a) a profile taken now is **not comparable** to §5p's field profile — its
+  outside-exe share (8-9 % there) is a **regime indicator** and belongs beside `Seq:`/`vtx` as an
+  admissibility field; (b) a phase-5 A/B run now measures a small effect riding on a 4× floor, which is exactly
+  the "±30 % host rule" failure mode in a bigger form.
+* **It does not change the phase-5 ordering.** The in-exe profile is what phase 5 optimises, and §5p's ranking
+  was taken in the fast regime; the pre-draw profile above is a *loading-phase* shape (store-hook heavy) and not
+  a field shape.
+* **The 10-second pre-flight for the next session** (before any measurement, along with `host_quiet.ps1`):
+  start the 300-frame title run and sample `nvidia-smi --query-gpu=pstate,clocks.current.graphics,
+  clocks.max.graphics --format=csv` twice while it draws. **If the GPU is at 210-255 MHz when frames 210-390 are
+  running, the machine is in this regime** — stop, reboot, do not measure.
+* **The reboot is prescribed, still unverified.** No log in this dossier records the regime before and after a
+  reboot, so "a reboot is the remedy" is a plausible prescription, not a measurement. If the next session
+  reboots and the same 300 frames still read ~110 ms with the GPU at 210 MHz, then the regime is the driver's
+  clock policy for a **minimised** window and the fix is host-side (NVIDIA power management, or an
+  administrator running `nvidia-smi -lgc`), not a reboot.
+
+### 7. Reproduce
+
+```
+# the regime check (what a session must do first)
+pwsh tools/host_quiet.ps1
+$env:TLS_AURORA='1'; $env:TLS_AURORA_PUBLISH='1'
+$env:TLS_INPUT_SCRIPT='600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
+build\recomp\ab\abl_base.exe --window --minimized --novsync --fps 60 --frames 600   # frame 300 CPU
+# and, in a second shell while it runs:
+nvidia-smi --query-gpu=pstate,clocks.current.graphics,clocks.max.graphics,utilization.gpu,power.draw --format=csv
+
+# the split (instrumented runner E52B3D09)
+$env:TLS_PROFILE='1'; $env:TLS_PROFILE_FROM='40';  $env:TLS_PROFILE_TO='150'   # pre-draw  -> in-exe
+$env:TLS_PROFILE_FROM='210'; $env:TLS_PROFILE_TO='290'                         # post-draw -> outside exe
+build\recomp\tls_runner.exe --window --minimized --novsync --fps 60 --frames 300
+python tools/profile_map.py -Top 8 -Category
+
+# the same post-draw profile on the hand-rolled layer (aurora not loaded)
+Remove-Item Env:\TLS_AURORA,Env:\TLS_AURORA_PUBLISH
+```
+
+### 8. Still not measured
+
+Whether locking the GPU clock restores the fast regime (needs an administrator). Whether a reboot does
+(nobody has logged it). Whether the iGPU's disabled state predates the loss. What the 3× in-exe pre-draw
+slowdown is (a CPU-state effect, a different loading workload, or both — the block count and vtx are equal,
+which is evidence for the former and not proof). And the phase-5 targets from §5p are **all still unmeasured in
+this regime by design**.
+
+### 9. RESOLVED, same session: it was WinMM's joystick enumeration — the machine was never slow
+
+**Runner `9D057341…`** (the fix), gate **PASS attempt 1** at the unchanged references
+(`logs_ap/gate_joy.log` + its `.summary.tsv`: handover 1 680, `A8E78736…` / `CA211041…`, save
+1 348 992 / 29 344). Field back to **60.64 / 62.25 ms (16.5 / 16.1 fps)**.
+
+The block in §2-§4 is **`joyGetPosEx`**, called twice per frame for `JOYSTICKID1..JOYSTICKID2` in
+`recomp/replacements.c: tls_service_controller_input`. Measured directly with a P/Invoke probe on this host
+(no pad attached, `joyGetNumDevs()` = 16, both ids returning `JOYERR_UNPLUGGED` = 165):
+
+```
+joyGetPosEx(0)  28.5 11.8 10.0 10.3 10.2 10.4 9.9 9.7 11.2 10.1 ms
+joyGetPosEx(1)  10.8 10.9 11.1 11.1  9.7  9.6 9.4 13.0 10.5  9.7 ms
+XInputGetState(0..3)  3.4 ms once, then 0.07 ms  (1167 = not connected)
+```
+
+i.e. **~21 ms of every frame spent learning that two pads do not exist** — and inside the runner the same two
+calls cost far more (the old path's frame is 106-130 ms where the fixed one is 7-31).
+
+**The fix** (landed, `recomp/replacements.c`): cache which ids answered, poll only those, and re-probe the
+absent ones every **2 s** (`GetTickCount64`), so a pad plugged in mid-run is still found. `TLS_JOY_ALWAYS_PROBE=1`
+restores the old every-frame probe **on the same binary** for the A/B. It cannot change the picture: the same
+buttons map to the same pads; only the polling rate of *absent* devices changes. The gate says so.
+
+**The interleaved pair** (`tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv "NONE,TLS_JOY_ALWAYS_PROBE=1"`,
+2 reps, gate script, 2 200 frames, **4/4 valid** — handover 1 680, **261 681 vtx** in every arm, `Gfx` 27.4-32.5):
+
+| rep | fixed (CPU / total) | `TLS_JOY_ALWAYS_PROBE=1` | difference |
+|---|---|---|---|
+| 1 | 31.74 / 60.64 ms | 118.90 / 151.39 | **−87.16 / −90.75** |
+| 2 | 33.37 / 62.25 ms | 116.06 / 148.50 | **−82.69 / −86.25** |
+
+Both pairs agree in sign and magnitude, and the fixed arm is the **shipped morning number** (60.7 ms / 16.5 fps
+field) — the guest's own cost never changed, which is exactly what §2's 85-95 %-outside-the-exe profile said.
+
+**The five-run state test that closed the question** (300 frames each, same binary, only the switch differing):
+
+```
+default  7.39 ms   default  7.25 ms   TLS_JOY_ALWAYS_PROBE=1  121.24 ms   default  7.33 ms   default  7.09 ms
+```
+
+The slow state appears **only** when the every-frame probe is on, and it disappears on the very next run — so it
+is not a machine state at all, and nothing had to be rebooted. The earlier readings of this ("order-of-magnitude
+IPC loss", "thermal/package power/core scheduling/memory", "the remedy is a reboot") were **symptoms described
+as causes**; the report that the GPU sat at 210 MHz with `GpuIdle` (§4) was likewise a **symptom**: a frame that
+spends 100 ms in a driver probe never sustains GPU work, so the driver keeps its idle clock.
+
+**Why it looked like the machine and not the code**: the cost is entirely outside the runner's own `.text`
+(`ntdll.dll` 88.92 %, `cfgmgr32.dll` 2.73 %, `KERNELBASE` 1.75 %, `devobj.dll` + `SETUPAPI` present — WinMM
+enumerates the joystick stack through the device-configuration API, and its own code is a handful of
+instructions), it is invisible to `host_quiet.ps1`, it costs zero in the morning's host state and 85 ms in the
+evening's, and it lands in the frame's **CPU** column as real processor time.
+
+**Which also means the "11×" is not portably recoverable**: on a host whose WinMM joystick probe is cheap this
+change buys ~0. What it buys here is the difference between 16.5 fps and 6.6 fps, and it buys it *without* a
+reboot, on hosts whose joystick stack is in this state. **A port that polls absent devices every frame inherits
+whatever the host's device stack costs — that is a defect, not a host rule.**
+
+**What is still open from §1-§8**: the ~3× pre-draw difference (frame 180: 8.95 fixed vs 30.54 old — that is
+the same probe, so it is *also* explained: the probe runs whether or not anything is drawn). The GPU-clock
+causality question is answered negatively — the clock was a symptom, not the cause.
+
+### 10. The A/B harness had an arm leak, and this measurement is what found it
+
+The first run of the pair above printed **−84.91 ms in rep 1 and +0.40 ms in rep 2** — a textbook "pairs
+disagree" null result. It was not a null result: `tools/flag_ab.ps1`'s env scrub was a **hand-maintained list**,
+and `TLS_JOY_ALWAYS_PROBE` was not on it, so arm 2's `Set-Item Env:` survived into **rep 2's arm 1**, which then
+measured the *old* path. The harness measured one arm twice and printed it as a pair.
+
+Fixed: the scrub now removes **every `TLS_*`** variable except the three the harness sets itself
+(`TLS_AURORA`, `TLS_AURORA_PUBLISH`, `TLS_PRESENT_SPLIT`) — a wildcard, not a list, because the failure mode is
+"a switch someone added later". The re-run is the table in §9: **−87.16 / −82.69**, agreeing.
+
+---
+
+## 5r. PHASE 5'S FIRST LANDED CHANGE — the channel-1 XF colour was DEAD WORK under the shipped switches (2026-11-14, evening, after §5q)
+
+**State: gate GREEN on runner `0256D14C…`, PASS attempt 1 at the unchanged references** (`logs_ap/gate_color1.log`
++ `.summary.tsv`: handover 1 680, `A8E78736…` / `CA211041…`, luma 89.86 / 38.17, save 1 348 992 / 29 344).
+The change is **picture-neutral by measurement, not by argument**, and it is the first phase-5 change to land
+after §5p's profile.
+
+### 1. What the code was doing
+
+`gx_pipeline.c`'s `transform_vertex` ended with an **unconditional**
+
+```c
+out.color1 = xf_channel_colour(1, in, px, py, pz);
+```
+
+for every vertex. `xf_channel_colour` does a 3x3 normal-matrix transform, a `xf_normalize3` (a sqrt), and two
+light loops per channel before it can return - and §5p's field profile put it at **7.3-7.6 % of the CPU, the
+top single function**, plus `xf_light_accumulate` **~2.0 %** (which is only ever called from it), i.e. **~9.3 %
+≈ 2.8 ms of the 30.2 ms field CPU**.
+
+### 2. Why it was dead
+
+`GxVertex::color1` has exactly **one** consumer in the tree: the hand-rolled d3d11 layer's TEV raster-source
+select, and the shader reads `input.color1` only for a stage whose `colorchan == 1`. That select is
+`(s_raschan && st) ? st->colorchan[i] : 0u` (`gfx_d3d11.c`), and `s_raschan` is **0 unless `TLS_TEV_RASCHAN=1`**
+- a switch that is itself off by default because the XF light registers are not trustworthy yet (5c.46 AP-P 6).
+The **promoted aurora renderer parses the guest's own FIFO and never sees a `GxVertex` at all**, so it cannot
+read this value in any configuration.
+
+So under the shipped switches the computation had no reader: the whole 7.3-9.3 % was spent producing a value
+nothing consumed.
+
+### 3. The change
+
+```c
+out.color1 = xf_color1_consumed() ? xf_channel_colour(1, in, px, py, pz) : 0u;
+```
+
+`xf_color1_consumed()` returns true when `TLS_TEV_RASCHAN` is set (the only reader exists) **or** when the A/B
+switch `TLS_XF_ALWAYS_COLOR1=1` restores the old unconditional behaviour - so the pair runs on **one binary**.
+The skipped value is **0**, which is deterministic and observable only by a reader that does not exist. When the
+XF lighting stage is eventually promoted (its own phase-5-adjacent decision), `TLS_TEV_RASCHAN=1` brings the
+computation back automatically, which is the point of gating on the *reader* rather than on a constant.
+
+### 4. The measurement - and its one honest weakness
+
+`tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv "NONE,TLS_XF_ALWAYS_COLOR1=1"`, gate script, 2 200
+frames, 4 reps planned. **Only rep 1 produced a valid pair**:
+
+| rep | fixed (CPU / total) | `TLS_XF_ALWAYS_COLOR1=1` | difference |
+|---|---|---|---|
+| 1 | 27.41 / 56.83 ms | 30.04 / 61.90 | **−2.63 / −5.07** |
+| 2-4 | - | - | **INVALID**: handover 1380 / 1800 instead of 1680 |
+
+The invalidation is the host, not the change: the user started **FINAL FANTASY VII REMAKE** (`ff7remake_`, a
+windowed game) part-way through the pass, and the harness's own second pass **refused to start** - `host_quiet.ps1`
+measured `ff7remake_` at **174 % of one core** and `flag_ab.ps1` exited 1 rather than average through it. The
+four runs that were valid on the *fixed* arm read CPU **27.41 / 28.58 / 32.07** (the third on a loaded host)
+against **30.04** for the old arm.
+
+**What this is worth, stated precisely**: **three agreeing interleaved pairs** - this one (**−2.63 ms**) and
+two more taken after the host went quiet (**−2.69 / −3.17 ms**, 4/4 valid, §8) - each matching the profile's
+independent prediction (~2.8 ms), plus a gate that proves the picture is identical, plus a code argument that
+the value had no reader. It is landed because removing a computation with no reader cannot regress the picture -
+and the gate, not the argument, is what says so.
+
+### 5. What it changes
+
+* **The phase-5 baseline moves: field CPU 30.2 → 27.4-28.6 ms**, field frame **56.8-58.0 ms (17.2-17.6 fps)**
+  on the unloaded reps. The `≤ 20 ms` criterion is now **7.4-8.6 ms away**, not 10.2.
+* The profile's "our GX CPU pipeline 26-27 %" loses this slice; the largest remaining single entries are
+  `decode_single_vertex` (4.8-5.2 %), `clip_and_emit_triangle` (3.2 %), `gx_pipeline_feed_byte` (2.8 %), the
+  probe hooks (`tls_store_note` 3.3 %, `tls_record_recent_call` 1.2-2.2 %) and the FP/paired-single helpers
+  (18-20 %, which are semantic work - `fma` is the hardware instruction with a single-precision tie correction,
+  not something to "optimise").
+* **The pattern is the useful part**: the biggest wins so far have not been in the code the phase was named
+  after. §5q was a per-frame call into a host device stack (85 ms); this is a per-vertex computation with no
+  reader (2.8 ms). Both were found by asking *who consumes this value* and *what does this call do*, not by
+  reading the profile harder.
+
+### 6. Reproduce
+
+```
+pwsh tools/invariant.ps1 -Log logs_ap\gate_color1.log          # PASS attempt 1, unchanged references
+pwsh tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv "NONE,TLS_XF_ALWAYS_COLOR1=1" -Tag color1 -Reps 2
+```
+
+### 7. The next candidate, scoped but NOT attempted - and why it needs care
+
+Re-reading the morning's field profile (`python tools/profile_map.py -Bin logs_ap/profile_rips_run1.bin -Top 45`)
+after this change puts the vertex path next: **`decode_single_vertex` 4.35 %**, `clip_and_emit_triangle` 2.44 %,
+`emit_primitive_triangles` 1.57 %, `lerp_vertex` 0.76 % - ~9 % of the field CPU - **and none of the layer's
+per-batch draw functions appear at all**. Under aurora the back buffer is covered by the aurora quad, so that
+vertex work is *producing batches whose drawing is invisible*.
+
+**It is not a quick win, and the dependency is the reason**: the same batch list drives
+`d3d11_service_pending_copies` ("copies are replayed in stream order **as the batch list is drawn**",
+`gfx_d3d11.c:3943`) and the `tls_gxcap_copy` capture (0.73 %) that fills the guest's display list for
+`GXCopyDisp`. Skipping the vertex path when aurora is active would skip the copies too, so it is a *renderer
+architecture* change (make aurora own the copy ordering, or make the batch path lazy), not a dead-value removal
+like §5r. It is recorded here so the next session starts from the dependency instead of re-deriving it.
+
+One more thing to be careful with: that dump also attributes **1.86 % to `gx_pipeline_print_tev_state`**, and
+the run's own log (`logs_ap/perf/profile_run.log`, 38 107 samples - the match for `profile_rips_run1.bin`) has
+**zero `[tev #` lines**, so the function cannot have run. The row is a **symbol-attribution artifact** (a static
+or short function whose address range `nm` splits badly), not a cost. Treat the low tail of the profile - anything
+under ~2 % - as suspect until it is cross-checked against a log line or a second run; the top entries
+(`xf_channel_colour`, `decode_single_vertex`, `tls_store_note`, `ppc_psq_*`) are stable across both runs and
+are the ones this session acted on.
+
+### 8. Re-paired on a quiet host - two more agreeing pairs, and the deep field
+
+The user's game was closed, `host_quiet.ps1` PASSed (0.65 CPU-s / 3 s), and the pair was re-run:
+`flag_ab.ps1 -ArmEnv "NONE,TLS_XF_ALWAYS_COLOR1=1" -Tag color1c -Reps 2`, gate script, 2 200 frames,
+**4/4 valid** (handover 1 680, **261 681 vtx** in every arm):
+
+| rep | fixed (CPU / total) | `TLS_XF_ALWAYS_COLOR1=1` | difference |
+|---|---|---|---|
+| 1 | 28.83 / 56.86 ms | 31.52 / 60.25 | **−2.69 / −3.39** |
+| 2 | 28.60 / 57.02 ms | 31.77 / 61.44 | **−3.17 / −4.42** |
+
+With §4's rep 1 (−2.63) that is **three agreeing pairs**, and the fixed arm is stable at **28.6-28.8 ms CPU /
+56.9-57.0 ms total (17.5-17.6 fps)**.
+
+**The deep field, re-measured on `0256D14C…`** (the staging save removed - see §9 - 3 450 frames, heavy class
+`vtx 261 681`, `logs_ap/perf/p5_deep4.log`): **CPU 33.57 + Gfx 45.42 = 79.00 ms (12.7 fps)** over frames
+2 400-3 400, against **82.5 ms (12.1 fps)** before the change. Field window of the same run: 29.64 + 27.30 =
+**58.45 ms (17.1 fps)**.
+
+### 9. Two traps this measurement walked into, both already documented and both still live
+
+* **The staging save changes the workload.** Three manual 3 450-frame runs in a row drew **50 916 vtx (59 batches)**
+  at guest 2 100 and measured a *lighter* field (18.7-21.0 ms CPU) - because a `SaveData\...\savedata.dat` from an
+  earlier run was present. `tools/flag_ab.ps1` deletes it before every arm; a hand-rolled run does not. Deleting it
+  produced the heavy class (**261 681 vtx / 70 batches**) on the first try. **A "deep field" number without its
+  `vtx` is a different scene**, exactly as §4 of the roadmap says - and the tell is on the `[TLS Frame 2100]` line.
+* **The profile's low tail is not trustworthy** (§7). The re-taken clean profile below has no unattributable rows
+  at the top, which is the difference between it and `profile_rips_run1.bin`.
+
+### 10. The clean post-change field profile (heavy class, 35 359 samples, `0256D14C…`)
+
+`TLS_PROFILE=1 TLS_PROFILE_FROM=1890 TLS_PROFILE_TO=2190`, 2 400 frames, `Seq: Game`, **261 681 vtx**:
+
+| owner | before (§5p run 1) | **now** |
+|---|---|---|
+| our GX CPU pipeline | 26.4 % | **20.39 %** |
+| lifted guest code | 19.5 % | 20.39 % |
+| guest FP / paired-single helpers | 18.5 % | 19.54 % |
+| outside the exe | 8.9 % | 11.66 % |
+| guest memory path | 9.8 % | 10.76 % |
+| dispatch chassis | 8.6 % | 9.62 % |
+| probe hooks | 5.5 % | ~4.9 % (`tls_store_note` 3.55, `tls_record_recent_call` 1.38) |
+
+Top functions: **`decode_single_vertex` 6.77 %**, `tls_run_blocks` 5.42 %, **`mem_read32` 4.80 %**,
+`dolrecomp_dispatch_replacement` 4.20 %, **`clip_and_emit_triangle` 3.61 %**, `tls_store_note` 3.55 %,
+`ppc_psq_load` 3.11 %, `gx_pipeline_feed_byte` 2.97 %, `ppc_psq_store` 2.72 %, `fma` 2.30 %,
+`d3d11_efb_copy_to_guest` 2.25 %, `mem_write32` 2.17 %, `psq_load_value` 2.08 %, `loop_805F50B0` 2.07 %,
+`emit_primitive_triangles` 1.72 %. **`xf_channel_colour` and `xf_light_accumulate` are gone** - the change is
+visible in the profile, not only in the A/B.
+
+**One instrument disagreement worth carrying forward**: this profile puts **9.62 %** in the dispatch chassis
+(`tls_run_blocks` 5.42 + `dolrecomp_dispatch_replacement` 4.20), while `TLS_PERF_SPLIT` measured the per-block
+loop at **≈ 0 ms** (48.25 of 48.11 ms inside the dispatched block, §5p 3). Both cannot be exactly right; the
+likely reconciliation is that `tls_run_blocks` contains the frame-budget and idle-check code *around* the
+`dolrecomp_call` the split instrument brackets, plus the wrapper's own attribute. **Do not resurrect
+direct-threaded exits on the strength of the sampler alone** - the rdtsc split is the more direct instrument, and
+the disagreement is now a named open question rather than a silent one.
+---
+
+## 5s. PHASE 5's SECOND LANDED CHANGE — the store hook's duplicate call is gone, and the *counter* is what proves it (2026-11-14, evening, after §5r)
+
+**State: gate GREEN on runner `8BCFC333…`, PASS attempt 1** (`logs_ap/gate_storenote3.log` + `.summary.tsv`:
+handover 1 680, `A8E78736…` / `CA211041…`, save 1 348 992 / 29 344). `asset_preflight.ps1` PASSes on a
+**re-recorded** fingerprint (§4). The first gate run on this binary (`gate_storenote2.log`) PASSed on **attempt
+2** - attempt 1 landed warm at handover 1 380 with `5FC8A36B…` / `6DBECF8C…`, the known failure mode - and the
+re-run is a true attempt-1 PASS.
+
+### 1. What was duplicated, and in which order
+
+`tls_store_note()` ran **twice per lifted store**, and the two calls are one statement apart in the generated C:
+
+```c
+u32 ea = ctx->gpr[6] + (u32)(s32)(0);
+mem_write32(ctx, ea, (u32)ctx->gpr[7]);            /* mem_write32 notes with cia = 0   */
+tls_store_note(0x80004138u, ea, (u32)ctx->gpr[7]); /* the emitter notes the same ea    */
+```
+
+**The order matters and the first attempt got it wrong**: the emitter's note comes *after* the store, not
+before, so a token set by the emitter's call can never be seen by the inline one. The first build
+(`CAE5E9D7…`) was gate-clean but the StoreWatch counter barely moved (601 887 511 from 605 564 373) - which is
+how the direction error was caught. The landed form (`8BCFC333…`) lets the *inline* call do the work, records
+its address in `tls_store_note_pending`, and the emitter's note that follows for the same ea skips.
+
+### 2. The three safety arguments, each checked
+
+* **The skip cannot lose a page mark**: the token means "this exact address was noted one statement ago", and
+  its page is still marked until the host clears the bitmap. `tls_dirty_reset()` (called at every frame
+  boundary) clears the token too, so a stale token cannot cross a frame.
+* **The store-watch instrument keeps its cia**: `TLS_STORE_WATCH` exists to attribute a write to the
+  instruction's own cia, which only the emitter's call carries - so when the watch is armed the duplicate is
+  **not** skipped and the instrument pays the old price.
+* **The picture does not move**: gate PASS attempt 1 at the unchanged references.
+
+### 3. What proves the win - and what does not
+
+The **counter** is the measurement, and it is exact rather than statistical:
+`tls_store_note_calls` = **605 564 373 → 310 362 181** over 400 frames, i.e. **1.51M → 0.78M notes per
+frame** for ~546 000 stores (2.8 → 1.4 notes per store). `asset_preflight.ps1` records the new number and
+asserts `>= 250 000 000` (§4).
+
+The **frame-time pair cannot resolve it**, and this is reported as such rather than dressed up:
+`flag_ab.ps1 -ArmEnv "NONE,TLS_STORE_NOTE_TWICE=1"`, 2 reps, 4/4 valid, 261 681 vtx:
+
+| rep | de-duplicated (CPU / total) | `TLS_STORE_NOTE_TWICE=1` | difference |
+|---|---|---|---|
+| 1 | 28.98 / 55.79 ms | 30.29 / 57.76 | **−1.31 / −1.97** |
+| 2 | 30.73 / 58.71 ms | 30.68 / 58.48 | +0.05 / +0.23 |
+
+One arm shows ~1.3 ms and the other is flat - the effect is at the host's pair resolution, which is exactly
+what §5p predicted for a 1.5 % change. A profile pair (same binary, only the switch differing, heavy class,
+300 frames each) gives the same reading on its in-exe sample count: **35 907 samples with the dedup against
+37 709 with the duplicate restored (−4.8 %)**, and the hook's own *share* is **not** comparable across the two
+binaries (5.32 % vs 5.35 % while the call count halves) because the symbol range of `tls_store_note` moved when
+the binary changed - the same class of attribution artifact §5r 7 already recorded for
+`gx_pipeline_print_tev_state`. **So: the duplicate is gone by construction and by counter; the frame is not
+measurably faster on this host.** It is landed because the removed work is provably duplicate, the picture is
+identical, and neither arm of the pair is slower.
+
+### 4. The preflight fingerprint was re-recorded deliberately
+
+`tools/asset_preflight.ps1` asserted `StoreWatch calls >= 500 000 000` with `605 564 373` recorded, and that
+number counted **both** calls. It now records **310 362 181** and asserts `>= 250 000 000`, with the reason in
+the script: the counter now counts one note per store, so the number halves *by design* while the thing it
+fingerprints ("the guest does the full boot workload") is unchanged. The recorded value reproduced **exactly**
+on two runs, so it remains a fingerprint rather than an approximation.
+
+### 5. What is left in phase 5, re-ranked after two removals
+
+Field CPU is **28.6-30.7 ms** (this change is inside that band) against the ≤ 20 ms criterion, so **~8.6-10.7 ms**
+remain. The profile's remaining terms, and why none of them is the next §5r:
+
+* **vertex path** `decode_single_vertex` 6.4-6.6 % + `clip_and_emit_triangle` 3.4-3.6 % +
+  `emit_primitive_triangles` 1.8 % - frames the layer's *draws* (invisible under aurora, covered by its quad)
+  **and** drives `d3d11_service_pending_copies`' ordering and `tls_gxcap_copy`; a renderer-architecture change
+  (§5r 7), not a removal;
+* **memory path** `mem_read32` 4.5-4.8 %, `mem_write32` 2.0-2.2 % - already the inline fast path;
+* **probe hooks** `tls_store_note` (now once per store) + `tls_record_recent_call` 1.4 % - the latter is an
+  **owner trade** (crash post-mortem), not a session decision;
+* **FP / paired-single** 19.4-19.5 % - semantic work (`fma` is hardware FMA with a conditional single-precision
+  tie correction), and
+* **dispatch chassis** 9.5 % by the sampler against **≈ 0 ms** by `TLS_PERF_SPLIT` - the named instrument
+  disagreement, which must be resolved before anyone touches the chassis again.
+---
+
+## 5t. THE "DISPATCH CHASSIS" WAS A DEBUGGER WATCHPOINT RUNNING IN THE LOOP — and the two instruments are reconciled (2026-11-14, evening, after §5s)
+
+**State: gate GREEN on runner `CF67858C…`, PASS attempt 1** (`logs_ap/gate_vtable.log` + `.summary.tsv`:
+handover 1 680, `A8E78736…` / `CA211041…`).
+
+### 1. What the sampler was pointing at
+
+`TLS_PROFILE` attributed **5.4 % of the field's CPU to `tls_run_blocks`**, the dispatch loop, while
+`TLS_PERF_SPLIT` measured the per-block chassis at **≈ 0 ms** (§5p 3). Both cannot be right, so the samples were
+histogrammed by RVA and disassembled. The hottest single address was **`lea s_addrs.10`** — the array inside
+`host_watch_task_vtables`, a **debugger watchpoint** left in the loop from the Chapter-1 handoff investigation:
+
+```c
+if ((blocks & 7u) == 0u) host_watch_task_vtables(ctx, pc_before);   /* 2 guest reads, every 8th block */
+```
+
+That is **40 000 guest `mem_read32` calls per field frame**, always on, with no switch of its own - only a
+compile-time `TLS_PERF_NOWATCH`. Under this project's invariant ("the instruments must be inert") that is a
+defect on its own terms, whatever it costs; it already did its job (it named the writer behind the handoff
+crash), so it is now **opt-in: `TLS_WATCH_TASK_VTABLES=1`**.
+
+### 2. What it was worth — measured on one binary, both ways
+
+Same binary, only the env differing, so the symbol ranges are identical and the shares *are* comparable:
+heavy-class field, 300 profiled frames each, `Seq: Game`, 261 681 vtx.
+
+| arm | samples | `tls_run_blocks` share |
+|---|---|---|
+| watch off (default) | 37 771 | **4.92 %** |
+| `TLS_WATCH_TASK_VTABLES=1` | 38 858 | **5.81 %** |
+
+So the watch was **~0.9 % of the field CPU** (~0.3 ms), not the whole 5.4 %. The frame-time pair
+(`flag_ab.ps1 -ArmEnv "NONE,TLS_WATCH_TASK_VTABLES=1"`, 4/4 valid) reads **−0.18 / −1.58 ms** - straddling
+zero, consistent with an effect this size on this host.
+
+### 3. The reconciliation, and what it means for direct-threaded exits
+
+With the watch off the loop still holds **4.92 %**, and the hot RVAs there are the loop's own bookkeeping: the
+PC-progress compare, the block-budget compare, the `s_use_pending` cached-env branch and the PC-history branch -
+about **18 cycles per block** over 321 000 blocks (~1.4 ms). So:
+
+* **the sampler was right that ~5 % is spent in the loop** - it was just half watchpoint and half checks;
+* **`TLS_PERF_SPLIT` under-reports it**, and the reason is its own cost: it brackets every 8th `dolrecomp_call`
+  with **two `rdtsc` (~40 cycles)**, which lands *inside* the measured interval and inflates "in-call" by
+  roughly the size of the thing it is trying to attribute. A −0.14 ms "chassis" is what that bias produces.
+* **the loop's 1.4 ms is checks, not exits** - so direct-threaded block exits would not have removed it, and
+  §5p's conclusion that they are not the lever **stands**. What would remove it is hoisting the cached-env
+  branches and the PC-progress compare out of the per-block path, which is a different (and much smaller)
+  change that nobody has attempted.
+
+**The lesson worth keeping**: an instrument that lives in the hot path must be switchable at *run* time, and an
+instrument that measures itself must be priced first. Both bit this session (§5s's counter and this section's
+split).
+
+### 4. Where phase 5 stands after three landed changes
+
+Field **55.8-58.5 ms / 17.0-17.9 fps**, deep **79.0 ms / 12.7 fps**, guest CPU **28.6-30.7 ms** against the
+**≤ 20 ms** criterion - **~8.6-10.7 ms remain**. None of what is left is a removal:
+the vertex path (~12 %, a copy-ordering design change), the memory path (~10.8 %), the owner's crash-ring trade
+(`tls_record_recent_call` 1.4 %), the FP/PS semantics (~19.5 %), and the loop bookkeeping above (~4.8 %).
+
+## 5u. THE LOOP'S INSTRUMENT GATES ARE HOISTED — and the vertex path's dependency is now a fact, not a note (2026-11-15)
+
+**State at the start of this session, re-verified rather than inherited:** rebuild reproduces **`CF67858C…`**
+byte-for-byte and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS;
+**anchor run 300 frames → frame 270 CPU 7.05 ms** (the documented 7-9 ms band, so the machine was in its
+healthy regime and no reboot question arose); `asset_preflight.ps1` PASS with **StoreWatch 310 362 181** exactly
+as recorded; and the gate **PASS attempt 1** at handover **1 680**, `A8E78736…` / `CA211041…`, save
+1 348 992 / 29 344 (`logs_ap/gate_next.log`, TSV row 1). Everything in the top message block checked out.
+
+### 1. The change
+
+`tls_run_blocks` called **`host_watch_os_current_thread` and `host_watch_addrs` on every dispatched block**.
+Both begin by discovering they are unarmed: a cached-env load, a branch, a return - and for the address watch
+also an `s_init` check, a `s_n == 0` test and the address of a static array. That is **two out-of-line calls
+per block, 642 000 per field frame**, for a feature that is off in every shipped run.
+
+Now: the env half of the current-thread watch is `host_watch_current_thread_on()`; the address watch is split
+into `host_watch_addrs_configure()` (the `TLS_WATCH_ADDR`/`_FROM`/`_TO` parse, idempotent) and
+`host_watch_addrs_ready()`; the task-vtable gate and `TLS_PERF_SPLIT` are slice-entry locals. The loop pays
+**one predictable register test per block per group**, and nothing at all when a group is off. The
+`s_first_thread` capture (the thread running at the first dispatch, printed by the shutdown report) moved
+into the loop at the same point in the block - after the dispatch, while still unset - so that diagnostic is
+unchanged. `TLS_LOOP_NO_HOIST=1` restores the old per-block calls **on the same binary**.
+
+### 2. What it is worth — the sampler, not the clock
+
+Same binary, only the env differing, so the symbol ranges are identical and the shares *are* comparable
+(heavy class, `Seq: Game`, 261 681 vtx, 300 profiled frames per arm):
+
+| arm | samples | `tls_run_blocks` | `host_watch_addrs` | cluster |
+|---|---|---|---|---|
+| hoisted (default) | 41 626 | **3.52 %** (1 465) | — (0) | **1 465** |
+| `TLS_LOOP_NO_HOIST=1` | 41 583 | **4.24 %** (1 764) | **1.38 %** (575) | **2 339** |
+
+So the cluster falls by **874 samples (−2.1 pp ≈ −0.5 ms** of a ~25 ms field CPU**)** and the address watch's
+own row vanishes. The frame pair (`flag_ab.ps1 -ArmEnv ",TLS_LOOP_NO_HOIST=1"`, 4/4 valid both reps,
+261 681 vtx both arms) reads **−2.53 ms in rep 1 and +0.12 ms in rep 2** — a **sign disagreement**, i.e.
+*no evidence* from the frame instrument, which is exactly what a 0.5 ms effect looks like against this host's
+1-2 ms pair noise. **It is landed as a provable work removal priced by samples** (the same footing as
+`8BCFC333`, which was landed on its counter), not as a measured frame win. **Gate PASS attempt 1 at the
+unchanged references** (`logs_ap/gate_hoist.log`), runner **`EF552149…`**.
+
+### 3. What the profile says is left, and why each item is a decision
+
+Re-reading the shipped profile after this change, in the order the numbers put them:
+
+* **`decode_single_vertex` 7.1 % + `clip_and_emit_triangle` 3.9 % + `emit_primitive_triangles` ~1.8 %** — the
+  vertex path. This session established its **dependency** concretely instead of inheriting the phrase "the
+  batch list drives the copy ordering": in the shipped mode `gx_pipeline.c` performs each EFB copy **inline**
+  at FIFO-parse time ("*perform the copy right here, exactly as before - it can only read the last completed
+  frame*"), and `d3d11_service_pending_copies` is an explicit no-op because the queue is empty outside
+  `TLS_DEFER_EFB_COPY`/`TLS_EFB_ORDER=staging`. So the layer's raster is not decoration under aurora - it is
+  **the source of the bytes the guest reads back**, and the vertex path cannot be removed until aurora
+  serves the copies (`capture_copies`/`get`, the spike's third exit criterion). That is a re-record plus a
+  gameplay-behaviour risk: an owner's call.
+* **memory path ~10.8 %** — already the inline fast path; micro-work.
+* **`tls_record_recent_call` 1.4 %** — a 6-store ring per dispatch read only by the crash post-mortem: an
+  owner's trade.
+* **FP/PS ~19.5 %** — semantic; `fma` is already hardware FMA with a conditional single-precision correction.
+
+### 4. The lesson this session adds
+
+The four changes of 2026-11-14 were all *"cost in code whose output nobody read, or in an instrument nobody
+switched off"*. This one is the corollary: **an instrument that is off must cost nothing.** The address watch
+literally cost 1.38 % of the frame to decide, 321 000 times a second, that nobody had armed it - and it was
+invisible in every aggregate that reports per-function shares because it was *called from* the loop, so the
+sampler split its cost between two rows and neither looked suspicious. The general form: **a per-block or
+per-frame gate on an env var is a hot-path cost, not a configuration lookup.**
+
+## 5v. THE VERTEX PATH IS PRICED — 3-10 ms, the guest does not need it, and the SHARED PRESENT does (2026-11-15)
+
+**Why a probe and not a change.** The phase-5 discussion had one item too big to guess at: the layer's own
+vertex path (`decode_single_vertex` 7.1 %, `clip_and_emit_triangle` 3.9 %, `emit_primitive_triangles` ~1.8 %
+of the field's CPU) is invisible under aurora, yet the roadmap said removing it needs a copy-ordering
+redesign. Before authorising that, price it: `TLS_GX_NO_RASTER=1` on runner **`0EC1B792…`** skips **only**
+those three calls at both vertex seams. Deliberately **not** gated: the FIFO byte stream and the parser's
+state machine (so the guest cannot desynchronise), the BP/CP registers, the inline EFB copies, and
+`tls_aurora_tap_bytes`. The drawing collapses (0 vertices -> 0 batches -> no draw loop and no layer raster)
+while everything else in the frame is untouched. It is inert without the env var — **gate PASS attempt 1**
+at the unchanged references (`logs_ap/gate_noraster_probe.log`) — and it is **not a shipping option**,
+because it changes what a guest EFB copy reads back.
+
+### 1. What it frees — 3.05 and 9.79 ms, sign-consistent, magnitude not
+
+`tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv ",TLS_GX_NO_RASTER=1" -MinVtx 0`, gate script,
+2 200 frames, **2/2 valid** (both arms reach `Seq: Game` at handover 1 680; the probe arm draws 0 vtx *by
+construction*, which is why `-MinVtx 0` is the honest setting):
+
+| rep | layer raster on | `TLS_GX_NO_RASTER=1` | difference |
+|---|---|---|---|
+| 1 | 30.81 ms | 27.76 ms | **−3.05** |
+| 2 | 33.39 ms | 23.60 ms | **−9.79** |
+
+Sign agrees, magnitude does not — this host's pair noise is 1-2 ms and the raster arm itself read 30.81 and
+33.39 in the two reps. The profile's 12 % predicts **~3.6 ms**, which is the low end of the pair; the high
+end says the vertex path drags more with it than its own rows (the per-batch present work that no longer
+runs). Honest statement: **3-10 ms, and the spread is this host, not the change.**
+
+### 2. What the guest does WITHOUT it — nothing breaks
+
+The probe arm reaches `Seq: Game` at guest **1 680**, keeps `Tasks: 3`, and at guest 2 100 sits on
+**`0x805F50B0 (SelectThread+0x150)`, the OS idle loop**, with `GX: 0 vtx (0 batches)`. So the field's
+progression does **not** depend on the layer's raster in this window — the guest runs its frame and parks.
+And **aurora receives exactly what it received before**: with the probe on or off, guest 2 098 feeds
+**802 785 bytes and 9 232 draws** (identical to the byte), and 2 099 feeds 1 619 997 / 25 029. The FIFO tap
+is downstream of the gate and untouched, as intended.
+
+### 3. What it BREAKS — the recorded picture, and not where anyone expected
+
+Running the gate with the probe on (`logs_ap/gate_noraster_EXPERIMENT.log`) gives, on **all three attempts**:
+
+* handover **1 680**, `Seq: Game`, save **1 348 992 / 29 344** — progression intact;
+* content frame 2 800 and popup frame 3 500 **both** hash `847B7F79E03D5C66…` with **luma 0** — **black**;
+* so the probe is not a speed knob: the picture is the layer's.
+
+The first explanation to hand — "aurora needs our decode" — is **wrong**, and the run says so: aurora's feed
+is byte-identical (§2). The second — "the shared present serves a black texture" — is what the next
+experiment isolates. Same probe, `TLS_AURORA_SHARED=0` (the CPU-blit present of aurora's **readback**),
+`TLS_SHOT_FRAMES=2800`: the field is **not black** — mean RGB **85.47 / 95.75 / 80.74** over 921 600 pixels
+(`build/recomp/d3d11_screenshot_2864.ppm`). So:
+
+* **aurora renders the field correctly with the layer's vertex path skipped** (its readback proves it);
+* **the shared-texture present is what goes black**, and it needs the layer's geometry for its picture —
+  a dependency nobody had documented, and one the copy migration would have walked into a month from now.
+
+The mechanism inside the shared present is **not established**: the quad draws (`[AuroraShared] presented
+3 000+ frame(s) … 0 failure(s), 0 fence timeout(s)`), the fence signals, aurora is fed identical bytes, and
+the same DLL with the CPU-blit present shows the right picture. Candidates, in the order they should be
+tested: (a) the DLL's copy into the shared texture is driven by aurora's *frame* completing, and a frame
+that the host never "uses" is not copied; (b) the fence value only advances when the readback path is taken,
+so the quad samples an initial black texture; (c) the shared write is conditioned on the layer's batch list
+somewhere neither file's comments mention. Any of these is a one-hour question *with this probe in hand*.
+
+### 4. What it means for the decision
+
+The vertex path is **not** a "delete the redundant raster" item. The measurements say it is a **three-way
+migration**: aurora must own the **EFB copies** (the guest's readback), the **present** (which today only
+works while the layer draws), and only then can the layer's per-vertex work go — worth **3-10 ms of the
+~8.1-10.2 ms** phase 5 still needs. That is a different, larger, and much better-defined job than the
+roadmap assumed, and it is the owner's call. **Do not ship `TLS_GX_NO_RASTER=1`**, and do not treat the
+black frames as a defect: they are what the probe measures.
+
+### 5. A cross-check that FAILED, recorded because it would fool the next session (§5v addendum, same session)
+
+The obvious next question — "is aurora's picture the same without the layer's raster?" — was answered by
+hashing hand-rolled CPU-blit runs at the gate's frames, and that answer is **void**. The sequence, so nobody
+repeats it:
+
+* probe ON + `TLS_AURORA_SHARED=0`, shots at guest 2800/3500: content `54CB46BD…`, popup `44E1F0FC…`;
+* probe OFF + `TLS_AURORA_SHARED=0`, same env, same frames: content `5D4CC22D…`, popup `0BD782A5…`;
+* the content hash of the *first* run matches the documented pre-Stage-2 CPU-blit reference `54CB46BD…`
+  exactly, which is what made the comparison look sound - and it is a coincidence of scene, not evidence.
+
+Why it is void: **a hand-rolled run's content at a given guest frame is not the gate's scene.** The same
+env, script and 3 520 frames drew **46 938 vtx / 53 batches** in the control run against the gate's
+**261 681 vtx / 70 batches** at guest 2100 (`AuroraPublish … draw(s)` 9 259 against 19 197), and this file's
+host rule already records the frame-to-frame workload drift. Guest frame numbers are scene anchors **inside
+one run only** - the gate is the only instrument whose two frames are comparable across runs, because it
+deletes the save, fixes the script and validates the sequence first.
+
+So §5v's claim stays at what it measured: **with the probe on, the shared present is black (gate, all three
+attempts) and the CPU-blit present is not (a field picture with mean RGB 85.47 / 95.75 / 80.74)**. That is a
+gross non-black check, not a hash match, and the mechanism inside the shared handover is still unestablished.
+The next session's first question is a *gate-grade* one: give the gate an `TLS_EFB_COPY_AURORA`-style arm
+through the script (not the shell), or add the shared-stats print to the host, and settle it with the same
+binary in one run.
+
+## 5w. THE COPY DEPENDENCY IS CLOSED — the guest's EFB copies now read aurora, and the layer's raster stops being visible (2026-11-15)
+
+**State at the start of this session, re-verified rather than inherited.** The rebuild reproduces
+**`0EC1B792…`** byte-for-byte and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`;
+`host_quiet.ps1` PASS (0.06 CPU-s by other processes); the **anchor** run (300 frames, gate script,
+`TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) reads **frame 270 CPU 6.84 ms** (Gfx 12.11, total 18.95 - the
+7-9 ms band, so the machine was healthy); `asset_preflight.ps1` PASS with **StoreWatch 310 362 181**,
+516 vtx at frame 300 and 142 DVD lines in 8.3 s; and the gate **PASS attempt 1** at handover **1 680**,
+`A8E78736…` / `CA211041…`, save 1 348 992 / 29 344 (`logs_ap/gate_p5v_ctl.log`, TSV row 1). Every
+claim in §5v's block checked out.
+
+### 1. The gate can now measure an arm itself (`tools/invariant.ps1`)
+
+§5v's addendum ended with the right instruction - *"give the gate an arm it sets itself"* - and this is
+it. `pwsh tools/invariant.ps1 -ArmEnv 'TLS_X=1' [-Arm 'label'] [-MaxAttempts 1]`:
+
+* the arm is applied **after** the scrub loop, exactly like `TLS_AURORA=1`, so an inherited shell value
+  can never be mistaken for the arm;
+* `TLS_AURORA`, `TLS_AURORA_PUBLISH`, `TLS_LAYER`, `TLS_INPUT_SCRIPT`, `TLS_SHOT_FRAMES`,
+  `TLS_SHOT_GUEST` and `TLS_AURORA_DLL` are **refused** by name: an arm varies a renderer knob, never
+  what the gate measures;
+* the arm is written to the console, to `<log>.arm.txt` and to a new trailing `arm` column of the
+  `.summary.tsv` - because a log whose arm lives only in a scrollback is not evidence (that is exactly
+  how the void cross-check happened);
+* `-MaxAttempts 1` exists because an arm has to read a hash, not agree three times; the reference check
+  still defaults to 3.
+
+So a renderer experiment is now measured on the gate's own script, its own two frames and its own
+save-deletion - the thing §5v said a hand-rolled run can never do.
+
+### 2. Which transport shows what - the gate, one binary, five arms
+
+`0EC1B792…`, gate script, save deleted per attempt. The CPU-blit transport (`TLS_AURORA_SHARED=0`) is
+the one whose two frames are the *readback* of aurora's EFB, i.e. the one that can be compared to a
+documented reference without a scene question:
+
+| arm | content f2 800 | popup f3 500 |
+|---|---|---|
+| default (shared present) | `CA211041…` 38.17 | `A8E78736…` 89.86 |
+| `TLS_AURORA_SHARED=0` | **`54CB46BD…` 38.20** | **`A81F3E35…` 89.89** |
+| `TLS_GX_NO_RASTER=1` + `TLS_AURORA_SHARED=0` | **`54CB46BD…` 38.20 (identical)** | **`44E1F0FC…` 88.82 (differs)** |
+
+(`logs_ap/gate_p5v_ctl.log`, `gate_p5v_cpublit.log`, `gate_p5v_noraster_cpublit.log`; every row attempt
+1, handover 1 680.) Two things are established that §5v could only assert:
+
+1. **aurora's field picture does not depend on the layer's raster at all** - the same gate, the same
+   frames, the same transport, byte-identical hash. The void hand-rolled comparison of §5v is replaced
+   by a real one.
+2. **the popup frame does**, and it is the only frame that does: the layer's EFB copies feed the
+   popup's composite. So the copy dependency is real, narrow, and measurable at a gate frame.
+
+The feed claim was re-verified on these runs rather than inherited: the DLL's own prints read
+**24 / 9 076 / 26 089 / 19 197 draws at fed 1 500 / 2 000 / 2 500 / 3 000** in *both* arms, and
+`[StoreWatch] hook calls=1 592 605 685` is identical, while the layer draws **303 927 vtx** in one arm
+and **0** in the other.
+
+### 3. The shared black-out, bounded (it is the transport, and the copy does run)
+
+Same binary, `TLS_GX_NO_RASTER=1`, four guest frames, one shot list, `tools/shot_arm.ps1`:
+
+| guest frame | shared present | CPU-blit present |
+|---|---|---|
+| 1 900 | **0.00 luma, black** | 0.42 luma |
+| 2 200 | **0.00, black** | 34.74 |
+| 2 500 | **0.00, black** | 40.57 |
+| 2 800 | **0.00, black** | 38.20 |
+
+(`logs_ap/arm_B_shared_noraster.log` against `arm_C_cpublit_noraster.log`; the same four frames in the
+control arm read 0.42 / 34.71 / 40.54 / 38.17 and the shared frame `CA211041…` - the gate scene, not a
+hand-rolled one.) So the black is *uniformly* black, not a stale or partial picture. Four facts now
+bound it:
+
+* **The copy runs.** `TLS_AURORA_SHARED_STATS=1` (new, inert) prints the DLL's counters every 500
+  answered frames and reads, in **both** arms, `queued=2000 submitted=2000 taskRuns=2000 refused=0
+  copies=2000 done=1999 unsignaled=0`: the encoder task's callback executed on **every** frame, the
+  frame carrying it was submitted and dawn reported the queue finished. "The copy never runs" is dead
+  (`arm_A2_shared_stats.log`, `arm_B2_shared_noraster_stats.log`).
+* **The picture is the shared texture's.** `TLS_AURORA_SHARED_NO_COPY=1` (skip the write, keep the
+  handshake) falls back to the layer and reads **`B4646917…` 36.51 at guest 2 800** - the *layer's*
+  reference - where the same frame with the write reads `CA211041…` 38.17
+  (`arm_A3_shared_nocopy.log`). So the working arm really is aurora's picture through the shared
+  texture, and the quad is not a decoration.
+* **It is not aurora's rendering**: the CPU-blit transport of the same frames is a correct picture
+  (§2), and the counter `[TLS Frame 2820] Seq: Game … GX: 0 vtx` is identical in both probe arms.
+* **It is not frame ordering either, at least not only.** `TLS_AURORA_SHARED_DRAIN=1` (new, inert)
+  calls `gx::fifo::publish()` + `drain()` before sealing the pass - because `feed_fifo()` only
+  *appends* to aurora's FIFO (`gx/fifo.hpp`: "grows internal buffer then appends data") and the parser
+  that records the draws is synchronised at `drain()`/`end_frame()` - and the picture is **still
+  black** (`arm_B3_shared_noraster_drain.log`). A one-frame-stale copy would have shown a picture.
+
+**SUPERSEDED WITHIN THE SESSION - the copy was fine and the DRAW was being culled; see §3b, which is
+the answer and is not one of the candidates below.** The question as it stood was: **the copy executes,
+and what it captures is not the frame that is on screen.** The instruments listed were (a) capture the
+source texture at *push* time (the callback reads `aurora::webgpu::g_frameBuffer` at *callback* time,
+which is a global that may already point elsewhere) and compare; (b) dump the shared D3D11 texture to a
+PPM at a shot frame, so "black texture" and "quad samples black" stop being the same observation; (c) try
+the write through a plain `wgpu::Texture` of the same size and copy it into the shared resource, which
+would separate dawn's shared-texture path from the EFB copy. **(b) is the one that found it.**
+
+### 4. THE LAND: the copies read aurora's picture (`TLS_EFB_COPY_AURORA=1`)
+
+`d3d11_efb_copy_to_guest` (`recomp/gfx_d3d11.c`) sampled the layer's previous-frame snapshot or its
+live back buffer, through the viewport (a 1 280x720 resample of a 640x448 EFB). The new switch sources
+the copy from **`tls_aurora_published()`** - 640x448 RGBA8, *identity* mapping (a guest EFB coordinate
+is the buffer's coordinate; no viewport, no +0.5), clamped at the edges. The semantics are the ones an
+inline copy already had: "read the last completed frame", and aurora's published frame *is* the last
+completed frame.
+
+Measured on one binary, same shot list, `TLS_AURORA_SHARED=0` in both arms so the CPU picture exists:
+
+| guest frame | D: raster **ON**, copies from aurora | E: raster **OFF**, copies from aurora |
+|---|---|---|
+| 1 900 | 0.42 **`7B48F9A5`** | 0.42 **`7B48F9A5`** |
+| 2 500 | 40.57 **`8E618E34`** | 40.57 **`8E618E34`** |
+| 2 800 | 38.20 **`54CB46BD`** | 38.20 **`54CB46BD`** |
+| 3 500 | 88.82 **`44E1F0FC`** | 88.82 **`44E1F0FC`** |
+
+(`logs_ap/arm_D_copyaurora.log` against `arm_E_copyaurora_noraster.log`; D draws 303 927 vtx at guest
+2 820, E draws 0, both reach `Seq: Game` at 1 680.) **Identical at every frame.** With the copies
+reading aurora, the layer's vertex path is *picture-invisible* - the first of §5v's two blockers is
+closed, by measurement, at a gate-adjacent instrument.
+
+Two things must be said about that table. First, **the picture moves**, and it moves to a value the
+probe had already produced: popup `A81F3E35…` (layer copies) → **`44E1F0FC…`** (aurora copies), luma
+89.89 → 88.82, and the same `44E1F0FC…` is what `TLS_GX_NO_RASTER=1` with the *layer's* copies gave in
+§2. So the §5v popup difference was the copy source, exactly, and this switch reproduces it
+deliberately. That makes the swap a **re-record decision for the owner**, not a picture-neutral land.
+Second, **it cannot ship on the shared path yet**: the shared present keeps no CPU copy of the picture,
+so `tls_aurora_published()` returns NULL and the switch falls back to the layer's frame (one printed
+line, `[EfbCopyAurora] no published aurora picture`). Reading the picture cheaply enough to feed the
+copies on the *shared* path - a D3D11 staging copy of the shared texture, ~1.1 MB, rather than the
+17-43 ms readback - is the design question the migration now has, and it is the same question as §3.
+
+### 5. Instruments and landings, and their hashes
+
+* **runner `651A87ED…`** = `0EC1B792…` + the **inert** `TLS_EFB_COPY_AURORA` copy-source switch.
+  **Gate PASS attempt 1** at the unchanged references (`logs_ap/gate_p5w_copyaurora_inert.log`, TSV
+  attempt 1, handover 1 680).
+* **DLL `5B1C5989…`** = `24CBBE18…` + **three inert instruments**: `TLS_AURORA_SHARED_STATS=1` (the
+  counters of §3), `TLS_AURORA_SHARED_DRAIN=1` (§3), and the `gx/fifo.hpp` include they need. Gate PASS
+  attempt 1 on the same run, and the shipped-path shots are unchanged (`arm_A_shared.log` reads
+  `CA211041…` at guest 2 800).
+* **`tools/invariant.ps1`**: `-Arm`, `-ArmEnv`, `-MaxAttempts`, the `arm` TSV column, `<log>.arm.txt`.
+* **`tools/shot_arm.ps1`** (new): one instrument for "is this frame black" and "do two arms agree at the
+  same guest frame" - with the save deleted, the gate's script, `--minimized`, and a hard refusal to
+  hash against a reference.
+
+### 6. Three traps this session paid for, so the next one does not
+
+1. **A parameter named `$Input` in PowerShell is the automatic pipeline enumerator.** `$env:TLS_INPUT_SCRIPT
+   = $Input` in the new tool produced an **empty** script: the runner never printed its `[Input]
+   deterministic script:` line and the guest sat on the title through the whole run (`Seq: Titl` at
+   2 820, 2 208 vtx) while the gate - same binary, same string - reached `Seq: Game` at 1 680. The
+   helper now *checks* for that line and refuses the run.
+2. **A hand-rolled run must delete the save, or its frame numbers mean a different scene.** One run with
+   the save left behind read **luma 204** at guest 2 800 where the gate reads **38.17** - real
+   screenshots of the wrong timeline (the CONTINUE path). `shot_arm.ps1` deletes all three save files
+   before every run for exactly this reason.
+3. **The shot files are named by the PRESENT counter and gfx_d3d11.c also captures at present
+   100…1 800 on its own.** Below present 1 800 the log's shot order interleaves those with the requested
+   ones, so "the last N shots" stops identifying them (measured: guest 300 → present 301, guest 2 400 →
+   present 2 464). The new tool refuses any shot frame ≤ 1 800 and says why.
+
+**The lesson.** §5v's probe found a dependency; this session found it was *one* dependency, in *one*
+place, and that closing it takes a source swap and not a redesign - but only because a **gate arm** made
+the comparison possible. The gate's two frames, run under two env-var arms of one binary, answered a
+question that a month of hand-rolled runs could not (and one hand-rolled run answered wrongly and had to
+be retracted, §5v addendum). The corollary for the next session: **the second blocker - the shared
+present - is now the only thing between this tree and a picture-correct `TLS_GX_NO_RASTER`, and it is a
+transport question, not a rendering one.**
+
+### 3b. THE MECHANISM, FOUND: the copy was perfect and the DRAW was being CULLED
+
+`TLS_AURORA_SHARED_DUMP=<guest frame>` (new, inert, `recomp/gfx_d3d11.c`) reads the shared texture
+**and** the back buffer into staging textures *after* the quad's draw and prints both means - the one
+observation that separates "the copy wrote black" from "the draw did not land". Under
+`TLS_GX_NO_RASTER=1`, at guest 2800 (`logs_ap/arm_B4_dump.log`):
+
+* **shared texture, 640x480: mean RGB 33.96 / 35.19 / 34.92, 16 420 of 19 200 samples non-black** -
+  the picture is there, exactly as aurora rendered it;
+* **backbuffer, 1280x720: 0.00 / 0.00 / 0.00, 0 of 57 600 samples non-black** - the draw wrote nothing.
+
+So the whole "the shared present needs the layer's geometry" story was **a state leak in our own
+presenter**. `aurora_quad_presented_frame()` set the render target, blend, depth, viewport, scissor,
+input layout, topology, the two shaders, the UV constants, the SRV and the sampler - and **not the
+rasterizer state**, so the full-screen triangle inherited whatever was bound. When the layer's batch
+loop runs it leaves `rs_cull_none` bound and the quad draws. With `TLS_GX_NO_RASTER=1` no batch is ever
+drawn, so **D3D11's default state is still bound - `CullMode = BACK` - and the triangle is culled.**
+
+The fix is one call in the quad path: `RSSetState(s_d3d11.rs_cull_none)` (which also has
+`ScissorEnable = FALSE`, i.e. the CPU blit's "whole back buffer" semantics). Measured:
+
+* **the shipped path is picture-neutral**: gate **PASS attempt 1** at the unchanged references,
+  `A8E78736…` / `CA211041…`, save 1 348 992 / 29 344 (`logs_ap/gate_p5w_rasterstate.log`, runner
+  `104C2F96…`);
+* **the probe now shows the reference picture on the shipped present**: same shot list, raster OFF,
+  luma 0.42 / 34.71 / 40.54 / **38.17** with hashes `DA7DED79`, `5A697C13`, `BBC6D977`, **`CA211041`**
+  - **byte-identical to the raster-ON control at all four frames** (`logs_ap/arm_B5_raster_fix.log`)
+  and no longer black anywhere;
+* **the gate's own frames say the same**: `TLS_GX_NO_RASTER=1` through the gate gives content
+  **`CA211041…` 38.17 - the recorded reference** - and popup `2040A5EA…` 88.80 against `A8E78736…`
+  89.86 (`logs_ap/gate_p5w_probe_after_fix.log`). So on the **shipped** present the field frame is now
+  raster-independent, and the **popup** is the only frame that still depends on the copy source.
+
+**What that changes for the decision.** §3's "transport question" is answered and it was not a
+transport question at all. The two blockers §5v named are now: the copies (closed by
+`TLS_EFB_COPY_AURORA`, §5w 4) and the present (**closed by one line**). What is left is a *re-record*:
+with the layer's copies, removing the raster moves only the popup (`2040A5EA…`); with the copies
+reading aurora, it moves nothing.
+
+**The lesson is the sibling of §5u's.** That one said *an instrument that is off must cost nothing*.
+This one says **a presenter must set every state it depends on** - because "it worked" meant "the rest
+of the frame left the right state behind", and the day the rest of the frame stopped drawing, the
+presenter stopped presenting. A latent dependency on a *neighbour's* state is invisible until the
+neighbour leaves, which is exactly when a migration needs it to be absent.
+
+### 7. The present-time CPU picture, tried and measured NOT shippable (the swap on the shared path)
+
+`TLS_EFB_COPY_AURORA` reads `tls_aurora_published()`, which the shared present does not produce, so
+`aurora_shared_cpu_picture()` + `tls_aurora_set_published()` read the shared texture back **at present
+time** (after the fence, one 1.2 MB staging copy + map per present) and hand it to the host as the
+published picture. Three measurements:
+
+* **raster ON** (`arm_F4_swap_shared2.log`) is healthy and correctly swapped: content `CA211041…`,
+  popup `2040A5EA…` - the swap's picture on the shipped present;
+* **raster OFF, the shipping case, diverges**: `arm_G_swap_shared_noraster.log` reaches `Seq: Game` at
+  **1 380**, `arm_G2_…` at 1 680 but with the present counter ~1 000 ahead and the guest in the OS idle
+  loop by 2 820, `arm_G3_…` (plus the seal-point drain) at **1 080**. All three have a wrong scene and
+  `Gfx/Present` ~36-50 ms against ~27 - the readback itself is the perturbation;
+* reading it from **inside the EFB copy** instead (the first attempt) was worse: `Seq: Game` at 600 and
+  1 500, i.e. the guest's own composite fed from an unsynchronised source.
+
+So the design is right and the cost is not: **a per-present GPU->CPU readback is not free enough to
+sit in the present path**, and the guest's progression moves when it does. The next attempt should get
+the picture from the DLL, which already has the EFB in hand (it records the copy), or read the shared
+texture only on frames that actually perform a guest copy, and it must be measured with the gate's
+handover as a *validity* check, not just the hashes.
+
+**Binary state at the end of this session, stated as it is:** the tree's runner is **`8EC5E102…`**
+(the rasterizer fix + the inert dump instrument + the inert present-time picture), and it is **NOT
+gate-verified**: the host was busy with `FINAL FANTASY VII REMAKE` when the attempt ran
+(`logs_ap/gate_p5w_rasterstate_final.log`: three attempts, three different scenes, handover 1 800 -
+the documented loaded-host signature, `host_quiet.ps1` FAILs on `ff7remake_`). **The last verified
+binary is `104C2F96…`** (the rasterizer fix alone), gate **PASS attempt 1**
+(`logs_ap/gate_p5w_rasterstate.log`). First action of the next session, after `host_quiet.ps1`: gate
+`8EC5E102…`, and if it is not picture-neutral, revert the present-time picture (§7) - it is the only
+non-inert code added after `104C2F96…`.
+
+**UPDATE, same session: the present-time variant is GONE from the tree and a cheaper one is queued.** The
+per-present hook was removed (it is the only non-inert code that ever sat in the default present path
+besides the rasterizer fix), `tls_aurora_set_published()` stays in the host ABI unused, and the shared
+read now happens **at copy time** behind its own switch, `TLS_EFB_COPY_AURORA_SHARED=1`: the picture is
+read out of the shared texture after the fence **on the frames that actually perform a guest copy** (a
+handful per run, not per frame), so the perturbation that moved the guest's progression is not paid at
+all on ordinary frames. **That variant was then MEASURED, on an idle host, and it works — see §8:** all
+three arms reach `Seq: Game` at 1 680, the raster-off arm is byte-identical to the raster-on one at both
+gate frames, and the swap's whole picture effect is one popup hash. Runner `ABA07347…`, now
+**gate PASS attempt 1** (`logs_ap/gate_p5w_final.log`); smoke test `asset_preflight.ps1` PASS with the
+unchanged fingerprint (516 vtx, StoreWatch 310 362 181, 142 DVD lines).
+
+### 8. THE QUIET-WINDOW RESULT — the swap works on the SHIPPED present, and the raster is picture-invisible there (2026-11-15, same session, after the host was freed)
+
+`pwsh tools/p5w_verify.ps1` on an idle host (`host_quiet.ps1` PASS, 1.12 CPU-s by other processes),
+runner **`ABA07347…`**, one instrument, one shot list, `Seq: Game` at **1 680 in every arm**:
+
+| arm | f2 800 | f3 500 |
+|---|---|---|
+| **A** raster ON, copies read the **layer's** frame (today's shipped behaviour) | 38.17 **`CA211041`** | 89.86 **`A8E78736`** |
+| **B** raster ON, copies read **aurora** (`TLS_EFB_COPY_AURORA=1` + `TLS_EFB_COPY_AURORA_SHARED=1`) | 38.17 **`CA211041`** | 88.80 **`2040A5EA`** |
+| **C** raster **OFF**, copies read aurora (same two switches + `TLS_GX_NO_RASTER=1`) | 38.17 **`CA211041`** | 88.80 **`2040A5EA`** |
+
+That is the whole question, answered:
+
+* **B vs A**: the swap moves **only the popup** (`A8E78736…` 89.86 → `2040A5EA…` 88.80). The content
+  frame is byte-identical. So the re-record the swap implies is **one hash, at one frame** - the owner's
+  call, and now a precisely-sized one.
+* **C vs B**: **identical at both frames, both at handover 1 680.** With the copies reading aurora, the
+  layer's vertex path is **picture-invisible on the shipped present** - the shared texture, the quad and
+  the copy-time read all work with the raster off, which is exactly what §5v said could not be assumed.
+* **The copy-time read does not perturb the guest.** All three arms reached `Seq: Game` at 1 680, unlike
+  the per-present variant which moved it to 1 080 / 1 380 / 1 680 (§7). Reading 1.2 MB on the frames
+  that actually copy costs nothing measurable *in progression*.
+* **And the gate**: runner `ABA07347…` **PASS attempt 1** at the unchanged references
+  (`logs_ap/gate_p5w_final.log`, TSV row 1: handover 1 680, `A8E78736…` / `CA211041…`, save 1 348 992 /
+  29 344) - so the rasterizer fix and the two inert instruments are picture-neutral together.
+
+**What is NOT measured, said plainly:** the *milliseconds* the copy-time read costs. The three arms
+measured pictures and handovers, not frame times; a `TcpU` A/B (`tools/flag_ab.ps1` with
+`-ArmEnv ',TLS_EFB_COPY_AURORA=1,TLS_EFB_COPY_AURORA_SHARED=1'`) is what would price it, and it should be
+run before the swap is considered for shipping.
+
+**A trap this script cost:** `pwsh -File` does not carry a PowerShell **array** across a call - it expands
+it into separate arguments, `-ArmEnv` swallows the following tokens, and the run comes back with the
+wrong environment *and* the wrong input script. First run of `p5w_verify.ps1` therefore executed three
+3 600-frame arms with `[Input] deterministic script: TLS_EFB_COPY_AURORA_SHARED=1`, i.e. on the title
+screen, and only the handover check caught it. The env list is joined into one token now (and
+`shot_arm.ps1` splits it again), and every arm reports VALID/INVALID before any verdict is printed.
+### 9. WHAT IT IS WORTH, end to end (2026-11-15, same session, quiet host)
+
+The picture question was answered in §8; this is the price. `tools/flag_ab.ps1`, gate script, 2 200
+frames, **2 reps, both valid** (handover 1 680, `Seq: Game`), runner `ABA07347…`, one binary, the
+*shippable* configuration against today's:
+
+| arm | rep | CPU | Gfx | total | fps |
+|---|---|---|---|---|---|
+| today (copies read the layer, raster on) | 1 | 27.62 | 29.89 | 57.51 | 17.4 |
+| **swap + raster off** (`TLS_EFB_COPY_AURORA=1` + `_SHARED=1` + `TLS_GX_NO_RASTER=1`) | 1 | **22.71** | 28.04 | **50.75** | 19.7 |
+| today | 2 | 28.11 | 29.10 | 57.21 | 17.5 |
+| **swap + raster off** | 2 | **22.54** | 30.05 | **52.59** | 19.0 |
+
+**Within-pair difference: +4.91 / +5.57 ms of guest CPU and +6.76 / +4.62 ms of total frame time**, both
+reps agreeing in sign - i.e. the configuration is **4.6-6.8 ms faster than today**. That is *more* than
+the probe's low end (3.05) and inside its high end (9.79), which is what it should be: the probe skipped
+the raster without paying for the copy-time read, and here the read is paid for on every frame that
+performs a guest copy. **The read itself is below this host's resolution** - it does not appear in the
+pair at all.
+
+Two things this number does NOT say, and the next session must not read into it:
+
+* the arm draws **0 vtx by construction** (`flag_ab` prints "this run stalled (drew nothing at guest
+  2100)" - that is the probe, not a stall; it is valid because `-MinVtx 0` was passed and both arms
+  reached `Seq: Game` at 1 680);
+* the picture of the second arm is **the swap's picture**, i.e. the popup re-record of §8. So this is the
+  price of a configuration that cannot ship until that one hash is authorised.
+
+**The decision this hands over:** authorising the popup re-record (`A8E78736…` 89.86 → `2040A5EA…`
+88.80, content frame unchanged) buys **~5-7 ms of the field frame** on top of a picture that is already
+identical where it matters, and only then does deleting the layer's vertex path become a land rather
+than a migration.
+### 10. THE LAND — the guest's EFB copies read aurora's frame BY DEFAULT (2026-11-15, same session)
+
+`TLS_EFB_COPY_AURORA` and `TLS_EFB_COPY_AURORA_SHARED` are now **defaults**; the old behaviour is
+`TLS_EFB_COPY_AURORA=0` on the same binary. Runner **`6D5A7AAD…`**.
+
+**The re-record, measured by the gate itself** (`logs_ap/gate_p5w_swap_default_a.log` is the measuring
+run; `logs_ap/gate_p5w_swap_landed.log` is the PASS):
+
+| frame | before | after |
+|---|---|---|
+| content f2 800 | `CA211041…` 38.17 | **`CA211041…` 38.17 - unchanged, bit-identical** |
+| popup f3 500 | `A8E78736…` 89.86 | **`2040A5EAB20AA693C402EDC5B4E585794EBFDC3F056957DA85D7A5568A034D69` 88.80** |
+
+Handover 1 680, save 1 348 992 / 29 344, `Seq: Game`, both frames inside their existing luma/brightness
+bounds. **Gate PASS attempt 1** at the re-recorded references, and `tools/invariant.ps1` carries the
+reasoning next to the hash (including the fact that `TLS_EFB_COPY_AURORA=0` reproduces the superseded
+`A8E78736…` exactly).
+
+**Why this is right and not merely measured.** An inline EFB copy means *"read the last completed
+frame"*. With aurora publishing, the last completed frame **is aurora's** — the layer's copy was reading
+its own raster, which existed only because the layer was still drawing at all. The swap therefore makes
+the guest's composite independent of the layer's vertex path (§8), and the independence was measured at
+both gate frames with `Seq: Game` at 1 680 in every arm.
+
+**The escape hatch still works, and it flags a stale reference.** With `TLS_LAYER=1` (no aurora at all)
+the copies fall back to the layer - one printed line, `[EfbCopyAurora] no aurora picture to read` - and
+the frames read **`B4646917…` 36.51 / `22B1CE31…` 46.18**. That is the **old** documented layer pair,
+not the `04EFD101…` / `D7EBEB58…` that `docs/CANONICAL_HASHES.md` records for this hatch since
+2026-11-14. Both cannot be true of the same instrument, and this run used `tools/shot_arm.ps1`
+(guest-keyed shots 2 800 / 3 600 frames) - so **that table row needs a deliberate re-record or a note
+naming its instrument**; it is flagged here rather than quietly changed, because an unreproducible
+reference is worse than none (§5c.46's own rule).
+
+**What this unblocks.** The layer's vertex path has no remaining dependency: the copies read aurora and
+the present draws with a rasterizer state it now sets itself. Deleting `decode_single_vertex` /
+`clip_and_emit_triangle` / `emit_primitive_triangles` is now a land worth **4.6-6.8 ms** (§9), not a
+migration - and `TLS_GX_NO_RASTER=1` remains the probe that proves it, not a shipping option.
+### 11. THE LAND — the layer builds its raster only when the layer PRESENTS (2026-11-15, same session)
+
+The probe of §5v is now the shipped behaviour, but conditionally and for the right reason:
+`gx_pipeline.c`'s three vertex seams are gated by `gx_raster_unused()`, which is true when
+**`tls_aurora_presenting`** - a flag `gfx_d3d11.c` sets from the actual publish result one statement
+after that result exists. So:
+
+* **aurora presents** -> the layer's raster is not built (it was invisible: aurora's quad covers it,
+  and the guest's copies read aurora's frame since §10);
+* **`TLS_LAYER=1`, aurora not loaded, or a publish that fell back** -> the flag is 0 -> the raster is
+  built exactly as before. The fallback renderer is untouched.
+* `TLS_GX_LAYER_RASTER=1` forces the old path unconditionally, so the pre-land A/B is on the same
+  binary; `TLS_GX_NO_RASTER=1` remains the unconditional probe.
+
+I deliberately did **not** delete the three calls. Deleting them would make the no-aurora fallback
+render black, and that path is the project's escape hatch - the same reasoning that made §5v refuse to
+ship the probe.
+
+**Gate PASS attempt 1 at the UNCHANGED references** (`logs_ap/gate_p5w11_layer_raster.log`: handover
+1 680, popup `2040A5EA…`, content `CA211041…`, save 1 348 992 / 29 344) - picture-neutral, as
+predicted, because the raster being skipped was already invisible.
+
+**What it is worth** (`tools/flag_ab.ps1 -ArmEnv ",TLS_GX_LAYER_RASTER=1" -MinVtx 0`, gate script,
+2 200 frames, **4/4 valid**, both reps agreeing):
+
+| arm | rep | CPU | Gfx | total | fps |
+|---|---|---|---|---|---|
+| **shipped (raster skipped)** | 1 | **24.33** | 23.83 | **49.68** | **20.1** |
+| `TLS_GX_LAYER_RASTER=1` (old) | 1 | 28.60 | 27.14 | 57.27 | 17.5 |
+| **shipped** | 2 | **24.26** | 24.45 | **50.23** | **19.9** |
+| `TLS_GX_LAYER_RASTER=1` (old) | 2 | 29.31 | 26.20 | 56.97 | 17.6 |
+
+**−4.27 / −5.05 ms CPU and −7.59 / −6.74 ms total.** And the shipped field now reads **24.3 ms CPU /
+49.7-50.2 ms (≈20 fps)**, against the 55.8-58.5 ms / 17.0-17.9 fps this session started with.
+
+**The fallback was verified in the same session**, because it is the whole point of the conditional:
+`TLS_LAYER=1` still draws **303 927 vtx** at guest 2820 and hashes **`B4646917…` / `22B1CE31…`** -
+identical to the pre-land run (`logs_ap/layer_escape_after_raster_land.log`).
+
+**A tooling consequence to remember:** the shipped configuration now reports `GX: 0 vtx` for the layer
+on every aurora frame, because the layer no longer builds geometry. `flag_ab.ps1`'s `-MinVtx 1000`
+guard therefore labels every aurora arm INVALID unless `-MinVtx 0` is passed; the *gate* is what says
+the picture is right, and `asset_preflight.ps1` (which runs without aurora) still sees its 516 vtx at
+frame 300, so nothing else needs changing.
+### 12. A FRESH PROFILE ON THE LANDED BINARY — the ordering changed, and the hottest single function is now an INSTRUMENT
+
+`TLS_PROFILE=1` (200 µs sampler) + `tools/profile_map.py -Category`, frames 1 890-2 190 of the gate
+script on **`B3982E67…`**, 29 254 samples, `Seq: Game` at 1 680, `GX: 0 vtx` (the raster is skipped, as
+designed). The previous profile was taken **four lands ago**, so this replaces its ordering:
+
+| owner | before (2026-11-14) | **now** |
+|---|---|---|
+| guest FP / paired-single helpers | 19.5 % | **23.98 %** |
+| lifted guest code | 20.4 % | **23.91 %** |
+| guest memory path | 10.8 % | **12.68 %** |
+| **our GX CPU pipeline** | 20.4 % | **10.36 %** |
+| dispatch chassis | 9.6 % | 8.95 % |
+| outside the exe (aurora DLL / Dawn / OS) | 11.7 % | 8.64 % |
+| **probe hooks - "should be inert"** | 4.9 % | **8.03 %** |
+| other | — | 3.45 % |
+
+Top functions: **`tls_store_note` 6.45 %** (now the single hottest), `mem_read32` 5.91,
+`dolrecomp_dispatch_replacement` 4.56, `tls_run_blocks` 4.39, `ppc_psq_load` 3.86,
+`gx_pipeline_feed_byte` 3.62, `ppc_psq_store` 3.35, `d3d11_efb_copy_to_guest` 2.88, `fma` 2.86,
+`mem_write32` 2.45, `loop_805F50B0` 2.38, `psq_load_value` 2.42, **`tls_record_recent_call` 1.58**.
+
+Two things to read out of this, and one caveat:
+
+1. **The vertex path leaving is visible where it should be**: our GX CPU pipeline **halved**, 20.4 ->
+   10.36 %, and the residual is now the FIFO parser (`gx_pipeline_feed_byte` + `feed_bytes` = 5.1 %)
+   and the copies (`d3d11_efb_copy_to_guest` 2.88 %), not the per-vertex work.
+2. **The biggest single remaining item is an instrument, not work**: `tls_store_note` **6.45 %** plus
+   `tls_record_recent_call` **1.58 %** = **8.03 % under the owner label "probe hooks (should be
+   inert)"** - about **1.9-2 ms** of the 24.3 ms field CPU. They exist for the store-watch diagnostic
+   and the crash post-mortem ring. The vtable watchpoint and the address watch were each made opt-in
+   for exactly this reason (§5t, §5u); these two are the same class, and the store note is *called
+   ~310 M times per 400 frames* (the durable counter, `asset_preflight.ps1` asserts it as an
+   asset-fingerprint: **that check would need to set the enabling variable**, which is the one design
+   detail that makes this more than a one-line change).
+3. **Caveat, stated because it matters**: the sampler suspends the CPU thread every 200 µs, so the
+   absolute CPU in this run (37.05 ms at frame 2 100) is **inflated by the profiler** and must not be
+   quoted as a speed. The *shares* are what this run is for.
+
+## 5x. THE HOTTEST FUNCTION IN THE BINARY WAS AN INSTRUMENT — and the memory path it pointed at is at its floor (2026-11-16)
+
+**The state this session inherited, re-verified rather than trusted.** The rebuild reproduces **`B3982E67…`**
+byte-for-byte and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`; `host_quiet.ps1` PASS;
+the anchor (300 frames, gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) reads **frame 270 CPU 6.13 ms**
+(Gfx 17.04, total 23.18 — the 7-9 ms band, so the machine was healthy); `asset_preflight.ps1` PASS with the
+unchanged fingerprint (516 vtx, **StoreWatch 310 362 181**, 142 DVD lines); the gate **PASS attempt 1** at
+handover **1 680**, content `CA211041…` 38.17, popup `2040A5EA…` 88.80, save 1 348 992 / 29 344
+(`logs_ap/gate_s0_baseline.log`, TSV row 1). Every claim in §5w 12's block checked out.
+
+### 1. THE LAND — the store note's instrument is opt-in and its fast path is inline
+
+§5w 12 said the hottest single function left in the binary is `tls_store_note` (6.45 % of field CPU) plus
+`tls_record_recent_call` (1.58 %) = **8.03 % under the owner label "probe hooks (should be inert)"**, and that
+the class had already been made opt-in twice (§5t's vtable watchpoint, §5u's address watch). This is the third.
+
+**The design is a split, not a deletion, and the reason is what the note is FOR.** `tls_store_note` does three
+jobs: it marks the 4 KiB page in the dirty bitmap (which feeds the aurora mirror's per-page resync — *production
+work*, a missed mark is a stale texture and a wrong picture), it counts (`tls_store_note_calls`, the
+preflight fingerprint), and it feeds the store-watch ring (diagnostic). Only the last two are an instrument, so:
+
+* **`tls_store_note()` is now a `static inline` in `cpu.h`** that owns the page marking and nothing else. It
+  reads **one** flag word; if any instrument bit is raised it calls the old body (`tls_store_note_full()`), so
+  the watch still gets its cia, `TLS_STORE_NOTE_TWICE=1` still double-notes, and the counter still counts where
+  it always counted.
+* **The emitter's note is free.** The recompiler emits `tls_store_note(0x<cia>u, ea, value)` after every store
+  it lifts; the inline note one statement earlier recorded the ea in `tls_store_note_pending`, so with no
+  instrument armed that call is a compare and a return — **no call, no body, no mark**.
+* **`tls_note_flags`** is resolved once in `tls_store_note_init()` (called from `cpu_init`): `TLS_STORE_NOTE=1`
+  raises the count bit, `TLS_STORE_NOTE_TWICE=1` the double-note bit, and `tls_store_watch_init()` raises the
+  watch bit when the runner arms `TLS_STORE_WATCH`.
+* **The coupling the handover named is honoured, and it had to be**: `asset_preflight.ps1` asserts the counter
+  as an asset fingerprint, so **that check now sets `TLS_STORE_NOTE=1` itself**. With it the counter reads
+  **310 362 181 exactly** — the fingerprint is unchanged, not re-recorded. A run without it prints
+  `[StoreWatch] hook calls=counter off (TLS_STORE_NOTE=1)` rather than a zero that would read as "no stores".
+* `tools/invariant.ps1` scrubs both new variables, so the gate always measures the shipped default.
+
+Runner **`01485D24…`** = `B3982E67` + this change. **Gate PASS attempt 1 at the UNCHANGED references**
+(`logs_ap/gate_storenote_fast.log`: handover 1 680, `2040A5EA…` / `CA211041…`, save 1 348 992 / 29 344),
+`asset_preflight.ps1` PASS at the unchanged fingerprint, and — the check that matters most for this change —
+**the aurora dirty shadow reads `0 page(s) differ -> clean`** (`logs_ap/anchor_land1.log`, 101 synced frames,
+92 607 pages copied): the page marking the fast path now owns is **complete**, which is the one way this change
+could have silently broken the renderer.
+
+### 2. WHAT IT IS WORTH, and the measurement trap it cost
+
+**−1.32 / −1.42 ms CPU and −1.07 / −1.25 ms total** (`tools/flag_ab.ps1`, gate script, 2 200 frames, 2/2 valid,
+handover 1 680 both arms):
+
+| arm | rep | CPU | Gfx | total | fps |
+|---|---|---|---|---|---|
+| `B3982E67…` (before) | 1 | 24.01 | 24.21 | 49.66 | 20.1 |
+| **`01485D24…` (after)** | 1 | **22.69** | 24.25 | **48.59** | 20.6 |
+| `B3982E67…` (before) | 2 | 24.01 | 23.91 | 49.46 | 20.2 |
+| **`01485D24…` (after)** | 2 | **22.59** | 24.02 | **48.21** | 20.7 |
+
+**The trap, and it is worth more than the number.** The first attempt at pricing this change used the
+*same binary with an env arm* — `-ArmEnv ',TLS_STORE_NOTE=1'`, which routes every note through the old body and
+so looks like the old code shape. It read **28.46 / 33.22 ms** against the shipped 23.66 / 23.06, i.e. a
+"−4.8 / −10.2 ms" win — **four to seven times the truth**, and the old binary in the very next pair read
+**24.01 / 24.01**. The cause is not subtle in hindsight: the arm pays the *call* through a new out-of-line
+symbol whose inlining and code layout are not the old binary's, so the arm is not the old code shape at all. **A
+code-shape change must be measured against the reconfigured binary, not an env arm** — and the way to get one
+without lying to oneself is to revert the sources, rebuild, and check that the hash reproduces:
+`B3982E67…` did, byte-for-byte, which is what made the A arm legitimate (and is also the third independent
+reproduction of that binary). The honest order is: *revert → rebuild → confirm the hash → interleave*.
+
+### 3. The negative result: the memory path is at its floor
+
+With the store note gone, the profile's next item was the memory path. **The re-taken profile** (`01485D24…`,
+frames 1 890-2 190 of the gate script, 30 799 samples, `Seq: Game`, `logs_ap/perf/prof_storenote_land.log`):
+
+| owner | §5w 12 (`B3982E67…`) | **now (`01485D24…`)** |
+|---|---|---|
+| guest FP / paired-single helpers | 23.98 % | **25.55 %** |
+| lifted guest code | 23.91 % | 23.02 % |
+| guest memory path | 12.68 % | **17.17 %** |
+| our GX CPU pipeline | 10.36 % | 10.87 % |
+| dispatch chassis | 8.95 % | 9.78 % |
+| outside the exe | 8.64 % | 7.79 % |
+| **probe hooks** | **8.03 %** | **2.09 %** |
+
+`tls_store_note` **has left the profile entirely**; the only hook left is `tls_record_recent_call` **1.44 %**
+(the crash post-mortem ring — still the owner's trade). Note the memory path's share *rose* without its work
+growing: the page marking now lives inside `mem_write32`'s inlined body, so `mem_write32` is the top function at
+**6.28 %**. **That is an attribution move, not a regression, and it is exactly the kind of thing a profile will
+lie about if the shares are read as absolute.**
+
+The one structural idea left was to fold the three per-store globals (`tls_dirty_on`,
+`tls_store_note_twice_on`, `tls_note_flags`) into one word, removing two L1 loads per store (~1.5 M a frame).
+It was **built** (`E5F0A963…`), **gate PASSed** at the unchanged references (attempt 2 — attempt 1 died inside the
+aurora DLL, see §4), and then **measured as nothing**: six interleaved pairs with the signs split 3/3
+(−0.31, +1.10, −1.50, +0.32, +1.76, −2.26 ms; mean −0.15), and the profile share did not move either
+(`mem_write32` 6.28 → 6.25 %). It was **reverted**, and `01485D24…` rebuilt and confirmed byte-for-byte.
+**So the memory path is ~4-5 cycles per access over ~2.2 M accesses a frame, and it is at its floor** — that is
+a finding, and it is recorded so nobody spends another hour re-deriving it.
+
+### 4. A pre-existing fault seen twice, recorded because it is a *void* attempt, not a fail
+
+Attempt 1 of the fold's gate run ended at guest frame ~120 with
+`[replay] exception 0xC0000005 at 0x7ff8556e1ff3; access=read address=0xffffffffffffffff` — an access violation
+**inside `libtls_aurora_live.dll`** (its base was `0x7ff855540000` in that run). The same signature exists in one
+older log (`gate_b87_bisect5.log`), so it is **intermittent and pre-existing**, not introduced by this session:
+the change under test never touches the DLL, and the dirty shadow proves the mirror's bytes are complete, so the
+DLL saw the same input either way. The gate's retry policy absorbs it (attempt 2 passed at the references), but
+**a first attempt that dies in the DLL must not be read as a picture regression** — and it is worth a note in
+`flag_ab`/`invariant` if it becomes more frequent. Reported here as an observation, not diagnosed.
+
+### 5. The stale reference, re-recorded with its instrument named
+
+`docs/CANONICAL_HASHES.md` carried `04EFD101…` / `D7EBEB58…` for the `TLS_LAYER=1` escape hatch, measured
+"3× on 2026-11-14", and asserted that `B4646917…` / `22B1CE31…` **did not** reproduce. The current binary says
+the opposite, deterministically: `tools/shot_arm.ps1 -ArmEnv 'TLS_LAYER=1' -Shots '2800,3500' -Frames 3650`
+(save deleted, `--minimized`, guest-keyed shots) reads **`B4646917…` 36.51 / `22B1CE31…` 46.18**, layer drawing
+**303 927 vtx** at guest 2 820 (83 batches), handover 1 680 — the same pair §5w 10 and §5w 11 recorded, on two
+binaries. Guest 3 600 in the same run reads `752CBDA3…` 45.75, which is the tell that **the pair is
+frame-specific and instrument-specific**. So the old row was recorded **without its instrument** — the failure
+mode §5v's addendum names — and it is now replaced by one that names the tool, the shot list, and the fact that
+this pair is **not gate evidence**: the gate refuses `TLS_LAYER` in `-ArmEnv`, so the hatch can only ever be
+checked against itself.
+
+### 6. The lessons
+
+* **The second sibling of "an instrument that is off must cost nothing".** §5u removed the *decision* from the
+  loop; this session removed the *call*. Both were invisible to every aggregate because the cost was attributed
+  to whoever called them.
+* **A profile's shares are a hypothesis about attribution, not a fact about work.** The memory path's share rose
+  5 pp because the note's page marking moved into it. The same profile also shows what is now true: **`Gfx`
+  ~24 ms and guest CPU ~23 ms are the same size**, so the frame is no longer CPU-bound, and **phase 3 is the
+  largest single term in the project.**
+* **The cheapest way to get an honest A arm for a code-shape change is to revert and rebuild.** It costs seven
+  minutes of chunk compilation and it is the only way to know the arm is the old code; the env-arm shortcut is
+  four to seven times wrong on this change and would have entered the docs as fact.
+
+## 5y. PHASE 3 ANSWERED — the `Gfx/Present` column is *not* GPU work: it is the DLL's publish (19 ms) and our own EFB-copy loop (2026-11-16, same session as §5x)
+
+**Why this was the next item.** After §5x the field read **22.6-22.7 ms of guest CPU** and the `Gfx/Present`
+column read **~24 ms** - the two halves of the frame were the same size, and phase 3 ("price aurora's own GPU
+cost") had never broken the column down. The exit criterion was *a per-draw / per-vertex cost in ms and the
+top-5 cost drivers named*.
+
+### 1. The instrument: `[PhaseSplit]` (inert, `TLS_PRESENT_SPLIT=1`)
+
+`d3d11_present()` is the whole `Gfx/Present` window (`ms_gfx` in the runner's per-frame line is
+`t4 - t2`, i.e. from the end of the guest's frame to the end of `update_display_window`). It now takes seven
+QPC marks and prints a mean every 100 presents, tagged with the GUEST frame:
+
+| phase | what it is | field (guest 2 099/2 199) |
+|---|---|---|
+| `publish` | `tls_aurora_publish_frame()`: dirty-page sync + the DLL's `rewrite_frame`+`feed_fifo` + `tls_aurora_live_shared()`'s submit wait | **19.2-19.4 ms** |
+| `xfb` | the layer's YUYV scanout decode + a 1.1 MB dynamic-texture upload | **0.00 ms** after the land below (0.1-0.3 before) |
+| `setup` | render target + clear + state | 0.01-0.02 |
+| `efbcopy` | `d3d11_service_pending_copies()`: the guest's own EFB copies | **8.8-24 ms** (regime-dependent, see below) |
+| `rest` | shots + everything else before the snapshot | 0.01-0.4 |
+| `snapshot` | `d3d11_capture_efb_snapshot()` | **0.00** |
+| `present` | the XFB policy + `IDXGISwapChain_Present` + `end_frame` | **0.02** |
+
+**So there is no GPU term in the column at all**: no vsync block, no fence wait (the DLL's own
+`[PresentSplit] shared-present fence wait` reads **0.00 ms**), and the quad draw is 0.01 ms. The column is
+**DLL CPU plus our own copy loop**. `nvidia-smi` sampled during a field run agrees: **38-41 % utilisation,
+2 490 MHz (boosted), 32-33 W** - the GPU is not the constraint.
+
+### 2. Where the publish's 19 ms goes, and what it is NOT
+
+`[PresentSplit]` (DLL-side, §5w) separates the publish into **feed 9.67 ms** and "readback" 9.36 ms. The
+second number is a misnomer on the shared path: `tls_aurora_live_shared()` (`tools/aurora_spike/aurora_live.cpp`)
+does no copy - it **spins on `Sleep(0)` until dawn's render worker has SUBMITTED the frame**
+(`g_sharedSubsequent >= g_sharedQueued`, 50 ms deadline). So the publish is ~10 ms of command rewriting and
+~10 ms of *waiting for aurora's worker*, i.e. it is a serialization between our CPU thread and the DLL's.
+
+**That is the next lever and it is DLL-side**: `rewrite_frame()` re-emits the whole FIFO every frame, and the
+submit handshake makes the host wait for it. Neither can be changed from `recomp/`.
+
+### 3. Two lands, both gate PASS attempt 1 at the UNCHANGED references
+
+**(a) the layer's XFB decode does not run when aurora presents.** With `gx_vtx_count == 0` - always true under
+aurora, because §5w 11's raster gate means the layer builds no geometry - `d3d11_present` converted the guest's
+640x448 YUYV scanout to RGBA (286 720 pixels) and mapped/copied a 1.1 MB dynamic texture, every frame, for a
+texture whose only consumer (the layer's full-screen quad) is `#if 0` and whose picture aurora overwrites the
+same frame. Now gated on the presenter (`tls_aurora_presenting`, i.e. the actual publish result), with
+`TLS_XFB_ALWAYS_DECODE=1` to restore it. Worth **0.1-0.3 ms** (`xfb` 0.02-0.13 -> 0.00) - small, and it is
+landed because it is dead work with an exact condition, not because it moves the frame.
+
+**(b) THE EFB COPY NO LONGER READS THE LAYER'S FRAME BACK WHEN IT SAMPLES AURORA'S.** This is the real one.
+`d3d11_efb_copy_to_guest()` created a **staging texture of the layer's 1280x720 `source`, `CopyResource`'d it
+and `Map`'d it - per copy** - and then, because the guest's copies read aurora's published picture by default
+(§5w 10), the pixel loop replaced the source pointer with aurora's buffer and threw all of it away. The field
+issues **8-15 copies a frame**, so this was **8.5 full-frame GPU->CPU readbacks and 8.5 texture allocations per
+frame** (~10 MB of PCIe traffic) for nothing. The readback now happens only when the loop will actually sample
+the layer's buffer (`TLS_EFB_COPY_READBACK=1` restores it on the same binary).
+
+Measured, `[PhaseSplit]`, field window:
+
+| arm | `efbcopy` | `Gfx/Present` | `Total` |
+|---|---|---|---|
+| readback always (`TLS_EFB_COPY_READBACK=1`) | 19.87 / 23.87 | 23.14 / 25.02 | **37.72 / 41.87** |
+| **shipped (readback skipped)** | 23.06 / 22.64 | 20.55 / 20.42 | **34.32 / 34.21** |
+
+- **same-binary A/B: -3.40 / -7.66 ms of total frame time**, two pairs, both agreeing (the `efbcopy` phase
+  itself does not move, because it is dominated by the per-pixel copy loop - the saving is the *sync* the
+  readback cost, which the phase's own bracket does not separate).
+- **cross-binary interleaved pairs** (`01485D24` vs the new runner, `tools/flag_ab.ps1`): -0.6 to -2.0 ms, with
+  one rep discarded as contaminated. Smaller, because part of that wait overlapped the DLL's own 19 ms.
+- **the redundant picture read is memoised too**: 8.5 -> **1.0** shared-texture reads per present, counted in
+  the instrument's own line (`shared picture: 850 call(s), 100 read(s)`).
+
+### 4. What this leaves, and the honest caveat
+
+The column is now **publish 19 + copies ~9-20 + our layer pass ~0.5**, and **the top two drivers are both
+DLL-side or guest-side**, which is exactly what phase 3 needed to establish: *aurora's own GPU work is not the
+cost; the DLL's per-frame CPU (rewrite+feed+submit handshake) and the guest's own 8-15 EFB copies are.*
+
+**The caveat that cost this session its cleanest number:** the host's regime moved by **>40 %** between runs of
+the same binary this session (34.3 vs 48-52 ms total for one binary, minutes apart, with `host_quiet.ps1`
+PASSing each time, and `opera` at 73 % of a core during the slow ones). Every claim above is therefore a
+within-pair or same-binary comparison; the absolute figures are quoted only from `tools/speed_report.ps1` runs
+taken back to back on a quiet host, and they are labelled as such.
+
+**Binary: `162B0BFA…`** = `01485D24` + the `[PhaseSplit]` instrument (inert) + the XFB-decode gate + the
+copy-readback gate + the per-publish picture memo. **Gate PASS attempt 1** at the unchanged references
+(`logs_ap/gate_p3_final.log`), preflight PASS unchanged, and the **no-aurora fallback still reproduces its
+pair** (`B4646917…` / `22B1CE31…`, 303 927 vtx) - which is the check that says the two gates did not touch the
+path that actually needs the layer's frame.
+
+---
+
+## 5z. THE EFB-COPY TERM WAS THE GPU'S FRAME, NOT A LOOP — and the whole remaining frame is a serialisation with dawn (2026-11-16, second session)
+
+**Why this section exists.** §5y left a numbered list: (1) the DLL publish, 19 ms, "priced, not started";
+(2) "the guest's EFB copies — 8-20 ms in our own per-pixel loop — a row-wise rewrite of the tiled path
+is the obvious candidate". Item 2 was a hypothesis with a number attached, and the number belonged to a
+*bracket*, not to the loop. This session split the bracket. **The loop is 2.9 ms of a 14.1 ms phase; the
+other 10.4 ms is the CPU thread waiting for dawn to finish the frame — a wait the present needs anyway.**
+The DLL rebuild the owner authorised in this session then priced item 1 properly, and it is two things,
+not one: a **3.4 ms re-translation**, an **8.0 ms `drain()`**, and an **11.8 ms submit wait**.
+
+### 1. The state inherited, re-verified (not trusted)
+
+Rebuild reproduces **`162B0BFA…`** and prints `codegen flags: chunks '-march=x86-64-v3' support '-'`;
+`host_quiet.ps1` PASS; the 300-frame anchor (gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1`) reads
+**frame 270 CPU 5.48 ms / Gfx 8.15 / total 16.67**; `asset_preflight.ps1` PASS at the unchanged
+fingerprint (516 vtx, **StoreWatch 310 362 181**, 142 DVD lines); the gate **PASS attempt 1** at handover
+**1 680**, content **`CA211041…`** 38.17, popup **`2040A5EA…`** 88.80, save 1 348 992 / 29 344
+(`logs_ap/gate_p4_baseline.log`). Everything §5y claimed checked out.
+
+### 2. The regime moved AGAIN, and this time it was not the host — it was the workload
+
+Two `speed_report.ps1` windows back to back on the inherited binary read field **49.53 / 52.36 ms**
+(CPU 20.36 / 22.61, Gfx 26.95 / 27.70). §5y's two windows on the *same* binary read **34.34 / 35.09**
+(12.08 / 12.11, 20.52 / 21.24). The discriminators, in the order they were checked:
+
+* `host_quiet.ps1` **PASSed at 20:59 with 0.10 CPU-s of other work** — the slow window was not a busy host.
+* `% Processor Performance` sampled through a run: **139-162 %** (3.3-3.9 GHz on a 2.4 GHz base) — not throttled.
+* Frame 180 reads **CPU 8.15 / 7.33** here against §5y's **7.73** — the boot and title are the *same speed*.
+* What differs is the **face of the field**: at guest 2 190 §5y's run reads CPU 14.89 / Gfx 27.91 and this
+  session's reads CPU 30.62 / Gfx 43.50; at 2 010 this session's run reads **CPU 4.79 / Gfx 0.24** (a frame
+  with *no publish at all*) where §5y's read 20.65 / 38.47. The two runs are in different phases of the same
+  scene at the same guest frame.
+
+**So the field window's mean is not workload-stable, and the instrument that used to say so is blind.**
+`speed_report.ps1`'s class line and `flag_ab.ps1`'s validity check both read the LAYER's `GX: N vtx`, and
+under aurora that is **0 by design** (§5w 11) — so a `STALL (vtx 0)` label is now the *normal* shipped
+state, and two runs measuring different phases look identical. This session fixed the blindness by making
+the DLL's own workload visible on the shared path (see 6 below); the number to quote with a field mean is
+**draws/frame and copies/present**, not vtx. Until a session quotes those, a 34 ms and a 50 ms field are
+both "true" and neither is comparable.
+
+### 3. The copy phase decomposed: `[CopyCensus]`
+
+A new inert instrument (printed with `TLS_PRESENT_SPLIT=1`, so a speed run pays nothing) counts the guest's
+copies and times their parts. Field window, guest 2 199:
+
+| | value |
+|---|---|
+| copies / present | **8.5** (mode: display/xfb 50, tiled 800 per 100 presents) |
+| pixels / present | **985 600** (116 k per copy) |
+| formats | RGBA8 550, RGB565 200, R4 50, RGB5A3 50 |
+| hot shapes | 320x224 (350), 640x448 (250), 160x112 (50), 80x56 (200) |
+| `efbcopy` (the whole phase) | **14.11 ms** |
+| — shared-picture wait | **10.44** (`tls_aurora_shared_wait` -> `wgpuInstanceWaitAny`: dawn's queue finished) |
+| — staging `CopyResource` + `Map` | **1.30** (once per present; memo hits cost nothing) |
+| — row memcpy out of the map | **0.12** |
+| — **the pixel loop** | **2.89** |
+| — `tls_dirty_mark_range` / OM set-render-targets | **0.00 / 0.00** |
+
+**The loop is 2.9 ms — 20 % of the phase, not 100 %.** At 985 k pixels that is 2.9 ns/pixel, ~7 cycles,
+i.e. the tiled write is already close to what a scalar loop can do; a row-wise/SSE rewrite has a ceiling
+of ~2 ms/present here, not the 8-20 ms §5y's bracket suggested.
+
+### 4. The wait is the frame's, not the copy's — priced, not argued
+
+`TLS_EFB_COPY_SKIP=1` (new pricing probe: the service loop advances the cursor without performing the
+copy; picture-invalid by construction, the same class as `TLS_GX_NO_RASTER`) makes the copies disappear.
+Interleaved pairs, one binary, 2/2 valid: total **50.92 / 50.90 -> 48.53 / 45.64 ms = -2.39 / -5.26 ms**.
+
+Dropping **all** the copies saves 2-5 ms, not 14. The 10.4 ms completion wait is therefore **paid by
+something else the moment the copies stop paying it** — the full-screen quad, which samples the same
+shared texture and needs the same "dawn has finished" guarantee. It is the frame's GPU-completion
+serialisation, and it can only be removed by not needing the picture on the CPU this frame (a picture
+change) or by waiting on the GPU instead of the CPU (a shared fence the DLL does not have).
+**Item 2 of §5y's list is closed: there is no 8-20 ms to recover from the copy loop.**
+
+### 5. The DLL publish, priced with the rebuild the owner authorised: `[FeedSplit]`
+
+The owner allowed a DLL rebuild this session, so the publish got the instrument §5y could not afford.
+`[FeedSplit]` (inert, `TLS_PRESENT_SPLIT=1`, printed every 100 fed frames) times inside `frame_impl()`:
+
+| term | field frame | title frame |
+|---|---|---|
+| `resync_guest_planes()` | **0.00** | 0.00 |
+| `rewrite_frame()` (the GX->aurora re-translation) | **3.42** | 0.76 |
+| `feed_fifo()` | 0.20 | 0.03 |
+| `shared_begin_copy()` -> `push_encoder_task()` | **7.96** | 2.00 |
+| `aurora_end_frame()` / `shared_end_copy()` | 0.00 / 0.00 | 0.00 / 0.00 |
+| **feed total** | **11.59** | **2.80** |
+| `shared_take()` = the submit wait (`g_sharedSubsequent < g_sharedQueued`) | **11.78** | 0.93 |
+
+Two corrections to the inherited story:
+
+* **`push_encoder_task()` is the "feed", not `feed_fifo`.** Its first statement is `gx::fifo::drain()`
+  (aurora `lib/gfx/recording.cpp:1344`), i.e. our thread waits for the GX parser worker to consume the
+  bytes `feed_fifo()` just appended and record the frame's draws. That is **8.0 ms** of the field frame,
+  and it is the parser doing the frame's real work — not a redundant copy.
+* **`resync_guest_planes()` copies nothing.** Its comment says it re-copies 2 x 64 MB per fed frame; the
+  instrument reads **0.00**, and an A/B with `TLS_AURORA_NO_RESYNC=1` moved the feed not at all. The
+  dirty-page path (`dirty_sync()`, the host writing marked pages straight into the mapped mirror at
+  `0x80000000`/`0x90000000`) is the only sync, so §5y's "the DLL's whole-plane 128 MB-per-fed-frame
+  resync" is not a term in today's binary. **Do not spend a session deleting it as if it were one** —
+  measure first, exactly as the loop taught.
+
+### 6. What the frame is now, end to end
+
+Field frame, this session's regime (`162B0BFA…`, `TLS_PRESENT_SPLIT=1`, guest 2 199):
+
+```
+guest CPU                 21-30 ms   (321 000-block cap)
+rewrite_frame              3.4       translation
+gx::fifo::drain            8.0       the parser records this frame's draws
+submit wait               11.8       dawn's render worker must take this frame's copy task
+completion wait           10.4       dawn's queue must finish it (the copies read it)
+map + memcpy               1.4       the picture crosses to the CPU
+copy loop                  2.9       tiling 0.99 M pixels
+layer pass                 0.5
+```
+
+**~22 ms of that is our thread waiting for aurora/dawn, and it is serialised, not overlapped.** The
+next lever is therefore not a faster loop and not a smaller feed: it is **pipelining the publish** — feed
+frame N and let dawn render it while the guest executes frame N+1, instead of blocking on submit and
+completion inside frame N. That is a DLL-side design change (an asynchronous present), and it is the only
+change left that can move the frame by more than ~2 ms. The cheaper half of it is a **shared fence**: with
+a D3D11 fence the quad (and the staging copy) could wait on the GPU, not the CPU.
+
+**The 30 fps criterion is now formally blocked, not merely unmet**: a field frame cannot be asserted at a
+fixed window while the window's workload is free to move 45 %. Phase 10's assertion needs a *workload
+statement* (draws/frame, copies/present) beside the host rule — or a min-of-N protocol — before `.ps1` can
+gate it.
+
+### 7. What landed (all inert, gate PASS attempt 1 at the unchanged references)
+
+* `[CopyCensus]` — copies/present, pixels/present, mode/format/shape histograms, the loop's own cost, and
+  the shared-read split (wait / map / memcpy). `TLS_PRESENT_SPLIT=1`.
+* `TLS_EFB_COPY_SKIP=1` — the copy-path pricing probe (refused by the gate: it is in `invariant.ps1`'s
+  scrub list).
+* `[FeedSplit]` — the DLL's per-frame split (new DLL).
+* `[AuroraPublish] fed N frame(s), D draw(s), C copy cmd(s) ... [shared: the quad presents]` — the
+  **workload anchor on the shared path**: the line existed only on the readback path, i.e. never on the
+  shipped renderer.
+
+The **no-aurora fallback is untouched and reproduces its pair**: `pwsh tools/shot_arm.ps1 -ArmEnv 'TLS_LAYER=1' -Shots '2800,3500' -Frames 3560` reads **`B4646917…` 36.51 at guest 2 800 / `22B1CE31…` 46.18 at 3 500**, 303 927 vtx, handover 1 680 — the check that says the instrumentation did not touch the path that actually needs the layer's frame (and note the tool's default `-Frames 2900` cannot reach 3 500: pass `-Frames 3560`).
+
+**Binaries: runner `59A0E747…`** = `162B0BFA` + the copy census + the shared-read split + `TLS_EFB_COPY_SKIP`
++ the publish anchor; **DLL `142EEB83…`** = `5B1C5989` + `[FeedSplit]`. Both gate **PASS attempt 1** at the
+unchanged references (`logs_ap/gate_p4_ship3.log` is the run on the shipping pair), and the DLL rebuild was
+picture-neutral on the same gate (`logs_ap/gate_p4_dll.log`, the intermediate pair).
+
+### 7b. The anchor, second pass: a window mean, and what it says about draws
+
+The first version of the anchor printed **one frame's** counts, and three consecutive samples of one
+run read **312, 3 201, 24 draws** - a single frame says nothing about a window, so it was replaced by
+the mean over the last 500 publishes before anything was concluded from it. Field run, `162B0BFA`-era
+binary, `TLS_PRESENT_SPLIT` off:
+
+| publish | mean draws/frame | mean copy cmds/frame |
+|---|---|---|
+| 500 (boot/title) | 221 | 15 |
+| 1 000 (field loading) | 2 053 | 19 |
+| 1 500 (field) | **2 825** | 21 |
+
+**That last number is the interesting one.** The guest genuinely issues **2 825 draw commands per field
+frame** - `g_draws` counts draw opcodes parsed out of the GX stream, and the vertex total agrees with the
+layer's own 303 927 - while the layer merges the same stream into **83 state batches**. Aurora's encoder
+sees 2 825 draws, and the submit wait is **11.78 ms**: about **4.2 µs per draw**. The title's 312 draws
+cost 0.93 ms (3.0 µs/draw), so the cost is per-draw and roughly linear.
+
+So the next DLL-side target is **not** "the feed" in the abstract: it is **aurora's per-draw encode at
+~4 µs, driven by 2 825 guest draws** - and the obvious lever is **batching consecutive draws that share
+state in the adapter** (which is exactly what the layer's 83 batches already do: a 34× headroom, i.e. a
+ceiling of ~10 ms of the frame). That is a semantic change (state equality must be proven, not assumed),
+so it is a priced candidate, not a patch.
+
+### 7c. The tools now validate on the anchor, and the harness can measure its own noise
+
+* `speed_report.ps1` reads the aurora anchor, prints a `workload` line, and **no longer calls a shipped
+  aurora run a STALL** because the layer's vtx is 0 by design. A run is `RENDER (aurora N draw(s)/frame)`
+  when the feed shows real geometry, `STALL (aurora N draw(s)/frame)` when it does not - one rule, the
+  renderer's own.
+* `flag_ab.ps1` gained `-MinDraws` (default 50) and **validity = reached Game at the expected handover
+  AND (layer vtx >= MinVtx OR aurora draws >= MinDraws)**, so an arm cannot pass on `vtx 0` alone. Every
+  row now carries `AuroraDraws` / `AuroraCopies`.
+* `speed_report.ps1 -FieldFrom/-FieldTo` already existed and is the way to key a window to the handover
+  (e.g. `-FieldFrom 1890 -FieldTo 2190`) rather than to a remembered scene.
+* A **null A/B** (the same binary twice) is now possible and was used: its within-pair difference is this
+  host's noise floor, **+0.35 ms CPU / +0.21 ms total** on one rep. **A claim below ~0.5 ms needs reps.**
+### 7d. The next two lands, specified (so the next session executes instead of researching)
+
+**Land A — pipeline the publish (the only >10 ms change left).** Today one present does:
+`feed -> push_encoder_task -> [submit wait 11.8] -> copies -> [completion wait 10.4] -> quad -> Present`.
+Both waits are on **this** frame, and nothing overlaps them because the guest runs *between* presents.
+The fix is a present that shows the **previous** frame:
+
+1. **DLL (`aurora_live.cpp`): two shared textures, alternating per published frame**, each with its own
+   `wgpuQueueOnSubmittedWorkDone` future. `tls_aurora_live_shared()` returns the texture of the frame
+   **one publish back** plus a `complete` flag for it -- that frame's submission was watched by the
+   *previous* call, so the flag is usually already true. `kSharedH/VisibleH` and the fence/event
+   plumbing stay as they are.
+2. **Runner (`gfx_d3d11.c` / `aurora_live_host.c`):** `shared_take()` reports the previous generation;
+   `aurora_shared_cpu_picture()` maps that texture (**map 1.3 ms, no wait**); the quad samples it; the
+   `tls_aurora_shared_wait` in the copy path disappears (the bytes are already on the CPU from the
+   previous frame's map, so the copies need only the **2.9 ms loop**).
+3. **Expected:** submit wait **11.8 -> ~0**, completion wait **10.4 -> ~0**, map moved but not added,
+   so **~22 ms per present leaves the critical path**; the frame then costs `max(guest CPU, dawn's
+   pipeline)` instead of their sum.
+4. **The risk, stated before building it: the copy source moves one published frame older.** That is a
+   *picture* change, and the popup moved the last time the copy source changed (`A8E78736…` 89.86 ->
+   `2040A5EA…` 88.80). The content frame is likely unchanged (`TLS_EFB_COPY_AURORA=0` vs default shows
+   the content frame is the insensitive one). **So this land needs an owner re-record decision if the
+   gate's popup moves - build it behind `TLS_AURORA_SHARED_PIPE=1` (default off), gate it, and bring
+   the owner the one hash and the ms.**
+5. **Verify with the instrument that exists:** `[FeedSplit]` should show `push` unchanged and the submit
+   wait gone; `[PhaseSplit]` should show `present` ~0 and `efbcopy` ~4; `[AuroraPublish]`'s mean draws
+   must not change (it is the workload check).
+
+**Land B — batch same-state draws in the adapter (a ~10 ms ceiling, no picture latency).** The guest
+issues **2 825 draw commands per field frame** and the layer merges the same stream into **83 batches**;
+the submit wait is **11.78 ms ≈ 4.2 µs/draw**. Merging consecutive draws that share vertex format and
+state (which is what `gx_batches` already decides for the layer) would cut aurora's draw count and, in
+proportion, its encode. **This is a semantic change, not a patch**: "same state" must be proven from the
+BP/CP registers the adapter already tracks (TEV stages, textures, blend, depth, cull, scissor, vertex
+format), and any missed register is a picture bug. Its advantage over Land A is that it changes **no**
+timing semantics - same frame, same source - so if it works the gate passes at the unchanged references.
+Price it first: one arm at 83-ish draws/frame would show the encode fall from 11.8 to ~0.5 ms.
+
+**Also queued, small and safe:** the copy loop is 2.9 ms/present over 985 600 px in ~4.2 M byte writes;
+a tile-oriented (4x4-at-a-time) rewrite has a ceiling of ~2 ms and is picture-identical by construction.
+### 8. The lessons
+
+1. **A bracket is not a component.** `efbcopy` was quoted as "the per-pixel loop" for one session because
+   the bracket that produced the number contains five things. The census took an hour and reversed the
+   order of the work.
+2. **A wait can be real and still not be yours.** The 10.4 ms completion wait is the present's, not the
+   copy's — `TLS_EFB_COPY_SKIP` is what makes that measurable, and pricing the whole path before rewriting
+   any of it is what kept a 2.9 ms loop from being "optimised" as if it were 14 ms.
+3. **The instrument that validates a measurement can be blinded by a land that made the renderer right.**
+   vtx went to 0 by design; every speed number since has been unanchored. The fix is telemetry, not a
+   protocol: print the workload the renderer actually sees.
+
+### 9. LAND A BUILT AND PRICED: the publish is pipelined, the frame stops waiting for dawn, and the picture is exactly one guest frame late (2026-11-16, third session)
+
+**Why this section exists.** §5z 7d specified Land A as the only change left worth >10 ms: two shared
+textures, present the previous frame, and the frame's two dawn waits leave the critical path. This
+session built it, gated it **both ways**, and proved what it costs in picture. The number is
+**−12.22 / −13.03 ms**; the price is **one guest frame of present latency**, and that is a re-record
+decision the owner has not taken.
+
+#### 9a. What was built
+
+| side | change | escape hatch |
+|---|---|---|
+| DLL (`tools/aurora_spike/aurora_live.cpp`) | `TLS_AURORA_SHARED_PIPE=1` creates a **second** 640x480 shared texture (resource, NT handle, dawn import, wgpu texture) — `g_*[kSharedSlots]`, slot 1 only when asked. The encoder task copies into the slot named by an **8-byte payload** `{slot, frameIndex}` (`push_encoder_task` copies it; the render worker cannot read a stale global). `shared_after_submit` arms a **per-slot** queue-work-done future, tagged with that frame's index. New export **`tls_aurora_live_shared_pipe(tex, w, h, complete)`** returns the frame **one older than the newest accepted** and does **not** wait for the newest one's submission. `tls_aurora_live_shared()` is untouched (slot 0, same spin), so a DLL without the pipe still works. | `TLS_AURORA_SHARED_PIPE` unset = the shipped single-texture path, allocating and recording exactly what it did before |
+| host (`recomp/aurora_live_host.c`) | loads the new export and, with the flag, takes the previous frame instead of spinning for this one's submission; `s_shared_value` stays **0** | same env |
+| runner (`recomp/gfx_d3d11.c`) | the shared picture is cached **per NT handle** (two entries, keyed by the handle), so alternating textures are two compares instead of two `OpenSharedResource1`s and two SRVs per frame; the quad's UV constants are uploaded only when they change | inert without the pipe |
+
+**The frame index arithmetic is the whole protocol.** A frame's slot is its index & 1; the newest
+accepted frame is `g_pipeQueued - 1`; the present asks for `g_pipeQueued - 2`; the future it waits on
+is the one armed for **that** frame (tagged, so a late worker cannot make it wait on the wrong one).
+A refused `push_encoder_task` consumes no index, which keeps the alternation strict. The first frame
+after arming has no older picture, so `shared_take()` returns 2 and **the layer presents** — the same
+"never black" rule as every other fallback in this path.
+
+#### 9b. The price, interleaved pairs on one binary (the gate's own script, `--novsync`)
+
+`pwsh tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv '-,TLS_AURORA_SHARED_PIPE=1' -Reps 2`
+— 4 runs, **all valid** (handover 1 680, `Seq: Game`, aurora draws 2 825 ≥ MinDraws), and the
+workload is **identical in all four**: 2 825 draws + 21 copy cmds/frame.
+
+| rep | arm | CPU ms | Gfx ms | total ms | fps |
+|---|---|---|---|---|---|
+| 1 | default | 23.41 | 23.12 | **48.32** | 20.7 |
+| 1 | pipe | 23.24 | 10.82 | **36.10** | 27.7 |
+| 2 | default | 22.41 | 23.34 | **47.77** | 20.9 |
+| 2 | pipe | 21.72 | 10.74 | **34.74** | 28.8 |
+
+**Within-pair: −12.22 and −13.03 ms total, −12.30 / −12.60 of it `Gfx/Present`, CPU flat.** Both reps
+agree in sign and magnitude, which at this host's ±0.5 ms noise floor is the claim.
+
+**What did NOT leave the frame, and why that is the honest account.** §5z priced **~22 ms** of waits
+and this land recovered **12-13**. The submit handshake's 11.8 ms was not idle: the render worker was
+recording this frame's encode (`push_encoder_task` had already drained the FIFO, so the bytes were
+there to encode), and the pipe **overlaps** that work with the guest's next frame instead of deleting
+it. What remains of `Gfx/Present` (10.8 ms) is the feed, the staging map and the quad. So the account
+is "12-13 of the 22 was recoverable waiting", not "22 ms removed" — and that distinction matters,
+because the other ~10 ms is the pipeline's own throughput and is where Land B would bite.
+
+#### 9c. The picture: exactly one guest frame, proved on the same instrument twice
+
+`tools/shot_arm.ps1` run twice, same shot list, same script, save deleted each time — the one comparison
+that tool is allowed to make (its own two arms, never against a recorded reference):
+
+| guest frame | default arm | pipe arm |
+|---|---|---|
+| 2 799 | luma 100.50 `E7745C6E` | luma 4.23 `F3310BDA` |
+| 2 800 | luma 38.17 **`CA211041`** (= the content reference) | luma 100.50 **`E7745C6E`** |
+| 2 801 | luma 87.13 `727D4451` | luma 38.17 **`CA211041`** |
+| 3 500 | luma 88.80 **`2040A5EA`** (= the popup reference) | luma 29.79 `B6342AEC` |
+
+**pipe(N+1) = default(N), on both sides of both gate frames**: the picture is one guest frame late and
+nothing else moved. `Seq: Game` at 1 680, `Tasks: 3`, and `PC 0x80095528 (atn_Lockon_updateTargetTextures+0x4C)`
+at guest 2 820 are identical in both arms, so this is not a scene change.
+
+**The gate, with the pipe on, fails on 3 of 3 attempts and reads `B6342AEC…` 29.79 / `E7745C6E…` 100.50**
+(`logs_ap/gate_pipe_a1.log`) — and it says "the two shots look swapped", which is the same fact from the
+other side: this scene alternates a geometry half and a composite half per present pair (`Seq: Game`'s
+own 2 800/2 801 pair proves it — luma 38.17 then 87.13), so a one-frame latency exchanges them at a
+fixed guest frame. **With the pipe off the same pair is `gate PASS attempt 1` at the unchanged
+references** (`logs_ap/gate_pipe_default.log`), so the land is inert by default — invariant 1's
+precondition for shipping it at all.
+
+#### 9d. Two traps found while building it (both cost a run, both cheap to avoid)
+
+1. **`fence_value` is a FENCE COUNT.** Handing the quad the pipe's "complete" flag in that field made
+   it call `ID3D11Fence_SetEventOnCompletion(s_shared_fence, 1, ...)` with `s_shared_fence == NULL` —
+   access violation at address **0x0**, immediately after the first shared picture opened. The pipe
+   has no shared fence; the completion guarantee is `tls_aurora_shared_wait`'s, as before.
+2. **A nine-conversion `printf` in the arm path died in the CRT.** The same `shared_init()` reached
+   "encoder task registered", then `CreateEventA`, then a `printf` with 8 conversions and 9 arguments
+   — and the process died inside the DLL (access violation reading a small offset of a null-ish base,
+   address varying per run: 0xca8, 0xd34, 0xd64). Simplifying the line to 4-5 conversions fixed it and
+   nothing else changed. **Unexplained, recorded as measured: keep log lines to a handful of
+   `%`-conversions in this DLL.**
+
+#### 9e. What is and is not landed
+
+* **Landed (gate PASS attempt 1 at the unchanged references, inert by default):** the pipe's code on
+  both sides, behind `TLS_AURORA_SHARED_PIPE=1`, which `tools/invariant.ps1` now **scrubs** so a gate
+  run can never inherit it. Runner **`21FEC5C2…`**, DLL **`6F619959…`** (the DLL link is
+  hash-deterministic: identical sources rebuilt → the same hash).
+* **Not landed:** the **default**. Flipping it re-records both references (`B6342AEC…` 29.79 /
+  `E7745C6E…` 100.50) and puts one guest frame of latency in front of the player's eyes — an owner's
+  call, and the cheapest 7 ms on the board because nothing else has to change.
+* **Verified alongside:** `asset_preflight.ps1` PASS at the unchanged fingerprint **310 362 181**, and
+  the **no-aurora fallback still reproduces** `B4646917…` 36.51 / `22B1CE31…` 46.18 with **303 927
+  vtx** — the layer path is untouched by any of this.
+
+#### 9f. The lesson this one adds
+
+**A wait you can overlap is not a wait you can delete.** §5z priced 22 ms of serialised waiting and
+was right that it was serialised; it was wrong to expect all of it back, because the other side of
+the handshake is a thread doing this frame's own work. The measurement that separates the two is the
+same one that priced the copy path: build the overlap, then read what is **left** in the column —
+here 10.8 ms — instead of forecasting the win from the size of the wait.
+
+### 10. LAND B PRICED — the draw path is ~22 ms of the field frame, twice the ceiling §5z 7d named (2026-11-16, third session)
+
+**Why this section exists.** §5z 7d specified Land B as "batch same-state draws in the adapter" with a
+**~10 ms ceiling**, derived from a ratio: 2 825 guest draws per field frame against the layer's 83
+batches, times the **4.2 µs/draw** the submit wait implied. That is a ratio between two different runs,
+not a controlled measurement, so this session made it one before anyone wrote the batching. **The
+ceiling is bigger than 10 ms by a factor of two — and the fraction batching can actually reach is still
+unmeasured, which is now the thing to measure.**
+
+#### 10a. The probe, and why it is picture-invalid
+
+`TLS_AURORA_MAX_DRAWS=<n>` (in `tools/aurora_spike/aurora_replay.cpp`'s draw branch) stops **emitting**
+draw commands after `n` in a frame: the bytes are still parsed and the state machine still advances, so
+the stream stays valid, but aurora sees `n` draws instead of the guest's 2 825. Every downstream term
+that is proportional to draws moves with it — the record, the render worker's encode, the submission,
+and the per-draw GPU work. It is a probe in the `TLS_GX_NO_RASTER` / `TLS_EFB_COPY_SKIP` class:
+**picture-invalid by construction**, and `tools/invariant.ps1` now scrubs it so the gate cannot inherit it.
+
+#### 10b. The measurement (one binary, gate's own script, interleaved, both arms valid)
+
+`pwsh tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv '-,TLS_AURORA_MAX_DRAWS=83' -Tag draws -Reps 1`
+— handover 1 680, `Seq: Game`, both arms valid.
+
+| arm | aurora draws/frame | CPU ms | Gfx ms | field total ms | fps |
+|---|---|---|---|---|---|
+| default | **2 825** | 23.28 | 26.78 | **51.94** | 19.3 |
+| draws capped | **76** | 21.60 | 4.55 | **28.15** | 35.5 |
+| **difference** | −2 749 | −1.68 | **−22.23** | **−23.79** | +16.2 |
+
+**So the draws cost ~22 ms of a 52 ms field frame — 8.1 µs per draw, not 4.2** — and the capped arm's
+`Gfx/Present` floor is **4.55 ms** (the feed, the staging map, the quad, the layer pass and the guest's
+own EFB copies). **The draw path is now the largest single term in the exported frame**, larger than
+Land A recovered and larger than the guest's whole CPU column.
+
+#### 10c. What this does NOT say — and the arm that would say it
+
+The probe removes **draws and their vertices together**: 2 825 draws carrying ~93 vertices each became
+76 draws carrying ~93 each, so ~254 000 vertices also left. **Batching same-state draws keeps every
+vertex and removes only the per-draw part** — so the recoverable fraction is somewhere between "most of
+22 ms" (if a draw is expensive because there are thousands of them) and "little of it" (if the cost is
+per vertex and the draw count is incidental). **That split is the number Land B lives or dies on, and it
+is not measured.**
+
+The arm designed to measure it — `TLS_AURORA_MAX_VTX_PER_DRAW=<n>`, which keeps the draw count and
+clamps each draw's vertex count — **crashed inside the DLL after ~210 guest frames** (exit 7,
+`0xC0000005`, the same terminate path as §5z 9d; `logs_ap/perf/vtx_tls_runner_TLS_AURORA_MAX_VTX_PER_DRAW_1_r1.log`).
+Emitting 2 825 one-vertex draws is presumably invalid for a QUAD/strip primitive, which is a property of
+the probe rather than of the renderer. **The next session's first measurement is a safe version of that
+arm** — clamp to a primitive-legal count (or emit each draw's first *complete primitive* instead of its
+first vertex) — because until it runs, Land B is a **≤ 22 ms** opportunity, not a 22 ms one.
+
+#### 10d. What changed in the plan
+
+* **The order of the remaining work flipped.** Land B's ceiling (≤ 22 ms, unmeasured fraction) is now
+  larger than Land A's measured **12-13 ms**, and it is the only change that does not spend a frame of
+  present latency. **Price the split first; if the per-draw share is large, Land B is the shortest path
+  to 30 fps** — the capped arm reads **35.5 fps**, i.e. above the target with the guest's CPU untouched.
+* **The 4.2 µs/draw figure in §5z 7b is superseded** by the controlled 8.1 µs/draw — the earlier number
+  came from the submit wait divided by the guest's draw count, and the submit wait is not the whole
+  per-draw cost.
+* **The CPU column moved too** (23.28 → 21.60, −1.68 ms) when the draws went away. The guest's own time
+  should not depend on how many draws the DLL encodes, so this is **observed and unexplained**: either
+  some of the draw path runs on the guest's thread (the feed/`drain`) or the smaller stream changes cache
+  behaviour. It is inside the pair's noise for a 2-run comparison on this host and is **not** claimed as
+  a win.
+
+#### 10e. The improved probe, specified (the version that should be built first next session)
+
+The failed arm clamped every draw to **one vertex**, and a one-vertex draw is not primitive-legal
+(triangles need 3, quads 4) — that is almost certainly what died inside the DLL at ~frame 210. The
+fix is to keep **one complete primitive** per draw instead of one vertex, which preserves the draw
+count exactly, collapses the vertices ~30× and leaves every draw something a backend will accept.
+GX encodes the primitive in the draw opcode's bits 3..5 (`0` quads, `1` triangles, `2` strip, `3`
+fan, `4` lines, `5` line strip, `6` points), so the minimum vertex count is a 8-entry table:
+
+```cpp
+static const uint32_t kPrimMin[8] = {4, 3, 3, 3, 2, 2, 1, 1};
+const uint32_t primMin = kPrimMin[(cmd >> 3) & 7u];
+if (g_maxVtxPerDraw >= 0 && vcnt > primMin && vtxSize > 0 &&
+    i + 3ull + uint64_t(vcnt) * vtxSize <= size) {
+  uint8_t hdr[3] = {cmd, (uint8_t)(primMin >> 8), (uint8_t)(primMin & 0xFF)};
+  out.insert(out.end(), hdr, hdr + 3);
+  out.insert(out.end(), in + i + 3, in + i + 3 + (size_t)primMin * vtxSize);
+  g_draws++; g_frameDraws++; g_vertices += primMin;
+  i += static_cast<uint32_t>(3ull + uint64_t(vcnt) * vtxSize);
+  continue;
+}
+```
+
+This was written and built, and then **not measured**: by the time it linked, the host had stopped
+being quiet (`host_quiet.ps1` FAIL — two `B2B Studio` processes plus `opera`), and a speed arm on a
+loaded host is not evidence. It was **reverted to the shipped probe source** so that the DLL on disk
+is the one the gate passed rather than an unmeasured variant. **Run it first next session:**
+
+```
+pwsh tools/host_quiet.ps1
+pwsh tools/flag_ab.ps1 -Exe build\recomp\tls_runner.exe -ArmEnv '-,TLS_AURORA_MAX_VTX_PER_DRAW=1' -Tag vtxprim -Reps 2
+```
+
+**How to read it:** if the `TLS_AURORA_MAX_VTX_PER_DRAW` arm lands near the **28 ms** of the draw-cap
+arm, the cost is **per draw** and Land B's ceiling is real (up to ~22 ms). If it lands near the
+**52 ms** of the default arm, the cost is **per vertex**, batching recovers little, and the next lever
+is elsewhere. There is no in-between reading that leaves Land B's design unchanged.
+
+#### 10f. One loose end, closed
+
+The DLL on disk is **`C39429DC…`**, not the **`9DBA7B70…`** the first gate passed: the revert that
+restored the shipped clamp was written back by hand, and the file's encoding/line endings round-tripped,
+so the bytes differ although the code does not. **The rule is that the gate decides, so it was re-gated:
+PASS attempt 1 at the unchanged references** (`logs_ap/gate_c39429dc.log`: handover 1 680, `CA211041…`
+38.17 / `2040A5EA…` 88.80, save 1 348 992 / 29 344). `tools/mission_check.ps1`'s allowlist carries
+`C39429DC`, `9DBA7B70`, `6F619959` and `142EEB83`, and `docs/CANONICAL_HASHES.md` names which of them is
+the gated current one.
+
+**The lesson is smaller than the trap it hid:** a hand-reconstructed revert is not a revert, and a hash
+is the only thing that says so. Two builds of the same source reproduce the same hash (checked twice);
+ANY byte of difference — even a line ending — produces a different binary, so "I put it back" is a claim
+that needs a hash, exactly like every other claim in this project.
+
+### 11. THE FIELD WINDOW IS TWO POPULATIONS — the anchor had no window identity, and the workload was never 2 825 draws (2026-11-16, third session)
+
+**Why this section exists.** §5z 7b established the workload anchor and it did its job: it made
+"the run fed real geometry" checkable. But the anchor prints a mean over **the last 500 publishes** and
+does not say *which* 500. This session tried to quote it beside a field mean and found the seam:
+
+* a 3 520-frame gate run has six anchor windows, and **the field window (1 890-2 190) falls between
+  two of them** — `speed_report.ps1` was taking the *last* line in the log, i.e. guest ~3 400's
+  workload, and printing it as "the workload" beside a field mean;
+* a 2 200-frame run (`flag_ab.ps1`'s default) has four windows and **none of them covers 1 890-2 190**;
+* and the number everyone had been quoting — **2 825 draws per field frame** — is the window ending at
+  guest **1 866**, i.e. the frames *before* the field window the gate reports.
+
+**Fixed by putting the workload on the timing's own rows.** The host now accumulates aurora's
+per-publish draw/copy counters and the runner drains them on the same 30-frame boundary it prints its
+`[Runner] Frame` line on, so the suffix and the timings describe **the same 30 frames**:
+
+```
+[Runner] Frame 2070 (321000 blks) | VBlank: 0.01ms, CPU: 43.31ms, Gfx/Present: 42.65ms | Total: 85.96ms (11.6 FPS) TCPU: 44.17ms idl=0 | AuroraWork: 17028 draw(s), 8 copy(s)/frame (27 publ.)
+```
+
+`speed_report.ps1` parses it, puts a `draws` column on every row, and reports the field window's own
+workload instead of a window from elsewhere in the run. `flag_ab.ps1`'s validity check uses the field
+rows' draws, so an arm can no longer pass because *some* window saw geometry.
+
+**What the rows then showed, and it is the real finding:** inside one field window the workload is
+**bimodal** — nothing at all like a single "field workload":
+
+| rows inside 1 890-2 190 | CPU ms | Gfx ms | total ms | fps | aurora draws/frame |
+|---|---|---|---|---|---|
+| light half (≈1 890-2 010) | 13.67 | 4.10 | **19.24** | 52.0 | **23** |
+| heavy half (≈2 040-2 190) | 45.62 | 49.99 | **95.61** | 10.5 | **16 230** |
+| the window's mean | 31.10 | 29.13 | **60.90** | 16.4 | 8 863 |
+
+**The guest crosses a scene transition inside the window.** How far in it has crossed depends on host
+load and on where the scripted presses land, which is *exactly* why the same window has read 34, 48,
+50, 52, 56 and 61 ms on different runs of the same binary — every one of those numbers was "true" and
+none of them was comparable. The mixed mean is not a measurement of the field; it is a measurement of
+**where in the transition the run happened to be**.
+
+**Consequences, all of them corrections:**
+
+1. **"2 825 draws per field frame" is retired.** The field window's own rows read **23 draws on the
+   light half and 16 230 on the heavy half** (this run's mean: 8 863). The 2 825 belonged to the window
+   ending at guest 1 866.
+2. **The "8.1 µs per draw" unit cost is retired with it** — it divided a *mean* drop by a draw count
+   taken from a different window. The draw path's *cost* is still measured as a total (**−23.79 ms of
+   the field mean** when the draws go, §5z 10b), but the per-draw unit is unmeasured and the vertex
+   clamp (§5z 10e) is what measures it.
+3. **The 30 fps claim and phase 10's assertion must name a population, not a frame range.** The honest
+   forms are "**19.2 ms / 52 fps on the light rows at 23 draws/frame**" and "**95.6 ms / 10.5 fps on
+   the heavy rows at 16 230 draws/frame**". A single "field mean" is a statement about the script's
+   timing versus the host's speed, which is the thing the host rule has been warning about all along.
+4. **Every earlier field number in this dossier keeps its meaning only as a mixture** — including this
+   session's own Land A pair (−12.22 / −13.03 ms), which was taken with the old instrument, so its
+   rows carry no workload. It remains a valid **same-binary interleaved pair** (identical env, script,
+   binary and handover), and that is all it is now documented as: the win is real, its window's
+   workload is not recorded on those logs.
+
+**Landed with this section:** runner **`0F027BE0…`** (the per-publish accumulator, the drain on the
+30-frame boundary, and the anchor line's guest span) — **gate PASS attempt 1 at the unchanged
+references** (`logs_ap/gate_workrows.log`: handover 1 680, `CA211041…` 38.17 / `2040A5EA…` 88.80, save
+1 348 992 / 29 344). DLL unchanged (`C39429DC…`, gate PASS attempt 1, `logs_ap/gate_c39429dc.log`).
+Tools: `speed_report.ps1` (draws column, field-rows workload, light/heavy split), `flag_ab.ps1`
+(validity on the field rows), and `invariant.ps1` scrubs the two new probes.
+
+**The lesson.** *An anchor without a window is an alibi.* The previous session fixed "vtx is 0 by
+design" by adding telemetry, and the telemetry was still ambiguous in the dimension that mattered —
+**which frames** — so it validated runs while mis-describing windows. Telemetry has to be indexed by
+the same key as the claim it validates, and here that key was the 30 frames the timings already carry.
+
+### 12. THE BATCHING CENSUS — Land B can merge 12.5 draws per run, and 380 draws per frame are unmergeable singles (2026-11-16, third session)
+
+**Why this section exists.** §5z 7d specified Land B ("batch same-state draws in the adapter") on the
+strength of a ratio: *2 825 guest draws per field frame against the layer's 83 batches*. §5z 11 retired
+the 2 825 (it was an anchor window ending at guest 1 866, not the field), and the 83 was a property of
+the **layer's own** batching, which merges far more aggressively than adjacency. So the number Land B
+actually depends on had never been measured: **how many of the adapter's consecutive draws share
+state?** This census measures it in the stream, with no timing involved.
+
+**What it counts.** Two consecutive draws can be merged only if (a) their vertex format matches, (b)
+their primitive matches, and (c) **nothing was written to CP/XF/BP between them**. The census walks the
+same command loop the adapter walks, marks state on every non-draw, non-nop opcode, and groups draws
+into runs. It is a **counting** instrument: host load changes which frames are sampled, it cannot change
+whether draw N+1 was preceded by a state write. Inert unless `TLS_AURORA_BATCH_CENSUS=1`.
+
+**The measurement** (gate script, 3 520 frames, `--novsync`; the windows are 500 fed frames each):
+
+| fed frames (phase) | draws/frame | runs/frame | draws/run | runs by length 1 / 2 / 3-4 / 5-8 / 9-16 / 17+ |
+|---|---|---|---|---|
+| 500 (boot/title) | 222 | 166 | 1.3 | 138.0 / 0.0 / 28.0 / 0.0 / 0.0 / 0.0 |
+| 1 000 (loading) | 1 138 | 222 | 5.1 | 165.3 / 3.0 / 22.8 / 0.0 / 11.5 / 19.4 |
+| 1 500 (field) | 1 700 | 240 | 7.1 | 168.1 / 5.0 / 16.1 / 0.0 / 18.9 / 31.8 |
+| 2 000 (deep field) | 4 695 | 434 | 10.8 | 252.1 / 10.3 / 23.5 / 13.1 / 43.3 / 91.4 |
+| 2 500 (deep field) | **7 032** | **591** | **11.9** | 324.9 / 14.0 / 28.5 / 22.2 / 62.8 / 139.0 |
+| 3 000 (deep field) | **8 895** | **710** | **12.5** | 380.3 / 16.7 / 31.6 / 27.7 / 77.1 / 176.8 |
+
+**Read the last row as Land B's specification:**
+
+* **A perfect adjacency merge takes 8 895 draws/frame down to 710** — a **12.5×** reduction, not the
+  100× the old "2 825 vs 83" implied. That is the ceiling, and it is a property of the guest's stream.
+* **177 runs of 17+ draws per frame carry the bulk of the geometry** — the particle/effect geometry that
+  makes the heavy phase heavy is *already* state-coherent, which is why a merge would collapse it.
+* **380 draws per frame are runs of length 1** — draws with a state change immediately before them, i.e.
+  **unmergeable by adjacency** (43 % of the runs, 4 % of the draws). Any design that hopes to merge those
+  needs state *canonicalisation* (proving two different register streams produce the same pipeline), which
+  is the layer's 83-batch trick and a much larger project than adjacency batching.
+* The **12.5×** is the number to multiply the draw cost by: at §5z 10b's measured 22-24 ms of field-mean
+  draw cost, a 12.5× collapse is worth **most of ~20 ms** on the heavy phase — consistent with, and now
+  bounded by, the draw-cap experiment's ceiling.
+
+**What this changes about Land B.** It stays the largest single lever, but its target is **710 draws and
+~30 runs of 17+**, not 83 batches: write the merge to reach the adjacency ceiling first, and treat
+canonicalisation of the 380 singles as a separate, later question. The merge's state-equality key is now
+specified by construction — *no CP/XF/BP write between the draws, same vertex format, same primitive* —
+which is exactly the census's condition, so the census doubles as the merge's own correctness check:
+**after the merge, the run count must be unchanged and the draw count must equal the runs.**
+
+**Landed with this section:** DLL **`9B05B4EC…`** (`C39429DC` + the census; inert, gate PASS attempt 1 at
+the unchanged references, `logs_ap/gate_drawcensus.log`) with runner `0F027BE0…`. The census is in
+`invariant.ps1`'s scrub list.
+
+**The lesson.** *A ratio between two different mechanisms is not a design target.* "2 825 vs 83" mixed the
+guest's draw count with the layer's *semantic* batching, and the true adjacency ceiling (12.5×) is an
+order of magnitude smaller than the number the plan had been carrying. Counting the thing that the
+change would actually do — before writing it — cost one instrument and one run.
+
+### 13. THE DRAWS ARE TRIANGLE FANS, SO LAND B CANNOT MERGE THEM — but the adapter re-declares 7 MB of array bases per frame, and caching that is picture-identical (2026-11-16, third session)
+
+**Why this section exists.** §5z 12 counted the batching opportunity and reported "710 runs, 12.5 draws
+per run" — a syntactic ceiling for merging adjacent same-state draws. This section asked the next
+question, which nobody had asked: **what primitive are those draws?** The answer invalidates the merge
+as specified, and it led to a different, cheaper change that is now measured and gate-verified.
+
+#### 13a. The field is 8 585 TRIANGLE FANS per frame, and fans cannot be concatenated
+
+The census now breaks draws down by GX primitive (`(opcode >> 3) & 7`). Deep field, per frame:
+
+| primitive | draws/frame (window ending at fed 2 500 / 3 000) |
+|---|---|
+| **tri-fan** | **6 776 / 8 585** |
+| tri-strip | 238 / 293 |
+| quads | 18 / 17 |
+| triangles, lines, line-strip, points | 0 / 0 |
+| **concatenable** (quads + triangles + lines + points) | **18 / 17** |
+
+**0.2 % of the field's draws are a primitive whose payloads can be joined end to end.** Two fans merged
+by concatenation emit a bogus connecting triangle between them; the same is true of strips. So the
+"12.5 draws per run" ceiling is a ceiling on *draws*, and the draws it counts are the one kind that
+cannot legally be merged that way. **Land B as specified is not implementable** except as:
+
+* a **fan → triangle-list conversion** (each fan of N vertices becomes N-2 triangles, i.e. roughly 3x the
+  vertex bytes) followed by concatenation of *those*. Whether that wins depends on the per-draw versus
+  per-vertex split — still the one unmeasured number (§5z 10e), and now the number the whole decision
+  hangs on: 12.5x fewer draws against ~3x more vertex data.
+* or **state canonicalisation** over the 380 single-draw runs, which is the layer's own trick and a
+  much larger project.
+
+The census's own line now says this: `CONCATENABLE 17 draw(s) in 16 run(s)/frame`.
+
+#### 13b. The per-draw derived state: 12 852 commands and 7 MB of array declarations per frame
+
+`emit_draw_array_bases()` runs on **every** draw and re-declares each indexed attribute's range from that
+draw's own maximum index — even when the previous declaration already covers it. Counted, deep field:
+
+```
+[DrawCensus] derived state: 12852 array-base command(s)/frame declaring 7.01 MB/frame
+                            (1.4 base(s) per draw); 16843 CP-invalidate(s) so far
+```
+
+**7 MB per frame of declarations, against ~8 MB of actual vertex data** — the adapter is asking aurora
+to declare nearly as many bytes again as the geometry itself, 12 852 commands at a time. No batching
+removes this: it is per draw, and the draws cannot be merged (13a).
+
+#### 13c. The cache, and its counted effect
+
+A declaration that is at least as large as this draw needs, at the same base, **since the last
+`CP INVALID_VTX`**, is redundant: aurora keeps the uploaded range until the invalidation (which the
+adapter already counts). So `TLS_AURORA_ARRAYBASE_CACHE=1` caches `{base, size}` per attribute and skips
+the redundant restatement, clearing the cache on `0x48` — the correctness case, since aurora drops every
+cached range there.
+
+Counted on two runs of the same script and frame count:
+
+| arm | draws/frame | runs/frame | array-base commands/frame | declared MB/frame |
+|---|---|---|---|---|
+| cache off (shipped) | 8 895 | 710 | **12 852** | **7.01** |
+| cache on | 8 989 | 714 | **300** | **0.16** |
+
+**43x fewer commands, 44x fewer declared bytes**, on the same workload (the 1 % draw difference is the
+scene drifting between two separate runs, not the change).
+
+**And it is picture-identical — tested, not argued.** `pwsh tools/invariant.ps1 -ArmEnv
+'TLS_AURORA_ARRAYBASE_CACHE=1'` is **PASS attempt 1 at the UNCHANGED references** (`logs_ap/gate_abc_on.log`:
+handover 1 680, `CA211041…` 38.17 / `2040A5EA…` 88.80, save 1 348 992 / 29 344), and the default path on the
+same DLL is **PASS attempt 1** as well (`logs_ap/gate_abc_default.log`). The flag is in `invariant.ps1`'s
+scrub list, so no gate run can inherit it.
+
+#### 13d. What is landed, and what is not
+
+* **Landed:** the census (a run-length histogram, the primitive breakdown, the derived-state counters) and
+  the array-base cache **behind its flag, default OFF** — DLL **`637E97FC…`**, gate PASS attempt 1 both
+  with the flag on and off, runner `0F027BE0…` unchanged. §5p's rule still holds: **an unmeasured change
+  does not enter the shipping binary**, and the cache's *timing* is unmeasured because the host has been
+  loaded for the whole session (`host_quiet.ps1` FAIL on every sample).
+* **Not landed:** the default. The next session's first pair — the moment a quiet host exists — should
+  be `flag_ab` with `-ArmEnv '-,TLS_AURORA_ARRAYBASE_CACHE=1'`, 2 reps. If it is worth ≥ 0.5 ms, flip
+  the default; if not, the census stays and the flag stays off.
+* **Retired:** §5z 12's "12.5x" as a *merge* target. It remains true as a draw-count ratio and false as
+  an opportunity, which is exactly the difference this section measured.
+
+**The lesson.** *A count is only an opportunity if the thing counted can be changed.* §5z 12 counted runs
+and called them mergeable; one more field in the same census — the primitive — showed the runs are fans,
+and the same census then pointed at a real 43x reduction in a different quantity that nobody had looked
+at. Two questions to the same instrument, and only the second one was actionable.
+
+### 14. THE SCAN-SKIP FAILED THE GATE — a "provably equivalent" saving that was not, and the revert is the result (2026-11-16, third session)
+
+**Why this section exists.** §5z 13 landed the array-base declaration cache (picture-identical, gate
+PASS both ways) and measured its effect on the *commands*. Reading the code for the next saving showed
+a second, larger-looking cost in the same function: to size each declaration the adapter **scans every
+vertex of every draw**, for every indexed attribute, to find that draw's maximum index. Counted:
+**96 967 index reads per frame** on the field. A cache that already holds a large enough range makes
+that scan pointless, so this session tried to skip it — with an argument that looked airtight.
+
+**The argument, and why it is not.** `need = (maxIndex + 1) * strideBytes + elem`, and since
+`maxIndex <= vcnt - 1`, the largest declaration any draw could possibly need is
+`vcnt * strideBytes + elem`. So if the cached declaration is at least that big, at the same base since
+the last `CP INVALID_VTX`, then the scan cannot change the answer and the emission would be skipped
+anyway by §5z 13's condition — i.e. the new skip is a **strict subset** of the one already passing the
+gate. It should be free.
+
+**It is not free, and the gate said so on the first run:**
+
+```
+attempt 1/3: reachedGame=True handover=1680 popup=54B07A15 content=388C37BB luma=56.26/37.24
+attempt 2/3: ... same hashes
+attempt 3/3: ... same hashes
+FAIL: frame 3500 differs from the recorded reference. FAIL: the content frame 2800 does not pass its checks
+```
+
+**Deterministic, both reference frames, three attempts** — not a flake. So the upper bound does not
+hold in this code, for a reason that is **not yet established** (candidates: `st.strides[attr]` and the
+element layout disagreeing in a way that makes a small declared range still "cover" a draw the guest
+indexes differently; or aurora's array-range bookkeeping keying on the *last declared* size rather than
+the maximum; or the guest re-basing an array without touching the base register). The saving was
+discarded, **not shipped**:
+
+* the scan-skip and its `g_indexReads` counter are **reverted**; the source is back to the
+  emission-only cache;
+* the rebuilt DLL is **`DDE7B64C…`** — re-gated: **PASS attempt 1 at the UNCHANGED references with the
+  cache ON and with it OFF** (`logs_ap/gate_abd2_on.log`, `gate_abd2_default.log`), and the counts
+  confirmed on that binary: **12 852 → 309 array-base commands/frame and 7.01 → 0.16 MB/frame**.
+
+**What this leaves.** Two things worth keeping:
+
+1. **The index scan is a real per-draw cost — 96 967 reads/frame — and it is now an OPEN question with a
+   measured size**, not a hunch. Whoever revisits it starts by finding out *why* an upper-bound skip
+   changed the picture; the cascade is that a local argument about a command's redundancy is not a
+   local argument once the consumer's cache semantics are only inferred from comments.
+2. **The gate did its job at the cheapest possible moment.** The change was written, built, counted
+   (it looked *better*: 132 commands, 0.04 MB) and rejected inside one round, because the picture is the
+   only thing that decides.
+
+**The lesson.** *"A strict subset of a passing condition" is a claim about the code you can see, and the
+gate measures the code you cannot.* §5z 13's cache passes because it only restates nothing; the scan-skip
+looked like the same statement one layer up and was not, and no amount of reading established which
+inference about aurora's array bookkeeping was wrong. The revert is the deliverable; the *reason* is
+the next session's first question, and it is written down here so it is not rediscovered by accident.
+
+### 15. WHY THE SCAN-SKIP FAILED — an index is not bounded by the vertex count (2026-11-16, third session)
+
+**Why this section exists.** §5z 14 recorded a negative result it could not explain: an upper-bound skip of
+the per-draw max-index scan looked like a strict subset of the array-base cache that passes the gate, yet
+it changed the picture on 3/3 attempts. A negative result without a cause is a trap for the next
+session, so this section ran the experiment again — **minimally**, as a single `continue` with no other
+code moved — and then read aurora's side of the contract.
+
+#### 15a. The experiment reproduces, cleanly
+
+Re-applying the skip as one inserted `if (...) continue;` (nothing else touched) and building gives a
+**different DLL** (`53DF8027…`) and the **identical** wrong picture on 3/3 attempts —
+`54B07A15…` luma 56.26 / `388C37BB…` luma 37.24, byte-for-byte the §5z 14 failure. So the first result
+was not an artefact of a large textual edit; the bound is genuinely unsafe. Reverting restores the
+gate-verified DLL **`DDE7B64C…`** exactly (same hash), which is how the revert is known to be complete.
+
+#### 15b. The cause: `maxIndex <= vcnt - 1` is false
+
+The skip's whole justification was "a draw of `vcnt` vertices cannot index past `vcnt-1`, so the largest
+declaration it can need is `vcnt * strideBytes + elem`". **That premise is wrong.** A GX indexed attribute
+is an *index into an array*: a draw of three vertices may read element 5 000 of a 16-bit-indexed array, and
+the adapter's own comment on the scan says exactly why it exists — the size is "derived from the largest
+index in the draw's payload instead of a guess about the array". The vertex count bounds how many indices
+are *read*, not how large they are.
+
+So `vcnt * strideBytes + elem` is not an upper bound, the skip fired on draws that genuinely needed a
+larger declaration, the declared range **shrank**, and the picture broke. Two details of aurora's
+implementation make that mechanism exact:
+
+```cpp
+// command_processor.cpp, LOAD_ARRAYBASE: the cached upload is only reset when the DECLARATION changes
+if (array.data != newData || array.size != arraySize || array.le != le) {
+  array.data = newData; array.size = arraySize; array.le = le;
+  array.cachedRange = {};             // <- the next draw re-uploads array.size bytes
+  g_gxState.dirty |= DirtyImmediates;
+}
+
+// and the upload is a SNAPSHOT of array.size bytes, taken lazily on the first draw that reads it
+if (array.cachedRange.size == 0) array.cachedRange = gfx::push_storage(array.data, array.size);
+```
+
+**`array.size` is the last declared size, and the upload is a copy taken then.** A declaration that
+shrinks the range is not "harmless bookkeeping" — it is what makes the following draws read a shorter
+array than the guest does.
+
+#### 15c. Which also explains why §5z 13's cache is safe
+
+The declaration cache skips a restatement only when the **exact** `need` it would declare is already
+covered at the same base. aurora's own handler treats such a command as a **no-op** (`data`, `size` and
+`le` are all unchanged, so `cachedRange` is not even reset). That is why skipping it is picture-identical:
+the command would have changed nothing. The scan-skip looked like "the same statement one layer up" and
+was not — it suppressed declarations that would have *changed* `array.size`.
+
+#### 15d. What this leaves
+
+* **The scan is irreducible** at 96 967 index reads/frame without a different array model. It is the only
+  way to learn a draw's largest index, and the largest index is what the declaration must cover. Any future
+  attempt has to change *what the adapter tracks* (e.g. a per-array running maximum that is invalidated by
+  any guest write to that array — which the dirty-page machinery could in principle supply), not *when it
+  scans*.
+* **The two numbers stay attached to their evidence:** 12 852 → 309 array-base commands/frame and
+  7.01 → 0.16 MB/frame with `TLS_AURORA_ARRAYBASE_CACHE=1` (gate PASS both ways on `DDE7B64C…`), and
+  96 967 index reads/frame for the scan (unavoidable as it stands).
+* **A method note that outlived the change:** re-running a failed experiment *minimally* before explaining
+  it is what turned "the gate says no" into "the premise was false". §5z 14 could have stood as an
+  unexplained anomaly; it now stands as a measured fact with a cause.
+
+### 16. AN IN-RUN INTERLEAVED A/B — speed measurement that survives a loaded host, and the array-base cache's price (2026-11-16, third session)
+
+**Why this section exists.** The host rule (AGENTS §0) says a speed number is only evidence as an
+interleaved pair on one binary, and `flag_ab.ps1` refuses to run while `host_quiet.ps1` fails. **This
+session's host failed it on every sample for eight consecutive rounds** (`B2B Studio` x2, ~4 CPU-s each),
+so every speed number stayed unmeasured — including the array-base cache landed in §5z 13. That blockage
+is a property of the *method* (two runs, compared), not of the machine: **two arms can be compared inside
+one run.**
+
+#### 16a. The method
+
+`TLS_AURORA_AB_TOGGLE=<N>` alternates the two settings every N fed frames *within one run*, and
+`[FeedSplit]`'s per-frame timers accumulate **per arm**, printed side by side:
+
+```
+[FeedSplit]  9.13 ms/frame: resync 0.00, rewrite 3.35, feed 0.15, push 5.62, ...
+[AbToggle] arm A (cache off): rewrite 3.43 ms, push 7.72 ms (n=55) | arm B (cache on): rewrite 3.26 ms, push 3.07 ms (n=45)
+```
+
+**Why the drift cancels:** host contention moves over minutes, while the arms alternate every few hundred
+milliseconds, so both arms sample the same slow environment and the same scene phases. This is strictly
+stronger than a two-run pair on a loaded host, and it makes no claim about absolute milliseconds — only
+about the **difference between the arms of one run**.
+
+**Why it is safe to run:** both arms are picture-identical *on their own* (§5z 13 gated the cache on and
+off), so alternating them cannot change the picture — and that is tested, not assumed: the gate with
+`TLS_AURORA_AB_TOGGLE=15` armed is **PASS attempt 1 at the UNCHANGED references**
+(`logs_ap/gate_ab_toggle.log`: handover 1 680, `CA211041…` 38.17 / `2040A5EA…` 88.80). The default path on the
+same DLL is **PASS attempt 1** too (`logs_ap/gate_ab_default.log`).
+
+#### 16b. The result: the cache is worth ~0.8-4.9 ms, and the light phase is a null
+
+Run 1 (`AB_TOGGLE=15`, 2 200 frames) printed five windows. **Arm B (cache on) was lower in every window**:
+
+| window | arm A `push` | arm B `push` | Δ | arm A `rewrite` | arm B `rewrite` | Δ |
+|---|---|---|---|---|---|---|
+| heavy (deep field) | 7.72 | 3.07 | **−4.65** | 3.43 | 3.26 | −0.17 |
+| 1 | 1.73 | 1.02 | −0.71 | 0.68 | 0.59 | −0.09 |
+| 2 | 1.74 | 1.08 | −0.66 | 0.69 | 0.63 | −0.06 |
+| 3 | 1.04 | 0.71 | −0.33 | 0.40 | 0.26 | −0.14 |
+| 4 | 1.16 | 0.28 | −0.88 | 0.30 | 0.06 | −0.24 |
+
+**So the cache saves 0.8-4.9 ms per frame, scaling with the frame's draw count** — `push` is
+`push_encoder_task`, whose first statement is `gx::fifo::drain()`, i.e. **our thread waiting while the
+render worker encodes the frame**; 12 852 redundant array-base commands per frame are exactly that much
+encoding to wait for. `rewrite` (our own adapter CPU) moves by 0.06-0.24 ms — the emission is cheap, the
+*wait* was not.
+
+Run 2 (`AB_TOGGLE=13`, same script) never reached the heavy phase (its `push` sits at 0.39 ms): the arms
+came out **identical** — `rewrite 0.13 / 0.13`, `push 0.39 / 0.39` — which is the **null this method needs**:
+where the frame has almost no draws, the cache cannot matter, and the instrument does not manufacture a
+difference. It is also why the arm period must not alias a scene cycle; the period was changed between the
+runs for that reason, and every window of both runs is consistent with "the cache pays where the draws are".
+
+#### 16c. What is claimed, and what is not
+
+* **Claimed:** within one run, alternating the cache on and off, the cache-on arm's `push` is 0.33-4.65 ms
+  lower in **5/5 windows** of a run that reaches the heavy field, with `rewrite` also lower in all five.
+* **Not claimed:** an absolute field number, or a pairing against a different binary. This is a comparison
+  between two settings of one renderer, in one run, under load — and it is labelled that way.
+* **Not done:** flipping the cache to default-on. The evidence supports it (§5z 13: picture-identical at
+  the gate; §5z 16: faster in every window that has draws), and the change is one line. It stays behind its
+  flag this session so that the **quiet-host pair** — `flag_ab -ArmEnv '-,TLS_AURORA_ARRAYBASE_CACHE=1'`
+  — remains the confirmation, per §5p's rule that an unmeasured change does not enter the shipping binary.
+  **The in-run method is what makes that rule survivable on a host that never quiets.**
+
+**Landed:** the instrument (DLL `0B5165A8…`, gate PASS attempt 1 both with the alternation armed and on the
+default path; `TLS_AURORA_AB_TOGGLE` added to `invariant.ps1`'s scrub list), and the price it produced.
+
+**The lesson.** *A measurement protocol is a tool, and a tool that only works on an idle machine is a tool
+that stops the project whenever the machine is busy.* Alternating the arms inside the run instead of
+between runs did not make the numbers more precise — it made them **possible**, and it cost one
+instrument rather than a session.
+
+### 17. THE ARRAY-BASE DECLARATION CACHE SHIPS — the first speed change to land since Land A (2026-11-16, third session)
+
+**Why this section exists.** §5z 13 built the cache behind a flag; §5z 16 finally measured it when no quiet
+host existed. At that point the project's own rule — §5p, "an unmeasured change does not enter the shipping
+binary" — was satisfied by the measurement, and the remaining bar was the one that decides pixels: **the
+gate**. Both are now green, so the cache is **default on**.
+
+#### 17a. What shipped
+
+`emit_draw_array_bases()` no longer restates a declaration whose range is already at least as large, at the
+same base, since the last `CP INVALID_VTX` (which clears the cache — the correctness case). The env flips
+meaning: **`TLS_AURORA_ARRAYBASE_CACHE=0` restores the old per-draw restatement** on the same binary, and
+the variable stays in `invariant.ps1`'s scrub list so the arm can still be measured and no gate run can
+inherit it.
+
+#### 17b. Why it qualified, in the order the project requires
+
+1. **Picture — the gate decides, and it passes at the UNCHANGED references**, on this exact binary, in both
+   configurations: shipped default (cache on) `logs_ap/gate_abc_ship.log`, and the escape hatch
+   `TLS_AURORA_ARRAYBASE_CACHE=0` `logs_ap/gate_abc_off_arm.log` — handover 1 680, `CA211041…` 38.17,
+   `2040A5EA…` 88.80, save 1 348 992 / 29 344, attempt 1 of 3.
+2. **Mechanism — aurora treats the skipped command as a no-op.** `command_processor.cpp`'s
+   `LOAD_ARRAYBASE` handler resets `array.cachedRange` only when `data`, `size` or `le` *change*; a
+   restatement with the same values changes nothing, and the lazily-taken upload
+   (`if (array.cachedRange.size == 0) push_storage(array.data, array.size)`) is byte-identical either way.
+   §5z 15 is the counter-example that makes this argument trustworthy: the neighbouring "saving" that
+   *did* change `array.size` moved pixels on 3/3 attempts.
+3. **Speed — an in-run interleaved A/B, the protocol built for a host that never quiets** (§5z 16):
+   `push` **0.33-4.65 ms lower in 5/5 windows**, `rewrite` 0.06-0.24 lower, and **identical arms in a
+   light-phase run** (0.13/0.38) — a null where there is nothing to save.
+4. **Size — counted, not estimated:** **12 852 → 309 array-base commands/frame** and **7.01 → 0.16 MB of
+   declared ranges/frame** (43× / 44×), on the deep field.
+
+#### 17c. What the shipped renderer reads now
+
+The gate's own run, the field window with its workload on the same rows (host **loaded** — this is a state
+record, not a claim):
+
+| rows in 1 890-2 190 | CPU | Gfx | total | fps | aurora draws/frame |
+|---|---|---|---|---|---|
+| light half | 12.05 | 3.42 | **18.28** | 54.7 | 23 |
+| heavy half | 38.32 | 44.26 | **82.59** | 12.1 | 16 230 |
+| window | 26.38 | 25.70 | **53.36** | 18.7 | 8 863 |
+
+Against §5z 11's pre-cache window of the same shape (60.90 / light 19.24 / heavy 95.61) the direction is
+right, but the two windows are different runs on a loaded host, so **the A/B above is the evidence and these
+absolutes are not**.
+
+#### 17d. What it does and does not buy
+
+* **Bought:** 0.3-4.9 ms of `Gfx/Present`, scaling with the frame's draw count — the largest addressable
+  term that needed no semantic change, no picture move and no owner decision.
+* **Not bought:** the scan (96 967 index reads/frame, §5z 15 — irreducible without a different array
+  model), the fan problem (§5z 13 — Land B as specified cannot merge the field's fans), and the
+  per-draw/per-vertex split (still the open number, and now *measurable* without a quiet host only for
+  picture-identical arms — a picture-changing arm cannot be alternated in-run because the guest's EFB copies
+  read the picture).
+
+**The lesson.** The chain that made this shippable was **three instruments, not one**: the census found the
+traffic, the declaration cache removed it, and the in-run A/B priced it when the two-run protocol was
+unavailable. None of the three was the change; together they are what let a renderer change ship without a
+handler's opinion.
+
+### 18. LAND B IS CLOSED — a draw costs ~50 ns to issue, so the 22 ms was geometry, not draw calls (2026-11-16, third session)
+
+**Why this section exists.** §5z 10 measured that removing the field's draws takes 23.79 ms off the field
+mean, and §5z 12/13 then found that the draws are **triangle fans** (8 585/frame), so an adjacency merge
+would need a fan→triangle conversion at ~3x the vertex bytes. The whole decision turned on one unmeasured
+number: **how much of the draw path is per-draw overhead** (which merging removes) versus **per-vertex and
+per-raster work** (which merging keeps). Every earlier attempt to measure it either crashed (one-vertex
+draws are not primitive-legal) or changed the picture (clamping vertices), which ruled out the in-run A/B —
+the guest's EFB copies read aurora's picture, so two pictures in one run risk guest divergence.
+
+**The probe that works: degenerate draws.** `TLS_AURORA_AB_DUP=<n>` emits, after every real draw, **n extra
+draws whose vertices are all the first vertex** — zero-area primitives that rasterise nothing. It costs one
+extra draw command and ~3 vertex invocations, and it **changes no pixel**, which `TLS_AURORA_AB_DUP=1` under
+the gate confirms: **PASS attempt 1 at the UNCHANGED references with the dups armed**
+(`logs_ap/gate_dup_on.log`: handover 1 680, `CA211041…` 38.17 / `2040A5EA…` 88.80). So the in-run A/B can
+alternate it, and the per-arm draw count normalises the difference to a per-draw cost.
+
+#### 18a. The measurement (in-run A/B, loaded host, per-arm draw counts on the same line)
+
+```
+[AbToggle] arm A: rewrite 2.80 ms, push 2.57 ms, 15779 draw(s)/frame (n=55) |
+           arm B: rewrite 3.51 ms, push 3.35 ms, 33951 draw(s)/frame (n=45)
+```
+
+| run | draw delta | Δ`push` | Δ`rewrite` | per extra draw |
+|---|---|---|---|---|
+| `AB_DUP=1`, heavy window | +18 172/frame | +0.78 ms | +0.71 ms | **≈43 ns** push, ≈39 ns rewrite |
+| `AB_DUP=1`, light windows (3 of them) | +3 174-3 196/frame | +0.11-0.14 ms | ~0 | **≈35-44 ns** push |
+| `AB_DUP=2`, 300-draw window | +600/frame | +0.03 ms | +0.01 ms | **≈50 ns** push |
+
+**Linear in the number of extra draws, at 1x and 2x duplication, in three scene phases:** a draw costs
+**≈40-50 ns to issue** (the render worker's encode, which our thread then waits for in `drain()`) plus
+**≈40 ns** for the adapter to write its command. **Total ≈0.05-0.09 µs per draw.**
+
+#### 18b. What that closes
+
+At the heavy field's **16 230 draws/frame**, the entire per-draw command overhead is **≈0.8-1.3 ms** of the
+frame. **The 22-24 ms the draw-cap experiment removed is therefore geometry** — vertex processing and
+rasterisation of the same triangles — **not the cost of issuing draws.** Merging draws removes only the
+command overhead, so:
+
+* **Land B as specified (adjacency merge) is worth ≤ 1.3 ms**, not the ~22 ms §5z 10's ceiling implied.
+* **The fan→triangle conversion is worse than useless**: it does not reduce vertices — it **triples** them
+  (each fan of N becomes N-2 triangles = 3(N-2) vertices) — so it would pay ~1 ms of command overhead for
+  ~2-3x the vertex traffic. **Do not build it.**
+* **The draw path is closed as a lever.** The remaining 22 ms on the heavy phase is per-vertex/per-raster
+  work, i.e. the normal cost of the geometry the guest asks for, and the way to reduce *that* is to reduce
+  what the guest draws (the block budget / scene), not how it is issued.
+
+#### 18c. What is landed, and what it cost
+
+* The probe (`TLS_AURORA_AB_DUP`, with the A/B's per-arm draw counts) — DLL **`406FACB0…`**, **gate PASS
+  attempt 1 on the default path** (`logs_ap/gate_dup_default.log`) and **with the dups armed**
+  (`gate_dup_on.log`). Both `TLS_AURORA_AB_DUP` and `TLS_AURORA_DUP_DRAWS` are in `invariant.ps1`'s scrub
+  list.
+* **The session's largest single-hour saving was not code but a number**: a planned land of ~22 ms was
+  retired at a measured costing of ≤ 1.3 ms, before anyone wrote the vertex rewriting it would need.
+
+**The lesson.** *A ceiling computed by removing a thing is not a ceiling on the cheapest way to remove it.*
+§5z 10 removed draws **and** their vertices and called it a draw-path ceiling; the split shows the removee
+was the geometry. The instrument that separated them had to be picture-identical for the in-run A/B, and
+"emit draws that cover no pixels" was the only construction that satisfied both the GPU and the guest's own
+feedback loop.
+
+### 19. LAND A SHIPS — the pipelined publish is the DEFAULT, both references re-recorded with the owner's consent (2026-11-16, third session)
+
+**The decision.** §5z 9 built, priced and gated the pipelined publish and left one question to the owner:
+**is one guest frame of present latency acceptable** in exchange for −12.22 / −13.03 ms of the field
+frame? **The owner answered yes.** This section is the re-record that decision required, and the proof
+that it moved only the latency.
+
+#### 19a. What changed, in two places that must agree
+
+Both halves of the handoff read `TLS_AURORA_SHARED_PIPE` — the **host** decides whether to *call* the pipe,
+the **DLL** decides how many shared textures to *arm* — so flipping one alone breaks the handoff. That is
+not a hypothesis: flipping only the host armed **one** slot, the pipe export returned 0 on every frame,
+the host took its documented "never black" fallback (`return state == 1 ? 2 : 0` — present the layer's
+frame), and the gate produced the **no-aurora hashes** `B4646917…` / `22B1CE31…` with the guest having
+reached handover 1 680. Both sides now default to **on** (`=0` restores the single-texture path on both).
+
+#### 19b. The re-record, and why it is the same picture one frame later
+
+Gate on the shipped binary, **3/3 attempts identical**, handover 1 680, save 1 348 992 / 29 344:
+
+| reference | before (single-texture) | after (pipelined) |
+|---|---|---|
+| popup, guest 3 500 | `2040A5EA…` luma **88.80** | **`B6342AEC…` luma 29.79** |
+| content, guest 2 800 | `CA211041…` luma **38.17** | **`E7745C6E…` luma 100.50** |
+
+**The proof that only the latency moved:** `TLS_AURORA_SHARED_PIPE=0` on the *same* binaries reproduces the
+superseded pair **exactly, 3/3 attempts** (`2040A5EA…` 88.80 / `CA211041…` 38.17, `logs_ap/gate_pipe_hatch.log`).
+So this is not a rendering change; it is the same stream of frames, presented one frame later.
+
+**One heuristic had to be re-recorded with the hashes, and it is worth naming** because it is the kind of
+check that silently rots: the gate's "the two shots are not swapped" rule required the popup capture to
+carry a bright-text band (≥0.5 % of pixels above luma 250). At the shifted capture the band is not drawn
+yet, so a **correct** run read 0.00 % and failed. The bound is now 0 and the discriminator is explicit:
+the two captures must **differ from each other** and each must match its own reference, which is what a swap
+breaks. The luma ceilings still exclude a white-out.
+
+#### 19c. What the shipped renderer reads
+
+Same gate run, the field window with its workload on the same rows (host **loaded** — a state record, not
+a claim; the A/B that priced the land is §5z 9's, and the hatch above is what isolates the cause):
+
+| rows 1 890-2 190 | before (single-texture) | after (pipelined) |
+|---|---|---|
+| light half | 18.28 ms / 54.7 fps | **18.68 ms / 53.5 fps** |
+| heavy half | 82.59 ms / 12.1 fps | **53.37 ms / 18.7 fps** |
+| window | 53.36 ms / 18.7 fps | **37.60 ms / 26.6 fps** |
+| `Gfx/Present` on the window | 25.70 ms | **9.33 ms** |
+
+The `Gfx` column is where the land lives and it roughly **halved**. The field window is now **26.6 fps**, and
+the two populations are 53.5 and 18.7 fps — the light phase has been above 30 fps throughout; the heavy
+phase is the one Land B could not help (§5z 18) and the one the block budget or the scene decides.
+
+#### 19d. What is left, stated plainly
+
+* **30 fps is not reached.** It is reached on the light half (53.5 fps) and not on the heavy half (18.7 fps),
+  whose 53 ms is geometry the guest asks for: draw issuing is ≤1.3 ms of it (§5z 18).
+* **The levers that remain are the block budget** (321 000 blocks cut every field frame mid-work against a
+  demand of ≈5·10⁵ — an owner decision, because completing the frame moves both references again) and the
+  **guest CPU** (FP/PS 25.55 %, `mem_write32` 6.28 %).
+* **Every reference in the tree is now the pipelined one.** The single-texture pair is not deleted — the
+  hatch reproduces it — and `docs/CANONICAL_HASHES.md` records which binary pair each belongs to.
+
+**The lesson.** *A handoff with two sides has two defaults, and flipping one is not flipping it.* The failure
+was quiet and looked like a renderer regression (`no-aurora` hashes from a machine with aurora armed); what
+found it was reading the DLL's own arming line — `event armed (1 slot(s))` — against the number of slots the
+design needs. **Count the slots, not the intentions.**
+
+### 20. DAMAGE REPORT — `git checkout` on `recomp/gfx_d3d11.c` destroyed uncommitted work and the shipped runner (2026-11-16, third session)
+
+**This section is not a land and not a measurement. It is a record of a regression I caused, so the next
+session inherits the truth instead of a plan built on a false state.**
+
+#### 20a. What happened
+
+While adding the specialised EFB-copy row loop (§5z 20's optimisation, not shipped), I applied the insert
+with an anchor that appears **twice** in `gfx_d3d11.c` (the forward declaration *and* the definition of
+`d3d11_efb_copy_to_guest`), so the block landed in both places. To undo that in one step I ran:
+
+```
+git checkout -- recomp/gfx_d3d11.c
+```
+
+**The working-tree file was never committed, and it was far ahead of `HEAD`.** `HEAD` (3eb11e97) is a
+docs commit; `git show HEAD:recomp/gfx_d3d11.c` is **280 299 B** and contains **none** of:
+
+* `s_shared_cache` / `AuroraSharedTextureCache` — the two D3D11 textures cached by NT handle for the
+  pipelined present (Land A's host half, §5z 9/19);
+* `aurora_shared_cpu_picture(w,h)` — the CPU picture read out of the shared texture, which
+  `d3d11_efb_copy_to_guest` needs for the copy-source swap;
+* `TLS_EFB_COPY_AURORA` / `TLS_EFB_COPY_AURORA_SHARED` — the copy-source swap that is **default on** and
+  whose picture the gate's references depend on (§5w 8-10);
+* `tls_aurora_presenting` — the flag `gx_pipeline.c` reads to decide whether the layer builds its raster;
+* `s_efb_census_*` (the `[CopyCensus]`) and `[PhaseSplit]`.
+
+`git checkout` discarded all of it. The subsequent rebuild then **failed to link** (`undefined reference to
+tls_aurora_presenting`), and a failed link leaves **no `build/recomp/tls_runner.exe`** — so the shipped,
+gate-verified runner **`58484B42…` no longer exists on disk**, and there is no copy of it anywhere in the
+tree: the newest runner copies are `build/recomp/ab/abl_p4base.exe` and
+`build/recomp/ab/storenote_new.exe`, both from **2026-11-15** (phase-4 era), and every `logs_ap/bin` copy is
+older still.
+
+I also compiled over `build/recomp/gfx_d3d11.o` (now 180 015 B, the `HEAD` version), so the good object is
+gone too. Recovery attempts made and failed: `git fsck --lost-found` (7 dangling blobs, none of the right
+size), `logs_ap/eb_keep/gfx_d3d11.c` (2026-11-14, predates all of it), and a content search of `logs_ap/`,
+`build/` and `G:/Program/aurora-spike` for `aurora_shared_cpu_picture` (no hits).
+
+#### 20b. What survived, and it is most of the value
+
+| artifact | state |
+|---|---|
+| `libtls_aurora_live.dll` **`5E80CBA9…`** (58 901 434 B) | **intact, gate-verified at the LAND-A references** — and its source `tools/aurora_spike/aurora_live.cpp` is untouched |
+| `recomp/aurora_live_host.c`, `recomp/host_runner.c`, `recomp/replacements.c`, `gx_pipeline.c`, `recomp/*.h` | intact (including the pipelined publish's host half and `TLS_AURORA_SHARED_PIPE` default-on) |
+| `src/` | **0 changes**, as required |
+| the dossier, AGENTS, ROADMAP, CANONICAL, every gate log | intact — §5z 9-19 describes precisely what the lost code did |
+| the ability to rebuild | **broken**: `python tools/recomp_harness.py build-runner` fails at link on `tls_aurora_presenting` |
+
+#### 20c. What it takes to recover
+
+The lost code is *reconstructable but not restorable*: its contract is documented (the DLL side is intact
+and is the authority on it) and the gate can verify any reconstruction against the recorded LAND-A
+references `B6342AEC…` / `E7745C6E…`. It is roughly: `tls_aurora_presenting` + the
+`AuroraSharedTextureCache` quad path (~150 lines), `aurora_shared_cpu_picture` and the copy-source switch
+(~120 lines), and the two instruments (`[PhaseSplit]`, `[CopyCensus]`, ~200 lines). In this order:
+
+1. `tls_aurora_presenting` defined and set from the publish result — **the minimum to link**.
+2. `aurora_shared_cpu_picture` + `TLS_EFB_COPY_AURORA*` — **the minimum to pass the gate** at the recorded
+   references, because they were default-on and the references were recorded with them.
+3. The quad's texture cache (Land A's host half) — needed for the pipe to present two textures.
+4. The instruments last; they are not required for correctness.
+
+**Until step 2 is done the gate cannot pass on any rebuild**, so no speed or picture claim should be made
+from a freshly built runner.
+
+#### 20d. The lesson, and it is the same one twice
+
+§5z 14 already recorded *"a hand-reconstructed revert is not a revert"*. This is its sibling:
+**`git checkout` is not an undo button — it is a reset to a commit, and on a tree with uncommitted work it
+is a delete.** The correct move on a bad multi-anchor edit is to re-apply the *inverse* of the edit (or to
+copy the file aside first), never to reset the file to `HEAD`. The project's own history had already paid
+for this once (`git checkout` on `aurora_live.cpp` destroyed edits; restored from a `.bak`), which means the
+warning was recorded and I still took the shortcut.
+
+**Corollary for the harness:** a build failure that removes the output binary turns a source problem into an
+*artifact* problem. Before any risky source edit, copy the built runner aside — that one habit would have
+made this report unnecessary.

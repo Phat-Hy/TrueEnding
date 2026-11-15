@@ -153,8 +153,62 @@ struct Capture {
 std::vector<uint8_t> g_file;
 uint64_t g_fifoBytes = 0, g_draws = 0, g_vertices = 0;
 uint32_t g_frames = 0, g_maxVcnt = 0, g_arrayBases = 0;
+/* THE DRAW-COUNT PRICING PROBE (2026-11-16, third session, dossier §5z 7d Land B).
+ *
+ * Land B's premise is "aurora's encode costs ~4.2 µs per draw, the guest issues 2 825 draws per field
+ * frame, and the layer merges the same stream into 83 batches - so batching has a ~10 ms ceiling".
+ * That premise is a RATIO taken from two different runs (a 2 825-draw field frame against the layer's
+ * 83 batches), never a controlled measurement. This probe makes it one: `TLS_AURORA_MAX_DRAWS=<n>`
+ * stops EMITTING draw commands after n in a frame (bytes are still parsed and the state machine still
+ * advances, so the stream stays valid), and aurora's own counters - `[AuroraPublish] ... mean D
+ * draw(s)` and `[FeedSplit]`'s `push` (which is `push_encoder_task` -> `gx::fifo::drain()`, i.e. the
+ * parser recording the frame) - then read the SAME scene at n draws instead of 2 825.
+ *
+ * PICTURE-INVALID BY CONSTRUCTION, exactly like `TLS_GX_NO_RASTER` and `TLS_EFB_COPY_SKIP`: it exists
+ * to price a change, never to run. `tools/invariant.ps1` scrubs it, so the gate cannot inherit it.
+ * -1 = no cap (the shipped behaviour); the value is read once. */
+/* ================================================================================================
+ * THE BATCHING CENSUS (2026-11-16, third session, dossier §5z 12).
+ *
+ * Land B's premise is "the guest issues 2 825 draws per field frame while the layer merges the same
+ * stream into 83 batches, so batching the adapter's draws has a big ceiling". Two problems with it:
+ * the 2 825 was an anchor window that describes guest 1204..1866 rather than the field (§5z 11), and
+ * NOBODY HAD CHECKED THAT ADJACENT DRAWS SHARE STATE AT ALL. A batch is only legal when two
+ * consecutive draws have the same vertex format, the same primitive and NOTHING written to CP/XF/BP
+ * between them - so this census counts exactly that, in the stream, with no timing involved.
+ *
+ * It is a COUNTING instrument, not a timing one: host load moves which frames are sampled but cannot
+ * make "draw N+1 is preceded by no state" wrong. Inert unless TLS_AURORA_BATCH_CENSUS=1. */
+int g_batchCensus = -2;
+unsigned long cs_frames = 0, cs_draws = 0, cs_runs = 0;
+unsigned long cs_bucket[6] = {0, 0, 0, 0, 0, 0};   /* run length 1, 2, 3-4, 5-8, 9-16, 17+ */
+unsigned long cs_prim[8] = {0, 0, 0, 0, 0, 0, 0, 0}; /* draws per GX primitive (0 quads .. 6 points) */
+unsigned long cs_safeDraws = 0, cs_safeRuns = 0;
+unsigned long cs_lastBases = 0;
+unsigned long long cs_lastBytes = 0;
+
+/* CAN THE RUN'S DRAWS BE CONCATENATED AT ALL? Quads, triangles, lines and points are INDEPENDENT
+ * primitives, so N draws of one of those with identical state are one draw of N x vcnt vertices.
+ * Strips and fans are NOT: concatenating two strips emits a bogus connecting primitive between them,
+ * so a merge over those needs a different construction (repeat the first vertex, or leave them
+ * alone). The census counts both, because "12.5 draws per run" is only worth having if the mass sits
+ * in the concatenatable primitives. */
+static bool prim_concatenable(int p) { return p == 0 || p == 1 || p == 4 || p == 6; }
+static void census_run(unsigned long len, int prim) {
+  const int b = len <= 1 ? 0 : len == 2 ? 1 : len <= 4 ? 2 : len <= 8 ? 3 : len <= 16 ? 4 : 5;
+  cs_bucket[b]++;
+  cs_prim[prim & 7] += len;
+  if (prim_concatenable(prim)) { cs_safeRuns++; cs_safeDraws += len; }
+}
+int g_maxDrawsPerFrame = -2;
+/* Degenerate extra draws per real draw (see THE DEGENERATE-DRAW PROBE); 0 = off. */
+int g_dupDraws = 0;
+uint32_t g_frameDraws = 0;
+/* -2 unread, -1 off, >=0 the clamp (see the vertex-count arm in the draw branch). */
+int g_maxVtxPerDraw = -2;
 uint64_t g_invalVtx = 0;      /* CP 0x48: aurora drops every cached array range */
 uint64_t g_arrayBytes = 0;    /* what the adapter asks aurora to upload per invalidation */
+
 uint64_t g_scissorWrites = 0; /* BP 0x20/0x21/0x59 translated through the +342 view bias */
 uint64_t g_texObjs = 0;       /* GX_AURORA_LOAD_TEXOBJ commands synthesised from BP image0/image3 */
 uint64_t g_wrapFix = 0;       /* reserved GX wrap mode 3 mapped to MIRROR (aurora FATALs on 3) */
@@ -705,8 +759,41 @@ void attr_offsets(const StreamState& st, uint8_t fmt, uint32_t out[21]) {
 
 /* Emit GX_AURORA_LOAD_ARRAYBASE for every indexed attribute this draw uses, with a size derived
  * from the largest index in the draw's payload instead of a guess about the array. */
+/* THE ARRAY-BASE DECLARATION CACHE (2026-11-16, third session, dossier §5z 13).
+ *
+ * `emit_draw_array_bases()` runs on EVERY draw and re-declares each indexed attribute's range from
+ * that draw's own maximum index. Measured on the field: **12 852-13 939 LOAD_ARRAYBASE commands and
+ * 7.0-7.3 MB of declared ranges per frame** (1.4-2.0 bases per draw) - nearly as many bytes as the
+ * frame's actual vertex data. A declaration that is already at least as large as this draw needs is
+ * REDUNDANT: aurora keeps the uploaded range until CP INVALID_VTX (GXCommandProcessor's cache),
+ * which the adapter already counts in `g_invalVtx`.
+ *
+ * So cache, per attribute, the base address and the size declared since the last invalidation, and
+ * skip a declaration whose range already covers this draw. PICTURE-IDENTICAL BY CONSTRUCTION: the
+ * skipped command only restated a range that is strictly larger. `TLS_AURORA_ARRAYBASE_CACHE=1`
+ * enables it; the default keeps the old behaviour until a timing pair exists (§5p's rule: an
+ * unmeasured change does not enter the shipping binary). Invalidation clears the cache.
+ */
+struct ArrayBaseDecl {
+  uint32_t base;
+  uint32_t size;   /* bytes declared since the last CP INVALID_VTX; 0 = nothing declared */
+};
+ArrayBaseDecl g_arrayDecl[21] = {};
+int g_arrayBaseCache = -2;
+
 void emit_draw_array_bases(std::vector<uint8_t>& out, StreamState& st, uint8_t fmt, uint32_t vcnt,
                            const uint8_t* payload) {
+  if (g_arrayBaseCache == -2) {
+    /* DEFAULT ON (2026-11-16, third session, dossier §5z 17). The cache is picture-identical by the
+     * only test that decides pixels - the gate PASSed at the unchanged references with it on and with
+     * it off - and it is now measured: an in-run interleaved A/B (§5z 16, `TLS_AURORA_AB_TOGGLE`)
+     * showed `push` 0.33-4.65 ms LOWER with the cache on in 5/5 windows of a run that reaches the
+     * heavy field, and identical arms in a light-phase run. So it ships. `TLS_AURORA_ARRAYBASE_CACHE=0`
+     * restores the old per-draw restatement on the same binary, and it is still in `invariant.ps1`'s
+     * scrub list so no gate run can inherit the arm. */
+    const char* c = std::getenv("TLS_AURORA_ARRAYBASE_CACHE");
+    g_arrayBaseCache = (c && c[0] == '0') ? 0 : 1;
+  }
   uint32_t offs[21];
   attr_offsets(st, fmt, offs);
   for (uint8_t attr = 9; attr <= 20; ++attr) {
@@ -730,6 +817,13 @@ void emit_draw_array_bases(std::vector<uint8_t>& out, StreamState& st, uint8_t f
     uint32_t need = (maxIndex + 1) * strideBytes + elem;
     const uint32_t avail = array_size_for(st.base[attr], 0); /* region clamp only */
     if (need > avail) need = avail;
+    /* The same base, already declared at least this large, since the last INVALID_VTX: nothing to
+     * say (see THE ARRAY-BASE DECLARATION CACHE). */
+    if (g_arrayBaseCache && g_arrayDecl[attr].size >= need && g_arrayDecl[attr].base == st.base[attr]) {
+      continue;
+    }
+    g_arrayDecl[attr].base = st.base[attr];
+    g_arrayDecl[attr].size = need;
     append_u8(out, GX_AURORA_OPCODE);
     append_u16(out, static_cast<uint16_t>(AURORA_LOAD_ARRAYBASE + (attr - 9)));
     append_u64(out, static_cast<uint64_t>(st.base[attr]));
@@ -746,7 +840,12 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
   out.reserve(size + 256);
   uint32_t i = begin;
   int cmds = 0;
+  g_frameDraws = 0;   /* the draw-count probe's per-frame cap (see its state block) */
   g_traceCount = 0;
+  /* THE BATCHING CENSUS's per-frame state (see its block): a draw starts a new run when any state
+   * command preceded it, or when its format/primitive differs from the previous draw's. */
+  int cs_state = 1, cs_lastFmt = -1, cs_lastPrim = -1, cs_run = 0, cs_runPrim = 0;
+  unsigned long cs_frameRuns = 0;
   while (i < size) {
     if (i >= limit) break;
     consumed = i;
@@ -756,6 +855,7 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
     }
     const uint8_t cmd = in[i];
     ++cmds;
+    if (cmd != 0x00 && cmd < 0x80) cs_state = 1;   /* CP / XF / BP / invalidate: the draw''s state moved */
     if (g_probeAtCmd > 0 && cmds == g_probeAtCmd && !g_probeInserted && g_probeCmd != nullptr) {
       out.insert(out.end(), g_probeCmd->begin(), g_probeCmd->end());
       g_probeInserted = true;
@@ -832,7 +932,12 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
       err = "CALL_DL present - the recorder inlines display lists";
       return false;
     } else if (cmd == 0x44 || cmd == 0x48) { /* invalidate vertex cache / perf metrics */
-      if (cmd == 0x48) ++g_invalVtx;
+      if (cmd == 0x48) {
+        ++g_invalVtx;
+        /* aurora drops every cached array range on INVALID_VTX, so the declaration cache must drop
+         * them too or the next draw would skip a range that no longer exists (correctness). */
+        for (int a = 0; a < 21; ++a) g_arrayDecl[a].size = 0;
+      }
       out.push_back(cmd);
       ++i;
     } else if (cmd == 0x61) { /* BP register write */
@@ -973,6 +1078,51 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
       const uint8_t fmt = cmd & 7;
       const uint32_t vcnt = (uint32_t(in[i + 1]) << 8) | in[i + 2];
       const uint32_t vtxSize = st.vertex_size(fmt);
+      /* THE DRAW-COUNT PRICING PROBE (see the state block): past the cap the draw is CONSUMED but
+       * not emitted, so everything downstream - the array bases, the texobj hand-off, the encode -
+       * sees the capped count while the byte stream stays in sync. */
+      if (g_maxDrawsPerFrame == -2) {
+        const char* cap = std::getenv("TLS_AURORA_MAX_DRAWS");
+        g_maxDrawsPerFrame = (cap && *cap) ? std::atoi(cap) : -1;
+        if (g_maxDrawsPerFrame >= 0) {
+          std::printf("[replay] draw-count pricing probe armed: at most %d draw(s) per frame\n",
+                      g_maxDrawsPerFrame);
+          std::fflush(stdout);
+        }
+      }
+      if (g_maxDrawsPerFrame >= 0 && g_frameDraws >= (uint32_t)g_maxDrawsPerFrame && vtxSize > 0 &&
+          i + 3ull + uint64_t(vcnt) * vtxSize <= size) {
+        i += static_cast<uint32_t>(3ull + uint64_t(vcnt) * vtxSize);
+        continue;
+      }
+      /* THE SECOND HALF OF THE PRICING (2026-11-16, third session). `TLS_AURORA_MAX_DRAWS` removes
+       * draws AND their vertices together, so it cannot say whether a field draw is expensive
+       * because there are 2 825 OF THEM or because they carry 261 681 vertices. Batching same-state
+       * draws keeps every vertex and removes only the per-draw part, so the two must be separated
+       * before anyone writes the batching. This arm keeps the DRAW COUNT and clamps each draw's
+       * vertex count: `TLS_AURORA_MAX_VTX_PER_DRAW=1` emits 2 825 one-vertex draws instead of 2 825
+       * draws of ~93. Picture-invalid, same class as the draw cap, scrubbed by the gate. */
+      if (g_maxVtxPerDraw == -2) {
+        const char* vcap = std::getenv("TLS_AURORA_MAX_VTX_PER_DRAW");
+        g_maxVtxPerDraw = (vcap && *vcap) ? std::atoi(vcap) : -1;
+        if (g_maxVtxPerDraw >= 0) {
+          std::printf("[replay] vertex-count pricing probe armed: every draw keeps only one complete "
+                      "primitive\n");
+          std::fflush(stdout);
+        }
+      }
+      if (g_maxVtxPerDraw >= 0 && vcnt > (uint32_t)g_maxVtxPerDraw && vtxSize > 0 &&
+          i + 3ull + uint64_t(vcnt) * vtxSize <= size) {
+        const uint32_t keep = (uint32_t)g_maxVtxPerDraw;
+        uint8_t hdr[3] = {cmd, (uint8_t)(keep >> 8), (uint8_t)(keep & 0xFF)};
+        out.insert(out.end(), hdr, hdr + 3);
+        out.insert(out.end(), in + i + 3, in + i + 3 + (size_t)keep * vtxSize);
+        g_draws++;
+        g_frameDraws++;
+        g_vertices += keep;
+        i += static_cast<uint32_t>(3ull + uint64_t(vcnt) * vtxSize);
+        continue;
+      }
       /* Emit the array bases this draw actually addresses, sized from the indices in its own
        * payload. WHY per draw and not per CP write (measured, 5c.46 AP-AM): a GX array base
        * carries no length, aurora uploads exactly the declared size on first use, and
@@ -1017,9 +1167,53 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
         std::fprintf(stderr, "[replay] largest draw so far: offset %u fmt %u vcnt %u vtxsize %u\n", i, fmt,
                      vcnt, vtxSize);
       }
+      /* THE BATCHING CENSUS (see its block): this draw continues the previous run only if nothing was
+       * written to CP/XF/BP since it and its format AND primitive match. */
+      {
+        const int prim = (cmd >> 3) & 7;
+        if (cs_state || fmt != cs_lastFmt || prim != cs_lastPrim) {
+          if (cs_run > 0) census_run(static_cast<unsigned long>(cs_run), cs_runPrim);
+          cs_run = 1;
+          cs_runPrim = prim;
+          cs_frameRuns++;
+          cs_lastFmt = fmt;
+          cs_lastPrim = prim;
+        } else {
+          cs_run++;
+        }
+        cs_state = 0;
+      }
       g_draws++;
+      g_frameDraws++;
       g_vertices += vcnt;
       out.insert(out.end(), in + i, in + i + total);
+      /* THE DEGENERATE-DRAW PROBE (2026-11-16, third session, dossier §5z 18).
+       *
+       * The per-draw vs per-vertex split is the last number the Land B decision needs, and the obvious
+       * probe (clamp each draw's vertices) CHANGES THE PICTURE, so it cannot be alternated inside a run
+       * - the guest's EFB copies read aurora's picture and would see two different pictures. This probe
+       * is picture-IDENTICAL by construction: for every draw it emits `g_dupDraws` extra copies whose
+       * vertices are all the FIRST vertex, i.e. degenerate primitives with zero area, which rasterise
+       * nothing. So the extra cost is exactly "one more draw command with ~no vertices", and with
+       * `TLS_AURORA_AB_DUP=<n>` the in-run A/B can alternate it and read the per-draw cost straight off
+       * the frame time. Vertex cost is then whatever the draw-cap experiment's total leaves over. */
+      if (g_dupDraws > 0) {
+        const uint32_t dupPrim = ((cmd >> 3) & 7u);
+        static const uint32_t kDupMin[8] = {4, 3, 3, 3, 2, 2, 1, 1};
+        const uint32_t dupV = kDupMin[dupPrim];
+        const size_t dupBytes = size_t(dupV) * vtxSize;
+        for (int d = 0; d < g_dupDraws; ++d) {
+          uint8_t hdr[3] = {cmd, static_cast<uint8_t>(dupV >> 8), static_cast<uint8_t>(dupV & 0xFF)};
+          out.insert(out.end(), hdr, hdr + 3);
+          for (uint32_t v = 0; v < dupV; ++v) {
+            out.insert(out.end(), in + i + 3, in + i + 3 + vtxSize); /* the first vertex, repeated */
+          }
+          (void)dupBytes;
+          g_draws++;
+          g_frameDraws++;
+          g_vertices += dupV;
+        }
+      }
       i += static_cast<uint32_t>(total);
     } else {
       char buf[72];
@@ -1028,6 +1222,56 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
       return false;
     }
     consumed = i;
+  }
+  /* THE BATCHING CENSUS: close the last run, accumulate, and print every 500 frames. */
+  if (cs_run > 0) census_run(static_cast<unsigned long>(cs_run), cs_runPrim);
+  if (g_batchCensus == -2) {
+    const char* c = std::getenv("TLS_AURORA_BATCH_CENSUS");
+    g_batchCensus = (c && *c) ? 1 : 0;
+    if (g_batchCensus) {
+      std::printf("[DrawCensus] armed: counting draw runs that share vertex format + primitive with no "
+                  "CP/XF/BP write between them\n");
+      std::fflush(stdout);
+    }
+  }
+  if (g_batchCensus) {
+    cs_frames++;
+    cs_draws += g_frameDraws;
+    cs_runs += cs_frameRuns;
+    if ((cs_frames % 500) == 0) {
+      const double f = static_cast<double>(cs_frames);
+      const double d = static_cast<double>(cs_draws);
+      const double r = static_cast<double>(cs_runs);
+      std::printf("[DrawCensus] %lu fed frame(s): mean %.0f draw(s)/frame in %.0f run(s) => %.1f "
+                  "draw(s)/run; runs of length 1/2/3-4/5-8/9-16/17+ = %.1f/%.1f/%.1f/%.1f/%.1f/%.1f per "
+                  "frame\n",
+                  cs_frames, d / f, r / f, r > 0.0 ? d / r : 0.0, (double)cs_bucket[0] / f,
+                  (double)cs_bucket[1] / f, (double)cs_bucket[2] / f, (double)cs_bucket[3] / f,
+                  (double)cs_bucket[4] / f, (double)cs_bucket[5] / f);
+      std::printf("[DrawCensus]   primitives: quads %.0f, tris %.0f, tri-strip %.0f, tri-fan %.0f, "
+                  "lines %.0f, line-strip %.0f, points %.0f per frame; CONCATENABLE %.0f draw(s) in "
+                  "%.0f run(s)/frame (strips and fans are not)\n",
+                  (double)cs_prim[0] / f, (double)cs_prim[1] / f, (double)cs_prim[2] / f,
+                  (double)cs_prim[3] / f, (double)cs_prim[4] / f, (double)cs_prim[5] / f,
+                  (double)cs_prim[6] / f, (double)cs_safeDraws / f, (double)cs_safeRuns / f);
+      /* PER-DRAW DERIVED STATE. `emit_draw_array_bases()` runs on EVERY draw and emits one
+       * LOAD_ARRAYBASE per indexed attribute whose base is known - derived from the draw's own max
+       * index, so it is re-emitted even when the previous declaration already covers it. This counts
+       * that traffic (commands and declared bytes per frame), because it is a per-DRAW cost that
+       * batching cannot remove and elision might. Counting only: host load cannot change it. */
+      {
+        const unsigned long db = g_arrayBases - cs_lastBases;
+        const unsigned long long dbytes = g_arrayBytes - cs_lastBytes;
+        std::printf("[DrawCensus]   derived state: %.0f array-base command(s)/frame declaring %.2f MB/frame "
+                    "(%.1f base(s) per draw); %llu CP-invalidate(s) so far\n",
+                    (double)db / f, (double)dbytes / 1048576.0 / f,
+                    cs_draws > 0 ? (double)db / (double)cs_draws : 0.0,
+                    (unsigned long long)g_invalVtx);
+      }
+      cs_lastBases = g_arrayBases;
+      cs_lastBytes = g_arrayBytes;
+      std::fflush(stdout);
+    }
   }
   return true;
 }

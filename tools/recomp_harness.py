@@ -163,6 +163,74 @@ def build_runner(jobs: int = 12):
         print(f"Error: no chunks found in {chunks_dir}")
         return False
 
+    # CODEGEN-FLAG A/B (phase 5 pre-work). The chunk flags are not a guess to be tried once and
+    # forgotten: `-O2` on the chunks was measured to *lose* 9 %, so instruction selection stayed at
+    # `-O1` — and the ARCHITECTURE was left at the generic x86-64 baseline for far longer than it
+    # should have been. Measured 2026-11-14, interleaved pairs on one scene: `-march=x86-64-v3` cuts
+    # the field's guest CPU from **46.9 to 30.4 ms (-35 %)** and the field frame from **78.5 to
+    # 60.9 ms** (12.7 -> 16.6 fps) with the drawing bit-identical (261 681 vtx on both arms).
+    # `-march=native` on this i7-13620H (alderlake) produced a **byte-identical binary** to
+    # x86-64-v3, so the ISA level IS the whole win and v3 is portable to any Haswell-or-later
+    # x86-64. Hence the default below. `TLS_CFLAGS_CHUNKS=` (empty) builds the old generic binary
+    # for an A/B.
+    #
+    # These variables let a session build a candidate without editing this file, and — the part that
+    # matters — the flag string is STAMPED into build/, so a changed flag set FORCES a full recompile
+    # (459 chunks, ~6 min). Without the stamp an incremental build would silently relink objects
+    # compiled under the old flags and report a hash that means nothing.
+    _chunk_env = os.environ.get("TLS_CFLAGS_CHUNKS")
+    chunk_flags = ("-march=x86-64-v3" if _chunk_env is None else _chunk_env).strip()
+    support_flags = os.environ.get("TLS_CFLAGS_SUPPORT", "").strip()
+    # A flag STRING becomes argv words: `-march=x86-64-v3 -O2` passed as one argv element is
+    # rejected by cc1 ("bad value ... for '-march='"), which is exactly what happened the first
+    # time this was tried.
+    chunk_flag_args = chunk_flags.split()
+    support_flag_args = support_flags.split()
+    if chunk_flags or support_flags:
+        print(f"codegen flags: chunks '{chunk_flags or '-'}' support '{support_flags or '-'}'")
+    stamp = RECOMP_DIR / "cflags.stamp"
+    flags_now = f"chunks={chunk_flags}|support={support_flags}"
+    flags_prev = ""
+    if stamp.exists():
+        try:
+            flags_prev = stamp.read_text(encoding="utf-8").strip()
+        except OSError:
+            flags_prev = ""
+    # A scope whose flag string differs from the one stamped forces a recompile EVEN WHEN THE
+    # STRING IS EMPTY. The first version of this check also required `and chunk_flags` /
+    # `and support_flags`, which made the two most important A/B arms impossible: setting
+    # `TLS_CFLAGS_CHUNKS=` (the generic-ISA control §5o's reproduce block documents) or
+    # `TLS_CFLAGS_SUPPORT=` re-stamped the file but left every object built under the OTHER
+    # flags, and the build then reported a hash that belonged to the wrong code. Found
+    # 2026-11-14 while setting up the support-object `-march` experiment: the "restore the
+    # shipped binary" step produced `6D10460D…` instead of `2B07723D…` and the only tell was
+    # the missing `Compiling …` lines.
+    force_chunks = ("chunks=" + chunk_flags) not in flags_prev.split("|")
+    force_support = ("support=" + support_flags) not in flags_prev.split("|")
+    flags_changed = flags_prev != flags_now
+    if flags_changed and (chunk_flags or support_flags or flags_prev):
+        print("flag set changed: the objects it governs are being recompiled")
+        if force_chunks:
+            print(f"  chunks  : rebuilding 459 objects with '{chunk_flags or '(generic x86-64, no -march)'}'")
+        if force_support:
+            print(f"  support : rebuilding the 13 support objects with '{support_flags or '(generic x86-64, no -march)'}'")
+    # The stamp is written AFTER a successful build, never before it. Writing it up front made it
+    # describe the REQUESTED flags rather than the flags the objects on disk were actually built
+    # with, so once any rebuild was skipped the stamp could never detect the mismatch again: that
+    # is how the tree ended up claiming `support=` while every support object was `-march=x86-64-v3`.
+    # A stamp that lies is worse than no stamp, because the flag-stamp rule above relies on it.
+
+    # 0. Regenerate the replacement-dispatch gate table (merge of track-b b453ce56, phase 2).
+    # replacements.c gates its 355-case switch on an exact address set generated from that
+    # switch's own labels; adding a case without regenerating the table would silently skip the
+    # new handler, so the build regenerates it every time rather than trusting a hand-edited file.
+    gate_gen = ROOT_DIR / "tools" / "gen_repl_gate.py"
+    if gate_gen.exists():
+        res = subprocess.run([sys.executable, str(gate_gen)])
+        if res.returncode != 0:
+            print("Failed to regenerate recomp/tls_repl_gate_table.inc")
+            return False
+
     # 1. Compile core support objects
     support_files = [
         (ROOT_DIR / "tools" / "DolRecomp" / "src" / "cpu" / "cpu.c", RECOMP_DIR / "cpu.o"),
@@ -217,7 +285,18 @@ def build_runner(jobs: int = 12):
 
     for src, obj in support_files:
         needs = not obj.exists() or obj.stat().st_mtime < src.stat().st_mtime
+        if force_support:
+            needs = True   # see the flag stamp above: applies even when the string is empty
         if not needs and recomp_header_mtime > obj.stat().st_mtime:
+            needs = True
+        # The support objects include cpu/cpu.h and the rest of tools/DolRecomp/src through
+        # generated.h, so a framework header change invalidates them too (track-b b453ce56).
+        # Until this check existed, changing cpu.h rebuilt all 459 chunks and left
+        # replacements.o (and the other support objects) compiled against the OLD header: the
+        # link then failed with undefined references the inline header had removed, or - worse -
+        # succeeded with two different struct layouts. This matters the moment a DolRecomp patch
+        # (0002's dirty bitmap) touches cpu.h.
+        if not needs and framework_header_mtime > obj.stat().st_mtime:
             needs = True
         # gfx_d3d11.c #includes build/recomp/gx_shaders_d3d11.inl, which
         # tools/compile_shaders.py regenerates. That file lives under build/, so
@@ -235,7 +314,7 @@ def build_runner(jobs: int = 12):
                 print(f"Compiling {src.name} -> {obj.name}... (header {recomp_header.relative_to(ROOT_DIR)})")
             else:
                 print(f"Compiling {src.name} -> {obj.name}...")
-            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O2"]
+            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O2"] + support_flag_args
             res = subprocess.run(cmd)
             if res.returncode != 0:
                 print(f"Failed to compile {src}")
@@ -250,6 +329,8 @@ def build_runner(jobs: int = 12):
         needs = not o_file.exists() or o_file.stat().st_mtime < c_file.stat().st_mtime
         if not needs and framework_header_mtime > o_file.stat().st_mtime:
             needs = True
+        if force_chunks:
+            needs = True   # the codegen flag set changed: no object may survive it (empty included)
         if needs:
             to_compile.append((c_file, o_file))
 
@@ -258,7 +339,7 @@ def build_runner(jobs: int = 12):
     if to_compile:
         def compile_chunk(item):
             src, obj = item
-            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O1"]
+            cmd = [str(GCC_BIN), "-c", str(src), "-o", str(obj)] + includes + ["-O1", "-pipe"] + chunk_flag_args
             res = subprocess.run(cmd)
             return res.returncode == 0
 
@@ -281,10 +362,18 @@ def build_runner(jobs: int = 12):
             f.write(f'"{obj.replace(os.sep, "/")}"\n')
 
     print(f"Linking {runner_exe.name} with {len(all_objs)} object files...")
+    # TLS_LDFLAGS exists for `-flto`: an LTO build is only half done at compile time — the link
+    # step is where the whole-program optimization actually happens, so a chunk compiled with
+    # -flto and linked without it produces either a link error or non-optimized code, and the
+    # binary hash would look plausible either way. Empty by default.
+    ld_flags = os.environ.get("TLS_LDFLAGS", "").strip()
+    if ld_flags:
+        print(f"codegen flags: link '{ld_flags}'")
     link_cmd = [
         str(GCC_BIN),
         f"@{rsp_path}",
         "-o", str(runner_exe),
+    ] + ld_flags.split() + [
         "-lm",
         "-lgdi32",
         "-luser32",
@@ -303,6 +392,12 @@ def build_runner(jobs: int = 12):
         return False
 
     print(f"SUCCESS! Built native PC runner: {runner_exe} ({runner_exe.stat().st_size / (1024*1024):.2f} MB) in {t1 - t0:.2f}s")
+    # Only now is the flag set the truth about build/recomp/*.o (see the note where the previous
+    # stamp was read above).
+    try:
+        stamp.write_text(flags_now, encoding="utf-8")
+    except OSError as exc:
+        print(f"warning: could not write {stamp}: {exc} (the next build will recompile everything)")
     return True
 
 

@@ -49,7 +49,16 @@ function(tls_aurora_live_target)
   add_library(tls_aurora_live SHARED "${TLS_SPIKE_DIR}/aurora_live.cpp")
   target_compile_features(tls_aurora_live PRIVATE cxx_std_20)
   target_compile_definitions(tls_aurora_live PRIVATE AURORA TARGET_PC=1)
-  target_link_libraries(tls_aurora_live PRIVATE dbghelp
+  # AP-CB Stage 2 reads `aurora::gfx::efb::present_source()` and copies on `webgpu::g_queue`, i.e. it
+  # needs aurora's INTERNAL headers (lib/), which the public `include/` tree does not carry. aurora's
+  # own targets get this directory from lib/CMakeLists.txt; the spike target is injected from outside
+  # that directory, so it must ask for it explicitly.
+  target_include_directories(tls_aurora_live PRIVATE "${CMAKE_SOURCE_DIR}/lib")
+  # d3d12/dxgi: AP-CB Stage 2's shared present creates its own ID3D12Resource, because dawn's native
+  # C++ entry points (dawn::native::d3d12::GetD3D12Device and friends) are MSVC-mangled and therefore
+  # unlinkable from this MinGW build - the same constraint fork patch 0001 records. What crosses the
+  # boundary instead is an NT HANDLE, which is a C ABI on both sides.
+  target_link_libraries(tls_aurora_live PRIVATE dbghelp d3d12 dxgi
     aurora::gx
     aurora::core
     aurora::gx

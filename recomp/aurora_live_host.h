@@ -43,6 +43,14 @@ void tls_aurora_set_guest_ram(const void* mem1, uint32_t mem1_size, const void* 
 
 void tls_aurora_tap_byte(uint8_t byte, int idle);
 
+/* The same tap, one command at a time (merge of track-b b453ce56, phase 2). The fast FIFO parser
+ * consumes whole commands, so the tap is fed in bulk: `idle_first` says the run begins at a command
+ * boundary, which is what makes the 0x40 display-list-header drop correct. Calling this for a
+ * command is equivalent to calling tls_aurora_tap_byte() for each of its bytes, with idle=1 for the
+ * first and 0 for the rest. It exists because arming the tap used to force the byte-wise slow path
+ * (~10 ms of a field frame). */
+void tls_aurora_tap_bytes(const uint8_t* data, uint32_t size, int idle_first);
+
 /* Frame boundary. `guest_frame` is the runner's current guest frame counter; `at_present` is
  * three-valued: 1 = present with an XFB/scanout copy, 2 = present without one, 0 = a mid-frame
  * GXDrawDone flush.
@@ -86,6 +94,12 @@ void tls_aurora_shutdown_host(void);
 int tls_aurora_publish_frame(void);
 const uint8_t* tls_aurora_published(uint32_t* w, uint32_t* h);
 
+/* Hand the host a picture it did not read back itself (dossier §5w). The shared present keeps no CPU
+ * copy, so the quad's presenter reads the shared texture back AFTER the fence - at present time, not
+ * from inside an EFB copy, which was measured to corrupt the guest's own state - and calls this so
+ * `tls_aurora_published()` means the same thing on both present paths. Copies the RGBA8 rows. */
+int tls_aurora_set_published(const uint8_t* rgba, uint32_t w, uint32_t h);
+
 /* Cumulative publish counters (5c.46 AP-BR): publishes attempted and publishes that fell back to
  * the layer's picture. Read from the memory sampler, so a long run can be correlated with frames. */
 void tls_aurora_publish_stats(unsigned long* frames, unsigned long* fails);
@@ -97,5 +111,59 @@ void tls_aurora_publish_stats(unsigned long* frames, unsigned long* fails);
 void tls_aurora_live_probe_stats(unsigned long long* calls, unsigned long long* fails,
                                  unsigned long long* pumps, unsigned long long* captures,
                                  unsigned long long* rejected, unsigned long long* fifo_cap);
+
+/* ============================================================================================
+ * AP-CB STAGE 2 (docs/STAGE2_PLAN.md): the picture as an NT-shared D3D12 texture, not a CPU buffer.
+ *
+ * With `TLS_AURORA_SHARED=1` the DLL owns a 640x448 RGBA8 ID3D12Resource, copies the EFB into it on
+ * dawn's queue and closes a shared fence. The runner opens both handles with D3D11
+ * (`OpenSharedResource1` / `OpenSharedFence`), waits for the fence value and draws one full-screen
+ * quad - deleting the GPU->CPU readback and the CPU bilinear resample that `TLS_PRESENT_SPLIT`
+ * measured at 17-43 ms per present.
+ *
+ * Returns nonzero when THIS frame must be presented from the shared texture; zero means present
+ * `tls_aurora_published()`'s buffer if it is non-NULL, and otherwise leave the layer's own picture
+ * standing (a frame is never presented black). `tls_aurora_published()` returns NULL on a shared
+ * frame by design: there is no CPU picture then.
+ *
+ * The handles are stable for the process lifetime; only `fence_value` changes per frame. */
+int tls_aurora_shared_presented(uint64_t* texture_handle, uint32_t* w, uint32_t* h,
+                                uint64_t* fence_handle, uint64_t* fence_value);
+
+/* Block until the GPU picture handed over by tls_aurora_shared_presented() for THIS frame is
+ * complete. Returns 0 on timeout; the caller draws anyway (a stale picture, never a black one) and
+ * counts the timeout. Inert when no shared picture is in play. */
+int tls_aurora_shared_wait(int timeout_ms);
+
+/* ============================================================================================
+ * DIRTY-PAGE GUEST-PLANE RESYNC (merge of track-b dfac830f + e12e319a, phase 2). See
+ * aurora_live_host.c for the whole argument.
+ *
+ * The DLL's own 128 MB-per-frame copy is disarmed from the host, and the pages the guest actually
+ * wrote are copied into aurora's mirror instead: the bitmap is fed by tls_store_note() in
+ * tools/DolRecomp (patch 0002, already in the nested checkout), which every store already calls.
+ * Modes, decided once at load:
+ *
+ *   (default)                 host copies the marked pages        <- the merged behaviour
+ *   TLS_AURORA_BLIND=1        the DLL copies both whole planes     (the A/B control)
+ *   TLS_AURORA_NO_RESYNC=1    nobody copies                        (the old 10.44 ms diagnostic)
+ *   TLS_AURORA_DIRTY_NOSYNC=1 marks pages but copies none           (prices the marker alone)
+ *
+ * tls_aurora_dirty_report() is the verification instrument, and MUST be called before the CPU is
+ * freed: it flushes the tail, then compares a shadow - updated ONLY from the pages the bitmap
+ * named - against the runner's planes and prints every page that differs, with its address. A
+ * writer that bypasses the store path (the DMA replacements, mmio_external_write, DVD/ISFS reads,
+ * the layer's EFB-copy destinations) shows up there instead of as a stale texture in the cave. */
+void tls_aurora_dirty_report(void);
+
+/* THE WORKLOAD OF THE FRAMES THE RUNNER JUST MEASURED (2026-11-16, third session, dossier §5z 11).
+ * Mean draws and copies per publish since the previous call, so the runner can put it on the SAME
+ * 30-frame telemetry line as the CPU/Gfx/Total it belongs to. Returns 0 when no publish happened
+ * since the last call (a run without aurora prints no suffix rather than a misleading zero). */
+int tls_aurora_workload_take(unsigned long* draws_mean, unsigned long* copies_mean,
+                             unsigned long* publishes);
+
+/* The mirror is current: call immediately before a frame is fed to the DLL. */
+void tls_aurora_dirty_frame_begin(void);
 
 #endif

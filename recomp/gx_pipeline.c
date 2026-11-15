@@ -1189,6 +1189,31 @@ static void xf_lighting_compute(GxVertex* v, float px, float py, float pz) {
     v->color = xf_channel_colour(0, v, px, py, pz);
 }
 
+/* Is the XF channel-1 colour read by ANYTHING in this configuration?
+ *
+ * It has exactly one possible reader: the hand-rolled d3d11 layer's TEV raster-source select
+ * (`gfx_d3d11.c`, `s_raschan`, off unless `TLS_TEV_RASCHAN=1`) - and even then the shader reads
+ * `input.color1` only for stages whose colorchan is 1. The promoted aurora renderer parses the
+ * guest's own FIFO and never sees a GxVertex, so it cannot read this value at all. With the
+ * default switches the call at the bottom of `transform_vertex` therefore computes a result
+ * nobody consumes - and it is **7.3-7.6 % of the field's CPU, the top single function in
+ * `TLS_PROFILE`** (handover 5p 4), because `xf_channel_colour` does a 3x3 normal transform, a
+ * normalize (sqrt) and two light loops before it can return.
+ *
+ * So the computation is gated on a reader existing. `TLS_XF_ALWAYS_COLOR1=1` restores the old
+ * unconditional behaviour **on the same binary** for an A/B (`tools/flag_ab.ps1 -ArmEnv`).
+ * When it is skipped the field is set to 0: deterministic, and observable only by a reader
+ * that does not exist. */
+static bool xf_color1_consumed(void) {
+    static int s_on = -1;
+    if (s_on < 0) {
+        const char* a = getenv("TLS_XF_ALWAYS_COLOR1");
+        const char* r = getenv("TLS_TEV_RASCHAN");
+        s_on = (a && *a && *a != '0') ? 1 : ((r && *r && *r != '0') ? 1 : 0);
+    }
+    return s_on != 0;
+}
+
 static inline GxVertex transform_vertex(const GxVertex* in) {
     GxVertex out = *in;
     float vx = in->x, vy = in->y, vz = in->z;
@@ -1269,9 +1294,10 @@ static inline GxVertex transform_vertex(const GxVertex* in) {
         xf_lighting_compute(&out, px, py, pz);
     }
     /* XF colour channel 1, which TEVORDER's colorchan can select instead of channel 0
-     * (Dolphin tev_ras_table). Unconditional: it is a new input, so nothing that renders
-     * today changes, and the water/effect materials are the stages that read it. */
-    out.color1 = xf_channel_colour(1, in, px, py, pz);
+     * (Dolphin tev_ras_table). Computed only when something can read it (xf_color1_consumed
+     * above): under the default switches nothing does, and the computation is the single
+     * largest entry in the field profile. */
+    out.color1 = xf_color1_consumed() ? xf_channel_colour(1, in, px, py, pz) : 0u;
     return out;
 }
 
@@ -2228,6 +2254,62 @@ static void gx_pipeline_process_bp(uint8_t reg, uint32_t val) {
     }
 }
 
+/* PRICING PROBE (2026-11-15) - TLS_GX_NO_RASTER=1.
+ *
+ * The vertex path is the largest single owner left in the field profile (`decode_single_vertex`
+ * 7.1 %, `clip_and_emit_triangle` 3.9 %, `emit_primitive_triangles` ~1.8 %), and under aurora the
+ * drawing it produces is INVISIBLE - aurora parses the guest's own FIFO and its quad covers the
+ * layer's render target. The reason it cannot simply be deleted is that the layer's render target
+ * is what the guest's EFB copies read back (gx_pipeline.c performs each copy inline at parse time;
+ * d3d11_service_pending_copies is a no-op because nothing is queued).
+ *
+ * So before anyone commits to a month of making aurora serve those copies, this probe prices the
+ * question with one switch: it skips ONLY the per-vertex decode, the clip and the primitive
+ * emission. Everything that keeps the machine honest is untouched - the FIFO byte stream and the
+ * parser's state machine (so the guest cannot desynchronise), the BP/CP register state, the inline
+ * EFB copies, and `tls_aurora_tap_bytes`, which still hands aurora the same command stream. The
+ * drawing therefore collapses (0 vertices -> 0 batches -> no draw loop and no layer raster) while
+ * the frame's other work stays exactly as it was.
+ *
+ * IT IS NOT A SHIPPING OPTION: it changes what the guest reads back from an EFB copy, so it can only
+ * ever be an A/B arm. Its two outputs are (a) the guest CPU it frees and (b) whether the game still
+ * reaches `Seq: Game` at handover 1680 - i.e. whether the copies this path serves are load-bearing
+ * for progression or only for pixels. */
+static int s_no_raster = -1;
+static int gx_no_raster(void) {
+    if (s_no_raster < 0) {
+        const char* e = getenv("TLS_GX_NO_RASTER");
+        s_no_raster = (e && *e && *e != '0') ? 1 : 0;
+    }
+    return s_no_raster;
+}
+
+/* THE LAND THE PROBE WAS FOR (2026-11-15, dossier §5w 11): the layer builds its own raster only when
+ * the LAYER is the presenter.
+ *
+ * The probe above priced this path at 4-10 ms; §5w 10 then removed the reason it could not be
+ * skipped - the guest's EFB copies read aurora's frame now (`TLS_EFB_COPY_AURORA`, the default), so
+ * nothing the guest reads comes from the layer's render target any more. What must NOT be deleted is
+ * the path itself: `TLS_LAYER=1`, a run where the aurora module fails to load, or a frame whose
+ * publish falls back all present the LAYER's frame, and those still need a raster. So the decision is
+ * per frame and per presenter, from `tls_aurora_presenting` (set by gfx_d3d11.c from the actual
+ * publish result), and the escape hatch is `TLS_GX_LAYER_RASTER=1` - which forces the old behaviour
+ * unconditionally, so the pre-land A/B is available on this binary.
+ *
+ * Picture-neutral by construction under aurora: the raster it skips was already invisible (measured
+ * byte-identical at four guest frames and at both gate frames), which is what the gate checks. */
+extern int tls_aurora_presenting;
+static int s_layer_raster = -1;
+static int gx_raster_unused(void) {
+    if (gx_no_raster()) return 1;                     /* the pricing probe, unchanged */
+    if (s_layer_raster < 0) {
+        const char* e = getenv("TLS_GX_LAYER_RASTER");
+        s_layer_raster = (e && *e && *e != '0') ? 1 : 0;
+    }
+    if (s_layer_raster) return 0;                     /* force the old path */
+    return tls_aurora_presenting ? 1 : 0;             /* aurora presents -> the raster is not read */
+}
+
 static inline void decode_single_vertex(const uint8_t* attr_data, uint8_t fmt, GxVertex* v) {
     memset(v, 0, sizeof(*v));
     v->color = 0xFFFFFFFF;
@@ -2958,18 +3040,22 @@ void gx_pipeline_feed_byte(uint8_t byte) {
             }
 
             if (s_attr_buf_pos >= expected_vtx_size) {
-                GxVertex v;
-                decode_single_vertex(s_attr_buf, fmt, &v);
+                if (!gx_raster_unused()) {
+                    GxVertex v;
+                    decode_single_vertex(s_attr_buf, fmt, &v);
 
-                if (s_prim_temp_count < 2048) {
-                    s_prim_temp_verts[s_prim_temp_count++] = v;
+                    if (s_prim_temp_count < 2048) {
+                        s_prim_temp_verts[s_prim_temp_count++] = v;
+                    }
                 }
 
                 s_attr_buf_pos = 0;
                 s_current_vertex_idx++;
 
                 if (s_current_vertex_idx >= s_target_vertex_count) {
-                    emit_primitive_triangles(s_current_prim_type, s_prim_temp_verts, s_prim_temp_count);
+                    if (!gx_raster_unused()) {
+                        emit_primitive_triangles(s_current_prim_type, s_prim_temp_verts, s_prim_temp_count);
+                    }
                     s_parser_state = GX_STATE_IDLE;
                 }
             }
@@ -3015,18 +3101,32 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
      * header. Taking the fast paths below would bypass it, so capture mode runs the slow
      * (identical) path instead. Only ever set for a capture run.
      *
-     * THE AURORA TAP HAS THE SAME REQUIREMENT, and until 5c.46 AP-BI it did not have it
-     * (measured). `tls_aurora_tap_byte` is called from `gx_pipeline_feed_byte`, but the fast path
-     * below parses display lists and primitives inline, so the tap never saw those bytes. The
-     * visible effect was that the aurora feed carried only the fraction of the stream the slow
-     * path happened to consume: on the gate's Chapter-1 window the same guest frame fed
-     * **203 draws / 655 116 B** without the recorder armed and **28 372 draws / 1 890 604 B**
-     * with it (and 106 vs 313 draws on the title, 63 723 vs 70 241 B) - and only the full stream
+     * THE AURORA TAP USED TO BE IN THIS CONDITION TOO, and it must not be (merge of track-b
+     * b453ce56, phase 2). `tls_aurora_tap_byte` is called per byte from `gx_pipeline_feed_byte`,
+     * but the fast path below parses primitives, register loads and display-list calls inline, so
+     * an armed tap forced EVERY byte of the frame through the byte-wise state machine - measured
+     * at ~10 ms of CPU per field frame (~1.9 M bytes) on top of the guest's own ~35 ms. The tap
+     * does not actually need that state: it appends bytes to a buffer and drops 9-byte
+     * display-list call headers, and the fast path knows every command boundary it consumes. It
+     * now taps each command in one call (`tls_aurora_tap_bytes`, whose header states the
+     * byte-for-byte equivalence with the per-byte path), so the slow path is capture-only again.
+     *
+     * THE AP-BI HISTORY THIS MUST NOT REGRESS. Until AP-BI the fast path never called the tap at
+     * all, and the feed carried only the fraction of the stream the slow path happened to consume:
+     * the same guest frame fed **203 draws / 655 116 B** without the recorder armed and
+     * **28 372 draws / 1 890 604 B** with it (106 vs 313 draws on the title). Only the full stream
      * rendered the Gurgan Cave (mean (94.37,104.16,87.66)) instead of the near-black frame
      * (2.54,4.11,0.92) that four earlier sessions chased through depth, scissor, raster channel,
-     * texture identity and the guest-memory snapshot. The tap is therefore armed on the same
-     * condition as the recorder: one global load when neither instrument is on. */
-    if (tls_gxcap_on || tls_aurora_live_on) {
+     * texture identity and the guest-memory snapshot. The fast path therefore taps at EVERY
+     * consumption point below, and the gate's two references are the proof that the fed stream is
+     * unchanged.
+     *
+     * TLS_GX_SLOWFEED=1 is the A/B this needs: it forces the byte-wise path exactly as it ran
+     * before the merge, so "armed tap, both paths, one binary" is a measurement instead of a
+     * cross-session comparison on a different host load. Read once, one static test per feed call. */
+    static int s_slowfeed = -1;
+    if (s_slowfeed < 0) s_slowfeed = getenv("TLS_GX_SLOWFEED") ? 1 : 0;
+    if (tls_gxcap_on || (s_slowfeed && tls_aurora_live_on)) {
         for (uint32_t i = 0; i < size; i++) gx_pipeline_feed_byte(data[i]);
         return;
     }
@@ -3037,7 +3137,9 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             uint8_t cmd = data[i];
             if (cmd == 0x00) {
                 // Fast skip runs of 0x00 NOP/padding bytes
+                uint32_t nop_start = i;
                 while (i < size && data[i] == 0x00) i++;
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[nop_start], i - nop_start, 1);
                 continue;
             }
 
@@ -3087,7 +3189,10 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                         }
                         const uint8_t* vptr = &data[i + 3];
                         uint32_t remaining = vcnt;
-                        while (remaining > 0) {
+                        /* TLS_GX_NO_RASTER=1: the decode/clip/emit loop is the price being
+                         * measured; the tap call below and the `i` advance still happen, so
+                         * aurora receives the identical command stream. */
+                        while (!gx_raster_unused() && remaining > 0) {
                             uint32_t chunk = (remaining > 2048) ? 2048 : remaining;
                             for (uint32_t vi = 0; vi < chunk; vi++) {
                                 decode_single_vertex(vptr, fmt, &s_prim_temp_verts[vi]);
@@ -3108,7 +3213,9 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                             emit_primitive_triangles(prim_type, s_prim_temp_verts, (uint16_t)chunk);
                             remaining -= chunk;
                         }
-                        i += 3 + vcnt * expected_vtx_size;
+                        const uint32_t prim_bytes = 3u + (uint32_t)vcnt * expected_vtx_size;
+                        if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], prim_bytes, 1);
+                        i += prim_bytes;
                         continue;
                     } else {
                         static uint32_t s_missed_fast_path = 0;
@@ -3123,12 +3230,14 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if (cmd == 0x61 && i + 5 <= size) { // Fast BP register load
                 uint32_t word = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_bp((uint8_t)(word >> 24), word & 0x00FFFFFF);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;
             } else if (cmd == 0x08 && i + 6 <= size) { // Fast CP register load
                 uint8_t reg = data[i + 1];
                 uint32_t val = read_u32_be(&data[i + 2]);
                 gx_pipeline_process_cp(reg, val);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 6, 1);
                 i += 6;
                 continue;
             } else if (cmd == 0x10 && i + 5 <= size) { // Fast XF register load
@@ -3137,12 +3246,17 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
                 uint32_t payload_bytes = (uint32_t)word_count * 4;
                 if ((uint64_t)i + 5 + payload_bytes <= size) {
                     gx_pipeline_process_xf(target_addr, word_count, &data[i + 5]);
+                    if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5 + payload_bytes, 1);
                     i += 5 + payload_bytes;
                     continue;
                 }
             } else if (cmd == 0x40 && i + 9 <= size) { // Fast Display List call
                 uint32_t dl_addr = read_u32_be(&data[i + 1]);
                 uint32_t dl_size = read_u32_be(&data[i + 5]);
+                /* Tap the nine header bytes BEFORE recursing, so the tap's own 0x40 rule drops them
+                 * and the recursion then appends the display list's contents - the same order the
+                 * byte-wise path produced. */
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 9, 1);
                 if (s_resolve_ptr && dl_size > 0 && dl_size < (16 * 1024 * 1024)) {
                     const void* ptr = s_resolve_ptr(dl_addr);
                     if (ptr) {
@@ -3154,6 +3268,7 @@ void gx_pipeline_feed_bytes(const uint8_t* data, uint32_t size) {
             } else if ((cmd == 0x20 || cmd == 0x28 || cmd == 0x30 || cmd == 0x38) && i + 5 <= size) { // Fast Indexed XF load
                 uint32_t val = read_u32_be(&data[i + 1]);
                 gx_pipeline_process_indexed_load(cmd, val);
+                if (tls_aurora_live_on) tls_aurora_tap_bytes(&data[i], 5, 1);
                 i += 5;
                 continue;
             }

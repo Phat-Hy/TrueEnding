@@ -45,6 +45,15 @@ foreach ($f in 'SaveData\title\00010000\534c5345\data\savedata.dat',
 }
 $env:TLS_INPUT_SCRIPT = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 
+# 2026-11-16: THE STORE-NOTE COUNTER IS AN OPT-IN INSTRUMENT NOW (cpu.h). `tls_store_note` was the
+# hottest function in the binary (6.45 % of the field's guest CPU, §5w 12) and the counter increment,
+# the ring test and the whole out-of-line body only exist for diagnostics - so the shipped path no
+# longer calls it at all and the counter reads 0 unless this is set. This check ASSERTS the counter
+# (310 362 181 over 400 frames), so it must set the variable that turns it on, or the fingerprint
+# would silently become zero and PASS a tree that does no work. A real run without it prints
+# `hook calls=counter off` rather than a false zero.
+$env:TLS_STORE_NOTE = '1'
+
 $logPath = Join-Path $root $Log
 New-Item -ItemType Directory -Force -Path (Split-Path $logPath) | Out-Null
 $t0 = Get-Date
@@ -80,11 +89,17 @@ Write-Host ("asset preflight: {0:N1}s, {1} frames, log {2}" -f $wall, $Frames, $
 Write-Host ("  frame 180 Seq      : {0}    (expect Boot)" -f $seq180)
 Write-Host ("  frame 300 Seq      : {0}    (expect Titl)" -f $seq300)
 Write-Host ("  frame 300 GX vtx   : {0}    (expect > 0, recorded 516)" -f $vtx300)
-Write-Host ("  StoreWatch calls   : {0}    (expect >= 500000000, recorded 605564373)" -f $hooks)
+Write-Host ("  StoreWatch calls   : {0}    (expect >= 250000000, re-recorded 310362181)" -f $hooks)
 Write-Host ("  DVD read lines     : {0}    (expect >= 120, recorded 142)" -f $reads)
 if ($auc) { Write-Host '  note               : log says "no aurora device" - this run used the fallback layer (fine here)' }
 
-$ok = ($seq180 -eq 'Boot') -and ($seq300 -eq 'Titl') -and ($vtx300 -gt 0) -and ($hooks -ge 500000000) -and ($reads -ge 120)
+# RE-RECORDED 2026-11-14 (deliberate): the hook now counts ONE note per store instead of two.
+# `tls_store_note_calls` was 605 564 373 and is 310 362 181 because the inline accessor's note and
+# the emitter's note (which carries the guest cia) were the SAME store noted twice - cpu.h now
+# skips the duplicate (TLS_STORE_NOTE_TWICE=1 restores it, and an armed TLS_STORE_WATCH keeps it
+# because it needs the cia). So the threshold halves with the counter, and the number the row is
+# really fingerprinting - "the guest does the full boot workload" - is unchanged.
+$ok = ($seq180 -eq 'Boot') -and ($seq300 -eq 'Titl') -and ($vtx300 -gt 0) -and ($hooks -ge 250000000) -and ($reads -ge 120)
 Write-Host ''
 if ($ok) {
     Write-Host 'PASS - the asset tree boots: Boot at 180, Titl at 300, geometry at 300, and the guest does the full boot workload.' -ForegroundColor Green

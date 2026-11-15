@@ -325,6 +325,9 @@ void mmio_external_write(CPUState* cpu, u32 ea, u64 value, u8 size) {
             for (u8 i = 0; i < size; i++) {
                 cpu->ram[ea + i] = (u8)(value >> ((size - 1 - i) * 8));
             }
+            /* A direct store into the MEM1 buffer, so tls_store_note() never saw it: mark the page
+             * by hand or the aurora mirror keeps the old bytes (phase 2, dirty-page resync). */
+            tls_dirty_mark_range(0x80000000u + ea, size);
         }
         return;
     }
@@ -864,6 +867,31 @@ static void fill_kpad_status(CPUState* ctx, u32 status_addr) {
     write_guest_f32(ctx, status_addr + 0x80, s_ctrl_state.trigger_r);
 }
 
+/* WinMM's joyGetPosEx costs ~10 ms PER CALL on a host where the id is unplugged (it asks
+ * the joystick driver to discover that), and this service runs twice a frame for
+ * JOYSTICKID1..JOYSTICKID2. Measured on this machine with no pad attached:
+ * joyGetPosEx(0) 28.5 / 11.8 / 10.0 / 10.3 / 10.2 / 10.4 / 9.9 / 9.7 / 11.2 / 10.1 ms and
+ * joyGetPosEx(1) 10.8 / 10.9 / 11.1 / 11.1 / 9.7 / 9.6 / 9.4 / 13.0 / 10.5 / 9.7 ms, i.e.
+ * ~21 ms of every frame spent learning that two pads do not exist. (XInputGetState is not
+ * in this class: 3.4 ms once, then 0.07 ms per call.)
+ *
+ * So: cache which ids answered, poll only those, and re-probe the absent ones every 2 s -
+ * a controller plugged in mid-run is still picked up, at the cost of one 20 ms probe per
+ * 2 s instead of 21 ms per frame. TLS_JOY_ALWAYS_PROBE=1 restores the old every-frame
+ * probe for an A/B on one binary (tools/flag_ab.ps1 -ArmEnv). This cannot change the
+ * picture: the same buttons map to the same pads, only the polling rate of *absent*
+ * devices changes. */
+static unsigned s_joy_present = 0;                    /* bit (jid - JOYSTICKID1) */
+static unsigned long long s_joy_next_probe_ms = 0;
+static int joy_always_probe(void) {
+    static int s_on = -1;
+    if (s_on < 0) {
+        const char* e = getenv("TLS_JOY_ALWAYS_PROBE");
+        s_on = (e && *e && *e != '0') ? 1 : 0;
+    }
+    return s_on;
+}
+
 int tls_service_controller_input(CPUState* ctx) {
     (void)ctx;
     u32 cur_core = 0;
@@ -908,11 +936,21 @@ int tls_service_controller_input(CPUState* ctx) {
     }
 
     // Direct WinMM joystick polling (DirectInput, DualSense native, virtual controllers)
+    // Only ids that answered last time (see joy_always_probe above); re-probe the absent
+    // ones every 2 s so a pad connected later is still found.
+    unsigned long long joy_now = GetTickCount64();
+    bool joy_reprobe = joy_always_probe() || joy_now >= s_joy_next_probe_ms;
+    if (joy_reprobe) s_joy_next_probe_ms = joy_now + 2000ull;
     for (UINT jid = JOYSTICKID1; jid <= JOYSTICKID2; jid++) {
+        unsigned joy_bit = 1u << (jid - JOYSTICKID1);
+        if (!joy_reprobe && !(s_joy_present & joy_bit)) continue;
         JOYINFOEX ji = {0};
         ji.dwSize = sizeof(JOYINFOEX);
         ji.dwFlags = JOY_RETURNALL;
-        if (joyGetPosEx(jid, &ji) == JOYERR_NOERROR) {
+        UINT joy_ret = joyGetPosEx(jid, &ji);
+        if (joy_ret == JOYERR_NOERROR) s_joy_present |= joy_bit;
+        else                           s_joy_present &= ~joy_bit;
+        if (joy_ret == JOYERR_NOERROR) {
             DWORD b = ji.dwButtons;
             if (b & 0x01) { cur_core |= WPAD_BUTTON_A; cur_cl |= WPAD_CL_BUTTON_A; }
             if (b & 0x02) { cur_core |= WPAD_BUTTON_B; cur_cl |= WPAD_CL_BUTTON_B; }
@@ -2005,6 +2043,7 @@ static s32 tls_isfs_ioctl_service(CPUState* ctx, u32 cmd, u32 in_buf, u32 in_len
         }
         if (out_buf && out_len >= 0x4c) {
             memset(resolve_guest_pointer(ctx, out_buf), 0, out_len);
+            tls_dirty_mark_range(out_buf, out_len);   /* the reply buffer is guest RAM too */
             mem_write32(ctx, out_buf + 0x00, size); /* +0: length   */
             mem_write16(ctx, out_buf + 0x04, 0);    /* +4: mode     */
             mem_write8(ctx, out_buf + 0x46, 0);     /* +0x46: group  */
@@ -3037,6 +3076,60 @@ static void tls_res_load_probe(CPUState* ctx) {
     }
 }
 
+/* ============================================================================================
+ * THE REPLACEMENT-DISPATCH GATE (merge of track-b b453ce56, phase 2).
+ *
+ * `dolrecomp_dispatch_replacement` is called once per guest block, i.e. ~321 000 times per
+ * Chapter-1 field frame, and its body is a 355-case `switch (address)` over a sparse u32 range,
+ * so GCC lowers it to a decision tree of compare/branch pairs that every block pays before the
+ * recompiled code runs. The addresses come from `recomp/tls_repl_gate_table.inc`, which
+ * tools/gen_repl_gate.py generates from this switch's own case labels at build time, and a
+ * 1024-slot open-addressed hash answers "is this one of them" in one or two L1 loads.
+ *
+ * WHY THIS IS SOUND AND A LEARNED CACHE IS NOT: `return 0` from this function means "let the
+ * original run", but several handlers do that CONDITIONALLY on guest state (they are intercepts
+ * that only fire in some states), so "this address returned 0 once" does not imply it will again
+ * - track-b measured that a memo of that kind wedges the field (0 vtx / 0 batches at guest frame
+ * 2100 where the same build without it draws 261 681 vtx / 70 batches). The gate never reasons
+ * about behaviour: an address is either one of the switch's labels or it is not, which is a
+ * static property. A hit rate of 100 % or 0 % for a given address is therefore always correct.
+ *
+ * The instrumentation below (recent-call ring, tail ring) stays OUTSIDE the gate on purpose:
+ * it is the crash-dump context (tls_dump_recent_calls names the chain that reached exit()), and
+ * losing it would trade a diagnostic for a few nanoseconds. -DTLS_PERF_NO_REPLGATE builds the
+ * ungated dispatch so the cost can be re-measured.
+ * ============================================================================================ */
+#ifndef TLS_PERF_NO_REPLGATE
+#define TLS_REPL_GATE_BITS 10
+#define TLS_REPL_GATE_SIZE (1u << TLS_REPL_GATE_BITS)
+static u32 s_repl_gate[TLS_REPL_GATE_SIZE];
+static int s_repl_gate_ready;
+
+static void tls_repl_gate_init(void) {
+    static const u32 tls_repl_addrs[] = {
+#include "tls_repl_gate_table.inc"
+    };
+    unsigned n = (unsigned)(sizeof(tls_repl_addrs) / sizeof(tls_repl_addrs[0]));
+    for (unsigned i = 0; i < n; i++) {
+        u32 h = (tls_repl_addrs[i] * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
+        while (s_repl_gate[h]) h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
+        s_repl_gate[h] = tls_repl_addrs[i];
+    }
+    s_repl_gate_ready = 1;
+}
+
+static inline int tls_repl_gate_hit(u32 address) {
+    u32 h = (address * 2654435761u) >> (32u - TLS_REPL_GATE_BITS);
+    for (unsigned probe = 0; probe < 32u; probe++) {
+        u32 key = s_repl_gate[h];
+        if (key == address) return 1;
+        if (!key) return 0;
+        h = (h + 1u) & (TLS_REPL_GATE_SIZE - 1u);
+    }
+    return 1; /* pathological probe chain: fall through to the switch rather than mis-handle it */
+}
+#endif /* !TLS_PERF_NO_REPLGATE */
+
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
 #ifndef TLS_PERF_NODIAG
     /* AP-EB: the two diagnostic rings that run on EVERY dispatched block. The recent-call
@@ -3413,6 +3506,14 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         return 1;
     }
 
+    /* The gate sits HERE, immediately before the 355-case switch: everything above (the
+     * recent-call ring, the tail ring, the field-task capture, TLS_DUMP_AT_PC) still runs for
+     * every dispatch exactly as before, so no diagnostic changes. Only the decision tree is
+     * skipped for the addresses that provably have no case label. */
+#ifndef TLS_PERF_NO_REPLGATE
+    if (!s_repl_gate_ready) tls_repl_gate_init();
+    if (!tls_repl_gate_hit(address)) return 0;
+#endif
     switch (address) {
         // OSReport: printf diagnostic messages to host console
         case 0x805EE0D0: {
@@ -5137,6 +5238,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                         if (fseek(f, offset, SEEK_SET) == 0) {
                             transferred = (u32)fread(dst, 1, (size_t)length, f);
                             ok = 1; // a short read simply means the transfer hit EOF
+                            /* The disc read lands in guest RAM without a single guest store, so
+                             * the dirty bitmap never sees it - and a stale mirror here is a stale
+                             * texture, which is exactly what the shadow instrument exists to catch
+                             * (phase 2, dirty-page resync). */
+                            tls_dirty_mark_range(dst_addr, transferred);
                         }
                         fclose(f);
                     }
@@ -5214,6 +5320,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                         if (fseek(f, offset, SEEK_SET) == 0) {
                             transferred = (u32)fread(dst, 1, (size_t)length, f);
                             ok = 1;
+                            tls_dirty_mark_range(dst_addr, transferred);   /* see DVDReadAsyncPrio */
                         }
                         fclose(f);
                     }
@@ -7185,6 +7292,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (phase 2, dirty-page resync). A
+                 * destination inside the locked-cache aperture decodes to no page and costs
+                 * nothing. */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7199,6 +7311,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (phase 2, dirty-page resync). A
+                 * destination inside the locked-cache aperture decodes to no page and costs
+                 * nothing. */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7214,6 +7331,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (phase 2, dirty-page resync). A
+                 * destination inside the locked-cache aperture decodes to no page and costs
+                 * nothing. */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
@@ -7229,6 +7351,11 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             void* p_src = resolve_guest_pointer(ctx, src);
             if (p_dst && p_src && len > 0) {
                 memcpy(p_dst, p_src, len);
+                /* Bypasses the store path, so the dirty bitmap would never name these pages: a
+                 * guest-visible DMA is a guest-visible write (phase 2, dirty-page resync). A
+                 * destination inside the locked-cache aperture decodes to no page and costs
+                 * nothing. */
+                tls_dirty_mark_range(dst, len);
             }
             ctx->pc = ctx->lr;
             return 1;
