@@ -21527,3 +21527,35 @@ a frame is finished at all**, which means the project had been quoting a speed �
 renderer that presents unfinished frames some of the time, and had no instrument that could say so. The
 instrument that could was **one variable in one run**: raise the budget on a single frame and watch the
 same camera gain 19.5 luma. Everything else here is bookkeeping around that one row.
+
+#### 22f. What the guest CPU's 51 % actually has to come from — the arithmetic the decision created
+
+The owner's option A puts the next work into the guest CPU, so this is the number that now governs the
+plan. **A complete field frame is 55.72 ms = 43.30 guest CPU + 12.02 `Gfx`; 30 fps is 33.3 ms, so the
+guest CPU has to reach ≈21 ms — a 51 % cut.** Three facts bound where that can come from:
+
+1. **The guest CPU is nearly linear in blocks over the field window.** 26.56 ms / 321 000 =
+   **82.7 ns/block** and 43.30 / 521 000 = **83.1 ns/block** — agreeing to 0.5 % across a 62 % change in
+   block count, and the block ratio (1.623) predicts the CPU ratio (1.630). So the raised budget's
+   CPU cost was predictable from the first regime alone, and there is no efficiency cliff to exploit.
+   *(Not universal: the deep window reads 96.1 vs 108.1 ns/block, so ns/block is workload-dependent and
+   this is a property of the field window's mix, not a constant.)*
+2. **No remaining profile term is a half.** `mem_write32` is the largest single function at **6.75 %**,
+   i.e. **2.92 ms** of the 43.30 — and the memory path was already taken to its floor and its one
+   structural idea measured as nothing and reverted (§5x). The next four terms are 6.26, 5.86, 5.39 and
+   4.14 %. **Halving the guest CPU therefore needs ~8 of these to halve simultaneously**, which is not a
+   work item; it is a different code shape.
+3. **The code shape is the emitter's output, and the emitter cannot be rebuilt from this tree.** §6
+   (2026-11-14) recorded the trap and it is still true: `tools/dolrecomp.exe` emits the per-store
+   `tls_store_note(0x<cia>u, …)` that the store-watch fingerprint depends on, and **`tools/DolRecomp/src`
+   contains no such emission** — re-lifting with a lifter rebuilt from this tree would silently drop them
+   and change the preflight fingerprint. What is left of "code shape" is the generated code itself:
+   per-instruction `ctx->gpr[]` traffic, flag gates, and a 4 096-case switch per chunk.
+
+**So the honest statement for the next session is not "grind the profile". It is: the 51 % cut has to
+come from `ns/block` or from `block count`, neither is reachable from the five remaining helper terms,
+and the one lever that would move `ns/block` structurally — the emitter — is currently not rebuildable.**
+That is a decision-shaped fact for the owner, not a task list, and it is recorded here so the next
+session does not spend itself on 2.9 ms items and call it progress. The alternatives worth costing first:
+restoring a rebuildable lifter (which re-baselines `asset_preflight`'s StoreWatch fingerprint and needs the
+note emission written back), or reducing **what the guest draws** rather than how fast it draws it.
