@@ -21665,3 +21665,87 @@ one run protects against drift; frame-matching across runs protects against the 
 at once** protects against both. Each half alone produced a confident number that was noise (−1.64 and
 −0.89 ms "wins" that a proper test reads as 0.0), which is exactly the failure mode this project has paid
 for most often, arriving this time through the tool rather than through the renderer.
+
+### 24. THE FIELD IS DRIVABLE — the input script could not express an analog stick, and that is what blocked phase 6 (2026-11-16, fourth session)
+
+**Why this section exists.** Phase 6 is "enter the story chain", and the roadmap records its own state
+plainly: **nothing past the first field has ever executed**, so it is an investigation, not a known-cost
+task. This session made its first two measurements and, in doing so, found that the investigation was
+blocked by something much smaller than the game: **the deterministic input script could not walk.**
+
+#### 24a. The null that found it
+
+`TLS_INPUT_SCRIPT` could only OR **button** masks. A 1 000-frame run holding `UP` (`4000-5000:UP`)
+produced a capture **byte-identical** to the same run with no gameplay input at all — `E3EBCAC0`,
+luma 48.25, both times. Meanwhile the pad structure the guest reads *does* carry analog sticks
+(`recomp/replacements.c` writes `s_ctrl_state.stick_l_x/y` and `stick_r_x/y` to `status+0x44..+0x50`
+and again at `+0x6C..+0x78`), and with **no pad attached** those fields were filled from a WinMM poll that
+returns zero. So the guest was reading a centred stick for the whole run: **the field was not
+unresponsive, it was undriven.**
+
+#### 24b. What was added
+
+`TLS_INPUT_SCRIPT` accepts **stick windows** with the same `<start>-<end>:` syntax as button windows:
+`LUP`, `LDOWN`, `LLEFT`, `LRIGHT` for the nunchuk stick and `RUP`/`RDOWN`/`RLEFT`/`RRIGHT` for the camera
+stick (`recomp/replacements.c`: a `stick` bitmask per script entry, `tls_button_stick_index()`, and
+`tls_input_script_stick()`). They are applied **after** the host poll and **before** anything writes the
+stick to the guest, and they **replace** the poll on the frames they name — a scripted run must not be
+driven by whatever pad happens to be plugged in, which is the whole point of a deterministic script.
+
+Example: `600-612:A,...,1900-2400:LUP,2500-2600:A,3000-3400:LRIGHT`.
+
+#### 24c. It works, and the control proves it is the stick and nothing else
+
+One run, one instrument (`tools/shot_arm.ps1`), the gate's script plus four stick windows, with a
+**pre-window control** at guest 3 600:
+
+| guest frame | what the script does there | hash | luma |
+|---|---|---|---|
+| **3 600** | **nothing** (before every window) | **`B16440C5…`** | 29.78 |
+| 4 100 | `LUP` held 3 900-4 100 | `EDDB39B4…` | 9.75 |
+| 4 400 | `LDOWN` held 4 200-4 400 | `2125429F…` | **80.50** (same frame **without** input: `E3EBCAC0…`, luma **48.25**) |
+| 4 700 | `LLEFT` held 4 500-4 700 | `ADED2F43…` | 91.16 |
+| 5 000 | `LRIGHT` held 4 800-5 000 | `04EE60DA…` | **91.23** (without input: `E3EBCAC0…`, 48.25) |
+
+The 3 600 control reproduces `B16440C5…`, the value the earlier no-input ladder recorded at that frame —
+so the binary is picture-neutral outside the windows and the four differences are the stick.
+
+#### 24d. What it changes about the guest, which is the real result
+
+With **no** input the guest is parked in its own OS idle loop at every sampled frame (`PC: 0x805F50B0`).
+With the stick held it is **drawing at the frame boundary** instead — `gx_beginQuadBatch+0x524`,
+`gx_beginQuadBatch+0xDC`, `fn_806130F0+0xBC` at frames 9 060 / 9 120 / 9 180. **The field is live, and the
+port has simply never driven it.** That, not a wedge, is why nothing past the first field has executed.
+
+#### 24e. What it did NOT reach, stated as a null
+
+`0x8036F5D8` — the story entry the roadmap names — was **never dispatched**: 0 `[DumpAtPc]` lines over a
+9 200-frame run with **11 forward windows** (`1900-2400:LUP` … `7900-8400:LUP`, 19 windows total,
+`TLS_DUMP_AT_PC=8036F5D8:80000000:16:1`), `Seq: Game` and `Tasks: 3` throughout. **Blind forward walking
+for ~116 s of game time is not enough to reach the story chain.** The field is drivable; finding the
+trigger is now a directed search rather than a blocked question.
+
+#### 24f. What phase 6 should do next, in order
+
+1. **Capture where the character can go.** Drive with a coarse script (forward, turn, forward) and shoot a
+   frame per window; the field is a corridor, so a handful of runs maps it.
+2. **Use the instruments that already exist rather than new ones**: `TLS_DUMP_AT_PC` for a named function,
+   `TLS_TRACE_FROM` for a dispatch trace from a frame, `TLS_WATCH_ADDR` / `TLS_READ_WATCH` for a specific
+   word, and the recent-call ring for the chain that reached a point.
+3. **Name the gate before hunting it.** The candidates are the sequence manager at `0x80BB5CC0` (the boot
+   line already prints `mgr=0x80BB5CC0 pending=13 at84=0 at88=0x00000000`), the task chain, and a field
+   trigger. Whoever starts should decide which one it is from the game's own state, not by walking.
+
+#### 24g. What landed
+
+`recomp/replacements.c` only (the script's stick windows), runner **`82E8DB4F…`**, **gate PASS attempt 1
+at the LAND-A references** (`logs_ap/gate_stick_windows.log`) and the asset fingerprint **unchanged at
+310 362 181** — the stick path is inert without a stick window, which the 3 600-frame control above shows
+and the gate confirms. No picture claim and no speed claim: this is a *capability*, and the phase-6
+investigation now has a driving mechanism it never had.
+
+**The lesson.** *A null result about the game is worth checking against a null result about the
+instrument first.* A thousand frames of held `UP` changing nothing looks exactly like a wedged field, and
+it was a missing field in a parser. The project has now paid for this shape of error twice in one session
+(§5z 23's two discarded A/B designs were the same mistake in the statistics): **before concluding that the
+subject cannot move, prove the instrument can ask it to.**

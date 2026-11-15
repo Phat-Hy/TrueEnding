@@ -534,6 +534,14 @@ typedef struct {
     int end;
     u32 core;
     u32 cl;
+    /* 2026-11-16 (dossier 5z 23): STICK WINDOWS. The field is driven by the nunchuk's ANALOG
+     * STICK, and this script could only OR button masks - so a scripted run could accept menus
+     * (buttons) and could not walk. Measured: 1 000 frames of `UP` held changed the capture not at
+     * all (`E3EBCAC0` either way), while the pad structure the guest reads does carry sticks, at
+     * status+0x44..+0x50 and +0x6C..+0x78. `LUP`/`LDOWN`/`LLEFT`/`LRIGHT` and the `R...` camera
+     * twin now set the stick for the same frame windows, and they OVERRIDE the host poll on those
+     * frames - a scripted run must not depend on a pad being attached. */
+    u32 stick;
 } TlsScriptedPress;
 
 static TlsScriptedPress s_script[TLS_INPUT_SCRIPT_MAX];
@@ -549,6 +557,20 @@ static bool tls_name_eq(const char* name, size_t len, const char* want) {
         if (a != b) return false;
     }
     return true;
+}
+
+/* Bit per stick direction: 0 LUP, 1 LDOWN, 2 LLEFT, 3 LRIGHT, 4 RUP, 5 RDOWN, 6 RLEFT, 7 RRIGHT.
+ * Declared after tls_name_eq because it uses it. */
+static int tls_button_stick_index(const char* name, size_t len) {
+    if (tls_name_eq(name, len, "LUP"))    return 0;
+    if (tls_name_eq(name, len, "LDOWN"))  return 1;
+    if (tls_name_eq(name, len, "LLEFT"))  return 2;
+    if (tls_name_eq(name, len, "LRIGHT")) return 3;
+    if (tls_name_eq(name, len, "RUP"))    return 4;
+    if (tls_name_eq(name, len, "RDOWN"))  return 5;
+    if (tls_name_eq(name, len, "RLEFT"))  return 6;
+    if (tls_name_eq(name, len, "RRIGHT")) return 7;
+    return -1;
 }
 
 static u32 tls_button_core_mask(const char* name, size_t len) {
@@ -623,7 +645,7 @@ static int tls_input_script_load(void) {
         if (end < start) { int tmp = start; start = end; end = tmp; }
         if (start < 0) continue;
 
-        u32 core = 0, cl = 0;
+        u32 core = 0, cl = 0, stick = 0;
         /* "0xHEX" presses a literal raw mask on both devices. Single-bit masks are
          * how the engine's action ids are decoded without guessing which button
          * produced which action. */
@@ -640,19 +662,25 @@ static int tls_input_script_load(void) {
                 memcpy(name, btn, len);
                 name[len] = '\0';
                 while (len && name[len - 1] == ' ') name[--len] = '\0';
-                core |= tls_button_core_mask(name, len);
-                cl |= tls_button_cl_mask(name, len);
+                int si = tls_button_stick_index(name, len);
+                if (si >= 0) {
+                    stick |= (1u << si);
+                } else {
+                    core |= tls_button_core_mask(name, len);
+                    cl |= tls_button_cl_mask(name, len);
+                }
                 btn = plus ? plus + 1 : NULL;
             }
         }
-        if (!core && !cl) {
-            printf("[Input] script entry '%s' has no known button\n", buttons);
+        if (!core && !cl && !stick) {
+            printf("[Input] script entry '%s' has no known button or stick direction\n", buttons);
             continue;
         }
         s_script[s_script_count].start = start;
         s_script[s_script_count].end = end;
         s_script[s_script_count].core = core;
         s_script[s_script_count].cl = cl;
+        s_script[s_script_count].stick = stick;
         s_script_count++;
         /* 'A' on the Classic Controller maps to A|Y in this runner's keyboard table
          * (the game's own bindings expect the Y alias), so mirror it for scripts. */
@@ -674,6 +702,24 @@ static void tls_input_script_apply(int frame, u32* core, u32* cl) {
             *cl |= s_script[i].cl;
         }
     }
+}
+
+/* The stick half of the script (dossier 5z 23). Returns 1 when any window covers this frame, in
+ * which case the four values REPLACE whatever the host poll produced - otherwise a run on a machine
+ * with a pad attached would be driven by the pad instead of by the script, which is the opposite of
+ * deterministic. Sign convention: +y is LUP/RUP, +x is LRIGHT/RRIGHT. */
+static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry) {
+    if (tls_input_script_load() == 0) return 0;
+    u32 bits = 0;
+    for (int i = 0; i < s_script_count; i++) {
+        if (frame >= s_script[i].start && frame <= s_script[i].end) bits |= s_script[i].stick;
+    }
+    if (!bits) return 0;
+    *lx = ((bits & (1u << 3)) ? 1.0f : 0.0f) - ((bits & (1u << 2)) ? 1.0f : 0.0f);
+    *ly = ((bits & (1u << 0)) ? 1.0f : 0.0f) - ((bits & (1u << 1)) ? 1.0f : 0.0f);
+    *rx = ((bits & (1u << 7)) ? 1.0f : 0.0f) - ((bits & (1u << 6)) ? 1.0f : 0.0f);
+    *ry = ((bits & (1u << 4)) ? 1.0f : 0.0f) - ((bits & (1u << 5)) ? 1.0f : 0.0f);
+    return 1;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1054,6 +1100,20 @@ int tls_service_controller_input(CPUState* ctx) {
     s_ctrl_state.stick_r_y = ry;
     s_ctrl_state.trigger_l = tl;
     s_ctrl_state.trigger_r = tr;
+
+    /* Scripted stick windows override the host poll (dossier 5z 23): applied HERE, after the poll
+     * has assigned the stick and before anything writes it to the guest, so the script is the only
+     * thing that decides these four values on the frames it names. */
+    {
+        f32 sx = 0.0f, sy = 0.0f, srx = 0.0f, sry = 0.0f;
+        extern int g_runner_current_frame;
+        if (tls_input_script_stick(g_runner_current_frame, &sx, &sy, &srx, &sry)) {
+            s_ctrl_state.stick_l_x = sx;
+            s_ctrl_state.stick_l_y = sy;
+            s_ctrl_state.stick_r_x = srx;
+            s_ctrl_state.stick_r_y = sry;
+        }
+    }
 
     s_last_core_hold = cur_core;
     s_last_cl_hold = cur_cl;
