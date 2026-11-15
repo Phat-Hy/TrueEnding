@@ -268,6 +268,60 @@ $POPUP_LUMA_MAX         = 150.0   # measured 86.45 (full image) / 89.89 (this sc
 $POPUP_BRIGHT_MIN       = 0.0     # measured 0.00 % at the re-recorded popup (was 1.85 % pre-Land A)
 $POPUP_BRIGHT_MAX       = 0.10    # a wash would be ~100 %; the plateau was 99.30 %
 
+# =============================== A REFERENCE PAIR IS KEYED BY THE BLOCK BUDGET ===============
+# 2026-11-16, dossier 5z 22. Phase 4 recorded that the two reference frames are CAP-SPECIFIC; this
+# session measured what that means, and it is worse than "more geometry":
+#
+#   * the price is 35.36 -> 55.72 ms on the field window (28.3 -> 17.9 fps) between the shipped
+#     321 000-block cap and the guest's own demand (~5.10^5), because the extra blocks are the
+#     guest's REAL per-frame work (guest CPU 26.6 -> 43.3 ms) plus the geometry it then draws
+#     (aurora draws/frame on the field rows 8 863 -> 20 543), not the idle spin (~2 ns/block);
+#   * and under the cap, WHETHER A PRESENTED FRAME IS COMPLETE IS A LOTTERY on where the cap lands.
+#     Measured in ONE run, one variable (budget 321 000 through fed frame 3500, 521 000 from 3501 -
+#     identical history, identical camera): fed frame 3499 is 31.36 % exactly (0,0,0) - a half-drawn
+#     cave - fed 3500 is 0.00 % black but reads luma 88.80 where the SAME frame completed reads
+#     108.28, and the popup text is legible only in the complete one.
+#
+# So a verdict that does not name its budget does not name its picture, and the honest instrument is
+# a SECOND recorded pair rather than a re-record: the cut picture stays the fast development
+# reference and the complete picture becomes checkable on demand. The owner chose that on 2026-11-16
+# (option A): keep 321 000 as the default, record both, and put the next work into the guest CPU -
+# which is the largest term in BOTH regimes (26.6 cut / 43.3 complete ms against Gfx 7.0 / 12.0).
+#
+# The gate therefore reads the budget out of the run's OWN rows and picks the pair. An unrecorded
+# budget FAILS instead of falling back - "a picture change is a defect unless it was re-recorded
+# deliberately" now has a mechanism, because the budget is one of the things that moves the picture.
+#   to measure the complete arm:  pwsh tools/invariant.ps1 -ArmEnv 'TLS_BLOCKS_FROM=1890:500000'
+$REFERENCE_PAIRS = @{
+    '321000' = @{
+        Popup   = 'B6342AECF919AE0AB3BEEBAE794603856F5A827A40050179EAD72CA9E6B4A28A'
+        Content = 'E7745C6E8CF3E1D9EDC9E11C56F048E67B220697C1195D22C7634EF07FCA597C'
+        Note    = 'the SHIPPED (cut) frame - 321 000 blocks, the guest stopped mid-work'
+    }
+    '521000' = @{
+        Popup   = '507EE1344D185DCAC15F37349598EAA3C4CF3C7441909C84F11D75AACEDE5F9B'
+        Content = '2ABB9705FBDD8F615D55DCE79E2D58D82597D71AE749A77662CE5EF2FB00A21E'
+        Note    = 'the COMPLETE frame - 500 000 main cap + 21 000 of drains, the guest finishes'
+    }
+}
+
+# The budget a run actually used, from its own per-30-frame rows: the largest `blks` inside the field
+# window. The `blks` field is what `tls_run_blocks` was ALLOWED, so its maximum over the window is the
+# cap that was in force there (the runner prints the cap on every row, whether or not the guest
+# yielded early). -1 means "no rows", e.g. a headless or aborted run - the caller keeps the default.
+function Get-RunBudget {
+    param([string]$LogPath, [int]$From = 1890, [int]$To = 2190)
+    $max = -1
+    foreach ($l in (Get-Content $LogPath -ErrorAction SilentlyContinue)) {
+        $bm = [regex]::Match($l, '^\[Runner\] Frame (-?\d+) \((\d+) blks\)')
+        if ($bm.Success) {
+            $bf = [int]$bm.Groups[1].Value; $bb = [int]$bm.Groups[2].Value
+            if ($bf -ge $From -and $bf -le $To -and $bb -gt $max) { $max = $bb }
+        }
+    }
+    return $max
+}
+
 # Mean luma of a binary P6 PPM, sampled every $Step-th pixel. PowerShell-native on purpose: the
 # gate must not depend on python being on PATH, and a 1/64 sample of a 1280x720 frame is within
 # a few 0.1 of the full-image mean (which is all a luma window needs).
@@ -401,6 +455,15 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 2026-11-16 (5z 21): the EFB copy's specialised row loop and its in-run A/B.
                # Both arms are gate-verified picture-identical, but a gate run must measure ONE of them.
                'TLS_EFB_COPY_FASTLOOP','TLS_EFB_COPY_FASTLOOP_AB',
+               # 2026-11-16 (5z 22, this session): THE BLOCK BUDGET. Phase 4 established that the
+               # two reference frames are CAP-SPECIFIC - completing the frame moves both hashes
+               # (`CA211041...` -> `AA30EED4...`) and draws 1.4-2.0x the geometry. So the budget is
+               # part of the renderer's definition, not an instrument, and a gate run that inherited
+               # a raised one from the shell would read as a picture regression with no cause in the
+               # diff. It was absent from this list only because nobody had ever set it in a gate
+               # shell. `-ArmEnv 'TLS_BLOCKS_FROM=1890:500000'` is the only way to measure that arm
+               # (applied after this loop, like every other arm), and it is how the price was taken.
+               'TLS_BLOCKS_FROM',
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',
@@ -463,7 +526,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
 if ($Arm -ne '') {
     Write-Host ("ARM: {0}" -f $Arm) -ForegroundColor Cyan
     Write-Host ("     env: {0}" -f ($ArmApplied -join '; ')) -ForegroundColor Cyan
-    Write-Host ("     the references below are the DEFAULT renderer's; this arm is measured against them") -ForegroundColor Cyan
+    Write-Host ("     the pair this arm is judged against is the one ITS OWN BLOCK BUDGET selects (5z 22)") -ForegroundColor Cyan
 }
 
 # --minimized: every runner launch in this project starts the window minimised and
@@ -510,6 +573,26 @@ for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     $handover = -1
     $hm = Select-String -Path $attemptLog -Pattern '\[TLS Frame\s+(\d+)\] Seq: Game' | Select-Object -First 1
     if ($hm) { $handover = [int]$hm.Matches[0].Groups[1].Value }
+
+    # WHICH REFERENCE PAIR DOES THIS RUN OWE? (5z 22) The budget the run actually used decides it,
+    # read from the run's own rows - not from the arm, and not from a constant. An unrecorded budget
+    # is a FAILURE, not a fallback: falling back would silently compare a complete frame against the
+    # cut reference and report "the picture moved" when what moved was the workload.
+    $runBudget = Get-RunBudget -LogPath $attemptLog
+    $refPair = if ($runBudget -ge 0) { $REFERENCE_PAIRS["$runBudget"] } else { $null }
+    $refNote = '(no reference pair selected - the run has no field rows)'
+    if ($runBudget -ge 0) {
+        if (-not $refPair) {
+            Write-Host ("FAIL: this attempt ran at a {0}-block budget, which has NO recorded reference pair." -f $runBudget) -ForegroundColor Red
+            Write-Host  "      A reference encodes a picture, and the picture is a function of the budget (5z 22)." -ForegroundColor Red
+            Write-Host  "      Recorded budgets: $(($REFERENCE_PAIRS.Keys | Sort-Object) -join ', ')" -ForegroundColor Red
+            Write-Host  "      To record a new one, read the pair from THIS run's own two captures and say why." -ForegroundColor Red
+            exit 1
+        }
+        $EXPECTED_SHA         = $refPair.Popup
+        $EXPECTED_SHA_CONTENT = $refPair.Content
+        $refNote = ("{0} blocks/frame - {1}" -f $runBudget, $refPair.Note)
+    }
 
     # Name the two shots from the log (present-keyed file names, request order).
     $shotPaths = @(Select-String -Path $attemptLog -Pattern 'Dumped screenshot to (\S+\.ppm)' |
@@ -577,6 +660,31 @@ Write-Host ""
 Write-Host "sequences : $($seqs -join ' -> ')"
 Write-Host "reached Game : $reachedGame"
 Write-Host "handover  : guest frame $handover (--frames 3520)"
+
+# PHASE 10'S MISSING STATEMENT (2026-11-16, 5z 22): THE BLOCK BUDGET AND THE PAIR IT SELECTED.
+# Phase 4 established that both reference frames are CAP-SPECIFIC; 5z 22 measured that the budget also
+# decides WHETHER a presented frame is complete at all. So the verdict names its budget, the reference
+# pair that budget selected, and how many field rows hit the cap. Both numbers are read from the run's
+# own rows, so this block describes what happened rather than what was requested.
+$budgetMax = if ($runBudget -ge 0) { $runBudget } else { -1 }
+$budgetRows = 0; $budgetHit = 0
+if ($budgetMax -ge 0) {
+    foreach ($l in (Get-Content $attemptLog -ErrorAction SilentlyContinue)) {
+        $bm = [regex]::Match($l, '^\[Runner\] Frame (-?\d+) \((\d+) blks\)')
+        if ($bm.Success) {
+            $bf = [int]$bm.Groups[1].Value; $bb = [int]$bm.Groups[2].Value
+            if ($bf -ge 1890 -and $bf -le 2190) { $budgetRows++; if ($bb -eq $budgetMax) { $budgetHit++ } }
+        }
+    }
+}
+if ($budgetMax -lt 0) {
+    Write-Host "block budget : (no per-30-frame rows in this attempt - a headless or aborted run)"
+} else {
+    Write-Host ("block budget : {0} blocks/frame - the cap, hit on {1} of {2} field rows (1890-2190)" -f $budgetMax, $budgetHit, $budgetRows)
+    Write-Host ("reference    : {0}" -f $refNote)
+    Write-Host  "               A different budget needs its own recorded pair (5z 22); an unrecorded one FAILS."
+}
+
 Write-Host "popup  f$SHOT_FRAME : sha $sha"
 Write-Host "                  expected $EXPECTED_SHA"
 Write-Host "                  luma $lumaPopup (must be < $POPUP_LUMA_MAX, i.e. not a white-out), bright>250 $brightPopup (must be $POPUP_BRIGHT_MIN..$POPUP_BRIGHT_MAX - the tutorial band's text)"

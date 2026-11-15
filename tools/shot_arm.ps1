@@ -40,7 +40,11 @@ Set-Location $root
 
 # Same scrub discipline as the gate: an inherited probe flag must not silently define the arm.
 foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER','TLS_AURORA_SHARED',
-               'TLS_SHOT_FRAMES','TLS_SHOT_GUEST','TLS_JOY_ALWAYS_PROBE','TLS_AURORA_DLL') {
+               'TLS_SHOT_FRAMES','TLS_SHOT_GUEST','TLS_JOY_ALWAYS_PROBE','TLS_AURORA_DLL',
+               # 2026-11-16 (5z 22): the block budget moves the picture (phase 4), so an inherited
+               # one would silently define the arm. `-ArmEnv 'TLS_BLOCKS_FROM=...'` still works -
+               # the arm loop below runs AFTER this scrub.
+               'TLS_BLOCKS_FROM') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'
@@ -112,6 +116,20 @@ if (($wanted | Where-Object { $_ -le 1800 }).Count -gt 0) {
     Write-Host "FAIL: every shot frame must be > 1800 (see the SHOT LIST RULE in this file's header)" -ForegroundColor Red
     exit 2
 }
+# THE SHOT LIST MUST BE ASCENDING, AND THIS IS NOT A STYLE RULE (2026-11-16, 5z 22).
+# The runner writes its captures in CHRONOLOGICAL order (present counter), and the mapping below
+# assumes "the last N shots in the log are the N requested guest frames in request order". That is
+# only true when the request is ascending. Measured: `-Shots '3480,3490,3500,3510,3520,2780,...'`
+# (two blocks, out of order) printed guest 3480 against the capture of guest 2780 - a silent
+# mis-labelling of every row, and the tell was only that two rows did not match the gate's hashes.
+# Sorting is the fix and it is lossless: guest frame -> present counter is monotonic, so ascending
+# request order IS chronological capture order. A non-ascending list is reported, not rejected,
+# because silently reordering a caller's list is the same class of surprise in the other direction.
+$sorted = @($wanted | Sort-Object)
+if (($wanted -join ',') -ne ($sorted -join ',')) {
+    Write-Host "NOTE: shot list was not ascending ($($wanted -join ',')); sorted to $($sorted -join ',') - the runner captures chronologically" -ForegroundColor Yellow
+}
+$wanted = $sorted
 $rows = @()
 foreach ($p in $paths) {
     if (-not (Test-Path $p)) { continue }

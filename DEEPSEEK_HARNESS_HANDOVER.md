@@ -2,6 +2,23 @@
 
 ## NEXT SESSION — START HERE
 
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, fourth session — THE BLOCK BUDGET IS PRICED AND THE OWNER HAS ANSWERED: A COMPLETE FIXED FRAME COSTS TWICE AS MUCH, AND UNDER THE CAP WHETHER A FRAME IS FINISHED IS A LOTTERY)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 22** (this session). §5z 9-21 is the session before it.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State inherited and re-verified, not trusted:** rebuild reproduces runner **`5B63C52F…`** byte-identically, DLL **`5E80CBA9…`**, `asset_preflight.ps1` **PASS at 310 362 181**, gate **PASS attempt 1** at handover **1 680** — popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 — and `speed_report.ps1` reads the field at **35.36 ms / 28.3 fps with `Gfx/Present` 6.96**, which is how you confirm the pipelined publish is armed (a ~26 ms column means it is not). `mission_check.ps1` PASS. **`host_quiet.ps1` FAILED all session** (two `B2B Studio`), so every absolute here is a state record and the differences are the claim.
+>
+> **What this session established, in the order it matters.**
+> 1. **The block budget is priced, and it is not only a speed question.** The shipped **321 000**-block field is **35.36 ms / 28.3 fps**; the guest's own demand (**521 000**) is **55.72 ms / 17.9 fps**. The extra 20.36 ms is **guest work +16.74 and the geometry it draws +5.06 — NOT the idle spin** (200 000 blocks at ~2 ns is 0.4 ms). The light half is unchanged (17.75 → 17.30), so the cost is entirely the heavy phase. Both arms reach `Seq: Game` at **1 680** with identical saves, and **both references move** (→ `507EE134…` 108.04 / `2ABB9705…` 107.97, reproduced twice).
+> 2. **UNDER THE CAP, WHETHER A PRESENTED FRAME IS COMPLETE IS A LOTTERY ON WHERE THE CAP LANDS.** One variable in one run (`TLS_BLOCKS_FROM=3501:521000` — identical history, adjacent frames): fed frame **3 499 is 31.36 % exactly (0,0,0)**, a cave with a black void where the walls should be; fed **3 500 is also cut but 0.00 % black**; and the same frame **completed reads luma 108.28 against the cut 88.80**, with the popup text legible only in the complete one. **So a guest frame is not a scene anchor across budgets**, and the project had been quoting 27.5-28.3 fps for a renderer that presents unfinished frames some of the time. Evidence: `docs/evidence/budget/three_frames_one_variable.png`.
+> 3. **The owner took option A (§5z 22d):** keep 321 000 as the default, **record the complete-frame pair as a SECOND gate reference**, and put the next work into the **guest CPU** — the largest term in *both* regimes (26.56 cut / 43.30 complete ms against `Gfx` 6.96 / 12.02). The default flips when a complete frame fits in 33.3 ms, and **no parity or 30 fps claim may be made on the cut picture meanwhile.**
+> 4. **That is mechanised, not remembered.** `invariant.ps1` reads the run's own block budget out of its rows, prints it, and selects its pair from `$REFERENCE_PAIRS` — an **unrecorded budget FAILS** (negative-tested at 221 000) instead of silently comparing a complete frame against the cut reference. Both regimes PASS attempt 1 at their own pairs. `TLS_BLOCKS_FROM` is now scrubbed by both `invariant.ps1` and `shot_arm.ps1`.
+> 5. **An instrument bug worth the entry: `shot_arm.ps1` mis-labelled every row of a non-ascending shot list.** The runner writes captures **chronologically** and the tool paired "the last N shots" with "the N requested frames in request order"; `-Shots '3480,…,3520,2780,…'` printed guest 3480 against guest 2780's capture. It now sorts and says so. The tell was two rows not matching the gate's hashes.
+>
+> **Do this first (30 minutes).** `git status`; `python tools/recomp_harness.py build-runner` → **`5B63C52F…`**; `pwsh tools/host_quiet.ps1`; the 300-frame anchor → frame 270 CPU 5-9 ms; `asset_preflight.ps1` → **310 362 181**; `pwsh tools/invariant.ps1` → PASS attempt 1 at 1 680 and **read the `block budget` / `reference` lines it now prints**; `speed_report.ps1` → `Gfx/Present` ≈ 7 ms.
+>
+> **Then:** the guest CPU, and **it has to be structural**. A complete field frame needs the guest CPU at ≈21 ms — a **51 % cut** — while the profile's remaining items (memory path 13.0 %, dispatch chassis 11.3 %, paired-single ~13 %) are each **sub-millisecond picture-identical shares**, and the memory path's one structural idea was already measured as nothing and reverted (§5x). Do not grind them; find the cut. **Never** re-open the draw path, the scan, or a ceiling computed by removing draws. And **do not `git checkout` a file with uncommitted work** — that is a delete, not an undo.
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, third session, FINAL — LAND A IS SHIPPED AND THE FIELD IS AT 27.5 fps, THE EFB COPY LOOP IS 2.1-2.4x FASTER, LAND B IS CLOSED BY MEASUREMENT, WORK WAS NEARLY LOST AND RECOVERED, AND THE ONE DECISION LEFT IS THE BLOCK BUDGET)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 9-21** (this session: Land A priced, proved one frame late, then **shipped** with both references re-recorded; the field window is two populations; Land B priced at ~22 ms then **closed** — a draw costs ~50 ns to issue; the array-base cache counted, measured and **shipped**; an in-run A/B that measures on a loaded host; the scan-skip's cause; the EFB copy's row loop specialised; and **§5z 20/20e — a `git checkout` that destroyed uncommitted work and the recovery from a dropped stash**). §5y and §5x are the sessions before it.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
@@ -21365,3 +21382,148 @@ mid-work** — the profile is showing the budget's cost as CPU that produces not
 None of the three remaining items is a single-win lever: each is a per-access or per-block cost whose
 picture-identical share is sub-millisecond, and the per-access ones are guest-semantics surfaces where a
 wrong hoist is a picture change. **The next material step is not a micro-optimisation.**
+
+### 22. THE BLOCK BUDGET IS PRICED — and it is not only a speed question: under the cap, whether a presented frame is COMPLETE is a lottery on where the cap lands (2026-11-16, third session)
+
+**Why this section exists.** §5z 19d left one owner decision open and named it the only lever that still
+mattered: **the 321 000-block cap**. Every field frame is cut mid-work against a demand of ~5·10^5, and
+§5z 11 retired the "2 825 draws per field frame" anchor, so the budget was simultaneously the biggest
+lever and the least described one — its price had last been measured in phase 4, before Land A, before
+the array-base cache, before the layer's raster skip and before the copy loop's specialised rows. This
+session re-verified the inherited state, then **priced the budget on the shipped binaries** and found that
+the question is not "how many fps does a complete frame cost" but **"what is being presented at all"**.
+
+#### 22a. The inherited state, re-verified rather than trusted (the 30-minute block)
+
+| check | result |
+|---|---|
+| rebuild | `python tools/recomp_harness.py build-runner` → **`5B63C52F…`**, byte-identical to the shipped runner (chunks `-march=x86-64-v3`, 0 to compile, 459 cached) |
+| DLL on disk | **`5E80CBA9…`**, the gate-verified LAND-A DLL |
+| asset preflight | **PASS** — Boot at 180, Titl at 300, 516 vtx, StoreWatch **310 362 181**, 142 DVD lines |
+| gate | **PASS attempt 1**, handover **1 680**, popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 (`logs_ap/gate_session_start.log`) |
+| speed | field 1890-2190 **35.36 ms / 28.3 fps**, `Gfx/Present` **6.96 ms** — the pipelined publish is armed (a 26 ms column would have meant it was not), light 17.75 / 56.3, heavy 50.04 / 20.0 |
+| `host_quiet.ps1` | **FAIL** — two `B2B Studio` processes at 137 % and 131 % of one core. So every absolute in this section is a **state record**, and the *differences* are what is being claimed. |
+
+#### 22b. The price, on the shipped binaries: 35.36 → 55.72 ms on the field window
+
+One run per regime, the gate's own script, same save deletion, `--minimized`. The complete arm is the
+phase-4 instrument `TLS_BLOCKS_FROM=1890:500000` (the main cap rises from guest 1 890; the runner's
+drains add 21 000, so the rows read **521 000 blks**).
+
+| rows | 321 000 (shipped) | 521 000 (the demand) |
+|---|---|---|
+| field 1890-2190 | **35.36 ms / 28.3 fps** | **55.72 ms / 17.9 fps** |
+| — light half | 17.75 / 56.3 (23 draws) | 17.30 / 57.8 (25 draws) |
+| — heavy half | 50.04 / 20.0 (16 230 draws) | **77.68 / 12.9** (32 268 draws) |
+| — the window's CPU / Gfx | 26.56 / 6.96 | **43.30 / 12.02** |
+| deep 2400-3400 | 40.01 / 25.0 | **71.77 / 13.9** |
+| aurora draws/frame (field rows) | 8 863 | **20 543** |
+| references | popup `B6342AEC…` 29.79 / content `E7745C6E…` 100.50 | **popup `507EE134…` 108.04 / content `2ABB9705…` 107.97** |
+| reaching Game / save | 1 680 / 1 348 992 / 29 344 | **1 680 / 1 348 992 / 29 344** — identical |
+
+**Read the CPU column, not the draws column.** The extra 20.36 ms is **guest work (+16.74) plus the
+geometry that work then draws (+5.06)**, not the idle spin: phase 4 established that past saturation
+blocks cost ~2 ns each, so a 200 000-block overshoot would be 0.4 ms. **The complete frame is real work the
+guest was being denied.** The light half is unchanged to 0.45 ms, i.e. on light frames the guest finishes
+inside 321 000 already and the extra budget buys nothing — the cost is entirely the heavy phase.
+
+The complete pair reproduced on a second run (`2ABB9705…` / `507EE134…`), so it is a reference, not an
+observation.
+
+#### 22c. What the budget changes is not only geometry — a presented frame can be UNFINISHED
+
+§5z 11 taught that the field window is two populations; this section asked the narrower question the
+decision turns on: **at one fixed guest frame, what does each budget present?** A nine-frame ladder on one
+instrument (`tools/shot_arm.ps1`, same script, save deleted) showed the two arms at different points of the
+story rather than merely different geometry:
+
+| guest frame | cut arm (321 000) luma | complete arm (521 000) luma |
+|---|---|---|
+| 2 700 / 2 800 / 2 900 | 85.99 / 100.50 / 9.14 | 93.10 / 107.97 / 108.27 |
+| 3 000 / 3 100 / 3 200 | **0.00** / 52.81 / 32.33 | 108.15 / 107.92 / 108.39 |
+| 3 300 / 3 400 / 3 500 | 15.00 / 29.78 / **29.79** (= the popup reference) | 108.37 / 107.86 / 108.04 |
+
+so a guest frame number is **not a scene anchor across budgets**, and the recorded references are only
+valid at the budget they were recorded on. Both arms sit in the guest's own idle loop (`0x805F50B0`) by
+guest 2 880 and both reach `Seq: Game` at 1 680, so neither is wedged — they are two different moments, and
+**the direction of the shift was not established** (the cut arm reads a letterboxed cutscene with a
+subtitle at 2 800, the complete arm the cave with the `NEW TUTORIAL` popup; a clean cross-arm subtraction is
+not available for the reason §5v's addendum gives).
+
+**The decisive experiment was one variable, in one run.** `TLS_BLOCKS_FROM=3501:521000` leaves every frame
+up to and including 3500 at 321 000 and raises the budget from 3501 — identical history, identical camera,
+adjacent frames:
+
+| capture at guest | comes from fed frame | budget of that frame | hash | luma | pixels exactly (0,0,0) |
+|---|---|---|---|---|---|
+| 3 500 | 3 499 | **cut** | `B6342AEC…` = **the recorded popup reference** | 29.79 | **31.36 %** |
+| 3 501 | 3 500 | **cut** | `2040A5EA…` | 88.80 | 0.00 % |
+| 3 502 | 3 501 | **complete** | `45889A91…` | 108.28 | 0.00 % |
+| 3 503 | 3 502 | **complete** | `D49B20F8…` | 108.31 | 0.00 % |
+
+Three facts come out of four rows:
+
+1. **A cut frame can be visibly unfinished:** fed frame 3 499 has **31.36 % of its pixels at exactly
+   (0,0,0)** — a cave with a black void where the walls should be — against **0.00 %** on a complete frame.
+2. **But it is a lottery, not a constant:** fed frame 3 500 is also cut and is 0.00 % black. **Whether a
+   presented frame is complete depends on where the cap happens to land**, so the renderer's picture
+   quality varies frame to frame in a way nothing in the tree was measuring.
+3. **Even a whole-looking cut frame is not the frame:** fed 3 500 reads **88.80** where the same frame
+   completed reads **108.28**, and the popup text is legible only in the complete one. The same guest
+   frame, +19.5 luma.
+
+**An independent confirmation of Land A's one-frame latency fell out of row 2:** `2040A5EA…` 88.80 is the
+**pre-Land-A popup reference**, and it appears at guest **3 501** — i.e. Land A at guest 3 501 reproduces
+the single-texture renderer at guest 3 500, exactly as §5z 9c proved with two arms and five shots.
+
+**Evidence:** `docs/evidence/budget/three_frames_one_variable.png` (the three panels of the one-variable
+run), `cut_vs_full_f3500.png`, and the four full-size captures `cut_d3d11_screenshot_2864/3564.png` and
+`full_d3d11_screenshot_2864/3564.png` (PNG; the runner writes PPM and those were the source).
+
+#### 22d. The owner's decision, and what landed for it
+
+**The owner chose option A (2026-11-16):** keep 321 000 as the default, **record the complete-frame pair as
+a second reference** so both regimes are gate-checkable, and put the next work into the guest CPU — which
+is the largest term in **both** regimes (26.56 cut / 43.30 complete ms, against `Gfx` 6.96 / 12.02). The
+default flips when a complete frame fits in 33.3 ms, and **no parity or 30 fps claim may be made on the cut
+picture in the meantime** — which is now enforced rather than remembered.
+
+Landed, all in `tools/` (**no renderer change; runner `5B63C52F…` and DLL `5E80CBA9…` are untouched, so the
+default reference pair did not move**):
+
+| change | why |
+|---|---|
+| `invariant.ps1`: **the reference pair is now keyed by the run's own block budget** (`$REFERENCE_PAIRS`, read out of the `blks` field of the field rows). An **unrecorded budget FAILS** instead of falling back. Two pairs recorded: `321000` = `B6342AEC…`/`E7745C6E…` (the shipped cut frame) and `521000` = `507EE134…`/`2ABB9705…` (the complete frame). | Invariant 1 says a picture change is a defect unless it was re-recorded deliberately; the budget is now one of the things that moves the picture, so it had to stop being invisible. This is also phase 10's missing "the assertion must state its block budget", mechanised. |
+| `invariant.ps1`: **`TLS_BLOCKS_FROM` added to the scrub list**, and the console block prints the budget, how many field rows hit it, and **which reference pair that budget selected**. | It was absent only because nobody had ever set it in a gate shell — a gate run that inherited a raised budget would have read as a picture regression with no cause in the diff. |
+| `shot_arm.ps1`: **the shot list is sorted ascending, and a non-ascending one is reported.** | A real instrument bug, hit this session: the runner writes captures in **chronological** order and the tool pairs "the last N shots" with "the N requested frames in request order", so `-Shots '3480,…,3520,2780,…,2820'` printed guest 3480 against the capture of guest 2780 — every row mis-labelled, and the only tell was that two rows did not match the gate's hashes. Guest frame → present counter is monotonic, so sorting is lossless. |
+| `shot_arm.ps1`: `TLS_BLOCKS_FROM` added to its scrub list. | same reason as the gate |
+
+**Re-gated after the tool edits, in BOTH regimes:** the default **PASS attempt 1** at the cut pair, and
+`-ArmEnv 'TLS_BLOCKS_FROM=1890:500000'` **PASS attempt 1** at the complete pair
+(`logs_ap/gate_pair_cut.log`, `logs_ap/gate_pair_full.log`). A gate that can only measure one budget could
+not have made this decision.
+
+#### 22e. What the decision leaves, stated as arithmetic
+
+* **The guest CPU is the lever in both regimes.** A complete field frame is **55.72 ms = 43.30 CPU +
+  12.02 Gfx**. To reach 30 fps (33.3 ms) it needs **43.30 → ~21 ms, a 51 % cut**, with `Gfx` unchanged —
+  and §5z 21e's profile says the top of the guest CPU is the memory path 13.0 %, the dispatch chassis
+  11.3 % and the paired-single emulation ~13 %, **each a per-access or per-block cost whose
+  picture-identical share is sub-millisecond**. So the guest CPU's path to 30 fps is **structural, not
+  micro-optimisation**, and that is now the thing to find rather than a list of items to grind.
+* **`loop_805F50B0` at 2.79 % is the cap's own cost made visible.** The guest parks in its own idle loop
+  and the runner keeps feeding it ~2 ns blocks to the budget; at the shipped budget that is ~0.7 ms of CPU
+  that produces nothing. The roadmap's §4 warned not to chase it *until the budget moved* — it has not
+  moved, so it stays recorded and unpriced.
+* **Do not re-open Land B** (§5z 18: a draw costs ~50 ns, ≤1.3 ms of the heavy phase) **and do not compute
+  a ceiling by removing draws** (§5z 18b).
+* **The complete pair is now the arm any future picture claim must use for parity**, because it is the
+  frame the guest actually finished; the cut pair remains the speed reference. Both are gate-checkable from
+  one command each.
+
+**The lesson.** *A budget is not a knob on a renderer; it is part of the definition of the picture.* Phase 4
+found the references were cap-specific and recorded that; this session found the cap also decides **whether
+a frame is finished at all**, which means the project had been quoting a speed — 27.5-28.3 fps — for a
+renderer that presents unfinished frames some of the time, and had no instrument that could say so. The
+instrument that could was **one variable in one run**: raise the budget on a single frame and watch the
+same camera gain 19.5 luma. Everything else here is bookkeeping around that one row.
