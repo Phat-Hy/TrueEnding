@@ -9,7 +9,7 @@
 >
 > **What §5z 27y-27aa established.**
 > 1. **The card's captures were mislabelled by our own tool.** One guest frame in the card state presents **scene then card** — two present counters one apart — so `p8_cardA` wrote **8 captures for 4 requested frames** (`3345/3346`, `3945/3946`, `4545/4546`, `5145/5146`) and `shot_arm`'s "last N captures are the N requested frames" rule read the last four as 2 800/3 200/3 600/4 000. **27x's "2 800 = `17FAE3BC` / 52.07, the field" is really guest 3 600's scene present**; re-labelled, the card is at **all four** frames (`AEBB3F25` 195.79, then `8BDE1960` ×3). `p8_spot` was shifted the same way (7 requests, 14 captures); `p8_walk5`/`walk4`/`ctrl4` are unaffected. **Fixed:** captures are grouped by adjacent present counters (gap > 10), the group count must equal the request count, the last present is the row, extras archive as `guest_<frame>_p<k>.ppm`, and **`-AnalyzeLog <log>` re-labels a finished run without launching anything**.
-> 2. **So the card's timing is not the variable — its *appearance* is.** Eleven runs of the same 8-entry prefix, handovers 600-1 680: **the card is up in six and absent in five**, with no dependence on handover (600 and 660 differ; 720 and 1 320 have it, 1 200 and 1 680 do not). When it appears it **holds indefinitely** — `p8_spot` 44 000 frames, `p8_card6` 6 200 — while the world keeps drawing underneath.
+> 2. **So the card's timing is not the variable — its *appearance* is.** Twelve runs of the same 8-entry prefix, handovers 600-1 680: **the card is up in six and absent in six**, and the tally is biased by the boot: **1 680 has never shown it (0/4) and below 900 nearly always does (5/6)** — one outlier each side (660, 1 200, §5z 27aa's table). So the gate's trajectory is card-free and a loaded host (this session's) is a card-free host; the card belongs to fast boots. When it appears it **holds indefinitely** — `p8_spot` 44 000 frames, `p8_card6` 6 200 — while the world keeps drawing underneath.
 > 3. **The card is an OVERLAY, and 27x's cheap state rule is withdrawn.** With the card up the scene is still drawn and presented (**19 3xx draws/frame, `Pres=2`**), so "`1 2xx` = card, `1 8xxx` = field" is false; only `p8_spot`'s 36 000-80 460 window reads 1 2xx, because there the game stopped drawing the scene. **Draws cannot tell you whether the card is up.**
 > 4. **The page, and what it advertises.** `p8_cprobe2` caught it **fading in** and then complete (`docs/evidence/phase6/tutorial_card_fade_2800.png`): `Movement and Camera`, an illustration, **"Use Ⓛ to move."**, **"Press ZL to reset the camera to a position behind the player character."**, and a blinking **`SKIP Ⓨ`**.
 > 5. **Nothing on the pad dismisses it.** `2` **eight** times (`p8_card2`, 4 200 frames), the Classic Controller **`Y`** **fourteen** times (`p8_card6`, 3 200-8 450, the card up in every capture), plus `A`, `B`, `START`, `1`, `ZL` and a **held `LUP`** (`p8_spot`, 46 000 frames) — every sampled frame in every one of those runs is still the card. The skip prompt is inert for every mapping the runner can send.
@@ -23063,12 +23063,30 @@ all on this session's loaded host, in the order they were made:
 | `p8_card4` | **1 680** | **no** | — (field to 7 800) |
 | `p8_card5` | 660 | **no** | — (field to 7 800, with `Y`, `LUP`, `ZL`, `1` pressed) |
 | `p8_card6` | 600 | **yes** | by 2 400 (`E1A8C20A`), held to 8 600+ |
+| `p8_bdump1` (batch dump) | **1 680** | **no** | — (the field's draw list; `CA211041` / 38.17 at 2 800) |
 
-(Six with, five without; the two earlier runs of 27z, `p8_cardA` 600 and `p8_pipechk` 840, are also with.)
-**Handover does not predict it** — 600 and 660 differ, 720 and 1 320 have it while 1 200 and 1 680 do
-not — so the earlier hypothesis that the card is a slow-boot casualty is **withdrawn**: this is a
-**race that lands either way, roughly half the time**, and it is the one remaining source of run-to-run
-divergence that has been observed to change what a long run *is*.
+(Twelve runs: six with, six without; the two earlier runs of 27z, `p8_cardA` 600 and `p8_pipechk` 840,
+are also with.) **Handover is not a clean predictor, but it is strongly biased.** Tallying the twelve
+by handover:
+
+| handover | card present | card absent |
+|---|---|---|
+| 600 | **3** | 0 |
+| 660 | 0 | **1** |
+| 720 | **1** | 0 |
+| 840 | **1** | 0 |
+| 1 200 | 0 | **1** |
+| 1 320 | **1** | 0 |
+| **1 680** | **0** | **4** |
+
+So **a 1 680 run has never shown the card (0 of 4) and a run below 900 nearly always does (5 of 6)**,
+with one outlier on each side (660, 1 200). That makes the "slow boot loses the card" hypothesis
+**supported rather than withdrawn** — but not established: the outliers are single runs, and both the
+boot's speed and the card are being measured on a loaded host. **The useful consequence is direct: the
+gate's own trajectory (handover 1 680) is card-free — which is why the reference pair has never been
+disturbed — and the loaded host this session ran on is a card-free host.** The card is therefore a
+**fast-boot phenomenon**, and a quiet host is where it must be expected; conversely, any run that
+reaches `Seq: Game` at 1 680 can be walked without the card appearing in the first 10 000 frames.
 
 **What that leaves, plainly.** The card is a full-screen tutorial page that (i) appears in about half
 the runs of one script, (ii) once up, **holds for at least 44 000 frames** (`p8_spot`) while the world
@@ -23088,3 +23106,12 @@ whether a run may be walked.
 at 3 840 drops draws 18 152 -> 14 219 -> 1 687 and shows `E7BD0E29` / 94.03, the blue fade §5z 27
 recorded for the MAIN MENU. So the menu is reachable from inside the tutorial state, and the tutorial
 does not block it.)*
+
+**Instrument note for the batch route (2026-11-17, measured the same session).** `TLS_BATCH_DUMP_GUEST`
+prints the **layer's** batch list, and under the shipped renderer that list is empty (`GX: 0 vtx
+(0 batches)` on the per-frame line, by design — aurora receives the feed instead). A 3 600-frame run
+with `TLS_BATCH_DUMP_GUEST=2800,600` and `TLS_BATCH_DUMP_MAX=200` (`logs_ap/p8_bdump1.log`, handover
+1 680, no card) therefore produced **no `[BatchDump]` lines at all**. So the card's batch/texture
+inventory has to be taken on the **layer path** (`-ArmEnv 'TLS_AURORA=0'`, slower but the only path
+that builds batches), and it has to land on a **card** run — i.e. a quiet host, where the boot is fast
+(§5z 27aa's tally) and the card is the norm.
