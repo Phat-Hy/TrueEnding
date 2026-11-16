@@ -22900,3 +22900,36 @@ state, so the read is the picture, and the draw-count column (`1 2xx` = card, `1
 state a frame is in without a capture at all. **Do not re-derive the walk from a run with a different shot
 list**: 27u's matched pair had the same shots at the same frames, and this run's shots differ, which is one
 plausible reason it drifted.
+
+#### 27x. The card is the OPENING field tutorial (reachable at guest 2 800), the card's timing varies between runs, and that is the best candidate for why runs stop being frame-matched
+
+27w read the card as something the walk *reached*. A three-minute control says otherwise: **with only the
+gate's 8-entry script and no movement at all, the card is on screen at guest 2 800** — the same frame,
+`8BDE1960` / luma 195.87 (`logs_ap/p8_pipechk.log`, 4 000 frames, **8 of 8** entries, handover 840). So
+`Movement and Camera` is the **opening field tutorial**, shown automatically after control is handed over, and
+`p8_spot`'s 69 000-82 000 frames showing the same hash mean that run was **still in the opening tutorial**, not
+in a distant area. **27w's "another cover spot at 74 000" is withdrawn**; 27v's 74 000 (the crouched character,
+`26FA1361` / 107.72, 18 k draws) is a field frame from a *different* trajectory, and the two must not be
+compared.
+
+**And the card is not reproducible in its timing.** A second 4 000-frame run with the gate script plus
+`3000-3250:A` (`logs_ap/p8_cardA.log`, 9 of 9 entries) reads **`17FAE3BC` / 52.07 at 2 800** — the field, **not**
+the card — and the card's first appearance is later again at 3 200. The two runs differ in their handover as
+well (**840** against **600**) on the same 8-entry prefix. This is the mechanism the whole session has been
+fighting: **the game has at least one real-time/present-driven behaviour (the tutorial card's timing), so two
+runs of one script agree for tens of thousands of frames and then diverge** — 27u's pair agreed for 9 000, 27v's
+run went its own way, 27w's run sat in the tutorial. **A frame-matched A/B in this project therefore has to
+show its match, not assume it, and the draw-count column is the cheap way to check** (`1 2xx` = card,
+`1 8xxx` = field).
+
+**Two consequences, one cheap and one not.**
+* **Cheap:** the card is reachable in **~2 800 frames**, so its behaviour — what dismisses it, how many pages
+  it has, whether `A`/`2`/`START` advance it, and what the game does afterwards — is a **three-minute**
+  experiment, not an eighty-minute one. Every question 27w left open can be answered there. *(Note that the
+  present counter **repeats** while the card is up — `4545`/`4546`, `5145`/`5146` in one run — because a paused
+  card presents only on change, so `shot_arm`'s "last N in request order" mapping needs the log's own
+  destination names read carefully in that state; the archive it now writes makes that possible.)*
+* **Not cheap:** until the card's timing is pinned, **no run longer than ~40 000 frames can be compared with
+  another run.** The next session's first job is to make the guest deterministic there — e.g. pin the tutorial
+  card's frame by pressing nothing until it appears and then stepping one input at a time inside ONE run,
+  rather than comparing two long runs.
