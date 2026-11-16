@@ -2,6 +2,51 @@
 
 ## NEXT SESSION — START HERE
 
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, sixth session entry point — THE GATE IS A MAP TRANSITION, THE FIELD IS PLAYABLE, `HIDE` IS A TWO-WAY LATCH, AND THE NEXT RUN IS SPECIFIED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 25 and 26** (the session this continues). §5z 22/23 are the budget and the CPU nulls.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State inherited and re-verified at the start of §5z 25:** runner **`82E8DB4F…`** byte-identical on rebuild, DLL **`5E80CBA9…`**, preflight **PASS at 310 362 181**, gate **PASS attempt 1** at handover **1 680** (popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344) with the budget lines reading `321000` / "the SHIPPED (cut) frame", anchor frame 270 **CPU 6.68 ms**, `speed_report` **38.85 ms / 25.7 fps** with `Gfx/Present` **7.95**. `host_quiet.ps1` failed every sample (two `B2B Studio`), so every absolute is a state record.
+>
+> **What §5z 25-26 established.**
+> 1. **`0x8036F5D8` is not a story function.** `config/symbols.txt`: `0x8036F268` = **`world_updateMapTransition`**, `0x8036F5D8` is its outer-state writer, callers include **`world_advanceChapter`** (`0x80370F8C`), setters are `world_startMapTransition` (`0x80370B78`) / `world_reloadMapTransition` (`0x80370BD0`). `map_processTrigger` is the map **streaming** machine; the two `vt=0` tasks are **`dvd_renderFatalErrorScreen` / `dvd_initFatalErrorScreen`**. **The exit criterion is a map transition**, and it has **never** happened: 0 dispatches each for the three world functions across every driven run, including runs that emerged, steered and reached a menu.
+> 2. **The field is PLAYABLE.** Control at ~3 800; character renders; **HUD renders** (`HIDE` + `⟨a⟩` icon); DVD reads carry fed frame numbers; **`quest_updateFlow` / `quest_evaluateConditions` run every frame** from 2 020. `event_processScriptAction` runs **once at frame 83** and never in the field.
+> 3. **`HIDE` is a HELD button and a two-way latch, and cover disables movement.** 12-frame `A` presses do nothing; `A` **held** hides (`HIDE`→`EMERGE`, latched); **releasing does not emerge — a second held `A` does**; while hidden, `LUP`/`LLEFT` move nothing. This is the mechanical reason every long `LUP` test in §§5z 24-25 read as "unresponsive".
+> 4. **Emerging and steering reaches an in-game menu** at ~guest 9 060: draws collapse **37 785 → 1 434/frame**, `Seq` still `Game` — by walking alone, no `PLUS`/`MINUS` scripted.
+> 5. **The budget is an input to the simulation, not only to its rendering.** Same script, two budgets: 321 000 ends in a **byte-identical blue field for 1 800+ frames** at **14 draws/frame**; 1 521 000 shows the cave and a stone doorway. The arms **diverge in state** (truncated work = fewer game ticks), so the honest claim is "under the cap the game reached a state where it draws a blue field" and **whether that is a held fade or an unfinished frame is open**.
+>
+> **The next run, specified (do this first).** `tools/shot_arm.ps1`, gate script, then: `3900-5100:LUP` (walk to the boulder), `5200-5450:A` (**hide**), `6300-6550:A` (**emerge** — the second latch), `6600-6900:LRIGHT`, `6900-8600:LUP`, `8700-8800:B`, `8900-11000:LUP`. Probe **only** `TLS_DUMP_AT_PC='80370B78,8036F268:80004000:16:8:5000'` — **no per-frame probe in the same run** (a shared `<max>` let `quest_updateFlow` eat all ten dumps at frame 4 000 in `logs_ap/p6_door.log`). Two open leads from the last run: the blue begins **at 8 800, right after the `B` window at 8 700** (test the same script **without** `B` — a cancel press may be what starts the fade), and the doorway seen in `docs/evidence/phase6/emerged_beside_doorway.png` has not been entered yet.
+>
+> **Six things you must not do.** Do not re-lift the 459 chunks without checking by chunk hash. Do not trust a single-run profile comparison. Do not ship a change whose interleaved pairs disagree in sign. Do not re-open Land B, the index scan, or a "ceiling" computed by removing draws. Do not quote a frame time without **its host window, its workload, its population and its block budget**. Do not `git checkout` a file with uncommitted work — reverse the edit.
+>
+> **And two instrument rules this session paid for.** `shot_arm.ps1` **deletes every `d3d11_screenshot_*.ppm` before each run** — copy captures you want immediately, and copy them under the **guest frame**, because the `.ppm` names are **present counters** and the mapping must come from the log's printed table. And `TLS_DUMP_AT_PC`'s `<max>` is **shared across all listed PCs**: a per-frame probe and a rare probe need separate runs, or the rare one is never sampled and the log looks clean.
+>
+> **Truth about the docs:** the session's writes are in `§5z 25-26`, the roadmap phase-6 row and its §6 log, and `AGENTS.md` §0. **They are uncommitted** — commit them before the next risky edit.
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, fifth session — `0x8036F5D8` IS A MAP TRANSITION AND NOT A STORY FUNCTION; THE FIELD IS FULLY PLAYABLE WITH A LIVE HUD AND A LIVE QUEST SYSTEM; AND HIDE IS A *HELD* BUTTON, WHICH IS WHY PRESSING `A` DID NOTHING)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 25** (this session) and **§5z 24** (the stick windows it builds on). §5z 22/23 are the budget and the CPU nulls.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State inherited, re-verified this session (not trusted):** rebuild reproduces runner **`82E8DB4F…`** byte-identically; DLL **`5E80CBA9…`**; `asset_preflight.ps1` **PASS at 310 362 181**; gate **PASS attempt 1** at handover **1 680** — popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 — with its new lines reading **`block budget : 321000`, hit on 11 of 11 field rows, reference 321000 = the SHIPPED (cut) frame**; anchor frame 270 **CPU 6.68 ms**; `speed_report` field **38.85 ms / 25.7 fps, `Gfx/Present` 7.95** (a ~26 ms column would mean the pipelined publish is not armed). **`host_quiet.ps1` FAILED every sample** (two `B2B Studio` at 187 % and 128 % of a core), so every absolute is a state record and the *differences* are the claim.
+>
+> **What this session established, in the order it matters.**
+> 1. **The phase-6 marker was mis-named, and that is why phase 6 looked blocked.** `config/symbols.txt` names `0x8036F268` = **`world_updateMapTransition`**, which contains `0x8036F5D8`; its callers include **`world_advanceChapter`** (`0x80370F8C`), and the request setters are `world_startMapTransition` / `world_reloadMapTransition`. So "entered `0x8036F5D8`" means **a map transition ran** — not "the story started". AP-AH's reframe (outer state 0 is the resting state of a loaded field) is the same fact from the other side. `map_processTrigger` is likewise not a story trigger: it is the map **streaming/load** state machine. And the two `vt=0` tasks in every dump are **`dvd_renderFatalErrorScreen` / `dvd_initFatalErrorScreen`**.
+> 2. **No transition has ever been requested.** An 8 500-frame driven run: `world_startMapTransition`, `world_updateMapTransition` and `world_advanceChapter` = **0 dispatches each**; `map_processTrigger` fires only at frames 4 461-4 466 and never again.
+> 3. **The field is fully PLAYABLE, not merely drivable.** Control is handed over ~3 800 (the intro moves the camera until then); the character renders; **the HUD renders** — a `HIDE` label with an `⟨a⟩` icon appears at the boulder; the world streams ahead of the player (DVD reads carrying fed frame numbers, e.g. `read #400 … f=1980`); and the **quest system runs every frame** — `quest_updateFlow` / `quest_evaluateConditions` dispatch from frame 2 020 onward for several quest objects. `event_processScriptAction` dispatches **once, at frame 83**, and never in the field.
+> 4. **HIDE is a HELD button, and it is a latch in both directions (§5z 25e, 26a).** `A` in 12-frame presses leaves the prompt at **`HIDE`**; `A` held as one window flips it to **`EMERGE`** and holds it; **releasing `A` does not emerge — a second held `A` does**, and **while hidden the character cannot walk at all**. That is why long `LUP` runs moved nothing. Evidence: `docs/evidence/phase6/hide_prompt_before_A_held.png` vs `hide_prompt_after_A_held_EMERGE.png`, and `emerged_beside_doorway.png`.
+> 4b. **The budget can also present a uniform blue frame (§5z 26b)**: the same script presents a byte-identical blue field for 1 800+ frames at 321 000 (14 draws/frame) and the cave at 1 521 000. Emerging and steering then reaches an **in-game menu** (~guest 9 060: draws collapse 37 785 → 1 434, `Seq` still `Game`) — still with **0 map transitions**.
+> 5. **Forward is blocked by a boulder**, so 9 200 frames of `LUP` in §5z 24 could not have reached anything: guests 6 000, 9 000 and 9 500 with `LUP` held are the same framing of the same boulder (`logs_ap/shots/w3_6064.png` = guest 7 000, `w3_9064.png` = guest 9 500). Steering works and keeps streaming. The field is a corridor that needs steering.
+>
+> **Do this first (30 minutes).** `git status`; `python tools/recomp_harness.py build-runner` → **`82E8DB4F…`**; `pwsh tools/host_quiet.ps1`; the 300-frame anchor → frame 270 CPU 5-9 ms; `pwsh tools/asset_preflight.ps1` → **310 362 181**; `pwsh tools/invariant.ps1` → **PASS attempt 1 at 1 680** and read the `block budget` / `reference` lines; `speed_report.ps1` on that log → `Gfx/Present` ≈ 7 ms.
+>
+> **Then, in this order.**
+> 1. **Phase 6, now a corridor problem with a named gate.** Play the intended sequence: gate script → `LUP` to the boulder → **hold `A`** to hide → release → steer (`LLEFT`/`LRIGHT`) round the boulder → advance, probing **`world_startMapTransition` + `world_updateMapTransition`** with `TLS_DUMP_AT_PC` and a `<minframe>` inside the field. If the corridor is long, map it with a coarse script and one shot per segment. Only if a transition still never comes, watch the quest condition words (`quest_evaluateConditions` is called with the quest object in `r3`, its condition block in `r5`/`r6`).
+> 2. **The guest CPU only if it is structural** (§5z 22f/23 unchanged): a complete field frame is 55.72 ms = 43.30 CPU + 12.02 `Gfx`, so 30 fps needs ≈21 ms of CPU — a 51 % cut — and every remaining incremental item is a **measured null**. Cost the two real alternatives (a rebuildable lifter, or reducing what the guest draws) before touching a 2.9 ms item.
+>
+> **Seven things you must not do.** Do not re-lift the 459 chunks without checking the output by chunk hash. Do not trust a single-run profile comparison. Do not ship a change whose interleaved pairs disagree in sign. Do not re-open Land B, the index scan, or a "ceiling" computed by removing draws. Do not hash a hand-rolled run against a reference. Do not quote a frame time without **its host window, its workload, its population and its block budget**. And do not `git checkout` a file with uncommitted work — reverse the edit.
+>
+> **The lesson this session adds.** *A marker is a claim about the game, and it deserves a symbol lookup before a session is spent satisfying it.* `0x8036F5D8` had been carried for months as "the story entry chain"; it is the outer-state writer of `world_updateMapTransition`. Two minutes in `config/symbols.txt` renamed the target and the blocker, and turned "the story will not start" into "no map transition has been requested" — which is a different hunt.
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, fourth session — THE BUDGET IS PRICED AND DECIDED, THE GUEST CPU HAS NO MEASURABLE INCREMENTAL LEVER, AND PHASE 6 IS UNBLOCKED BECAUSE THE FIELD CAN NOW BE WALKED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 22, 23 and 24** (this session). §5z 9-21 is the session before it.
 >
 > **IF YOU READ ONE THING, READ §5z 24: the port can now DRIVE THE FIELD.** The field is stick-driven and `TLS_INPUT_SCRIPT` could only press buttons, so every scripted run had a centred stick — 1 000 frames of `UP` held changed the capture **not at all**, which looks exactly like a wedge. `LUP`/`LDOWN`/`LLEFT`/`LRIGHT` and the `R…` camera twin are now **stick windows**; with them the character moves and the guest stops idling to **draw** (`gx_beginQuadBatch`). `0x8036F5D8` is still not reached (9 200 frames, 11 forward windows, 0 hits), so phase 6 is a **directed search** now — §5z 24f gives the order.
@@ -21751,3 +21796,210 @@ instrument first.* A thousand frames of held `UP` changing nothing looks exactly
 it was a missing field in a parser. The project has now paid for this shape of error twice in one session
 (§5z 23's two discarded A/B designs were the same mistake in the statistics): **before concluding that the
 subject cannot move, prove the instrument can ask it to.**
+
+### 25. THE PHASE-6 MARKER IS A MAP TRANSITION, NOT A STORY FUNCTION — and the field is fully playable, with HIDE a HELD button (2026-11-16, fifth session)
+
+**Why this section exists.** §5z 24 unblocked phase 6 by teaching `TLS_INPUT_SCRIPT` to move an analog stick,
+and then failed at its own exit criterion: `0x8036F5D8` was not dispatched in 9 200 frames of forward walking.
+That reads like a story that will not start. It is not. This session asked the *symbol table* what
+`0x8036F5D8` is, instead of asking the game why it had not reached it — and the answer changes what phase 6
+is hunting.
+
+#### 25a. The inherited state, re-verified (the 30-minute block)
+
+| check | result |
+|---|---|
+| rebuild | `python tools/recomp_harness.py build-runner` → **`82E8DB4F…`**, byte-identical (`chunks '-march=x86-64-v3'`, 459 cached, 0 to compile) |
+| host | `host_quiet.ps1` **FAIL** — `B2B Studio` at 187 % and 128 % of one core, all session, exactly as inherited |
+| anchor | 300 frames, gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` → **frame 270 CPU 6.68 ms** (`VBlank 0.01`, `Gfx 4.62`, 13 draws / 15 copies per frame) — inside the 5-9 band |
+| assets | `asset_preflight.ps1` **PASS**, StoreWatch **310 362 181** unchanged |
+| gate | **PASS attempt 1**, handover **1 680**, popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344; the console block printed **`block budget : 321000 … hit on 11 of 11 field rows`** and **`reference : 321000 — the SHIPPED (cut) frame`** (`logs_ap/gate_session5_start.log`) |
+| speed | `speed_report.ps1` on that log: field **38.85 ms / 25.7 fps**, `Gfx/Present` **7.95** (the pipeline is armed), light 19.40 / 51.5 at **23 draws**, heavy 55.06 / 18.2 at **16 230 draws** — a state record on a loaded host, not a claim |
+
+Every inherited number reproduced. Nothing below contradicts them.
+
+#### 25b. `0x8036F5D8` is inside `world_updateMapTransition`, and its caller is `world_advanceChapter`
+
+`config/symbols.txt` names the whole neighbourhood, and the names are not subtle:
+
+| address | symbol | what it means |
+|---|---|---|
+| **`0x8036F268`** | **`world_updateMapTransition`** (size `0x8E4`) | the **map-transition state machine** — this is the function that contains `0x8036F5D8` |
+| `0x8036F5D8` | *(no symbol)* | its outer-state writer: `state = *(task+0x54F0) + 1` (§AP-AH) |
+| `0x80370B78` | **`world_startMapTransition`** (`0x58`) | sets the request to 1 |
+| `0x80370BD0` | **`world_reloadMapTransition`** (`0x5C`) | sets the request to 2 |
+| `0x80370C2C` | `world_isTransitionFinished` (`0x40`) | |
+| **`0x80370F8C`** | **`world_advanceChapter`** (`0x1D8`) | one of the four callers of the transition machine |
+| `0x8008B140` | `map_processTrigger` (`0x824`) | **not** a story trigger: it polls `atn_LoadHandle_isLoading` on `this+0x164` and steps a load-state word at `this+0x20C >> 24` — it is the **map streaming/load state machine** |
+| `0x80363DBC` / `0x803646C4` | **`dvd_renderFatalErrorScreen` / `dvd_initFatalErrorScreen`** | the two `vt=0` tasks in every telemetry dump are the **DVD fatal-error screen**, not field loaders |
+
+So the phase-6 marker is **"a map transition ran"**, and AP-AH's four callers are consistent with that rather
+than in conflict with it: `GameOverTask`, `NewCampPartsTop`, `NewCampPartsMapSelect` and
+**`world_advanceChapter`** are all places where one map replaces another. **AP-AH's reframe was right and this
+is its name**: outer state 0 is the resting state of a loaded field, and the transition machine fires when
+something *else* asks for a new map.
+
+#### 25c. Measured: no transition has ever been requested
+
+One 8 500-frame driven run (gate script, then `LUP` 3 900-5 100, `LLEFT` 5 100-5 600, `LUP` 5 600-8 200),
+`TLS_DUMP_AT_PC='8008B140,80370B78,8036F268:80004000:16:16:3900'`:
+
+* **`world_startMapTransition`: 0 dispatches.** **`world_updateMapTransition`: 0 dispatches.** A second run
+  added `world_advanceChapter` to the same probe: still **0**.
+* **`map_processTrigger` runs only transiently** — frames **4 461, 4 464, 4 466** and never again
+  (`r3=0x814D22A0`), i.e. the map loader does its work in a burst and then idles.
+
+So the field is one map, entered once, and nothing has asked to leave it. That is a navigation/quest fact, not
+a broken transition system.
+
+#### 25d. The field is not merely drivable — it is PLAYABLE
+
+§5z 24 proved the stick moves the character. This session found what is on the other side of that:
+
+* **Control is handed over at ~3 800.** With no input after 1 812 the camera moves on its own from 2 800 to
+  3 800 (an intro), and at **3 800** the player character is rendered in the open — `docs/evidence/phase6/field_playable_3800.png`.
+* **The HUD renders.** Walking to the boulder brings up a **context action prompt in the bottom-right** — a
+  `HIDE` label over an `⟨a⟩` button icon and a crouching figure — `docs/evidence/phase6/field_live_hud_and_cover.png`.
+  That is 2D text and a 2D icon, drawn by the shipped renderer.
+* **The world streams ahead of the player.** A driven run carries a continuous series of DVD reads **with fed
+  frame stamps** (`[TLS DVD] read #400 … f=1980`), all from `pack/filesystem.pk`.
+* **The story driver is alive.** `quest_updateFlow` (`0x80145334`) and `quest_evaluateConditions` (`0x80144710`)
+  dispatch **from frame 2 020 onward, several quest objects per frame** (`0x8159E420`, `0x816B59C0`,
+  `0x816B90E0`, `0x816BC4C0` at frames 2 020 and 2 023). The quest/story system is evaluating conditions in
+  the field; it is not absent.
+* **The event-script VM is essentially unused**: `event_processScriptAction` (`0x80210ACC`) dispatches **once,
+  at frame 83**, in a 4 200-frame run, and **0 times** after frame 4 300 in the 8 500-frame run. Whatever drives
+  this field, it is not that VM.
+
+#### 25e. HIDE is a HELD button — `A` pressed does nothing, `A` held hides
+
+This is the session's concrete gameplay result, and it cost three runs to isolate:
+
+| run | A window | what the prompt does |
+|---|---|---|
+| `logs_ap/p6_hide.log` | **pressed**: `5100-5111`, `5160-5171`, … 12-frame bursts to `5471` | prompt stays **`HIDE`** at guest 5 700 (`logs_ap/shots/hide_5764.png`) |
+| `logs_ap/p6_ahold.log` | **held**: `5200-6500` one window | prompt becomes **`EMERGE`** by guest 5 400 and stays there for 1 300 frames (`docs/evidence/phase6/hide_prompt_after_A_held_EMERGE.png`) |
+
+So **taking cover is a held-button action**, and a 12-frame press is invisible to it. The character ends in the
+cover pose against the rock with the sword drawn; the `HIDE`→`EMERGE` change is the game's own state telling us
+it worked — a prompt change, not a hash I have to interpret.
+
+**This is the same lesson as §5z 24 one level down.** Last session's blocker was "the instrument cannot express
+a stick". This one is "the instrument can express a press but the action is a hold", and it looks identical
+from the outside: the game asks, nothing happens, and the temptation is to call the game stuck.
+
+#### 25f. Forward is blocked by a boulder, which is why 9 200 frames of `LUP` achieved nothing
+
+Two 1 000-frame-apart captures with `LUP` held from 3 900: guest **6 000** (`luma 126.24`, `0592A3A2`), guest
+**9 000** (`137.68`, `CFDCCAA6`) and guest **9 500** (`142.03`, `15D52097`) are **the same framing of the same
+boulder**, drifting only in brightness — and the two I inspected (`logs_ap/shots/w3_6064.png` = guest **7 000**,
+`logs_ap/shots/w3_9064.png` = guest **9 500**, the mapping read from the log, not from the filename) show the
+character in the identical position against it. **5 100 frames of held forward moved the character nowhere.** The character
+walks to the boulder and then presses into it. **Steering works** — `LLEFT` 5 100-5 600 changes the view and the
+streaming continues. So the field is a corridor that needs steering, and "hold forward for 3 minutes" is a
+no-op by geometry. That is the mechanical reason §5z 24's eleven forward windows found nothing.
+
+#### 25g. What this leaves phase 6, stated so the next session does not re-hunt
+
+* **The exit criterion should be phrased as what it is**: a **map transition** (i.e. `world_startMapTransition`
+  → `world_updateMapTransition` → `world_advanceChapter`), not "the story chain `0x8036F5D8`". The address is
+  correct as an *observation point* — it is dispatched only when a transition runs — but calling it a story
+  function sent a session looking for a story call that does not exist.
+* **The gate is a quest condition, not a missing system.** Quests evaluate every frame; no transition is ever
+  requested; therefore the objective the player must satisfy has not been satisfied. The HIDE step is one such
+  objective and it is now performable (held `A`).
+* **Next measurements, in order, all with instruments that exist**: (1) hide correctly (held `A`), release,
+  then steer round the boulder and keep driving — probe `world_startMapTransition` + `world_updateMapTransition`
+  with `TLS_DUMP_AT_PC` and **a `minframe` inside the field**; (2) if the corridor is long, map it with a coarse
+  script (forward, turn, forward) and one shot per segment, reading the mapping out of the log because the
+  `.ppm` names are **present counters**; (3) if a transition still never comes, watch the quest objects' condition
+  words — `quest_evaluateConditions` is called with the quest object in `r3` and its condition block in `r5`/`r6`,
+  so a `TLS_WATCH_ADDR` on one of those is a direct read of "which condition is false".
+
+**Instrument hazards this session paid for.** (i) `shot_arm.ps1` **deletes every `d3d11_screenshot_*.ppm`
+before each run**, so a capture set is gone the moment the next arm starts — copy what you want to keep
+immediately, and copy it under the **guest frame**, because (ii) the `.ppm` filenames are **present counters**
+and the guest-frame↔file mapping must come from the log's printed table (guest 4 900 → `_4664.ppm`,
+guest 5 800 → `_5564.ppm` in one run; guest 2 800 → `_2864.ppm` in another). Reading a file by its own number
+is a mislabelled frame — the same trap §5z 22 recorded for `shot_arm`'s shot list. (iii) `TLS_DUMP_AT_PC`'s
+`<max>` is **shared across all listed PCs**, so a probe that runs every frame will consume the quota and hide a
+rare one; give the rare one its own run, or use `<minframe>`.
+
+**And one stale name to correct in passing:** the gate's `popup f3500` reference (`B6342AEC…`, luma 29.79) is
+**not a popup** in the current build — `docs/evidence/phase6/` and this session's captures show it as a cave
+camera position. The hash is the recorded reference and the gate is right to hold it; only the label in the
+gate's own output is historical.
+
+**The lesson.** *A marker is a claim about the game, and it deserves a symbol lookup before a session is spent
+satisfying it.* `0x8036F5D8` had been carried for months as "the story entry chain"; it is the outer-state
+writer of `world_updateMapTransition`, and the session before this one spent 9 200 frames trying to make a story
+function fire. Two minutes of `config/symbols.txt` renamed the target, renamed the blocker, and turned "the story
+will not start" into "no map transition has been requested, and here is the word that says so".
+
+### 26. HIDE IS A LATCH IN BOTH DIRECTIONS — and the cover state, not a wall, is what stopped every "walk" test (2026-11-16, fifth session, continued)
+
+**Why this section exists.** §5z 25 established that `A` **held** hides the character (prompt `HIDE` → `EMERGE`).
+This continuation asked the next question — what do you do *after* hiding — and found the missing half of every
+walk test in this dossier: **while in cover the character cannot walk at all**, and emerging needs a *second* held
+`A`, not a release.
+
+#### 26a. The cover state latches, and it disables movement
+
+Same instrument, same gate script, one variable per step:
+
+| run | script after reaching the boulder (guest 5 100) | shot at 8 000-9 400 | prompt |
+|---|---|---|---|
+| `logs_ap/p6_hide.log` | `A` in 12-frame bursts, 5 100-5 471 | — | **`HIDE`** — never entered cover |
+| `logs_ap/p6_ahold.log` | `A` held 5 200-6 500 | — | **`EMERGE`** — hidden, and it stays hidden for 1 300 frames of held `A` |
+| `logs_ap/p6_hidewait.log` | `A` held 5 200-7 000, then **released**, then `LLEFT` 7 000-7 600 + `LUP` 7 600-9 400 | 7 600 → 9 400 **identical** (`E7BD0E29`, luma 94.03) | still hidden — releasing `A` did **not** emerge |
+| `logs_ap/p6_emerge.log` | `A` held 5 200-5 450 (**hide**), `A` held 6 300-6 550 (**emerge**), `LUP` 6 600-9 000 | hashes change every shot | **`HIDE`** at 9 000 and the character **walks** |
+
+So: **hold `A` to hide, hold `A` again to emerge.** Releasing the button leaves the character in cover, and in
+cover `LUP`/`LLEFT` move nothing — the mechanical reason a long `LUP` can read as "the field is unresponsive"
+(§5z 24's 11 forward windows) even though the stick works. **A test that walks after hiding without a second `A` is
+testing the cover state, not the corridor.**
+
+#### 26b. The block budget can turn a playable state into a uniform blue frame
+
+Two runs, **one variable** — the same script (`A` held 5 200-7 000 → `LLEFT` 7 000-7 600 → `LUP` 7 600-9 400), the
+same instrument (`tools/shot_arm.ps1`), same save deletion:
+
+| arm | guest 7 600 → 9 400 | `AuroraWork` | guest state |
+|---|---|---|---|
+| **321 000** (shipped cap) | **`E7BD0E29`, luma 94.03, byte-identical for 1 800 frames** — a uniform blue field (`docs/evidence/phase6/blue_frame_default_budget.png`) | **14 draws/frame** | cap hit every frame, guest busy (~11 ms CPU) in a bulk list update (`fn_801FEF40`) |
+| **1 521 000** (`TLS_BLOCKS_FROM=3900:1500000`) | luma **128.46**, the cave, character beside a **stone doorway**, prompt `EMERGE` (`same_script_big_budget.png`) | 37 785 → 1 434 draws/frame | idle loop at the sampled frames |
+
+**Stated narrowly:** in this state the shipped cap presents a **uniform blue frame for 1 800+ frames**, and the same
+script at a raised cap presents the cave. **The caveat that must travel with it: the two arms are not the same state
+rendered two ways.** The budget truncates the guest's *work*, so it changes how many game ticks a run gets, and the
+two arms therefore reach different states — a *third* run (`logs_ap/p6_through.log`, default cap) confirms it from the
+other side: the emerge-and-steer script renders the cave normally at guest 7 000 and 8 000 (`27A70810`, `D176FFAA`,
+luma ~128) and only turns blue at 8 800 (`E7BD0E29`, 14 draws/frame). **So the honest claim is not "the cap renders a
+blue frame"; it is "under the cap the game reached a state in which it draws a blue field and 14 draws, and whether
+that is a fade it is holding or a frame it never finished is open."** Either way it is the second thing the budget has
+been shown to decide, the first being whether a frame is complete (§5z 22c), and **a picture claim at a state like
+this one must name the budget** — the rule the gate already enforces.
+
+#### 26c. Emerging and steering reaches an in-game menu, and the draw count is how you see it
+
+With the character able to move (§5z 26a), driving toward the structure reached a new state at **~guest 9060**:
+`AuroraPublish`'s draw count collapses from **37 785 to 1 434 per frame** and the screen becomes a UI panel screen —
+blurred panels with headings — while **`Seq` still reads `Game`** and the guest idles
+(`docs/evidence/phase6/ingame_menu_9200.png`). That is an **in-game menu**, not the title screen, and it was reached
+by walking alone: no `PLUS`/`MINUS` was ever scripted.
+
+**No map transition yet.** `world_startMapTransition` and `world_updateMapTransition` remain at **0 dispatches**
+across every driven run this session, including the ones that emerged, steered and reached the menu.
+
+#### 26d. The instrument hazard this continuation paid for — the one §5z 25d had written down
+
+`TLS_DUMP_AT_PC`'s `<max>` is shared across every PC in the probe, and `logs_ap/p6_door.log` probed
+`80145334,80370B78,8036F268` with max 10. `quest_updateFlow` runs several times per frame, so **all ten dumps were
+consumed by `quest_updateFlow` at frame 4 000** and the two transition functions were never sampled. The probe said
+nothing about transitions and looked like a clean run. **Give a per-frame probe and a rare probe separate runs.**
+
+**The lesson.** *A state that disables an input looks exactly like an input that does nothing.* Two sessions in a row
+have now lost runs to this shape: first the script could not express a stick, then the stick worked but the
+character was **in cover**, where movement is refused. The cheap guard is to make every drive test assert the state
+it thinks it is in — here the HUD prompt is on screen and names it (`HIDE` vs `EMERGE`), so one shot after the input
+settles the question instead of one theory.
