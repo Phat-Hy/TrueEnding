@@ -22823,3 +22823,42 @@ under `build/recomp/shots/<log name>/guest_<frame>.ppm`** — this session lost 
 the next run's clean-up, which is exactly what rule (iii) says to prevent. `tools/host_quiet.ps1` now
 **ignores `tls_runner`**: it counted our own run as foreign load, so it FAILed for the whole duration of any
 run and read as "the host went busy mid-run".
+
+#### 27v. The walk continues for 36 000 frames through a bright crawling area and reaches another cover spot — still no transition
+
+The extension 27u asked for was run on the same quiet host and the same present path (`p8_walk5.log`,
+**76 000 frames**, handover **1 680**, exit 0, **35 of 35** entries, the last being `29000-75000:LUP`,
+**0 transition dumps**, **0 DVD reads** after 1 980). 19 shots from 38 000 to 74 000.
+
+| guest | hash | luma | guest | hash | luma |
+|---|---|---|---|---|---|
+| 38 000 | `39A0D7A2` | 110.54 | 58 000 | `73B99294` | 115.57 |
+| 40 000 | `63DF43F6` | 110.55 | 60 000 | `2A3D4392` | 117.13 |
+| 42 000 | `742002AE` | 115.64 | 62 000 | `621DF75E` | 118.88 |
+| 44 000 | `ED813FAB` | 114.74 | 64 000 | `6CC38E97` | 104.85 |
+| 46 000 | `47EE1F87` | 113.71 | 66 000 | `29365902` | 115.35 |
+| 48 000 | `08BB091A` | 116.40 | 68 000 | `0B1902A2` | 99.15 |
+| 50 000 | `344918C6` | 120.37 | 70 000 | `0FE68006` | 118.63 |
+| 52 000 | `23DA631D` | 120.65 | 72 000 | `319F1532` | 106.95 |
+| 54 000 | `F53B994D` | 120.44 | 74 000 | `26FA1361` | 107.72 |
+| 56 000 | `4DEF32E6` | 117.58 | | | |
+
+**Every sample is a different frame** — this is not the seven-hash idle loop of 27r, so the character is
+travelling, not standing — and the workload agrees: **17 983 draws/frame mean, CPU 15.87 ms mean** over the
+1 234 field rows in that window. The two pictures that matter:
+
+* **50 000**: on all fours on a big lit rock slab, the HUD reading **`HIDE`** with its `⟨a⟩` icon
+  (`docs/evidence/phase6/walk5_bright_50000.png`) — a crawl, in a bright area, past a cover spot;
+* **74 000**: crouched behind a rock, `HIDE` offered again (`docs/evidence/phase6/walk5_bright_74000.png`).
+
+So the `LUP` alone carries him out of the black nook, across a bright crawling area for ~36 000 frames
+(≈ 10 minutes of game time), and puts him at **another cover spot** — and the three transition PCs are
+**never dispatched**, 0 of 0 dumps, over a run of 76 000 frames, the longest driven run this project has.
+
+**What this does and does not say.** It does say the descent is playable and that the map is large: one
+holding of `LUP` now reaches a third distinct area with a cover spot in it. It does **not** say where a
+transition is, and it does not exhaust this branch — he is *crouched* at 74 000, which in this game's own
+vocabulary (`§5z 26`, the cover latch) is the posture the tutorial teaches, and the script has pressed no
+`A` since 28 750. **Next: the recipe at that spot** — the same script with `A` at `75000-75250` and
+`76500-76750` (hold, release, hold) and `LUP` afterwards, `-Frames 82000`, shots every 1 000 from 74 000 —
+and if the spot works, keep working spots rather than walking past them.
