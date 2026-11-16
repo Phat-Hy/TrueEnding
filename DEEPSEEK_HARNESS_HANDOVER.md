@@ -22560,3 +22560,26 @@ guest's true frames and they name a **new action, `DIVE`**. **0 transitions and 
 test run, as before. **Next: act on `DIVE`** — a held `A` (the 27m script's A at 25 000 is the obvious
 candidate, but its effect has to be read from fresh frames now) or the stick — and follow the chamber
 down.
+
+#### 27q. The `DIVE` action was performed at 28 000 — it lands the character in a narrow rock passage that refuses `LUP`
+
+The next run did what 27p asked (`logs_ap/p8_dive.log`, 34 000 frames, handover **1 680**, exit 0). Its
+script is the carry test's up to **27 600**, then `28000-28250:A` (the `DIVE` prompt the new pipeline
+shows at 28 000), `28500-28750:A`, and `LUP` 29 000-33 000. Two things follow from the captures:
+
+* **the `A` changes the frame, so the two runs are a comparison up to that input and not before it**:
+  at 28 000 the dive run reads **55.47** (`74FF8453`) against the carry test's **102.29** (`7D11D400`),
+  and the only difference in the script is the `A` starting on that frame. That is the same
+  "agree up to the input difference" rule 27e set, applied forward;
+* **28 300 to 33 500 is a static passage**: luma **54.71 → 54.67** with near-identical hashes
+  (`701BF3C5`, `C7AE7508`, `B6927D86`, `C8342B41` — idle-animation differences only), **no HUD**, the
+  character standing in a narrow rock gap (`docs/evidence/phase6/dive_landing_28300.png`,
+  `dive_passage_33000.png`). The `LUP` held 29 000-33 000 moves nothing, so **the action at the `DIVE`
+  prompt repositions the character and the landing is another blocked state** — the third in this
+  descent, after the chamber wall and the ledge rock.
+
+**0 transitions and 0 dumps again** (the probe ran throughout). The `DIVE` prompt therefore names a
+real interaction, but pressing `A` at it is not the whole descent: the landing needs a steer. **Next:
+steer in the passage** (`LLEFT`/`LRIGHT`), or use the **camera scout** (`RRIGHT`/`RLEFT` for a window,
+which moves nothing) to learn which way the gap runs before another long walk — that instrument is
+available and untried, and this is the state that needs it.
