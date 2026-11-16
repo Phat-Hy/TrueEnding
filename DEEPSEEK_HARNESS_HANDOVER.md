@@ -22862,3 +22862,41 @@ vocabulary (`§5z 26`, the cover latch) is the posture the tutorial teaches, and
 `A` since 28 750. **Next: the recipe at that spot** — the same script with `A` at `75000-75250` and
 `76500-76750` (hold, release, hold) and `LUP` afterwards, `-Frames 82000`, shots every 1 000 from 74 000 —
 and if the spot works, keep working spots rather than walking past them.
+
+#### 27w. The game puts a TUTORIAL CARD on screen — `Movement and Camera` — and the run that reaches it is not frame-matched to the walk
+
+The cover-spot run 27v asked for was performed (`logs_ap/p8_spot.log`, **82 000 frames**, handover **1 680**,
+exit 0, **38 of 38** entries — the last being `A` at 74 200, `A` at 75 500, then `LUP` — **0 transition dumps,
+0 DVD reads**). Its pictures are not the walk's:
+
+| guest | luma | R / G / B | hash | what it is |
+|---|---|---|---|---|
+| 74 000 | 195.87 | 227.85 / 193.83 / 122.53 | `8BDE1960` | the tutorial card |
+| 75 000 | 194.89 | 226.67 / 192.89 / 121.85 | `3DF2DBD5` | the card, second frame of a 2-cycle |
+| 80 000 | 195.79 | 227.74 / 193.74 / 122.49 | `AEBB3F25` | still the card |
+
+**The card reads `Movement and Camera`** on a parchment panel with an ornament and a compass
+(`docs/evidence/phase6/spot_76000.png`) — the game's own tutorial/help UI, drawn and legible at 1280x720.
+That is a **new kind of state for this project**: a full-screen UI page the game is holding, with the HUD and
+the 3D scene gone.
+
+**And the run cannot be compared with 27v's walk, which is the honest limit of this section.** At guest
+**48 000** the walk reads **18 008 draws/frame** and this run **1 228** — the card is already up, long before
+either `A` press — and from 69 000 to 81 000 the workload sits at **1 215-1 433 draws** while the walk held
+**≈ 17 983**. The two scripts are identical up to 74 000, so the divergence is environmental, not scripted
+(27t's lesson, again): **the card's onset frame is therefore not established by this run, and neither `A`
+press can be credited with causing it** — both were pressed while the card was up, and the card did not change.
+
+**What is established.** (i) The tutorial UI **renders correctly** (parchment, ornament, legible title) — a
+content-parity datum in its own right, from the same renderer that holds the gate. (ii) Reaching this part of
+the map **can produce a held full-screen tutorial card**, and the game stays there for **8 000+ frames** while
+`LUP` is held. (iii) **`A` does not dismiss it** (two holds, 250 frames each, no change). (iv) Still **0
+map transitions**, so the tutorial card is not itself the transition trigger.
+
+**The next run has to catch the card's onset, and that needs a dense shot list inside ONE run.** Shoot every
+500 frames from **60 000 to 82 000** (44 shots, last at 81 500 < `-Frames`), press nothing until the card is
+up, then try **`A`** once, then **`2`/`START`** once, at frames chosen from the captures — the card is a UI
+state, so the read is the picture, and the draw-count column (`1 2xx` = card, `1 8xxx` = field) says which
+state a frame is in without a capture at all. **Do not re-derive the walk from a run with a different shot
+list**: 27u's matched pair had the same shots at the same frames, and this run's shots differ, which is one
+plausible reason it drifted.
