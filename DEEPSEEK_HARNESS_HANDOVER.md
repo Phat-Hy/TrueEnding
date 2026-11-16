@@ -2,6 +2,26 @@
 
 ## NEXT SESSION — START HERE
 
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, seventh session entry point — THE BLUE FRAME IS THE IN-GAME MAIN MENU'S FADE-IN, AND IT IS THE `B` BUTTON THAT ENTERS IT; STILL ZERO MAP TRANSITIONS; AND A LOADED HOST BREAKS GUEST-FRAME ANCHORING EVEN AT HANDOVER 1 680)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27** (this session) and **§5z 25/26** (the two it continues). §5z 22/23 are the budget and the CPU nulls.
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State re-verified before anything was measured (§5z 27a):** rebuild reproduces runner **`82E8DB4F…`** byte-for-byte (`0 to compile, 459 cached`; `codegen flags: chunks '-march=x86-64-v3' support '-'`), DLL **`5E80CBA9…`**, `asset_preflight.ps1` **PASS at 310 362 181** (516 vtx, 142 DVD), anchor **frame 270 CPU 6.25 ms** (`Gfx` 5.11, 13 draws / 15 copies), gate **PASS attempt 1** at handover **1 680** — popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 — with **`block budget : 321000` hit on 11 of 11 field rows** and **`reference : 321000 — the SHIPPED (cut) frame`**; `speed_report` field **42.35 ms / 23.6 fps, `Gfx/Present` 8.90** (light 19.80 / 50.5 at 23 draws, heavy 61.15 / 16.4 at 16 230). **`host_quiet.ps1` FAILED every sample** (`ZenlessZoneZero` at 164 %, then **535 %**, then 470 % of one core), so **every absolute in this block is a state record** and only the *differences* are claims.
+>
+> **What §5z 27 established.**
+> 1. **The blue frame is the in-game `MAIN MENU`'s fade-in background, and it is the `B` button that enters that state.** Frame-matched A/B on one binary, both runs at handover **1 680**, identical pictures at guests **5 200 / 6 000 / 6 600 / 8 000 / 8 600** and identical workload (17 084 draws at 2 190): **with** `8700-8800:B` the run turns uniform blue (`E7BD0E29`, 65.00/103.00/124.00) at **8 760** and stays byte-identical to 11 000; **without** `B` the same script keeps the cave to **11 100** at 16-17 k draws/frame. The switch lands at frame **8 730** (draws 17 678 → 2 062 → 1 433, copies 6 → 27). **So §5z 26b's open question is answered: the blue is a fade it is HOLDING, not a frame it never finished** — and it is not a budget artefact at all.
+> 2. **The menu itself renders correctly, and the UI path is not the defect.** A third valid run (no `B`; `A` at 8 100-8 350) presents the *same* uniform blue at guest **9 400** and the **`MAIN MENU`** at guest **9 600**, with the *same* display-list size both runs (`[TLS GXCopyDisp] ... 1 431-1 437 primitives, 19 470-19 506 vertices`). That kills the "aurora stubs `display copy`, so the menu is invisible" hypothesis before it was written down. **This is also the first time the in-game menu has been reached at the DEFAULT 321 000 budget.**
+> 3. **The fade never completes on the `B` path**: 2 240+ frames byte-identical blue (8 760 → 11 000) with the guest inside **`fn_801FEF40`** (the `thread_*` queue-wait module, `[TLS OSSleepThread] queue=0x807C6F60 lr=0x80071D08`), 1 433 draws + 27 EFB copies/frame and **0 DVD reads**. Recorded as a stuck fade, mechanism open.
+> 4. **Still zero map transitions.** `TLS_DUMP_AT_PC` on `80370B78` (`world_startMapTransition`), `8036F268` (`world_updateMapTransition`) and — in the third run — `80370F8C` (`world_advanceChapter`) gives **0 dumps** in all three runs with `<minframe>` 5 000. **And the corridor's blocker is a second cover spot**: after emerging at 6 300-6 550 and walking, the character stands at a boulder with the HUD offering **`HIDE`** again (guests 8 600 and 11 000 are the same framing), refusing `LUP`.
+>
+> **The next run, specified.** `tools/shot_arm.ps1`, the gate script, then: `3900-5100:LUP` (to the boulder), `5200-5450:A` (hide), `6300-6550:A` (emerge), `6600-8200:LUP` (walk to the **second** cover spot), **`8300-8400:A` (one held HIDE, nothing else in the window)**, a **long** wait inside cover, `10400-10500:A` (emerge), `10600-12600:LUP`, with **a shot at the HUD label before and after every `A`** (`HIDE` vs `EMERGE` is the game's own state word — §5z 26's lesson). Probe **only** `TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:5000'` — **space-separated PCs**, because `shot_arm.ps1 -ArmEnv` splits on `,` and `;` (§5z 27e: a comma-separated PC list is rejected as "not NAME=VALUE", and dropping to one PC per run doubles the cost for nothing). The third run's `A` at 8 100 opened the **menu** rather than performing cover, so **the first thing to establish is whether the prompt at that spot reads `HIDE` at all** — if it does not, the character is not at the marker and the walk needs a steer first.
+>
+> **Validity rules this session paid for.** (i) **Handover 1 680 is necessary but NOT sufficient** for a driven-state comparison: two runs both reaching `Seq: Game` at 1 680 differed in per-frame PC from frame **2 040** under a 535 % host, so a driven A/B additionally requires the two runs' pictures to agree **up to the input difference** — which the pair above does, and which is what makes claim 1 a comparison instead of two anecdotes. (ii) A run whose handover is not 1 680 is **discarded, not interpreted** (`logs_ap/p7_hide2.log`, handover **1 380**, kept only as the evidence for this rule). (iii) `shot_arm.ps1` still **deletes every `d3d11_screenshot_*.ppm` before each run** — copy captures under the **guest frame** immediately, because the `.ppm` names are present counters.
+>
+> **Six things you must not do.** Do not re-lift the 459 chunks without checking by chunk hash. Do not trust a single-run profile comparison. Do not ship a change whose interleaved pairs disagree in sign. Do not re-open Land B, the index scan, or a "ceiling" computed by removing draws. Do not quote a frame time without **its host window, its workload, its population and its block budget**. Do not `git checkout` a file with uncommitted work — reverse the edit.
+>
+> **Truth about the docs:** this session's writes are `§5z 27`, the roadmap phase-6 row and its §6 log entry, `AGENTS.md` §0's table, and `docs/evidence/phase6/` (five new captures). **No source file, binary or reference hash was changed** — the tree is `82E8DB4F…` / `5E80CBA9…` exactly as inherited, and the gate was re-run rather than trusted.
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, sixth session entry point — THE GATE IS A MAP TRANSITION, THE FIELD IS PLAYABLE, `HIDE` IS A TWO-WAY LATCH, AND THE NEXT RUN IS SPECIFIED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 25 and 26** (the session this continues). §5z 22/23 are the budget and the CPU nulls.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
@@ -22003,3 +22023,139 @@ have now lost runs to this shape: first the script could not express a stick, th
 character was **in cover**, where movement is refused. The cheap guard is to make every drive test assert the state
 it thinks it is in — here the HUD prompt is on screen and names it (`HIDE` vs `EMERGE`), so one shot after the input
 settles the question instead of one theory.
+
+### 27. THE BLUE FRAME IS THE IN-GAME `MAIN MENU`'S FADE-IN, AND `B` IS WHAT ENTERS IT — the fade is held, not unfinished; the menu renders; and no map transition is dispatched (2026-11-16, sixth session)
+
+**Why this section exists.** §5z 26b left one question explicitly open — *"whether that blue is a fade it is holding
+or a frame it never finished"* — and it named two leads: test the same script **without** the `B` window, and enter the
+doorway. This session ran the B/no-B pair with the transition probe on, and the answer is unambiguous: **the blue is a
+fade the game is holding, and the `B` button is what starts it.** It also answers a question nobody had asked yet — what
+the blue actually *is* — by reaching the same screen far enough to see it.
+
+#### 27a. The inherited state, re-verified before anything was measured
+
+| check | result |
+|---|---|
+| `python tools/recomp_harness.py build-runner` | **`82E8DB4F…`** byte-identical (`Total chunks: 459 (0 to compile, 459 cached)`, `chunks '-march=x86-64-v3' support '-'`, link 1.32 s) |
+| `pwsh tools/host_quiet.ps1` | **FAIL every sample** — `ZenlessZoneZero` at **164 %**, later **535 %**, later 470 % of one core. Every absolute below is therefore a **state record** |
+| anchor, 300 frames, gate script, `TLS_AURORA=1 TLS_AURORA_PUBLISH=1` | **frame 270 CPU 6.25 ms** (`VBlank 0.01`, `Gfx/Present 5.11`, TCPU 6.27, `13 draw(s), 15 copy(s)/frame`, 30 publ.) — inside the 5-9 ms band |
+| `pwsh tools/asset_preflight.ps1` | **PASS**, 11.6 s: Boot at 180, Titl at 300, **516 vtx**, **StoreWatch 310 362 181**, **142 DVD lines** (fallback layer, "no aurora device" — expected) |
+| `pwsh tools/invariant.ps1 -Log logs_ap\gate_s7_start.log` | **PASS attempt 1**, handover **1 680**, popup **`B6342AEC…` 29.79** (bright 0), content **`E7745C6E…` 100.50** (bright 0.009), save **1 348 992 / 29 344**; **`block budget : 321000 blocks/frame — the cap, hit on 11 of 11 field rows (1890-2190)`** and **`reference : 321000 — the SHIPPED (cut) frame`** |
+| `pwsh tools/speed_report.ps1` on that log | renderer **AURORA (shared texture present, GPU quad)**, class **RENDER**; field **32.65 CPU + 8.90 Gfx = 42.35 ms / 23.6 fps / 101.7 ns/block**, light **19.80 / 50.5 fps at 23 draws**, heavy **61.15 / 16.4 fps at 16 230 draws**, deep 41.69 / 24.0 at 17 408; workload mean **8 863 draws, 9 copies/frame** over the 11 field rows. `Gfx/Present` **8.90 ms ⇒ the pipelined publish is armed** (a ~26 ms column would mean it is not) |
+
+Nothing was changed in the tree: no source edit, no rebuild of the DLL, no reference re-record. The gate was re-run
+rather than inherited.
+
+#### 27b. The `B` press is what enters the blue state — a frame-matched A/B
+
+Two runs, one binary, one instrument (`tools/shot_arm.ps1`), save deleted, `--minimized`, the gate script plus the field
+windows, **11 200 frames**. The *only* difference is the `8700-8800:B` window.
+
+| guest | `logs_ap/p7_spec_probe.log` (**with** `B`) | `logs_ap/p7_nob.log` (**without** `B`) |
+|---|---|---|
+| 5 200 | `F7918A89` 125.43 | `F7918A89` 125.43 |
+| 6 000 | `086D9F54` 131.72 | `086D9F54` 131.72 |
+| 6 600 | `6AB9C0FE` 117.04 | `6AB9C0FE` 117.04 |
+| 8 000 | `D176FFAA` 128.13 | `D176FFAA` 128.13 |
+| 8 600 | `E1BC6B9B` 128.51 | `E1BC6B9B` 128.51 |
+| **8 760** | **`E7BD0E29` 94.03 (65.00/103.00/124.00)** | `EFB2DEED` 127.94 |
+| 9 000 | `E7BD0E29` 94.03 | `89572930` 127.99 |
+| 9 600 | `E7BD0E29` 94.03 | `C4834561` 127.89 |
+| 10 400 | `E7BD0E29` 94.03 | `1D331052` 127.99 |
+| 11 000 | `E7BD0E29` 94.03 | `72045B7C` 129.23 |
+
+Both runs reached `Seq: Game` at **1 680**, both drew the same workload at guest 2 190 (**17 084 AuroraWork draws**), and
+they agree on **every** picture up to 8 600 — so this is a comparison, not two anecdotes. The divergence is **inside the
+`B` window**:
+
+* frames 8 700 → 8 730: `AuroraWork` **17 678 → 2 062 → 1 433 draw(s)/frame**, copies **6 → 27**;
+* the guest leaves `gx_beginQuadBatch+0x524` and settles in **`fn_801FEF40`** (`+0x104 … +0x120`) — a function in the
+  `thread_*` family (`thread_dispatchToQueue`, `thread_findTaskById`, `thread_findQueueTaskByName` are its neighbours);
+  `[TLS OSSleepThread] queue=0x807C6F60 lr=0x80071D08` prints there;
+* `[TLS LayoutTask::Draw] obj=0x812AFAE0 fc=0x6C000000 f100=1.00→0.00 fa0=15.00 cnt48=7` prints every 60th frame;
+* **0 `[TLS DVD]` reads** in the remaining 2 470 frames, and the presented picture is **byte-identical from 8 760 to
+  11 000** (2 240 + frames).
+
+The control is the stronger half: **without `B` the cave simply continues** to 11 100 at **16-17 k draws/frame**, with the
+picture changing every shot. So the blue is neither a budget artefact nor a fade the scene produces on its own — it is
+**the game's response to `B`**.
+
+#### 27c. What the blue IS: the in-game `MAIN MENU` before its fade completes
+
+The two answers above still left "a held fade of *what*" open, and it closed by accident, with a third run that pressed
+`A` rather than `B`. `logs_ap/p7_hide2b.log` (gate script, `A` held 8 100-8 350 and 9 200-9 450, `LUP` 9 500-11 500,
+handover **1 680**, **0** dumps):
+
+| guest | picture | note |
+|---|---|---|
+| 9 400 | **`E7BD0E29` 94.03** — the same uniform blue | the fade is *in progress* here too |
+| 9 600 | `4905C2ED` 127.50 | **the `MAIN MENU` is drawn** (`docs/evidence/phase6/menu_visible_9600.png`) |
+| 10 200 / 11 000 / 11 600 | `F68450AF` / `52E47141` / `08FBE0FC`, luma 103-114 | the menu, animating |
+
+And the display-list size is **the same in both states**: `[TLS GXCopyDisp] ... Captured 1 431-1 437 primitives,
+19 470-19 506 vertices` in the run that shows the menu and `... 1 434 primitives, 19 488 vertices` in the run that shows
+only blue. Two consequences, both of which save a session:
+
+* **the layout/UI path renders correctly under aurora.** A tempting hypothesis — that this screen travels through
+  `GXCopyDisp`, that aurora's handler is `STUB: display copy is not implemented`, and therefore that the menu is
+  invisible — is **dead on arrival**: aurora draws the menu with those same 1 434 primitives, and the stub prints 4 908
+  times during the *field* as well, where nothing is missing;
+* **§5z 26b's open question is answered: the blue is a fade the game is HOLDING.** It is the `MAIN MENU`'s background,
+  visible for as long as the fade takes, and it *does* complete in one run (~200 frames after the state began) and does
+  **not** complete in another (2 240 + frames). What makes the difference is unmeasured; the candidate is that the
+  `B`-entered state parks the guest in a queue wait (`fn_801FEF40` + `OSSleepThread`) so the fade's own driver never
+  advances. **Recorded as open, not as a mechanism.**
+
+**And this is the first time the in-game menu has been reached at the shipped 321 000-block budget** — §5z 26c's menu was
+recorded from a 1 521 000-block run (`logs_ap/p6_emerge.log` prints `1521000 blks` on its rows), which is worth knowing
+before anyone attributes that screen to the big budget.
+
+#### 27d. Still zero map transitions, and the corridor's blocker is a SECOND cover spot
+
+`TLS_DUMP_AT_PC` on **`80370B78`** (`world_startMapTransition`) + **`8036F268`** (`world_updateMapTransition`), with
+`<minframe>` **5 000** so the field is the only place it can fire, gives **0 dumps** in the `B` run and **0** in the
+no-`B` run; the third run added **`80370F8C`** (`world_advanceChapter`) and also gives **0**. That is now three
+independent driven runs — 11 200, 11 200 and 11 700 frames — with no transition requested, on top of §5z 25's two.
+
+The reason is now visible on screen rather than inferred. After the emerge at 6 300-6 550 and `LUP` for 2 000-2 500 frames,
+the character **stops at a boulder with the HUD offering `HIDE`** — guests 8 600 and 11 000 are the *same framing*
+(`E1BC6B9B` 128.51 vs `72045B7C` 129.23, the only difference being the idle animation), so `LUP` is being refused at a
+cover marker, exactly as §5z 25f described for the first boulder. **So the corridor is a sequence of cover spots, and the
+next tutorial action is a second `HIDE` at the second spot** — the run that was meant to perform it
+(`logs_ap/p7_hide2b.log`) instead had its `A` at 8 100 open the **menu**, which means the prompt at that moment was not
+`HIDE` (or not only `HIDE`). That is the first thing to check next, and the HUD label is the check.
+
+#### 27e. Two instrument/validity rules this session paid for
+
+1. **`shot_arm.ps1 -ArmEnv` splits on `,` and `;`**, so a comma-separated PC list in `TLS_DUMP_AT_PC` is rejected with
+   `-ArmEnv '8036F268:80004000:16:8:5000' is not NAME=VALUE` — the tool silently runs nothing and looks like a fast
+   failure. The runner's own parser ( `recomp/replacements.c`: `while (*p == ',' || *p == ' ') p++;` ) accepts **spaces**,
+   so `TLS_DUMP_AT_PC='80370B78 8036F268:80004000:16:8:5000'` covers two functions in one run. One line of that parser
+   saved two 8-minute runs.
+2. **Handover 1 680 is necessary but not sufficient.** `logs_ap/p7_hide2.log` and `logs_ap/p7_hide2b.log` both reached
+   `Seq: Game` at **1 680**, yet comparing their per-frame `PC:` samples with `p7_nob.log` shows the trajectories differ
+   from **frame 2 040** — *before* any script difference exists. Under a 535 %-loaded host the frame durations change, and
+   with them the guest's own time-dependent state. So:
+   * a run whose handover is not 1 680 is **discarded, not interpreted** (`p7_hide2.log`, handover **1 380**, survives only
+     as the evidence for this rule);
+   * a driven A/B additionally needs the two runs to agree on **the pictures up to the input difference** — which the
+     27b pair does and which is the whole reason its conclusion is safe. **A guest frame number is a state anchor only
+     between runs that agree this far**, which is the same lesson as §5v's addendum, one level up.
+
+#### 27f. What this leaves phase 6
+
+* **The exit criterion does not change**: a **map transition** — `world_startMapTransition` → `world_updateMapTransition`
+  (→ `world_advanceChapter`) — and it has still never been requested.
+* **The blocker is not rendering and not the transition system.** It is that the field is a corridor of **cover spots**
+  and the walk keeps arriving at one with `HIDE` on screen. The menu now openable at will (`B`) is also useful: it is a
+  state we can enter and leave deterministically, and closing it should be the way to prove the pad is being delivered
+  (`B` again, or `A` on a menu item) — a 200-frame check, not a 11 000-frame one.
+* **Next, in order**: (1) walk to the second cover spot and **shoot the HUD label** before pressing anything, to learn
+  whether it reads `HIDE` or `EMERGE` there; (2) perform the held `A` with **nothing else in the window** and shoot again
+  — if the label flips to `EMERGE` the character is in cover and the walk can continue after the second `A`; (3) if the
+  label does not flip, the character is not at the marker and the approach needs a steer (`LLEFT`/`LRIGHT`) first;
+  (4) only if a corridor end is reached and still nothing fires, go to the quest condition words
+  (`quest_evaluateConditions`: quest object in `r3`, condition block in `r5`/`r6`).
+* **And the host rule bites harder in this phase than in any other**: a driven field run is a *state* measurement, so it
+  needs a host quiet enough that two runs agree up to their input difference. On a loaded host, run the A/B pair anyway
+  and prefer the pair over the absolute — the 27b pair survived a 164 % host; the 27d third run did not survive 535 %.
