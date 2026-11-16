@@ -87,6 +87,25 @@ $scriptLine = Select-String -Path $Log -Pattern '\[Input\] deterministic script:
 if (-not $scriptLine) { Write-Host 'FAIL: the runner never took an input script - this run is not comparable' -ForegroundColor Red; exit 1 }
 Write-Host ($scriptLine.Line.Trim())
 
+# THE SCRIPT MUST HAVE LOADED IN FULL, AND THIS CHECK IS NOT OPTIONAL (2026-11-16, dossier 5z 27r).
+# `TLS_INPUT_SCRIPT_MAX` was 32 and the parser STOPPED at the cap without a word, so five late runs
+# silently lost their tails - `p8_dive.log` never pressed the `DIVE` at 28 000 at all, and a character
+# standing still was read for a session as "a blocked rock passage". The parser echoes one line per
+# entry it LOADED, so comparing that count with the spec is the only proof that an entry was applied.
+# A run that is short of its spec is not evidence: it fails here, before any shot is believed.
+$specEntries = @($ScriptSpec -split ',' | Where-Object { $_.Trim() -ne '' }).Count
+$loadedEntries = @(Select-String -Path $Log -Pattern '^\[Input\]\s+frames \d+-\d+ ->').Count
+if ($loadedEntries -ne $specEntries) {
+    Write-Host ("FAIL: the script has {0} entries but the parser loaded {1} - the run did NOT apply its tail (see 5z 27r)" -f $specEntries, $loadedEntries) -ForegroundColor Red
+    Select-String -Path $Log -Pattern '^\[Input\]\s+frames \d+-\d+ ->' | Select-Object -Last 1 | ForEach-Object { Write-Host ('       last entry applied: ' + $_.Line.Trim()) }
+    exit 1
+}
+if (Select-String -Path $Log -Pattern 'script entr' -Quiet) {
+    Write-Host 'FAIL: the runner warned that script entries were dropped - the run did NOT apply its tail' -ForegroundColor Red
+    exit 1
+}
+Write-Host ("script: {0} of {0} entries loaded" -f $loadedEntries)
+
 function Get-PpmStats {
     param([string]$Path, [int]$Step = 64)
     $b = [System.IO.File]::ReadAllBytes($Path)
@@ -138,9 +157,14 @@ foreach ($p in $paths) {
 }
 # guest frame N -> present N+k at this timeline; report the last $wanted.Count shots (the hard-coded
 # early ones are present-keyed and come first in the log).
+# A MISSING CAPTURE IS FATAL, NOT A WARNING (2026-11-16, 5z 27m/27r): the mapping below assumes "the
+# last N shots are the N requested frames", so one missed capture shifts every row by one and the table
+# reads as evidence with every frame mislabelled. Measured on p8_bprobe.log (last shot at -Frames).
 $tail = @($rows | Select-Object -Last $wanted.Count)
 if ($tail.Count -ne $wanted.Count) {
-    Write-Host ("WARNING: asked for {0} shots, the log names {1} - the mapping below is incomplete" -f $wanted.Count, $tail.Count) -ForegroundColor Yellow
+    Write-Host ("FAIL: asked for {0} shots, the log names {1} - every row below would be mislabelled" -f $wanted.Count, $tail.Count) -ForegroundColor Red
+    Write-Host '      (a shot requested at a guest frame >= -Frames is never captured: keep the last shot below it)'
+    exit 1
 }
 $out = @()
 for ($i = 0; $i -lt $tail.Count; $i++) {
@@ -150,6 +174,21 @@ for ($i = 0; $i -lt $tail.Count; $i++) {
     }
 }
 $out | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+
+# ARCHIVE THIS RUN'S CAPTURES UNDER ITS OWN LOG NAME, BEFORE ANYTHING ELSE DELETES THEM (2026-11-16,
+# 5z 27u). This tool deletes every d3d11_screenshot_*.ppm at the START of the next run, so a session
+# that launches a follow-up before converting loses the pixels permanently - measured: a 49 000-frame
+# run's three captures were gone when the control run started, and only the hash/luma table survived.
+# Copying here makes rule (iii) automatic: build/recomp/shots/<log name>/guest_<frame>.ppm.
+$archive = Join-Path $root (Join-Path 'build\recomp\shots' ([System.IO.Path]::GetFileNameWithoutExtension($Log)))
+New-Item -ItemType Directory -Force -Path $archive | Out-Null
+for ($i = 0; $i -lt $tail.Count; $i++) {
+    $src = Join-Path $root (Join-Path 'build\recomp' $tail[$i].File)
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $archive ("guest_{0}.ppm" -f $wanted[$i])) -Force
+    }
+}
+Write-Host ("captures archived: {0} -> guest_<frame>.ppm" -f $archive)
 $game = Select-String -Path $Log -Pattern '\[TLS Frame\s+(\d+)\] Seq: Game' | Select-Object -First 1
 if ($game) { Write-Host ("handover: guest frame " + $game.Matches[0].Groups[1].Value) }
 else { Write-Host 'handover: Seq: Game NEVER REACHED - this run is not comparable' -ForegroundColor Red }

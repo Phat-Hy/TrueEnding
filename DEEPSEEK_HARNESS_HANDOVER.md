@@ -22769,3 +22769,57 @@ first; then repeat `p8_walk3` and one control with the `LUP` window removed, and
 column and the hashes at 27 000-29 000 before interpreting anything past 29 000**. This session's lesson is
 that a null, a "blocked state" and a "dive" look identical in the picture column, and only the workload
 column separates them.
+
+#### 27u. On a quiet host the descent is a matched A/B at last: the `LUP` walks him out of a black cover nook into a bright area, and nothing else moves
+
+The pair 27t asked for was run on a host that **PASSed** `host_quiet.ps1`, with the present path the DLL's
+pipelined publish disarmed (`TLS_AURORA_SHARED_PIPE=0`) because **the pipe hung once on a quiet host** (see
+below). Both runs load their scripts in full: `p8_ctrl4.log` **34 of 34**, `p8_walk4.log` **35 of 35**, the
+only difference the last entry, `29000-48000:LUP`.
+
+| guest | **`p8_walk4`** (with `LUP`) | **`p8_ctrl4`** (no `LUP`) |
+|---|---|---|
+| 28 000 | `8306053A` 3.74 | `8306053A` 3.74 |
+| 30 000 | `8306053A` 3.74 | `8306053A` 3.74 |
+| 34 000 | `8306053A` 3.74 | `8306053A` 3.74 |
+| 37 000 | `8306053A` 3.74 | `8306053A` 3.74 |
+| **38 000** | **`39A0D7A2` 110.54** | `8306053A` 3.74 |
+| 39 000 | `066E53D2` 109.65 | `8306053A` 3.74 |
+| 41 000 | `D988D10F` 113.15 | — |
+| 48 000 | `08BB091A` 116.40 | — |
+
+**The two runs are frame-matched for 9 000 frames** — the same hash, frame after frame, from 28 000 to
+37 000 — and then **only the run holding `LUP` changes**. That is the first driven A/B in this descent whose
+two arms agree up to their input difference, and it says what 27r/27s/27t could not: **the `LUP` moves the
+character, the black frames are a cover nook he is walking *through*, and the `A` at 28 000 had nothing to do
+with it.**
+
+**And the black is a cover spot, not a frozen camera.** `8306053A` is the frame 27m recorded at guest 21 200
+with the **HUD reading `HIDE` and an `⟨a⟩` icon** — the same picture, three sessions apart
+(`docs/evidence/phase6/ctrl4_black_39000.png`). So at 28 000 the character stands at a cover spot with `HIDE`
+offered, the camera inside rock, and the **9 000-frame delay is the length of the dark passage**, not a wait
+for a timer: the workload column says he is *moving* from 29 000, with the camera inside the rock until it
+clears at 38 000.
+
+**The workload column agrees, and it is what made the earlier readings wrong**: idle in the nook is
+**11 393-11 407 draws** at CPU **5.6-6.2 ms**; from 39 000 it is **18 183-18 268 draws** at CPU
+**14.0-16.2 ms**. **0 map transitions and 0 DVD reads** in either run.
+
+**The pipe hang, and it is a real defect.** The first attempt at this run hung at guest **~2 022** with the
+window not responding and the log ending on
+`[AuroraShared] pipe: frame 1597 (slot 1) not submitted yet (newest 1598)`; the runner stayed alive and kept
+burning CPU. That message is a *non-blocking* hint in `aurora_live.cpp` (`tls_aurora_live_shared_pipe` returns
+0 and the caller presents the layer's frame), so the stall is **not** there — it is somewhere after it, with
+the render worker never submitting. It has happened **once in six runs**, only on a quiet host, so it is a
+race, not a systematic fault; `TLS_AURORA_SHARED_PIPE=0` completed both runs of the pair without it. **Work
+item: make the handshake bounded and fall back to the layer's frame with a loud count, so a hang can never
+again cost a 30-minute run.**
+
+**Two tools changed with this section, because the session's mistakes were tool-shaped.**
+`tools/shot_arm.ps1` now **fails a run whose parser echo count differs from its spec's entry count** (the
+check that would have caught 27q before a session was spent on it), **fails a run with a missing capture**
+instead of warning (a missing shot silently shifts every row, §5z 27m), and **archives every run's captures
+under `build/recomp/shots/<log name>/guest_<frame>.ppm`** — this session lost a 49 000-frame run's pixels to
+the next run's clean-up, which is exactly what rule (iii) says to prevent. `tools/host_quiet.ps1` now
+**ignores `tls_runner`**: it counted our own run as foreign load, so it FAILed for the whole duration of any
+run and read as "the host went busy mid-run".

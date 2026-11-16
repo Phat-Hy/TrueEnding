@@ -27,7 +27,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$self = @('pwsh', 'powershell', 'python', 'python3', 'conhost', 'WindowsTerminal', 'OpenConsole') + $Ignore
+# 2026-11-16 (dossier 5z 27t): `tls_runner` is OUR OWN run. Before this it was counted as "other
+# load", so the check FAILed for the whole duration of any run - which reads as "the host went busy
+# mid-run" and invites exactly the wrong conclusion. The check answers "is someone else competing with
+# the runner", so the runner itself is ignored here.
+$self = @('pwsh', 'powershell', 'python', 'python3', 'conhost', 'WindowsTerminal', 'OpenConsole',
+          'tls_runner') + $Ignore
 
 function Snapshot {
     $h = @{}
