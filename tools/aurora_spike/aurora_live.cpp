@@ -549,10 +549,52 @@ static void frame_impl(const void* fifo, uint32_t len, int want_readback, int* d
     uint32_t copies = 0, consumed = 0;
     g_liveRewritten.clear();
     const uint64_t drawsBefore = g_draws;
-    if (!rewrite_frame(static_cast<const uint8_t*>(fifo), len, 0, len, g_liveState,
+
+    /* THE PER-FRAME TAP BOUNDARY (2026-11-16, dossier §5z 27p). The host hands us the bytes the
+     * guest wrote during ONE frame, but the GX FIFO is a continuous stream: a draw's vertex payload
+     * is allowed to cross the frame end. rewrite_frame() used to report that as an adapter failure,
+     * this function skipped feed_fifo for the frame, and the NEXT frame then began with the tail of
+     * that draw, read as opcodes ("unknown opcode 0x42 at offset 0"; on the ledge rock's left branch
+     * the same tail reached aurora's parser as primitive 0xC0 and aborted the process).
+     *
+     * A split is not an error: the bytes from `consumed` to the end are the unfinished command.
+     * Carry them, rewrite and feed the complete prefix, and prepend them to the next frame's input.
+     * Each byte is then rewritten exactly once, and g_liveState advances only over the prefix. */
+    static std::vector<uint8_t> s_carry;
+    std::vector<uint8_t> joined;
+    const uint8_t* stream = static_cast<const uint8_t*>(fifo);
+    uint32_t stream_len = len;
+    if (!s_carry.empty()) {
+      joined.reserve(s_carry.size() + len);
+      joined.insert(joined.end(), s_carry.begin(), s_carry.end());
+      joined.insert(joined.end(), static_cast<const uint8_t*>(fifo),
+                    static_cast<const uint8_t*>(fifo) + len);
+      stream = joined.data();
+      stream_len = static_cast<uint32_t>(joined.size());
+      s_carry.clear();
+    }
+    if (!rewrite_frame(stream, stream_len, 0, stream_len, g_liveState,
                        g_liveRewritten, copies, consumed, err)) {
-      std::printf("[AuroraLive] adapter failed: %s\n", err.c_str());
-      std::fflush(stdout);
+      const bool split = consumed > 0 && consumed < stream_len &&
+                         (err.find("crosses the frame end") != std::string::npos ||
+                          err.find("truncated") != std::string::npos);
+      if (!split) {
+        std::printf("[AuroraLive] adapter failed: %s\n", err.c_str());
+        std::fflush(stdout);
+      } else {
+        s_carry.assign(stream + consumed, stream + stream_len);
+        if (!g_liveRewritten.empty()) {
+          feed_fifo(g_liveRewritten.data(), static_cast<uint32_t>(g_liveRewritten.size()));
+          if (draws_out) *draws_out = static_cast<int>(g_draws - drawsBefore);
+          if (rewritten_out) *rewritten_out = static_cast<int>(copies);
+        }
+        static int s_split_logs = 0;
+        if (++s_split_logs <= 5) {
+          std::printf("[AuroraLive] tap-boundary split: carried %u of %u bytes (%s)\n",
+                      static_cast<unsigned>(s_carry.size()), stream_len, err.c_str());
+          std::fflush(stdout);
+        }
+      }
     } else {
       if (g_feedSplitOn) {
         QueryPerformanceCounter(&fs_b);
@@ -572,7 +614,7 @@ static void frame_impl(const void* fifo, uint32_t len, int want_readback, int* d
       g_abDraws[g_abArm] += g_frameDraws;
       g_abDrawsN[g_abArm]++;
       if (rewritten_out) *rewritten_out = static_cast<int>(copies);
-      if (consumed != len) std::printf("[AuroraLive] adapter consumed %u of %u bytes\n", consumed, len);
+      if (consumed != stream_len) std::printf("[AuroraLive] adapter consumed %u of %u bytes\n", consumed, stream_len);
     }
   }
   if (want_readback && !shared) {

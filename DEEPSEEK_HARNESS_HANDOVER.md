@@ -22498,3 +22498,65 @@ earlier chamber (`docs/evidence/phase6/steer_corridor_end_39500.png`). **0 trans
 (unchanged since frame 1 980). So the right branch is stable but does not arrive anywhere in 11 900
 frames of forward walking; the next probe is a **steer inside the dark corridor**, or the carry-buffer
 fix before the left branch is used again.
+
+#### 27p. The tap-boundary carry is built, gated and tested — and it corrects the ledge's pictures: the prompt there is `DIVE`, not `HIDE`
+
+The fix named in 27o was built rather than deferred. It is a DLL change in the two files that own the
+adapter:
+
+* `tools/aurora_spike/aurora_live.cpp` (`frame_impl`): keep a `static std::vector<uint8_t> s_carry`; if
+  it is non-empty, prepend it to this frame's tapped bytes and rewrite the **joined** stream. If
+  `rewrite_frame` fails with a **split** (`err` contains `draw payload crosses the frame end` or
+  `truncated`, and `consumed > 0`), feed the rewritten **prefix** `[0, consumed)` and keep
+  `stream[consumed..end]` as the carry for the next frame; any other failure keeps the old
+  `adapter failed` + drop behaviour. Each byte is rewritten exactly once, and `g_liveState` advances
+  only over the prefix.
+* `tools/aurora_spike/aurora_replay.cpp`: the draw error now distinguishes the two cases that shared one
+  message. `vtxSize == 0` is still `draw with unknown vertex size` (a real format failure);
+  `vtxSize != 0 && i + total > size` is `draw payload crosses the frame end ...` (the split). The old
+  message called both "unknown vertex size" and printed the buffer length under the label `frame`, which
+  is why 27o's evidence read as a frame number.
+
+**Rebuilt:** `ninja libtls_aurora_live.dll` in `G:/Program/aurora-spike/build2`, DLL
+**`01D1556CC7F3B270947F8273E5AEAD9106080288FBCD57C1B6B4559A137572BE`** (58 950 486 B); the shipped
+`5E80CBA9…` is backed up as `logs_ap/dll_backup/libtls_aurora_live.dll.5E80CBA9`.
+
+**Gate:** **PASS attempt 1 at the unchanged LAND-A references** (`logs_ap/gate_carry.log`: handover
+**1 680**, popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344). So
+the gate's two frames **do not straddle** and the fix is picture-neutral there — measured, not assumed.
+
+**Test, and it is the branch that used to abort:** the `LLEFT` run repeated with the new DLL
+(`logs_ap/p8_carry_test.log`, 28 500 frames, handover **1 680**, **exit 0**) now passes guest **27 607**
+and reaches 28 500 with **no `FATAL`/`std::terminate`**. It prints **five** `tap-boundary split: carried
+N of M bytes` lines (19/282 176, 99/442 871, 291/469 814, 867/335 039, 5 955/340 127) — so at least five
+frames in the field straddled the boundary before guest 28 000 and are now **fed** instead of dropped.
+One unrelated failure remains: a single `adapter failed: vertex-size mirror desync` (a complete command
+whose next byte is not an opcode — a mirror/format disagreement, not a boundary), which still drops its
+frame and is its own work item.
+
+**The picture correction, and it is the important half.** The pre-crash captures are now different
+frames from the ones recorded in 27m, and the reason is the fix: frames that had been dropped were
+showing older content on the present pipeline. With the carry:
+
+| guest | 27m's capture (dropped-frame pipeline) | 27p's capture (fed) | HUD |
+|---|---|---|---|
+| 24 600 | 24 500: `C38D5050` 123.74 | **`E6A79352` 82.49** | **`DIVE`** |
+| 25 200 | `72236125` 129.82 | **`BEE2D9DB` 87.15** | — |
+| 26 800 | `DC77A33E` 129.34 | **`D4743444` 94.37** | **`EMERGE`** (in cover) |
+| 27 400 | `0AD6E987` 85.63 | **`8B64D347` 94.89** | — |
+| 28 000 | `28.50 / 534D5613` (right branch) | **`7D11D400` 102.29** | **`DIVE`** |
+
+So **the bright ledge is a `DIVE` point** (`docs/evidence/phase6/carry_ledge_DIVE_24600.png`), not the
+"HIDE spot" 27m recorded — the old label was a stale frame's. The character is crouched at the edge of a
+drop into the **floating-island chamber** the cover spots overlook; at 26 800 he is in cover
+(`EMERGE`), and at 28 000 he faces **another `DIVE`** on a white platform in that chamber
+(`docs/evidence/phase6/carry_platform_DIVE_28000.png`). **The earlier reading of the second `A`/`A` at
+this ledge was therefore reading stale labels**, and the "do not `A` twice" rule from 27m is **withdrawn
+as evidence** — it may still be good practice, but the state it was inferred from was not the guest's.
+
+**What is established now:** the adapter no longer aborts on the left branch; a draw may cross the
+per-frame boundary and is carried; the gate is unchanged; the field's pictures at the ledge are the
+guest's true frames and they name a **new action, `DIVE`**. **0 transitions and 0 DVD reads** in the
+test run, as before. **Next: act on `DIVE`** — a held `A` (the 27m script's A at 25 000 is the obvious
+candidate, but its effect has to be read from fresh frames now) or the stick — and follow the chamber
+down.

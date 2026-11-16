@@ -1143,9 +1143,20 @@ bool rewrite_frame(const uint8_t* in, uint32_t size, uint32_t begin, uint32_t li
       }
       const uint64_t total = 3ull + uint64_t(vcnt) * vtxSize;
       if (vtxSize == 0 || i + total > size) {
-        err = "draw with unknown vertex size at offset " + std::to_string(i) + " (fmt " +
-              std::to_string(fmt) + ", vcnt " + std::to_string(vcnt) + ", vtxsize " +
-              std::to_string(vtxSize) + ", frame " + std::to_string(size) + ")";
+        /* TWO DIFFERENT FAILURES, and the caller must be able to tell them apart (2026-11-16,
+         * dossier §5z 27p). `vtxSize == 0` is a format the mirror does not know - a real adapter
+         * failure. `i + total > size` with a known size is a complete draw whose payload continues
+         * past the end of THIS buffer, which is normal at a per-frame tap boundary: the host feeds
+         * one guest frame at a time while the GX FIFO is continuous. The old single message called
+         * both "unknown vertex size", so the boundary read as a format bug and the caller dropped
+         * the frame (then started the next one mid-command). */
+        err = (vtxSize != 0 && i + total > size)
+                  ? "draw payload crosses the frame end at offset " + std::to_string(i) + " (fmt " +
+                        std::to_string(fmt) + ", vcnt " + std::to_string(vcnt) + ", vtxsize " +
+                        std::to_string(vtxSize) + ", size " + std::to_string(size) + ")"
+                  : "draw with unknown vertex size at offset " + std::to_string(i) + " (fmt " +
+                        std::to_string(fmt) + ", vcnt " + std::to_string(vcnt) + ", vtxsize " +
+                        std::to_string(vtxSize) + ", size " + std::to_string(size) + ")";
         return false;
       }
       /* The byte right after a draw must be a command opcode; if it is not, the vertex-size
