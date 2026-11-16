@@ -22296,3 +22296,152 @@ It reproduces the earlier trajectory **exactly up to guest 12 600** (`0A124959`)
 **0 transitions again** (the seventh driven run). So the field's corridor is **at least four cover spots long**, the
 "hold `A`, hold `A`, walk" cycle **works at every one of them**, and blind forward walking from spot to spot is a
 treadmill: the next run should **steer toward the opening** (`LRIGHT` held after each emerge) rather than only walk.
+
+#### 27l. The specified steering run changes the route: the fourth spot is bypassed, and the corridor continues through a low passage into a large chamber
+
+The run 27k asked for was performed. It is the gate script plus, exactly as specified, `3900-5100:LUP`;
+`5200-5450:A`, `6300-6550:A`; `6600-7100:LRIGHT`, `7100-8800:LUP`; `8900-9100:A`, `10000-10200:A`;
+`10200-10700:LRIGHT`, `10700-12600:LUP`; `12700-12900:A`, `13800-14000:A`; `14000-14500:LRIGHT`,
+`14500-16800:LUP`, **17 000 frames**, `tools/shot_arm.ps1`, save deleted, `--minimized`, with
+`TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:5000'` (`logs_ap/p8_steer1.log`,
+handover **1 680**, **0 dumps**). Table: guest frame → hash / luma (`ppm` SHA-256 prefix; the same
+instrument as the 27b pair):
+
+| guest | hash | luma | guest | hash | luma |
+|---|---|---|---|---|---|
+| 5 200 | `F7918A89` | 125.43 | 12 600 | `A268CE66` | 99.11 |
+| 5 500 | `7E6A3993` | 131.73 | 13 000 | `A0C31157` | 104.19 |
+| 6 600 | `6AB9C0FE` | 117.04 | **14 100** | **`CDC4E887`** | **20.79** |
+| 9 000 | `014F67C0` | 98.91 | **16 300** | **`E9483D0F`** | **0.82** |
+| 9 200 | `49C7EEAA` | 99.04 | **16 800** | **`DD3E39A7`** | **42.83** |
+| 10 300 | `DE7191D1` | 108.16 | | | |
+
+**The first two rows are the control, and they match it exactly**: `F7918A89` at 5 200 and `6AB9C0FE` at
+6 600 are the 27b/27g control's own pictures, so this run is a comparison up to its input difference.
+**Then the steering changes everything.** At 12 600 the character is at a *different* cover spot from
+27k's (`A268CE66`, a silhouette in a narrow gap, `docs/evidence/phase6/steer_spot_12600.png`) with
+`HIDE` offered; the two `A`s work there as everywhere (`12 700-12 900` hides — `AuroraWork` freezes at
+**13 910-13 920** draw(s)/frame — and `13 800-14 000` emerges, 15 549); and then `LRIGHT` at
+14 000-14 500 turns the character **into a low passage** rather than onto the fourth spot:
+
+* **14 100** — the character is **on all fours in a dark passage** (`docs/evidence/phase6/steer_passage_14100.png`),
+  luma 20.79 against 104.19 at 13 000. The upper half of the frame is unlit cave, the floor is visible;
+* **16 300** — almost black, one bright sliver on the right (luma 0.82): the camera is inside rock;
+* **16 800** — a **large chamber** with a stone floor, pillars and a gothic structure at the right
+  (`docs/evidence/phase6/steer_chamber_16800.png`), luma 42.83.
+
+So **the fourth spot is not compulsory**: the right-hand route leaves the chain and enters a different
+piece of the same map. Three things say it is the same map, not a transition: **`Seq` stays `Game`**,
+**no `world_*MapTransition` is dispatched** (0 of 0 dumps), and **there are no DVD reads after frame
+1 980** — the chamber was already resident.
+
+**And the guest's own work halves at the passage.** The per-frame CPU falls **28.02 → 14.00 ms** between
+13 800 and 14 100, and from 14 100 every 60-frame `PC:` sample is **`0x805F50B0` (`SelectThread+0x150`,
+the OS idle loop)** through 17 000 — the guest finishes its work early and spins the rest of the
+321 000-block budget, while aurora still receives **15 000-19 000 draws/frame**. That is *not* a pause:
+the renderer and the placement of the character both keep changing. It is what a lighter scene (and a
+character inside a low passage) costs the guest, and it is the first time the field's own work has
+finished inside the budget without the guest being at the title.
+
+#### 27m. A blocked character looks like a cutscene; `LRIGHT` and `LLEFT` free him, and the route continues to a bright ledge with another cover spot
+
+The 27l run ended at 16 800, so two continuations extended it. Both are **frame-matched to 27l at the
+frames they share**, which is what makes them one trajectory rather than three anecdotes:
+
+* `logs_ap/p8_walk2.log` (26 000 frames, handover **1 680**) repeats 27l exactly and holds `LUP` from
+  16 800 to 25 000. Its shots at 9 000 / 12 600 / 14 100 / 16 300 / 16 800 are **byte-identical to 27l's**
+  (`014F67C0`, `A268CE66`, `CDC4E887`, `E9483D0F`, `DD3E39A7`).
+* `logs_ap/p8_bprobe.log` (25 000 frames, handover **1 680**) repeats that and adds the freeing steers.
+  Its 16 800 and 18 800 shots are byte-identical to `p8_walk2`'s (`DD3E39A7`, `11990447`).
+
+**What a blocked character looks like — and it is not a cutscene.** On the walk2 run the character
+crosses the chamber and stops at **≈18 600**, and from 16 800 to 25 000 the camera does not move: it
+stays at the passage mouth while he becomes a small figure across the floor (≈30 px tall at 21 000 and
+still at the same spot at 25 000, `docs/evidence/phase6/chamber_blocked_25000.png`). The draw count
+sits at **≈17 800-18 300**, `Seq` is `Game`, the main-loop update counter keeps running — and the
+picture is *nearly static*, which is exactly why "stuck" and "cutscene" have been confused. **The tell
+is the camera: it follows when he moves and freezes when he cannot, because the field's camera is
+pointer-driven, not a follow camera.** A 12-frame `B` press (`19000-19012:B`, `19800-19812:B`) does
+**nothing** — no menu, no blue fade — so a 12-frame `B` is not a state test; 27b's menu press was a
+**100-frame** window. Do not conclude "input is dead" from a short press.
+
+The bprobe run then freed him twice, with the two steers:
+
+| window | effect | picture |
+|---|---|---|
+| **`20400-20900:LRIGHT`** | the character turns and the **camera swings off the passing mouth for the first time**; the blocked state ends | 20 500: luma **61.94**, the camera now faces a rock and the gothic structure (`docs/evidence/phase6/steer_right_frees_20500.png`) |
+| **`20900-23000:LUP`** | walks him into a **cover nook**: the screen goes black (the camera is inside rock) but the **HUD reads `HIDE`** | 21 200: `8306053A`, luma **3.74** (`docs/evidence/phase6/steer_nook_HIDE_21200.png`); **byte-identical at 22 500** — `LUP` refused at the spot, as at every other one |
+| **`23000-23500:LLEFT`** | frees him from the nook; he **crawls out** (on all fours) | 23 500: luma **102.29** (`docs/evidence/phase6/steer_crawl_out_23500.png`) |
+| **`23500-25000:LUP`** | walks him onto a **bright ledge with another `HIDE` offered**; `AuroraWork` freezes at **18 738-18 743** from 23 550 | 24 500: luma **124.50** (`docs/evidence/phase6/steer_ledge_HIDE_24500.png`) |
+
+So the corridor is **not a simple chain** and the "hold `A`, hold `A`, walk" recipe is not the whole
+toolbox: at three separate obstacles this session the thing that advanced the state was a **steer after
+the emerge**, not another `A` — `LRIGHT` past the chamber wall, `LLEFT` out of the nook, and (below)
+around the ledge rock.
+
+**The ledge's cover spot works, and then teaches a new limit.** `logs_ap/p8_ledge.log` (38 000 frames,
+handover **1 680**) holds `LUP` from 23 500 and adds `25000-25250:A` + `26500-26750:A`. The first `A`
+hides him (**25 200: `EMERGE`**, `docs/evidence/phase6/steer_ledge_cover_25200.png`) and the second
+emerges him (**26 800: `HIDE`**, `docs/evidence/phase6/steer_ledge_emerged_26800.png`). `LUP` from
+27 000 then walks him **into the rock face** and refuses there (28 000 / 30 000 / 31 500 all `HIDE`, a
+walking pose against the rock). A *second* `A`/`A` pair at 33 000/34 500 **hides him and then does not
+emerge him**: 33 300 is `EMERGE`, and 34 800 / 36 000 / 37 500 are **all still `EMERGE`**, so the last
+`LUP` window moves nothing (`logs_ap/p8_ledge.log`, `docs/evidence/phase6/steer_ledge_rock_37500.png`).
+**A spot's cover may be usable once per tutorial step; a second hide at the same spot can leave the
+character in cover with no emerge.** The operational rule is therefore: **`A`, `A`, steer — do not
+`A` again at a spot that has already been worked.**
+
+**Two instrument facts this continuation paid for.**
+
+1. **The draw-count heuristic is not universal.** At this ledge the cover view **does not cull draws**
+   (`AuroraWork` is a constant **18 833-18 840** through standing, cover and the failed emerge), while
+   at 27g's spots cover culled ≈2 250 draws. The **HUD label is the direct read**; the draw count is a
+   spot-specific tell, not a state machine.
+2. **`shot_arm.ps1`'s "last N" mapping silently shifts every row if a requested capture is missed.**
+   A shot requested at a guest frame **equal to `-Frames`** is not captured (the run's last frame is
+   `Frames-1`), the tail then reaches back and includes one of the hard-coded present-counter captures
+   from below 1 800, and every requested frame is reported one row late. Measured on `p8_bprobe.log`
+   (25 000 frames, last shot 25 000): the first row was labelled 16 800 but was the **blue `E7BD0E29`
+   capture from present 1 800**, and the real 16 800 row was labelled 18 800. **Keep the last shot below
+   `-Frames`, and check a capture's `d3d11_screenshot_<present>.ppm` number against the guest frame
+   (the offset was a stable `+64` in every late-field run here) before believing the table.**
+
+**Still 0 map transitions**: three more driven runs (17 000 + 26 000 + 25 000/38 000 frames), the
+transition probe at `<minframe>` 5 000 in all of them, **0 dumps**, and **0 DVD reads after frame
+1 980**. The chamber and the ledge are the same map.
+
+#### 27n. The ledge rock forks: `LLEFT` ABORTS THE RENDERER at guest 27 607, `LRIGHT` survives and continues into a dark corridor
+
+The ledge run ended hidden at the rock, so the next run tried `LLEFT` around it (`logs_ap/p8_aroundrock.log`:
+the ledge `A`/`A` at 25 000/26 500, then `27000-27600:LLEFT`, `LUP` to 37 500, 38 000 frames). It did
+**not** finish: the runner exited **3** at guest frame **27 607**, seven frames after the steer window
+closed, with
+
+```
+[GX Prim FAST PATH MISSED] cmd=0x92 fmt=2 vcnt=34624 exp_vtx_sz=20 i=1 size=4 (needed 692484) frame=27607
+[AuroraLive] adapter failed: draw with unknown vertex size at offset 0 (fmt 2, vcnt 34624, vtxsize 20, frame 39435)
+[aurora FATAL aurora::gx::fifo] unsupported primitive type 192
+[aurora WARN aurora::gfx] Buffer mapping Aborted: Buffer was destroyed before mapping was resolved.
+[replay] std::terminate: 32 frame(s)
+```
+
+**That is a GX stream desync, not a picture finding: a draw arrives with `vcnt = 34 624` and only 4
+bytes of FIFO behind it (`size=4`, `needed 692 484`), and the next primitive decodes as `0xC0`.**
+Before the fatal, the same run had already logged `[AuroraLive] adapter failed: draw with unknown
+vertex size ... fmt 0, vcnt 4, vtxsize 20`, i.e. an adapter draw whose format it does not recognise —
+the candidate starting point for a minimal reproduction. **The run is invalid and is not interpreted.**
+It is recorded because a renderer abort is a parity defect in its own right, it is **not** caused by
+the probe (0 dumps) or by the `B` presses, and it names its own frame.
+
+**The other branch does not abort.** `logs_ap/p8_rightledge.log` repeats the run with
+`27000-27600:LRIGHT` and `LUP` to 30 500 (**31 000 frames, handover 1 680, exit 0**): the adapter logs
+**twelve** non-fatal `unknown vertex size` / `unknown opcode 0x42/0x43` failures and keeps going, the
+steer turns the camera (**27 400: luma 69.19**, `7A03F88B`) and the `LUP` walks the character into a
+**dark corridor** — **28 000 / 29 500 / 30 500 read luma 28.50 / 27.49 / 27.57** (`docs/evidence/phase6/steer_right_dark_30500.png`),
+`Seq` still `Game`, **0 transition dumps**. So at the ledge rock the two steers are qualitatively
+different — one desyncs the FIFO, one continues into the dark — and **the next probe is forward in
+that corridor**, not another `A` at the spot.
+
+**The state read, restated for the next session's scripts**: after the ledge `A`/`A` and the emerge,
+`LLEFT` is unsafe until the desync is understood; use `LRIGHT` + `LUP` and keep the last capture below
+`-Frames`. The transition probe and the 0-read finding are unchanged.
