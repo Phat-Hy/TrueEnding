@@ -31,7 +31,12 @@ param(
     [string]$Arm = '',
     [int]$Frames = 2900,
     [string]$Shots = '1900,2200,2500,2800',
-    [string]$ScriptSpec = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
+    [string]$ScriptSpec = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A',
+    # Re-read an EXISTING log instead of launching the runner: no save deletion, no shot cleanup,
+    # no run - it maps that log's captures to guest frames and re-archives them. Added because a
+    # finished run's labels were WRONG (see the double-present note below) and the pixels were still
+    # on disk: the fix has to be applicable to evidence already taken, not only to the next run.
+    [string]$AnalyzeLog = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,6 +71,12 @@ $label = if ($Arm) { $Arm } else { ($ArmEnv -join '; ') }
 if (-not $label) { $label = '(default renderer: aurora, shared present)' }
 
 New-Item -ItemType Directory -Force -Path (Split-Path (Join-Path $root $Log)) | Out-Null
+if ($AnalyzeLog) {
+    # Re-analysis of an existing log: nothing is deleted and nothing is launched, because the
+    # captures that log names still have to be on disk under build/recomp/.
+    $Log = $AnalyzeLog
+    Write-Host "ARM (re-analysed, no run): $AnalyzeLog"
+} else {
 # THE SAVE MUST GO (same rule as the gate, invariant 1's mechanism): with a save present the guest
 # boots through CONTINUE and every guest frame number means a different scene. Measured this session:
 # a run that left the save behind read luma 204 at guest 2800 where the gate's field frame reads
@@ -81,6 +92,7 @@ Get-ChildItem build\recomp\d3d11_screenshot_*.ppm -ErrorAction SilentlyContinue 
 Write-Host "ARM: $label"
 & build\recomp\tls_runner.exe --window --minimized --frames $Frames *> $Log
 Write-Host "log: $Log (exit $LASTEXITCODE)"
+}
 # The run is only usable if the runner says it took the script AND the guest reached the game; both
 # are printed by the runner and both have silently failed before (see the $ScriptSpec note above).
 $scriptLine = Select-String -Path $Log -Pattern '\[Input\] deterministic script:' | Select-Object -First 1
@@ -126,10 +138,13 @@ function Get-PpmStats {
         Sha = (Get-FileHash $Path -Algorithm SHA256).Hash.Substring(0, 8) }
 }
 
-# The shots this run actually wrote, in request order: guest 300 -> present 301, and so on. The
-# log names them, so the mapping never has to be assumed.
-$paths = @(Select-String -Path $Log -Pattern 'Dumped screenshot to (\S+\.ppm)' |
-           ForEach-Object { $_.Matches[0].Groups[1].Value } | ForEach-Object { Join-Path $root $_ })
+# The captures this run actually wrote, in log order, with the PRESENT counter from each file name.
+# The log names them, so the mapping never has to be assumed from an offset.
+$dumps = @(Select-String -Path $Log -Pattern 'Dumped screenshot to (\S+\.ppm)' | ForEach-Object {
+    $p = Join-Path $root $_.Matches[0].Groups[1].Value
+    $m = [regex]::Match($p, '_(\d+)\.ppm$')
+    if ($m.Success) { [pscustomobject]@{ Path = $p; Present = [int]$m.Groups[1].Value } }
+})
 $wanted = @($Shots -split ',' | ForEach-Object { [int]$_.Trim() })
 if (($wanted | Where-Object { $_ -le 1800 }).Count -gt 0) {
     Write-Host "FAIL: every shot frame must be > 1800 (see the SHOT LIST RULE in this file's header)" -ForegroundColor Red
@@ -137,41 +152,69 @@ if (($wanted | Where-Object { $_ -le 1800 }).Count -gt 0) {
 }
 # THE SHOT LIST MUST BE ASCENDING, AND THIS IS NOT A STYLE RULE (2026-11-16, 5z 22).
 # The runner writes its captures in CHRONOLOGICAL order (present counter), and the mapping below
-# assumes "the last N shots in the log are the N requested guest frames in request order". That is
-# only true when the request is ascending. Measured: `-Shots '3480,3490,3500,3510,3520,2780,...'`
-# (two blocks, out of order) printed guest 3480 against the capture of guest 2780 - a silent
-# mis-labelling of every row, and the tell was only that two rows did not match the gate's hashes.
-# Sorting is the fix and it is lossless: guest frame -> present counter is monotonic, so ascending
-# request order IS chronological capture order. A non-ascending list is reported, not rejected,
-# because silently reordering a caller's list is the same class of surprise in the other direction.
+# walks captures in log order against guest frames in ascending order. That is only true when the
+# request is ascending. Measured: `-Shots '3480,3490,3500,3510,3520,2780,...'` (two blocks, out of
+# order) printed guest 3480 against the capture of guest 2780 - a silent mis-labelling of every row,
+# and the tell was only that two rows did not match the gate's hashes. Sorting is the fix and it is
+# lossless: guest frame -> present counter is monotonic, so ascending request order IS chronological
+# capture order. A non-ascending list is reported, not rejected, because silently reordering a
+# caller's list is the same class of surprise in the other direction.
 $sorted = @($wanted | Sort-Object)
 if (($wanted -join ',') -ne ($sorted -join ',')) {
     Write-Host "NOTE: shot list was not ascending ($($wanted -join ',')); sorted to $($sorted -join ',') - the runner captures chronologically" -ForegroundColor Yellow
 }
 $wanted = $sorted
-$rows = @()
-foreach ($p in $paths) {
-    if (-not (Test-Path $p)) { continue }
-    $st = Get-PpmStats $p
-    if ($st) { $rows += $st }
+
+# ONE GUEST FRAME CAN PRESENT MORE THAN ONCE, AND THIS IS WHAT BROKE 5z 27x's READING
+# (2026-11-16, tenth session). p8_cardA asked for four guest frames (2800, 3200, 3600, 4000) and
+# the log named EIGHT captures, in pairs whose present counters are one apart:
+# 3345/3346, 3945/3946, 4545/4546, 5145/5146. The tutorial-card state presents the scene and then
+# the card within one guest frame, so a guest frame is a *run* of captures, not one file. The old
+# "the last N captures are the N requested frames" rule then read the last four files as
+# 2800/3200/3600/4000 when they were really 3600's and 4000's presents - `guest_2800.ppm` was
+# `17FAE3BC` (a FIELD present of guest 3600), and that mislabelled row is the entire basis of
+# "the card's timing varies between runs" (27x). Group captures whose present counters are
+# adjacent, and require the number of groups to equal the number of requested frames.
+$groupGap = 10   # our shot lists step >= 100 guest frames, so two groups are >= 100 counters apart
+$groups = New-Object System.Collections.ArrayList
+foreach ($d in $dumps) {
+    if ($groups.Count -eq 0 -or ($d.Present - $groups[$groups.Count - 1].Last) -gt $groupGap) {
+        [void]$groups.Add([pscustomobject]@{ Last = $d.Present; Dumps = (New-Object System.Collections.ArrayList) })
+        [void]$groups[$groups.Count - 1].Dumps.Add($d)
+    } else {
+        [void]$groups[$groups.Count - 1].Dumps.Add($d)
+        $groups[$groups.Count - 1].Last = $d.Present
+    }
 }
-# guest frame N -> present N+k at this timeline; report the last $wanted.Count shots (the hard-coded
-# early ones are present-keyed and come first in the log).
-# A MISSING CAPTURE IS FATAL, NOT A WARNING (2026-11-16, 5z 27m/27r): the mapping below assumes "the
-# last N shots are the N requested frames", so one missed capture shifts every row by one and the table
-# reads as evidence with every frame mislabelled. Measured on p8_bprobe.log (last shot at -Frames).
-$tail = @($rows | Select-Object -Last $wanted.Count)
+# guest frame N gets one GROUP of captures. The last capture in the group is the frame as it was
+# finally presented (the card over the scene while the card is up), so that is the row that is
+# reported; the earlier presents of the same guest frame are kept in the archive as `_p<k>`.
+# A MISSING CAPTURE IS FATAL, NOT A WARNING (2026-11-16, 5z 27m/27r): one missed capture shifts
+# every row by one and the table reads as evidence with every frame mislabelled. Measured on
+# p8_bprobe.log (last shot at -Frames), where the run never captured its final request.
+$tail = @($groups | Select-Object -Last $wanted.Count)
 if ($tail.Count -ne $wanted.Count) {
-    Write-Host ("FAIL: asked for {0} shots, the log names {1} - every row below would be mislabelled" -f $wanted.Count, $tail.Count) -ForegroundColor Red
+    Write-Host ("FAIL: asked for {0} shots, the log names {1} distinct capture point(s) - every row below would be mislabelled" -f $wanted.Count, $tail.Count) -ForegroundColor Red
     Write-Host '      (a shot requested at a guest frame >= -Frames is never captured: keep the last shot below it)'
     exit 1
 }
 $out = @()
 for ($i = 0; $i -lt $tail.Count; $i++) {
-    $out += [pscustomobject]@{
-        GuestFrame = $wanted[$i]; File = $tail[$i].File; Luma = $tail[$i].Luma
-        R = $tail[$i].R; G = $tail[$i].G; B = $tail[$i].B; Sha = $tail[$i].Sha
+    $g = $tail[$i]
+    $lastDump = $g.Dumps[$g.Dumps.Count - 1]
+    if (-not (Test-Path $lastDump.Path)) {
+        Write-Host ("FAIL: the log names {0} but the file is gone - cannot label this run" -f (Split-Path $lastDump.Path -Leaf)) -ForegroundColor Red
+        exit 1
     }
+    $st = Get-PpmStats $lastDump.Path
+    if (-not $st) { Write-Host ("FAIL: {0} is not a readable PPM" -f $lastDump.Path) -ForegroundColor Red; exit 1 }
+    $out += [pscustomobject]@{
+        GuestFrame = $wanted[$i]; File = $st.File; Pres = $g.Dumps.Count; Luma = $st.Luma
+        R = $st.R; G = $st.G; B = $st.B; Sha = $st.Sha
+    }
+}
+if (($out | Where-Object { $_.Pres -gt 1 }).Count -gt 0) {
+    Write-Host 'NOTE: some guest frames presented more than once (Pres > 1 - the card state presents scene then card); the row is the LAST present, the others are archived as guest_<frame>_p<k>.ppm' -ForegroundColor Yellow
 }
 $out | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 
@@ -179,16 +222,23 @@ $out | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 # 5z 27u). This tool deletes every d3d11_screenshot_*.ppm at the START of the next run, so a session
 # that launches a follow-up before converting loses the pixels permanently - measured: a 49 000-frame
 # run's three captures were gone when the control run started, and only the hash/luma table survived.
-# Copying here makes rule (iii) automatic: build/recomp/shots/<log name>/guest_<frame>.ppm.
+# Copying here makes rule (iii) automatic: build/recomp/shots/<log name>/guest_<frame>.ppm, with
+# guest_<frame>_p<k>.ppm for the extra presents of a frame that presented more than once.
 $archive = Join-Path $root (Join-Path 'build\recomp\shots' ([System.IO.Path]::GetFileNameWithoutExtension($Log)))
 New-Item -ItemType Directory -Force -Path $archive | Out-Null
+$copied = 0
 for ($i = 0; $i -lt $tail.Count; $i++) {
-    $src = Join-Path $root (Join-Path 'build\recomp' $tail[$i].File)
-    if (Test-Path $src) {
-        Copy-Item $src (Join-Path $archive ("guest_{0}.ppm" -f $wanted[$i])) -Force
+    $g = $tail[$i]
+    for ($k = 0; $k -lt $g.Dumps.Count; $k++) {
+        $src = $g.Dumps[$k].Path
+        if (-not (Test-Path $src)) { continue }
+        $leaf = if ($k -eq $g.Dumps.Count - 1) { "guest_{0}.ppm" -f $wanted[$i] }
+                else { "guest_{0}_p{1}.ppm" -f $wanted[$i], ($k + 1) }
+        Copy-Item $src (Join-Path $archive $leaf) -Force
+        $copied++
     }
 }
-Write-Host ("captures archived: {0} -> guest_<frame>.ppm" -f $archive)
+Write-Host ("captures archived: {0} -> {1} file(s)" -f $archive, $copied)
 $game = Select-String -Path $Log -Pattern '\[TLS Frame\s+(\d+)\] Seq: Game' | Select-Object -First 1
 if ($game) { Write-Host ("handover: guest frame " + $game.Matches[0].Groups[1].Value) }
 else { Write-Host 'handover: Seq: Game NEVER REACHED - this run is not comparable' -ForegroundColor Red }

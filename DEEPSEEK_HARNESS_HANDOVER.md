@@ -22932,3 +22932,107 @@ show its match, not assume it, and the draw-count column is the cheap way to che
   another run.** The next session's first job is to make the guest deterministic there — e.g. pin the tutorial
   card's frame by pressing nothing until it appears and then stepping one input at a time inside ONE run,
   rather than comparing two long runs.
+
+#### 27y. The card's captures were mislabelled by the tool: ONE guest frame can present TWICE, and `shot_arm`'s "last N captures" rule shifted every card row
+
+The archive added in 27u is what exposed this. It keeps every capture a run writes, so the file names
+(`d3d11_screenshot_<present>.ppm`) survive; reading them against the run's own request list showed that
+**`p8_cardA` asked for four guest frames and the log named EIGHT captures**, in pairs one present apart:
+
+| requested guest frame | captures (present counters) | what they are |
+|---|---|---|
+| 2 800 | `3345`, `3346` | the scene, then the card |
+| 3 200 | `3945`, `3946` | the scene, then the card |
+| 3 600 | `4545`, `4546` | the scene, then the card |
+| 4 000 | `5145`, `5146` | the scene, then the card |
+
+`TLS_SHOT_GUEST=1` keys a capture on the guest frame, so both captures in a pair happen while
+`g_runner_current_frame` is that frame: **the tutorial-card state presents the scene and then the card
+inside one guest frame**, two present counters one apart. The tool's rule was "the last N captures are
+the N requested frames in request order", so it read the last four files (`4545`, `4546`, `5145`,
+`5146`) as 2 800, 3 200, 3 600, 4 000. Every row was two frames late, and the archive inherited the
+shift — `guest_2800.ppm` was really guest **3 600's** first present (`17FAE3BC` / 52.07, the dark field),
+and `guest_3200.ppm` was guest 3 600's card present.
+
+**That mislabelled row is the whole of 27x's evidence that "the card's timing varies".** The table it
+published reads "2 800 -> `17FAE3BC` / 52.07, the field, not the card"; `17FAE3BC` is guest 3 600's
+scene present, and the card is in the very next file. Re-labelled properly, `p8_cardA` has the card at
+**all four** frames (2 800 `AEBB3F25` 195.79, then `8BDE1960` 195.87 three times, every one
+`Pres=2`), exactly as `p8_pipechk` does — so **"the field at 2 800 where the other run shows the card"
+is withdrawn; on these two runs the card is up at 2 800 in both.**
+
+**`p8_spot` was mislabelled the same way** (7 requested frames, 14 captures at `90083/90084` …
+`99083/99084`), so 27w's 74 000/75 000/80 000 table and `spot_7x000.png` names are shifted too — the
+*visual* conclusion (a held card) survives because every one of those captures is the same static page,
+but the frames they are attributed to do not. `p8_walk5` is **unaffected**: 19 requests, 19 captures,
+one per frame (`present = guest + 64`), and so are `p8_walk4`/`p8_ctrl4`.
+
+**The fix, in `tools/shot_arm.ps1`** (a tool change; no binary changed, no gate rerun needed): captures
+are grouped by their present counters — a gap of more than 10 counters starts a new group, and our shot
+lists step >= 100 guest frames, so groups cannot merge — and **the number of groups must equal the
+number of requested frames** or the run FAILs. The last capture of a group is the frame as it was
+finally presented (scene, then card), so that is the reported row and the earlier presents are archived
+as `guest_<frame>_p<k>.ppm`. A `-AnalyzeLog <log>` mode re-labels an existing log **without launching
+anything**, which is how the two archives above were repaired from the pixels still on disk.
+
+#### 27z. The card's APPEARANCE is the variable, not its timing — and the gate's own trajectory is one of the runs that never has it
+
+With the tool fixed, the card's presence was measured on every phase-6 run of this session and the last
+one, all on the same 8-entry gate prefix (guest frames, luma from `shot_arm`):
+
+| log | handover | guest 2 800 | card at 2 800? |
+|---|---|---|---|
+| `p8_pipechk` | 840 | `8BDE1960` 195.87 | **yes** |
+| `p8_cardA` | 600 | `708020B6` 52.94 (scene) + `AEBB3F25` 195.79 (card) | **yes** |
+| `p8_cprobe2` | 1 320 | `64B65FC4` 163.84 — the page **fading in** | **yes**, fully up by 3 200 |
+| `p8_card1` (the ladder) | 1 200 | `708020B6` 52.94 | no, to 3 600 |
+| `p8_cprobe1` | **1 680** | `CA211041` 38.17 | no |
+| `p8_cprobe3` | **1 680** | `CA211041` 38.17 | no, to 9 500 |
+
+**`CA211041` / 38.17 is the gate's own content reference.** Both handover-1 680 runs reproduce it frame
+for frame at guest 2 800 — with the pipelined present disarmed (`TLS_AURORA_SHARED_PIPE=0`), which is
+the configuration that pair was recorded in — so **the gate's trajectory is one of the runs that does
+not show the card at 2 800**. The reference is safe; it is the *other* runs that carry the card.
+
+**So the variable is whether the card appears at all, not when.** Absent, the run walks the field
+(`p8_cprobe3` drives 9 500 frames at 12-104 luma with no card); present, it **holds**: `p8_spot` sat in
+it from 36 000 to 80 460 (44 000 frames), and `p8_card2` from 2 400 to 7 600. That is what makes two
+long runs non-comparable, and it is sharper than 27x's "timing varies".
+
+**What the page actually says.** `p8_cprobe2`'s 2 800 frame is the **complete** page, which none of the
+earlier captures had caught (`docs/evidence/phase6/tutorial_card_fade_2800.png`): the parchment panel
+with an illustration of the character, the title **`Movement and Camera`**, and two lines —
+**"Use Ⓛ to move."** and **"Press ⓏL to reset the camera to a position behind the player character."** —
+plus a blinking **`SKIP Ⓨ`** prompt in the bottom-right corner. The blink is why the card's hashes
+differ between frames on an otherwise byte-identical page — `p8_card2` cycles `AEBB3F25` (prompt fully
+drawn) -> `8C6E0555` -> `55F8253B` -> `B07BBCED` -> `DCF45673` -> `8BDE1960` (prompt faded out) and
+back. **Ⓨ is the Classic Controller's Y**, which
+`recomp/replacements.c` maps from the Wiimote's `2` (`WPAD_BUTTON_2` -> `WPAD_CL_BUTTON_Y`, and the
+action mask's bit 11) — so `2` is the button the page advertises for skipping.
+
+**The card is an OVERLAY, and that kills 27x's cheap state detector.** In `p8_cardA` and `p8_card2`, every
+captured card frame still has the **scene drawn and presented underneath** — 19 3xx draws/frame, the
+same as the field — and the card is the *second* present of the frame (`Pres=2`). So **"`1 2xx` = card,
+`1 8xxx` = field" is withdrawn**: only some card windows read 1 2xx (`p8_spot` 36 000-80 460), because
+there the game had stopped drawing the scene; the opening card over a live scene reads 19 3xx. The
+draw-count column cannot decide whether the card is up.
+
+**And `2` does not dismiss it.** `p8_card2` pressed `2` **eight times** (3 000, 3 600, 4 200, 4 800,
+5 400, 6 000, 6 600, 7 200; 50 frames each, the parser echoing `core=0x00000100` for every one) and
+**every one of the 26 sampled frames from 2 400 to 7 600 is still the card** (195.79-195.87, `Pres=2`).
+The page's own advertised SKIP is therefore not the Wiimote's `2` in this state — or the skip needs the
+Classic Controller's `Y` itself, which the script can also send (`Y` -> `WPAD_CL_BUTTON_Y`) and which
+`p8_card3` now tries, together with the actions the page teaches (`LUP`, `ZL`), then `A`, `B`, `START`.
+
+**Two long runs, measured on the same instrument.** `p8_walk5` (no card) and `p8_spot` (card) agree
+**draw for draw at every sampled frame from 180 to 6 060** — and diverge at **6 090** (17 546 against
+16 827). `p8_spot` then enters short low-draw states from 7 650 and is in one continuously from
+**36 000 to 80 460** (1 049-1 700 draws/frame); `p8_walk5` stays at 16-19 k for all 76 000 frames. So
+the divergence is real, its onset is **6 090**, and at that frame *neither* run is in a low-draw state —
+the card's presence is invisible in this column, so it can neither be credited with nor excluded from
+the 6 090 split. What the pair does establish is that the "long runs drift" problem is not the card
+alone.
+
+*(Work item that this replaces: 27x's "the card's timing varies between runs" and its frame evidence;
+27w's 74 000/75 000/80 000 row numbers. The card's own `docs/evidence/phase6/spot_7x000.png` names stay
+as historical names but their guest frames are shifted by the same defect.)*
