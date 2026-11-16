@@ -22279,3 +22279,21 @@ periodic system, read once, looks exactly like its steady state and is easily mi
 cost one run and 3 000 dump files, and it is now the cheap way to answer "does this path ever carry anything else"
 for **any** PC: **`<max>` in the thousands, then histogram the dumped words** — not one dump interpreted as a trend.
 
+
+#### 27k. The chain continues past a THIRD cover spot — cycle 3 performed, a fourth spot reached
+
+One more driven run (`logs_ap/p7_cycle3.log`, handover **1 680**, 16 400 frames) repeated the recipe at the third spot
+the previous run stopped at: `A` held **12 700-12 900** (hide), `A` held **13 800-14 000** (emerge), `LUP` 14 000-16 200.
+It reproduces the earlier trajectory **exactly up to guest 12 600** (`0A124959`) and then:
+
+* **in cover from 12 900 to 13 800**: `AuroraWork` **frozen at 17 141-17 142 draw(s)/frame** — the precise freeze that
+  §5z 27g identified as the cover state, here at a third spot and therefore a different constant (17 141, not 15 25x);
+  the HUD reads **`EMERGE`** at 13 000 (`docs/evidence/phase6/cover_spot3_EMERGE_13000.png`);
+* **after the second `A`** the draw count varies again (15 883 → 14 915 → 15 612 → 14 713 …) = walking, and at guest
+  **16 300** the character stands at a **fourth** cover spot with **`HIDE`** offered, facing a columned corridor with a
+  **bright opening on the right** (`docs/evidence/phase6/fourth_spot_HIDE_16300.png`) — a different framing from the
+  12 600 shot, so the character has genuinely moved on.
+
+**0 transitions again** (the seventh driven run). So the field's corridor is **at least four cover spots long**, the
+"hold `A`, hold `A`, walk" cycle **works at every one of them**, and blind forward walking from spot to spot is a
+treadmill: the next run should **steer toward the opening** (`LRIGHT` held after each emerge) rather than only walk.
