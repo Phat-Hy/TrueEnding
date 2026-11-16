@@ -22445,3 +22445,56 @@ that corridor**, not another `A` at the spot.
 **The state read, restated for the next session's scripts**: after the ledge `A`/`A` and the emerge,
 `LLEFT` is unsafe until the desync is understood; use `LRIGHT` + `LUP` and keep the last capture below
 `-Frames`. The transition probe and the 0-read finding are unchanged.
+
+#### 27o. The abort's mechanism: a GX draw crosses the per-frame tap boundary, and the adapter reads the tail as a new command
+
+The forward run the last section asked for was performed (`logs_ap/p8_corridor.log`, 40 000 frames,
+handover **1 680**, **exit 0**, **0 transition dumps**). It does not abort — the right branch is stable —
+but it prints the same adapter failures, and **both ends of one boundary are visible in one log**:
+
+```
+[AuroraLive] adapter failed: draw with unknown vertex size at offset 1519677 (fmt 0, vcnt 4, vtxsize 20, frame 1519700)
+[AuroraLive] adapter failed: unknown opcode 0x42 at offset 0
+[AuroraLive] adapter failed: draw with unknown vertex size at offset 0 (fmt 1, vcnt 33203, vtxsize 20, frame 39226)
+```
+
+**The mechanism, read from the adapter's own source** (`tools/aurora_spike/aurora_replay.cpp` and
+`aurora_live.cpp`):
+
+* the host hands the DLL **one guest frame's tapped bytes at a time**, and `rewrite_frame()` assumes that
+  buffer holds **whole commands**. It sets `consumed = i` at each command and, for a draw, errors when
+  `i + 3 + vcnt*vtxsize > size` — the *payload crosses the end of the frame buffer*;
+* `live_frame()` sees the `false`, prints `adapter failed`, and **skips `feed_fifo` for that frame**;
+* the guest's GX FIFO is a **continuous byte stream**, so the next frame begins with the **tail of the
+  previous frame's draw**, which the adapter reads as a command header. That is the `offset 0` failure
+  with `vcnt 33203`, and the `unknown opcode 0x42/0x43 at offset 0` that follows it;
+* the numbers fit exactly: the draw at offset 1 519 677 in a **1 519 700-byte** buffer needs
+  `3 + 4*20 = 83` bytes, i.e. **60 bytes past the end**, and the next frame starts with those 60 bytes.
+
+**The `frame %u` field in that error message is not a guest frame — it prints `size`** (the buffer
+length; `aurora_replay.cpp`, `std::to_string(size)`). Read it as a byte count, or the message sends a
+reader hunting a frame that does not exist. And **this is our defect, not the game's stream**: a correct
+GX FIFO is allowed to put a draw across any boundary; only our per-frame tap is not.
+
+**The fatal in `p8_aroundrock.log` is the same class.** The adapter decodes the stream with aurora's
+own `gx::fifo` / `gx::command_processor` (the README's own description of `rewrite_frame`), so the tail
+bytes are parsed as commands there as well — `unsupported primitive type 192` is a vertex byte being
+read as a primitive opcode, and aurora's `FATAL` then aborts the process (`std::terminate`). Stated
+narrowly: the split-buffer mechanism is measured at both ends of the boundary; the fatal is the same
+split reaching a parser that aborts instead of returning an error.
+
+**The fix, not attempted here (a DLL change and a gate):** carry the unconsumed tail across frames — on
+a truncation, rewrite and feed the prefix `[0, consumed)` and prepend `in + consumed` to the next
+frame's input. That is exactly what `consumed` already records. It must be rebuilt
+(`ninja libtls_aurora_live.dll` in `G:/Program/aurora-spike/build2`), re-gated, and the gate's two
+frames are the test that they do not straddle (an assumption until measured). Until then **every frame
+whose stream straddles the boundary is dropped by the adapter** — a picture gap in the field, and the
+left branch's abort.
+
+**The corridor itself reached nothing.** From 27 600 to 39 500 the `LUP` walks a dark passage: luma
+**28.02 at 29 000 → 23.48 at 39 500**, `AuroraWork` essentially constant at **18 74x-18 80x**
+draw(s)/frame, and at 39 500 **no character is in frame** — the same left-behind/static camera as the
+earlier chamber (`docs/evidence/phase6/steer_corridor_end_39500.png`). **0 transitions, 0 DVD reads**
+(unchanged since frame 1 980). So the right branch is stable but does not arrive anywhere in 11 900
+frames of forward walking; the next probe is a **steer inside the dark corridor**, or the carry-buffer
+fix before the left branch is used again.
