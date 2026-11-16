@@ -2,7 +2,7 @@
 
 ## NEXT SESSION — START HERE
 
-> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, seventh session entry point — THE BLUE FRAME IS THE IN-GAME MAIN MENU'S FADE-IN, AND IT IS THE `B` BUTTON THAT ENTERS IT; STILL ZERO MAP TRANSITIONS; AND A LOADED HOST BREAKS GUEST-FRAME ANCHORING EVEN AT HANDOVER 1 680)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27** (this session) and **§5z 25/26** (the two it continues). §5z 22/23 are the budget and the CPU nulls.
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, seventh session entry point — THE BLUE FRAME IS THE IN-GAME MAIN MENU'S FADE-IN, AND IT IS THE `B` BUTTON THAT ENTERS IT; THE FIELD IS A CHAIN OF COVER SPOTS; A MAP TRANSITION IS SCENARIO COMMAND OPCODE 2, SO ITS TRIGGER IS MAP DATA; AND A LOADED HOST BREAKS GUEST-FRAME ANCHORING EVEN AT HANDOVER 1 680)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27** (this session) and **§5z 25/26** (the two it continues). §5z 22/23 are the budget and the CPU nulls.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
 >
@@ -14,13 +14,16 @@
 > 3. **The fade never completes on the `B` path**: 2 240+ frames byte-identical blue (8 760 → 11 000) with the guest inside **`fn_801FEF40`** (the `thread_*` queue-wait module, `[TLS OSSleepThread] queue=0x807C6F60 lr=0x80071D08`), 1 433 draws + 27 EFB copies/frame and **0 DVD reads**. Recorded as a stuck fade, mechanism open.
 > 4. **Still zero map transitions.** `TLS_DUMP_AT_PC` on `80370B78` (`world_startMapTransition`), `8036F268` (`world_updateMapTransition`) and — in the third run — `80370F8C` (`world_advanceChapter`) gives **0 dumps** in all three runs with `<minframe>` 5 000. **And the corridor's blocker is a second cover spot**: after emerging at 6 300-6 550 and walking, the character stands at a boulder with the HUD offering **`HIDE`** again (guests 8 600 and 11 000 are the same framing), refusing `LUP`.
 >
-> **The next run, specified.** `tools/shot_arm.ps1`, the gate script, then: `3900-5100:LUP` (to the boulder), `5200-5450:A` (hide), `6300-6550:A` (emerge), `6600-8200:LUP` (walk to the **second** cover spot), **`8300-8400:A` (one held HIDE, nothing else in the window)**, a **long** wait inside cover, `10400-10500:A` (emerge), `10600-12600:LUP`, with **a shot at the HUD label before and after every `A`** (`HIDE` vs `EMERGE` is the game's own state word — §5z 26's lesson). Probe **only** `TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:5000'` — **space-separated PCs**, because `shot_arm.ps1 -ArmEnv` splits on `,` and `;` (§5z 27e: a comma-separated PC list is rejected as "not NAME=VALUE", and dropping to one PC per run doubles the cost for nothing). The third run's `A` at 8 100 opened the **menu** rather than performing cover, so **the first thing to establish is whether the prompt at that spot reads `HIDE` at all** — if it does not, the character is not at the marker and the walk needs a steer first.
+> 5. **The recipe repeats, and the field is a CHAIN of cover spots (§5z 27g).** The run specified last session was done, twice, frame-matched to the B-less control (identical pictures at guests 5 200 / 6 600 / 8 000 / 8 600): held `A` at the **second** spot performs cover (`HIDE` at 8 600 → **`EMERGE`** at 9 000), the cover state freezes the frame and refuses `LUP` for 2 200 frames, and a **second** held `A` emerges and the character walks — then stops at a **third** spot with `HIDE` again. The cover view **culls ≈2 250 draws/frame** (17 5xx → 15 25x), so the draw count names the state. **Six driven runs now, still 0 transitions.**
+> 6. **The trigger is SCENARIO DATA, not a code path — and the instrument to watch it now exists (§5z 27i).** `world_startMapTransition` (`0x80370B78`) is a 0x58-byte **request setter**; the only function that issues it is **`fn_8039D3E0`**, switching on a command record's kind; that function is **entry 2 of a 12-byte-entry table at `0x8074F0B0`**, indexed by the record's first word, dispatched by **`fn_8039CF8C`** from the per-frame driver **`fn_80399148`**. **So a map transition is scenario command opcode 2.** Measured: the dispatcher runs **every ~2 frames** in the field and is handed the *same* record, **opcode `0x17` = 23**, at guest 5 000 — the scenario is looping on a variable op, not asking for a transition. **Watch it with `TLS_DUMP_AT_PC='8039CF8C:r5:40:8:<minframe>'`**: the first word of the dumped record is the opcode and `0x02` is a transition asking to happen; `max` 8 is consumed in ~16 frames, so **one `<minframe>` per run samples one moment**. **Also new: the boot never uses the machine either** — probing from `<minframe>` **0** through Boot → Title → New Game gives **0 dumps**, so the field's own load is not a `world_*MapTransition`.
+>
+> **The next run, specified — two, in this order.** **(1) The cheap one, for the scenario's state:** gate script + `3900-5100:LUP`, `5200-5450:A`, `6300-6550:A`, `6600-6900:LRIGHT`, `6900-8800:LUP`, `8900-9100:A` (hide at the second spot), `10000-10200:A` (emerge), `10200-12600:LUP`, **12 800 frames**, probing **only** `TLS_DUMP_AT_PC='8039CF8C:r5:40:8:10400'` — i.e. **after** the emerge while the character is walking — and compare its opcode with the `0x17` read at guest 5 000. If the opcode changes when the character moves, the scenario *is* following the player, and the next step is the same read at the moment `HIDE` is offered. **(2) The gameplay one:** the "hold `A` → hold `A` → walk" cycle **three times** (`5200/6300`, `8900/10000`, `11600/11750`) and walk to **14 000**, with a HUD shot after every cycle, to see whether the chain of cover spots ends. Keep `world_startMapTransition` and the dispatcher in **separate** runs (shared `<max>`), and `shot_arm.ps1 -ArmEnv`'s **space-separated** PC rule (§5z 27e).
 >
 > **Validity rules this session paid for.** (i) **Handover 1 680 is necessary but NOT sufficient** for a driven-state comparison: two runs both reaching `Seq: Game` at 1 680 differed in per-frame PC from frame **2 040** under a 535 % host, so a driven A/B additionally requires the two runs' pictures to agree **up to the input difference** — which the pair above does, and which is what makes claim 1 a comparison instead of two anecdotes. (ii) A run whose handover is not 1 680 is **discarded, not interpreted** (`logs_ap/p7_hide2.log`, handover **1 380**, kept only as the evidence for this rule). (iii) `shot_arm.ps1` still **deletes every `d3d11_screenshot_*.ppm` before each run** — copy captures under the **guest frame** immediately, because the `.ppm` names are present counters.
 >
 > **Six things you must not do.** Do not re-lift the 459 chunks without checking by chunk hash. Do not trust a single-run profile comparison. Do not ship a change whose interleaved pairs disagree in sign. Do not re-open Land B, the index scan, or a "ceiling" computed by removing draws. Do not quote a frame time without **its host window, its workload, its population and its block budget**. Do not `git checkout` a file with uncommitted work — reverse the edit.
 >
-> **Truth about the docs:** this session's writes are `§5z 27`, the roadmap phase-6 row and its §6 log entry, `AGENTS.md` §0's table, and `docs/evidence/phase6/` (five new captures). **No source file, binary or reference hash was changed** — the tree is `82E8DB4F…` / `5E80CBA9…` exactly as inherited, and the gate was re-run rather than trusted.
+> **Truth about the docs:** this session's writes are `§5z 27` (**27a-27i**), the roadmap phase-6 row and its §6 log entry, `AGENTS.md` §0's table, and **six new captures** in `docs/evidence/phase6/` (`b_press_blue_8760`, `menu_visible_9600`, `no_b_cave_11000`, `cover_spot2_HIDE_8600`, `cover_spot2_EMERGE_9000`, `third_spot_HIDE_12600`). **No source file, binary or reference hash was changed** — the tree is `82E8DB4F…` / `5E80CBA9…` exactly as inherited, and the gate was re-run rather than trusted.
 
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, sixth session entry point — THE GATE IS A MAP TRANSITION, THE FIELD IS PLAYABLE, `HIDE` IS A TWO-WAY LATCH, AND THE NEXT RUN IS SPECIFIED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 25 and 26** (the session this continues). §5z 22/23 are the budget and the CPU nulls.
 >
@@ -22159,3 +22162,70 @@ next tutorial action is a second `HIDE` at the second spot** — the run that wa
 * **And the host rule bites harder in this phase than in any other**: a driven field run is a *state* measurement, so it
   needs a host quiet enough that two runs agree up to their input difference. On a loaded host, run the A/B pair anyway
   and prefer the pair over the absolute — the 27b pair survived a 164 % host; the 27d third run did not survive 535 %.
+
+#### 27g. The cover recipe repeats, and the corridor is a CHAIN of cover spots
+
+The specified next step was to walk to the second cover spot and perform one held `A` with nothing else in the
+window. Two runs did it, and both are frame-matched to the B-less control — their pictures at guests **5 200 /
+6 600 / 8 000 / 8 600** are `F7918A89`, `6AB9C0FE`, `D176FFAA`, `E1BC6B9B`, **identical to `logs_ap/p7_nob.log`**,
+so only the new input differs:
+
+| run | what it does | HUD label | `AuroraWork` |
+|---|---|---|---|
+| `logs_ap/p7_hide2spot.log` (handover **1 680**) | `A` held **8 900-9 100** at the second spot, then `LUP` to 11 400 | **`HIDE`** at 8 600 → **`EMERGE`** at 9 000 (`docs/evidence/phase6/cover_spot2_EMERGE_9000.png`) | 17 506 → **15 251**/frame, then frozen at 15 251-15 255 for **2 200 frames** while `LUP` was held |
+| `logs_ap/p7_emerge2.log` (handover **1 680**) | same, plus a **second** held `A` at **10 000-10 200**, then `LUP` to 12 600 | `HIDE` again at 12 600, character **standing** (`docs/evidence/phase6/third_spot_HIDE_12600.png`) | 15 252 → **17 197** at 10 200, then varying **14 700-17 200** = the character walking |
+
+So **the recipe repeats**: held `A` hides at the second spot exactly as at the first, the cover state disables
+movement again (the draw count freezes *exactly*, and the presented frame is the same framing for 2 200 frames), and a
+**second** held `A` emerges and the character walks. At guest 12 600 it is standing at a **third** cover spot with
+`HIDE` offered. **The field is a chain of these**, which is why every earlier "hold forward" test stalled: at each
+spot `LUP` is refused until the latch is worked in both directions.
+
+Two reproducible details worth having: the cover view **culls ≈2 250 draws/frame** (17 5xx → 15 25x), so the draw
+count alone says which state the character is in; and the cover camera looks **out across a large chamber** with
+floating rock platforms and a bright sky, i.e. the spot overlooks the area beyond rather than facing a wall. The
+black regions in that view are a separate picture question, recorded and not investigated.
+
+**And still 0 map transitions** — that is now **six driven runs** (8 200, 11 200, 11 200, 11 600, 12 800 and 9 800
+frames) with `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` probed at
+`<minframe>` 5 000.
+
+#### 27h. The boot does not use the transition machine either — a probe nobody had run
+
+Every previous transition probe carried a `<minframe>` inside the field (3 900 or 5 000), so **the boot had never been
+watched**. It has now: `TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:0'` over **2 200 frames** — through
+Boot → Strap → Title → New Game → handover **1 680** — gives **0 dumps**. So the field's *own* load does not go
+through `world_*MapTransition` either: the machine is exclusively the **in-game** map transition, which is why
+"0 dispatches" is a statement about gameplay and not about the loader.
+
+#### 27i. A map transition is a SCENARIO COMMAND (opcode 2), so the trigger is map data — and here is the instrument
+
+This is the session's structural result, and it comes from `config/symbols.txt` + `asm/asm/`, no run needed:
+
+* **`world_startMapTransition` (`0x80370B78`) is a pure request setter.** The whole function is 0x58 bytes: it sets
+  `this+0x54F0 = 1` and fills a param block at `this+0x5620` — `+0x48 = 1`, `+0x4C = 1`, `+0x54 = arg3`,
+  `+0x58 = arg4`, `+0x5C = 0x3B9AC9FF`, `+0x6C = arg2 & 0xFF`, `+0x70 = arg2`, `+0x74 = f1`. It stands a request up;
+  `world_updateMapTransition` (`0x8036F268`) is the machine that consumes it.
+* **Exactly one function issues it: `fn_8039D3E0`**, and it is a *four-way* switch on the second word of a **command
+  record** (`record+0x8`): **kind 0 and 2 → `world_startMapTransition`, kind 1 and 3 → `world_reloadMapTransition`**
+  (`0x80370BD0`), with the target map id in `record+0xC` / `record+0x10` and a fade constant in `f1`.
+* **That function is entry 2 of a command table.** The entries are 12 bytes and live at **`0x8074F0B0`**
+  (`{0, 0xFFFFFFFF, handler}` × ≥111), and the dispatcher **`fn_8039CF8C`** reads `record[0]` as the **opcode**,
+  computes `table + opcode*12`, and calls the handler. `fn_8039D3E0` sits at **index 2**, so **a map transition is
+  command opcode 2** of the field's scenario interpreter.
+* **The per-frame driver is `fn_80399148`** (size 0x5EC): it calls `fn_8039CF8C(queue = this, ., command = this+0xD0)`
+  at `0x803996DC` and then inspects `0x8C(this)`. That call chain —
+  `fn_80399148 → fn_8039CF8C → (opcode 2) → fn_8039D3E0 → world_startMapTransition` — is the whole path.
+* **Measured in the field, and this is the new instrument:** `TLS_DUMP_AT_PC='8039CF8C:r5:40:8:5000'` dumps the
+  **command record** the dispatcher was handed. In `logs_ap/p7_cmdprobe.log` the dispatcher runs **every ~2 frames**
+  from 5 000 on, and the record is the **same every time**: `00000017 00000000 000003F7 00000002 00000000 00000000
+  000000D2 00000000 00000044 …` → **opcode `0x17` = 23** (`fn_803A03C8`: an object-variable operation on
+  *type 1015, index 2*; `[DumpAtPcSum] sum=777 nonzero=9/64`). So at guest 5 000 the scenario is **looping on one
+  variable command**, and it is *not* asking for a transition.
+* **The conclusion that changes the next session's plan:** a map transition is **not** a code path that can be found
+  and satisfied by reading code. It is a **command the map's scenario data decides to execute**, so the work is to
+  advance the scenario — and the way to see it coming, without waiting for `world_startMapTransition` to fire, is to
+  **watch the dispatcher's record**: `TLS_DUMP_AT_PC=8039CF8C:r5:40:8:<minframe>`, one run per moment, first word =
+  opcode, `0x02` = a map transition asking to happen. A `max` of 8 is consumed in ~16 frames because the dispatcher
+  polls every other frame, so a **later `<minframe>` is the only way to sample a later moment** — that is the cheaper
+  successor to 11 000-frame runs that only learn "still 0".
