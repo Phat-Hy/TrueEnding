@@ -15,15 +15,15 @@
 > 4. **Still zero map transitions.** `TLS_DUMP_AT_PC` on `80370B78` (`world_startMapTransition`), `8036F268` (`world_updateMapTransition`) and — in the third run — `80370F8C` (`world_advanceChapter`) gives **0 dumps** in all three runs with `<minframe>` 5 000. **And the corridor's blocker is a second cover spot**: after emerging at 6 300-6 550 and walking, the character stands at a boulder with the HUD offering **`HIDE`** again (guests 8 600 and 11 000 are the same framing), refusing `LUP`.
 >
 > 5. **The recipe repeats, and the field is a CHAIN of cover spots (§5z 27g).** The run specified last session was done, twice, frame-matched to the B-less control (identical pictures at guests 5 200 / 6 600 / 8 000 / 8 600): held `A` at the **second** spot performs cover (`HIDE` at 8 600 → **`EMERGE`** at 9 000), the cover state freezes the frame and refuses `LUP` for 2 200 frames, and a **second** held `A` emerges and the character walks — then stops at a **third** spot with `HIDE` again. The cover view **culls ≈2 250 draws/frame** (17 5xx → 15 25x), so the draw count names the state. **Six driven runs now, still 0 transitions.**
-> 6. **The trigger is SCENARIO DATA, not a code path — and the instrument to watch it now exists (§5z 27i).** `world_startMapTransition` (`0x80370B78`) is a 0x58-byte **request setter**; the only function that issues it is **`fn_8039D3E0`**, switching on a command record's kind; that function is **entry 2 of a 12-byte-entry table at `0x8074F0B0`**, indexed by the record's first word, dispatched by **`fn_8039CF8C`** from the per-frame driver **`fn_80399148`**. **So a map transition is scenario command opcode 2.** Measured: the dispatcher runs **every ~2 frames** in the field and is handed the *same* record, **opcode `0x17` = 23**, at guest 5 000 — the scenario is looping on a variable op, not asking for a transition. **Watch it with `TLS_DUMP_AT_PC='8039CF8C:r5:40:8:<minframe>'`**: the first word of the dumped record is the opcode and `0x02` is a transition asking to happen; `max` 8 is consumed in ~16 frames, so **one `<minframe>` per run samples one moment**. **Also new: the boot never uses the machine either** — probing from `<minframe>` **0** through Boot → Title → New Game gives **0 dumps**, so the field's own load is not a `world_*MapTransition`.
+> 6. **A map transition is SCENARIO COMMAND OPCODE 2 — the chain is static and measured; the *watch* is not (§5z 27i, corrected by 27j).** `world_startMapTransition` (`0x80370B78`) is a 0x58-byte **request setter**; its **only** issuer is **`fn_8039D3E0`**, a four-way switch on a command record's kind; that function is **entry 2 of a 12-byte-entry table at `0x8074F0B0`**, indexed by the record's first word, dispatched by **`fn_8039CF8C`**. So **a map transition is scenario command opcode 2**, and the trigger lives in map scenario data rather than in a code path that can be satisfied by reading code. **But the dispatcher's field stream is NOT the story script:** dumping **3 000** consecutive records over guests ~6 000-12 800 (`TLS_DUMP_AT_PC='8039CF8C:r5:40:3000:6000'`) gives **one distinct opcode — `0x17` (23) in 3 000 of 3 000**, byte-identical and from the same return address every 2 frames. **So do not watch the dispatcher for a transition** — it carries one fixed system update (§5z 27j). The reusable instrument lesson: `<max>` is **uncapped**, so a periodic path is measured by dumping **thousands** of records and **histogramming** their first word, never by reading one snapshot as a trend. **Also new: the boot never uses the transition machine** — probing from `<minframe>` **0** through Boot → Title → New Game gives **0 dumps**.
 >
-> **The next run, specified — two, in this order.** **(1) The cheap one, for the scenario's state:** gate script + `3900-5100:LUP`, `5200-5450:A`, `6300-6550:A`, `6600-6900:LRIGHT`, `6900-8800:LUP`, `8900-9100:A` (hide at the second spot), `10000-10200:A` (emerge), `10200-12600:LUP`, **12 800 frames**, probing **only** `TLS_DUMP_AT_PC='8039CF8C:r5:40:8:10400'` — i.e. **after** the emerge while the character is walking — and compare its opcode with the `0x17` read at guest 5 000. If the opcode changes when the character moves, the scenario *is* following the player, and the next step is the same read at the moment `HIDE` is offered. **(2) The gameplay one:** the "hold `A` → hold `A` → walk" cycle **three times** (`5200/6300`, `8900/10000`, `11600/11750`) and walk to **14 000**, with a HUD shot after every cycle, to see whether the chain of cover spots ends. Keep `world_startMapTransition` and the dispatcher in **separate** runs (shared `<max>`), and `shot_arm.ps1 -ArmEnv`'s **space-separated** PC rule (§5z 27e).
+> **The next run, specified — and it is gameplay, not instrumentation.** The two instrument leads are now spent: the transition probe (six driven runs, `<minframe>` 5 000) and the boot probe both give **0**, and the dispatcher read is corrected in §5z 27j. So: **the three-cycle cover walk.** Gate script, then `3900-5100:LUP`; **cycle 1** `5200-5450:A`, `6300-6550:A`; `6600-6900:LRIGHT`, `6900-8800:LUP`; **cycle 2** `8900-9100:A`, `10000-10200:A`; `10200-11600:LUP`; **cycle 3** `11600-11800:A`, `12800-13000:A`; `13000-14800:LUP`, **14 800 frames**, with a **HUD shot after every cycle** (`HIDE` vs `EMERGE` says which state the character is in — §5z 26's rule) and `<minframe>` 5 000 on `80370B78 8036F268 80370F8C`. Two things to watch in the log, both already printed: **`AuroraWork`** (a frozen ≈15 25x draw count means cover was not exited; 14.7-17.2 k means walking) and **whether the framing at 14 800 differs from 12 600** — if the chain never ends, the corridor needs a *steer* at one of the spots (`LLEFT`/`LRIGHT`) and the run to do next is the same cycle with the stick held for 400 frames after each emerge. **Do not spend another run on the dispatcher.**
 >
 > **Validity rules this session paid for.** (i) **Handover 1 680 is necessary but NOT sufficient** for a driven-state comparison: two runs both reaching `Seq: Game` at 1 680 differed in per-frame PC from frame **2 040** under a 535 % host, so a driven A/B additionally requires the two runs' pictures to agree **up to the input difference** — which the pair above does, and which is what makes claim 1 a comparison instead of two anecdotes. (ii) A run whose handover is not 1 680 is **discarded, not interpreted** (`logs_ap/p7_hide2.log`, handover **1 380**, kept only as the evidence for this rule). (iii) `shot_arm.ps1` still **deletes every `d3d11_screenshot_*.ppm` before each run** — copy captures under the **guest frame** immediately, because the `.ppm` names are present counters.
 >
 > **Six things you must not do.** Do not re-lift the 459 chunks without checking by chunk hash. Do not trust a single-run profile comparison. Do not ship a change whose interleaved pairs disagree in sign. Do not re-open Land B, the index scan, or a "ceiling" computed by removing draws. Do not quote a frame time without **its host window, its workload, its population and its block budget**. Do not `git checkout` a file with uncommitted work — reverse the edit.
 >
-> **Truth about the docs:** this session's writes are `§5z 27` (**27a-27i**), the roadmap phase-6 row and its §6 log entry, `AGENTS.md` §0's table, and **six new captures** in `docs/evidence/phase6/` (`b_press_blue_8760`, `menu_visible_9600`, `no_b_cave_11000`, `cover_spot2_HIDE_8600`, `cover_spot2_EMERGE_9000`, `third_spot_HIDE_12600`). **No source file, binary or reference hash was changed** — the tree is `82E8DB4F…` / `5E80CBA9…` exactly as inherited, and the gate was re-run rather than trusted.
+> **Truth about the docs:** this session's writes are `§5z 27` (**27a-27j**, including the correction in 27j), the roadmap phase-6 row and its §6 log entry, `AGENTS.md` §0's table, and **six new captures** in `docs/evidence/phase6/` (`b_press_blue_8760`, `menu_visible_9600`, `no_b_cave_11000`, `cover_spot2_HIDE_8600`, `cover_spot2_EMERGE_9000`, `third_spot_HIDE_12600`). **No source file, binary or reference hash was changed** — the tree is `82E8DB4F…` / `5E80CBA9…` exactly as inherited, and the gate was re-run rather than trusted.
 
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, sixth session entry point — THE GATE IS A MAP TRANSITION, THE FIELD IS PLAYABLE, `HIDE` IS A TWO-WAY LATCH, AND THE NEXT RUN IS SPECIFIED)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 25 and 26** (the session this continues). §5z 22/23 are the budget and the CPU nulls.
 >
@@ -22199,6 +22199,12 @@ through `world_*MapTransition` either: the machine is exclusively the **in-game*
 "0 dispatches" is a statement about gameplay and not about the loader.
 
 #### 27i. A map transition is a SCENARIO COMMAND (opcode 2), so the trigger is map data — and here is the instrument
+> **⚠️ READ §5z 27j BEFORE USING THE INSTRUMENT BELOW.** The *static* chain in 27i is measured and stands (setter, the
+> single issuer, table entry 2, the dispatcher). The *dynamic* half — "watch the dispatcher's record to see the story
+> script" — was then measured and is **WRONG**: over **3 000 consecutive dispatches** spanning the whole driven session
+> the record's opcode is **`0x17` every single time**. The field's dispatch stream carries **one** command, so it is
+> not the story script's cursor and watching it cannot show a transition coming. Kept in place because the static
+> facts are the useful half; the correction is 27j.
 
 This is the session's structural result, and it comes from `config/symbols.txt` + `asm/asm/`, no run needed:
 
@@ -22229,3 +22235,47 @@ This is the session's structural result, and it comes from `config/symbols.txt` 
   opcode, `0x02` = a map transition asking to happen. A `max` of 8 is consumed in ~16 frames because the dispatcher
   polls every other frame, so a **later `<minframe>` is the only way to sample a later moment** — that is the cheaper
   successor to 11 000-frame runs that only learn "still 0".
+
+
+#### 27j. CORRECTION — the field's dispatch stream carries ONE opcode, so the dispatcher is not the story script's cursor
+
+§5z 27i said, on one sample, that the scenario was "looping on one variable command" and that watching the dispatcher
+was the way to see a transition coming. That was one moment read as a stream. It has now been read as a stream, and the
+dynamic half of 27i is **withdrawn**.
+
+**Method.** `TLS_DUMP_AT_PC`'s `<max>` is **not capped** (`recomp/replacements.c`: `s_max = (mx > 0) ? mx : 1`), so
+instead of 8 dumps over 16 frames the probe can dump **every** dispatch in a window. One driven run
+(`logs_ap/p7_cmdstream.log`, gate script + two cover cycles + walk to 12 600, handover **1 680**) with
+
+```
+TLS_DUMP_AT_PC='8039CF8C:r5:40:3000:6000'
+```
+
+wrote **3 000** command records covering roughly guest **6 000 → 12 800** — the second cover spot, the hide, the
+emerge, and 2 400 frames of walking.
+
+**Result, and it is unambiguous: the histogram of the records' first word is `0x17` × 3 000 — one distinct opcode in
+3 000 dispatches.** Not "mostly 23": **only** 23, from dump #0 to dump #2999. The record itself is also byte-identical
+every time (`00000017 00000000 000003F7 00000002 00000000 00000000 000000D2 …`) and always at the same stack address
+(`r5 = 0x923E24E0`), called from the same return address (`lr = 0x803996E0`, i.e. `fn_80399148+0x594`) every **2**
+frames.
+
+**What that means, stated as narrowly as the evidence allows:**
+
+* the dispatcher `fn_8039CF8C`, its 12-byte table at `0x8074F0B0`, and `fn_8039D3E0` at **index 2** being the only
+  issuer of `world_startMapTransition` are **static facts and they stand**. If a map transition is ever requested, this
+  is the path it takes;
+* but the stream this path carries in the field is **one fixed per-2-frame system update**, not a script that advances.
+  So **the story script — the thing that would eventually emit opcode 2 — is not visible here at all, and this
+  instrument must not be used to "watch for a transition"**;
+* the seven *other* call sites of `fn_8039CF8C` (0x80398D80, 0x80398E40, 0x8039AA68, 0x803B075C, 0x803B1718,
+  0x803B26D4) were never observed firing in the field in this window, which is consistent with them being menu/scene
+  code rather than the field's driver;
+* so the useful residue of 27i is the **call chain**, not a watch. **What remains true is the on-screen conclusion of
+  27g**: the field is a chain of cover spots, and the game's own HUD names the state.
+
+**The instrument lesson, and it is the same one §5z 22 recorded for `shot_arm`'s shot list:** a *snapshot* of a
+periodic system, read once, looks exactly like its steady state and is easily mistaken for its state machine. The fix
+cost one run and 3 000 dump files, and it is now the cheap way to answer "does this path ever carry anything else"
+for **any** PC: **`<max>` in the thousands, then histogram the dumped words** — not one dump interpreted as a trend.
+
