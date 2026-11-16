@@ -528,7 +528,13 @@ static u32 s_controller_poll_count = 0;
  *
  * Frames are inclusive, buttons are separated by '+' (e.g. 700-710:A+DOWN).
  * ------------------------------------------------------------------------- */
-#define TLS_INPUT_SCRIPT_MAX 32
+/* 2026-11-16 (dossier 5z 27r): this was 32 and the parse loop STOPPED at it, silently. Every
+ * late-field script since 27m is longer than that - the descent alone needs 38 - so the tail of
+ * every one of them never reached the pad: `p8_dive.log` loaded only through `27600-28000:LUP`
+ * and its `DIVE` press at 28 000 was never applied, which is why the character stood still for
+ * 6 400 frames and why "a blocked rock passage" looked real. The cap is now 128 AND the loop
+ * walks the whole spec, reporting anything it cannot store, so truncation cannot be silent again. */
+#define TLS_INPUT_SCRIPT_MAX 128
 typedef struct {
     int start;
     int end;
@@ -623,7 +629,10 @@ static int tls_input_script_load(void) {
      * recorded. A second press therefore never reached the pad, which is what made
      * the title's fade gate look "first-press-only" (handover 5c.10). */
     const char* cursor = spec;
-    while (*cursor && s_script_count < TLS_INPUT_SCRIPT_MAX) {
+    /* Walk the WHOLE spec (2026-11-16, 5z 27r). The loop used to stop at the cap, so a long
+     * script lost its tail with no diagnostic at all - see the TLS_INPUT_SCRIPT_MAX note. */
+    int dropped = 0;
+    while (*cursor) {
         while (*cursor == ' ') cursor++;
         const char* item_end = strchr(cursor, ',');
         if (!item_end) item_end = cursor + strlen(cursor);
@@ -676,6 +685,7 @@ static int tls_input_script_load(void) {
             printf("[Input] script entry '%s' has no known button or stick direction\n", buttons);
             continue;
         }
+        if (s_script_count >= TLS_INPUT_SCRIPT_MAX) { dropped++; continue; }
         s_script[s_script_count].start = start;
         s_script[s_script_count].end = end;
         s_script[s_script_count].core = core;
@@ -685,6 +695,11 @@ static int tls_input_script_load(void) {
         /* 'A' on the Classic Controller maps to A|Y in this runner's keyboard table
          * (the game's own bindings expect the Y alias), so mirror it for scripts. */
         if (cl & WPAD_CL_BUTTON_A) s_script[s_script_count - 1].cl |= WPAD_CL_BUTTON_Y;
+    }
+    if (dropped) {
+        printf("[Input] WARNING: %d script entr%s dropped - TLS_INPUT_SCRIPT_MAX is %d. "
+               "A run with this warning did NOT apply its tail.\n",
+               dropped, dropped == 1 ? "y was" : "ies were", TLS_INPUT_SCRIPT_MAX);
     }
     for (int i = 0; i < s_script_count; i++) {
         printf("[Input]   frames %d-%d -> core=0x%08X cl=0x%08X\n",

@@ -1,27 +1,28 @@
 # DeepSeek Harness Handover Dossier: Project The Maybe(Not) Last Story
 
 ## NEXT SESSION — START HERE
-
-> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, eighth session entry point — THE DLL NOW CARRIES A GX DRAW ACROSS THE PER-FRAME TAP BOUNDARY; THE LEDGE'S TRUE PROMPT IS `DIVE`, NOT `HIDE`; AND THE `DIVE` ACTION LANDS IN A BLOCKED ROCK PASSAGE)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27l-27q** (this session's continuation of §5z 27; **27j is a correction of 27i and must be read with it**). §5z 22/23 are the budget and the CPU nulls.
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, ninth session entry point — THE `DIVE` WAS NEVER ACTUALLY PRESSED: `TLS_INPUT_SCRIPT` SILENTLY DROPPED EVERY ENTRY AFTER THE 32nd, SO "THE BLOCKED ROCK PASSAGE" IS A CHARACTER STANDING STILL — THE CAP IS NOW 128 AND LOUD, RUNNER `3D0D0EB7…`, AND THE `DIVE` PERFORMED FOR REAL PUTS HIM ON THE FLOOR OF THE FLOATING-ISLAND CHAMBER AND WALKING)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27r-27s** (this session: the truncation, the fix, and the first real `DIVE`), with 27l-27p as the still-valid history and **27q withdrawn**. §5z 22/23 are the budget and the CPU nulls.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
 >
-> **State.** Runner **`82E8DB4F…`** (unchanged), DLL **`01D1556C…`** (rebuilt this session — the tap-boundary carry; the shipped `5E80CBA9…` is backed up as `logs_ap/dll_backup/libtls_aurora_live.dll.5E80CBA9`), `asset_preflight.ps1` **PASS at 310 362 181**, gate **PASS attempt 1** at handover **1 680** — popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 — with **`block budget : 321000`** and the shipped cut-frame pair. **The carry fix left the gate's references unchanged** (`logs_ap/gate_carry.log`). `host_quiet.ps1` must pass before every run (§0 host rule).
+> **State.** Runner **`3D0D0EB7…`** (rebuilt this session: the input-script cap; `82E8DB4F…` is backed up as `logs_ap/runner_backup/tls_runner.exe.82E8DB4F`), DLL **`01D1556C…`** (unchanged), `asset_preflight.ps1` **PASS at 310 362 181**, gate **PASS attempt 1** at handover **1 680** — popup **`B6342AEC…` 29.79**, content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 (`logs_ap/gate_script_cap.log`, TSV row 1) — with **`block budget : 321000`** and the shipped cut-frame pair. `host_quiet.ps1` must pass before every run (§0 host rule); **this session's runs did not**, so their timing columns are reconnaissance.
 >
-> **What §5z 27l-27q established.**
-> 1. **The steering run leaves the cover chain.** The run §5z 27k specified (`p8_steer1.log`, 17 000 frames, handover 1 680) is **frame-matched to the 27b control at 5 200/6 600** (`F7918A89`/`6AB9C0FE`) and to its continuations at 9 000/12 600/14 100/16 300/16 800 (`014F67C0`/`A268CE66`/`CDC4E887`/`E9483D0F`/`DD3E39A7`). At 12 600 it works a different spot (`HIDE`→`EMERGE`, draws freeze at **13 910**); `LRIGHT` at 14 000 turns into a **low passage** (14 100: on all fours, guest CPU **28 → 14 ms**); **16 800 is a large chamber**, not the control's fourth spot. So **the fourth spot is bypassable**.
-> 2. **A blocked character looks exactly like a cutscene** (static camera, ≈15 ms CPU, `SelectThread` samples, 17-18 k draws still fed). `LRIGHT` 20 400-20 900 freed him; `LUP` reached a black cover nook (HUD `HIDE`, byte-identical at 21 200/22 500); `LLEFT` 23 000-23 500 freed him; and at 24 500 he reached a bright ledge. **Steering after the emerge is the tool; blind walking is a treadmill.**
-> 3. **The adapter abort was a GX draw crossing the per-frame tap boundary — and it is FIXED.** `rewrite_frame` errored when `i + 3 + vcnt*vtxsize > size`, `live_frame` dropped the frame, and the next frame began with the draw's tail read as opcodes (`offset 0`, `unknown opcode 0x42/0x43`); on the ledge rock's `LLEFT` branch the tail reached aurora as primitive `0xC0` and aborted. **`aurora_live.cpp` now carries the unfinished tail to the next frame and feeds the completed prefix; `aurora_replay.cpp` distinguishes `draw payload crosses the frame end` from a genuine unknown vertex size.** DLL `01D1556C…`; **the `LLEFT` branch that aborted at guest 27 607 now reaches 28 500 with exit 0** (`p8_carry_test.log`, five `tap-boundary split` lines); one unrelated `vertex-size mirror desync` remains (its own work item).
-> 4. **The pictures at the ledge are corrected, and the old reading was wrong.** Dropped frames had been showing older content; with the carry, **the prompt at 24 600 is `DIVE`**, 26 800 is `EMERGE`, 28 000 is another `DIVE` on a white platform in the floating-island chamber. **27m's "bright ledge with another HIDE" and its "do not `A` twice" rule are withdrawn as evidence** — they were read from stale frames.
-> 5. **The `DIVE` action was performed at 28 000, and it lands in a blocked rock passage.** `p8_dive.log` (34 000 frames, handover 1 680, exit 0): the `A` repositions the character; **28 300-33 500 is static** (luma 54.71 → 54.67, near-identical hashes, **no HUD**, `LUP` 29 000-33 000 moves nothing). So `DIVE` is a real context action, but the landing needs a steer. **0 transitions, 0 dumps.**
+> **What §5z 27r-27s established.**
+> 1. **Every "blocked / unresponsive" reading of the dive landing was a HARNESS artifact.** `TLS_INPUT_SCRIPT_MAX` was **32** and the load loop *stopped parsing at the cap and printed nothing*. Five late phase-6 logs were truncated (dive 35→32, scout 38→32, live 38→32, ledge 34→32, aroundrock 37→32); the ≤32-entry logs (steer1 21, walk2 22, bprobe 28, rightledge 32, corridor 32, carry_test 32) are unaffected. `p8_live.log`'s `TLS_PAD_PROBE` shows it directly: the host `core_hold` carries every scripted button window up to 26 750 and then reads `0x0000` for **3 886 consecutive lines**.
+> 2. **Withdrawn:** **27q in full** (the `DIVE` was never pressed — "it lands in a blocked rock passage" describes a character standing still, and the frame 27q compared was one frame of walking), **27m's "a second hide at the same spot can leave the character in cover with no emerge"** (only the first `A` of the pair reached the pad), and **27n's "`LUP` to 37 500"** (it was 30 200).
+> 3. **The fix is one constant plus a warning.** Cap **32 → 128**, the parser now walks the whole spec, and it prints `[Input] WARNING: N script entries were dropped` if it cannot store one. **Gate PASS attempt 1 at the unchanged references** — the gate's own script is 8 entries, so the change is inert there: measured, not assumed.
+> 4. **The `DIVE` now happens** (`logs_ap/p8_dive2.log`, 34 000 frames, handover **1 680**, exit 0, **35/35** entries, **0 transitions, 0 adapter failures, 0 carry splits**): 28 000 reads **`5132F659` / 41.31** against the truncated control's `74FF8453` / 55.47, and every later frame differs — CPU **15-21 ms**, **16 000-18 000 draws/frame** (the field's workload, not the parked state's 11 398 at 7.71 ms). He lands on the chamber's **stone floor** (28 300) and walks a **boulder gap with a black void beyond** (31 000). **`DIVE` is the way down out of the floating-island chamber.**
 >
-> **The next run, specified.** Read the passage before moving: the §5z 27q script to 27 600 (`...23500-25000:LUP,25000-25250:A,26500-26750:A,27000-27600:LLEFT,27600-28000:LUP,28000-28250:A`), then **`29000-30000:RRIGHT`** (camera right — it moves nothing) with shots at 29 500 and 30 000, **`30000-31000:RLEFT`** back, then **`31000-31600:LLEFT` + `31600-35000:LUP`** (swap to `LRIGHT` if the scout shows the gap running the other way), **35 000 frames**, shots every 500-1 000 from 28 000, and the same probe `TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:5000'`. **Keep the last shot below `-Frames`** — a shot at the frame count is missed and shifts `shot_arm`'s whole table (§5z 27m).
+> **The next run, specified.** Extend the walk: the `p8_dive2` script with its last window changed to `29000-48000:LUP`, **-Frames 49000**, shots every 1 000 from 30 000 (**last at 48 000 — below `-Frames`**, §5z 27m), and the same probe `TLS_DUMP_AT_PC='80370B78 8036F268 80370F8C:80004000:16:8:5000'` plus `TLS_PAD_PROBE=1`. **Before interpreting any run, count the `[Input] frames` echoes against the spec's entries and refuse the run if they differ** — that check is what this session was missing. Then watch the three transition PCs: the chamber floor is where a map transition would take him off this map.
 >
-> **Validity rules (all paid for).** (i) **Handover 1 680 is necessary but not sufficient** — a driven A/B needs the two runs' pictures to agree **up to the input difference** (the carry test and the dive run differ exactly at 28 000, where the `A` starts). (ii) A run whose handover is not 1 680 is discarded, not interpreted. (iii) `shot_arm.ps1` deletes every `d3d11_screenshot_*.ppm` before each run — copy captures under the guest frame immediately. (iv) `TLS_DUMP_AT_PC`'s `<max>` is uncapped. (v) `shot_arm`'s last-N mapping silently shifts every row if a requested capture is missed.
+> **Validity rules (all paid for).** (i) Handover 1 680 is necessary but not sufficient — a driven A/B also needs the two runs' pictures to agree up to the input difference. (ii) A run whose handover is not 1 680 is discarded, not interpreted. (iii) `shot_arm.ps1` deletes every `d3d11_screenshot_*.ppm` before each run — copy captures under the guest frame immediately. (iv) `TLS_DUMP_AT_PC`'s `<max>` is uncapped. (v) `shot_arm`'s last-N mapping silently shifts every row if a requested capture is missed. (vi) **The parser echo is the only proof a script entry was applied** — a cap, a typo or an unknown button name all look exactly like "the game ignored the input". (vii) `pad284` on the per-frame line is `*(PadManager+0x284)`, a readiness flag (always `0x1`) — **not** input state.
 >
-> **Do not:** re-lift the 459 chunks without a chunk-hash check; trust a single-run profile pair; ship a change whose interleaved pairs disagree in sign; re-open Land B, the index scan, or a ceiling computed by removing draws; quote a frame time without host window/workload/population/block budget; `git checkout` a file with uncommitted work; **re-open the tap-boundary fix** (it is gated) or **read `HIDE`/`EMERGE` from pre-carry captures**.
+> **Do not:** re-lift the 459 chunks without a chunk-hash check; trust a single-run profile pair; ship a change whose interleaved pairs disagree in sign; re-open Land B, the index scan, or a ceiling computed by removing draws; quote a frame time without host window/workload/population/block budget; `git checkout` a file with uncommitted work; re-open the tap-boundary fix (it is gated); or read any "blocked/unresponsive" conclusion from a run whose script was not echo-counted.
 >
-> **Truth about the docs.** This session's writes are **§5z 27l-27q**, the roadmap phase-6 row with its **§6 entries for 27l-27m/27n/27o/27p/27q**, `AGENTS.md` §0's binaries/picture/next-action, `docs/CANONICAL_HASHES.md`'s new DLL row, and **19 new captures** in `docs/evidence/phase6/`. Committed **`620038de`**, **`ccc6301e`**, **`e7b46392`**, **`42d8e7a7`**; `tools/mission_check.ps1` **PASSes**. `AGENTS.md` was compacted (two superseded binary rows → a pointer to `docs/CANONICAL_HASHES.md`) to get back under the workspace instruction budget — 52 KB, fully visible.
+> **Truth about the docs.** This session's writes are **§5z 27r-27s**, the roadmap phase-6 row with its **§6 entry**, `AGENTS.md` §0's binaries/picture/next-action/state, `docs/CANONICAL_HASHES.md`'s new runner row, and **14 new captures** in `docs/evidence/phase6/` (9 from the scout run, 5 from the `DIVE`). `tools/mission_check.ps1` **PASSes**.
+>
+> **Host note.** `host_quiet.ps1` FAILed before and during these runs (two `B2B Studio` processes at ~3 cores). The pictures are still comparable **within** each run and against earlier logs (28 000 is byte-identical across runs) and every handover is **1 680**, but **no frame time from this session may be quoted**.
+>
 
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-16, seventh session entry point — SUPERSEDED by the block above; kept as history — THE BLUE FRAME IS THE IN-GAME `MAIN MENU`'S FADE-IN AND `B` ENTERS IT; THE FIELD IS A CHAIN OF AT LEAST FOUR COVER SPOTS WORKED BY "HOLD `A`, HOLD `A`, WALK"; A MAP TRANSITION IS SCENARIO COMMAND OPCODE 2, SO ITS TRIGGER IS MAP DATA; AND A LOADED HOST BREAKS GUEST-FRAME ANCHORING EVEN AT HANDOVER 1 680)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27** (this session, 27a-27k — **27j is a correction of 27i and must be read with it**) and **§5z 25/26** (the two it continues). §5z 22/23 are the budget and the CPU nulls.
 >
@@ -22604,3 +22605,117 @@ real interaction, but pressing `A` at it is not the whole descent: the landing n
 steer in the passage** (`LLEFT`/`LRIGHT`), or use the **camera scout** (`RRIGHT`/`RLEFT` for a window,
 which moves nothing) to learn which way the gap runs before another long walk — that instrument is
 available and untried, and this is the state that needs it.
+
+#### 27r. The `DIVE` landing was never a state: `TLS_INPUT_SCRIPT` silently DROPPED every entry after the 32nd
+
+The run 27q specified was performed (`logs_ap/p8_scout.log`, 35 000 frames, handover **1 680**, **exit 0**,
+**0 adapter failures**, 5 `tap-boundary split` carries, **0 transition dumps**): the 27q script to 28 750,
+then `29000-30000:RRIGHT`, `30000-31000:RLEFT`, `31000-31600:LLEFT`, `31600-35000:LUP`, 18 shots from 28 000
+(`docs/evidence/phase6/scout_*.png`).
+
+**Every one of those inputs changed nothing, and the picture never left a seven-hash idle cycle**
+(`701BF3C5`, `2BA16F8F`, `36B48755`, `C7AE7508`, `C8342B41`, `FE4E1120`, `B6927D86`): luma **54.66-54.78**
+for 6 600 frames, and **31 200 is byte-identical to 30 000** — 200 frames *after* the `LLEFT` window opened.
+The guest side agreed with "nothing is happening": from 27 660 every 60-frame `PC:` sample is `0x805F50B0`
+(`SelectThread+0x150`), CPU **mean 7.71 ms** (6.50-8.30 over 29 010-34 890), `AuroraWork` **11 392-11 404
+draws** and 6 copies/frame, `Tasks: 3`, and `Total` at the 16.67 ms 60-FPS limiter on **185 of 197** samples.
+
+| guest | hash | luma | guest | hash | luma |
+|---|---|---|---|---|---|
+| **28 000** | **`74FF8453`** | **55.47** | 31 200 | `C8342B41` | 54.67 |
+| 28 300 | `701BF3C5` | 54.71 | 31 500 | `2BA16F8F` | 54.70 |
+| 28 500 | `2BA16F8F` | 54.70 | 32 000 | `36B48755` | 54.78 |
+| 29 000 | `36B48755` | 54.78 | 33 000 | `C8342B41` | 54.67 |
+| 29 500 | `C7AE7508` | 54.71 | 34 000 | `B6927D86` | 54.66 |
+| 30 000 | `C8342B41` | 54.67 | 34 900 | `C7AE7508` | 54.71 |
+| 30 500 | `FE4E1120` | 54.68 | | | |
+
+Read as "this state ignores all input", that motivated a second run built to measure liveness instead of
+guessing at it (`logs_ap/p8_live.log`, 34 500 frames, handover **1 680**, exit 0): `TLS_PAD_PROBE=1` prints,
+once per frame, the **game's own** action bitmask (`PadManager+0x3C28`), the channel/action it is asking
+about, and the host's `core_hold`. It answered a different question than the one it was built for.
+
+**The probe's `core_hold` column shows every scripted button window from frame 600 to 26 750** — thirteen
+`0x0800` (A) runs and two `0x0400` (B) runs, each starting on the window's own frame — **and then `0x0000`
+for 3 886 consecutive lines to 34 499**. The `A` at 28 000 and 28 500 and the `B` at 30 000 and 33 000 never
+reached the pad. The cause is in the parser (`recomp/replacements.c`): `TLS_INPUT_SCRIPT_MAX` was **32** and
+the load loop was `while (*cursor && s_script_count < TLS_INPUT_SCRIPT_MAX)` — it **stopped parsing at the
+cap and printed nothing at all**. The parser's echo (`[Input] frames N-M -> core=… cl=…`) lists only what
+it loaded, so these logs showed 32 lines and never said 38 were asked for.
+
+**The damage, counted from every phase-6 log** (echo count against the spec's entry count):
+
+| log | spec entries | loaded | last entry applied | verdict |
+|---|---|---|---|---|
+| `p8_dive.log` (27q) | 35 | 32 | `27600-28000:LUP` | **the `DIVE` press at 28 000 was never applied** |
+| `p8_scout.log` (this section) | 38 | 32 | `27600-28000:LUP` | nothing after 27 600 happened |
+| `p8_live.log` (this section) | 38 | 32 | `27600-28000:LUP` | the whole liveness ladder was never applied |
+| `p8_ledge.log` (27m) | 34 | 32 | `33000-33250:A` | one `A` only — the second `A` and the `LUP` were dropped |
+| `p8_aroundrock.log` (27n) | 37 | 32 | `27600-30200:LUP` | the `LUP` "to 37 500" was really to 30 200 |
+| `p8_steer1` 21, `p8_walk2` 22, `p8_bprobe` 28, `p8_rightledge` 32, `p8_corridor` 32, `p8_carry_test` 32 | ≤ 32 | all | — | **unaffected** |
+
+**What that withdraws.** (i) **27q is withdrawn in full**: the `DIVE` action was never performed, so "it
+lands the character in a blocked rock passage" describes a character that was simply standing still. The
+frame 27q compared against the carry test — 28 000: `74FF8453` vs `7D11D400` — differs because the dive
+run's `LUP` window ended at **28 000** (the `A` that followed it was dropped) while the carry test's ran to
+**28 500**. One frame of walking, not an action. (ii) **27m's "a second hide at the same spot can leave the
+character in cover with no emerge"** is the same artifact: only the first `A` of that pair reached the pad,
+so "34 800 / 36 000 / 37 500 all still `EMERGE`" is a character nobody pressed a button at. (iii) 27n's
+abort at 27 607 stands (it is before the cap), but its "`LUP` to 37 500" is really `LUP` to 30 200.
+
+**And the two runs of this section reproduce the trap exactly**: both read 28 000 = `74FF8453`, byte
+identical to the truncated dive run — which is what "the input never arrived" looks like from the picture
+side. **The reusable rule: a harness limit is indistinguishable from a game state. Before reading "nothing
+happened" as a fact about the game, count the parser's echoes against the spec's entries, and check the
+probe that shows the input reaching the pad.** Two smaller instrument facts: the camera stick
+(`RUP`/`RDOWN`/`RLEFT`/`RRIGHT`) has still never been shown to move anything in this game — its null here
+proves nothing — and `pad284` on the per-frame line is `*(PadManager+0x284)`, the PadManager **readiness
+flag** (always `0x1`), not input state.
+
+#### 27s. The cap is fixed and gated, and the `DIVE` was performed for the first time
+
+`recomp/replacements.c`: `TLS_INPUT_SCRIPT_MAX` **32 → 128**, the load loop now **walks the whole spec**
+(storing up to the cap instead of stopping at it), and anything it cannot store prints
+`[Input] WARNING: N script entries were dropped - TLS_INPUT_SCRIPT_MAX is 128. A run with this warning did
+NOT apply its tail.` **Runner
+`3D0D0EB7A00F95CC5CC001BCC7EF32D3A49D7B5A14D316025203F1FD1A2374`** (143 256 872 B; `82E8DB4F…` backed up
+as `logs_ap/runner_backup/tls_runner.exe.82E8DB4F`). **Gate PASS attempt 1 at the unchanged references**
+(`logs_ap/gate_script_cap.log`, TSV row 1: handover **1 680**, popup **`B6342AEC…` 29.79**, content
+**`E7745C6E…` 100.50**, save 1 348 992 / 29 344). The gate's own script is 8 entries, so the change is
+inert there — and that is measured, not assumed.
+
+**The `DIVE` was then performed** (`logs_ap/p8_dive2.log`, 34 000 frames, handover **1 680**, exit 0,
+**35 of 35** entries loaded with **no truncation warning**, 0 transition dumps, **0 adapter failures, 0
+`tap-boundary` splits, 0 `FATAL`**). It is the 27q script and nothing else, so the truncated `p8_dive.log`
+is its control:
+
+| guest | the stalled run (32 entries) | **the `DIVE` performed** | luma |
+|---|---|---|---|
+| 28 000 | `74FF8453` | **`5132F659`** | 55.47 → **41.31** |
+| 28 300 | `701BF3C5` | **`A1D36AB1`** | 54.71 → **41.29** |
+| 28 500 | `2BA16F8F` | **`842654D2`** | 54.70 → **41.29** |
+| 29 000 | `36B48755` | **`5DF846E9`** | 54.78 → **41.40** |
+| 29 500 | `C7AE7508` | **`5F8BBBCA`** | 54.71 → **65.85** |
+| 30 000 | `C8342B41` | **`BC822574`** | 54.67 → **44.70** |
+| 31 000 | `B6927D86` | **`71954467`** | 54.66 → **66.71** |
+| 33 000 | `C8342B41` | **`9FABAE6C`** | 54.67 → **45.75** |
+
+Every frame differs from its counterpart **and from its neighbours**, and the guest's work agrees: CPU
+**14.96-24.48 ms**, `AuroraWork` **15 961-17 924 draws/frame**, `Total` **20.36-39.63 ms** (no longer at the
+limiter) — the field's workload, not the parked state's 11 398 draws at 7.71 ms.
+
+**What the pictures show**: at 28 300 the character is on the **stone floor at the foot of the cliff**, the
+gothic structure upper right (`docs/evidence/phase6/dive2_landing_28300.png`); from 29 000 the `LUP` walks
+him through a **gap between boulders with a black void beyond**
+(`docs/evidence/phase6/dive2_descent_31000.png`), the luma swinging 41 → 66 → 45 as he crosses lit and
+unlit ground. So **`DIVE` is the way down out of the floating-island chamber**, and the descent that 27q,
+27r and the liveness probe all measured as "blocked" had never been attempted.
+
+**Still 0 map transitions and 0 DVD reads after 1 980** — he is on the same map, on its floor, and the run
+ended at 34 000 with him still walking. **Next: extend the walk** — the same script with its last window
+`29000-48000:LUP`, `-Frames 49000`, shots every 1 000 from 30 000 (last at 48 000, below `-Frames`) and the
+same transition probe plus `TLS_PAD_PROBE=1` — and watch the three transition PCs: the chamber floor is
+where a map transition would take him off this map.
+
+*(The eighth-session entry-point block that stood at the top of this file is superseded by this one and is
+preserved in git at `7707c43a`; its 27q half is withdrawn by 27r.)*
