@@ -22719,3 +22719,52 @@ where a map transition would take him off this map.
 
 *(The eighth-session entry-point block that stood at the top of this file is superseded by this one and is
 preserved in git at `7707c43a`; its 27q half is withdrawn by 27r.)*
+
+#### 27t. This session's runs are NOT frame-matched to each other: 27s's `DIVE` attribution is withdrawn, the `A` at 28 000 does nothing, and the `LUP` is what walks him
+
+The extended walk was run (`logs_ap/p8_walk3.log`, **49 000 frames**, handover **1 680**, exit 0, **35 of 35**
+entries loaded, **0 transition dumps**, **0 DVD reads after 1 980**, 5 `tap-boundary` carries, 1 non-fatal
+adapter failure), 20 shots from 28 000 to 48 000. It looks like a confirmation of 27s and it is not: it
+**withdraws half of it**.
+
+**The 28 000 frame reads `74FF8453` / 55.47 — the value the TRUNCATED runs read — although this run applied
+the `A`.** And its workload column is not merely close to the truncated runs, it is **identical, frame for
+frame**:
+
+| guest | `p8_dive` (32 entries) | `p8_scout` (32) | `p8_live` (32) | **`p8_walk3` (35)** | `p8_dive2` (35) | `p8_carry_test` (32) |
+|---|---|---|---|---|---|---|
+| 27 000 | 18 837 | 18 837 | 18 837 | **18 837** | 17 847 | 14 351 |
+| 27 600 | 16 026 | 16 026 | 16 026 | **16 026** | 17 848 | 14 427 |
+| 27 900 | 11 397 | 11 397 | 11 397 | **11 397** | 17 848 | 14 428 |
+| 28 200 | 11 396 | 11 396 | 11 396 | **11 396** | 17 846 | 14 431 |
+
+draws/frame. So `p8_walk3` **is** a frame-matched control for `p8_scout` through 28 500, and in that matched
+pair **the `A` at 28 000 changes nothing at all**.
+
+**What does change is the `LUP`.** From 29 000 the picture leaves the idle cycle: luma **55.42** at 30 000,
+**57.44** at 32 000, 53.87 at 37 000, **12.86** at 38 000 (the character on a rock ledge over a black void,
+`docs/evidence/phase6/walk3_dark_38000.png`), 20.03 at 43 000, **22.88** at 48 000 (low camera, the sword
+forward, `docs/evidence/phase6/walk3_end_48000.png`) — while the draw count stays ≈ **11 397**. So **the
+passage is not blocked**: the character walks, and 27q's "`LUP` refused" was the truncated script, not a wall.
+
+**And 27s's comparison is withdrawn, because `p8_dive2` was never frame-matched to its control**: it reads
+**17 847** draws at 27 000 where all four other runs read **18 837** — it had already diverged *before* the
+input difference — and `p8_carry_test`, the run whose 28 000 frame produced the `DIVE` prompt that 27p trusts,
+is a **third** regime (**14 351**). This session has three different trajectories for one script prefix, and
+the host was loaded throughout (§0's host rule: two `B2B Studio` processes at ~3 cores). **A difference at
+28 000 therefore cannot be attributed to the `A`**, and "the `DIVE` lands the character on the chamber floor"
+is **withdrawn** — `dive2_landing_28300.png` and `dive2_descent_31000.png` are a scene that run reached by a route
+this session cannot attribute to any input.
+
+**What survives, and it is still the session's result.** (i) The truncation and its fix are mechanical, not
+pictorial: five logs' echo counts are short of their specs, `p8_live`'s `TLS_PAD_PROBE` shows the pad word
+empty for 3 886 lines, and the fix is gate PASS attempt 1 at the unchanged references. (ii) In a
+**matched** pair the `A` at 28 000 does nothing. (iii) The `LUP` from 29 000 **walks the character** out of
+that standing state toward a cliff edge over a void. (iv) Still **0 map transitions and 0 DVD reads** across
+49 000 frames — the longest driven run in this project.
+
+**Next, and the host rule is the instrument this time: rerun on a QUIET host.** `host_quiet.ps1` must PASS
+first; then repeat `p8_walk3` and one control with the `LUP` window removed, and **compare the draw-count
+column and the hashes at 27 000-29 000 before interpreting anything past 29 000**. This session's lesson is
+that a null, a "blocked state" and a "dive" look identical in the picture column, and only the workload
+column separates them.
