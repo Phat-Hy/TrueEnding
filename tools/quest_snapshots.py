@@ -76,6 +76,7 @@ def main():
     for base, off, qid, val in hits:
         if off < 0x14:
             continue
+        off -= 0x14          # the hit is the quest id field; the manager starts 0x14 earlier
         key = (base, off)
         if key in seen:
             continue
