@@ -32,21 +32,26 @@ def main():
     tx, ty, tz = [float(v) for v in args.target.split(',')]
     legs = []
     for p in args.pairs.split(','):
-        turn, d, walk = p.split(':')
-        legs.append((int(turn), d, int(walk)))
+        f = p.split(':')
+        if len(f) == 3:
+            legs.append((int(f[0]), f[1], int(f[2]), 0, 'LLEFT', 0))
+        else:                                   # t1:dir1:w1:t2:dir2:w2
+            legs.append((int(f[0]), f[1], int(f[2]), int(f[3]), f[4], int(f[5])))
 
     tsv = os.path.join(N.ROOT, 'logs_ap', 'nav_sweep.tsv')
     if not os.path.exists(tsv):
         io.open(tsv, 'w', encoding='utf-8').write(
-            'tag\titer\tback\tturn\tdir\twalk\tplayer_x\tplayer_y\tplayer_z\tdist\tkind2624\tkind2589\ttransition\n')
+            'tag\titer\tback\tturn\tdir\twalk\tplayer_x\tplayer_y\tplayer_z\tdist\tk2624\tk2589\tk2590\tk2622\tk2623\tchanged\ttransition\n')
 
     best = None
-    for it, (turn, d, walk) in enumerate(legs):
-        spec, end = N.build_spec(args.back, turn, d, walk)
+    kinds_seen = {}
+    for it, (turn, d, walk, turn2, d2, walk2) in enumerate(legs):
+        spec, end = N.build_spec(args.back, turn, d, walk, turn2, d2, walk2)
         os.makedirs(os.path.join(N.ROOT, 'logs_ap', 'nav_scripts'), exist_ok=True)
         io.open(os.path.join(N.ROOT, 'logs_ap', 'nav_scripts', '%s_%02d.txt' % (args.tag, it)),
                 'w', encoding='utf-8').write(spec + '\n')
-        print('[%s %02d] turn=%d %s walk=%d (ends %d)' % (args.tag, it, turn, d, walk, end))
+        print('[%s %02d] turn=%d %s walk=%d + turn2=%d %s walk2=%d (ends %d)'
+              % (args.tag, it, turn, d, walk, turn2, d2, walk2, end))
         sys.stdout.flush()
 
         rc, log = N.run_leg(args.tag, it, spec, 'logs_ap')
@@ -66,15 +71,33 @@ def main():
             continue
         px, py, pz = q24[-1][2]
         dist = math.hypot(tx - px, tz - pz)
+        # facing at the last sampled frame (the player is standing there, so it is his final heading)
+        frq = q24[-1][0]
+        cam_at = [c for c in cam if c[0] <= frq][-1]
+        fwd = cam_at[2]
+        bearing = math.degrees(math.atan2(tx - px, tz - pz))
+        facing = math.degrees(math.atan2(fwd[0], fwd[2]))
+        dturn = ((bearing - facing) + 540) % 360 - 180
         k24 = q24[-1][1]
         k89 = q89[-1][1] if q89 else -1
+        # every manager's kind at this end point: a CHANGE in any of them is the phase-6 reward signal
+        kinds = {}
+        for q in (2590, 2622, 2623):
+            ser = N.quest_series(wins, q)
+            kinds[q] = ser[-1][1] if ser else -1
+        if not kinds_seen:
+            kinds_seen.update(kinds)
+        changed = ','.join(str(q) for q in kinds if kinds[q] != kinds_seen.get(q))
 
         with io.open(tsv, 'a', encoding='utf-8') as fh:
-            fh.write('%s\t%d\t%d\t%d\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%d\t%d\t%s\n'
-                     % (args.tag, it, args.back, turn, d, walk, px, py, pz, dist, k24, k89,
+            fh.write('%s\t%d\t%d\t%d\t%s\t%d\t%d\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n'
+                     % (args.tag, it, args.back, turn, d, walk, turn2, d2, walk2, px, py, pz, dist, k24, k89,
+                        kinds[2590], kinds[2622], kinds[2623], changed or '-',
                         'yes' if transition else 'no'))
-        print('[%s %02d] player=(%.1f,%.1f,%.1f) dist=%.1f kind2624=%d k2589=%d%s'
-              % (args.tag, it, px, py, pz, dist, k24, k89, ' TRANSITION' if transition else ''))
+        print('[%s %02d] player=(%.1f,%.1f,%.1f) dist=%.1f facing=%.1f deg bearing=%.1f delta=%.1f deg '
+              'k2624=%d k2589=%d k2590=%d k2622=%d changed=%s%s'
+              % (args.tag, it, px, py, pz, dist, facing, bearing, dturn, k24, k89, kinds[2590],
+                 kinds[2622], changed or '-', ' TRANSITION' if transition else ''))
         sys.stdout.flush()
 
         if transition:

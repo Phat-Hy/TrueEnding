@@ -24049,3 +24049,34 @@ along the same heading is the one variable that should close it.
 **This is the phase-6 status in one line: the character can be driven to a measured position, the
 quest objectives are readable and change while he moves (27as), and nothing has yet made a map
 transition fire (0 `[DumpAtPc]` lines in every run so far, including a 112 000-frame one).**
+**Addendum to 27av - the turn rate was wrong by 8x, and the cave needs a TWO-SEGMENT leg.**
+
+The unattended loop kept running after 27av was written, and it produced one calibration correction and
+one structural one.
+
+1. **`LRIGHT`/`LLEFT` turn at ~0.91 deg/frame, not 0.11.** 27at/27au's "0.11 deg/frame" came from
+   assuming the `17400-19000:LRIGHT` window (1 600 frames) was a 180-degree turn. It is not: two legs
+   that differ by **150 turn frames** end in positions that differ by what is geometrically a **136.4
+   degree** heading change (solved from the two end points at a fixed 375-unit walk), i.e.
+   **0.91 deg/frame** - about **400 frames for a full rotation**. Every turn value used before this was
+   therefore a *large* rotation, which is why similar-looking scripts sent him in wildly different
+   directions.
+2. **A single turn+walk cannot always reach a point, because a cave has walls on some bearings.** At
+   **turn 887 LLEFT** (walk 1 100, 1 250 and 1 400 frames) the character ends at exactly
+   **(23.81, 0.00, -298.95)** every time, **69 units short** of the objective - a wall, not a short walk.
+   At **turn 810** (8 degrees less) the same walk reaches **(65.51, 0.00, -555.14)**, i.e. through the
+   corridor and past the target in `z`; at **turn 960** it ends at **(9.81, 0.00, 139.01)**. So the
+   corridor is a **narrow bearing**, and the leg needs a **second turn+walk** to come back to the
+   objective from inside it - which `tools/nav_loop.py` now supports (`turn2`/`walk2`, and the same in
+   `tools/nav_sweep.py`).
+3. **Measured with the facing**: at the end of the turn-810 leg the player stands at
+   (65.51, 0.00, -555.14) with **facing 155.9 deg** and the objective at **bearing -12.9 deg**
+   (**delta -168.8 deg**). A second segment of **188 frames LLEFT then 700 frames LUP** gets him to
+   **(56.02, 0.00, -443.24)** - **82.1 units** from the objective, the closest any run has come - where
+   his facing is **5.9 deg** against a bearing of **-23.9 deg** (**delta -29.8 deg**), so a third small
+   correction is what the next leg needs. **225 frames** instead of 188 lands at (189.54, 0.00, -528.08),
+   **231 units** away, so the second turn is sensitive at about **0.9 deg/frame** as expected.
+4. **And the quest system responded**: on the 225-frame leg **quest 2622's kind changed 452 -> 443**
+   (the sweep's `changed` column), the first objective change the loop has *caused* rather than
+   observed. Every leg's full objective set is logged per run, so a change in any of the five quests is
+   now detectable automatically.

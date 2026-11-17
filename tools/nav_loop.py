@@ -134,8 +134,13 @@ def quest_series(wins, quest):
     return []
 
 
-def build_spec(back, turn_frames, turn_dir, walk_frames):
-    """The leg: approach (fixed), back out, turn, walk, then idle to FRAMES."""
+def build_spec(back, turn_frames, turn_dir, walk_frames, turn2=0, dir2='LLEFT', walk2=0):
+    """The leg: approach (fixed), back out, turn, walk, [turn2, walk2], then idle to FRAMES.
+
+    A SECOND turn+walk exists because one is not enough in a cave: measured 2026-11-18, a leg ending at
+    (23.81, 0.00, -298.95) is blocked by a wall for any walk length, while 8 degrees less turn at the
+    same walk reaches (65.51, 0.00, -555.14) - i.e. the corridor is a narrow bearing, and the target is
+    then reached by a second, shorter leg from inside it."""
     segs = ['%d-%d:%s' % APPROACH]
     cur = APPROACH[1]
     if back > 0:
@@ -147,6 +152,12 @@ def build_spec(back, turn_frames, turn_dir, walk_frames):
     if walk_frames > 0:
         segs.append('%d-%d:LUP' % (cur, cur + walk_frames))
         cur += walk_frames
+    if turn2 > 0:
+        segs.append('%d-%d:%s' % (cur, cur + turn2, dir2))
+        cur += turn2
+    if walk2 > 0:
+        segs.append('%d-%d:LUP' % (cur, cur + walk2))
+        cur += walk2
     return PREFIX + ',' + ','.join(segs), cur
 
 
