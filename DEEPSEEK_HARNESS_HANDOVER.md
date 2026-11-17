@@ -23979,3 +23979,35 @@ he crossed `z = -368` somewhere between, within ~20 units in `x`. **The objectiv
 (613.22, 0.00, -546.60)). So arriving in the neighbourhood of a marker does not by itself advance the
 quest - an interaction, an NPC, or a different kind of condition is involved - and the next run should
 say what happens when the character is *stopped at* the point rather than passing through it.
+#### 27au. Calibration for the next leg: `LUP` walks at ~0.30 units/frame, and an `A` press away from anything does nothing
+
+`p8_stop1` continues 27at's route but ends the walk at 19 400 and then **presses `A` three times**
+(19 600, 20 000, 20 400) and stands still to 24 000, with seven memdump frames (18 000, 19 000, 19 500,
+20 000, 21 000, 22 000, 23 000) over camera + 2589/2590 + 2623/2624.
+
+| guest | camera eye | note |
+|---|---|---|
+| 18 000 | (6.85, 18.79, -205.67) | 27at's route, before the last leg |
+| 19 000 | (22.62, 18.79, -197.42) | turning/walking |
+| 19 500 | (-48.19, 18.44, -66.72) | after 400 frames of `LUP` |
+| 20 000-23 000 | (-48.19, 18.44, -66.72) **unchanged to the last digit** | standing (no movement input) |
+
+**Two calibration numbers the next leg needs.** The 19 000 -> 19 500 step is **148.6 units in 500
+frames = 0.30 units/frame** (18 units/s at 60 fps) along the camera's facing - so a leg aimed at a point
+`d` units away needs about `d / 0.30` frames of `LUP`. A turn is priced from the same route: the
+`17400-19000:LRIGHT` window (1 600 frames) took him from facing **-z** to facing **+z**, i.e. ~180
+degrees in 1 600 frames, **~0.11 degrees/frame**, so 90 degrees is ~800 frames. Both are first-order
+numbers from one run and should be re-measured before planning a long leg.
+
+**And the negative:** the three `A` presses at (-48.19, 18.44, -66.72) changed **nothing** - quest 2589's
+kind and target are identical at all eight frames, 2624's target keeps tracking the player at the same
+~20-unit boom, and the camera does not move. That is consistent with 27at: there is no interaction at a
+random point, and the quest's trigger is **not** proximity and **not** `A` in empty space. The player was
+also **not** at the objective when this happened: he stood at (-48, -67) while 2589's target is
+(22.81, -368.17) - **320 units away** - because the last leg was too short and the turn did not aim him
+at it.
+
+**So the next leg must be *aimed*, not scripted by hope:** read the player position (2624's target) and
+the facing (the view matrix's third row) at the end of a run, compute the bearing to the objective,
+convert it to frames of `LRIGHT`, then walk `d / 0.30` frames of `LUP`, and re-measure. With the
+position readable every 2 000 frames this is now a bounded loop rather than a guess.
