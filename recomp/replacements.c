@@ -3254,8 +3254,21 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         static u32 s_addr = 0, s_len = 0;
         static int s_max = 0, s_n = 0, s_minframe = -1;
         static int s_reg = -1;   /* addr field given as r3..r9 instead of a literal */
+        /* TLS_DUMP_AT_PC_EVERY=<n>: take a dump only on frames where frame % n == 0.
+         * WHY (2026-11-17, thirteenth session): the hit counter is the wrong clock for a long run.
+         * Every per-frame function is called several times per frame (quest_checkCondition 5x,
+         * atn_Model_loadNodeMatrices ~850x), so `<max>` hits spans a few frames at most and a
+         * 112 000-frame walk can only be sampled in ONE 6-frame window. With a cadence the same
+         * probe becomes a TIME SERIES: TLS_DUMP_AT_PC_EVERY=2000 with max 57 covers a whole walk.
+         * 1 (the default) leaves the old behaviour exactly as it was. */
+        static int s_every = 1;
+        static int s_last_frame = -1;   /* one dump per sampled frame, not the first frame's hits */
         if (!s_init) {
             s_init = 1;
+            {
+                const char* ev = getenv("TLS_DUMP_AT_PC_EVERY");
+                if (ev) { s_every = atoi(ev); if (s_every < 1) s_every = 1; }
+            }
             const char* e = getenv("TLS_DUMP_AT_PC");
             if (e) {
                 char pctok[128] = {0};
@@ -3289,7 +3302,10 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         int hit_pc = 0;
         u32 hit_pc_val = 0;
         for (int i = 0; i < s_npc; i++) { if (s_pc[i] == address) { hit_pc = 1; hit_pc_val = s_pc[i]; break; } }
-        if (hit_pc && s_n < s_max && (s_minframe < 0 || g_runner_current_frame >= s_minframe)) {
+        if (hit_pc && s_n < s_max && (s_minframe < 0 || g_runner_current_frame >= s_minframe) &&
+            (s_every <= 1 || ((g_runner_current_frame % s_every) == 0 &&
+                              g_runner_current_frame != s_last_frame))) {
+            s_last_frame = g_runner_current_frame;
             if (s_reg >= 0) s_addr = ctx->gpr[3 + s_reg];
             { extern unsigned g_efb_copy_seq; extern int g_efb_copy_last_replay;
               printf("[DumpAtPc] copiesseq=%u lastreplay=%d\n", g_efb_copy_seq, g_efb_copy_last_replay); }

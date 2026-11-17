@@ -1,11 +1,11 @@
 # DeepSeek Harness Handover Dossier: Project The Maybe(Not) Last Story
 
 ## NEXT SESSION — START HERE
-> **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, thirteenth session entry point — THE QUEST PROBE IS A TIME SERIES NOW, THE FIVE MARKERS ARE CONFIRMED TWICE, AND THE PLAYER'S OWN POSITION IS THE ONE INSTRUMENT STILL MISSING.** Three measured instrument facts: **`TLS_DUMP_AT_PC` cannot read a long run** (it stops at `<max>` hits and `quest_checkCondition` fires **5x/frame**, so 27al's `:800:30:5000` reads **6 frames at 5 000**), **`TLS_MEM_DUMP_BIN` can** (**4 ranges x 64 KB x 8 guest frames of ONE run**, by absolute address, and the quest managers' addresses are reproducible **across different scripts** — anchored by their quest ids), and the **objective set is LIVE** - the five manager slots hold objectives whose kind and transform **change as the character walks** (two of five kinds changed and three transforms moved 200-500 units between frames 5 000 and 20 000 of one run), while the `+0x648` pointer stayed the same, so **27ak's marker table is a snapshot and 27al's pointer test is not enough** - the two fields are nonetheless confirmed twice *at that frame* (objective transform vs manager `+0xC0` affine, 3-4 units apart). Three routes to the player's position are **closed by measurement**, and a motion scan of **384 KB over 8 walking frames** finds no transform that walks — so the player's world transform is in **MEM2** or in a layout `tools/motion_scan.py` does not model.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ap** (this session) with **27af-27al** (the pin, the escape recipe, the quest system) as settled background. **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, thirteenth session entry point — THE QUEST PROBE IS A TIME SERIES NOW, THE FIVE MARKERS ARE CONFIRMED TWICE, AND THE CAMERA'S WORLD POSITION IS NOW READABLE EVERY FRAME - 27aq.** Three measured instrument facts: **`TLS_DUMP_AT_PC` cannot read a long run** (it stops at `<max>` hits and `quest_checkCondition` fires **5x/frame**, so 27al's `:800:30:5000` reads **6 frames at 5 000**), **`TLS_MEM_DUMP_BIN` can** (**4 ranges x 64 KB x 8 guest frames of ONE run**, by absolute address, and the quest managers' addresses are reproducible **across different scripts** — anchored by their quest ids), and the **objective set is LIVE** - the five manager slots hold objectives whose kind and transform **change as the character walks** (two of five kinds changed and three transforms moved 200-500 units between frames 5 000 and 20 000 of one run), while the `+0x648` pointer stayed the same, so **27ak's marker table is a snapshot and 27al's pointer test is not enough** - the two fields are nonetheless confirmed twice *at that frame* (objective transform vs manager `+0xC0` affine, 3-4 units apart). Three routes to the player's position are **closed by measurement**, and a motion scan of **384 KB over 8 walking frames** finds no transform that walks — so the player's world transform is in **MEM2** or in a layout `tools/motion_scan.py` does not model. **The answer was next door: the CAMERA's `eye` is at `*(0x8087EFB4)+0x15C`, moves with the walk, holds `y` constant at 18.4-18.8, and needs no rebuild - 27aq.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ap** (this session) with **27af-27al** (the pin, the escape recipe, the quest system) as settled background. **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
 >
-> **State.** Runner **`3D0D0EB7A00F95CC5CC001BCC7EF32D3A49D7B5A14D316025203F1FD1A2374`**, DLL **`01D1556C…`** — **both unchanged this session: no source file was modified**, only `tools/` gained two scripts. `asset_preflight.ps1` **PASS at 310 362 181**; **gate PASS attempt 1 PINNED** at handover **1 680** (popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, `logs_ap/gate_pinned.log`, `affinity: 0xFFF`); **block budget : 321000**. No runner is alive at handover; **the pin is the rule** (`-Affinity FFF` in `shot_arm`/`invariant`).
+> **State.** Runner **`0FAF9A29D046385DC64E4D573A2E2D9B170FFE88323E77FE979E124927EE2548`** (rebuilt this session: `3D0D0EB7` **+ `TLS_DUMP_AT_PC_EVERY`**, the one-dump-per-sampled-frame cadence — **gate PASS attempt 1 at the unchanged references**, `logs_ap/gate_cadence2.log`), DLL **`01D1556C…`** unchanged. `asset_preflight.ps1` **PASS at 310 362 181**; **gate PASS attempt 1 PINNED** at handover **1 680** (popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, `logs_ap/gate_pinned.log`, `affinity: 0xFFF`); **block budget : 321000**. No runner is alive at handover; **the pin is the rule** (`-Affinity FFF` in `shot_arm`/`invariant`).
 >
 > **What §5z 27am-27ao established, in the order it cost.**
 > 1. **The quest probe could never have read the walk, and the reason is the instrument.** `TLS_DUMP_AT_PC` stops after `<max>` hits; `quest_checkCondition` is called **5x/frame**, so 30 hits is **6 frames** — 27al's command reads the quest state at 5 000 and never at 99 000. **`TLS_MEM_DUMP_BIN=0xADDR,LEN[,F1:F2:...][;0xADDR2,...]`** is the instrument that can: **4 ranges of up to 64 KB, at up to 8 guest frames, in ONE run**, by absolute address, to `build/recomp/memdump_f<frame>_<addr>_<len>.bin`.
@@ -14,9 +14,10 @@
 > 4. **The objective set is LIVE - which corrects 27ak and 27al.** Sampling the same five manager slots at frames 5 000 and 20 000 **of one walking run** gives **two kind changes** (2622 362 -> 452, 2590 30 -> 61) and **three transforms that moved 200-500 units** (2622 (31.40, 0, -440.72) -> (518.63, 9.00, -700.98); 2624 (-9.52, 0, -267.00) -> (16.33, 0, -470.82); 2589 moved ~2 units), while 2623 stayed put and **every `+0x648` pointer stayed the same** - so the slot is **rewritten in place**, a pointer change is **not** the reward signal, and the 27ak table is a **snapshot at frame 4 000 of a standing run**, not a fixed goal set. *Within* the 27ak frame the two fields do agree (objective transform vs manager `+0xC0` affine, **3-4 units** in x/z, the manager's being the same target **snapped to the ground**): — `2622 (-32.09, 0.00, -149.70)`, `2623 (106.45, 33.05, -26.65)`, `2624 (-35.95, 0.001, -40.22)`, `2589 (79.56, 0.001, -262.33)`, `2590 (68.43, 9.00, -295.79)`. The marker table is no longer a single-probe reading.
 > 5. **Three routes to the player's position are closed by measurement.** (a) `quest_checkCondition`'s return value is **discarded** — its caller returns to `0x80147300`, whose first instruction overwrites `r3`, so there is no satisfied/not-satisfied boolean at the call site. (b) `manager+0xF0`, the field copied into the objective every frame and 27ak's obvious position candidate, is **(1,1,1,1)** in all five — a scale. (c) A motion scan of **384 KB** (3 windows at `0x816B/0x816C/0x8164` + the bone arena `0x8171/0x8172/0x8173/0x8175`) over **8 walking frames** finds **no transform that walks**: the windows provably contain the character model objects (`0x816BC570`, `0x816B5A70`, named by the engine's own log) and the arena contains idle/animated **bone** matrices (a character standing at **(22.4, 12.0, -207.5)**, ±1 jitter) — but nothing tracking the player.
 > 6. **The 112 000-frame walk was run with both instruments attached (`p8_walk13`): 38 of 38 entries, handover 1 680, exit 0, and `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` NEVER entered (0 `[DumpAtPc]` lines), so 112 000 driven frames still contain no map transition.** The quest snapshots at 8 frames show **two objectives advancing in the first 20 000 frames** (2622 kind 362 -> 452 at a position 500 units away; 2590 kind 30 -> 61) and then **nothing advancing for 92 000 frames**, while one objective (2624) tracks a character pacing ±60 units for the whole run. The quest system stalls exactly where the map transition does — and that stall is now **readable**, which is the loop the next session can run.
+> 7. **THE CAMERA'S WORLD POSITION IS READABLE AT A STABLE ADDRESS - the navigation instrument phase 6 was missing.** `GXLoadPosMtxImm` (`0x80618350`) is called once per frame from `0x802352DC`, whose caller copies **twelve floats from `*(0x8087EFB4) + 0x15C`** into a stack buffer and loads them - i.e. the **view matrix lives at `*(0x8087EFB4)+0x15C`** (the global reads `0x80D22FE0` at frames 5 000 *and* 6 500). So `TLS_MEM_DUMP_BIN=0x80D2313C,0x30,<8 frames>` is a **position readout**; `eye = -R^T t`, and over the 24-entry walk the eye runs **(4.37, 18.79, -238.31) -> (-5.18, 18.79, -263.14) -> (-65.40, 18.44, -89.76) -> (75.31, 18.79, -205.78) -> (73.22, 18.79, -200.52) -> (21.10, 18.44, -451.54) -> (21.55, 18.44, -451.65) -> (21.99, 18.44, -451.78)**: `y` constant to a tenth of a unit while `x`/`z` travel hundreds, and **from 15 000 the character MOVES 0.46 units per 2 000 frames with `LUP` held** - the blocked state of 27m, now located at **(21.5, 18.4, -451.6)**. `tools/scratch_mtx.py` prints it. (Also recorded, so they are not re-paid: the model-root scratch `0x808B7920` is "last model loaded", `0x80898FC0` is zeroed by the frame boundary, and `cam_updateLookAtMatrix` / `player_syncPositionAndMotion` never dispatch in the field.)
 >
 > **The next job — one missing instrument, then the loop.**
-> 1. **Get the player's world transform.** The model objects carry **MEM2** container pointers (`0x9204FB90`, `0x92715F10`) which the engine prints in its own `FindNodeIndexByName` lines, so a run can aim a memdump window at one: `TLS_MEM_DUMP_BIN=0x92xxxxxx,0x10000,<8 walking frames>;...` and read it with `python tools/motion_scan.py` (which anchors a window and scores every offset for a moving triple and every 4x4 for an orthonormal 3x3). The pass to add is a **transposed** and a **0x30-stride** layout, and the models to aim at are the ones the log names while **the character is walking**.
+> 1. **Read the camera eye, the quest set and the transition PCs in ONE run.** `TLS_MEM_DUMP_BIN` takes 4 ranges x 8 frames: `0x80D2313C,0x30,<frames>` (camera view matrix -> eye), the three quest-manager windows (27am/27ap), and the run keeps `TLS_DUMP_AT_PC` armed on `80370B78,8036F268,80370F8C`. `python tools/scratch_mtx.py --addr 80D2313C` and `python tools/quest_snapshots.py` read them. **If the player's own position (not the camera's) is needed, the offset is the camera's boom: `eye + forward*d`, with `forward = -row2` of the view matrix.**
 > 2. **Then read the objective set as a TIME SERIES, not a table.** `tools/quest_snapshots.py` prints, per manager per dumped frame, the objective pointer (`+0x648`), kind (`+0x2DC`), the manager's target (`+0xC4/+0xD4/+0xE4`) and the objective's own transform (`+0x24/+0x34/+0x44`), flagging a changed pointer, kind or position. **The signal is a CONTENT change (kind or transform), not a pointer change** - the pointer is a fixed slot.
 > 3. **Then the transition PCs** (`80370B78`, `8036F268`, `80370F8C`) — phase 6's criterion — stay armed in every run from now on; they have never fired, and the run that fires one is the run that ends phase 6.
 >
@@ -23779,3 +23780,101 @@ the player's coordinates: (a) dump the managers at 8 frames of a leg, (b) **chec
 transform changed**, (c) keep the leg that produced a change. The one thing that would make it
 directed instead of blind remains the **player's world transform** (27ao), and the next place to look
 is **MEM2 around the model container** the engine itself prints (`0x9204FB90`, `0x92715F10`).
+
+#### 27aq. THE CAMERA'S VIEW MATRIX IS AT `*(0x8087EFB4)+0x15C` - a per-frame WORLD POSITION with no rebuild, and it shows the walk stopping dead at 15 000
+
+27ao left the player's position unknown. It is still unknown as a *player* position, but the
+**camera's** is now readable at a stable address, and it is enough to steer by.
+
+**How it was found.** `TLS_DUMP_AT_PC='80618350:r3:30:3000:5000'` on **`GXLoadPosMtxImm`** (the
+function is not intercepted, so its lifted body dispatches) takes 3 000 dumps in **one frame** and
+prints `lr` for each. Grouped by caller: **1 249** from `0x8009BB30`, **848** each from `0x8009BA28`
+and `0x8009BA5C` (all inside `atn_Model_loadNodeMatrices`, `0x8009B9E8`), 36 from `0x8009BACC`, 10
+from `0x800C0378`, 7 from `0x800722C8`, and **exactly one from `0x802352DC`**. That single load's
+matrix is orthonormal and its `eye` lands in the map's own range - the shape of a view matrix - so
+the caller was read in the disassembly:
+
+```
+lwz   r5, lbl_8087EFB4      ; r5 = the camera object
+psq_l f1, 0x15C(r5)         ; twelve floats = a 3x4 matrix
+...                         ; (0x164, 0x16C, 0x174, 0x17C, 0x184)
+psq_st ..., 0(r23)          ; stacked into a local buffer
+bl    fn_80618350           ; GXLoadPosMtxImm(buffer, 0)
+```
+
+So the view matrix is **`*(0x8087EFB4) + 0x15C`**, and the global is stable: dumping it at frames
+**5 000** and **6 500** reads **`0x80D22FE0`** both times. **From then on a plain
+`TLS_MEM_DUMP_BIN=0x80D2313C,0x30,<8 frames>` is a position readout** - guest memory is big-endian,
+the matrix is three rows of four floats, and the camera eye is `-R^T t` (`tools/scratch_mtx.py`
+prints it).
+
+**Measured on the 24-entry walk prefix** (`p8_camobj`, 20 000 frames, 24/24 entries, handover 1 680,
+and its four captures are hash-identical to `p8_scan1`'s at the same frames - `0592A3A2` /
+`014F67C0` / `A0C31157` / `CC203A11` - so the dumps are picture-inert again):
+
+| guest | camera eye (x, y, z) | moved since last sample |
+|---|---|---|
+| 5 000 | **(4.37, 18.79, -238.31)** | - |
+| 7 000 | (-5.18, 18.79, -263.14) | **26.6 units** |
+| 9 000 | (-65.40, 18.44, -89.76) | **183.5** |
+| 11 000 | (75.31, 18.79, -205.78) | **182.4** |
+| 13 000 | (73.22, 18.79, -200.52) | **5.7** |
+| 15 000 | (21.10, 18.44, -451.54) | **256.0** |
+| 17 000 | (21.55, 18.44, -451.65) | **0.46** |
+| 19 000 | (21.99, 18.44, -451.78) | **0.46** |
+
+**`y` is a camera height and it is constant to a tenth of a unit (18.44-18.79) while `x`/`z` travel
+hundreds** - which is what makes this a position and not a coincidence. And the last three rows are
+the useful ones: **from 15 000 the character does not move** (0.46 units per 2 000 frames) although
+`LUP` is held from 14 500 to 19 000 - the "blocked character looks like a cutscene" state of 27m,
+now *located* at **(21.5, 18.4, -451.6)** instead of described.
+
+The same eye is also at **`*(0x8087EFB4) + 0x1D4`** (the camera object's own matrix), and the object
+carries a varying pair at **`+0x31C`** - useful follow-ups, but the view matrix is the one that is
+proven to be the camera.
+
+**Three routes that failed first, recorded so they are not re-paid.** (i) The model-root scratch
+`0x808B7920` that `atn_Model_loadNodeMatrices` fills holds **whichever model was loaded last**, not a
+fixed object: over 8 walking frames its translation jumps by 500-1 300 units and then drifts 17 units
+per 2 000 frames, and at one sample it held a *copy of the view matrix* (a HUD pass loads that too).
+(ii) `0x80898FC0`, the buffer that one camera load uses, is **transient** - a frame-boundary dump of
+it reads **zeros** at every frame, so only a probe at the load can see it. (iii) **`cam_updateLookAtMatrix`
+(`0x800ED4E0`) and `player_syncPositionAndMotion` (`0x801EFBE8`) are never dispatched in the field**
+(0 `[DumpAtPc]` hits in 5 300 / 5 600 frames); `atn_Lockon_updateTargetTextures` (`0x800954DC`) is,
+9x per frame, but its windows (`r3`, `r4=0x8161E93C`, `r7`) contain no walking triple either.
+
+**So the navigation loop is now closed-loop**: camera eye per sampled frame (the where), the quest
+objective set per sampled frame (the reward, 27ap), and the same run can carry both (4 memdump ranges
+x 8 frames). The one thing still missing is the *player's* position rather than the camera's - the
+camera trails the player by its boom length - and the offset can be estimated from the view matrix's
+forward row if a run needs it.
+
+#### 27ar. `TLS_DUMP_AT_PC_EVERY` - a cadence that turns any per-frame probe into a TIME SERIES (runner `0FAF9A29`)
+
+The hit counter is the wrong clock for a long run, and 27aj-27aq paid for that twice:
+`quest_checkCondition` fires **5x/frame** and `atn_Model_loadNodeMatrices` about **850x/frame**, so a
+`<max>`-limited probe spends its whole budget inside **one or two frames**. The fix is five lines in
+`recomp/replacements.c`: **`TLS_DUMP_AT_PC_EVERY=<n>` takes at most ONE dump per frame whose number
+satisfies `frame % n == 0`**, tracked with a `s_last_frame` stamp so the frame's other hits are
+skipped. `1` (the default) is the old behaviour exactly.
+
+**Runner `0FAF9A29D046385DC64E4D573A2E2D9B170FFE88323E77FE979E124927EE2548`** (143 256 302 B), built
+with `python tools/recomp_harness.py build-runner`, is `3D0D0EB7` **+ that switch**. **Gate PASS
+attempt 1 at the unchanged references** (`logs_ap/gate_cadence2.log`, TSV row 1: handover **1 680**,
+popup **`B6342AEC…`** 29.79, content **`E7745C6E…`** 100.50, save 1 348 992 / 29 344) - the switch is
+inert unless set, and the gate proves it. An intermediate build **`B2F85F9E…`** implemented the frame
+cadence without the one-per-frame rule (so all hits still landed in the first sampled frame), was also
+gate PASS attempt 1 (`logs_ap/gate_cadence.log`), and is superseded.
+
+**Verified working, not assumed:** `TLS_DUMP_AT_PC='80618350:r3:30:4:5000'` with
+`TLS_DUMP_AT_PC_EVERY=2000` dumps **one matrix at guest 6 000, 8 000 and 10 000** (`logs_ap/p8_cadence2.log`);
+without the variable all four hits land inside frame 6 000 (`logs_ap/p8_cadence1.log`). So the same
+probe that could only ever see a 6-frame window can now sample a **112 000-frame walk 57 times**
+(`EVERY=2000` with `max 57`) - which is what the camera instrument of 27aq and the quest reward of
+27ap both need in one run.
+
+**A side-effect worth recording as evidence:** because `tools/shot_arm.ps1` rebuilds a stale runner,
+the source edit was compiled before it was gated, and the run taken between the two
+(`p8_camobj`, 20 000 frames) reproduces `p8_scan1`'s four captures **byte for byte** at the same
+frames (`0592A3A2` / `014F67C0` / `A0C31157` / `CC203A11`, handover 1 680 in both). A new binary is
+not automatically a new picture, and that is a measured statement here rather than an assumption.
