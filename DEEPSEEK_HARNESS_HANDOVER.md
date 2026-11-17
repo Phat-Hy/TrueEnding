@@ -23398,3 +23398,32 @@ useful.
    (**`77000-79000:LRIGHT`**) and walks again (**`79500-87000:LUP`**), shots every 500 from 74 000 to
    87 000, -Frames 88 000 — the same prefix through 75 000, so its first 75 000 frames are the pinned
    trajectory's and its tail says whether the wedge can be escaped by steering rather than by cover.
+
+#### 27ah. The 74 000 dead end IS escapable: back out, turn, walk — and the walk continues into a colonnade (0 transitions)
+
+`p8_walk10` (88 000 frames, 38 of 38 entries, handover 1 680, **0 transition dumps, 0 DVD reads after
+80 000**) is the same pinned prefix through 75 000, then **`75200-76700:LDOWN`**, **`77000-79000:LRIGHT`**,
+**`79500-87000:LUP`**. It works, and the luma column says so frame by frame:
+
+| guest | luma | what it is |
+|---|---|---|
+| 74 000 | 127.28 | the wedge (`FE5AC786`) |
+| 75 000 | 127.41 | still the wedge |
+| **76 000** | **49.20** | backing out — a dark passage |
+| 77 000 | 39.46 | darkest point of the back-out |
+| 78 000 | 82.00 | turning in the open |
+| 80 000 | 118.60 | walking again, bright |
+| 84 000-87 000 | 121.5-122.8 | walking, a new picture every 1 000 frames |
+
+`docs/evidence/phase6/walk10_colonnade_80000.png` and `walk10_colonnade_87000.png` show where it
+arrives: a bright rock floor with **vertical pillar structures** (the colonnade seen from the dive
+landing in 27s), the HUD still offering **`HIDE`**, and every sampled frame different - so he is
+travelling, not idling. **0 transitions and 0 DVD reads after 80 000** (the only map read in the whole
+run is the chapter's own `preload/na000_00.pk`), i.e. still the same map.
+
+**So the walk of 27v has a working unstick recipe:** a held `A` at that wedge does nothing (27ag), but
+**`LDOWN` backs him out, `LRIGHT` turns him, and `LUP` walks him into the colonnade** — and the recipe
+is cheap to reuse at the next wedge. **Next: extend it** — the same script with `79500-100000:LUP` and
+shots every 1 000 from 87 000 to 99 000, keeping `LDOWN`/`LRIGHT` as the fallback if the walk wedges
+again; and the one thing that would make the whole search cheaper is a *content* trigger rather than a
+positional one, i.e. the map data's scenario opcode 2 (§5z 27j).
