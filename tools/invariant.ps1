@@ -36,7 +36,16 @@ param(
     # An ARM is an experiment, not a verdict: one attempt is enough to read two hashes, and three
     # attempts of a deliberately-moved picture cost 15 minutes to say the same thing three times.
     # The DEFAULT stays 3 - a reference check still retries.
-    [int]$MaxAttempts = 3
+    [int]$MaxAttempts = 3,
+    # PIN THE RUNNER'S CORE SET (2026-11-17, dossier 5z 27ad). The gate had the same exposure as
+    # every other launcher on this 6P+4E hybrid host: the single emulated guest can be scheduled on an
+    # E-core, the wall-clock boot then lands on a different guest frame, and the two reference frames
+    # are read at fixed GUEST numbers - so an unpinned gate can FAIL for a reason that has nothing to
+    # do with the picture. Measured on tools/shot_arm.ps1 (same policy): 4 of 4 pinned runs reached
+    # handover 1 680 and the content reference `CA211041`/38.17, against seven different handovers in
+    # twelve unpinned runs. `-NoAffinity` restores the old behaviour for an A/B of the pin itself.
+    [string]$Affinity = 'FFF',
+    [switch]$NoAffinity
 )
 
 $ErrorActionPreference = 'Stop'
@@ -568,6 +577,22 @@ if ($Arm -ne '') {
     Set-Content "$log.arm.txt" ("arm : {0}`nenv : {1}`n" -f $Arm, $(if ($ArmApplied.Count) { $ArmApplied -join '; ' } else { '(none)' }))
 }
 Set-Content $summary "attempt`thandover`tsha`tshaContent`tlumaContent`tbrightContent`tsave`tbanner`treachedGame`tlumaPopup`tbrightPopup`tarm"
+# Pin BEFORE any attempt: a child inherits its parent's affinity mask, so this covers every attempt
+# (5z 27ad). Printed, because the mask is part of the measurement.
+if (-not $NoAffinity) {
+    try {
+        $want = [Convert]::ToInt64($Affinity, 16)
+        $usable = (1L -shl [Math]::Min([Environment]::ProcessorCount, 62)) - 1L
+        $mask = $want -band $usable; if ($mask -eq 0) { $mask = $usable }
+        (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]$mask
+        $eff = (Get-Process -Id $PID).ProcessorAffinity.ToInt64()
+        $n = 0; for ($i = 0; $i -lt 20; $i++) { if ((($eff -shr $i) -band 1) -eq 1) { $n++ } }
+        Write-Host ("affinity: 0x{0:X} ({1} logical CPUs; -NoAffinity opts out)" -f $eff, $n) -ForegroundColor DarkGray
+        if ($eff -ne $want) { Write-Host ("NOTE: asked 0x{0:X}, clamped to 0x{1:X} on this host" -f $want, $eff) -ForegroundColor Yellow }
+    } catch {
+        Write-Host ("WARNING: could not pin affinity ({0}) - an E-core placement can move the handover" -f $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
 for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     $attemptLog = "$log.a$attempt"
     Remove-Item $ppm -ErrorAction SilentlyContinue

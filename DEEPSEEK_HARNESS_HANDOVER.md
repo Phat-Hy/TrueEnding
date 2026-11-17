@@ -23246,3 +23246,17 @@ mattered was never the machine being busy, it was *where the one guest thread wa
 pair (§5z 16). (ii) Saturation of the **P-core** set is not tested — two burners on two logical CPUs were; a
 game that wants every core may still lengthen the boot past a state boundary. (iii) **A second runner in the same
 tree is still fatal** and is a different failure: it deletes captures and kills the walk (27ac).
+
+**The gate is pinned too, and it PASSes attempt 1 (2026-11-17, same day).** `tools/invariant.ps1` gained the same policy
+(`-Affinity FFF`, default; `-NoAffinity` opts out; it prints `affinity: 0xFFF (12 logical CPUs; -NoAffinity opts out)`),
+and a full reference run **PASSed attempt 1 at the unchanged references** — handover **1 680**, popup **`B6342AEC…` 29.79**,
+content **`E7745C6E…` 100.50**, save 1 348 992 / 29 344 (`logs_ap/gate_pinned.log`, TSV row 1). That is the first gate
+run since the affinity discovery and it does double duty: it **re-verifies the picture on the current binaries** (unchanged
+from `logs_ap/gate_script_cap.log`) and it **removes the E-core lottery from the gate itself**, which had the same exposure
+as every probe — its two references are read at fixed *guest* numbers, so a boot that lands on a different frame is a FAIL
+that has nothing to do with the picture.
+
+**So the practical answer to "can I use the machine while this runs" is yes, and it is now the documented policy**: every
+launcher pins, other load does not move the state (`tools/load_tolerance.ps1`), and §0 of `AGENTS.md` carries the new rule
+in place of the old "run `host_quiet.ps1` first". What still needs an idle host: a **timing** claim, saturation of every
+P-core, and a second `tls_runner` in one tree.
