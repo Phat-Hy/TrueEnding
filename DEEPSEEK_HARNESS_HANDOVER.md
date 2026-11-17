@@ -13,11 +13,11 @@
 > 3. **The extra dumps do not move the picture**: two 20 000-frame runs of the same 24-entry prefix and the same 4-shot list, differing only in WHICH windows were dumped, hash **identically** at all four sampled frames (`0592A3A2` 126.24 / `014F67C0` 98.91 / `A0C31157` 104.19 / `CC203A11` 42.35), handover 1 680 in both.
 > 4. **The objective set is LIVE - which corrects 27ak and 27al.** Sampling the same five manager slots at frames 5 000 and 20 000 **of one walking run** gives **two kind changes** (2622 362 -> 452, 2590 30 -> 61) and **three transforms that moved 200-500 units** (2622 (31.40, 0, -440.72) -> (518.63, 9.00, -700.98); 2624 (-9.52, 0, -267.00) -> (16.33, 0, -470.82); 2589 moved ~2 units), while 2623 stayed put and **every `+0x648` pointer stayed the same** - so the slot is **rewritten in place**, a pointer change is **not** the reward signal, and the 27ak table is a **snapshot at frame 4 000 of a standing run**, not a fixed goal set. *Within* the 27ak frame the two fields do agree (objective transform vs manager `+0xC0` affine, **3-4 units** in x/z, the manager's being the same target **snapped to the ground**): — `2622 (-32.09, 0.00, -149.70)`, `2623 (106.45, 33.05, -26.65)`, `2624 (-35.95, 0.001, -40.22)`, `2589 (79.56, 0.001, -262.33)`, `2590 (68.43, 9.00, -295.79)`. The marker table is no longer a single-probe reading.
 > 5. **Three routes to the player's position are closed by measurement.** (a) `quest_checkCondition`'s return value is **discarded** — its caller returns to `0x80147300`, whose first instruction overwrites `r3`, so there is no satisfied/not-satisfied boolean at the call site. (b) `manager+0xF0`, the field copied into the objective every frame and 27ak's obvious position candidate, is **(1,1,1,1)** in all five — a scale. (c) A motion scan of **384 KB** (3 windows at `0x816B/0x816C/0x8164` + the bone arena `0x8171/0x8172/0x8173/0x8175`) over **8 walking frames** finds **no transform that walks**: the windows provably contain the character model objects (`0x816BC570`, `0x816B5A70`, named by the engine's own log) and the arena contains idle/animated **bone** matrices (a character standing at **(22.4, 12.0, -207.5)**, ±1 jitter) — but nothing tracking the player.
-> 6. **The 112 000-frame walk was run with both instruments attached (`p8_walk13`): 38 of 38 entries, handover 1 680, exit 0, and `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` NEVER entered (0 `[DumpAtPc]` lines), so 112 000 driven frames still contain no map transition.** The quest snapshots at 8 frames show **two objectives advancing in the first 20 000 frames** (2622 kind 362 -> 452 at a position 500 units away; 2590 kind 30 -> 61) and then **nothing advancing for 92 000 frames**, while one objective (2624) tracks a character pacing ±60 units for the whole run. The quest system stalls exactly where the map transition does — and that stall is now **readable**, which is the loop the next session can run.
+> 6. **The 112 000-frame walk was run with both instruments attached (`p8_walk13`): 38 of 38 entries, handover 1 680, exit 0, and `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` NEVER entered (0 `[DumpAtPc]` lines), so 112 000 driven frames still contain no map transition.** The quest snapshots at 8 frames show **two objectives advancing in the first 20 000 frames** (2622 kind 362 -> 452 at a position 500 units away; 2590 kind 30 -> 61) and then **nothing advancing for 92 000 frames**, while one objective (2624) tracks a character pacing ±60 units for the whole run. The quest system stalls exactly where the map transition does — and that stall is now **readable**, which is the loop the next session can run. **CORRECTION (27as): for the first 20 000 frames that 'stall' is a COARSE-SAMPLING artefact** - sampled every 2 000 frames the same prefix changes the managers up to **three times in 14 000 frames** and oscillates between two states; the stall claim survives only for the coarse 20 000-111 000 window (six samples, all identical).
 > 7. **THE CAMERA'S WORLD POSITION IS READABLE AT A STABLE ADDRESS - the navigation instrument phase 6 was missing.** `GXLoadPosMtxImm` (`0x80618350`) is called once per frame from `0x802352DC`, whose caller copies **twelve floats from `*(0x8087EFB4) + 0x15C`** into a stack buffer and loads them - i.e. the **view matrix lives at `*(0x8087EFB4)+0x15C`** (the global reads `0x80D22FE0` at frames 5 000 *and* 6 500). So `TLS_MEM_DUMP_BIN=0x80D2313C,0x30,<8 frames>` is a **position readout**; `eye = -R^T t`, and over the 24-entry walk the eye runs **(4.37, 18.79, -238.31) -> (-5.18, 18.79, -263.14) -> (-65.40, 18.44, -89.76) -> (75.31, 18.79, -205.78) -> (73.22, 18.79, -200.52) -> (21.10, 18.44, -451.54) -> (21.55, 18.44, -451.65) -> (21.99, 18.44, -451.78)**: `y` constant to a tenth of a unit while `x`/`z` travel hundreds, and **from 15 000 the character MOVES 0.46 units per 2 000 frames with `LUP` held** - the blocked state of 27m, now located at **(21.5, 18.4, -451.6)**. `tools/scratch_mtx.py` prints it. (Also recorded, so they are not re-paid: the model-root scratch `0x808B7920` is "last model loaded", `0x80898FC0` is zeroed by the frame boundary, and `cam_updateLookAtMatrix` / `player_syncPositionAndMotion` never dispatch in the field.)
 >
 > **The next job — one missing instrument, then the loop.**
-> 1. **Read the camera eye, the quest set and the transition PCs in ONE run.** `TLS_MEM_DUMP_BIN` takes 4 ranges x 8 frames: `0x80D2313C,0x30,<frames>` (camera view matrix -> eye), the three quest-manager windows (27am/27ap), and the run keeps `TLS_DUMP_AT_PC` armed on `80370B78,8036F268,80370F8C`. `python tools/scratch_mtx.py --addr 80D2313C` and `python tools/quest_snapshots.py` read them. **If the player's own position (not the camera's) is needed, the offset is the camera's boom: `eye + forward*d`, with `forward = -row2` of the view matrix.**
+> 1. **Read the camera eye, the quest set and the transition PCs in ONE run.** `TLS_MEM_DUMP_BIN` takes 4 ranges x 8 frames: `0x80D2313C,0x30,<frames>` (camera view matrix -> eye), the three quest-manager windows (27am/27ap), and the run keeps `TLS_DUMP_AT_PC` armed on `80370B78,8036F268,80370F8C`. `python tools/scratch_mtx.py --addr 80D2313C` and `python tools/quest_snapshots.py` read them. **The player's own position is probably already in hand**: quest **2624**'s target tracks the camera at a fixed offset ((16.34, 0.00, -470.81) while the eye sits at (21.10..21.99, 18.44, -451.54..-451.78), 27as) - steer once and watch whether it moves with the input, which settles it; otherwise the camera's boom gives it (`eye + forward*d`, `forward = -row2`).**
 > 2. **Then read the objective set as a TIME SERIES, not a table.** `tools/quest_snapshots.py` prints, per manager per dumped frame, the objective pointer (`+0x648`), kind (`+0x2DC`), the manager's target (`+0xC4/+0xD4/+0xE4`) and the objective's own transform (`+0x24/+0x34/+0x44`), flagging a changed pointer, kind or position. **The signal is a CONTENT change (kind or transform), not a pointer change** - the pointer is a fixed slot.
 > 3. **Then the transition PCs** (`80370B78`, `8036F268`, `80370F8C`) — phase 6's criterion — stay armed in every run from now on; they have never fired, and the run that fires one is the run that ends phase 6.
 >
@@ -23878,3 +23878,51 @@ the source edit was compiled before it was gated, and the run taken between the 
 (`p8_camobj`, 20 000 frames) reproduces `p8_scan1`'s four captures **byte for byte** at the same
 frames (`0592A3A2` / `014F67C0` / `A0C31157` / `CC203A11`, handover 1 680 in both). A new binary is
 not automatically a new picture, and that is a measured statement here rather than an assumption.
+#### 27as. Same-frame camera + quest sampling: the managers are ACTIVE, not stalled - and one objective appears to carry the PLAYER's own position
+
+`p8_nav1` is the 24-entry prefix with the four memdump ranges that matter (camera view matrix, quest
+2622, 2623/2624, 2589/2590) at **the same eight frames** (5 000-19 000 every 2 000), plus the three
+transition PCs. **20 000 frames, 24 of 24 entries, handover 1 680**, and **0 `[DumpAtPc]` lines**
+again. The camera eye reproduces 27aq's run **frame for frame** (`(4.37, 18.79, -238.31)`,
+`(-5.18, 18.79, -263.14)`, `(-65.40, 18.44, -89.76)`, `(75.31, 18.79, -205.78)`, `(73.22, 18.79,
+-200.52)`, `(21.10, 18.44, -451.54)`, `(21.55, 18.44, -451.65)`, `(21.99, 18.44, -451.78)`) even though
+the memdump ranges differ - a second instrument-level reproducibility check.
+
+**Correction to 27ap: the quest managers are not stalled, the earlier sampling was coarse.** 27ap read
+the objective set at **5 000 and then 20 000**, saw one kind change per quest and called the rest a
+"stall for 92 000 frames". Sampled every 2 000 frames the same script prefix shows **up to three
+changes in 14 000 frames**, and the values **oscillate** rather than advance monotonically:
+
+| quest | 5 000 | 7 000 | 9 000 | 11 000-13 000 | 15 000 | 17 000-19 000 |
+|---|---|---|---|---|---|---|
+| **2622** | 452 (78.9, -326.6) | **34** (528.7, -672.1) | **452** (559.1, -578.7) | 452 | **34** (401.2, -723.5) | **452** (532.1, -581.0) |
+| **2590** | **395** (90.1, -294.3) | **30** (572.7, -617.4) | **47** (613.2, -546.6) | 47 | 47 | 47 |
+| **2624** | 3 (-9.5, -267.0) | 3 (23.7, -248.4) | 3 (-84.0, -82.9) | 3 (97.5, -182.9), **434** | 3 (16.3, -470.8) | 3 |
+| 2623 | 3 (106.4, 33.0, -26.7) | 3 | 3 | 3 | 3 | 3 |
+| 2589 | 48 (22.8, -368.2) | 48 | 48 | 48 | 48 | 48 |
+
+So the manager's `+0x2DC` field and its target move **together and often**, and two of the five quests
+alternate between two states. **The reward signal is real but must be sampled at a fraction of the
+quest's own cadence** - every 2 000 frames is barely enough, and the "stall" phrase in 27ap applies
+only to the *coarse* 20 000-111 000 window (six samples, all identical), not to the first 20 000.
+
+**The find: quest 2624's target moves with the camera at a fixed offset - it appears to carry the
+PLAYER's position.** Take the instance where the character is provably stationary (the camera eye moves
+**0.46 units per 2 000 frames** from 15 000) and compare:
+
+| guest | camera eye | 2624 target | target - eye |
+|---|---|---|---|
+| 15 000 | (21.10, 18.44, -451.54) | (16.34, 0.00, -470.81) | (-4.76, -18.44, -19.27) |
+| 17 000 | (21.55, 18.44, -451.65) | (16.34, 0.00, -470.81) | (-5.21, -18.44, -19.16) |
+| 19 000 | (21.99, 18.44, -451.78) | (16.34, 0.00, -470.81) | (-5.65, -18.44, -19.13) |
+
+While the character does not move, the objective's target is **fixed** and the offset is constant in
+`z` and only drifts in `x`/`y` with the camera - i.e. the target is a *world point the camera tracks*,
+about **20 units ahead of the camera** and **18 units below it** (the camera boom). The same relation
+holds while he walks: at 9 000 the target is (-84.0, ...) and the eye (-65.4, ...); at 11 000 (97.5)
+and (75.3). A quest whose objective is **kind 3 with the bone attachment of 27an** would follow
+whatever character it is attached to - and this one follows the camera's subject. **So the player's own
+world position is probably already in hand**: manager **2624**'s target (`+0xC4/+0xD4/+0xE4`) or its
+current objective's `+0x18` translation. That is a hypothesis with strong support and one open
+alternative (a companion character that happens to follow at the same offset); the way to settle it is
+to steer and watch whether the target moves *with* the steering input.
