@@ -23427,3 +23427,33 @@ is cheap to reuse at the next wedge. **Next: extend it** — the same script wit
 shots every 1 000 from 87 000 to 99 000, keeping `LDOWN`/`LRIGHT` as the fallback if the walk wedges
 again; and the one thing that would make the whole search cheaper is a *content* trigger rather than a
 positional one, i.e. the map data's scenario opcode 2 (§5z 27j).
+
+#### 27ai. A pinned pair with the same script prefix and the same shot schedule is FRAME-IDENTICAL — and the walk reaches 99 000 with 0 transitions
+
+`p8_walk11` is `p8_walk10`'s command with **one** change - the last entry extended from
+`79500-87000:LUP` to **`79500-100000:LUP`** - plus twelve tail shots after 87 000. Everything else,
+including the capture schedule through 87 000, is the same file. Result (100 000 frames, 38 of 38
+entries, handover 1 680, **0 transition dumps, 0 DVD reads after 80 000**, 31 captures archived):
+
+| comparison | result |
+|---|---|
+| the 19 shared captures, 74 000-87 000 | **all 19 hashes identical** between `walk10` and `walk11` |
+| draw counts, every shared rows to 87 000 | **0 differences** |
+| draw counts after that | **first difference at 87 480** (18 778 vs 18 779), i.e. exactly where the two scripts diverge |
+
+**So the pinned pair is a matched A/B**: identical script prefix and identical shot schedule give a
+frame-identical run, and the only differences are downstream of the input difference. That is the
+reproducibility 27ad predicted, and it is the control that 27ag lacked (there the two runs had
+*different* shot lists and therefore different trajectories from guest 10 740).
+
+**And the walk goes on.** Past 87 000 the character keeps travelling: a different picture every 1 000
+frames with luma 116-123 (88 000 `257C0FD5`, 90 000 `FF404C96`, 92 000 `DA8741DB`, 94 000 `2FED790D`,
+96 000 `3DD5D636`, 98 000 `813B9214`, **99 000 `0D1E97D4` / 116.89**), **0 transitions and 0 DVD reads**
+throughout. The only map the run reads is the chapter's own `preload/na000_00.pk`, so after **99 000
+driven frames** the character is still on `na000_00` and no transition has been requested.
+
+**Next:** the same command with `79500-112000:LUP` and shots every 1 000 from 99 000 to 111 000 (one
+file, one change - the recipe that just produced a matched control), unless the map-data route is taken
+first: the trigger is scenario opcode 2 in the map's own data (§5z 27j) and the game's chunk packs
+(`preload/na000_00.pk`, magic `size | "chnkdata"`) have **no parser in this tree** - the loader lives in
+the guest - so reading them means writing one.
