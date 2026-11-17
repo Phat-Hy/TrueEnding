@@ -23331,3 +23331,13 @@ and the **Dolphin** comparison has still never been tried.
 keep their evidence, and the guard can only refuse to *start* — it cannot stop a session that begins after a run
 is under way. If a second session is needed, give it `logs_ap/` as its own and a different `-Log` name, and tell
 it to check `Get-Process tls_runner` before every launch.
+
+**One caveat about the pin that matters for your scripts, since it is inheritance and not a runner feature.**
+`shot_arm.ps1` and `invariant.ps1` set the mask on *themselves* before launching, and the runner inherits it — so
+**any launch through those two tools is pinned with no flags to pass**. A **direct** `build\recomp\tls_runner.exe`
+invocation (a hand-rolled script, `Play_TheLastStory.bat`, `page_run.ps1`, `chain_run.ps1`, `asset_preflight.ps1`)
+is **not** pinned, and will still be free to land on an E-core. If you script a launch yourself, do it the same way:
+`(Get-Process -Id $PID).ProcessorAffinity = [IntPtr]0xFFF` before `& $exe …`, or `-Affinity FFF` through the tools.
+The durable fix — `TLS_AFFINITY` read inside `host_runner.c` so *every* path inherits the policy — is still owed
+(27ad (b)); it needs a rebuild, a gate run and a **variance measurement**, because every recorded speed number in this
+project was taken **unpinned** and the pin is a measurement-policy change for *timing*, not just for determinism.
