@@ -1,6 +1,32 @@
 # DeepSeek Harness Handover Dossier: Project The Maybe(Not) Last Story
 
 ## NEXT SESSION — START HERE
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, thirteenth session entry point — THE QUEST PROBE IS A TIME SERIES NOW, THE FIVE MARKERS ARE CONFIRMED TWICE, AND THE PLAYER'S OWN POSITION IS THE ONE INSTRUMENT STILL MISSING.** Three measured instrument facts: **`TLS_DUMP_AT_PC` cannot read a long run** (it stops at `<max>` hits and `quest_checkCondition` fires **5x/frame**, so 27al's `:800:30:5000` reads **6 frames at 5 000**), **`TLS_MEM_DUMP_BIN` can** (**4 ranges x 64 KB x 8 guest frames of ONE run**, by absolute address, and the quest managers' addresses are reproducible **across different scripts** — anchored by their quest ids), and the **five marker positions are confirmed from two independent fields** (the objective transform and the manager's `+0xC0` affine, 3-4 units apart). Three routes to the player's position are **closed by measurement**, and a motion scan of **384 KB over 8 walking frames** finds no transform that walks — so the player's world transform is in **MEM2** or in a layout `tools/motion_scan.py` does not model.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ap** (this session) with **27af-27al** (the pin, the escape recipe, the quest system) as settled background. **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
+>
+> **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
+>
+> **State.** Runner **`3D0D0EB7A00F95CC5CC001BCC7EF32D3A49D7B5A14D316025203F1FD1A2374`**, DLL **`01D1556C…`** — **both unchanged this session: no source file was modified**, only `tools/` gained two scripts. `asset_preflight.ps1` **PASS at 310 362 181**; **gate PASS attempt 1 PINNED** at handover **1 680** (popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, `logs_ap/gate_pinned.log`, `affinity: 0xFFF`); **block budget : 321000**. No runner is alive at handover; **the pin is the rule** (`-Affinity FFF` in `shot_arm`/`invariant`).
+>
+> **What §5z 27am-27ao established, in the order it cost.**
+> 1. **The quest probe could never have read the walk, and the reason is the instrument.** `TLS_DUMP_AT_PC` stops after `<max>` hits; `quest_checkCondition` is called **5x/frame**, so 30 hits is **6 frames** — 27al's command reads the quest state at 5 000 and never at 99 000. **`TLS_MEM_DUMP_BIN=0xADDR,LEN[,F1:F2:...][;0xADDR2,...]`** is the instrument that can: **4 ranges of up to 64 KB, at up to 8 guest frames, in ONE run**, by absolute address, to `build/recomp/memdump_f<frame>_<addr>_<len>.bin`.
+> 2. **The absolute addresses are usable — and that is measured, not assumed.** In a *walk* run the five quest managers read their own quest ids back at `+0x14`: `0x816B59C0 = 0x0A3E` (2622), `0x816B90E0 = 0x0A3F` (2623), `0x816BC4C0 = 0x0A40` (2624), `0x8164ED00 = 0x0A1D` (2589), `0x81652300 = 0x0A1E` (2590). So the heap layout is reproducible **across different scripts**, not only across repeats of one — **but the anchor must still be re-read on every run**, because only the check can say so.
+> 3. **The extra dumps do not move the picture**: two 20 000-frame runs of the same 24-entry prefix and the same 4-shot list, differing only in WHICH windows were dumped, hash **identically** at all four sampled frames (`0592A3A2` 126.24 / `014F67C0` 98.91 / `A0C31157` 104.19 / `CC203A11` 42.35), handover 1 680 in both.
+> 4. **The five markers are now confirmed from two independent fields.** The objective's transform (27ak) and the manager's `+0xC0` affine agree to **3-4 units in x/z**, the manager's being the same target **snapped to the ground** — `2622 (-32.09, 0.00, -149.70)`, `2623 (106.45, 33.05, -26.65)`, `2624 (-35.95, 0.001, -40.22)`, `2589 (79.56, 0.001, -262.33)`, `2590 (68.43, 9.00, -295.79)`. The marker table is no longer a single-probe reading.
+> 5. **Three routes to the player's position are closed by measurement.** (a) `quest_checkCondition`'s return value is **discarded** — its caller returns to `0x80147300`, whose first instruction overwrites `r3`, so there is no satisfied/not-satisfied boolean at the call site. (b) `manager+0xF0`, the field copied into the objective every frame and 27ak's obvious position candidate, is **(1,1,1,1)** in all five — a scale. (c) A motion scan of **384 KB** (3 windows at `0x816B/0x816C/0x8164` + the bone arena `0x8171/0x8172/0x8173/0x8175`) over **8 walking frames** finds **no transform that walks**: the windows provably contain the character model objects (`0x816BC570`, `0x816B5A70`, named by the engine's own log) and the arena contains idle/animated **bone** matrices (a character standing at **(22.4, 12.0, -207.5)**, ±1 jitter) — but nothing tracking the player.
+> 6. **The walk was extended with the quest snapshots and the transition PCs attached** (`p8_walk13`, `79500-112000:LUP`, see 27ap) — the objective set is read at **8 frames spread across the run** instead of one 6-frame window, and `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` are armed.
+>
+> **The next job — one missing instrument, then the loop.**
+> 1. **Get the player's world transform.** The model objects carry **MEM2** container pointers (`0x9204FB90`, `0x92715F10`) which the engine prints in its own `FindNodeIndexByName` lines, so a run can aim a memdump window at one: `TLS_MEM_DUMP_BIN=0x92xxxxxx,0x10000,<8 walking frames>;...` and read it with `python tools/motion_scan.py` (which anchors a window and scores every offset for a moving triple and every 4x4 for an orthonormal 3x3). The pass to add is a **transposed** and a **0x30-stride** layout, and the models to aim at are the ones the log names while **the character is walking**.
+> 2. **Then steer by the marker set.** The five targets are known (27ak table, above); `tools/quest_snapshots.py` reads the objective pointer (`+0x648`), kind (`+0x2DC`) and target position out of a memdump window per frame — **a changed pointer means that objective completed**.
+> 3. **Then the transition PCs** (`80370B78`, `8036F268`, `80370F8C`) — phase 6's criterion — stay armed in every run from now on; they have never fired, and the run that fires one is the run that ends phase 6.
+>
+> **Validity rules (all paid for).** (i) **The pin is part of the instrument** — say which mask. (ii) Handover **1 680** is necessary, not sufficient. (iii) A pair is matched only with the **same script prefix AND the same shot list**. (iv) `TLS_DUMP_AT_PC` dumps are **big-endian**; syntax `<pc>[:<pc2>...]:<addr|rN>:<len,hex>:<max>[:<minframe>]`, printing `r3..r9`+`lr` per hit — and it **stops at `<max>` hits**, so it cannot sample a long run. (v) A capture at a guest frame ≥ `-Frames` is never taken (fatal). (vi) The parser echo is the only proof a script entry was applied (fatal). (vii) `pad284` is a readiness flag, not input state. (viii) In PowerShell `$addr:400` is a scoped variable — write `${addr}:400`. (ix) **`TLS_MEM_DUMP_BIN` is 4 ranges x 8 frames x ≤64 KB, by ABSOLUTE address — anchor it** (a window is only evidence once a known value reads back out of it). (x) **`TLS_AURORA_SHARED_PIPE=0` costs ~15 ms/frame in `Gfx/Present`** (16.5 vs ~10 ms measured this session) and changes nothing in the guest — do not carry it unless the run is being compared with a pipe-off arm.
+>
+> **Do not:** run two runners in one tree (27ac; `shot_arm` refuses to start); re-open the tutorial card as a dismissal problem (retired); trust a single-run profile pair; ship a change whose interleaved pairs disagree in sign; quote a frame time without host window/workload/population/block budget; `git checkout` a file with uncommitted work; or compare two long runs without showing their draw-count match.
+>
+> **Truth about the docs.** This session's writes: **§5z 27am-27ap**, a ROADMAP §6 row, the `AGENTS.md` next-action row, two new tools (`tools/motion_scan.py`, `tools/quest_snapshots.py`) and two captures in `docs/evidence/phase6/` (`scan_walk_5000.png`, `scan_walk_17000.png`). **No source file was touched**, so the runner/DLL hashes and the gate references are unchanged and were **not** re-recorded.
+>
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, twelfth session entry point — **THE WALK IS UNSTUCK AND THE GAME'S OWN OBJECTIVES ARE READABLE.** Three one-change runs: the rock-gap dead end is escapable by **`LDOWN` 1 500 -> `LRIGHT` 2 000 -> `LUP`**, a pinned pair with the same script prefix **and the same capture schedule** is **frame-identical**, and the quest system now yields **five live quests with a world transform per current objective** — five **marker positions** the game itself wants the player at. Nothing has ever produced a map transition; 99 000 driven frames have not either)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27af-27al** (this session) with **27ad** (the affinity pin) as settled background. 27l-27p are still-valid history; **27q, 27s, 27w and 27x's timing evidence are withdrawn**.
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
@@ -23597,3 +23623,102 @@ quest managers, walk toward one marker's neighbourhood by trial (the map's coord
 from the marker set: `x` -35..104, `y` 4..42, `z` -299..-24), and stop when a pointer moves - then dump
 the *new* objective (27ak's recipe) and the transition PCs (`80370B78`, `8036F268`, `80370F8C`) in the
 run that follows it.
+
+#### 27am. `TLS_MEM_DUMP_BIN` is the instrument the quest probe needed: four memory windows at EIGHT guest frames in one run - and the heap addresses survive a change of script
+
+27al's proposed command (`TLS_DUMP_AT_PC='80148B38:r3:800:30:5000'`) cannot deliver what it was
+asked for: the probe stops after `<max>` hits, `quest_checkCondition` is called **5x per frame**, so
+30 hits is **6 frames at 5 000** - it reads the quest state at the *start* of a 100 000-frame walk,
+never at the end. The instrument that can read at cadence already existed and had never been used
+for the quest system: **`TLS_MEM_DUMP_BIN=0xADDR,LEN[,F1:F2:...][;0xADDR2,LEN2[,F...]]`**
+(`recomp/host_runner.c`, `host_dump_mem_bin`) writes **up to 4 ranges of up to 64 KB each at up to 8
+guest frames of one run**, by absolute guest address, to
+`build/recomp/memdump_f<frame>_<addr>_<len>.bin`.
+
+**The absolute addresses are usable, and this is measured rather than assumed.** Dumping
+`0x816B0000`/`0x816B8000`/`0x816C0000`/`0x8164E000` at eight frames of a 20 000-frame **walk** run
+(`logs_ap/p8_scan1.log`, 24 of 24 entries, handover **1 680**) and reading each manager's quest id
+back out of the bytes (`+0x14`, big-endian) gives **`0x816B59C0 = 0x0A3E`** (2622),
+**`0x816B90E0 = 0x0A3F`** (2623), **`0x816BC4C0 = 0x0A40`** (2624), **`0x8164ED00 = 0x0A1D`**
+(2589), **`0x81652300 = 0x0A1E`** (2590) - i.e. the same objects as 27ak's 5 200-frame boot-script
+runs, **despite a different input script**. So the heap layout is reproducible across scripts, not
+only across repeats of one script; the anchor must still be checked on every run because only the
+check can say so (`tools/motion_scan.py --anchor`, below).
+
+**And the extra dumps do not move the picture.** `p8_scan2` is the same 24-entry prefix with the
+same four-shot list, differing only in *which* windows were dumped, and it hashes **identically** at
+all four sampled frames: **`0592A3A2` 126.24, `014F67C0` 98.91, `A0C31157` 104.19, `CC203A11`
+42.35**, handover 1 680 in both. (Same prefix + same shot list, per 27ai's rule.)
+
+**New tool: `tools/motion_scan.py`.** It loads a set of `memdump_f*.bin` files, verifies caller-
+supplied anchors (address -> expected u32) so a window can only be believed once it is proven to
+hold the object it claims, then scores every 4-byte offset for a float triple that is (a) plausible
+as a map position and (b) moves with a consistent step, and separately detects 4x4 affine matrices
+whose 3x3 block is orthonormal (two layouts: rows 0x10 apart, and the objective `+0x18` layout).
+
+#### 27an. The marker set is confirmed a SECOND time from a different field - and the field 27ak hoped was the player's position is a scale
+
+`quest_checkCondition` copies four floats from the manager (`+0xF0..+0xFC`) into the objective
+(`+0x50..+0x5C`) on every call, which made `manager+0xF0` the obvious candidate for a live world
+position. It is not one: in all five of 27ak's objective dumps the receiving field reads
+**(1.000, 1.000, 1.000, 1.000)** - a scale/colour vector. 27ak's candidate list is corrected here.
+
+But the same manager carries a **4x3 affine** at `+0xC0..+0xEC`: a rotation column
+`(cos, 0, sin)` and a translation read at `+0xC4 / +0xD4 / +0xE4`:
+
+| quest | manager transform (x, y, z) | objective marker (27ak) |
+|---|---|---|
+| 2622 | **(-32.09, 0.00, -149.70)** | (-34.92, 10.44, -149.08) |
+| 2623 | **(106.45, 33.05, -26.65)** | (103.94, 41.59, -23.97) |
+| 2624 | **(-35.95, 0.001, -40.22)** | (-31.86, 9.07, -39.35) |
+| 2589 | **(79.56, 0.001, -262.33)** | (76.41, 4.60, -265.27) |
+| 2590 | **(68.43, 9.00, -295.79)** | (65.12, 13.60, -298.54) |
+
+The two reads sit **3-4 units apart in x/z**, and the manager's `y` is at or near **0** where the
+objective's is the marker's height. That is the signature of the objective transform being the
+marker's **placement** and the manager's being the same target **snapped down to the walkable
+surface**. Two independent fields therefore agree on the five positions, so 27ak's marker table is no
+longer a single-probe reading.
+
+**`quest_checkCondition`'s return value is DISCARDED**, which closes the cheapest suspected reward
+signal: the call at `0x801472FC` returns to `0x80147300`, whose very first instruction
+(`lwz r12, 0(r26)`) overwrites `r3`. A probe at the return address cannot read a
+satisfied/not-satisfied boolean. The observable quest state is the manager's own fields
+(`+0x648` current objective, `+0x2DC` kind), which is what a walk has to watch.
+
+**And the marker attaches to a BONE.** For an objective whose `+0x4 == 1` the body does
+`fn_80092814(manager+0xB0, <name>, 0)` -> index, then takes the `0x30`-byte matrix at
+`manager+0xEC + index*0x30` and stores it at `objective+0x224`. Reading the name table straight out
+of the DOL (`0x80737A9C`; DOL header fields at `0x00` text offsets, `0x1C` data offsets, `0x48` text
+addresses, `0x64` data addresses) shows bone/model names: `rightwepoint`, `leftwepoint`,
+`rightupleg`, `leftupleg`, `op_03_shield1`, `mageSphereList`. So those objectives follow a
+**character bone**, which is why the five "markers" are character-relative placements.
+
+#### 27ao. The player's own position is still unknown - and it is now measured where it is NOT: no transform in 384 KB of heap moves like the walker
+
+Two motion-scan runs, same 24-entry prefix, same four-shot list, **pinned**, handover 1 680 each:
+
+* `p8_scan1` - frames 5 000, 6 500, 8 000, 9 500, 11 000, 12 500, 14 000, 15 500 over
+  `0x816B0000`/`0x816B8000`/`0x816C0000` (32 KB each) + `0x8164E000`;
+* `p8_scan2` - frames 4 500-17 000 (8 frames) over `0x81710000`/`0x81720000`/`0x81730000`/
+  `0x81750000` (64 KB each) - the arena the objective's `+0x224` bone pointers (`0x8171D8F0`,
+  `0x8171EBE0`, `0x8175...`) point into.
+
+**What the 0x816B/0x816C/0x8164 windows contain, proven by the run's own log**: the five quest
+managers and objectives, *and character model objects* - the engine names **`0x816BC570`**
+(`head`, `hips`, `leftshoulde`, `rightupleg`, container `0x9204FB90`) and **`0x816B5A70`** (`hips`),
+both inside the scanned ranges. **Neither they nor anything else there yields a triple that moves
+like the walker**: the moving values in those windows are GX FIFO/vertex data, and the same numbers
+(`-73.52, 111.66, 180.30, 193.46, -100.25`) recur across windows and across the model arena.
+
+**The `0x8171xxxx`/`0x8172xxxx`/`0x8175xxxx` arena is real and holds what it should** - animated bone
+matrices and idle character roots (one stands at **(22.4, 12.0, -207.5)** with about **±1 unit** of
+idle jitter across the eight frames) plus static collision/map matrices inside the map's own
+coordinate range. **Nothing there tracks the walking player.**
+
+**So the negative is bounded and reproducible, not a shrug:** the player's *model object* lives in
+the scanned window and holds **no plain world-space triple**, and the bone matrix arena holds
+bone-local/idle transforms - the player's world transform is either **outside these 384 KB** (the
+model objects carry a **MEM2** container pointer, `0x9204FB90` / `0x92715F10`, so the skeleton
+arena may be in MEM2) or stored in a layout neither pass models. `tools/motion_scan.py` re-runs both
+passes on any future dump set, and its anchors say which objects a window held.
