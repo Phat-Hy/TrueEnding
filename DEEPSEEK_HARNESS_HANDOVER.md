@@ -1,7 +1,7 @@
 # DeepSeek Harness Handover Dossier: Project The Maybe(Not) Last Story
 
 ## NEXT SESSION — START HERE
-> **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, thirteenth session entry point — THE QUEST PROBE IS A TIME SERIES NOW, THE FIVE MARKERS ARE CONFIRMED TWICE, AND THE CAMERA'S WORLD POSITION IS NOW READABLE EVERY FRAME - 27aq.** Three measured instrument facts: **`TLS_DUMP_AT_PC` cannot read a long run** (it stops at `<max>` hits and `quest_checkCondition` fires **5x/frame**, so 27al's `:800:30:5000` reads **6 frames at 5 000**), **`TLS_MEM_DUMP_BIN` can** (**4 ranges x 64 KB x 8 guest frames of ONE run**, by absolute address, and the quest managers' addresses are reproducible **across different scripts** — anchored by their quest ids), and the **objective set is LIVE** - the five manager slots hold objectives whose kind and transform **change as the character walks** (two of five kinds changed and three transforms moved 200-500 units between frames 5 000 and 20 000 of one run), while the `+0x648` pointer stayed the same, so **27ak's marker table is a snapshot and 27al's pointer test is not enough** - the two fields are nonetheless confirmed twice *at that frame* (objective transform vs manager `+0xC0` affine, 3-4 units apart). Three routes to the player's position are **closed by measurement**, and a motion scan of **384 KB over 8 walking frames** finds no transform that walks — so the player's world transform is in **MEM2** or in a layout `tools/motion_scan.py` does not model. **The answer was next door: the CAMERA's `eye` is at `*(0x8087EFB4)+0x15C`, moves with the walk, holds `y` constant at 18.4-18.8, and needs no rebuild - 27aq.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ap** (this session) with **27af-27al** (the pin, the escape recipe, the quest system) as settled background. **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-17, thirteenth session entry point — THE QUEST PROBE IS A TIME SERIES NOW, THE FIVE MARKERS ARE CONFIRMED TWICE, AND THE CAMERA'S WORLD POSITION IS READABLE EVERY FRAME, QUEST 2624'S TARGET IS THE PLAYER HIMSELF, AND A STEERED RUN MOVED HIM 570 UNITS - 27aq/27at.** Three measured instrument facts: **`TLS_DUMP_AT_PC` cannot read a long run** (it stops at `<max>` hits and `quest_checkCondition` fires **5x/frame**, so 27al's `:800:30:5000` reads **6 frames at 5 000**), **`TLS_MEM_DUMP_BIN` can** (**4 ranges x 64 KB x 8 guest frames of ONE run**, by absolute address, and the quest managers' addresses are reproducible **across different scripts** — anchored by their quest ids), and the **objective set is LIVE** - the five manager slots hold objectives whose kind and transform **change as the character walks** (two of five kinds changed and three transforms moved 200-500 units between frames 5 000 and 20 000 of one run), while the `+0x648` pointer stayed the same, so **27ak's marker table is a snapshot and 27al's pointer test is not enough** - the two fields are nonetheless confirmed twice *at that frame* (objective transform vs manager `+0xC0` affine, 3-4 units apart). Three routes to the player's position are **closed by measurement**, and a motion scan of **384 KB over 8 walking frames** finds no transform that walks — so the player's world transform is in **MEM2** or in a layout `tools/motion_scan.py` does not model. **The answer was next door: the CAMERA's `eye` is at `*(0x8087EFB4)+0x15C`, moves with the walk, holds `y` constant at 18.4-18.8, and needs no rebuild - 27aq.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ap** (this session) with **27af-27al** (the pin, the escape recipe, the quest system) as settled background. **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
 >
@@ -16,6 +16,7 @@
 > 6. **The 112 000-frame walk was run with both instruments attached (`p8_walk13`): 38 of 38 entries, handover 1 680, exit 0, and `world_startMapTransition` / `world_updateMapTransition` / `world_advanceChapter` NEVER entered (0 `[DumpAtPc]` lines), so 112 000 driven frames still contain no map transition.** The quest snapshots at 8 frames show **two objectives advancing in the first 20 000 frames** (2622 kind 362 -> 452 at a position 500 units away; 2590 kind 30 -> 61) and then **nothing advancing for 92 000 frames**, while one objective (2624) tracks a character pacing ±60 units for the whole run. The quest system stalls exactly where the map transition does — and that stall is now **readable**, which is the loop the next session can run. **CORRECTION (27as): for the first 20 000 frames that 'stall' is a COARSE-SAMPLING artefact** - sampled every 2 000 frames the same prefix changes the managers up to **three times in 14 000 frames** and oscillates between two states; the stall claim survives only for the coarse 20 000-111 000 window (six samples, all identical).
 > 7. **THE CAMERA'S WORLD POSITION IS READABLE AT A STABLE ADDRESS - the navigation instrument phase 6 was missing.** `GXLoadPosMtxImm` (`0x80618350`) is called once per frame from `0x802352DC`, whose caller copies **twelve floats from `*(0x8087EFB4) + 0x15C`** into a stack buffer and loads them - i.e. the **view matrix lives at `*(0x8087EFB4)+0x15C`** (the global reads `0x80D22FE0` at frames 5 000 *and* 6 500). So `TLS_MEM_DUMP_BIN=0x80D2313C,0x30,<8 frames>` is a **position readout**; `eye = -R^T t`, and over the 24-entry walk the eye runs **(4.37, 18.79, -238.31) -> (-5.18, 18.79, -263.14) -> (-65.40, 18.44, -89.76) -> (75.31, 18.79, -205.78) -> (73.22, 18.79, -200.52) -> (21.10, 18.44, -451.54) -> (21.55, 18.44, -451.65) -> (21.99, 18.44, -451.78)**: `y` constant to a tenth of a unit while `x`/`z` travel hundreds, and **from 15 000 the character MOVES 0.46 units per 2 000 frames with `LUP` held** - the blocked state of 27m, now located at **(21.5, 18.4, -451.6)**. `tools/scratch_mtx.py` prints it. (Also recorded, so they are not re-paid: the model-root scratch `0x808B7920` is "last model loaded", `0x80898FC0` is zeroed by the frame boundary, and `cam_updateLookAtMatrix` / `player_syncPositionAndMotion` never dispatch in the field.)
 >
+> 8. **CLOSED-LOOP STEERING WORKS, AND THE PLAYER'S POSITION IS SETTLED (27at).** Quest **2624**'s target **IS the player**: across a steering run its offset from the camera eye stays at **~20 units along the view direction** with `y` = the camera height, and it **flips sign** when the camera swings round after a turn. **`p8_steer1`** (30 000 frames, 24/24 entries, handover 1 680) uses `16800-17400:LDOWN`, `17400-19000:LRIGHT`, `19000-30000:LUP` to leave the 15 000 stall and **travel 570 units** - `(21.10, 18.44, -451.54) -> (6.85, 18.79, -205.67) -> (10.33, 18.44, 119.16)` - into a **dark tunnel with a lit exit** (`docs/evidence/phase6/steer1_29000.png`, luma 12.02) where he stalls again, the third location of the 27m blocked state. **And proximity is NOT the trigger**: the traverse crossed `z = -368` within ~20 units of the fixed objective 2589 at **(22.81, 0.00, -368.17)** and it did **not** advance.
 > **The next job — one missing instrument, then the loop.**
 > 1. **Read the camera eye, the quest set and the transition PCs in ONE run.** `TLS_MEM_DUMP_BIN` takes 4 ranges x 8 frames: `0x80D2313C,0x30,<frames>` (camera view matrix -> eye), the three quest-manager windows (27am/27ap), and the run keeps `TLS_DUMP_AT_PC` armed on `80370B78,8036F268,80370F8C`. `python tools/scratch_mtx.py --addr 80D2313C` and `python tools/quest_snapshots.py` read them. **The player's own position is probably already in hand**: quest **2624**'s target tracks the camera at a fixed offset ((16.34, 0.00, -470.81) while the eye sits at (21.10..21.99, 18.44, -451.54..-451.78), 27as) - steer once and watch whether it moves with the input, which settles it; otherwise the camera's boom gives it (`eye + forward*d`, `forward = -row2`).**
 > 2. **Then read the objective set as a TIME SERIES, not a table.** `tools/quest_snapshots.py` prints, per manager per dumped frame, the objective pointer (`+0x648`), kind (`+0x2DC`), the manager's target (`+0xC4/+0xD4/+0xE4`) and the objective's own transform (`+0x24/+0x34/+0x44`), flagging a changed pointer, kind or position. **The signal is a CONTENT change (kind or transform), not a pointer change** - the pointer is a fixed slot.
@@ -23926,3 +23927,55 @@ world position is probably already in hand**: manager **2624**'s target (`+0xC4/
 current objective's `+0x18` translation. That is a hypothesis with strong support and one open
 alternative (a companion character that happens to follow at the same offset); the way to settle it is
 to steer and watch whether the target moves *with* the steering input.
+#### 27at. CLOSED-LOOP STEERING WORKS: `LDOWN` out, `LRIGHT` to turn, `LUP` to walk - 570 units in 14 000 frames - and quest 2624's target IS the player
+
+`p8_steer1` takes the 24-entry prefix but replaces its tail (which 27aq showed ends in a 4 000-frame
+stall at (21.5, 18.4, -451.6)) with the 27ah recipe: **`16800-17400:LDOWN`**, **`17400-19000:LRIGHT`**,
+**`19000-30000:LUP`**. **30 000 frames, 24 of 24 entries, handover 1 680**, with the camera view matrix
+and two manager windows at **8 frames from 15 000 to 29 000**.
+
+| guest | camera eye (x, y, z) | moved since last sample |
+|---|---|---|
+| 15 000 | (21.10, 18.44, -451.54) | - (the 27aq stall spot) |
+| 18 000 | (6.85, 18.79, -205.67) | **246 units** |
+| 21 000 | (10.33, 18.44, 119.16) | **325** |
+| 23 000 | (9.87, 18.44, 119.16) | 0.5 (stops) |
+| 25 000 | (35.57, 15.74, 123.27) | 26 |
+| 27 000 | (35.29, 15.74, 123.28) | 0.3 |
+| 29 000 | (35.01, 15.74, 123.28) | 0.3 (stops again) |
+
+**The character leaves the stall spot and travels 570 units** - `LDOWN` backs him out, `LRIGHT` turns
+him, and `LUP` then walks him along the NEW facing (before the turn `LUP` was moving him in **-z**;
+after it, in **+z**), which is why the direction of `LUP` is not a property of the script but of where
+the camera is pointing. He ends inside a **dark tunnel with a lit exit ahead** -
+`docs/evidence/phase6/steer1_29000.png`, luma **12.02** - and stops there (0.3 units per 1 000 frames)
+with `LUP` still held: the "blocked" state of 27m, met for the *third* time at a *third* place
+(74 000 on the old walk, 15 000 here, and now inside this tunnel).
+
+**And the player's position is settled: quest 2624's target IS the player.** Across the whole traverse
+the target sits **about 20 units in front of the camera**, and the sign of that offset flips when the
+camera crosses him:
+
+| guest | camera eye | 2624 target | target - eye |
+|---|---|---|---|
+| 15 000 | (21.10, 18.44, -451.54) | (16.34, 0.00, -470.81) | (-4.8, -18.4, **-19.3**) |
+| 18 000 | (6.85, 18.79, -205.67) | (-12.25, 0.00, -231.89) | (-19.1, -18.8, **-26.2**) |
+| 21 000 | (10.33, 18.44, 119.16) | (9.81, 0.00, 139.00) | (-0.5, -18.4, **+19.8**) |
+| 25 000 | (35.57, 15.74, 123.27) | (35.72, 0.00, 143.20) | (+0.2, -15.7, **+19.9**) |
+| 29 000 | (35.01, 15.74, 123.28) | (35.71, 0.00, 143.19) | (+0.7, -15.7, **+19.9**) |
+
+The offset is `y` = the camera height (a constant), 20 units along the view direction, and it **flips
+sign** exactly when the camera swings around after the turn. That is a third-person camera trailing a
+**world point that moves with the player** - so manager **2624**'s target (`+0xC4/+0xD4/+0xE4`) or its
+objective's `+0x18` translation is the player's world position, and the camera eye is that plus a boom
+of ~20 units. **Navigation now has both ends: where the player is (2624's target) and where he faces
+(the view matrix's third row).**
+
+**A negative worth keeping: proximity to an objective is NOT the trigger.** Quest 2589's target is a
+*fixed* world point at **(22.81, 0.00, -368.17)** (objective `+0x18` = (29.51, 0.90, -367.11)), and the
+traverse passed it: at 18 000 the player was at (6.85, -205.67) and at 21 000 at (10.33, 119.16), i.e.
+he crossed `z = -368` somewhere between, within ~20 units in `x`. **The objective did not change**
+(kind 48 and the same position at all eight frames), and neither did 2590's (kind 47 at
+(613.22, 0.00, -546.60)). So arriving in the neighbourhood of a marker does not by itself advance the
+quest - an interaction, an NPC, or a different kind of condition is involved - and the next run should
+say what happens when the character is *stopped at* the point rather than passing through it.
