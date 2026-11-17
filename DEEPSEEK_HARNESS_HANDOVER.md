@@ -23457,3 +23457,134 @@ file, one change - the recipe that just produced a matched control), unless the 
 first: the trigger is scenario opcode 2 in the map's own data (§5z 27j) and the game's chunk packs
 (`preload/na000_00.pk`, magic `size | "chnkdata"`) have **no parser in this tree** - the loader lives in
 the guest - so reading them means writing one.
+
+#### 27aj. A per-frame readout of what the QUEST system is testing — `quest_checkCondition` is called five times a frame, and the arguments are stable
+
+The walk has produced **99 000 driven frames and 0 transitions**, and the reason a walk keeps being the
+only tool is that nothing names what the game is waiting for. There is now an instrument that does:
+`TLS_DUMP_AT_PC` **prints `r3..r9` and `lr` on every hit** (and writes `<len>` bytes at the chosen
+register into `build/recomp/atpc_<pc>_<n>_<addr>.bin`), so pointing it at **`quest_checkCondition`
+(`0x80148B38`)** turns the quest system into a per-frame readout. Syntax that works:
+**`TLS_DUMP_AT_PC='80148B38:r3:100:20:99000'`** = pc `: rN : <len, hex> : <max hits> [: <minframe>]`.
+
+A **6 000-frame** validation run (`logs_ap/p8_quest1.log`, handover 1 680, 8 of 8 entries, shots 5 000
+`D07263D0` / 101.94 and 5 500 `AB3D514C` / 92.57) with `TLS_DUMP_AT_PC='80148B38:r3:40:200:4000'`
+produced **200 hits in 40 frames - exactly five calls per frame**, all from **`lr = 0x80147300`**, and
+**five distinct condition objects**, identical frame to frame:
+
+| `r3` (object) | `r4` | `r5` | `r6` | `r8` | `r9` |
+|---|---|---|---|---|---|
+| `0x816B59C0` | `0` | `0x80BF57A0` | 2 | `0x00000008` | 0 |
+| `0x816B90E0` | `0` | `0x80BEF980` | 1 | `0x00000004` | 0 |
+| `0x816BC4C0` | `0` | `0x80BEFF80` | 2 | `0x00000008` | 0 |
+| `0x8164ED00` | `0x80730000` | `1` | 0 | `0x68697073` | 7 |
+| `0x81652300` | `0x80730000` | `1` | 0 | `0x68697073` | 7 |
+
+So the game evaluates **five quest conditions every frame**, three of them against a live target
+pointer and two against a fixed tag (`0x68697073` = the ASCII `ship`/`hips` fourcc in big-endian) with
+**objective slot 7**. The probe also wrote the first 0x40 bytes of each object, so the condition's own
+fields - and, for a positional condition, its coordinates - are now on disk instead of being guessed.
+
+**This is the instrument phase 6 was missing:** a walk can be run with the probe attached and the
+condition set read at the point of interest (`p8_quest2`, running, takes a snapshot at guest 99 000 -
+the end of the 99 000-frame walk - with `0x100` bytes per object). What to look for is a condition that
+*stops being satisfiable* or one whose `r9`/`r5` changes when the character reaches the right place;
+that is also what makes a transition trigger a *content* question again (§5z 27j) rather than a blind
+walk. **A caution, from 27w:** the probe writes files and prints lines, so a run made with it has a
+different capture/log schedule from one made without - do not compare a probed run's trajectory against
+an unprobed one; run the pair with the probe on both legs.
+
+#### 27ak. The quest system is READABLE: five live quests, each with a current objective that carries a WORLD TRANSFORM — a target the walk can aim at
+
+Following 27aj's probe (`TLS_DUMP_AT_PC='80148B38:r3:800:5:4000'`, 5 dumps of 0x800 bytes, guest memory
+is **big-endian** - read it `>I`/`>f` or every number is nonsense) and the lifted body of
+`quest_checkCondition` (it reads **`+0x648`** = the current objective pointer and **`+0x2DC`** = that
+objective's *kind*, special-casing kinds **38** and **382**), the five objects are **quest managers**, and
+a 5 200-frame run (`logs_ap/p8_quest3.log`, handover 1 680, 8/8 entries) reads them:
+
+| manager | id (`+0x14`) | current objective (`+0x648`) | objective kind (`+0x2DC`) |
+|---|---|---|---|
+| `0x816B59C0` | **2622** (`0x0A3E`) | `0x816B8B20` | **442** |
+| `0x816B90E0` | **2623** (`0x0A3F`) | `0x816BC1E0` | **3** |
+| `0x816BC4C0` | **2624** (`0x0A40`) | `0x816BF5C0` | **3** |
+| `0x8164ED00` | **2589** (`0x0A1D`) | `0x81651D80` | **214** |
+| `0x81652300` | **2590** (`0x0A1E`) | `0x81655380` | **214** |
+
+A second 5 200-frame run (`logs_ap/p8_quest4.log`) dumped one of those objectives
+(`TLS_DUMP_AT_PC='80148B38:816B8B20:400:1:4000'` - the *literal address* form works, and the pointer was
+**stable across runs**, so the heap layout is reproducible) and the object's head is:
+
+```
++0x00 807975E8   vtable
++0x08 00000134   0x134 = 308
++0x0C 00000000
++0x10 807788D0   second vtable/fn table
++0x14 00000525   1317
++0x18 ...        3x3 rotation, then a translation
+```
+
+The rotation at `+0x18` is **orthonormal to ~4 %** - rows `(0.340, 0.337, -0.901)`, `(-0.301, 0.965,
+0.247)`, `(0.915, 0.180, 0.412)` - and its **fourth column is a translation**:
+
+**objective 2622 / kind 442 sits at world position ≈ (-34.92, 10.44, -149.08)**.
+
+**That is the thing the walk never had: a target.** The quest system names the live quests, the objective
+kind and the objective's world transform, all from one run, with no packet parser and no code change.
+**Next, in this order:** (1) dump the **other four** objectives (same recipe, `:816BC1E0:`, `:816BF5C0:`,
+`:81651D80:`, `:81655380:`) and see whether the kind-3 and kind-214 objectives also carry transforms or a
+different shape (a trigger volume / a region id); (2) find the **player's** position so a walk can be
+steered *toward* a marker - a probe on a function that receives the player transform, or the camera
+update, with the same `rN` + `len` form; (3) with both, walk to objective 2622's marker and watch
+`world_startMapTransition` (`0x80370B78`) with the transition probe, which is phase 6's criterion.
+**Caveat:** the addresses are guest heap pointers; they were stable across the two runs of this scenario
+(same script, same schedule) but must be re-read, not assumed, after any script or schedule change.
+
+**And all five objectives carry a transform** (`p8_quest5..8`, four 5 200-frame runs, handover 1 680 each;
+one objective per run with `TLS_DUMP_AT_PC='80148B38:<addr>:400:1:4000'` - the *literal address* form):
+
+| quest | kind | objective | header `+0x08` | translation (x, y, z) |
+|---|---|---|---|---|
+| 2622 | 442 | `0x816B8B20` | `0x134` | **(-34.92, 10.44, -149.08)** |
+| 2623 | 3 | `0x816BC1E0` | `0x1FF` | **(103.94, 41.59, -23.97)** |
+| 2624 | 3 | `0x816BF5C0` | `0x12D` | **(-31.86, 9.07, -39.35)** |
+| 2589 | 214 | `0x81651D80` | `0x070` | **(76.41, 4.60, -265.27)** |
+| 2590 | 214 | `0x81655380` | `0x070` | **(65.12, 13.60, -298.54)** |
+
+The first three have an orthonormal rotation block (row norms 0.95-1.07) with the translation in the
+fourth column; the two kind-214 objects have row norms of ~0.8, i.e. the same layout with a 0.8 scale.
+**So the map's live objective markers are at five known world positions, and they are far apart** -
+`z = -24` to `z = -299` - which is exactly why a blind walk of 99 000 frames found none of them: it was
+walking a corner of the map.
+
+**The missing half is the player's own position.** The two functions that would give it are already in
+the symbol table and are the next probe: **`quest_evaluateMilestoneData` (`0x801426A4`)** - milestone
+evaluation is where a position is compared against the marker set - and **`quest_initMarkerCoords`
+(`0x8014052C`)**. Probe them the way 27aj probed `quest_checkCondition`
+(`TLS_DUMP_AT_PC='801426A4:r3:40:20:4000'`) and read `r3..r9` as **big-endian floats**: if any three are
+in the map's coordinate range and move when the character walks, that is the player. Then the experiment
+phase 6 has never been able to run becomes possible: **walk from the spawn to `(-34.92, 10.44, -149.08)`
+and watch `world_startMapTransition` (`0x80370B78`)**.
+
+#### 27al. The quest probe is also a NAVIGATION SIGNAL — and `quest_evaluateMilestoneData` is not per-frame
+
+Two negative results, both cheap, and one of them converts the quest probe into what the walk needs.
+
+* **`quest_evaluateMilestoneData` (`0x801426A4`) is not called per frame.** A 5 200-frame run with
+  `TLS_DUMP_AT_PC='801426A4:r3:40:20:4000'` (`logs_ap/p8_mile1.log`, handover 1 680, 8/8 entries) gives
+  **0 hits**, so milestone evaluation is event-driven and it is **not** the place the player's position
+  is available. **The player's own coordinates are still unknown** - the missing half of 27ak - and the
+  next place to look is a per-frame function that takes a transform (the camera update, or
+  `minimap_renderOverlay` `0x8008CD60`, which must read the player and the markers to draw them).
+* **But the quest probe is already a reward signal.** `quest_checkCondition`'s five managers each carry
+  their **current objective pointer at `+0x648`** (27ak's table). A walk run with
+  `TLS_DUMP_AT_PC='80148B38:r3:800:30:5000'` prints those pointers as the walk proceeds: **if one of them
+  changes, that quest's objective was completed** - a position-free way to know whether a steer was the
+  right one, without needing the player's coordinates at all. That is what the next walk should carry,
+  and it turns "walk and hope" into "walk and watch the objective set".
+
+**So the next session has two independent handles and should use both:** the five marker positions
+(27ak) and the objective-pointer change as the reward (this section). The experiment is: probe the
+quest managers, walk toward one marker's neighbourhood by trial (the map's coordinate range is known
+from the marker set: `x` -35..104, `y` 4..42, `z` -299..-24), and stop when a pointer moves - then dump
+the *new* objective (27ak's recipe) and the transition PCs (`80370B78`, `8036F268`, `80370F8C`) in the
+run that follows it.
