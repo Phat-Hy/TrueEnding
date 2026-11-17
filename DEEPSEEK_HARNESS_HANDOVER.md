@@ -23341,3 +23341,60 @@ is **not** pinned, and will still be free to land on an E-core. If you script a 
 The durable fix — `TLS_AFFINITY` read inside `host_runner.c` so *every* path inherits the policy — is still owed
 (27ad (b)); it needs a rebuild, a gate run and a **variance measurement**, because every recorded speed number in this
 project was taken **unpinned** and the pin is a measurement-policy change for *timing*, not just for determinism.
+
+#### 27af. The pinned walk reaches a HIDE spot at 74 000 and the cover recipe's 250-frame holds do nothing there
+
+With the tree quiet and the runner pinned (`affinity: 0xFFF` on pid 17 640, verified on the running
+process), the walk of 27v was re-run cleanly (`logs_ap/p8_walk8.log`, **82 000 frames**, handover
+**1 680**, **38 of 38** entries, **0 transition dumps**, 28 captures archived under
+`build/recomp/shots/p8_walk8/`): the same 34-entry prefix as `p8_walk5`, then **`75000-75250:A`,
+`76500-76750:A`, `77000-81500:LUP`** - the "hold, release, hold" cover recipe at the 74 000 spot.
+
+**Two things are different from 27v, and the first one is the pin.** The pinned trajectory **does not
+match `p8_walk5`'s** - 38 000 reads `B0842CF5` / 117.34 here against walk5's `39A0D7A2` / 110.54, and
+every later sample differs too - while the *unpinned* `p8_walk6` had matched walk5 exactly at 38 000.
+So pinning does not reproduce the old trajectory; it produces a **different, and (27ad) reproducible,
+one**. That is consistent with 27ad's reading that the unpinned runs were the ones being placed on
+E-cores, but it means **the old walk5 log can no longer serve as the reference for a pinned walk** -
+the pair has to be pinned-on-pinned (below).
+
+**Second: at this trajectory's 74 000 the character is at a `HIDE` spot and the recipe did not bite.**
+`docs/evidence/phase6/walk8_hide_74000.png` shows him facing a rock wall with the HUD reading
+**`HIDE`** and the `⟨a⟩` icon; the same framing is still there at **81 500**
+(`walk8_hide_81500.png`). The two held `A` windows loaded (`core=0x00000800` in the parser echo) and
+drew **no reaction at all**: `AuroraWork` stays **18 833-18 840 draws** across 74 700-76 200 (entering
+cover freezes it at ~15-17 k and changes the picture, §5z 27g), the HUD still reads `HIDE` at 76 000,
+and the 4 500-frame `LUP` that follows moved nothing. **The difference from the holds that worked is
+length: 27g/27x used 1 300-2 000-frame holds; this run used 250.** `p8_walk9` therefore repeats the
+spot with **`75000-76500:A`, `78000-79500:A`** (1 500 each) and `80000-84000:LUP`, shots every 500 from
+74 000.
+
+#### 27ag. Captures perturb the trajectory even when pinned — and at 74 000 the character is wedged in a rock gap where cover does not engage
+
+Two more pinned walks were run to settle 27af's two open points, and both answers are negative but
+useful.
+
+1. **`p8_walk9` (85 000 frames, 38 of 38 entries, handover 1 680, 0 transition dumps) does NOT match
+   `p8_walk8` — and the reason is the shot list.** Every shared sampled frame from 74 000 on has a
+   different picture (`walk9` 74 000 = `9DB5D83C` / 128.72; `walk8` 74 000 = `0C5A771B` / 101.77) and
+   the draw columns differ from **guest 10 740** (16 040 against 16 008) — i.e. the two runs separate
+   long before the script's tail differs, because **`walk8` captured 19 frames at 38 000-72 000 and
+   `walk9` captured none there**. So the capture schedule is itself a trajectory variable: 27w's "do
+   not re-derive a walk from a run with a different shot list" is **measured**, and a pinned pair must
+   share the shot list *and* the script prefix. The pinned-pair test of 27ad's scheduler reading is
+   therefore still open (it needs two runs of one identical command).
+2. **The 74 000 spot is a dead end in both pinned trajectories, and the cover recipe does not engage
+   there.** `p8_walk9`'s spot (`docs/evidence/phase6/walk9_gap_74000.png`) is a **V-shaped gap between
+   two rocks with a black void below**; the HUD reads `HIDE` with `⟨a⟩`, and **two 1 500-frame `A`
+   holds** (`75000-76500`, `78000-79500`) produced **no cover at all** — `AuroraWork` stays
+   **18 883-18 894** across 74 800-79 800 (cover freezes it at ~15-17 k, §5z 27g), the HUD still reads
+   `HIDE` at 76 000, and the picture does not change; the 4 000-frame `LUP` that follows only pans the
+   camera (84 000 still at the gap, `HIDE`). `p8_walk8`'s spot is the same kind of place seen from a
+   different angle (facing a wall, `HIDE`, 18 833-18 840 flat, `walk8_hide_74000.png`). **So a held `A`
+   does not always work the `HIDE` prompt** — the holds that worked in 27g/27x were at spots where the
+   character was *on* a cover volume, and this one is a collision wedge: the prompt is offered and the
+   action is refused.
+3. **What is being tried next:** `p8_walk10` backs out (**`75200-76700:LDOWN`**), steers
+   (**`77000-79000:LRIGHT`**) and walks again (**`79500-87000:LUP`**), shots every 500 from 74 000 to
+   87 000, -Frames 88 000 — the same prefix through 75 000, so its first 75 000 frames are the pinned
+   trajectory's and its tail says whether the wedge can be escaped by steering rather than by cover.
