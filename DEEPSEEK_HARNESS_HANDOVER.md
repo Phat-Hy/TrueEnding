@@ -23115,3 +23115,42 @@ with `TLS_BATCH_DUMP_GUEST=2800,600` and `TLS_BATCH_DUMP_MAX=200` (`logs_ap/p8_b
 inventory has to be taken on the **layer path** (`-ArmEnv 'TLS_AURORA=0'`, slower but the only path
 that builds batches), and it has to land on a **card** run — i.e. a quiet host, where the boot is fast
 (§5z 27aa's tally) and the card is the norm.
+
+#### 27ab. The boot is FRAME-locked, and what varies is the TITLE's dwell — which is upstream of the card
+
+27y-27aa left the boot's variability unexplained ("the card's appearance is biased by how fast the boot
+was"). Two controls on a **quiet** host (`host_quiet.ps1` PASS; `FINAL FANTASY VII REMAKE` closed at the
+owner's hand) settle the mechanism:
+
+1. **The boot is not wall-clock.** The runner's `--fps` cap was added to `shot_arm.ps1` as `-Fps` and a
+   probe was run at **`-Fps 20`** (`logs_ap/p8_fps20.log`): the per-frame rows read **`Total: 50.00ms
+   (20.0 FPS)`**, i.e. the cap took effect, and the handover was **still 1 680** with no card
+   (`CA211041` / 38.17 at 2 800, identical to the 60-fps run `p8_qprobe_pipe0`). **Frame time does not
+   move the boot**: the boot's waits are guest-frame-locked.
+2. **The save is not the variable either.** A save left behind by the previous run (`savedata.dat`
+   1 348 992 / `banner.bin` 29 344 under `savedata/title/00010000/534c5345/data/`) was booted *through*
+   (`logs_ap/p8_saveboot.log`, no save deletion) and the handover was **1 680** again; the runner's
+   `save data: absent` line refers to its own root-level `savedata/savedata.dat`, not to the game's NAND
+   path, so it is not evidence about what the game sees.
+
+**What does vary is the title screen's dwell**, and it is visible in the `Seq:` column:
+
+| run | handover | `Seq: Titl` samples | dwell in frames | card later? |
+|---|---|---|---|---|
+| `p8_cardA` | 600 | 300 … 540 (5 samples) | **240** | **yes** (2 800) |
+| `p8_qprobe_pipe0` | 1 680 | 300 … 1 620 (23 samples) | **1 320** | **no** |
+| `p8_fps20` | 1 680 | 300 … 1 620 | **1 320** | **no** |
+
+So the whole difference between the "fast" and the "normal" boot is **how long the title sat before it
+accepted a press** — 240 frames in the card run against 1 320 in the card-free ones — and the scripted
+`A` presses are the same in both. **The card is downstream of that:** across every run measured, a
+1 320-frame title dwell (handover 1 680) has **never** shown the card (**0 of 6**: `p8_cprobe1`,
+`p8_cprobe3`, `p8_card4`, `p8_bdump1`, `p8_qprobe_pipe0`, `p8_fps20`), while a shorter dwell has shown
+it in 6 of 7 (the exception is `p8_card5`, dwell 360). The plausible reading — **not** established —
+is that the tutorial's trigger is an absolute game time that a long title dwell overshoots.
+
+**The practical consequence is the one that matters and it is good news:** on a quiet host, the boot
+takes the long title dwell, i.e. **the quiet host is exactly the card-free host**, and the walk-format
+runs (`p8_walk4`/`p8_walk5`, handover 1 680) were never at risk from the card. The card is a
+short-dwell phenomenon, and a short dwell is what a *loaded* host produced in this session's early runs
+— which is why the card first showed up in runs taken while another game held the CPU.

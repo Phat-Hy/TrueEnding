@@ -25,12 +25,21 @@
     drift apart, which is exactly why the mapping must come from the log's own order and not from
     an assumed offset.)
 #>
+    -Frames and -Fps are explicit experiment controls, not arm knobs: -Fps caps the runner's frame rate and
+    exists for the boot-timing question (2026-11-17, dossier 5z 27ab - the boot turned out to be
+    frame-locked, and --fps 20 left the handover at 1 680). A run made with -Fps is picture/boot evidence
+    only, never a timing arm, and the ARM line records the cap so it cannot be mistaken for a default one.
 param(
     [string]$Log = 'logs_ap\shot_arm.log',
     [string[]]$ArmEnv = @(),
     [string]$Arm = '',
     [int]$Frames = 2900,
     [string]$Shots = '1900,2200,2500,2800',
+    # --fps cap passed to the runner (0 = leave the runner's default of 60). Added 2026-11-17 for the
+    # BOOT-TIMING experiment: the boot's length in GUEST frames moves with the frame rate (its waits are
+    # wall-clock), and the tutorial card only appears after a short boot. -Fps is NOT a speed lever and a
+    # run made with it is picture/boot evidence only - never a timing arm.
+    [int]$Fps = 0,
     [string]$ScriptSpec = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A',
     # Re-read an EXISTING log instead of launching the runner: no save deletion, no shot cleanup,
     # no run - it maps that log's captures to guest frames and re-archives them. Added because a
@@ -89,8 +98,10 @@ Remove-Item (Join-Path $saveDir 'savedata.dat'), (Join-Path $saveDir 'banner.bin
 # and are deleted first so a stale file can never be read as this run's evidence.
 Get-ChildItem build\recomp\d3d11_screenshot_*.ppm -ErrorAction SilentlyContinue | Remove-Item -Force
 
+if ($Fps -gt 0) { $label = "$label | --fps $Fps" }
 Write-Host "ARM: $label"
-& build\recomp\tls_runner.exe --window --minimized --frames $Frames *> $Log
+if ($Fps -gt 0) { & build\recomp\tls_runner.exe --window --minimized --frames $Frames --fps $Fps *> $Log }
+else { & build\recomp\tls_runner.exe --window --minimized --frames $Frames *> $Log }
 Write-Host "log: $Log (exit $LASTEXITCODE)"
 }
 # The run is only usable if the runner says it took the script AND the guest reached the game; both
