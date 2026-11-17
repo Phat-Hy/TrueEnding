@@ -25,10 +25,11 @@
     drift apart, which is exactly why the mapping must come from the log's own order and not from
     an assumed offset.)
 #>
-    -Frames and -Fps are explicit experiment controls, not arm knobs: -Fps caps the runner's frame rate and
-    exists for the boot-timing question (2026-11-17, dossier 5z 27ab - the boot turned out to be
-    frame-locked, and --fps 20 left the handover at 1 680). A run made with -Fps is picture/boot evidence
-    only, never a timing arm, and the ARM line records the cap so it cannot be mistaken for a default one.
+# -Frames and -Fps are explicit experiment controls, not arm knobs: -Fps caps the runner's frame
+# rate and exists for the boot-timing question (2026-11-17, dossier 5z 27ab - the boot turned out
+# to be frame-locked, so --fps 20 left the handover at 1 680). A run made with -Fps is
+# picture/boot evidence only, never a timing arm; the ARM line records the cap so it cannot be
+# mistaken for a default one.
 param(
     [string]$Log = 'logs_ap\shot_arm.log',
     [string[]]$ArmEnv = @(),
@@ -45,7 +46,17 @@ param(
     # no run - it maps that log's captures to guest frames and re-archives them. Added because a
     # finished run's labels were WRONG (see the double-present note below) and the pixels were still
     # on disk: the fix has to be applicable to evidence already taken, not only to the next run.
-    [string]$AnalyzeLog = ''
+    [string]$AnalyzeLog = '',
+    # PIN THE RUNNER'S CORE SET (2026-11-17, dossier 5z 27ac). This host is a 6P+4E hybrid
+    # (i7-13620H, 10 cores / 16 threads), and the emulated guest is one thread: whenever Windows puts
+    # it on an E-core, the frame rate the GUEST sees changes, and the boot is wall-clock-bound (5z
+    # 27ab), so the guest lands in a different state. Measured: 12 unpinned runs of the gate's 8-entry
+    # script reached handover 600/660/720/840/1 200/1 320/1 680 (the tutorial card in 6 of them);
+    # THREE runs pinned to the P-cores all reached handover 1 680, all read `CA211041` / 38.17 at
+    # guest 2 800 - the gate's own content reference - and none showed the card. A child inherits its
+    # parent's affinity mask, so setting it here pins the runner. `-NoAffinity` opts out.
+    [string]$Affinity = 'FFF',
+    [switch]$NoAffinity
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,7 +87,16 @@ foreach ($kv in @($ArmEnv | ForEach-Object { $_ -split '[,;]' } | Where-Object {
     if ($kv -notmatch '^([A-Z][A-Z0-9_]*)=(.*)$') { Write-Host "FAIL: -ArmEnv '$kv' is not NAME=VALUE" -ForegroundColor Red; exit 2 }
     Set-Item "Env:\$($Matches[1])" $Matches[2]
 }
-$label = if ($Arm) { $Arm } else { ($ArmEnv -join '; ') }
+# ONE RUNNER AT A TIME, AND THIS IS A GUARD, NOT A HABIT (2026-11-17). Two runners write the same
+# d3d11_screenshot_<present>.ppm names and the same stdout, so two of them silently corrupt each other's
+# evidence - measured this session: a stale runner from a killed job was still alive (`job_kill` stops the
+# wrapper, not the runner), a new run deleted its captures at start-up and the two fought over file names.
+# A run that starts while another runner is alive is refused, so the only way in is a clean process table.
+$alive = @(Get-Process tls_runner -ErrorAction SilentlyContinue)
+if ($alive.Count -gt 0) {
+    Write-Host ("FAIL: {0} tls_runner process(es) already alive (pid {1}) - two runners corrupt each other's captures and log" -f $alive.Count, (($alive | ForEach-Object { $_.Id }) -join ',')) -ForegroundColor Red
+    exit 3
+}$label = if ($Arm) { $Arm } else { ($ArmEnv -join '; ') }
 if (-not $label) { $label = '(default renderer: aurora, shared present)' }
 
 New-Item -ItemType Directory -Force -Path (Split-Path (Join-Path $root $Log)) | Out-Null
@@ -99,6 +119,22 @@ Remove-Item (Join-Path $saveDir 'savedata.dat'), (Join-Path $saveDir 'banner.bin
 Get-ChildItem build\recomp\d3d11_screenshot_*.ppm -ErrorAction SilentlyContinue | Remove-Item -Force
 
 if ($Fps -gt 0) { $label = "$label | --fps $Fps" }
+# Pin the core set BEFORE launching: a child inherits its parent's affinity mask (5z 27ac).
+if (-not $NoAffinity) {
+    try {
+        $want = [Convert]::ToInt64($Affinity, 16)
+        $usable = (1L -shl [Math]::Min([Environment]::ProcessorCount, 62)) - 1L
+        $mask = $want -band $usable
+        if ($mask -eq 0) { $mask = $usable }
+        (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]$mask
+        $effective = (Get-Process -Id $PID).ProcessorAffinity.ToInt64()
+        $n = 0; for ($i = 0; $i -lt 20; $i++) { if ((($effective -shr $i) -band 1) -eq 1) { $n++ } }
+        Write-Host ("affinity: 0x{0:X} ({1} logical CPUs; -NoAffinity opts out)" -f $effective, $n)
+        if ($effective -ne $want) { Write-Host ("NOTE: asked 0x{0:X}, clamped to 0x{1:X} on this host" -f $want, $effective) -ForegroundColor Yellow }
+    } catch {
+        Write-Host ("WARNING: could not pin affinity ({0}) - this run may migrate between P and E cores" -f $_.Exception.Message) -ForegroundColor Yellow
+    }
+}
 Write-Host "ARM: $label"
 if ($Fps -gt 0) { & build\recomp\tls_runner.exe --window --minimized --frames $Frames --fps $Fps *> $Log }
 else { & build\recomp\tls_runner.exe --window --minimized --frames $Frames *> $Log }

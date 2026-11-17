@@ -23154,3 +23154,36 @@ takes the long title dwell, i.e. **the quiet host is exactly the card-free host*
 runs (`p8_walk4`/`p8_walk5`, handover 1 680) were never at risk from the card. The card is a
 short-dwell phenomenon, and a short dwell is what a *loaded* host produced in this session's early runs
 — which is why the card first showed up in runs taken while another game held the CPU.
+
+#### 27ac. A SECOND SESSION IN THE SAME TREE COST A WALK — and `shot_arm` now refuses to start while a runner is alive
+
+While the walk of 27v was being continued, a **second agent session began running its own experiments in
+this same working tree** (`logs_ap/aff_r1.log` … `aff_r4.log`, an "affinity:" probe with its own
+`shot_arm` invocations, 13:28-13:33). The collision is not subtle, and it is worth writing down because
+three separate failure modes appeared at once:
+
+1. **`shot_arm` deletes every `d3d11_screenshot_*.ppm` at the start of a run**, so a second session's run
+   removes the first session's captures *while the first run is still going*. Measured: a walk run's
+   38 000-80 000 captures were gone by the time it finished, leaving the 20 boot captures and the last
+   two frames.
+2. **Two runners write the same log path and the same capture names.** A run that is relaunched into the
+   same log name after a killed attempt produced a log with **one** script echo and **one** boot but a
+   capture set that could not be mapped - and, worse, a surviving runner from the killed attempt was
+   still appending to the same file when the relaunch truncated it.
+3. **`job_kill` stops the wrapper, not the runner.** The killed attempt's `tls_runner.exe` survived and
+   kept going for another ~30 minutes (it is the process that wrote `d3d11_screenshot_81064.ppm` and
+   `81564.ppm` at 13:30:09/13:30:25, *before* the relaunch's own boot captures at 13:30:11+).
+
+**Mechanised:** `tools/shot_arm.ps1` now **refuses to start** when any `tls_runner` process is alive
+(`exit 3`, naming the pids), so a run can only begin from a clean process table. That does not protect
+against a second session starting *after* a run begins - nothing short of one session per tree can.
+
+**What survived.** The walk log itself is **one clean run** — one script echo, one boot, **2 734 distinct
+frame rows and 0 duplicated frame numbers** over 82 000 frames, 38 of 38 entries, **0 transition dumps** —
+so its *workload trajectory* is usable: it stays in the field to the end and never shows the card. What
+the collision destroyed is its **captures**: the 38 000-80 000 files were deleted by the other session's
+`shot_arm` at start-up, and their hash/luma table never printed because the tool FAILed on the missing
+files. The two tail files that do exist (`81 000 = `665e17b3`, luma 118.19` and `81 500 = `f1d02d56`,
+luma 118.43`) were written by the earlier, kill-surviving attempt of the *same* script: a bright field,
+no card, no menu, no transition. **So the 74 000 spot's cover recipe is still untested as a picture** —
+it and the walk pair have to be re-run in a tree with one session in it.
