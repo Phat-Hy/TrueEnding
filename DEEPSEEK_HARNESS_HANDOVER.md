@@ -24014,3 +24014,38 @@ at it.
 the facing (the view matrix's third row) at the end of a run, compute the bearing to the objective,
 convert it to frames of `LRIGHT`, then walk `d / 0.30` frames of `LUP`, and re-measure. With the
 position readable every 2 000 frames this is now a bounded loop rather than a guess.
+#### 27av. The loop was automated - and the first controller OSCILLATED, which is why the search is now empirical
+
+With a position and a facing both readable (27aq/27at), steering became arithmetic, so the work was put
+behind four tools and left to run unattended:
+
+* **`tools/nav_loop.py`** - run a leg, read the player (2624's target) and the facing (view matrix row
+  2, negated), compute the bearing to a target, rewrite the leg, repeat. One run = one leg; the prefix,
+  the frame count (25 000), the shot list (`19500`) and the eight memdump frames are **identical in
+  every iteration**, so the leg is the only variable (27ai's rule).
+* **`tools/nav_sweep.py`** - run a *list* of legs and report where each ends; no model, just measurement.
+* **`tools/nav_interact.py`** - the untested half of 27au: stand *at* the objective, press `A` repeatedly
+  and sample the objective set every 500 frames.
+* **`tools/nav_phase.ps1`** - loop, then interact, in one launch.
+
+**What the closed-loop controller did: it oscillated.** The first legs, all toward the fixed objective
+2589 at **(22.81, 0.00, -368.17)**, measured on the player's own position:
+
+| leg (back 600, then turn, then walk) | end position | distance to target |
+|---|---|---|
+| turn **1 600 LRIGHT**, walk 600 | (98.81, 0.00, -181.51) | **201.5** |
+| turn **1 346 LRIGHT**, walk 671 | (-84.01, 0.00, -82.85) | **304.7** |
+| turn **887 LLEFT**, walk 1 015 | (23.81, 0.00, -298.95) | **69.2** |
+| turn **693 LLEFT**, walk 230 | (90.30, 0.00, -178.58) | **201.2** |
+
+The controller adjusts turn and walk **together** from the *previous* end state, and in a cave the
+terrain deflects the walk, so the two parameters fight: 304 -> 69 -> 201. Fitting a
+"rotate in place then walk straight" model to the first two rows leaves a **residual of 104 units** and
+predicts a turn of **-2 423 frames**, i.e. the model is not worth trusting here. **So the search was
+switched to empirical**: hold the turn at the best measured value (**887 LLEFT**) and sweep the walk
+(27av's sweep), because at T=887 the end position was only **69 units short in z** and a longer walk
+along the same heading is the one variable that should close it.
+
+**This is the phase-6 status in one line: the character can be driven to a measured position, the
+quest objectives are readable and change while he moves (27as), and nothing has yet made a map
+transition fire (0 `[DumpAtPc]` lines in every run so far, including a 112 000-frame one).**
