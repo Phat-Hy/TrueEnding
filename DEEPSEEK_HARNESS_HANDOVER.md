@@ -23187,3 +23187,47 @@ files. The two tail files that do exist (`81 000 = `665e17b3`, luma 118.19` and 
 luma 118.43`) were written by the earlier, kill-surviving attempt of the *same* script: a bright field,
 no card, no menu, no transition. **So the 74 000 spot's cover recipe is still untested as a picture** —
 it and the walk pair have to be re-run in a tree with one session in it.
+
+#### 27ad. The card's coin flip is the SCHEDULER: this host is a 6P+4E hybrid, and pinning the runner to the P-cores makes the boot deterministic again (`CA211041` at guest 2 800, 4 of 4)
+
+27z/27aa/27ab established that the card's appearance tracks the **boot**, that the boot is **wall-clock**-bound
+(the title dwell; `-Fps 20` leaves the handover at 1 680) and that no pad input dismisses the card. None of that
+explained **why one 8-entry script boots to seven different handovers**. This host does: **`i7-13620H` = 10
+cores / 16 threads, 6 P-cores + 4 E-cores**, and the emulated guest is **one thread**. When Windows puts it on an
+E-core the frame rate the guest *sees* changes, the wall-clock-bound boot lands somewhere else, and everything
+after it is a different state. `recomp/` has **no affinity hook at all** (grep for `Affinity`: 0 hits), so every
+run so far was free to migrate.
+
+**The experiment is four lines of PowerShell.** A child inherits its parent's affinity mask, so setting the
+parent's to the P-cores (`0xFFF` = logical 0-11) pins the runner. Four runs of the gate's 8-entry script,
+`TLS_AURORA_SHARED_PIPE=0`, `-Frames 4000`:
+
+| rep | handover | guest 2 800 | guest 3 400 | card |
+|---|---|---|---|---|
+| 1 | **1 680** | **`CA211041` 38.17** | `47E1EC1F` 88.93 | no |
+| 2 | **1 680** | **`CA211041` 38.17** | `47E1EC1F` 88.93 | no |
+| 3 | **1 680** | **`CA211041` 38.17** | `47E1EC1F` 88.93 | no |
+| 4 (through the tool) | **1 680** | **`CA211041` 38.17** | `47E1EC1F` 88.93 | no |
+
+**`CA211041…` is the gate's own content reference** (luma 38.17), so the pinned boot is not merely
+reproducible — it lands on the frame this project already treats as canonical. Against that, the twelve
+unpinned runs of the same script in 27y-27ab reached handover **600 / 660 / 720 / 840 / 1 200 / 1 320 / 1 680**
+with the card in 6 of them. **4 of 4 pinned, one handover, one picture set, no card** versus a spread of seven
+handovers unpinned is the strongest determinism result in this dossier: **the coin flip is core placement, not
+the game.**
+
+**Mechanised.** `tools/shot_arm.ps1` gained `-Affinity <hex>` (**default `FFF`**): it sets the mask on itself
+before launching the runner (children inherit), **prints the effective mask and its logical-CPU count**, clamps
+to the host's processor count with a `NOTE:` when it has to, and `-NoAffinity` opts out. If the call is refused
+(a constrained PowerShell), it prints a **WARNING that the run may migrate between P and E cores** instead of
+pretending it did not.
+
+**Honest scope, and the next step is small.** (i) This was measured **while a second session was working in the
+same tree** (27ac) — which is precisely the condition the pin is for: four identical runs under ad-hoc
+contention. (ii) **`tools/invariant.ps1` does not pin**, so the gate is still exposed to migration; running the
+gate pinned and getting 3/3 attempts without a `host_quiet` ceremony would be the second land, and its own
+evidence. (iii) The durable fix belongs in the binary — `TLS_AFFINITY=<hex>` read once in `host_runner.c` so
+every launcher inherits the policy — and it must be landed with a **variance measurement** (n pinned vs n
+unpinned at one frame), not the 4-run proof above. (iv) **`0xFFF` is this host's P-core set**, so the default is a
+per-host fact, not a portable one: a machine with E-cores first, or with fewer than 12 logical CPUs, needs its own
+mask.
