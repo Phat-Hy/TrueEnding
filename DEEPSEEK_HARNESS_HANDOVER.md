@@ -24136,3 +24136,17 @@ path. **The measurement to make**: probe `fn_8039CF8C` (`0x8039CF8C`) with `r4` 
 `TLS_DUMP_AT_PC_EVERY=2000` so eight samples span the run; if the out record changes, the script is
 advancing. (`0x3F7` = 1015 in `+0x08` is not one of the 0/1/2/3 sub-kinds the handler switches on, so
 this command takes the default branch - which is the "fill the next command" path, not a wait.)
+**Two more calibration facts from the refinement, both worth having before the next session.**
+
+1. **The bearing sensitivity is extreme.** Turn 285 LLEFT (259 deg) ends at **(9.81, 0.00, 139.01)** -
+   507 units from the objective - while turn 300 (273 deg) ends at **(2.04, 0.00, -419.41)**, only
+   **55.3 units** away. **15 frames of turn (13.6 deg) is the difference between two different caves.**
+   So a bearing must be found by **scanning**, not by aiming: the reachable set is not a smooth function
+   of the turn value, and an "aim" computed from the facing is only a starting guess.
+2. **A leg's end point can be a momentary block, not a wall.** Turn 300 with **walk 3 000** ends at
+   (2.04, 0.00, -419.41); the *same turn* with **walk 4 000** ends at (9.81, 0.00, 139.01) - i.e. the
+   extra 300 units of pushing carried him past the obstruction and on into the other cave. Compare this
+   with the genuinely walled cases (turn 887: 1 100, 1 250 and 1 400 frames all end at exactly
+   (23.81, 0.00, -298.95)), which are identical across walk lengths. **So "identical end for different
+   walks" means a wall, and "different end for a longer walk" means the character eventually slips past
+   something** - and both are cheap to see because the end position is measured.
