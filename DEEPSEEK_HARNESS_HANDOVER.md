@@ -24150,3 +24150,46 @@ this command takes the default branch - which is the "fill the next command" pat
    (23.81, 0.00, -298.95)), which are identical across walk lengths. **So "identical end for different
    walks" means a wall, and "different end for a longer walk" means the character eventually slips past
    something** - and both are cheap to see because the end position is measured.
+#### 27aw. The scenario pipeline is a STEADY STATE: command `0x17` in, `0xD5` out, byte-identical at eight samples over 14 000 frames
+
+The scenario command dispatcher `fn_8039CF8C` (`0x8039CF8C`) runs every ~2 frames. Probed with
+**`TLS_DUMP_AT_PC='8039CF8C:r4:20:8:5000'` + `TLS_DUMP_AT_PC_EVERY=2000`** - the cadence option of 27ar
+doing exactly what it was built for - it fires **eight times, at 6 000, 8 000, 10 000, 12 000, 14 000,
+16 000, 18 000 and 20 000**, with the same registers every time:
+
+```
+r3 = 0x815C16C0   (the scenario system)
+r4 = 0x923E2410   (the OUTPUT command record)
+r5 = 0x923E24E0   (the INPUT command record)
+```
+
+**Both records are byte-identical at all eight samples.**
+
+| record | bytes (16 words) |
+|---|---|
+| input `0x923E24E0` | `00000017 00000000 000003f7 00000002 00000000 00000000 000000d2 00000000 00000044 00000000 00000000 000000d2 00000000 00000004 0000000a 00000000` |
+| output `0x923E2410` | `000000d5 00000000 00000000 00000002 00000001 000003e8 00000000 00000010` |
+
+So the scenario pipeline is in a **steady state**: it re-executes the same command and produces the same
+next command, every two frames, for at least 14 000 frames. **That is the shape of the phase-6 blocker**,
+and it is a *stronger* reading than 27av's first one because it is the OUTPUT record, not the input:
+
+* **the input command is `0x17`**, whose handler is **entry 0x17 of the 12-byte table at `0x8074F0B0` =
+  `fn_803A0520` (`0x803A0520`, 0x12C bytes)**. That handler switches on the record's `+0x08`
+  (**`0x3F7` = 1015** here) against **0, 1, 2 and 3**, so this command takes the **default branch**, which
+  calls `fn_8039FBFC` and then writes the next command word into `out+0x04` and `out+0x00` - i.e. it is
+  the "produce the next command" path, not a wait;
+* **the output command is `0xD5`** (`0x000003E8` = 1000 in `+0x14`), and the table has no valid entry at
+  index 0xD5 (`0x2C8A4F95` is not code), so that id is not one of the 12-byte-table commands;
+* **table entry `0x00` is `0x8039D3E0`** - the function 27j identified as the *only* issuer of
+  `world_startMapTransition` (four-way switch: kind 0/2 start, 1/3 reload). **Neither `0x17` nor `0xD5`
+  is that command**, which is why no transition has ever been requested: the scenario script has not
+  reached a map-change command.
+
+**So the next question is a content question, not a navigation one:** what makes the script advance past
+this command pair? The instruments for it exist now - `TLS_DUMP_AT_PC='8039CF8C:r4:20:8:<frame>'` with
+`TLS_DUMP_AT_PC_EVERY` samples the output record at any cadence, and `TLS_MEM_DUMP_BIN` reads the two
+records by absolute address - and a run that changes the *output* record is a run in which the story
+moved. Walking was not it: 570 units of deliberate travel (27at), a 112 000-frame walk (27ap) and a
+targeted approach to within **55.3 units** of a fixed objective (27av) all left the pipeline in this
+same steady state.
