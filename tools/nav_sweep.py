@@ -33,10 +33,13 @@ def main():
     legs = []
     for p in args.pairs.split(','):
         f = p.split(':')
-        if len(f) == 3:
-            legs.append((int(f[0]), f[1], int(f[2]), 0, 'LLEFT', 0))
-        else:                                   # t1:dir1:w1:t2:dir2:w2
-            legs.append((int(f[0]), f[1], int(f[2]), int(f[3]), f[4], int(f[5])))
+        if len(f) == 3:                          # t1:dir1:w1
+            legs.append((int(f[0]), f[1], int(f[2]), 0, 'LLEFT', 0, 0, 'LLEFT', 0))
+        elif len(f) == 6:                        # t1:dir1:w1:t2:dir2:w2
+            legs.append((int(f[0]), f[1], int(f[2]), int(f[3]), f[4], int(f[5]), 0, 'LLEFT', 0))
+        else:                                    # ... :t3:dir3:w3
+            legs.append((int(f[0]), f[1], int(f[2]), int(f[3]), f[4], int(f[5]),
+                         int(f[6]), f[7], int(f[8])))
 
     tsv = os.path.join(N.ROOT, 'logs_ap', 'nav_sweep.tsv')
     if not os.path.exists(tsv):
@@ -45,13 +48,13 @@ def main():
 
     best = None
     kinds_seen = {}
-    for it, (turn, d, walk, turn2, d2, walk2) in enumerate(legs):
-        spec, end = N.build_spec(args.back, turn, d, walk, turn2, d2, walk2)
+    for it, (turn, d, walk, turn2, d2, walk2, turn3, d3, walk3) in enumerate(legs):
+        spec, end = N.build_spec(args.back, turn, d, walk, turn2, d2, walk2, turn3, d3, walk3)
         os.makedirs(os.path.join(N.ROOT, 'logs_ap', 'nav_scripts'), exist_ok=True)
         io.open(os.path.join(N.ROOT, 'logs_ap', 'nav_scripts', '%s_%02d.txt' % (args.tag, it)),
                 'w', encoding='utf-8').write(spec + '\n')
-        print('[%s %02d] turn=%d %s walk=%d + turn2=%d %s walk2=%d (ends %d)'
-              % (args.tag, it, turn, d, walk, turn2, d2, walk2, end))
+        print('[%s %02d] turn=%d %s walk=%d + turn2=%d %s walk2=%d + turn3=%d %s walk3=%d (ends %d)'
+              % (args.tag, it, turn, d, walk, turn2, d2, walk2, turn3, d3, walk3, end))
         sys.stdout.flush()
 
         rc, log = N.run_leg(args.tag, it, spec, 'logs_ap')

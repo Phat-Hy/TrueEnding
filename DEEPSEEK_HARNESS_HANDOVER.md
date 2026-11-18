@@ -24080,3 +24080,24 @@ one structural one.
    (the sweep's `changed` column), the first objective change the loop has *caused* rather than
    observed. Every leg's full objective set is logged per run, so a change in any of the five quests is
    now detectable automatically.
+**And the objective itself is not reachable on that route.** Every approach to 2589 stops at a wall a
+*short* distance from it, at exactly the same coordinates whatever the walk length:
+
+| leg (back 600, fixed prefix) | end position | distance to (22.81, 0.00, -368.17) |
+|---|---|---|
+| turn 887 LLEFT walk 1 100 / 1 250 / 1 400 | **(23.81, 0.00, -298.95)** all three | 69.2 |
+| turn 810 LLEFT walk 1 250 | (65.51, 0.00, -555.14) | 191.8 |
+| ... then turn2 188 LLEFT walk 700 | **(56.02, 0.00, -443.24)** | 82.1 |
+| ... then turn2 200 LLEFT walk 1 000 | **(56.02, 0.00, -443.24)** identical | 82.1 |
+| ... then turn2 221 / 225 LLEFT | **(189.55, 0.00, -528.08)** | 231.0 |
+
+Two pairs of rows are *identical* across a **300-frame difference in walk length**, which is the
+signature of a wall rather than a short walk (the walk rate is ~0.30 units/frame, so 300 frames is 90
+units of travel that did not happen). So **quest 2589's objective sits behind geometry that this route
+cannot pass**, and the remaining hours were spent differently: an **eight-direction sweep** (turns 0, 50,
+100, 150, 200, 250, 300, 350 LLEFT at a 3 000-frame walk, ~45 degrees apart at the measured rate) that
+explores rather than aims, carrying the three transition PCs in every leg and logging the full objective
+set per leg. **With the turn rate at ~0.91 deg/frame a full rotation is only ~400 frames**, so the large
+turn values used earlier in the session were rotations *plus a remainder* - e.g. 887 is 79 degrees,
+960 is 145, 1 346 is 133, 1 600 is 0 - which is why similar-looking scripts sent him in wildly
+different directions.

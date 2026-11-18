@@ -134,7 +134,8 @@ def quest_series(wins, quest):
     return []
 
 
-def build_spec(back, turn_frames, turn_dir, walk_frames, turn2=0, dir2='LLEFT', walk2=0):
+def build_spec(back, turn_frames, turn_dir, walk_frames, turn2=0, dir2='LLEFT', walk2=0,
+               turn3=0, dir3='LLEFT', walk3=0):
     """The leg: approach (fixed), back out, turn, walk, [turn2, walk2], then idle to FRAMES.
 
     A SECOND turn+walk exists because one is not enough in a cave: measured 2026-11-18, a leg ending at
@@ -158,6 +159,12 @@ def build_spec(back, turn_frames, turn_dir, walk_frames, turn2=0, dir2='LLEFT', 
     if walk2 > 0:
         segs.append('%d-%d:LUP' % (cur, cur + walk2))
         cur += walk2
+    if turn3 > 0:
+        segs.append('%d-%d:%s' % (cur, cur + turn3, dir3))
+        cur += turn3
+    if walk3 > 0:
+        segs.append('%d-%d:LUP' % (cur, cur + walk3))
+        cur += walk3
     return PREFIX + ',' + ','.join(segs), cur
 
 
