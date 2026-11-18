@@ -24101,3 +24101,26 @@ set per leg. **With the turn rate at ~0.91 deg/frame a full rotation is only ~40
 turn values used earlier in the session were rotations *plus a remainder* - e.g. 887 is 79 degrees,
 960 is 145, 1 346 is 133, 1 600 is 0 - which is why similar-looking scripts sent him in wildly
 different directions.
+**What the eight-direction sweep maps (turns 0-350 LLEFT, walk 3 000 frames, same prefix).** Each row is
+one full run, so these are *reachable points* from the same start, not a model:
+
+| turn (LLEFT frames) | heading (at ~0.91 deg/frame) | end position | distance to 2589 |
+|---|---|---|---|
+| 0 | 0 deg | (16.33, 0.00, -470.81) | 102.8 |
+| 50 | 45 deg | (-84.01, 0.00, -82.85) | 304.7 |
+| 100 | 91 deg | (-22.13, 0.00, 32.80) | 403.5 |
+| 150 | 136 deg | (90.30, 0.00, -178.58) | 201.2 |
+| 200 | 182 deg | (119.88, 0.00, -326.64) | 105.6 |
+
+So the reachable set from this start is a **ring of points 100-400 units away in most directions**, and
+the closest to the objective is not along the direct bearing (which is walled) - it is whatever corridor
+happens to open. That is the shape of the problem phase 6 has: **it is a maze, and until this session
+there was no way to tell where the character was, so no map could be built.** Now each leg is one row.
+
+**A second question for the same instrument: is the SCENARIO command record advancing at all?** 27j
+measured that `fn_8039CF8C` (called per frame by `fn_80399148`) is handed the same 64-byte record
+`00000017 ...` at `0x923E24E0` every ~2 frames. If that record is **identical at every sampled frame of
+a long run**, the scenario script is genuinely waiting for something and walking cannot start a
+transition - which would be a decisive negative and would redirect the search to whatever sets that
+flag. `TLS_MEM_DUMP_BIN=0x923E24E0,0x40,<8 frames>` answers it in one run, and the same run can carry
+the three quest-manager windows and the transition PCs.
