@@ -24474,6 +24474,47 @@ ends on a **cliff edge over a black void**, HUD `HIDE`, facing a colonnade wall 
 entry 3's box at `(46.63, 0.00, -371.36)` was never entered. So **the region triggers are not
 reachable from that leg**, and the story remains gated on the fragile object.
 
+**13b. Why the walk misses the boxes (computed, and it is arithmetic, not a guess).** The volume is an
+**oriented slab**: `PSMTXTrans(entry+0x04..+0x0C)` is the centre, `PSMTXRotRad('y', entry+0x14)` is the
+yaw (0.57 rad = 32.7 deg for entry 3), and the extents `entry+0x18..+0x20` end up as the transform
+matrix's row 0, which is what `fn_80051CD8` compares the inverse-transformed point against
+(`|x| <= m[0][0]` etc.). The 24 active entries and their distance from the reached end
+(24.34, 0.00, -367.27):
+
+| entry | id | centre (x,z) | yaw | extents (x,y,z) | dist |
+|---|---|---|---|---|---|
+| 3 | 6 | (46.63, -371.36) | 0.57 | (36.24, 23.95, 2.00) | **22.7** |
+| 39 | 33 | (19.00, -400.84) | 0.49 | (34.50, 27.58, 2.17) | **34.0** |
+| 102 | 102 | (82.02, -516.51) | -0.17 | (2.00, 22.62, 46.05) | 160.0 |
+| 103 | 105 | (170.92, -547.01) | -0.62 | (33.42, 20.01, 16.62) | 231.9 |
+| 105 | 107 | (198.73, -605.07) | -0.62 | (33.42, 20.01, 16.96) | 294.9 |
+| 40 | 25 | (211.55, -607.77) | -0.50 | (28.05, 18.51, 2.00) | 304.8 |
+| 41 | 30 | (221.02, -620.11) | -0.49 | (32.37, 20.47, 2.00) | 320.3 |
+| 110 | 112 | (363.09, -428.01) | 0.00 | (35.03, 62.74, 2.00) | 344.2 |
+| 57 | 59 | (373.57, -218.60) | -0.09 | (40.57, 82.28, 2.00) | 379.6 |
+| 129 | 130 | (377.73, -504.34) | 0.00 | (2.00, 2.00, 2.00) | 379.0 |
+| 70 | 70 | (375.03, -192.92) | -0.46 | (38.71, 64.18, 39.56) | 391.6 |
+| 111 | 113 | (163.13, 10.33) | -1.55 | (28.05, 18.51, 2.00) | 402.3 |
+| 112 | 114 | (177.53, 13.05) | -1.40 | (32.37, 20.47, 2.00) | 410.0 |
+| 117 | 119 | (26.65, 147.98) | 0.05 | (13.66, 10.07, 4.34) | 515.3 |
+| 7 | 11 | (360.74, -761.83) | -0.77 | (5.79, 20.48, 75.48) | 518.5 |
+| 118 | 120 | (31.88, 265.44) | -3.12 | (4.50, 6.00, 8.00) | 632.8 |
+| 47 | 36 | (633.04, -180.48) | 0.00 | (39.00, 39.00, 39.00) | 636.7 |
+| 48 | 44 | (864.89, -604.26) | -3.06 | (28.05, 18.51, 2.00) | 873.3 |
+| 49 | 45 | (865.88, -612.84) | -3.06 | (28.05, 18.51, 2.00) | 876.6 |
+| 130 | 131 | (1014.11, -426.64) | 0.42 | (86.03, 51.14, 2.00) | 991.5 |
+| 38 | 43 | (1155.83, -192.93) | 0.70 | (19.42, 20.71, 2.00) | 1144.8 |
+| 51 | 49 | (1190.50, -143.28) | 0.49 | (27.48, 2.00, 69.51) | 1187.5 |
+| 133 | 134 | (1200.32, -59.23) | 0.48 | (3.58, 16.21, 15.52) | 1215.7 |
+| 127 | 128 | (1276.08, 199.49) | -1.19 | (14.98, 23.78, 1.42) | 1374.1 |
+| 138 | 139 | (1272.86, 210.27) | -1.09 | (4.29, 23.78, 6.92) | 1375.6 |
+
+The reached end sits **6-16 units outside entry 3's slab along its local z** (both rotation
+conventions put it outside the 2.00 half-extent) and 27 units outside entry 39's - which is exactly
+why no trigger has ever fired, and it turns the next experiment into a short leg: walk ~10-25 units
+from (24.34, 0.00, -367.27) toward (46.63, 0.00, -371.36) - mostly +x, a little -z - and the slab is
+crossed. `tools/scen_entries.py --near 24.34,-367.27` prints the same table from any entries dump.
+
 **14. What the next session should do, in order.** (a) Read `fn_803F419C`'s callers - `fn_8041DD8C`,
 `fn_804208E4`, `fn_804230FC` in the gimmick module all "apply a command to `vtable+0x70`", and
 `fn_804230FC` even skips an unchanged state - to name what *drives* a gimmick's state in normal play.
