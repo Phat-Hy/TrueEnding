@@ -24791,3 +24791,16 @@ headings taken from displacements.**
 the negative is the finding — the toolkit's first 10 000 frames are a cutscene, and two earlier sessions'
 "blocked" readings of this field (27m) are the same phenomenon.
 
+
+**4. And the dead end is the navigation prefix's own destination.** `p8_turn4` (same prefix, then `LUP`
+14 500-14 900, `LRIGHT` 14 900-15 200, `LUP` 15 200-15 800; eight dumps) reads the character **walking
+freely** at 14 300 → 14 600 → 14 890 (**122.9 units in 300 frames = 0.41 u/frame, then 150.0 in 290 =
+0.52**) and then **hard-stuck at `(16.34, 0.00, -470.81)` from 14 890 to 16 200** — through the turn *and*
+through 600 frames of `LUP`. So the turn did nothing because the character could not move at all, and the
+**0.11-vs-0.91 dispute survives a fourth attempt**; what the run does settle is that **`nav_loop`'s own
+14 500 approach walks into a dead end**, which is why the tag-B campaign wandered and why the earlier
+session's "reached end" is walled. **The walk rate is also not a constant**: 0.31, 0.41 and 0.52 u/frame
+are all measured walking, so `WALK_UNITS_PER_FRAME = 0.30` is a *lower* bound and a leg's length in frames
+cannot be predicted from a distance. **A navigation campaign therefore has to start from a point the
+character can leave, and the first move to test is `LDOWN` out of the dead end — not another `LUP`.**
+
