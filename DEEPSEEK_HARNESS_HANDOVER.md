@@ -24725,3 +24725,15 @@ next measurement should be a **long run past the park** (does anything move at 3
 flag, a wave, a transition?) and, in parallel, **the walk to `(574.7, 60.0, -619.1)` plus one attack**,
 which is the only way to make the game do this by itself.
 
+
+**12. The poke's exact scope, stated so nobody over-reads it.** The write goes to `+0x54` **directly**: it
+does not call `fn_803F3ED0` (the damage entry), so a run made this way does not reproduce the *class's*
+own break sequence from its first instruction — the object was seen to move `4 -> 6` on its own within
+500 frames (6 is the value `fn_803F419C` requests for any input in 2..6, so the class did process the
+change), but the animation/layer binding that `fn_803F3820` performs is not guaranteed to have run the
+way a real hit would run it. **What the experiment therefore proves is exactly the link it was built to
+test — that the field's script and sequence react to this object's state word — and not that a real
+attack would leave the world in precisely this state.** The remaining step that closes that gap is the
+honest one and it is the same step this session has been pointing at: **walk to `(574.7, 60.0, -619.1)`
+and hit it once** (durability 30, threshold 30 — one hit).
+
