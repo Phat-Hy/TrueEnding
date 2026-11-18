@@ -69,7 +69,11 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # 2026-11-16 (5z 22): the block budget moves the picture (phase 4), so an inherited
                # one would silently define the arm. `-ArmEnv 'TLS_BLOCKS_FROM=...'` still works -
                # the arm loop below runs AFTER this scrub.
-               'TLS_BLOCKS_FROM') {
+               'TLS_BLOCKS_FROM',
+               # 2026-11-19: TLS_POKE writes guest memory on a chosen frame - it FABRICATES state, so
+               # an inherited one would silently define the run's whole causal story. Same rule as
+               # TLS_BLOCKS_FROM: use -ArmEnv explicitly if a poke is what is being measured.
+               'TLS_POKE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

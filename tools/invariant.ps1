@@ -481,6 +481,11 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 5c.46 AP-BR: the long-run instruments print (they cannot change the picture), but a
                # gate log is evidence and 3 500 sampler lines per attempt would bury the shots list.
                'TLS_MEMWATCH',
+               # 2026-11-19 (5z 27ba): THE POKE. It writes a word into guest memory on a chosen frame,
+               # so a run made with it is causal evidence and never a measurement - the guest's state
+               # is fabricated and neither the picture nor the timing is the game's. A gate run must
+               # never inherit one, and -ArmEnv may not set it either (it is not a renderer arm).
+               'TLS_POKE',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

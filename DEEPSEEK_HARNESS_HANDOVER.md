@@ -24526,3 +24526,202 @@ breaks it (the class's vtable methods `0x803F2BA0`, `0x803F3ED0`). (c) The trigg
 enumerable - the 24 active entries' centres/extents (`tools/scen_entries.py`) plus the player position
 `0x80899110` make a map, and the nearest active entry to the reached leg is **entry 3, 22 units
 away** - a leg that enters it is the cheapest next experiment.
+
+#### 27ba. THE STORY GATE IS LIVE AND CAUSAL: writing 4 into gimmick 1015's state word moves `var[0x8C]` and swaps the field's ACTIVE SCRIPT CONTAINER inside 500 frames — and the class's damage path is ONE HIT (durability 30, threshold 30)
+
+The sixteenth session did three things: it found that every static read the project has made through
+`tools/dol_peek.py` was reading a **different link** than the running game, it named the whole field's
+gimmick roster and the `FragileObject` damage path in the retail code, and it ran one controlled
+diagnostic that turned 27az's "the gate is closed" into "the gate is closed **and opening it moves the
+story**".
+
+**1. A TOOLING TRAP, PAID FOR ONCE: `orig/main.dol` is a section table and `build/SLSEXJ/main.elf` is a
+different link.** `dol_peek.py` reads the ELF because the DOL header was believed to be non-standard. It
+is standard: **7 text offsets (0x00), 11 data offsets (0x1C), 7 text addresses (0x48), 11 data addresses
+(0x64), 7 text sizes (0x90), 11 data sizes (0xAC)**, and the sections are **not contiguous**:
+
+| section | vaddr | size | file offset |
+|---|---|---|---|
+| text[0] | `0x80004000` | `0x2720` | `0x000100` |
+| text[1] | `0x800081C0` | `0x7250E0` | `0x002820` |
+| data[4] | `0x8072D480` | `0x43020` | `0x729560` |
+| data[5] | `0x807704A0` | `0x56200` | `0x76C580` |
+
+A flat `addr - 0x80004000 + 0x100` lands **0x1AA0 bytes off inside text[1]** and **0x20 bytes off inside
+data[5]**. That is exactly how this session first read the `FragileObject` vtable **one slot high**: the
+words it printed (`0x803F2CD0, 0x803F33A4, …`) are real code pointers and the table looked plausible, but
+every offset was 0x20 out and `vtable+0x40` was not `fn_803F3820`. The ELF is a **different link, not a
+different header parse**: `"GimmickManager"` is at **`0x80751F50` in the DOL — precisely the address the
+running game reads (27az)** — and at `0x8073FED0` in the ELF. **`tools/dol_static.py` is the corrected
+reader** (`words`, `find`, `strfind`, `vtable`, `callers`, `ids`) and it is what produced everything
+below. Rule: **a static address in this project is read from the DOL's section table, and a vtable is
+named by resolving `vptr -> RTTI -> name string`** (`0x8078CB98 -> 0x8078CC28 -> "gmk::FragileObject"`),
+never by eye.
+
+**2. The field's gimmick list, by class (RTTI-resolved, 30 frames of node dumps).** The 34 nodes on the
+lookup path are not anonymous; each vtable resolves to a `gmk::` class:
+
+| vtable | class | nodes (id / type) |
+|---|---|---|
+| `0x8078CDF8` | `gmk::ReinforcePoint` | **20** — id 6000, types 1..14 **and** 601..606, spread across the map |
+| `0x8078D598` | `gmk::TreasureBox` | 5 — id 21001 (116, 117, 133), id 21000 (120, 122) |
+| `0x8078EED8` | `gmk::SavePoint` | 2 — id 63000, types 1 and 2, at (-71.6, 0, -86.4) and (867.1, 0, -662.3) |
+| `0x8078D458` | `gmk::DropItem` | 1 — id 18000, type 18 |
+| `0x8078CD60` | `gmk::OnOff` | 1 — id 5006, type 1, at (1067, 2, -300) |
+| `0x8078D6E8` | `gmk::FallingTower` | 1 — id 24000, type 1, at (1060, 4.04, -299.7) |
+| `0x8078CB98` | `gmk::FragileObject` | **4** — 1017/1 at (1439.3, -1.0, 22.1), 1017/1000 at (26.4, -1.0, 150.5), 1016/2 at (708.5, -0.9, -664.5), **1015/2 at (574.7, 60.0, -619.1)** |
+
+So the field has **no door or warp gimmick**: the gate at 27az is the only destructible in the story's
+path, and `gmk::ReinforcePoint` (20 nodes) is what the earlier notes called a "battlefield".
+
+**3. WHAT BREAKS A `FragileObject` — one hit, and the whole path is in the retail code.**
+`vtable+0x44` is **`fn_803F3ED0`**, and it is a durability function, not an animation hook:
+
+```
+if (arg == 0) return 0;
+if (this->0x288 == 0) return 0;                    // not active
+if (this->id == 0x41B && ...) return 0;            // id 1051 is exempt
+if (this->0x54 >= 4) return 0;                     // already broken
+dmg = arg->0;
+if (this->0x280 <= dmg) this->0x27C -= dmg;        // 0x280 = minimum damage, 0x27C = durability
+if (this->0x27C > 0) return 0;
+request state 4 through vtable+0x40 (= fn_803F3820)  // BROKEN
+return 1;
+```
+
+**Measured on gimmick 1015 at guest frame 4 000 (dump `logs_ap/memdump_poke1/memdump_f4000_81726A80_400.bin`):
+`state = 1`, `durability(+0x27C) = 30`, `threshold(+0x280) = 30`, `active(+0x288) = 1`** — so **one hit of
+30 or more damage breaks it** (30 − 30 = 0), and anything smaller does nothing at all (the subtraction is
+skipped when the damage is under the threshold). **The caller is the attack-hit processor
+`fn_80110858`**, which does `lwz r12,0x44(r12); mtctr r12; bctrl` on the hit target at four sites
+(0x80110AFC/0x80110B30/0x80110B50/0x80110B70) with a damage struct on the stack — i.e. **the player's
+own attack is the path, and it is a normal combat hit**. Nothing else in the map can reach that function
+(the script has no command `0x15`, 27az).
+
+**4. `var[0x8C]` IS CONSUMED — by two `atn::Task` field-scene updates.** `tools/dol_static.py ids
+0x80370A78 0x8C` finds exactly **two** readers of the scenario variable the field's script writes:
+
+| reader | task | condition | effect |
+|---|---|---|---|
+| `fn_80346384` (`vtable 0x80789650`, `atn::Task`) | field scene task A | `+0x58C == 0xF` | `actor_setState(this, 3)`, `+0x14B4 = 1`, `+0x14B8 = 0` |
+| `fn_80339760` (`vtable 0x80789488`, `atn::Task`) | field scene task B | `+0x58C == 0xD` | same, with `fn_8034441C(0x3E, 1)` in place of `fn_803524AC` |
+
+So the flag is the map's **"objective complete"** signal and its consumer is the scene task's state
+machine — the gate is not bookkeeping. (Third reader of the *other* variable: `fn_8045BFFC` reads
+`var[0xD2]`, i.e. the fragile object's state, directly — a fourth class of consumer exists and was not
+followed.)
+
+**5. The map-transition issuers, enumerated (9 direct `bl world_startMapTransition`).** `0x80370B78` is
+called from: **`fn_8039D3E0`** (scenario command 2, two sites), **`fn_803A914C`** and **`fn_803A98EC`**
+(gimmick *action* handlers in the `{0,-1,fn}` pointer-to-member table around `0x8078AC5C`; `fn_803A914C`
+is a five-state machine whose state 2 issues the transition with **the destination map at `this+0xC0`**
+and mode 5), **`fn_80336C8C`** (the death/fade path — map id -1, mode 0x14, then `world_reloadMapTransition`),
+**`fn_8047F994`** (an event end, gated on an event id `0x19D`), and `fn_8029A0A8`, `0x80550A1C`,
+`0x80560D50`. `world_advanceChapter` has four callers. **So the field can transition four ways — a script
+command, a gimmick action, a cutscene end, or death — and the first two are absent from this map's data.
+The story's route to a transition is therefore an event/cutscene, which is what section 7 measured
+moving.**
+
+**6. THE INSTRUMENT: `TLS_POKE=<hexaddr>:<hexvalue>:<from>[-<to>][; …]`, DIAGNOSTIC ONLY.** One 32-bit
+guest write at a chosen frame (a single nudge when `<to>` is omitted), logged as
+`[Poke] armed …` / `[Poke] frame N: 0xADDR <- 0xVALUE`. **It fabricates guest state, so a run made with it
+is CAUSAL EVIDENCE and never a measurement**; it is in `invariant.ps1`'s and `shot_arm.ps1`'s scrub lists,
+so neither can inherit one. Default off, inert. **Binary `6A12C819…` = `0FAF9A29` + the poke block. Its first gate run failed 3/3 at handover 600/1 260/600 on a GPU-loaded host (section 8) and then **PASSED attempt 1 at handover 1 680 at the UNCHANGED references once the load left** (`logs_ap/gate_poke_instrument2.log`) — so the instrument is inert, and measured rather than assumed.**
+
+**7. THE MEASURED RESULT — one nudge of `0x81726AD4` (= node `0x81726A80` + 0x54) to 4 at guest frame
+6 000.** `logs_ap/p8_poke1.log`, 9 000 frames, **handover 1 680** (the reference handover), gate script,
+dumps at 4 000/5 000/6 500/8 000 (archived in `logs_ap/memdump_poke1/`):
+
+| | frame 5 000 (control) | frame 6 500 | frame 8 000 |
+|---|---|---|---|
+| node state `+0x54` | **1** | **6** | **6** |
+| `var[0xD2]` | **1** | **4** | **4** |
+| `var[0x8C]` | **0** | **2** | **2** |
+| sequence `+0x094` (active script container) | **`0x923E2410`** | **`0x923D07E0`** | **`0x923D07E0`** |
+| sequence `+0x090` (current command) | `0x923E2548` | `0x923D0B3C` | `0x923D0B3C` |
+| sequence `+0xB4` / `+0xF0` | 758 / 1 | **0 / 0** | 0 / 0 |
+| quest flags 0xA1D/0xA1E/0xA3E/0xA3F/0xA40 | 0 | 0 | 0 |
+
+**So within 500 frames of the write: the script's `IF` passed (`var[0xD2] = 4`), `var[0x8C]` left zero,
+the field's ACTIVE SCRIPT CONTAINER was replaced (`0x923E2410` -> `0x923D07E0`), and the object's own state
+machine advanced 4 -> 6** (6 is inside `fn_803F419C`'s handled set 2..6, so the class itself accepted the
+break). **No map-transition PC fired by frame 8 000** (the probe on `0x80370B78`/`0x8036F268`/`0x80370F8C`
+logged nothing), so the new script's work is not a transition *yet*. **`var[0x8C]` reads 2, not 1** — the
+script writes 1, so something took it further in the same 500 frames; the two candidate explanations
+(the consumer marking it consumed, or the new container writing it) are not separated, and the number is
+reported as measured rather than rounded to the script's value. **The capture at 8 500
+(`docs/evidence/phase6/poke_8500.png`) shows a colonnade over a dark stream with the character standing,
+no HUD** — a real scene, not a load or a hang, and the run continued to 9 000 with exit 0.
+
+**8. THE HOST RULE HAS A GAP, AND IT COST THIS SESSION'S GATE RUN: GPU contention moves the boot even
+PINNED.** The new binary's gate run failed **3/3** at handover **600 / 1 260 / 600** and the content frame
+2 800 was a **white-out** (luma 195.79). That looked like a picture defect, so it was controlled: **the
+PREVIOUS gate-verified runner `0FAF9A29…`, run under the gate's own conditions and pinned to `0xFFF`,
+also read handover 1 200** (`logs_ap/ctrl_old.log`). **So the boot regime, not the binary, had moved.** The
+cause is visible in the frame rows: the boot's frames were 29-31 ms with `Gfx/Present` 8.9 ms against the
+recorded 17-19 ms / 4.9 ms, and **`nvidia-smi` read 60-98 % GPU utilisation at 84 W (a Steam game) for the
+whole session**. The boot's waits are wall-clock, so a slower frame rate means **fewer guest frames per
+wait** — the title becomes "hot" earlier and the first scripted `A` (frame 600) starts the game instead of
+the one at 1 600. The pin is a **CPU scheduling** guarantee (`0xFFF` = the six P-cores); **a
+GPU-saturating load is a class it does not cover.** The same host gave **1 680** for `p8_poke1` an hour
+later, so the regime is a lottery, not a permanently lost state. **Rule for the next session: check
+`nvidia-smi` (not only `host_quiet.ps1`) before a gate run, and read the handover out of the log before
+believing any hash.** Nothing in the poke block can explain the shift — with `TLS_POKE` unset the block is one `getenv` and a zero-trip loop. **And the closing measurement is the one that turns this section into a rule rather than a suspicion: when the game closed and the GPU went idle (19 %, 210 MHz, 6 W), the SAME binary PASSED the gate attempt 1 at handover 1 680 and the unchanged references** (`logs_ap/gate_poke_instrument2.log`: popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344). **So the 3/3 failure was the load, and the binary is gate-verified.** Check `nvidia-smi` (not only `host_quiet.ps1`) before a gate run.
+
+**9. What is still open.** (a) The new container `0x923D07E0` has **not been decoded** — it is the story's
+next command list and the cheapest next read (dump `0x923D0000,0x8000` with the same poke and decode with
+`tools/scen_script.py`). (b) Whether the new script ends in a transition needs a longer run than 9 000
+frames. (c) `var[0x8C] = 2`'s second increment. (d) The player still has to reach `(574.7, 60.0,
+-619.1)` — 600 units from the start and 60 units up — and the honest test of phase 6 is still that walk
+plus one attack, now with a **measured reward** at the end of it: one hit of >= 30 damage, and the field's
+own script takes over.
+
+
+**10. THE CONTROL THAT MAKES IT CAUSAL, AND THE REWARD DECODED: the poke opens a 63-command battle-setup
+script.** The same script, same frames, **no poke** (`logs_ap/p8_nopoke1.log`, handover **1 680**,
+13 000 frames) is the control, and it is frame-aligned with the poke runs — its sequence counter
+`+0xB0 = 1620` at frame 6 500 is the poke run's value exactly:
+
+| frame 6 500 | node `+0x54` | `var[0xD2]` | `var[0x8C]` | container `+0x094` |
+|---|---|---|---|---|
+| **poke** (`p8_poke1`, `p8_poke2`) | **6** | **4** | **2** | **`0x923D07E0`** |
+| **control** (`p8_nopoke1`) | **1** | **1** | **0** | **`0x923E2410`** |
+
+and the control is *still* at state 1 / `var[0xD2] = 1` / `var[0x8C] = 0` / container `0x923E2410` at
+frame **12 000**. So the substitution is the write and nothing else.
+
+**The new container is not empty — it is a 63-command script, and `tools/scen_script.py` decodes it**
+(the first attempt printed "count 0" because the tool assumes `--dump` starts at `--base`; slicing
+`0x923D07E0` out of a `0x923D0000,0x8000` dump fixed it). Header: id `0x4D`, mode `2`, 63 commands. What
+it does, in order:
+
+* **command 3: `var[0x8C] = 2`** — so **the `2` is this script's own write**, not a mysterious second
+  increment: the field's four-command script sets `1`, and the script the sequence moves to writes `2`.
+* **commands 5-10, and again at 27-32 and 47-52: six `op 0x15` commands** (`fn_803A02C8`, the only
+  "set a gimmick's state" command) setting **gimmick id `0x1770` = 6000, types `0x259`..`0x25E` = 601-606
+  to state 1** — i.e. the six `gmk::ReinforcePoint` spawn points. (They already read state 1, so this is
+  a no-op on today's data; what it proves is that **command `0x15` DOES execute in this map** — 27az's
+  "0 hits in 8 000 frames" was a statement about the four-command script, not about the map.)
+* **command 17: `op 0x17`, `var[0x91] = gimmick(0x3F7, 2)->0x54`** — the same object read into a second
+  variable, followed by a comparison in command 18: the script is written to *watch the barrier*.
+* **commands 0, 4, 16, 23, 26, 43, 46: `op 0x06` / `op 0x09` with Shift-JIS text** — message/dialogue
+  payloads (0x8341 0x815B … decodes as katakana).
+* **commands 24, 25, 44, 45: `var[0x93] = 1` and `var[0x92] = 1`**; 19/38/58: `op 0x25` with `0x1BD`.
+* there is **no `op 0x02` (map transition) anywhere in the 63 commands**, and the transition PCs stayed
+  silent for **13 000 frames after the poke** (`p8_poke2`, 22 000 frames, exit 0).
+
+**And the script parks.** The sequence's command cursor `+0x090` sits at **`0x923D0B3C` = command 15**
+(`op 0x0C`, `fn_8039E9C4`, a two-word no-op) at frames 6 500, 12 000 **and 19 000**, so the field executed
+its first fifteen commands and stopped there. **The screen barely changes**: the control at frame 12 500
+(`docs/evidence/phase6/nopoke_12500.png`, luma **48.25**) and the poke at 8 500 / 21 000
+(`docs/evidence/phase6/poke_8500.png`, luma **50.67 / 50.68**) are the same colonnade over the same
+stream with the character standing in it — so the field's story advance is **internal** at this point:
+a variable, a script slot and a new script's opening lines, not a cutscene and not a transition.
+
+**11. What this leaves as the phase-6 job.** The gate's consumer chain is complete
+(`1015 -> var[0xD2] >= 4 -> var[0x8C] -> the field task's actor state 3`) and the break is one hit of
+`>= 30`. What is *not* answered is what the field waits for after the script parks at command 15 — the
+next measurement should be a **long run past the park** (does anything move at 30 000-40 000 frames, a
+flag, a wave, a transition?) and, in parallel, **the walk to `(574.7, 60.0, -619.1)` plus one attack**,
+which is the only way to make the game do this by itself.
+

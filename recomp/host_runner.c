@@ -1782,6 +1782,62 @@ int main(int argc, char** argv) {
             }
         }
 
+        /* TLS_POKE=<hexaddr>:<hexvalue>:<fromframe>[-<toframe>][; ...] - DIAGNOSTIC ONLY
+         * (2026-11-19, sixteenth session).  Writes one 32-bit word into guest memory at a chosen
+         * frame, or every frame of a window.  It FABRICATES guest state, so a run made with it is
+         * CAUSAL EVIDENCE and never a measurement: the picture, the timing and the guest's own
+         * progression are not the game's.  It exists for the one question that costs 600 units of
+         * walking to ask the honest way (dossier 5z 27az): the field's sequence script waits for
+         * `gmk::FragileObject` 1015's state word (+0x54) to reach 4, and nothing scripted breaks it
+         * - so does the field move at all once that word reads 4?  Default off; invariant.ps1 and
+         * shot_arm.ps1 scrub it, so a gate run can never inherit one. */
+        {
+            static int s_poke_init = 0, s_poke_n = 0, s_poke_bad = 0;
+            static struct { u32 addr; u32 value; int from, to; } s_poke[4];
+            if (!s_poke_init) {
+                s_poke_init = 1;
+                const char* e = getenv("TLS_POKE");
+                if (e) {
+                    char buf[512];
+                    snprintf(buf, sizeof(buf), "%s", e);
+                    char* seg = buf;
+                    while (seg && *seg && s_poke_n < 4) {
+                        char* semi = strchr(seg, ';');
+                        if (semi) *semi = 0;
+                        unsigned addr = 0, value = 0;
+                        int from = -1, to = -1;
+                        int got = sscanf(seg, "%x:%x:%d-%d", &addr, &value, &from, &to);
+                        if (got >= 3 && addr && from >= 0) {
+                            s_poke[s_poke_n].addr = (u32)addr;
+                            s_poke[s_poke_n].value = (u32)value;
+                            s_poke[s_poke_n].from = from;
+                            s_poke[s_poke_n].to = (got >= 4 && to >= from) ? to : from;
+                            printf("[Poke] armed: 0x%08X <- 0x%08X, frames %d..%d\n", addr, value,
+                                   s_poke[s_poke_n].from, s_poke[s_poke_n].to);
+                            s_poke_n++;
+                        } else {
+                            printf("[Poke] WARNING: '%s' is not addr:value:from[-to] - ignored\n", seg);
+                            s_poke_bad = 1;
+                        }
+                        seg = semi ? semi + 1 : NULL;
+                    }
+                    fflush(stdout);
+                }
+            }
+            for (int i = 0; i < s_poke_n; i++) {
+                if (frame < s_poke[i].from || frame > s_poke[i].to) continue;
+                mem_write32(&cpu, s_poke[i].addr, s_poke[i].value);
+                /* one line at the window's start, then every 500 frames so a long window does not
+                 * bury the log and a single nudge is still proved to have happened */
+                if (frame == s_poke[i].from || (frame - s_poke[i].from) % 500 == 0) {
+                    printf("[Poke] frame %d: 0x%08X <- 0x%08X\n", frame, s_poke[i].addr,
+                           s_poke[i].value);
+                    fflush(stdout);
+                }
+            }
+            (void)s_poke_bad;
+        }
+
         // 1. Advance VBlank and timebase at start of frame, then service expired alarms
         g_runner_current_frame = frame;
         /* TLS_GX_CAPTURE: open the frame's FIFO window NOW, i.e. before any guest step can
