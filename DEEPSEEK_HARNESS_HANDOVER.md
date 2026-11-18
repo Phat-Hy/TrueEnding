@@ -24804,3 +24804,19 @@ are all measured walking, so `WALK_UNITS_PER_FRAME = 0.30` is a *lower* bound an
 cannot be predicted from a distance. **A navigation campaign therefore has to start from a point the
 character can leave, and the first move to test is `LDOWN` out of the dead end — not another `LUP`.**
 
+
+**5. `LDOWN` DOES free the dead end — and the next hypothesis is that movement is CAMERA-RELATIVE.**
+`p8_escape1` (same prefix, then `LDOWN` 14 900-15 600, `LRIGHT` 15 600-15 900, `LUP` 15 900-16 800;
+eight dumps) answers the operational question: from the hard stall at `(9.79, 0.00, -247.99)` the back-out
+**moves him 90.0 units in 210 frames = 0.43 u/frame** (heading `-12.7°`, then `-26.5°`), so **`LDOWN` is
+the input that leaves a wall** and `nav_loop`'s back-out is the right mechanism. What it also shows is that
+the walk after a turn keeps curving (`14.4°`, `-155.4°`, `158.0°` over successive dumps) and that
+**`LDOWN` itself is fast** — which makes one explanation fit everything measured so far better than "the
+turn rate is a constant": **the movement may be CAMERA-RELATIVE**, i.e. `LUP` walks along the camera's
+forward, `LLEFT`/`LRIGHT` **strafe**, and the *camera* is turned with the right stick
+(`RLEFT`/`RRIGHT`). That would explain why `LRIGHT` barely changes the heading while it moves him
+sideways, why the measured "walk rate" ranges 0.22-0.85 u/frame (forward vs strafe vs slide along a wall),
+and why a turn constant has been so hard to pin down. **It is a one-run test** — `LRIGHT` against `RRIGHT`
+from the same freed position, with the heading read from the subsequent walk — and it is the first thing
+the next session should run, before any campaign.
+
