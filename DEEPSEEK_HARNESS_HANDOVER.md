@@ -24711,8 +24711,7 @@ it does, in order:
   silent for **13 000 frames after the poke** (`p8_poke2`, 22 000 frames, exit 0).
 
 **And the script parks.** The sequence's command cursor `+0x090` sits at **`0x923D0B3C` = command 15**
-(`op 0x0C`, `fn_8039E9C4`, a two-word no-op) at frames 6 500, 12 000 **and 19 000**, so the field executed
-its first fifteen commands and stopped there. **The screen barely changes**: the control at frame 12 500
+(`op 0x0C`, `fn_8039E9C4`, a two-word no-op) at frames 6 500, 12 000 **and 19 000**, so the field executed its first fifteen commands and stopped there — **and the reason is now read out of the ABI**: every handler takes `(state, {cursor, continue}, command)`, `fn_8039D1E8` advances the out-record's cursor by `lengthTable[opcode]` and sets `continue = 1`, and `fn_8039E9C4` **zeroes both**, i.e. **`op 0x0C` is END**. So commands 16-62 of the 63-command container are never executed on this activation. **The screen barely changes**: the control at frame 12 500
 (`docs/evidence/phase6/nopoke_12500.png`, luma **48.25**) and the poke at 8 500 / 21 000
 (`docs/evidence/phase6/poke_8500.png`, luma **50.67 / 50.68**) are the same colonnade over the same
 stream with the character standing in it — so the field's story advance is **internal** at this point:
@@ -24736,4 +24735,59 @@ test — that the field's script and sequence react to this object's state word 
 attack would leave the world in precisely this state.** The remaining step that closes that gap is the
 honest one and it is the same step this session has been pointing at: **walk to `(574.7, 60.0, -619.1)`
 and hit it once** (durability 30, threshold 30 — one hit).
+
+
+#### 27bb. THREE STEERING MEASUREMENTS FAILED, AND THE REASON IS A FINDING: THE PLAYER'S POSITION IS NOT INPUT-DRIVEN IN THE EARLY FIELD
+
+The turn rate decides every navigation leg (`tools/nav_loop.py` steers with `TURN_DEG_PER_FRAME`), and the
+project carries **two contradictory values** for it — **0.11 deg/frame** (27at/27au, and what `nav_loop`
+uses) and **0.91 deg/frame** ("not 0.11", 27aw). An 8× disagreement overshoots every computed turn, which
+is exactly what the old tag-B rows of `logs_ap/nav_loop.tsv` show: a loop that walks between
+`(-84.0, -82.9)`, `(23.8, -299.0)` and `(90.3, -178.6)` instead of converging. Three runs went after the
+constant, and **none of them could measure it, for a reason worth more than the constant**:
+
+**1. The first walk window does not move the player at all.** `p8_turn2` (gate script, then `LUP`
+3 900-4 500, `LRIGHT` 4 500-4 650, `LUP` 4 650-5 300; dumps at 4 300/4 490/4 750/5 100) reads the player
+at **`(-9.52, 0.00, -267.00)`** at frames **4 300 AND 4 490** — identical, with `LUP` held from 3 900 —
+and that is the very position 27as recorded at frame 5 000. So the field's control is **not** live at the
+`Seq: Game` handover (1 680), and every script that opens with `3900-5100:LUP` spends 1 200 frames
+pushing a locked character.
+
+**2. The 7 600-9 200 series is not input-driven walking either.** `p8_turn3` (gate script, `LRIGHT`
+6 600-7 100, `LUP` 7 100-8 100, `LRIGHT` 8 100-8 250, `LUP` 8 250-9 200; **eight** dumps) gives:
+
+| frames | displacement | rate |
+|---|---|---|
+| 7 600 → 7 900 | 1.25 units | 0.004 u/frame |
+| 7 900 → 8 090 | 1.30 | 0.004 |
+| 8 090 → 8 150 | 19.54 | **0.33** |
+| 8 150 → 8 290 | 91.11 | **0.65** |
+| 8 290 → 8 600 | 133.14 | **0.43** |
+| 8 600 → 9 000 | 62.07 | 0.16 |
+| 9 000 → 9 200 | **0.00** (stationary) | — |
+
+— rates **above** the measured walk (0.31 u/frame, below), and he ends at **`(-9.52, 0.00, -267.00)`**,
+the field's start. So this is a **scripted path**, not the sticks: either control is handed over later than
+`Seq: Game`, or quest 2624's target is not the player outside a stall (27at only established it *at* one).
+Either way a leg placed here measures the intro, not the steering.
+
+**3. The walk constant IS confirmed; the turn constant is not.** `p8_turn1` (the full walk prefix, then
+`LUP` to 15 600, `LRIGHT` 15 600-15 900, `LUP` to 16 500; dumps at 15 500/15 590/16 200/16 490) finds the
+player **stationary at `(16.34, 0.00, -470.81)`** at 15 500 and 15 590 — blocked, `LUP` held since 14 500 —
+and then at **`(-1.87, 0.00, -562.49)`** at 16 200 and 16 490: **93.5 units of travel in ~300 frames = 0.31
+units/frame**, so **`WALK_UNITS_PER_FRAME = 0.30` is reproduced**. The turn cannot be measured there because
+the pre-turn heading is a wall, not a direction.
+
+**What changed because of it:** `tools/nav_loop.py` now carries the disagreement in a comment, marks
+`TURN_DEG_PER_FRAME` **DISPUTED**, and — the part that matters — computes each leg's **`moved`**
+displacement across its own dumped frames and prints it, labelling a leg under 5 units
+**`LEG DID NOT WALK`**. That is the cheap lie-detector for every future steering conclusion: a leg can
+"improve its distance" while the character never takes a step. **A navigation campaign must therefore start
+where the character is verifiably moving (≥ ~10 000 frames, confirmed by `moved`), and the turn constant
+still needs one clean measurement: two walks on open ground with a known `LRIGHT` between them, both
+headings taken from displacements.**
+
+**Cost, stated plainly:** three runs (≈ 35 minutes of machine time) for a negative. They are kept because
+the negative is the finding — the toolkit's first 10 000 frames are a cutscene, and two earlier sessions'
+"blocked" readings of this field (27m) are the same phenomenon.
 

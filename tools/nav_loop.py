@@ -59,8 +59,20 @@ RANGES = [
 ]
 TRANSITION_PCS = '80370B78,8036F268,80370F8C'
 
-TURN_DEG_PER_FRAME = 0.11     # 27at/27au, first order
-WALK_UNITS_PER_FRAME = 0.30   # 27at/27au, first order
+# THE STEERING CONSTANTS ARE NOT VERIFIED, AND THE SESSION THAT TRIED TO VERIFY THEM IS RECORDED HERE
+# (2026-11-19, sixteenth session, dossier 5z 27bb).  TURN_DEG_PER_FRAME carries 27at/27au's 0.11 while
+# 27aw records the turn rate as "0.91 deg/frame, not 0.11" - an 8x disagreement that makes every computed
+# turn overshoot or undershoot, which is what the old tag-B rows below show (the loop walks between
+# (-84,-83), (23.8,-299) and (90,-179) instead of converging).  THREE runs were spent trying to measure it
+# and NONE could: the field's first `LUP` windows (3 900-5 100) do not move the player at all, and the
+# position series at 7 600-9 200 is not input-driven walking either (it moves him 1.3 units per 300 frames,
+# then 0.33-0.65 units per FRAME - faster than the 0.30 walk - and puts him back on the field's start
+# position (-9.52, 0, -267.00) at frame 9 000).  So either the intro drives him until control is handed
+# over LATER than `Seq: Game`, or quest 2624's target is not the player outside a stall (27at only
+# established it at one).  Either way: **a leg's `moved` column is the first thing to read** - a leg whose
+# displacement is under a few units measured nothing, whatever the distance column says.
+TURN_DEG_PER_FRAME = 0.11     # 27at/27au, first order - DISPUTED, see 5z 27bb
+WALK_UNITS_PER_FRAME = 0.30   # 27at/27au, first order - reproduced (0.31 u/frame, p8_turn1)
 
 # quest id -> manager address (27am, anchored every run); 2624's target is the player
 MANAGERS = {2622: 0x816B59C0, 2623: 0x816B90E0, 2624: 0x816BC4C0, 2589: 0x8164ED00, 2590: 0x81652300}
@@ -272,6 +284,14 @@ def main():
         o2589 = q2589[-1][2] if q2589 else (0, 0, 0)
         o2589_s = '(%.2f,%.2f,%.2f)' % o2589
 
+        # DID THIS LEG MOVE AT ALL? (2026-11-19, 5z 27bb.) The distance column says where the player is,
+        # not whether the script moved him: measured this session, the field's early `LUP` windows move
+        # him 0 units and the 7 600-9 200 series is not input-driven at all, so a leg can "improve its
+        # distance" while the character never takes a step. `moved` is the displacement across this run's
+        # own dumped frames - the cheap lie-detector for every steering conclusion.
+        p_first = q2624[0][2]
+        moved = math.hypot(px - p_first[0], pz - p_first[2])
+
         stuck = ''
         if prev is not None and abs(px - prev[0]) + abs(pz - prev[1]) < 5.0:
             no_progress += 1
@@ -285,13 +305,16 @@ def main():
             note = 'TRANSITION PC FIRED - phase 6'
         elif dist <= args.tol:
             note = 'ARRIVED'
+        elif moved < 5.0:
+            note = 'LEG DID NOT WALK (moved %.1f)' % moved
 
         with io.open(tsv, 'a', encoding='utf-8') as fh:
             fh.write('%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%d\t%d\t%s\t%s\t%s\t%s\n'
                      % (args.tag, it, leg_end, back, turn, direction, walk, px, py, pz, dist,
                         k2624, k2589, o2589_s, stuck, 'yes' if transition else 'no', note))
-        print('[%s %02d] player=(%.1f,%.1f,%.1f) eye=(%.1f,%.1f,%.1f) dist=%.1f kind2624=%d k2589=%d %s'
-              % (args.tag, it, px, py, pz, cam_at[1][0], cam_at[1][1], cam_at[1][2], dist, k2624, k2589, note))
+        print('[%s %02d] player=(%.1f,%.1f,%.1f) eye=(%.1f,%.1f,%.1f) dist=%.1f moved=%.1f kind2624=%d k2589=%d %s'
+              % (args.tag, it, px, py, pz, cam_at[1][0], cam_at[1][1], cam_at[1][2], dist, moved, k2624,
+                 k2589, note))
         sys.stdout.flush()
 
         if transition:
