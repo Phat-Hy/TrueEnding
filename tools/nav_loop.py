@@ -183,6 +183,16 @@ def run_leg(tag, it, spec, logdir):
     env['TLS_DUMP_AT_PC'] = TRANSITION_PCS + ':r3:100:1:5000'
     env.pop('TLS_DUMP_AT_PC_EVERY', None)
     env.pop('TLS_AURORA_SHARED_PIPE', None)
+    # CLEAR THE PREVIOUS RUN'S DUMPS FIRST. load_windows() reads every memdump_f*.bin in the
+    # directory, so without this a leg's series is a MIXTURE of its own frames and stale frames from
+    # earlier runs - measured 2026-11-18: the same leg read 55.3 units in one run and 507.3 in the
+    # next, and the "last frame" came from a different run entirely. A tool that labels its own
+    # evidence can lie exactly this way.
+    for stale in glob.glob(os.path.join(MEMDUMP_DIR, 'memdump_f*.bin')):
+        try:
+            os.remove(stale)
+        except OSError:
+            pass
     cmd = ['pwsh', '-NoProfile', '-File', 'tools/shot_arm.ps1', '-Log', log,
            '-Arm', 'nav_loop %s iter %d' % (tag, it), '-Frames', str(FRAMES),
            '-Shots', SHOTS, '-ScriptSpec', spec]

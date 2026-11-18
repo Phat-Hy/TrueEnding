@@ -24223,3 +24223,33 @@ the next session's question is what is *supposed* to move the record, not which 
 instrument note: with the **8-entry** boot script the dispatcher is never reached after frame ~5 000 - the
 probe returns 0 hits - so a scenario probe must be run on a script that reaches the field, e.g. the
 13-entry prefix.)
+#### 27ax. A BUG IN MY OWN MEASUREMENT: `load_windows()` read every dump in the directory, so legs were measured against MIXED frame sets
+
+Found by accident, and it invalidates a set of numbers above - which is why it is here rather than
+buried. `tools/nav_loop.py` reads a run's memdumps with `load_windows()`, which globbed
+`build/recomp/memdump_f*.bin` - **every** dump file in the directory, including the ones left by
+previous runs. `shot_arm` clears the *screenshots* before a run but nothing cleared the memdumps, so
+each leg's series was a **mixture of its own frames and stale frames from earlier legs**, and the
+"player position" the loop reported was whichever frame happened to come last in that mixture.
+
+**The symptom was a reproducibility failure that was not one.** The leg `back 600, turn 300 LLEFT,
+walk 3 000` was measured twice with **identical scripts, identical shot list, identical frame count,
+handover 1 680 both**: `nav_H_06` read **55.3 units** from the objective (at (2.04, 0.00, -419.41)) and
+`nav_N_00` read **507.3 units** (at (9.81, 0.00, 139.01)) - and the two runs' **pictures at guest 19 500
+are byte-identical** (`ADC19F36` / luma 37.16, same scene anchor), so the *trajectory* was the same and
+only the *reading* differed. The (9.81, 139.01) value comes from frame **26 000**, a late state that an
+earlier interact run had dumped; the current series shows the player sitting at (2.04, 0.00, -419.41)
+from 16 500 through 24 000 and only jumping at 26 000.
+
+**Fix**: `run_leg` now deletes `memdump_f*.bin` before every launch, so a leg's series is only its own
+frames. **And the anchor check must be part of every reading**, not only `motion_scan`'s: the five
+managers verify their quest ids in the dumps taken now (30/30, 28/28, 30/30, 28/28, 30/30 for 2589,
+2590, 2622, 2623, 2624), so the addresses are right - the frames were the problem.
+
+**What this means for this session's tables.** Everything derived from *one* run with the directory
+cleared by hand before it (27aq's camera trajectory, 27at's steer, 27as's same-frame set, 27ap's and
+27aw's records) stands. Everything from the **sweeps** - the "reachable set" table, the 55.3-unit
+closest approach, the "walled at 69/82 units" readings - was measured with mixed frames and is being
+re-measured (`tools/nav_sweep.py --tag P`), because a distance that depends on which stale file came
+last is not a measurement. The lesson is the project's own, met again: **the instrument that labels its
+own evidence can lie, and the only defence is to prove the evidence belongs to this run.**
