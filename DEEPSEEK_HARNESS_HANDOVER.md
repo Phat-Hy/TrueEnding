@@ -24193,3 +24193,21 @@ records by absolute address - and a run that changes the *output* record is a ru
 moved. Walking was not it: 570 units of deliberate travel (27at), a 112 000-frame walk (27ap) and a
 targeted approach to within **55.3 units** of a fixed objective (27av) all left the pipeline in this
 same steady state.
+**Addendum to 27aw - the quest objectives CYCLE while the character moves, and `A` is inert wherever it is
+pressed.** The interaction run at 27av's closest leg (turn 300 LLEFT, walk 3 000, then six `A` presses from
+18 600 to 21 000, objectives sampled every 400-500 frames) is the first run that shows a **quest cycling**
+inside one leg: **quest 2622's objective kind runs 452 -> 34 -> 22 -> 52 -> 452** between frame 14 000 and
+18 400, its target moving 214, 211, 14 and 44 units between samples, and then it stays at 452 for the next
+8 000 frames - **while the same run's six `A` presses change nothing at all** (every quest's kind and
+target identical at 18 900-24 000). Quest 2590 also changed once, early (395 -> 47 between 5 000 and 8 000,
+its target 580.8 units away), and 2589 (the fixed objective this session kept aiming at) never changed at
+any point in any run.
+
+So: **the quest system responds to where the character goes - the objective kind changes as he traverses a
+region - but a button press at any point tested (random, near an objective, at the closest achievable
+distance) is inert.** That is consistent with 27aw's steady-state reading of the scenario pipeline: the
+game is not waiting for an input, and the objectives that move are *tracking* conditions rather than
+prompts to act. The next instrument for this is not another walk: it is the **output record of the
+scenario dispatcher** (`0x923E2410`), sampled at a cadence, in a run where a quest kind changes - if that
+record moves on any frame, the two are connected; if it stays put while objectives cycle, the scenario
+script is downstream of the quest system and the blocker is a *quest* completion, not a scenario command.
