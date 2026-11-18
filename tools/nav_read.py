@@ -32,9 +32,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMDUMP_DIR = os.path.join(ROOT, 'build', 'recomp')
 
-NAV_RE = re.compile(r'^\[Nav\] f(\d+) p=\(([-0-9.]+),([-0-9.]+),([-0-9.]+)\) '
-                    r'p2=\(([-0-9.]+),([-0-9.]+)\) d=([-0-9.]+) err=([-0-9.]+) '
-                    r'yaw=([-0-9.]+) lx=([-0-9.]+) rx=([-0-9.]+) mode=(\d+)')
+NAV_RE = re.compile(r'^\[Nav\] f(?P<f>\d+) p=\((?P<x>[-0-9.]+),(?P<y>[-0-9.]+),(?P<z>[-0-9.]+)\) '
+                    r'p2=\((?P<x2>[-0-9.]+),(?P<z2>[-0-9.]+)\) d=(?P<d>[-0-9.]+) err=(?P<err>[-0-9.]+) '
+                    r'yaw=(?P<yaw>[-0-9.]+) (?:hd=(?P<hd>[-0-9.]+) )?lx=(?P<lx>[-0-9.]+) '
+                    r'rx=(?P<rx>[-0-9.]+) mode=(?P<mode>\d+)')
+# OBSERVE MODE's line (5z 27bc): no p2, no stick, no mode - the pad belonged to the script.
+NAV_OBS_RE = re.compile(r'^\[Nav\] f(?P<f>\d+) p=\((?P<x>[-0-9.]+),(?P<y>[-0-9.]+),(?P<z>[-0-9.]+)\) '
+                        r'd=(?P<d>[-0-9.]+) err=(?P<err>[-0-9.]+) yaw=(?P<yaw>[-0-9.]+) observe')
 
 NODE_BASE = 0x81726A80          # the gmk::FragileObject node 1015 window the poke runs dumped
 NODE_OFF = {0x54: 'state', 0x27C: 'durability', 0x280: 'threshold', 0x288: 'active'}
@@ -48,16 +52,28 @@ def main():
     ap.add_argument('--dumps', action='store_true')
     ap.add_argument('--tsv', default='')
     ap.add_argument('--stride', type=int, default=0, help='print every Nth sample (0 = 10)')
+    # INPUT-LIVENESS (5z 27bc): the ON windows of the probe script, "a-b,c-d,...". Every interval
+    # between two samples is classified by the window its MIDPOINT falls in, and the tool prints the
+    # mean displacement rate in ON vs OFF. A game that is reading the stick moves the character in
+    # the ON windows and not in the OFF ones; a cutscene moves him in both.
+    ap.add_argument('--on', default='', help='comma-separated ON windows, e.g. 3000-3300,3600-3900')
     args = ap.parse_args()
 
     rows = []
     for line in io.open(args.log, encoding='utf-8', errors='replace'):
-        m = NAV_RE.match(line.strip())
-        if not m:
+        s = line.strip()
+        m = NAV_RE.match(s)
+        if m:
+            g = m.groupdict()
+            rows.append((int(g['f']), float(g['x']), float(g['y']), float(g['z']),
+                         float(g['x2']), float(g['z2']), float(g['d']), float(g['err']),
+                         float(g['yaw']), float(g['lx']), float(g['rx']), int(g['mode'])))
             continue
-        g = m.groups()
-        rows.append((int(g[0]), float(g[1]), float(g[2]), float(g[3]), float(g[4]), float(g[5]),
-                     float(g[6]), float(g[7]), float(g[8]), float(g[9]), float(g[10]), int(g[11])))
+        o = NAV_OBS_RE.match(s)
+        if o:
+            g = o.groupdict()
+            rows.append((int(g['f']), float(g['x']), float(g['y']), float(g['z']), 0.0, 0.0,
+                         float(g['d']), float(g['err']), float(g['yaw']), 0.0, 0.0, -1))
     if len(rows) < 2:
         print('no [Nav] series in %s - was TLS_NAV set? (the autopilot logs every 60 frames)' % args.log)
         return 2
@@ -104,6 +120,69 @@ def main():
         n = max(1, b[0] - a[0])
         print('  f%-6d %-6d  %7.1f units  %6.3f u/frame' % (a[0], b[0], d, d / n))
         i = j + 1
+
+    # ---- INPUT LIVENESS: displacement inside the ON windows vs outside them -------------------
+    if args.on:
+        wins = []
+        for w in args.on.split(','):
+            if not w.strip():
+                continue
+            a, b = w.split('-')
+            wins.append((int(a), int(b)))
+
+        def is_on(fr):
+            return any(a <= fr <= b for a, b in wins)
+
+        on_d, on_n, off_d, off_n = 0.0, 0.0, 0.0, 0.0
+        segments = []
+        for a, b in zip(rows, rows[1:]):
+            dt = b[0] - a[0]
+            if dt <= 0:
+                continue
+            d = math.hypot(b[1] - a[1], b[3] - a[3])
+            mid = (a[0] + b[0]) / 2.0
+            if is_on(mid):
+                on_d += d
+                on_n += dt
+            else:
+                off_d += d
+                off_n += dt
+            segments.append((a[0], b[0], d, is_on(mid)))
+        r_on = on_d / on_n if on_n else 0.0
+        r_off = off_d / off_n if off_n else 0.0
+        print('\ninput liveness (ON windows = %d, %.0f%% of the probe span):' % (len(wins),
+              100.0 * on_n / max(1.0, on_n + off_n)))
+        print('  ON   %6.0f frames  %9.1f units  %6.3f u/frame' % (on_n, on_d, r_on))
+        print('  OFF  %6.0f frames  %9.1f units  %6.3f u/frame' % (off_n, off_d, r_off))
+        if on_n and off_n:
+            ratio = r_on / max(1e-6, r_off)
+            print('  ratio ON/OFF = %.2f' % ratio)
+            if r_off < 0.05 * max(r_on, 1e-6):
+                print('  VERDICT: the character moves ONLY when the stick is held -> THE GAME IS READING THE STICK')
+            elif ratio < 1.5:
+                print('  VERDICT: displacement does not follow the stick -> the motion is the SCENE, not input '
+                      '(or the probe windows are outside the playable stretch)')
+            else:
+                print('  VERDICT: mixed (ON is %.1fx OFF) - read the per-segment table' % ratio)
+        # per-segment table, one line per 1 000-frame bucket, ON vs OFF split
+        print('\nper-bucket ON/OFF split:')
+        i = 0
+        while i < len(segments):
+            bucket = segments[i][0] // 1000
+            j = i
+            while j + 1 < len(segments) and segments[j + 1][0] // 1000 == bucket:
+                j += 1
+            seg = segments[i:j + 1]
+            a = seg[0][0]
+            b = seg[-1][1]
+            don = sum(s[2] for s in seg if s[3])
+            doff = sum(s[2] for s in seg if not s[3])
+            n_on = sum(s[1] - s[0] for s in seg if s[3])
+            n_off = sum(s[1] - s[0] for s in seg if not s[3])
+            print('  f%-6d %-6d  ON %6.1f u / %4.0f f = %.2f   OFF %6.1f u / %4.0f f = %.2f'
+                  % (a, b, don, n_on, don / n_on if n_on else 0.0,
+                     doff, n_off, doff / n_off if n_off else 0.0))
+            i = j + 1
 
     if args.tsv:
         with io.open(args.tsv, 'w', encoding='utf-8') as fh:

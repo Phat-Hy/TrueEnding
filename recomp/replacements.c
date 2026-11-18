@@ -786,7 +786,7 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
 #define TLS_NAV_MAX_LOG 60
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
 static f32   s_nav_tx, s_nav_tz, s_nav_tol = 40.0f;
-static f32   s_nav_deadband = 7.0f;
+static f32   s_nav_deadband = 12.0f;  /* deg; raised from 7 after p8_drive1 oscillated */
 static int   s_nav_from = 14000;
 static int   s_nav_sign = 1;          /* which way RRIGHT moves the yaw; learned, see above */
 static int   s_nav_learned = 0;
@@ -799,6 +799,25 @@ static int   s_nav_ref_frames = 0;
 static int   s_nav_log_frame = 0;
 static int   s_nav_last_frame = -1;
 static int   s_nav_arrived_reported = 0;
+/* OBSERVE MODE (TLS_NAV's fifth field = 1): compute and LOG the trajectory but write nothing to the
+ * pad, so a `TLS_INPUT_SCRIPT` of alternating stick windows owns the stick and the question "does
+ * the game act on it?" can be answered by correlating displacement with the windows. Added
+ * 2026-11-19 (5z 27bc) because the walk runs showed the character standing still with the autopilot
+ * holding the stick, and the next measurement had to separate "the game ignores input" from "the
+ * controller is not reaching the pad". */
+static int   s_nav_observe = 0;
+/* THE MOVEMENT HEADING, MEASURED FROM DISPLACEMENT (2026-11-19, 5z 27bd). `p8_drive2` showed the
+ * camera's yaw is NOT the direction the character travels: at guest 14 620 the view matrix read a
+ * heading of 136 deg with |bearing error| 1.2 deg, and the character then moved at 220 deg - 84 deg
+ * off - so a controller closed on the camera chases a signal that does not describe the motion. This
+ * closes the loop on where he ACTUALLY went over the last ~24 frames instead, which is also the only
+ * signal that survives a camera that lags or swings. */
+static f32   s_nav_hist_x = 0.0f, s_nav_hist_z = 0.0f;
+static int   s_nav_hist_frame = -1000;
+static f32   s_nav_heading = 0.0f;
+static int   s_nav_have_heading = 0;
+static int   s_nav_escape_dir = 1;   /* alternates each escape so a pocket is explored, not re-entered */
+static f32   s_nav_lat = 0.0f;       /* the held lateral stick decision (see the 20-frame hold) */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
  * the engine's action evaluator to see it. One guest frame of latency is irrelevant here. */
@@ -823,17 +842,19 @@ static void tls_nav_parse(void) {
     const char* e = getenv("TLS_NAV");
     if (!e || !*e) return;
     f32 x = 0.0f, z = 0.0f, tol = 40.0f;
-    int from = 14000;
-    int n = sscanf(e, "%f,%f,%d,%f", &x, &z, &from, &tol);
+    int from = 14000, mode = 0;
+    int n = sscanf(e, "%f,%f,%d,%f,%d", &x, &z, &from, &tol, &mode);
     if (n < 2) {
-        printf("[Nav] bad TLS_NAV '%s' - want \"x,z[,from[,tol]]\"\n", e);
+        printf("[Nav] bad TLS_NAV '%s' - want \"x,z[,from[,tol[,mode]]]\"\n", e);
         fflush(stdout);
         return;
     }
     s_nav_tx = x; s_nav_tz = z; s_nav_from = from; s_nav_tol = tol;
+    s_nav_observe = (mode == 1);
     s_nav_state = 1;
-    printf("[Nav] armed target=(%.1f,%.1f) from frame %d tol %.0f - left-stick curvature controller, "
-           "sign learned\n", x, z, from, tol);
+    printf("[Nav] armed target=(%.1f,%.1f) from frame %d tol %.0f - %s\n", x, z, from, tol,
+           s_nav_observe ? "OBSERVE ONLY (logs the trajectory, writes no stick)"
+                         : "left-stick curvature controller, sign learned");
     fflush(stdout);
 }
 
@@ -881,7 +902,28 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
     f32 dist = sqrtf(dx * dx + dz * dz);
     f32 have = atan2f(fx, fz) * 57.2957795f;
     f32 want = atan2f(dx, dz) * 57.2957795f;
-    f32 err = nav_wrap_deg(want - have);
+    /* the heading the controller actually closes on: the OBSERVED movement, once there is any */
+    if (frame - s_nav_hist_frame >= 24) {
+        f32 ddx = px - s_nav_hist_x, ddz = pz - s_nav_hist_z;
+        f32 dl = sqrtf(ddx * ddx + ddz * ddz);
+        if (dl > 4.0f) {
+            s_nav_heading = atan2f(ddx, ddz) * 57.2957795f;
+            s_nav_have_heading = 1;
+        }
+        s_nav_hist_x = px; s_nav_hist_z = pz; s_nav_hist_frame = frame;
+    }
+    f32 err = nav_wrap_deg(want - (s_nav_have_heading ? s_nav_heading : have));
+
+    if (s_nav_observe) {
+        /* OBSERVE ONLY: the trajectory is logged, the pad is left to the script. */
+        if (first && frame - s_nav_log_frame >= TLS_NAV_MAX_LOG) {
+            s_nav_log_frame = frame;
+            printf("[Nav] f%d p=(%.1f,%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f observe\n",
+                   frame, px, py, pz, dist, err, have);
+            fflush(stdout);
+        }
+        return 0;
+    }
 
     if (dist <= s_nav_tol) {
         *lx = 0.0f; *ly = 0.0f; *rx = 0.0f; *ry = 0.0f;
@@ -906,13 +948,18 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
     if (first) s_nav_mode_frames++;
     if (s_nav_mode == 0 && first) {
         s_nav_ref_frames++;
-        if (s_nav_ref_frames >= 90) {
+        /* PROGRESS-BASED, NOT BEARING-GATED (rewritten after p8_drive3, 5z 27bd). The first version
+         * only called it stuck when |err| < 30, so a character grinding a wall with a large bearing
+         * error never backed out and the controller just reversed the stick every 60 frames. What
+         * matters is that he is not GOING anywhere: 6 units over 240 frames is a stall whatever the
+         * bearing says. */
+        if (s_nav_ref_frames >= 240) {
             f32 moved = sqrtf((px - s_nav_ref_x) * (px - s_nav_ref_x) +
                               (pz - s_nav_ref_z) * (pz - s_nav_ref_z));
-            if (moved < 3.0f && fabsf(err) < 30.0f) {
+            if (moved < 6.0f) {
                 s_nav_mode = 1;
                 s_nav_mode_frames = 0;
-                printf("[Nav] f%d STUCK at (%.1f,%.1f) - moved %.1f in 90 - backing out\n",
+                printf("[Nav] f%d STUCK at (%.1f,%.1f) - moved %.1f in 240 - backing out\n",
                        frame, px, pz, moved);
                 fflush(stdout);
             }
@@ -923,11 +970,19 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
     f32 sx = 0.0f, sy = 0.0f, srx = 0.0f, sry = 0.0f;
     if (s_nav_mode == 1) {
         sy = -1.0f;                                  /* LDOWN: back away from the wall */
-        if (first && s_nav_mode_frames >= 50) { s_nav_mode = 2; s_nav_mode_frames = 0; }
+        if (first && s_nav_mode_frames >= 90) { s_nav_mode = 2; s_nav_mode_frames = 0; }
     } else if (s_nav_mode == 2) {
-        sx = (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign);
-        sy = 1.0f;
-        if (first && s_nav_mode_frames >= 45) { s_nav_mode = 0; s_nav_mode_frames = 0; }
+        /* A FIXED-DIRECTION TURN, ALTERNATING BETWEEN ESCAPES. Turning "toward the target" after a
+         * stall is what kept p8_drive3 in the same pocket: the target bearing did not change, so the
+         * escape re-created the state it escaped from. Alternating the side explores instead. */
+        srx = 0.0f;
+        sx = (f32)s_nav_escape_dir;
+        sy = 0.0f;
+        if (first && s_nav_mode_frames >= 110) {
+            s_nav_mode = 0;
+            s_nav_mode_frames = 0;
+            s_nav_escape_dir = -s_nav_escape_dir;
+        }
     } else {
         /* LEFT-stick curvature, not the camera (re-written after p8_ctl1 measured it, 5z 27bc).
          * Holding LRIGHT from a run turned the character through ~271 degrees in 300 frames while
@@ -937,7 +992,13 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * - which is exactly what is still unknown. The RIGHT stick left the player still in 200
          * measured frames, so it is the camera's and this controller does not fight it. */
         sy = 1.0f;
-        if (fabsf(err) > s_nav_deadband) sx = (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign);
+        /* The lateral decision is HELD for 20 frames: at 60 Hz a bang-bang stick on a noisy heading
+         * estimate reverses every sample and the character vibrates instead of turning (p8_drive3). */
+        if (first && (frame % 20) == 0) {
+            s_nav_lat = (fabsf(err) > s_nav_deadband)
+                            ? (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign) : 0.0f;
+        }
+        sx = s_nav_lat;
         /* the one-bit learner: 90 frames of a commanded lateral turn must reduce |err|; if it did
          * not, the stick's yaw sign is the other way round and the controller flips it once. */
         if (sx != 0.0f) {
@@ -967,8 +1028,9 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * rather than assumed equal. */
         f32 px2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899110u) : 0.0f;
         f32 pz2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899118u) : 0.0f;
-        printf("[Nav] f%d p=(%.1f,%.1f,%.1f) p2=(%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f lx=%.0f rx=%.0f mode=%d\n",
-               frame, px, py, pz, px2, pz2, dist, err, have, sx, srx, s_nav_mode);
+        printf("[Nav] f%d p=(%.1f,%.1f,%.1f) p2=(%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f hd=%.1f lx=%.0f rx=%.0f mode=%d\n",
+               frame, px, py, pz, px2, pz2, dist, err, have,
+               s_nav_have_heading ? s_nav_heading : have, sx, srx, s_nav_mode);
         fflush(stdout);
     }
     return 1;

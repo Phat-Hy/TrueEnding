@@ -41,7 +41,16 @@ param(
     # Run on the hand-rolled layer with aurora really disarmed (see shot_arm.ps1's -FallbackRenderer
     # note: TLS_AURORA=0 does NOT disarm it). Guest state is renderer-independent, so a walk read
     # this way is ordinary navigation evidence; its PICTURE is not gate-comparable.
-    [switch]$Fallback
+    [switch]$Fallback,
+    # OBSERVE MODE (5z 27bc): log the trajectory and write NO stick, leaving the pad to -Leg. This is
+    # the input-liveness probe: alternate `LUP` windows and require displacement only inside them.
+    [switch]$Observe,
+    # Extra script entries appended after the prefix. Used with -Observe for probe windows.
+    [string]$Leg = '',
+    # Use ONLY the 8 entry-menu presses as the base script, not the 20-entry walk prefix. A liveness
+    # probe is a question about the whole field, so it must not inherit the prefix's own stick
+    # windows (they would OR into the probe's and there would be no OFF window to compare against).
+    [switch]$MenuOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,17 +62,41 @@ $prefix = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,
           '1800-1812:A,3900-5100:LUP,5200-5450:A,6300-6550:A,6600-7100:LRIGHT,7100-8800:LUP,' +
           '8900-9100:A,10000-10200:A,10200-10700:LRIGHT,10700-12600:LUP,12700-12900:A,' +
           '13800-14000:A,14000-14500:LRIGHT'
+# Just the entry-menu presses (the gate's own 8): the base for an input-liveness probe.
+$menu8 = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,1800-1812:A'
 
 $env:TLS_NAV = "$Target,$From,$Tol"
+if ($Observe) { $env:TLS_NAV += ',1' }
 # The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
 # object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
 $env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"
 $env:TLS_DUMP_AT_PC = '80370B78,8036F268,80370F8C:r3:100:1:5000'
 
-Write-Host "nav_auto: target=$Target from=$From tol=$Tol frames=$Frames"
+# The liveness probe may replace the prefix's own stick windows: on a probe run the caller passes
+# -From 2900 -Leg '<alternating windows>' and the prefix is only used when no -Leg is given.
+$spec = $prefix
+if ($MenuOnly) { $spec = $menu8 }
+if ($Leg) { $spec = "$spec,$Leg" }
+
+Write-Host "nav_auto: target=$Target from=$From tol=$Tol frames=$Frames observe=$Observe"
 Write-Host "nav_auto: TLS_NAV=$env:TLS_NAV"
+# A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
+# continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
+# "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the
+# shot_arm guard caught it, the analysis did not). Fail here instead.
+if ($Leg) {
+    $bad = @()
+    foreach ($e in ($Leg -split ',')) {
+        if ($e.Trim() -eq '') { continue }
+        if ($e -notmatch '^\d+-\d+:.+$') { $bad += $e }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Host ("FAIL: -Leg entries without a '<from>-<to>:<buttons>' spec would be DROPPED: {0}" -f ($bad -join ', ')) -ForegroundColor Red
+        exit 2
+    }
+}
 $extra = @()
 if ($ArmEnv) { $extra = @('-ArmEnv', $ArmEnv) }
 if ($Fallback) { $extra += '-FallbackRenderer' }
 & pwsh -NoProfile -File tools/shot_arm.ps1 -Log "logs_ap/nav_$Tag.log" -Arm "nav_auto $Tag" `
-    -Frames $Frames -Shots $Shots -ScriptSpec $prefix @extra
+    -Frames $Frames -Shots $Shots -ScriptSpec $spec @extra

@@ -24908,3 +24908,26 @@ Both end with the barrier node at `state 1 / durability 30 / threshold 30 / acti
 * (xxv) `TLS_AURORA=0` does not disarm aurora; use `shot_arm.ps1 -FallbackRenderer`, and remember the picture (and the intro's wall-clock timing) is then not gate-comparable.
 
 **Files.** `tools/nav_ctl.py` (one-run control diagnostic, 16 samples, camera-frame decomposition), `tools/nav_auto.ps1` (the walk run), `tools/nav_read.py` (trajectory + node/world series from a log), `tools/shot_arm.ps1 -FallbackRenderer`; evidence `logs_ap/nav_p8_ctl1.log`, `logs_ap/nav_auto2.log`, `logs_ap/nav_auto7.log`, `logs_ap/nav_ctl.tsv`, `docs/evidence/phase6/auto2_14564.png`, `logs_ap/gate_nav_auto.log` (PASS on 3DC009B0), `logs_ap/probe_base.log` (the baseline's identical crash).
+
+#### 27bd. INPUT LIVENESS IS MEASURED: the field DOES read the pad from guest ~3 020, and the walk prefix's `A` presses are what freeze the character
+
+The seventeenth session's own finding in 27bc was "the field does not accept input at 14 000". **That is true of the runs made with the 20-entry walk prefix, and false of the field**: the prefix's six `A` presses are what take control away. Three runs settle it, and the first of them is a lesson about instruments.
+
+**1. A control with NO INPUT AT ALL (`p8_live2`).** The probe script was generated with windows like `3000-3300` and **no `:LUP` button spec**; the parser's `if (!colon) continue;` drops such entries silently, so the run applied only its 8 menu presses — `shot_arm.ps1` caught it (`the script has 37 entries but the parser loaded 8`), the log analysis did not. Read as a no-input control it is still valuable: the character stands at **`(-13.0, 0.0, 7.5)`** until 3 080, makes **one 125-unit scripted step** to **`(-35.9, 0.0, -40.2)`** by 3 320, and is then **static for 17 000 frames** (camera yaw frozen at -160.8). So the field's default state is a character **standing still**, not a 20 000-frame cutscene.
+
+**2. THE PROBE (`p8_probe1`, 17 stick windows, menu presses only).** One 300-frame window per direction, 300 frames off between: `LUP`, `LDOWN`, `LLEFT`, `LRIGHT`, `RRIGHT`, `RLEFT`, diagonals (`LUP+LLEFT`, `LDOWN+LRIGHT`, ...), repeated. Sample every 60 frames, classified by the window its midpoint falls in:
+
+| | frames | displacement | rate |
+|---|---|---|---|
+| **ON** (stick held) | 5 100 | **2 713.9 units** | **0.532 u/frame** |
+| **OFF** (no stick) | 3 780 | 183.3 units | 0.048 u/frame |
+
+**Ratio 11x.** The game is reading the pad, continuously, from about guest **3 020** onward. The OFF movement is the scattered settling after a window, not scene motion. **So the field is playable from ~3 020 with the menu-only base script** - and every "the field ignores input" reading in 27bc came from a prefix that presses `A` at 5 200/6 300/8 900/10 000/12 700/13 800.
+
+**3. THE FIRST CLOSED-LOOP DRIVE (`p8_drive1`, autopilot from 3 000, menu-only base).** 16 380 frames of driving: **4 927.8 units of path, 76.3 net (2 % of the path is net displacement), 72 `STUCK` events**, final distance 819.9 of an 859 start. The controller works (`err` converges to ~0 and it then holds `LUP`), but the character **circles in a pocket near the start**: holding a lateral stick with a camera that follows turns him at ~1 deg/frame, so his turning radius is ~30 units, and the direct bearing to `(574.7, -619.1)` is a wall from there. **The law is not wrong; the terrain is a maze entrance and a bearing-only controller cannot leave it.** The prefix's own stick route (`LUP` 3 900-5 100, `LRIGHT`, `LUP` 7 100-8 800, `LRIGHT`, `LUP` 10 700-12 600) is the known escape, and it is the next run's base.
+
+**4. Instrument rule (and a tool fix).** A `TLS_INPUT_SCRIPT` entry without a **`:BUTTON`** part is dropped **silently** by the parser (`if (!colon) continue;`), and a run whose log still looks like a probe then measures nothing. `shot_arm.ps1`'s loaded-entry check is the guard that caught it; **`nav_auto.ps1` now refuses a `-Leg` entry that is not `<from>-<to>:<buttons>`**, so a probe cannot be generated wrong twice.
+
+**5. What this changes.** 27bc's negative stands only for prefix runs. The field is **playable from ~3 020**, the autopilot can drive, and the open problem is now a **navigation** one (leave the start pocket, then follow the terrain) rather than a control one. The next run combines the prefix's stick route with the autopilot: menu presses, the six stick windows, then `TLS_NAV` from 14 500.
+
+**Files.** `logs_ap/nav_live2.log` (no-input control), `logs_ap/nav_probe1.log` (the ON/OFF probe, `nav_read.py --on`), `logs_ap/nav_drive1.log` (the first drive), `tools/nav_auto.ps1 -Observe -MenuOnly -Leg`, `tools/nav_read.py --on`.
