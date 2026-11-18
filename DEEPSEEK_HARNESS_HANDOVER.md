@@ -24253,3 +24253,11 @@ closest approach, the "walled at 69/82 units" readings - was measured with mixed
 re-measured (`tools/nav_sweep.py --tag P`), because a distance that depends on which stale file came
 last is not a measurement. The lesson is the project's own, met again: **the instrument that labels its
 own evidence can lie, and the only defence is to prove the evidence belongs to this run.**
+**Re-measured with the fixed reader (2026-11-18, `--tag P`).** The two legs that mattered reproduce
+**exactly**: `turn 300 LLEFT, walk 3 000` still ends at **(2.04, 0.00, -419.41)**, **55.3 units** from the
+objective, and `turn 887 LLEFT, walk 1 250` still ends at **(23.81, 0.00, -298.95)**, **69.2 units** - so
+the sweep's headline values and the wall/block readings stand, and the damage was limited to legs whose
+"last frame" happened to come from an earlier run (the 507.3 reading). **The rule that follows is cheap
+and must be kept: a dump set is only evidence for the run that wrote it** - `run_leg` clears the directory
+before each launch now, and any reader of `build/recomp/memdump_*` should either clear first or check the
+frame numbers against the run it is reading.
