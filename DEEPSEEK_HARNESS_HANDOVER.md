@@ -13,7 +13,7 @@
 > * **Instrument rule learned**: `TLS_DUMP_AT_PC` fires only on a **block start** — a mid-function PC (`0x803A03F0`) gave **zero** hits in 10 000 frames, while a branch target (`0x803A03F8`) gave 34 hits per frame.
 > * **The map's sequence table** is 140 entries of 0x48 bytes at `0x81642F90` (`*(scenarioData+0xE8)`, count `+0xE4`); each entry has a position, a region box, a key pointer and a script slot. A script container's mode (`+0x0C`) decides its gating: 0 = also needs flag 0xA1E (=flag 2590) and `state+0xF4`, 1/6 = edge-triggered through `fn_803ACE18` (sub-conditions or a geometric region test), 2 = unconditional (ours). `tools/scen_entries.py`.
 >
-> **The next job, in order.** (1) Read `fn_803F419C`'s callers and `fn_803F3820`'s callers to name the break path (attack / collision / another gimmick) and what state it requests — the object is a `FragileObject`, so its own vtable `+0x70` is the setter. (2) Aim the existing navigation toolkit (27aq/27at/27av: player position = quest 2624's target, camera eye = `*(0x8087EFB4)+0x15C`, `LUP` 0.30 units/frame, `L*/R*` 0.91 deg/frame) at **(574.66, 60.00, -619.13)** — it is ~600 units from the field start, near quest 2622's objective `(523.17, 18.84, -705.58)` — and confirm `var[0xD2]` reaches 4 with `tools/scen_world.py` while carrying the transition PCs. **Do not re-derive the dispatcher: 27az has it.**
+> **The next job, in order.** (1) Read `fn_803F419C`'s callers (`fn_8041DD8C`, `fn_804208E4`, `fn_804230FC` - all "apply a command to `vtable+0x70`", and the last skips an unchanged state) to name what drives a gimmick's state in normal play. (2) Decide between reaching **(574.66, 60.00, -619.13)** (the object; ~600 units from the start, near quest 2622's objective (523.17, 18.84, -705.58)) and finding its **damage path** (vtable methods `0x803F2BA0`, `0x803F3ED0`). (3) The **trigger volumes are now enumerable**: 24 entries are condition-tested every frame (3, 7, 38, 39, 40, 41, 47, 48, 49, 51, 57, 70, 102, 103, 105, 110, 111, 112, 117, 118, 127, 129, 130, 133, 138); each is an **oriented box** (centre `+0x04..+0x0C`, yaw `+0x14`, extents `+0x18..+0x20`, `fn_803ACE18` -> `fn_80051CD8`) and the position tested is the **player** (`0x80899110`, read as (-9.519, 5.001, -267.003) at frame 5 000). The nearest active entry to the reached leg is **entry 3 at (46.63, 0.00, -371.36), 22 units away**, so a leg that enters it is the cheapest next experiment. **Do not re-derive the dispatcher: 27az has it.** Also settled: the map has **one command script** (containers 0xD3/0xD4 empty, 0xD5 ours, 0xD6/0xD7 mode-5 data) and command **0x15** (set a gimmick's state) **never executes** (0 hits in 8 000 frames), so nothing scripted will break the object; and 700 extra `LUP` frames past the 1.8-unit point change **nothing** (same script container at every 100-frame sample 10 000-23 400; `var[0xD2] = 1`, `var[0x8C] = 0`, flags 0 at 17 000-22 000; the capture shows a cliff edge, HUD `HIDE`).
 >
 > **State.** Runner **`0FAF9A29…`** (`3D0D0EB7` + `TLS_DUMP_AT_PC_EVERY`), DLL **`01D1556C…`**. **Gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_cadence2.log`: handover **1 680**, popup **`B6342AEC…`** 29.79, content **`E7745C6E…`** 100.50, save 1 348 992 / 29 344); block budget 321 000; the pin (`-Affinity FFF`) is the rule; `tools/mission_check.ps1` **PASSes**. No binary changed this session — the six runs are `p8_scenScript1`, `p8_scenWorld1`, `p8_scenWorld2`, `p8_scenGimmick1`, `p8_scenNodes1` and the archived dump sets `logs_ap/memdump_scen1..4`.
 >
@@ -24443,3 +24443,43 @@ distance to a world point). **The next session's question is no longer "why is t
 repeating" but "how does `gmk::FragileObject` 1015 get from state 1 to 4" - and the object is at
 `(574.66, 60.00, -619.13)`, so the navigation toolkit (27aq/27at/27av) can be aimed at it while the
 break path is read out of `fn_803F419C`'s callers.**
+
+**11. The sequence's TRIGGER SYSTEM, measured.** `fn_803ACE18(state, entryIndex, &pos, mode)` is the
+entry condition: with mode 1 it recurses into `state+0x148 + entry[+0x2C]*12` (a `{count, ?, index
+array}` record); with mode 0 it is **geometric** - it builds `translate(entry+0x04..+0x0C) *
+PSMTXRotRad('y', entry+0x14)` and calls `fn_80051CD8(pos, matrix)`, which tests the point against the
+matrix's row-0 extents, i.e. an **oriented box** (the box size is the entry's `+0x18/+0x1C/+0x20`).
+A probe on its entry (`TLS_DUMP_AT_PC='803ACE18:r5:0x10:64:5000'`) shows that **24 entries are
+condition-tested every frame** - 3, 7, 38, 39, 40, 41, 47, 48, 49, 51, 57, 70, 102, 103, 105, 110,
+111, 112, 117, 118, 127, 129, 130, 133, 138, each twice (recursive then leaf) - which are exactly the
+entries whose 12-byte script-slot record at `0x81841FB0` has its key >= 0. It also gives the
+**position the game tests: `(-9.519, 5.001, -267.003)` at frame 5 000**, which is exactly quest
+2624's target at that frame (27as) - so the trigger volume is tested against the **player**, `y`
+included.
+
+**12. The map has only ONE command script, and nothing ever sets a gimmick's state.** The packed
+script block at `0x923E2228` holds containers **0xD3 (empty), 0xD4 (empty), 0xD5 (the field's four
+commands), 0xD6/0xD7 (mode 5, data)** - one command script for the whole sequence. And command
+**0x15** - `fn_803A02C8`, the only command that sets a gimmick's state (`fn_803EEE10(id, type)` then
+`vtable+0x70(node, state)` when `cmd+0x14 & 1`, else `vtable+0x40(node, args)`), i.e. exactly how a
+script could break a `FragileObject` - **never executes: 0 probe hits in 8 000 frames**.
+
+**13. And walking to the region changes nothing (measured).** The reached leg extended by **700 extra
+`LUP` frames** (to guest 19 900, i.e. 700 frames past the 1.8-unit point) leaves the dispatcher on the
+same script container at **every 100-frame sample from 10 000 to 23 400** (`r4 = 0x923E2410`
+throughout) and the world arrays reading **`var[0xD2] = 1`, `var[0x8C] = 0`,
+`flag[0xA1D] = flag[0xA1E] = 0` at frames 17 000-22 000**, with the draw count flat at 18 833-18 837
+from 21 000. The capture at 21 000 (`docs/evidence/phase6/trigger2_21000.png`) shows why: the walk
+ends on a **cliff edge over a black void**, HUD `HIDE`, facing a colonnade wall - he is blocked, and
+entry 3's box at `(46.63, 0.00, -371.36)` was never entered. So **the region triggers are not
+reachable from that leg**, and the story remains gated on the fragile object.
+
+**14. What the next session should do, in order.** (a) Read `fn_803F419C`'s callers - `fn_8041DD8C`,
+`fn_804208E4`, `fn_804230FC` in the gimmick module all "apply a command to `vtable+0x70`", and
+`fn_804230FC` even skips an unchanged state - to name what *drives* a gimmick's state in normal play.
+(b) Decide between **reaching** `(574.66, 60.00, -619.13)` (the object; ~600 units from the field
+start, near quest 2622's objective `(523.17, 18.84, -705.58)`) and **finding the damage path** that
+breaks it (the class's vtable methods `0x803F2BA0`, `0x803F3ED0`). (c) The trigger volumes are now
+enumerable - the 24 active entries' centres/extents (`tools/scen_entries.py`) plus the player position
+`0x80899110` make a map, and the nearest active entry to the reached leg is **entry 3, 22 units
+away** - a leg that enters it is the cheapest next experiment.
