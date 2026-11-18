@@ -1,0 +1,4 @@
+tag	iter	frames	back	turn	dir	walk	player_x	player_y	player_z	dist	kind2624	kind2589	obj2589	stuck	transition	note
+B	0	17617	600	1346	LRIGHT	671	-84.01	0.00	-82.85	304.7	3	48	(22.81,0.00,-368.17)		no	
+B	1	17502	600	887	LLEFT	1015	23.81	0.00	-298.95	69.2	3	48	(22.81,0.00,-368.17)		no	
+B	2	16523	600	693	LLEFT	230	90.30	0.00	-178.58	201.2	3	48	(22.81,0.00,-368.17)		no	

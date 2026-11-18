@@ -24214,3 +24214,12 @@ prompts to act. The next instrument for this is not another walk: it is the **ou
 scenario dispatcher** (`0x923E2410`), sampled at a cadence, in a run where a quest kind changes - if that
 record moves on any frame, the two are connected; if it stays put while objectives cycle, the scenario
 script is downstream of the quest system and the blocker is a *quest* completion, not a scenario command.
+**Confirmed at 250-frame resolution.** The output-record probe was run again with
+`TLS_DUMP_AT_PC_EVERY=250` (16 samples, 15 000-18 750, `p8_scencycle2.log`) on the 13-entry script: the
+dispatcher fires at **every** sampled frame, and **all 16 output records are byte-identical**
+(`000000d5 ... 000003e8 ...`). So the scenario pipeline is a steady state at quarter-second resolution
+across the whole window in which the quest objectives cycle - **the two are not coupled in this leg**, and
+the next session's question is what is *supposed* to move the record, not which direction to walk. (One
+instrument note: with the **8-entry** boot script the dispatcher is never reached after frame ~5 000 - the
+probe returns 0 hits - so a scenario probe must be run on a script that reaches the field, e.g. the
+13-entry prefix.)
