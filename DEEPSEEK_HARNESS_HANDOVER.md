@@ -24820,3 +24820,25 @@ and why a turn constant has been so hard to pin down. **It is a one-run test** �
 from the same freed position, with the heading read from the subsequent walk — and it is the first thing
 the next session should run, before any campaign.
 
+
+**6. And the readout itself can be a cutscene: the leg must prove it WALKED, not just that it moved.**
+`p8_turn5` (the same prefix, then `LDOWN` 14 900-15 600, `LUP` 15 600-16 000, `LRIGHT` 16 000-16 300,
+`LUP` 16 300-16 700) was built to compare a heading before a turn with one after it. It could not: the
+position series goes `(-46.7, -86.6)` → `(9.8, 139.0)` → `(-49.9, -123.8)` → `(-15.5, -214.4)` →
+`(-9.5, -267.0)`, i.e. **232-269 units between dumps 280-400 frames apart (0.67-0.83 u/frame, two to three
+times the fastest measured walk) that reverses direction twice**, and the camera eye tracks it (1-32 units
+behind, so the two readouts agree — this is not a bad dump). The captures at the same frames show
+**different scenes** (`p8_escape1`'s 16 800 runs at luma **19.47**; `p8_turn4`'s at **135.14**), so
+`LDOWN` at that dead end puts the field into something that *moves the character for him* — a scripted
+sequence or a fall-and-respawn, not a steered walk.
+
+**So the toolkit now refuses to read such a leg as steering:** `nav_loop` prints `moved` and `rate` (the
+displacement over the dumped frames) and labels a leg **`LEG DID NOT WALK`** under 5 units or
+**`MOVED N AT 0.8x u/f - a CUTSCENE, not steering`** above 0.60 u/frame. **That guard is the session's
+most reusable result for phase 6's navigation**: five runs were spent steering a character who, in every
+one of them, was either not under input, not moving, or being moved by the game, and every one of those
+would have announced itself in a single `rate` column. **The next session should not run another steering
+campaign until a leg can be produced whose `rate` sits in the walking band (0.2-0.5 u/frame) for its whole
+length** — and the way to get one is the camera-relative test in point 5, from a freed position, with the
+`rate`/`moved` columns read before anything else.
+

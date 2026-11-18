@@ -284,13 +284,19 @@ def main():
         o2589 = q2589[-1][2] if q2589 else (0, 0, 0)
         o2589_s = '(%.2f,%.2f,%.2f)' % o2589
 
-        # DID THIS LEG MOVE AT ALL? (2026-11-19, 5z 27bb.) The distance column says where the player is,
-        # not whether the script moved him: measured this session, the field's early `LUP` windows move
-        # him 0 units and the 7 600-9 200 series is not input-driven at all, so a leg can "improve its
-        # distance" while the character never takes a step. `moved` is the displacement across this run's
-        # own dumped frames - the cheap lie-detector for every steering conclusion.
+        # DID THIS LEG MOVE AT ALL, AND DID IT *WALK*? (2026-11-19, 5z 27bb.) The distance column says
+        # where the player is, not whether the script moved him: measured this session, the field's early
+        # `LUP` windows move him 0 units and the 7 600-9 200 series is not input-driven at all, so a leg
+        # can "improve its distance" while the character never takes a step. `moved` is the displacement
+        # across this run's own dumped frames - the cheap lie-detector for every steering conclusion.
+        # And it is not enough on its own: at the dead end a `LDOWN` put the field into something that
+        # moves him 230-270 units between dumps 280-400 frames apart (0.67-0.83 u/frame, 2-3x the fastest
+        # measured walk) while the captures at those frames show DIFFERENT SCENES (luma 19.5 vs 135.1), so
+        # `rate` above ~0.6 u/frame means a cutscene, not steering, and the leg is not a steering result.
         p_first = q2624[0][2]
+        fr_span = max(1, q2624[-1][0] - q2624[0][0])
         moved = math.hypot(px - p_first[0], pz - p_first[2])
+        rate = moved / fr_span
 
         stuck = ''
         if prev is not None and abs(px - prev[0]) + abs(pz - prev[1]) < 5.0:
@@ -307,14 +313,16 @@ def main():
             note = 'ARRIVED'
         elif moved < 5.0:
             note = 'LEG DID NOT WALK (moved %.1f)' % moved
+        elif rate > 0.60:
+            note = 'MOVED %.0f AT %.2f u/f - a CUTSCENE, not steering' % (moved, rate)
 
         with io.open(tsv, 'a', encoding='utf-8') as fh:
             fh.write('%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.1f\t%d\t%d\t%s\t%s\t%s\t%s\n'
                      % (args.tag, it, leg_end, back, turn, direction, walk, px, py, pz, dist,
                         k2624, k2589, o2589_s, stuck, 'yes' if transition else 'no', note))
-        print('[%s %02d] player=(%.1f,%.1f,%.1f) eye=(%.1f,%.1f,%.1f) dist=%.1f moved=%.1f kind2624=%d k2589=%d %s'
-              % (args.tag, it, px, py, pz, cam_at[1][0], cam_at[1][1], cam_at[1][2], dist, moved, k2624,
-                 k2589, note))
+        print('[%s %02d] player=(%.1f,%.1f,%.1f) eye=(%.1f,%.1f,%.1f) dist=%.1f moved=%.1f rate=%.2f kind2624=%d k2589=%d %s'
+              % (args.tag, it, px, py, pz, cam_at[1][0], cam_at[1][1], cam_at[1][2], dist, moved, rate,
+                 k2624, k2589, note))
         sys.stdout.flush()
 
         if transition:
