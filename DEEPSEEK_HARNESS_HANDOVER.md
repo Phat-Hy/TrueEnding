@@ -24455,7 +24455,9 @@ condition-tested every frame** - 3, 7, 38, 39, 40, 41, 47, 48, 49, 51, 57, 70, 1
 entries whose 12-byte script-slot record at `0x81841FB0` has its key >= 0. It also gives the
 **position the game tests: `(-9.519, 5.001, -267.003)` at frame 5 000**, which is exactly quest
 2624's target at that frame (27as) - so the trigger volume is tested against the **player**, `y`
-included.
+included. **Caution: `0x80899110` is the CALLER'S STACK SLOT**, not a stable global - it holds the
+position only while `fn_80399148` runs (a memdump at a frame boundary reads `0,0,0`), so for a
+per-frame player position keep using quest 2624's target (`0x816BC4C0` + `0xC4/+0xD4/+0xE4`).
 
 **12. The map has only ONE command script, and nothing ever sets a gimmick's state.** The packed
 script block at `0x923E2228` holds containers **0xD3 (empty), 0xD4 (empty), 0xD5 (the field's four
