@@ -24931,3 +24931,25 @@ The seventeenth session's own finding in 27bc was "the field does not accept inp
 **5. What this changes.** 27bc's negative stands only for prefix runs. The field is **playable from ~3 020**, the autopilot can drive, and the open problem is now a **navigation** one (leave the start pocket, then follow the terrain) rather than a control one. The next run combines the prefix's stick route with the autopilot: menu presses, the six stick windows, then `TLS_NAV` from 14 500.
 
 **Files.** `logs_ap/nav_live2.log` (no-input control), `logs_ap/nav_probe1.log` (the ON/OFF probe, `nav_read.py --on`), `logs_ap/nav_drive1.log` (the first drive), `tools/nav_auto.ps1 -Observe -MenuOnly -Leg`, `tools/nav_read.py --on`.
+
+#### 27be. THE CONTROLLER NAVIGATES: 393 units of net progress, and the two changes that produced it
+
+`p8_drive1` (autopilot from 3 000, menu-only base) and `p8_drive3` (the stick route, autopilot from 14 500) both **thrashed in the start pocket**: 4 927 and 2 133 units of path for 76 and ~30 units net, 72 and many `STUCK` events, a heading that reversed every sample. Three fixes, each following from a measurement in the previous run:
+
+1. **The loop closes on the OBSERVED movement heading, not the camera.** `p8_drive2` logged the view matrix at a heading of **136 deg** with a bearing error of **1.2 deg** and the character then moved at **220 deg** - 84 deg off. `TLS_NAV` now derives the heading from the displacement over the last 24 frames and only when it exceeds 4 units; the camera is logged beside it (`hd=` next to `yaw=`).
+2. **The stall test is progress-based.** It used to require `|err| < 30`, so a character grinding a wall with a large bearing error never backed out; now 6 units over 240 frames is a stall whatever the bearing says, and the escape is a **90-frame `LDOWN` back-out plus a 110-frame fixed-direction turn that ALTERNATES sides** - turning "toward the target" after a stall re-created the state it escaped from.
+3. **The lateral decision is held for 20 frames.** At 60 Hz a bang-bang stick on a noisy heading estimate reverses every sample and the character vibrates in place.
+
+**`p8_drive4` (30 000 frames, same base, autopilot from 14 500) is the first navigation this project has achieved:**
+
+| | start | end |
+|---|---|---|
+| position | `(3.6, 0.0, 21.1)` | **`(109.4, 0.0, -357.8)`** |
+| distance to the barrier `(574.7, 60.0, -619.1)` | 857.9 | **533.7** |
+| net displacement | - | **393.4 units** |
+| path | - | 5 307.6 units (7 % of it net) |
+| stalls | - | **13** (drive1: 72) |
+
+So the field **is** navigable with a closed loop on displacement; the bearing-only controller was the obstacle. The rate is low (~0.03 u/frame net) because the character spends most of the run circling and escaping, and `p8_drive5` (45 000 frames) was launched to push on toward the barrier with the same law.
+
+**What this does NOT yet show:** the arrival attack has not fired, the barrier node has not moved, and no run has yet carried a *successful* navigation into one hit. The next session's step is to let the drive run long enough to close the remaining 534 units - or to seed the controller with the reachable-set rows of 27av as waypoints, since the pocket is the expensive part.
