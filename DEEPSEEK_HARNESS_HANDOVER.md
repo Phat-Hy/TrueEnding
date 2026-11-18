@@ -24124,3 +24124,15 @@ a long run**, the scenario script is genuinely waiting for something and walking
 transition - which would be a decisive negative and would redirect the search to whatever sets that
 flag. `TLS_MEM_DUMP_BIN=0x923E24E0,0x40,<8 frames>` answers it in one run, and the same run can carry
 the three quest-manager windows and the transition PCs.
+**Correction to the scenario-record result - the constant INPUT record does not prove the script is waiting.**
+The dump at `0x923E24E0` is byte-identical at all eight sampled frames of a 26 000-frame run
+(`00000017 00000000 000003f7 00000002 ...`), but **the input record is re-executed every ~2 frames by
+design**, so it *should* be constant: the dispatcher is handed the same command and its handler
+(`fn_803A0520`, table entry **0x17** of the 12-byte table at **`0x8074F0B0`**; entry **0x00** is
+`0x8039D3E0`, the transition issuer 27j named) fills the **next** command into a separate OUTPUT record
+(`fn_8039FBFC` then `stw` to `out+0x04` and `out+0x00`). So "the record is constant" means "the same
+command is being re-executed", and what would show waiting is the OUTPUT record or the handler's return
+path. **The measurement to make**: probe `fn_8039CF8C` (`0x8039CF8C`) with `r4` - the out pointer - and
+`TLS_DUMP_AT_PC_EVERY=2000` so eight samples span the run; if the out record changes, the script is
+advancing. (`0x3F7` = 1015 in `+0x08` is not one of the 0/1/2/3 sub-kinds the handler switches on, so
+this command takes the default branch - which is the "fill the next command" path, not a wait.)
