@@ -1,6 +1,26 @@
 # DeepSeek Harness Handover Dossier: Project The Maybe(Not) Last Story
 
 ## NEXT SESSION — START HERE
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-18, sixteenth session entry point — THE "SCENARIO COMMAND LOOP" IS DISASSEMBLED AND IT IS NOT A LOOP: `0x923E2410` is a SCRIPT CONTAINER, `0x923E24E0` is its first COMMAND, the scenario system re-runs sequence scripts from their first command every frame BY DESIGN, and the field's whole script is FOUR commands whose gate is **GIMMICK 1015's STATE** — `var[0xD2] = node(id 0x3F7, type 2)->0x54` then `if (var[0xD2] >= 4) var[0x8C] = 1`, and the measured value is **1**, so the body never runs. The next job is the GIMMICK, not the dispatcher: dump the node chain from `0x816C0820` and find node (1015, type 2) — its position is at node `+0x6C/+0x70/+0x74`.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27az** (this session). **27aw's "input/output records" and its command-table indices are corrected by 27az — read 27az before quoting 27aw.** 27q, 27s, 27w and 27x's timing evidence remain withdrawn.
+>
+> **What the fifteenth session settled (all measured, one pinned run each).**
+> * **The dispatcher is not looping.** `fn_8039CF8C`'s `r4` is a script container (`+0xCC` count, `+0xD0` first command) and `r5` is `r4 + 0xD0`. The caller `fn_80399148` passes `script + 0xD0` **every frame**, so a constant `r5` is the design. The `0xD5` word 27aw called an "output command" is the container's header (script id).
+> * **The command table at `0x8074F0B0` is a 12-byte pointer-to-member-function table** (`{0, -1, fn}`): **entry 2 = `fn_8039D3E0` = the map-transition issuer**, entry 0x17 = `fn_803A03C8`, entry 0x19 = `fn_803A0520`. 27aw was off by two/one and its "nothing reaches entry 0" was a miscount.
+> * **The field's script is 4 commands and contains NO map-transition command**: set `var[0xD2]` from gimmick node (1015, type 2), `IF var[0xD2] >= 4`, then `var[0x8C] = 1`, ENDIF. `tools/scen_script.py` decodes it from a memdump.
+> * **The world's variable/flag arrays are readable**: `world = *(0x8087F430)` = a 0x5778-byte object (**`0x811671C0`** measured twice), vars at `+0x50E4` (256 words), flags at `+0x10E4` (4096 words). `tools/scen_world.py`. Measured at frames 6 000/8 000/10 000: **`var[0xD2] = 1`, `var[0x8C] = 0`, flags 0xA1D/0xA1E = 0** — the gate is closed and the quest flags have never been set.
+> * **The list is the `GimmickManager`'s** (`*(0x8087F4A0)` = `0x81120260`; class string at `0x80751F50`), walked from `*(manager+0x48)` through `+0x5C`, comparing `node+0x48` (id) and `node+0x4C` (type). Nodes carry id/type/state at `+0x48/+0x4C/+0x54` and a **world position at `+0x6C/+0x70/+0x74`**; the chain starts at `0x8168E460` and continues from `0x816C0820` -> `0x816C0940` -> ... (0x120/0x140 stride).
+> * **THE MATCH IS FOUND: gimmick 1015 type 2 IS A `gmk::FragileObject` at `0x81726A80`, world position `(574.658, 60.000, -619.132)`, state 1.** Probing the lookup loop's branch target (`TLS_DUMP_AT_PC='803A03F8:r3:0x80:1000:5000'`) dumps every node the lookup visits: the walk **restarts at `0x8168E460` every frame and stops at the match after exactly 34 nodes**, and the 34th is `0x81726A80` — `+0x48 = 0x3F7 = 1015`, `+0x4C = 2`, `+0x54 = 1`, vtable `0x8078CB98` whose RTTI (`0x8078CC28`) names **`gmk::FragileObject`** (`0x80752148`). Its state machine is `fn_803F3820` (vtable `+0x40`, switches over requested states `{0,2,4,8,0x3E8,0x3E9}` and plays an animation per state) and `fn_803F419C` (vtable `+0x70`, stores `+0x54` and handles `2..6/0/1/7/8`). **The script's threshold is 4, i.e. the field waits for this fragile object to be BROKEN.**
+> * **Instrument rule learned**: `TLS_DUMP_AT_PC` fires only on a **block start** — a mid-function PC (`0x803A03F0`) gave **zero** hits in 10 000 frames, while a branch target (`0x803A03F8`) gave 34 hits per frame.
+> * **The map's sequence table** is 140 entries of 0x48 bytes at `0x81642F90` (`*(scenarioData+0xE8)`, count `+0xE4`); each entry has a position, a region box, a key pointer and a script slot. A script container's mode (`+0x0C`) decides its gating: 0 = also needs flag 0xA1E (=flag 2590) and `state+0xF4`, 1/6 = edge-triggered through `fn_803ACE18` (sub-conditions or a geometric region test), 2 = unconditional (ours). `tools/scen_entries.py`.
+>
+> **The next job, in order.** (1) Read `fn_803F419C`'s callers and `fn_803F3820`'s callers to name the break path (attack / collision / another gimmick) and what state it requests — the object is a `FragileObject`, so its own vtable `+0x70` is the setter. (2) Aim the existing navigation toolkit (27aq/27at/27av: player position = quest 2624's target, camera eye = `*(0x8087EFB4)+0x15C`, `LUP` 0.30 units/frame, `L*/R*` 0.91 deg/frame) at **(574.66, 60.00, -619.13)** — it is ~600 units from the field start, near quest 2622's objective `(523.17, 18.84, -705.58)` — and confirm `var[0xD2]` reaches 4 with `tools/scen_world.py` while carrying the transition PCs. **Do not re-derive the dispatcher: 27az has it.**
+>
+> **State.** Runner **`0FAF9A29…`** (`3D0D0EB7` + `TLS_DUMP_AT_PC_EVERY`), DLL **`01D1556C…`**. **Gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_cadence2.log`: handover **1 680**, popup **`B6342AEC…`** 29.79, content **`E7745C6E…`** 100.50, save 1 348 992 / 29 344); block budget 321 000; the pin (`-Affinity FFF`) is the rule; `tools/mission_check.ps1` **PASSes**. No binary changed this session — the six runs are `p8_scenScript1`, `p8_scenWorld1`, `p8_scenWorld2`, `p8_scenGimmick1`, `p8_scenNodes1` and the archived dump sets `logs_ap/memdump_scen1..4`.
+>
+> **Validity rules (unchanged, and two new ones).** All of §5z 27ax's and the previous block's rules still hold. New: (xv) **a dump set is one run's** and every memdump in it must be dated to that run — `run_leg`/`shot_arm` do not clear memdumps, so clear them yourself; (xvi) **`TLS_DUMP_AT_PC`'s PC must be a block start** (function entry or branch target) or it silently never fires.
+
+---
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-18, fifteenth session entry point — THE FIELD IS DRIVEN AND MEASURED, THE CHARACTER NOW STANDS 1.8 UNITS FROM THE OBJECTIVE, AND THAT PROVES THE PHASE-6 BLOCKER IS NOT NAVIGATION: standing on quest 2589 and pressing `A` six times leaves every quest identical and fires no transition, while the scenario command dispatcher keeps re-executing command `0x17` for 26 000 frames. Attack the scenario command pipeline, not the field.)** — read this, then §0 of `AGENTS.md`, then `docs/ROADMAP.md`, then **§5z 27am-27ay** (this session). **27aq/27at are the instruments, 27av is the calibration, 27ax is a bug you must not repeat, 27ay is the result that closes the distance question, 27aw/27az are the blocker to attack.** **27q, 27s, 27w and 27x's timing evidence remain withdrawn.**
 >
 > **You are continuing one objective: parity with Dolphin, at ≥ 30 fps, with `src/` untouched.**
@@ -24303,3 +24323,123 @@ died at guest ~18 090 with `0xC0000005 read at 0xc8` inside **`tls_aurora_live_i
 work up to that point was normal. (ii) `p8_reached2` was killed at guest 19 740 by **my own aborted
 tool call**, whose job table entry disappeared; a retry with the environment set inside the same call
 (`p8_reached4`) completed cleanly.
+
+#### 27az. THE "INPUT RECORD" WAS A SCRIPT CONTAINER AND ITS FIRST COMMAND: the field's script is FOUR commands, re-run from the top every frame BY DESIGN, and the story gate is **GIMMICK 1015's STATE** (`var[0xD2] >= 4`), which reads **1**
+
+Two of 27aw's readings were of the wrong object, and correcting them replaces "the dispatcher keeps
+re-executing command 0x17" with a named, measurable gate.
+
+**1. The two records are a container and its first command.** The probe reports `r4 = 0x923E2410`,
+`r5 = 0x923E24E0`, which 27aw called "the OUTPUT record" and "the INPUT record". `fn_8039CF8C` does
+`addi r29, r4, 0xD0; lwz r30, 0xcc(r4)` - so `r4` is a **script container** (`+0xCC` = command count,
+`+0xD0` = the first command) and `r5` **is** `r4 + 0xD0`, its **first command**. The `0xD5` word at
+`0x923E2410` that 27aw read as "the output command" is the container's **header word** (its script id);
+the `0x17` at `0x923E24E0` is command **0**'s opcode. The container's own header reads
+`D5 00000000 00000000 2 1 3E8 0 10`, i.e. **`+0x0C = 2`** - and that field is the script's **mode**
+(see 3).
+
+**2. The command table was mis-indexed: entry 2 is the transition, 0x17 is not.** `0x8074F0B0` is 12
+bytes per entry and each entry is a CodeWarrior **pointer-to-member-function** `{0, -1, fn}` called by
+`fn_80695B00` (it loads ptmf[2] and `bctr`s unless ptmf[1] >= 0). Indices: **entry 2 = `fn_8039D3E0`**
+(the map-transition issuer, matching 27j's "a map transition is scenario command opcode 2"), **entry
+0x17 = `fn_803A03C8`**, **entry 0x19 = `fn_803A0520`**. 27aw's "entry 0 = 0x8039D3E0, entry 0x17 =
+0x803A0520" was off by two and by one respectively, so the names it attached to commands were wrong.
+
+**3. The "steady state" is the design.** The caller `fn_80399148` passes **`script + 0xD0`** on every
+call (`0x803996D8`): sequence scripts are re-executed **from their first command every frame**. A
+constant dispatcher `r5` is not a stall.
+
+**4. What the script actually says** - decoded from the frame-6 000 dump with the new
+`tools/scen_script.py`, which reads the length table at `0x8074ED24` (word entries = byte length per
+opcode) and names each opcode's handler from the ptmf table:
+
+| # | op | command words | what it does |
+|---|---|---|---|
+| 0 | `0x17` | `17 0 3F7 2 0 0 D2 0` | find the gimmick-list node with `+0x48 == 0x3F7` (=1015) and `+0x4C == 2`, then `fn_8039BF04(state, 0, 0xD2, 0, 0, node->0x54)`: **`var[0xD2] = node->0x54`** (mode 0 = assign; when the command's `+0x10` is 1..3 the value comes from `node->vtable[0x64]` instead) |
+| 1 | `0x44` | `44 0 0 D2 0 4 A ...` | **`IF fn_8039C7F0(a_type 0, a_id 0xD2, b_type 0, b 4, cmp 0xA)`**; when it returns 0 the handler jumps (depth-counted over nested `0x44`) to the matching `0x45` |
+| 2 | `0x00` | `00 0 0 8C 0 1 0` | `fn_8039D178` -> `fn_8039BF04(state, 0, 0x8C, 0, 0, 1)`: **`var[0x8C] = 1`** |
+| 3 | `0x45` | `45 0 0 ...` | ENDIF |
+
+**No map-transition command (opcode 2) exists in this script**, so this field's script cannot fire a
+transition by itself.
+
+**5. The variable and flag arrays, and what they measure.** `fn_80370A78(world,id)` reads
+`world + 0x50E4 + id*4` for id 0..255 (256 "small" variables, writer `fn_80370AE4`);
+`fn_80370174(world,id)` reads `world + 0x10E4 + id*4` for id 0..4095 (4096 "flags", writer
+`fn_80370320`). `world = *(0x8087F430)` is a **0x5778-byte heap object** (`fn_80365730` allocates
+`0x5778` and `fn_803658B8` initialises it), measured **`0x811671C0`** at frame 6 000 *and* 8 000 of two
+different runs; the two arrays tile the object exactly (`0x10E4 + 0x4000 = 0x50E4`,
+`0x50E4 + 0x400 = 0x54E4 < 0x5778`). `tools/scen_world.py` reads it, and at frames **6 000, 8 000 and
+10 000** it reports:
+
+* **`var[0xD2] = 1`** - so the gimmick node (1015, type 2) **exists** and its `+0x54` is **1**;
+* **`var[0x8C] = 0`** - so the IF's body never runs: with `1` against `4` the comparison is **false**,
+  which fixes mode `0xA` as a `>=`-class test (an instruction-level emulation of the mode-10
+  `subfc`/`adde` form did *not* reproduce that operator - the measurement wins and the idiom stays an
+  open question);
+* **`flag[0xA1D] = flag[0xA1E] = 0`** - quests 2589 and 2590 have never set their flags.
+
+**6. The list is the GimmickManager's, so the gate is a GIMMICK's state.** `*(0x8087F4A0)` is a
+singleton whose class-name string is **`"GimmickManager"`** at `0x80751F50` (the allocator tag
+`0x80751F60` also carries `"/database/gimmick/%s_se.csv"`); it is 0x90 bytes (`fn_803EDFBC` /
+`fn_803EE024`), and `fn_803A03C8` walks **`*(manager+0x48)`** through **`+0x5C`** comparing
+`node+0x48` (id) and `node+0x4C` (type). Measured at frame 5 000: **`*(0x8087F4A0) = 0x81120260`**, so
+**the field's story gate is gimmick id 1015, type 2, and its state is 1 where the script wants >= 4**.
+
+**7. The node layout, measured** (`TLS_DUMP_AT_PC='803A03F8:r3:0x400:8:5000'`, which dumps **eight
+consecutive nodes in one frame** because `0x803A03F8` is the loop's branch target): `+0x00` vtable,
+`+0x08/+0x0C` the same `"XTAS"/"KTAG"` tag the scenario objects carry, `+0x20` = the scenario data
+(`0x815C0AE0`), `+0x48` = **id**, `+0x4C` = **type**, `+0x50` = 6, `+0x54` = **state**, `+0x5C` =
+**next**, `+0x6C/+0x70/+0x74` = a **world position** (the first type-601 node reads
+`(560.17, 0.00, -758.83)`). The chain starts at **`0x8168E460`** (id 0x4650 = 18000, type 0x12 = 18)
+and continues **contiguously** from **`0x816C0820`** (id 0x1770 = 6000, type 0x259 = 601) with a
+0x120/0x140 stride: `0x816C0940` (6000/602), `0x816C0A80` (6000/603), `0x816C0BA0` (6000/604),
+`0x816C0CE0` (6000/605), `0x816C0E00` (6000/606), `0x816C0F40` (6000/1), ... So a 64 KB window holds
+about 130 nodes.
+
+**8. THE MATCHING NODE IS FOUND, AND IT IS A `gmk::FragileObject` AT `(574.66, 60.00, -619.13)`.**
+Probing the loop's branch target with `TLS_DUMP_AT_PC='803A03F8:r3:0x80:1000:5000'` dumps **every node
+the lookup visits**: the walk **restarts at `0x8168E460` every frame and stops at the match after
+exactly 34 nodes** (34 dumps per frame at frames 5000, 5002, ... — the same 34, so the 34th IS the
+match), and the 34th is **`0x81726A80`**:
+
+| field | value |
+|---|---|
+| `+0x00` vtable | **`0x8078CB98`**, whose RTTI (`0x8078CC28`) names the class **`gmk::FragileObject`** (`0x80752148`) |
+| `+0x48` / `+0x4C` | **1015 (0x3F7) / 2** - the exact pair the script searches for |
+| `+0x54` state | **1** (the value that reaches `var[0xD2]`) |
+| `+0x6C/+0x70/+0x74` position | **(574.658, 60.000, -619.132)**; `+0x7C` = -2.255 (a rotation) |
+| `+0x5C` next | `0x817278E0` |
+| vtable `+0x64` | `0x803A04B8` - the state getter (8 bytes: `lwz r3,0x54(r3); blr`) |
+
+Its state machine is `fn_803F3820` (vtable `+0x40`), which switches on the **requested** state over
+`{0, 2, 4, 8, 0x3E8, 0x3E9}` and plays an animation per state (`fn_80097D40` / `fn_80097C08`), and
+`fn_803F419C` (vtable `+0x70`) which stores `+0x54 = state` and handles `2..6`, `0/1`, `7`, `8`. **The
+script's threshold is 4**, i.e. the field's story waits for this fragile object to be **broken**, and
+that is the next thing to drive.
+
+**9. The sequence system, for orientation.** `fn_80399148` walks `*(scenarioData+0xE4)` = **140**
+entries of **0x48** bytes at `*(scenarioData+0xE8)` = **`0x81642F90`** (`scenarioData` = `0x815C0AE0`,
+itself at `state+0x88`; the state is `0x815C16C0`). Each entry carries a position
+(`+0x04/+0x08/+0x0C`), a scalar (`+0x14`), a box (`+0x18/+0x1C/+0x20`), a key-table pointer (`+0x28`)
+and a script-slot index (`+0x2C`, `-1` for all but a few). `tools/scen_entries.py` prints it. A script
+container's **mode** (`script+0x0C`) selects how it is gated: **0** also requires flag `0xA1E`
+(= **quest 2590's flag**) and `state+0xF4` = that entry; **1**/**6** are edge-triggered through
+`fn_803ACE18` (recursive sub-conditions, or a **geometric region test** that builds a transform from the
+entry's floats and calls `fn_80051CD8`); **2** is **unconditional**. Our script's mode is **2**, so it
+runs every frame and the story's next step is one of the *other* entries - which is exactly why the
+field's state is frozen while the quest system cycles.
+
+**10. A probe lesson, paid for once.** `TLS_DUMP_AT_PC` only fires on a **block start**: a mid-function
+address is never dispatched, so `803A03F0:r6:...` produced **zero** `[DumpAtPc]` lines in a
+10 000-frame run, while `803A03F8` (a branch target inside the same function) fires eight times in
+**one** frame. Choose probe PCs that are function entries or branch targets.
+
+**Instruments added this session:** `tools/scen_script.py` (decode a script container, name its
+opcodes' handlers, and report whether it contains a map-transition command), `tools/scen_world.py`
+(the world variable/flag arrays with the quest ids annotated and an explicit verdict on
+`var[0xD2]`/`var[0x8C]`) and `tools/scen_entries.py` (the 140-entry sequence table, sortable by
+distance to a world point). **The next session's question is no longer "why is the dispatcher
+repeating" but "how does `gmk::FragileObject` 1015 get from state 1 to 4" - and the object is at
+`(574.66, 60.00, -619.13)`, so the navigation toolkit (27aq/27at/27av) can be aimed at it while the
+break path is read out of `fn_803F419C`'s callers.**
