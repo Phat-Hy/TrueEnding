@@ -56,7 +56,17 @@ param(
     # guest 2 800 - the gate's own content reference - and none showed the card. A child inherits its
     # parent's affinity mask, so setting it here pins the runner. `-NoAffinity` opts out.
     [string]$Affinity = 'FFF',
-    [switch]$NoAffinity
+    [switch]$NoAffinity,
+    # USE THE HAND-ROLLED LAYER, AND ACTUALLY DISARM AURORA (2026-11-19, seventeenth session).
+    # `recomp/aurora_live_host.c` arms on `getenv("TLS_AURORA") != NULL` - on PRESENCE, not on
+    # truth - so `-ArmEnv 'TLS_AURORA=0'` still arms it (measured this session: a walk asked for the
+    # fallback and the DLL panicked anyway). The only way to disarm is to UNSET the variable, which
+    # this switch does AFTER the defaults below. It exists because this host's D3D interop began
+    # failing in aurora's FIFO replay at boot ("unhandled tcg src 21", "Buffer mapping Aborted:
+    # Buffer was destroyed before mapping was resolved"), reproduced on the unmodified, gate-verified
+    # baseline binary 6A12C819 - so the NAVIGATION work, which needs guest state and not pixels, can
+    # keep running while the gate cannot. A run made with this switch is NOT gate-comparable.
+    [switch]$FallbackRenderer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,6 +88,13 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
 }
 $env:TLS_AURORA         = '1'
 $env:TLS_AURORA_PUBLISH = '1'
+if ($FallbackRenderer) {
+    # Presence, not truth: the arming check is `getenv("TLS_AURORA") != NULL`, so an empty or "0"
+    # value would still arm the DLL. Unset both.
+    Remove-Item Env:\TLS_AURORA -ErrorAction SilentlyContinue
+    Remove-Item Env:\TLS_AURORA_PUBLISH -ErrorAction SilentlyContinue
+    Write-Host 'RENDERER: aurora DISARMED (-FallbackRenderer): the hand-rolled layer draws this run - NOT gate-comparable'
+}
 # A parameter named $Input is a PowerShell trap: `$input` is the AUTOMATIC pipeline enumerator, and the
 # assignment to the environment produced an EMPTY TLS_INPUT_SCRIPT. Measured this session: with the
 # script empty the runner never printed its `[Input] deterministic script:` line and the guest sat on

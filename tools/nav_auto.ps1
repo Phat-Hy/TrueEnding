@@ -1,0 +1,69 @@
+<#
+    tools/nav_auto.ps1 - ONE run of the closed-loop autopilot: the walk to the field's story gate.
+
+    WHY THIS EXISTS (2026-11-19, seventeenth session, dossier 5z 27bc): phase 6's honest test is
+    "walk to (574.7, 60.0, -619.1) and hit the barrier once".  Six sessions of open-loop legs could
+    not get there - each leg was one ~10-minute run whose only feedback was 8-16 memory samples read
+    afterwards - so the walk is now driven by `TLS_NAV`, a controller inside the runner that reads
+    the player's own position (quest 2624's target) every frame and writes only the pad.
+
+    WHAT THIS WRAPPER FIXES, so the run is comparable to the ones before it:
+      * the SAME 20-entry prefix `nav_loop.py` replays, identical up to guest 14 500, with the
+        autopilot taking over at 14 000 (its own start frame overrides the prefix's last window);
+      * the barrier's own node (`0x81726A80`, the 0x400 window the poke runs used) and the world's
+        variable/flag arrays (`0x811671C0`) dumped at four frames, so the walk's effect is read the
+        same way the poke's was;
+      * the three map-transition PCs armed, so a transition ends the question rather than the run;
+      * shot_arm.ps1's --minimized, save deletion, script-load check and core pin, unchanged.
+
+    The autopilot is an INPUT instrument, not a memory write: with TLS_NAV unset it costs one
+    getenv, and the binary's gate PASS is recorded at the same LAND-A references (logs_ap/gate_nav_auto.log).
+
+    Usage:
+        pwsh tools/nav_auto.ps1                       # the walk, 30 000 frames, target the gate
+        pwsh tools/nav_auto.ps1 -Tag auto2 -Tol 25    # a looser arrival for a first look
+#>
+param(
+    [string]$Target = '574.7,-619.1',
+    [int]$From = 14000,
+    [float]$Tol = 12,
+    [int]$Frames = 30000,
+    [string]$Tag = 'auto1',
+    [string]$Shots = '14500,20000,25000,29500',
+    [string]$DumpFrames = '20000:24000:28000:29900',
+    # Renderer knobs, passed straight to shot_arm.ps1. Added 2026-11-19 after the SHIPPED shared
+    # present started panicking at boot frame 8 on this host ("unhandled tcg src 21"): the same fault
+    # reproduces on the pre-change, gate-verified binary 6A12C819, and TLS_AURORA_SHARED=0 clears it -
+    # so it is the host's D3D interop, not the guest and not the autopilot. The guest state a walk is
+    # read from is renderer-independent; the PICTURE is not, so a run made with -ArmEnv is not a
+    # gate-comparable picture and must never be quoted as one.
+    [string]$ArmEnv = '',
+    # Run on the hand-rolled layer with aurora really disarmed (see shot_arm.ps1's -FallbackRenderer
+    # note: TLS_AURORA=0 does NOT disarm it). Guest state is renderer-independent, so a walk read
+    # this way is ordinary navigation evidence; its PICTURE is not gate-comparable.
+    [switch]$Fallback
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $root
+
+# The 20-entry prefix nav_loop.py replays; identical up to guest 14 500.
+$prefix = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1700-1712:A,' +
+          '1800-1812:A,3900-5100:LUP,5200-5450:A,6300-6550:A,6600-7100:LRIGHT,7100-8800:LUP,' +
+          '8900-9100:A,10000-10200:A,10200-10700:LRIGHT,10700-12600:LUP,12700-12900:A,' +
+          '13800-14000:A,14000-14500:LRIGHT'
+
+$env:TLS_NAV = "$Target,$From,$Tol"
+# The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
+# object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
+$env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"
+$env:TLS_DUMP_AT_PC = '80370B78,8036F268,80370F8C:r3:100:1:5000'
+
+Write-Host "nav_auto: target=$Target from=$From tol=$Tol frames=$Frames"
+Write-Host "nav_auto: TLS_NAV=$env:TLS_NAV"
+$extra = @()
+if ($ArmEnv) { $extra = @('-ArmEnv', $ArmEnv) }
+if ($Fallback) { $extra += '-FallbackRenderer' }
+& pwsh -NoProfile -File tools/shot_arm.ps1 -Log "logs_ap/nav_$Tag.log" -Arm "nav_auto $Tag" `
+    -Frames $Frames -Shots $Shots -ScriptSpec $prefix @extra

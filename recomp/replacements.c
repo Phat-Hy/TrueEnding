@@ -1,5 +1,6 @@
 #include "replacements.h"
 #include "gx_pipeline.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -738,6 +739,242 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
 }
 
 /* ---------------------------------------------------------------------------
+ * TLS_NAV - a closed-loop NAVIGATION AUTOPILOT (2026-11-19, seventeenth session, dossier 5z 27bc).
+ *
+ * WHY IT EXISTS: phase 6's honest test is "walk to (574.7, 60.0, -619.1) and hit the barrier
+ * once", and six sessions of OPEN-LOOP legs could not get there.  Each leg is one ~10-minute run,
+ * the input script is fixed at start-up, and the result is read afterwards from 8-16 memory
+ * samples - so a steering decision costs a run and the feedback arrives too late to use.  A
+ * controller that reads the player's position every frame and writes only the STICK is the same
+ * kind of instrument `TLS_INPUT_SCRIPT` already is: it fabricates no guest state, it presses the
+ * pad, and the engine decodes it through its ordinary input path.  What changes is the latency:
+ * 16 ms instead of 10 minutes.
+ *
+ * WHAT IT READS (both established by measurement, not guessed):
+ *   player position  quest manager 2624's target at +0xC4/+0xD4/+0xE4 (27at: the camera trails
+ *                    this point by ~20 units and the offset flips when the camera crosses it)
+ *   camera forward   -row2 of the view matrix at *(0x8087EFB4)+0x15C (27aq)
+ *
+ * THE CONTROL LAW: the field's own tutorial card says the left stick moves and ZL resets the
+ * camera behind the character, and `p8_ctl1` (5z 27bc) measured the split directly: the RIGHT
+ * stick moved the player 0.0 units in 200 frames while the view matrix turned -57.7 degrees, and
+ * the LEFT stick both turned him (~271 degrees in 300 frames) and moved him.  So the left stick is
+ * the character's and the right stick is the camera's.  The controller therefore holds LUP and
+ * applies the LEFT stick's lateral axis as CURVATURE - "run while turning toward the bearing".
+ * That law is deliberately model-agnostic: camera-relative "run to the right" and
+ * character-relative "turn right while running" curve the track identically, so it works whether
+ * the left stick is interpreted in camera space or in character space (the open question 27bb.5).
+ *
+ * IT DOES NOT TRUST ITS OWN SIGN.  Which lateral stick direction increases the bearing is
+ * measured, not assumed: the sign starts positive and flips once if 90 frames of a commanded turn
+ * did not reduce |error|.  That one-bit learner is the difference between a controller that works
+ * and a 10-minute run spent discovering a sign error - and `p8_ctl1`'s own yaw series (170 -> 158
+ * -> 28 -> -101 under LRIGHT) is not yet a clean measurement of it.
+ *
+ * WALLS: if the position moves less than 3 units over 90 commanded-forward frames it backs out
+ * with LDOWN for 50 frames and then turns 45 frames (27bb.5 measured LDOWN moving 90 units in 210
+ * frames where LUP could not move at all), then resumes.
+ *
+ * OUTPUT: one `[Nav]` line every 60 frames - frame, position, distance, bearing error, camera yaw,
+ * stick, mode - so a run reads like any other instrument, at 500 lines for 30 000 frames.
+ *
+ * USAGE: TLS_NAV="<x>,<z>[,<from_frame>[,<tol_units>]]" - default from 14 000, tol 40.  Inert
+ * (one getenv, once) when unset, and it engages only at/after its start frame, so the test prefix
+ * before it is untouched.  Not in invariant.ps1's or shot_arm.ps1's scrub list on purpose: unlike
+ * TLS_POKE it writes nothing to guest memory, so a run made with it is ordinary input evidence.
+ * ------------------------------------------------------------------------- */
+#define TLS_NAV_MAX_LOG 60
+static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
+static f32   s_nav_tx, s_nav_tz, s_nav_tol = 40.0f;
+static f32   s_nav_deadband = 7.0f;
+static int   s_nav_from = 14000;
+static int   s_nav_sign = 1;          /* which way RRIGHT moves the yaw; learned, see above */
+static int   s_nav_learned = 0;
+static int   s_nav_turn_dir = 0, s_nav_turn_frames = 0;
+static f32   s_nav_turn_err0 = 0.0f;
+static int   s_nav_mode = 0;          /* 0 forward, 1 backup, 2 forced turn, 3 arrived */
+static int   s_nav_mode_frames = 0;
+static f32   s_nav_ref_x = 0.0f, s_nav_ref_z = 0.0f;
+static int   s_nav_ref_frames = 0;
+static int   s_nav_log_frame = 0;
+static int   s_nav_last_frame = -1;
+static int   s_nav_arrived_reported = 0;
+/* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
+ * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
+ * the engine's action evaluator to see it. One guest frame of latency is irrelevant here. */
+static u32   s_nav_btn_core = 0;
+static u32   s_nav_btn_cl = 0;
+
+static f32 nav_f32(CPUState* ctx, u32 addr) {
+    u32 raw = mem_read32(ctx, addr);
+    f32 v;
+    memcpy(&v, &raw, 4);
+    return v;
+}
+
+static f32 nav_wrap_deg(f32 a) {
+    while (a > 180.0f) a -= 360.0f;
+    while (a <= -180.0f) a += 360.0f;
+    return a;
+}
+
+static void tls_nav_parse(void) {
+    s_nav_state = 0;
+    const char* e = getenv("TLS_NAV");
+    if (!e || !*e) return;
+    f32 x = 0.0f, z = 0.0f, tol = 40.0f;
+    int from = 14000;
+    int n = sscanf(e, "%f,%f,%d,%f", &x, &z, &from, &tol);
+    if (n < 2) {
+        printf("[Nav] bad TLS_NAV '%s' - want \"x,z[,from[,tol]]\"\n", e);
+        fflush(stdout);
+        return;
+    }
+    s_nav_tx = x; s_nav_tz = z; s_nav_from = from; s_nav_tol = tol;
+    s_nav_state = 1;
+    printf("[Nav] armed target=(%.1f,%.1f) from frame %d tol %.0f - left-stick curvature controller, "
+           "sign learned\n", x, z, from, tol);
+    fflush(stdout);
+}
+
+/* Returns 1 when it drove the stick this frame. */
+static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f32* ry) {
+    if (s_nav_state < 0) tls_nav_parse();
+    if (s_nav_state == 0) return 0;
+    if (frame < s_nav_from) return 0;
+    /* ALWAYS write the stick, even on the second / third controller poll of one guest frame.
+     * `tls_service_controller_input` runs more than once per frame (measured: KPADRead counter
+     * 31 320 at guest 14 540, i.e. ~2.15 calls per frame), and EVERY call rewrites the stick from
+     * the host poll before `fill_kpad_status` pushes it to the guest - so returning early on the
+     * duplicate call, as this function first did, let the poll wipe the autopilot's value again.
+     * That is what `p8_auto2` recorded as a 10 740-frame "cutscene freeze" from guest 14 540: the
+     * script's own window ended at 14 500, and from then on the poll's zeros won every frame.
+     * The STATE MACHINE still advances once per frame (`first`), only the writes are idempotent. */
+    const int first = (frame != s_nav_last_frame);
+    if (first) {
+        s_nav_last_frame = frame;
+        s_nav_btn_core = 0;
+        s_nav_btn_cl = 0;
+    }
+
+    /* QUEST 2624'S MANAGER IS A STATIC OBJECT, NOT A POINTER TO ONE (fixed after p8_auto1 read
+     * (0,0,0) for 4 500 frames): `nav_loop.py` opens its memdump window at 0x816BC000 and reads the
+     * target at offset 0x4C0, i.e. 0x816BC4C0 IS the manager - so dereferencing it once more reads
+     * whatever word sits at the manager's vptr and then float garbage at +0xC4. The first autopilot
+     * run therefore steered a character it could not see; the camera readout was never affected
+     * because 0x8087EFB4 is a real pointer (27aq). */
+    const u32 mgr = 0x816BC4C0u;                     /* quest 2624, the player's own position */
+    u32 cam = mem_read32(ctx, 0x8087EFB4u);
+    if (!cam) return 0;
+    if (!resolve_guest_pointer(ctx, mgr + 0xE4) || !resolve_guest_pointer(ctx, cam + 0x15C + 0x28))
+        return 0;
+    f32 px = nav_f32(ctx, mgr + 0xC4), py = nav_f32(ctx, mgr + 0xD4), pz = nav_f32(ctx, mgr + 0xE4);
+    f32 fx = -nav_f32(ctx, cam + 0x15C + 0x20), fz = -nav_f32(ctx, cam + 0x15C + 0x28);
+    /* A view matrix row is unit length; anything else is a half-built camera or a recycled heap
+     * address, and steering on it would drive the character with garbage. */
+    f32 fn = fx * fx + fz * fz;
+    if (!(fn > 0.25f && fn < 2.5f) || !(px > -1.0e5f && px < 1.0e5f) ||
+        !(pz > -1.0e5f && pz < 1.0e5f))
+        return 0;
+
+    f32 dx = s_nav_tx - px, dz = s_nav_tz - pz;
+    f32 dist = sqrtf(dx * dx + dz * dz);
+    f32 have = atan2f(fx, fz) * 57.2957795f;
+    f32 want = atan2f(dx, dz) * 57.2957795f;
+    f32 err = nav_wrap_deg(want - have);
+
+    if (dist <= s_nav_tol) {
+        *lx = 0.0f; *ly = 0.0f; *rx = 0.0f; *ry = 0.0f;
+        /* THE HIT. The walk's whole purpose is "one attack where the walk ended" (5z 27ba: the
+         * barrier's durability is 30, its threshold 30, so one hit of >= 30 breaks it), and the
+         * arrival frame is not predictable 20 minutes ahead - so the autopilot presses A itself,
+         * eight frames in every forty. Still only a button: the same pad the player presses. */
+        if ((frame % 40) < 8) {
+            s_nav_btn_core = WPAD_BUTTON_A;
+            s_nav_btn_cl = WPAD_CL_BUTTON_A | WPAD_CL_BUTTON_Y;
+        }
+        if (!s_nav_arrived_reported) {
+            s_nav_arrived_reported = 1;
+            s_nav_state = 2;
+            printf("[Nav] ARRIVED frame %d p=(%.1f,%.1f,%.1f) dist %.1f\n", frame, px, py, pz, dist);
+            fflush(stdout);
+        }
+        return 1;
+    }
+
+    /* stuck / mode machine, advanced once per frame */
+    if (first) s_nav_mode_frames++;
+    if (s_nav_mode == 0 && first) {
+        s_nav_ref_frames++;
+        if (s_nav_ref_frames >= 90) {
+            f32 moved = sqrtf((px - s_nav_ref_x) * (px - s_nav_ref_x) +
+                              (pz - s_nav_ref_z) * (pz - s_nav_ref_z));
+            if (moved < 3.0f && fabsf(err) < 30.0f) {
+                s_nav_mode = 1;
+                s_nav_mode_frames = 0;
+                printf("[Nav] f%d STUCK at (%.1f,%.1f) - moved %.1f in 90 - backing out\n",
+                       frame, px, pz, moved);
+                fflush(stdout);
+            }
+            s_nav_ref_x = px; s_nav_ref_z = pz; s_nav_ref_frames = 0;
+        }
+    }
+
+    f32 sx = 0.0f, sy = 0.0f, srx = 0.0f, sry = 0.0f;
+    if (s_nav_mode == 1) {
+        sy = -1.0f;                                  /* LDOWN: back away from the wall */
+        if (first && s_nav_mode_frames >= 50) { s_nav_mode = 2; s_nav_mode_frames = 0; }
+    } else if (s_nav_mode == 2) {
+        sx = (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign);
+        sy = 1.0f;
+        if (first && s_nav_mode_frames >= 45) { s_nav_mode = 0; s_nav_mode_frames = 0; }
+    } else {
+        /* LEFT-stick curvature, not the camera (re-written after p8_ctl1 measured it, 5z 27bc).
+         * Holding LRIGHT from a run turned the character through ~271 degrees in 300 frames while
+         * the camera followed him, and that observation is independent of WHICH frame the stick is
+         * read in: camera-relative "run to the right" and character-relative "turn right while
+         * running" curve the track the same way, so a curvature controller works under either model
+         * - which is exactly what is still unknown. The RIGHT stick left the player still in 200
+         * measured frames, so it is the camera's and this controller does not fight it. */
+        sy = 1.0f;
+        if (fabsf(err) > s_nav_deadband) sx = (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign);
+        /* the one-bit learner: 90 frames of a commanded lateral turn must reduce |err|; if it did
+         * not, the stick's yaw sign is the other way round and the controller flips it once. */
+        if (sx != 0.0f) {
+            if (s_nav_turn_dir == 0) { s_nav_turn_dir = (int)sx; s_nav_turn_frames = 0;
+                                       s_nav_turn_err0 = fabsf(err); }
+            if (first) s_nav_turn_frames++;
+            if (first && !s_nav_learned && s_nav_turn_frames == 90) {
+                s_nav_learned = 1;
+                if (fabsf(err) > s_nav_turn_err0 - 1.0f) {
+                    s_nav_sign = -s_nav_sign;
+                    printf("[Nav] f%d turn did not reduce |err| (%.1f -> %.1f): flipping sign to %d\n",
+                           frame, s_nav_turn_err0, fabsf(err), s_nav_sign);
+                    fflush(stdout);
+                }
+            }
+        } else {
+            s_nav_turn_dir = 0; s_nav_turn_frames = 0;
+        }
+    }
+
+    *lx = sx; *ly = sy; *rx = srx; *ry = sry;
+
+    if (first && frame - s_nav_log_frame >= TLS_NAV_MAX_LOG) {
+        s_nav_log_frame = frame;
+        /* The second position is the one the game's own trigger volumes test (0x80899110, dossier
+         * 27az): printed next to 2624's target so the two readouts can be compared in the field
+         * rather than assumed equal. */
+        f32 px2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899110u) : 0.0f;
+        f32 pz2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899118u) : 0.0f;
+        printf("[Nav] f%d p=(%.1f,%.1f,%.1f) p2=(%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f lx=%.0f rx=%.0f mode=%d\n",
+               frame, px, py, pz, px2, pz2, dist, err, have, sx, srx, s_nav_mode);
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* ---------------------------------------------------------------------------
  * State-triggered accept press.
  *
  * A frame-indexed script cannot press at the right moment when the frame at which
@@ -1076,6 +1313,10 @@ int tls_service_controller_input(CPUState* ctx) {
      * action evaluator sees ordinary edges. Replaces the old hardcoded "press A at
      * frames 250/460/800" schedule, which produced presses the engine never asked for. */
     tls_input_script_apply(g_runner_current_frame, &cur_core, &cur_cl);
+    /* TLS_NAV's arrival attack (5z 27bc): set at the end of the previous frame, ORed here so the
+     * engine sees an ordinary A edge. Zero unless the autopilot has arrived. */
+    cur_core |= s_nav_btn_core;
+    cur_cl |= s_nav_btn_cl;
     tls_auto_accept_apply(&cur_core, &cur_cl);
 #endif
 
@@ -1127,6 +1368,19 @@ int tls_service_controller_input(CPUState* ctx) {
             s_ctrl_state.stick_l_y = sy;
             s_ctrl_state.stick_r_x = srx;
             s_ctrl_state.stick_r_y = sry;
+        }
+        /* TLS_NAV (5z 27bc) drives the stick from the player's own position, AFTER the script and
+         * only from its own start frame - so the tested prefix before that frame is untouched and
+         * the controller owns the tail. Inert unless the env var is set. */
+        {
+            f32 nlx = s_ctrl_state.stick_l_x, nly = s_ctrl_state.stick_l_y;
+            f32 nrx = s_ctrl_state.stick_r_x, nry = s_ctrl_state.stick_r_y;
+            if (tls_nav_apply(ctx, g_runner_current_frame, &nlx, &nly, &nrx, &nry)) {
+                s_ctrl_state.stick_l_x = nlx;
+                s_ctrl_state.stick_l_y = nly;
+                s_ctrl_state.stick_r_x = nrx;
+                s_ctrl_state.stick_r_y = nry;
+            }
         }
     }
 
