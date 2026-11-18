@@ -24261,3 +24261,40 @@ the sweep's headline values and the wall/block readings stand, and the damage wa
 and must be kept: a dump set is only evidence for the run that wrote it** - `run_leg` clears the directory
 before each launch now, and any reader of `build/recomp/memdump_*` should either clear first or check the
 frame numbers against the run it is reading.
+#### 27ay. REACHED: the character stands 1.8 units from quest 2589's objective - and six `A` presses there change NOTHING
+
+The navigation loop's target is met. The leg is **`back 600, turn 300 LLEFT, walk 3 000, turn2 185
+LRIGHT, walk2 100`** (the second segment's numbers come from the facing measured at the first segment's
+end, 27av): it ends at **(24.34, 0.00, -367.27)**, which is **1.8 units** from objective 2589's
+(22.81, 0.00, -368.17) - measured with the fixed reader of 27ax, and the run that produced it
+(`nav_R_00`) reproduces the leg's earlier readings exactly.
+
+**Then, standing on it**: six `A` presses at 19 300, 19 600, 19 900, 20 200, 20 500 and 20 800, with
+the four memdump ranges at **19 200, 19 700, 20 200, 20 700, 21 200, 21 700, 22 200 and 22 700**
+(`p8_reached4.log`, 32 of 32 entries, handover **1 680**):
+
+| what was sampled | result at every one of the eight frames |
+|---|---|
+| quest **2589** (the objective he is standing on) | kind **48**, target (22.81, 0.00, -368.17), transform (29.51, 0.90, -367.11) - **identical at all eight** |
+| quest **2590** | kind 47, (613.22, 0.00, -546.60) - unchanged |
+| quest **2622** | kind 452, (555.17, 0.00, -562.65) - unchanged |
+| the three transition PCs | **0 `[DumpAtPc]` lines** |
+
+So the interactive half of 27au's negative is now tested at the distance that matters: **standing on an
+objective and pressing `A` does not advance it, and does not fire a transition.** The picture at guest
+20 000 is **bright** (`34EC1C54`, luma 93.36) - the objective is in the open, not behind the wall that
+blocked every earlier approach - so this is not a "he did not really arrive" caveat.
+
+**What that settles.** The phase-6 blocker is not distance and not input: it is the scenario command
+pipeline of 27aw, which re-executes command `0x17` (table entry 0x17 = `fn_803A0520`) and never reaches
+the transition command (table entry 0x00 = `0x8039D3E0`). Reaching the objective, pressing every button
+tested, and cycling the quest system (27aw's 452 -> 34 -> 22 -> 52 -> 452) all leave it in the same
+state. **The next session's work is in `fn_8039FBFC` / `fn_803A0520` and in whatever writes
+`0x923E24E0`, not in the field.**
+
+**Two runs were lost on the way, both recorded because they are not the game's fault.** (i) `p8_reached1`
+died at guest ~18 090 with `0xC0000005 read at 0xc8` inside **`tls_aurora_live_init`** and a
+`std::terminate` - a **renderer-side crash**, the first in ~40 runs of this session, and the run's guest
+work up to that point was normal. (ii) `p8_reached2` was killed at guest 19 740 by **my own aborted
+tool call**, whose job table entry disappeared; a retry with the environment set inside the same call
+(`p8_reached4`) completed cleanly.
