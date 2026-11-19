@@ -892,6 +892,17 @@ static int   s_nav_sweep_on = 0, s_nav_sweep_frames = 0, s_nav_sweep_dir = 1, s_
 static f32   s_nav_sweep_ref_x = 0.0f, s_nav_sweep_ref_z = 0.0f;
 static int   s_nav_sweep_ref_frame = 0;
 static int   s_nav_jams = 0, s_nav_sweeps = 0;
+/* TUNING, WITHOUT A REBUILD (2026-11-19, 5z 27bk). A navigation run is 25-30 minutes and a rebuild
+ * plus a gate is another two, so the three numbers that decide the spiral's shape are env-tunable and
+ * read once: `TLS_NAV_SWEEP=0` disables the sweep entirely (the CONTROL arm for a route run - a
+ * hypothesis about a jam is worth an A/B on the same rail), `TLS_NAV_JAM_FRAMES` (default 180) is the
+ * no-displacement window that declares a jam - the measured stalls are 240-1 200 frames, so 180 is
+ * below every one of them - and `TLS_NAV_SWEEP_TURN` / `TLS_NAV_SWEEP_STRAIGHT` (defaults 45 / 75,
+ * i.e. a 120-frame cycle) are the frame counts. At the measured ~1 deg/frame of held lateral stick a
+ * 45-frame turn is ~45 degrees, so one cycle aims 45 degrees off the previous one. */
+static int   s_nav_sweep_enable = 1, s_nav_jam_frames = 180;
+static int   s_nav_sweep_turn = 45, s_nav_sweep_straight = 75;
+static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
  * the engine's action evaluator to see it. One guest frame of latency is irrelevant here. */
@@ -988,6 +999,21 @@ static void tls_nav_parse(void) {
         if (to && *to) {
             int v = atoi(to);
             if (v >= 0) s_nav_wp_timeout = v;
+        }
+        /* The jam sweep's three numbers (5z 27bk), read once, printed with the route so a run's log
+         * says which search it was. */
+        if (s_nav_sweep_cfg < 0) {
+            s_nav_sweep_cfg = 0;
+            const char* e2;
+            if ((e2 = getenv("TLS_NAV_SWEEP")) && *e2) s_nav_sweep_enable = atoi(e2) != 0;
+            if ((e2 = getenv("TLS_NAV_JAM_FRAMES")) && *e2 && atoi(e2) >= 60) s_nav_jam_frames = atoi(e2);
+            if ((e2 = getenv("TLS_NAV_SWEEP_TURN")) && *e2 && atoi(e2) >= 0) s_nav_sweep_turn = atoi(e2);
+            if ((e2 = getenv("TLS_NAV_SWEEP_STRAIGHT")) && *e2 && atoi(e2) >= 0) s_nav_sweep_straight = atoi(e2);
+            if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
+            printf("[Nav] sweep: %s jam %d frame(s), turn %d + straight %d (cycle %d)\n",
+                   s_nav_sweep_enable ? "ON" : "OFF", s_nav_jam_frames, s_nav_sweep_turn,
+                   s_nav_sweep_straight, s_nav_sweep_turn + s_nav_sweep_straight);
+            fflush(stdout);
         }
     }
     tls_nav_parse_waypoints();
@@ -1132,8 +1158,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * that does not change while the pad is written - measured, not inferred: drive9 sits on
      * (136.2,-564.5) for 1 200-frame stretches. It is checked on the same 180-frame window whether
      * or not a sweep is running, because the escape's own back-out can leave him on the same spot. */
-    if (first) {
-        if (frame - s_nav_jam_frame >= 180) {
+    if (first && s_nav_sweep_enable) {
+        if (frame - s_nav_jam_frame >= s_nav_jam_frames) {
             f32 jm = sqrtf((px - s_nav_jam_x) * (px - s_nav_jam_x) +
                            (pz - s_nav_jam_z) * (pz - s_nav_jam_z));
             if (!s_nav_sweep_on && jm < 0.5f) {
@@ -1155,7 +1181,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_sweep_frames++;
             /* Eight cycles (960 frames) of the same spiral is a half-turn sweep; reversing then
              * covers the headings the first direction could not reach. */
-            if ((s_nav_sweep_frames % 120) == 0 &&
+            const int period = s_nav_sweep_turn + s_nav_sweep_straight;
+            if (period > 0 && (s_nav_sweep_frames % period) == 0 &&
                 ++s_nav_sweep_cycles >= 8) {
                 s_nav_sweep_cycles = 0;
                 s_nav_sweep_dir = -s_nav_sweep_dir;
@@ -1307,9 +1334,10 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * then 75 frames straight, repeated. Every cycle ends at a new heading, which is the one thing
      * the bang-bang lateral decision cannot do. */
     if (s_nav_sweep_on) {
-        const int ph = s_nav_sweep_frames % 120;
+        const int period = s_nav_sweep_turn + s_nav_sweep_straight;
+        const int ph = (period > 0) ? (s_nav_sweep_frames % period) : 0;
         sy = 1.0f;
-        sx = (ph < 45) ? (f32)s_nav_sweep_dir : 0.0f;
+        sx = (ph < s_nav_sweep_turn) ? (f32)s_nav_sweep_dir : 0.0f;
         s_nav_mode = 0;
         s_nav_mode_frames = 0;
     }

@@ -25164,7 +25164,7 @@ The position does not change **at all** for hundreds of frames while `lx` is wri
 
 **3. What a jam needs is a heading he has not tried.** The bang-bang lateral decision can only express "hold left", "hold right" or "straight", so at a jam it re-tests the same two directions. The **spiral** is the smallest change that sweeps headings: hold forward, turn one way for 45 frames, run straight for 75, repeat eight times, then reverse the turn direction. It is entered by a direct measurement - **180 frames with under 0.5 units of displacement** - and left the moment displacement returns (> 8 units over 60 frames) or after 1 200 frames, when the ordinary leg law gets the character back. Every transition is logged (`JAM`, `sweep FREED him`, `sweep GAVE UP`) and the `[Nav]` row gained `jam=`/`sw=`/`SWEEP`.
 
-**4. It is built and it is NOT a verified binary yet - and the first gate run says why that sentence has to be written down.** Runner `B89FCBCB…`:
+**4. It is built and it is NOT a verified binary yet - and the first gate run says why that sentence has to be written down.** Runner `2EDBB3F6…` (the sweep was made **env-tunable** - `TLS_NAV_SWEEP`, `TLS_NAV_JAM_FRAMES`, `TLS_NAV_SWEEP_TURN`/`_STRAIGHT` - *before* its first successful gate, because a route run is 25-30 minutes and a rebuild plus a gate is another two; the first sweep build was `B89FCBCB…`):
 
 * the first `invariant.ps1` run **FAILED**: content f2 800 **matched `E7745C6E…` exactly**, but the popup read **`847B7F79…`, luma 0.00** - the dossier's known black "camera inside rock" frame;
 * the host was **not idle** - `host_quiet.ps1` FAIL with **NieR Replicant at 213 % of a core**, `nvidia-smi` at **40 % / 2 055 MHz / 42.66 W**, i.e. a running game;
