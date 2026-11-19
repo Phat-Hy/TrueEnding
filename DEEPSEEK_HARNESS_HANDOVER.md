@@ -25054,3 +25054,18 @@ So the arm is a **large improvement on both distance and efficiency** - it cover
 **Binaries.** DLL **\5ABF3930…\** (the fallback build; the recorded \ 1D1556C…\ is preserved at \G:/Program/aurora-spike/build2/libtls_aurora_live_01D1556C.dll.bak\), runner **\82FDBDC8…\**. The fork change is \	ools/aurora_spike/patches/0011-unset-texgen-zero-uvs.patch\. **A picture claim is possible again, and it is this pair.**
 
 **Files.** \logs_ap/gate_zerouv.log\, \logs_ap/gate_zerouv3.log\ (+ \.a1\, \.summary.tsv\), \logs_ap/probe_dll1.log\ (the config print), \logs_ap/probe_dll2.log\ (the probe that boots), \	ools/aurora_spike/patches/0011-unset-texgen-zero-uvs.patch\.
+#### 27bi. THE FREEZE DID NOT REPRODUCE, AND THE PICTURES SAY WHAT IS AT 20 000: a dark passage opening into light
+
+p8_drive7 is the same progress arm on the **aurora** renderer (24 000 frames, -MenuOnly, a held **A at 20 000-21 000**, autopilot from 14 500, 15/15 entries, handover **1 680**, exit 0). It is the first navigation run with **real pictures** since the gate came back, and it answers two questions 27bg left open.
+
+**1. The character does NOT stop at f20 000.** Net **389.1 units**, end (24.0, 0.0, -367.5), final distance **605.5**, path 3 594.0 (11 % net), **3 STUCK** - and the rate by 1 000-frame bucket is **0.12-0.21 u/frame straight through 20 000-23 980**, the exact window in which p8_drive6 froze at (252.0, -638.7). So the freeze is **not a property of those frames or of the game's phase**: it is either that place or a state drive6 entered and this run did not. The held A did not freeze him either.
+
+**2. The pictures are real and they brighten.** At 20 000 / 22 000 / 23 500 the aurora captures read luma **15.68 / 34.62 / 55.12** (1328EB8E, E176D08C, 7255F3FA) - a **dark passage opening into light**, which is the picture-side confirmation of the dossier's earlier "black frame is a cover spot, the walk goes out into a bright area". No capture is black and none is identical, so the renderer is drawing a moving scene at all three frames.
+
+**3. The world state is untouched in this window.** The barrier node reads **state 1 / durability 30 / threshold 30 / active 1** at 19 000, 20 500, 22 000 and 23 500, and ar[0xD2] = 1, ar[0x8C] = 0 - so nothing was hit and no script advanced.
+
+**4. Correction to 27bg.** 27bg put drive6's world-state change in "the same window" as the freeze. It was not: drive6's own dumps read **state 1 / ar[0xD2] = 1 at 25 000** and **state 0 / ar[0xD2] = 0 at 32 000**, i.e. the change came **at least 5 000 frames after** the freeze began at f20 020. It therefore does **not** explain the freeze.
+
+**5. What is left, and it is a navigation problem again.** The four driven runs end at distance **619 / 534 / 323 / 605** - the law's trajectory is history-dependent and chaotic, and a single 20-minute run cannot be steered by trial. The next lever is the one 27be already named: **seed the controller with waypoints** (27av's reachable-set rows), so a run follows a known corridor instead of re-deriving it; and, for drive6's freeze specifically, log the player's live transform next to quest 2624's target so "the character is frozen" and "the readout is stale" can be told apart.
+
+**Files.** logs_ap/nav_drive7.log + dumps, captures uild/recomp/shots/nav_drive7/ (three non-black, increasing luma), runner 82FDBDC8 / DLL 5ABF3930 (the gate-green pair).
