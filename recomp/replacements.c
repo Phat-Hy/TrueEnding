@@ -782,6 +782,10 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
  * (one getenv, once) when unset, and it engages only at/after its start frame, so the test prefix
  * before it is untouched.  Not in invariant.ps1's or shot_arm.ps1's scrub list on purpose: unlike
  * TLS_POKE it writes nothing to guest memory, so a run made with it is ordinary input evidence.
+ *
+ * TLS_NAV_PROGRESS=1 selects the PROGRESS ARM (2026-11-19, eighteenth session): the lateral side is
+ * chosen by whether the last 60 frames reduced the distance to the target, instead of by the sign of
+ * the bearing error.  Default off - 27be's law is the default until the arm beats it on a run.
  * ------------------------------------------------------------------------- */
 #define TLS_NAV_MAX_LOG 60
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
@@ -818,6 +822,16 @@ static f32   s_nav_heading = 0.0f;
 static int   s_nav_have_heading = 0;
 static int   s_nav_escape_dir = 1;   /* alternates each escape so a pocket is explored, not re-entered */
 static f32   s_nav_lat = 0.0f;       /* the held lateral stick decision (see the 20-frame hold) */
+/* PROGRESS-BASED STEERING (2026-11-19, eighteenth session, opt-in TLS_NAV_PROGRESS=1).
+ * p8_drive5 walked 358 units net in its first 5 000 driven frames and then wandered: `hd=` (the
+ * 24-frame displacement heading) swings between +170 and -8 deg while the lateral stick is held, so
+ * the side the controller picks is decided by a noisy heading and it circles. Distance to the target
+ * is the one signal that cannot be reversed by a lagging estimate, so this arm picks the SIDE by
+ * whether the last 60 frames REDUCED the distance, and keeps the heading only for "turn or not".
+ * Default off: the measured law of 27be stays the default until this arm beats it. */
+static int   s_nav_progress = -1;    /* -1 unparsed, 0 off, 1 progress steering */
+static f32   s_nav_dprev = 0.0f;     /* distance at the last progress decision */
+static int   s_nav_stagnant = 0;     /* consecutive 60-frame windows with no progress */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
  * the engine's action evaluator to see it. One guest frame of latency is irrelevant here. */
@@ -982,6 +996,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_mode = 0;
             s_nav_mode_frames = 0;
             s_nav_escape_dir = -s_nav_escape_dir;
+            s_nav_dprev = 0.0f;   /* re-seed the progress arm: the escape changed the distance */
         }
     } else {
         /* LEFT-stick curvature, not the camera (re-written after p8_ctl1 measured it, 5z 27bc).
@@ -992,6 +1007,40 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * - which is exactly what is still unknown. The RIGHT stick left the player still in 200
          * measured frames, so it is the camera's and this controller does not fight it. */
         sy = 1.0f;
+        if (s_nav_progress < 0) s_nav_progress = getenv("TLS_NAV_PROGRESS") ? 1 : 0;
+        if (s_nav_progress) {
+            /* PROGRESS ARM (TLS_NAV_PROGRESS=1): the SIDE is chosen by whether the distance fell.
+             * Every 60 frames: a loss (> 0.5 units farther) flips the side; three flat windows in a
+             * row (no gain, no loss) is a wall, and the wall escape is the existing mode-2 turn. The
+             * heading still decides WHETHER to turn, so a straight run to the target keeps sx = 0. */
+            if (first && (frame % 60) == 0) {
+                int forced = 0;
+                if (s_nav_dprev > 0.0f) {
+                    f32 dd = s_nav_dprev - dist;      /* > 0: closer than 60 frames ago */
+                    if (dd < -0.5f) {
+                        s_nav_sign = -s_nav_sign;
+                        s_nav_stagnant = 0;
+                    } else if (dd <= 0.5f) {
+                        if (++s_nav_stagnant >= 3) {
+                            s_nav_mode = 2;
+                            s_nav_mode_frames = 0;
+                            s_nav_stagnant = 0;
+                            s_nav_dprev = 0.0f;
+                            forced = 1;
+                        }
+                    } else {
+                        s_nav_stagnant = 0;
+                    }
+                }
+                if (forced) {
+                    s_nav_lat = 0.0f;
+                } else {
+                    s_nav_dprev = dist;
+                    s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
+                }
+            }
+            sx = s_nav_lat;
+        } else {
         /* The lateral decision is HELD for 20 frames: at 60 Hz a bang-bang stick on a noisy heading
          * estimate reverses every sample and the character vibrates instead of turning (p8_drive3). */
         if (first && (frame % 20) == 0) {
@@ -1016,6 +1065,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             }
         } else {
             s_nav_turn_dir = 0; s_nav_turn_frames = 0;
+        }
         }
     }
 

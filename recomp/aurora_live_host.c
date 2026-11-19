@@ -561,6 +561,37 @@ void tls_aurora_dirty_report(void) {
  * mirror is current". */
 void tls_aurora_dirty_frame_begin(void) { dirty_sync(); }
 
+/* TLS_AURORA_FED_DUMP=<dir> (2026-11-19, eighteenth session): write each FIFO frame this host hands
+ * the DLL to <dir>/fed_<n>_f<frame>.bin, BEFORE the DLL parses it. Why: the DLL aborts at boot frame
+ * 8 ("unhandled tcg src 21" - a draw samples a texcoord no texgen produces) INSIDE the s_frame call,
+ * so nothing can be written afterwards. Both feed paths call this, because the shipped path is the
+ * shared-pipe publish and a dump only on the frame-end path captured nothing. Bounded to the first
+ * 40 feeds so a long run cannot fill a disk; inert - one getenv - when unset. */
+static void fed_dump(const uint8_t* buf, size_t len, unsigned long frame) {
+    static int s_env = -1, s_written = 0;
+    if (s_env < 0) {
+        s_env = getenv("TLS_AURORA_FED_DUMP") ? 1 : 0;
+        if (s_env) {
+            printf("[AuroraFed] dumping the first 40 fed frames to %s\n", getenv("TLS_AURORA_FED_DUMP"));
+            fflush(stdout);
+        }
+    }
+    if (!s_env || s_written >= 40) return;
+    const char* dir = getenv("TLS_AURORA_FED_DUMP");
+    char path[600];
+    snprintf(path, sizeof(path), "%s/fed_%03d_f%lu.bin", dir, s_written, frame);
+    FILE* fp = fopen(path, "wb");
+    if (!fp) {
+        printf("[AuroraFed] fopen failed: %s\n", path);
+        fflush(stdout);
+        ++s_written;
+        return;
+    }
+    fwrite(buf, 1, len, fp);
+    fclose(fp);
+    ++s_written;
+}
+
 #else  /* !_WIN32: the whole resync is a Windows/DLL path; the host stubs keep it compilable. */
 void tls_aurora_dirty_report(void) {}
 void tls_aurora_dirty_frame_begin(void) {}
@@ -600,7 +631,29 @@ void tls_aurora_frame_end(uint32_t guest_frame, int at_present) {
      * the counter that lands exactly on `s_to` may then be a frame that issues only EFB copies. */
     if (s_from >= 0 && (long)guest_frame < s_from) { s_len = 0; return; }
     if (s_to >= 0 && (long)guest_frame > s_to + 8) { s_len = 0; return; }
-    if (s_from < 0 && s_len < 4096) { s_len = 0; return; }
+    /* THE SMALL-FRAME DISCARD, AND WHY IT IS NOW A SWITCH (2026-11-19, eighteenth session).
+     * `s_len = 0` here throws away a frame's GX commands *and their state* whenever the frame is
+     * under 4 096 bytes and no range was requested (the gate's default). That is a state-continuity
+     * hole, not a size filter: any XF/BP write in those bytes never reaches aurora, and the first
+     * large frame then inherits a processor that never saw them. It was added with the first live
+     * migration and the gate passed with it for weeks, because in those boots the guest's GXInit
+     * happened to sit in the same frame as the first draw; the boot is DVD-async, so that split is
+     * not fixed (this host rebooted and the frame-8 draw now samples a texcoord whose texgen write
+     * was in a dropped frame - the "unhandled tcg src 21" FATAL).
+     * TLS_AURORA_KEEP_SMALL=1 keeps the bytes (returns without clearing s_len), so the state is
+     * complete and the first feed is the first frame whose CUMULATIVE stream reaches 4 096 bytes.
+     * Default is unchanged so the A/B is an arm, not a re-baseline. */
+    if (s_from < 0 && s_len < 4096) {
+        static int s_keep_small = -1;
+        if (s_keep_small < 0) s_keep_small = getenv("TLS_AURORA_KEEP_SMALL") ? 1 : 0;
+        if (!s_keep_small) {
+            if (getenv("TLS_AURORA_FED_DUMP"))
+                printf("[AuroraFed] discarding frame %u's %zu-byte stream (< 4096, TLS_AURORA_KEEP_SMALL=0)\n",
+                       guest_frame, s_len);
+            s_len = 0;
+        }
+        return;
+    }
 
     /* THE FEED MODEL, and it is the one measured thing this file has changed on (5c.46 AP-BJ).
      *
@@ -634,6 +687,7 @@ void tls_aurora_frame_end(uint32_t guest_frame, int at_present) {
         want = (s_to < 0) ? 1 : ((long)guest_frame >= s_to);
     }
     int draws = 0, copies = 0;
+    fed_dump(s_buf, s_len, (unsigned long)guest_frame);
     dirty_sync();   /* the pages the guest wrote since the last feed, before aurora decodes them */
     s_frame(s_buf, (uint32_t)s_len, want, &draws, &copies);
     /* The readback buffer is reused for every shot; the PPM it is written to is named by the guest
@@ -973,6 +1027,8 @@ int tls_aurora_publish_frame(void) {
         QueryPerformanceCounter(&split_t0);
     }
     dirty_sync();   /* the pages the guest wrote since the last feed, before aurora decodes them */
+    { extern int g_runner_current_frame;
+      fed_dump(s_buf, s_len, (unsigned long)g_runner_current_frame); }
     s_frame(s_buf, (uint32_t)s_len, 1, &draws, &copies);
     s_len = 0;                                  /* consumed: the end-of-present feed sees empty */    if (s_split_on) QueryPerformanceCounter(&split_t1);
     uint32_t w = 0, h = 0;

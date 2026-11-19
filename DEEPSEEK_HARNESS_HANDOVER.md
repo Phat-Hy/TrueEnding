@@ -24969,3 +24969,32 @@ So the field **is** navigable with a closed loop on displacement; the bearing-on
 **What this does NOT yet show:** the arrival attack has not fired, the barrier node has not moved, and no run has yet carried a *successful* navigation into one hit. The next session's step is to let the drive run long enough to close the remaining 534 units - or to seed the controller with the reachable-set rows of 27av as waypoints, since the pocket is the expensive part.
 
 **A note on `p8_drive5`, so it is not misread as a negative.** The 45 000-frame drive was launched to close the remaining 534 units and **was starved rather than run**: with the session's own builds, commits and a `mission_check.ps1` asset preflight competing for the machine, the runner accumulated **78 s of CPU over 15 minutes** and reached only guest 2 280, so it was killed and is **not evidence either way**. `tools/mission_check.ps1` runs `asset_preflight.ps1`, which **launches a runner** - so a `[Nav]` run and a mission check must not overlap, and the long drive needs the machine's frames to itself. The next session's first run is `p8_drive5` re-executed alone.
+
+#### 27bf. `p8_drive5`, RE-RUN ALONE: 342 units net, 395.3 at its best, and a LOOP rather than a walk - and the gate's boot panic is NOT the guest stream
+
+**1. The starved drive, re-run with the machine's frames to itself.** `p8_drive5` (45 000 frames, `-MenuOnly`, the six prefix stick windows, `TLS_NAV` from 14 500, `-Fallback`) completed cleanly: exit 0, **14 of 14 script entries loaded**, handover **1 680**.
+
+| | start (f14 500) | end (f44 980) | best (f31 780) |
+|---|---|---|---|
+| position | `(3.6, 0.0, 21.1)` | `(32.7, 0.0, -319.8)` | **`(189.9, -528.6)`** |
+| distance to the barrier | 857.9 | 619.1 | **395.3** |
+| net displacement | - | 342.1 | ~430 |
+
+Path **10 297.6 units** (3 % of it net), **24 `STUCK` events**, **0 map-transition PCs fired**, arrival never reached. The barrier's node at every dumped frame (25 000 / 32 000 / 39 000 / 44 500) is **`state 1 / durability 30 / threshold 30 / active 1`**, and the world's `var[0xD2] = 1`, `var[0x8C] = 0` - **the barrier was never touched**, so the 63-command reward script never started.
+
+**2. What it corrects about 27be.** 27be read 393 net from (3.6, 21.1) to (109.4, -357.8) as the controller *navigating*. This run shows the same law reaching the same region and then **looping**: the trajectory repeats exact coordinates (`(171.1, -482.9)` at f29 440 **and** f36 460), and between f31 840 and f34 000 the position jumps from `(189.9, -528.6)` to `(-0.8, -562.4)` - 190 units in ~2 000 frames, not a walk. So 393 units was **a loop that happened to end in a better place**, not one-way progress; the honest description of the law is "it reaches the ~500 wall and circles it", and net displacement at the end is *worse* than drive4 (619 vs 534) while its best point is better.
+
+**3. The re-gate on a REBOOTED host does not pass, and the panic is not the FIFO.** The host was rebooted at 18:27 and was idle (GPU 0 %, 210 MHz, 11.5 W) for `tools/invariant.ps1` on the tree's runner. All three attempts failed with **no captures at all** (`the log named 0 (handover -1)`), the run log showing `[aurora FATAL aurora::gfx::gx] unhandled tcg src 21` at boot frame 8. The DLL is the recorded `01D1556C…` and the runner was `485F1A85…`; the abort reproduces on **both present paths** (`TLS_AURORA_SHARED=0` too, so 27bc's note that it clears the fault is **withdrawn**).
+
+The abort was then localised, because a feed instrument was added to **both** host entry points (`tls_aurora_frame_end` and `tls_aurora_publish_frame`; `TLS_AURORA_FED_DUMP` writes the FIFO bytes BEFORE the DLL parses them):
+
+* **no fed frame exists before the abort.** Every `tls_aurora_publish_frame` call logs `live_on=1 len=0`, and neither feed path ever reaches its dump. The only frames before frame 8 are under the **4 096-byte filter** (`if (s_from < 0 && s_len < 4096) { s_len = 0; return; }`), which *discards* their GX state - so the bytes that reach frame 8's end are dropped, and the DLL is handed **nothing**;
+* therefore the FATAL is **not raised by the guest's command stream**. It comes from the DLL's own work with default GX state (`tcgs[i].src` is initialised to `GX_MAX_TEXGENSRC = 21` and only a texgen write lowers it; `shader.cpp:1217` FATALs on it). The stack in the abort trace ends in `RtlExitUserProcess`, i.e. it is raised on the way out of the process, which is consistent with a DLL-internal thread or teardown path, not with a draw being submitted;
+* a **shutdown artifact alone cannot be the whole story**, because the run does not reach its frame budget: the runner exits **3** at frame 8 with no captures. What stops it and what raises the FATAL are still to be separated - the next instrument is a **DLL-side build** that prints the whole `PipelineConfig`/`ShaderConfig` in `validate_shader_config` and `shader.cpp`'s unhandled-src branch, plus the calling thread, and that is a deliberate DLL rebuild.
+
+**4. Instruments added this session (all inert without their env).**
+* `TLS_AURORA_FED_DUMP=<dir>` - writes the first 40 fed FIFO frames, byte-for-byte, on **both** feed paths, before the DLL sees them; `tools/aurora_fed_read.py` walks them (CP descriptors -> vertex sizes -> draws, XF texgen table, and the first draw whose TEV-sampled texcoord has no texgen) and was validated on an existing capture.
+* `TLS_AURORA_KEEP_SMALL=1` - keeps the sub-4 096-byte frames instead of discarding them. This is a real **state-continuity hole** (GXInit can land in a small frame and its XF/BP writes are thrown away), it is switched so the A/B is an arm, and it does **not** by itself explain the boot panic (nothing is fed either way in this boot).
+* `TLS_NAV_PROGRESS=1` - the **progress arm**: the lateral side is chosen by whether the last 60 frames reduced the distance, with three flat windows forcing the existing mode-2 escape; the heading only decides *whether* to turn. Rationale: in `p8_drive5` the 24-frame displacement heading `hd=` swings between +170 and -8 deg while the stick is held, so the law's side is decided by a lagging signal - which is what the loop looks like. Default off.
+
+**Files.** `logs_ap/nav_drive5.log` + `.tsv` (the drive), `logs_ap/gate_nav485.log` (the failing re-gate), `logs_ap/probe_fed0/1/2.log` and `logs_ap/fed_direct*.log` (the feed probes), `build/recomp/aurora_fed0/` (the empty dump that proves the DLL was fed nothing).
