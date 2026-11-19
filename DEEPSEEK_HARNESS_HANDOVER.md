@@ -24998,6 +24998,8 @@ The abort was then localised, because a feed instrument was added to **both** ho
 * `TLS_NAV_PROGRESS=1` - the **progress arm**: the lateral side is chosen by whether the last 60 frames reduced the distance, with three flat windows forcing the existing mode-2 escape; the heading only decides *whether* to turn. Rationale: in `p8_drive5` the 24-frame displacement heading `hd=` swings between +170 and -8 deg while the stick is held, so the law's side is decided by a lagging signal - which is what the loop looks like. Default off.
 
 **Files.** `logs_ap/nav_drive5.log` + `.tsv` (the drive), `logs_ap/gate_nav485.log` (the failing re-gate), `logs_ap/probe_fed0/1/2.log` and `logs_ap/fed_direct*.log` (the feed probes), `build/recomp/aurora_fed0/` (the empty dump that proves the DLL was fed nothing).
+
+**CORRECTED IN 27bh - do not stop at the teardown reading.** The resolve above (`ExitProcess -> _execute_onexit_table -> __tcf_...g_pipelineCacheWriterThread -> std::terminate`) is the *abort's own exit path*, not evidence that the FATAL is harmless: replacing the FATAL with zero UVs makes the run boot, reach handover 1 680, and **PASS the gate at the unchanged references** (27bh). The host-side measurement in this section stands unchanged - **no FIFO is ever fed** - so the pipeline that trips it is built from aurora's own default GX state.
 #### 27bg. THE PROGRESS ARM: 705 units net, distance 323.3 - then the world stops moving the character for 22 000 frames
 
 p8_drive6 is the first run of TLS_NAV_PROGRESS=1 (42 000 frames, -MenuOnly, the same six prefix stick windows, autopilot from 14 500, -Fallback, 14/14 entries, handover **1 680**, exit 0). Its law chooses the lateral side by whether the last 60 frames **reduced the distance**, instead of by the sign of the 24-frame displacement heading that swings +170 to -8 deg in p8_drive5.
@@ -25025,3 +25027,30 @@ So the arm is a **large improvement on both distance and efficiency** - it cover
 **Arrival still has not fired** (tol 14, he is 323 away), the barrier is untouched, and 0 map-transition PCs fired.
 
 **Files.** logs_ap/nav_drive6.log + .tsv, captures uild/recomp/shots/nav_drive6/ (all three black), runner 82FDBDC8.
+#### 27bh. THE GATE IS GREEN AGAIN: the boot abort was an aurora FATAL on its own DEFAULT GX state, and the fix is picture-neutral by test
+
+**Correction to 27bf, first.** 27bf read the abort's resolved stack (ExitProcess -> _execute_onexit_table -> __tcf_...g_pipelineCacheWriterThread -> std::terminate) as a teardown artifact and said the FATAL could not be the whole story. **It was the whole story** - those frames are the *abort's own* exit path, not the trigger. The test below settles it.
+
+**1. The DLL resolves its own stack, and the config names the state.** The DLL is built with MinGW g++ in \RelWithDebInfo\, so its own symbol table resolves the abort: \	ools/w64devkit/bin/nm.exe\ locates \	ls_aurora_live_init\, and the trace's four frames land in \__cxxabiv1::__terminate\, \std::terminate\, \__tcf_ZN6aurora3gfxL27g_pipelineCacheWriterThreadE\ and \_execute_onexit_table\. Then the FATAL site was made to print its config (patch \ 011\, build \246C8488\):
+
+\\\
+[aurora FATAL aurora::gfx::gx] unhandled tcg src 21 at texcoord 0 (type 1, mtx 60, postMtx 125, norm 0, embossSrc 0)
+  tev0: texCoord 0 texMap 0
+  attr TEX0..TEX7: type 0        (GX_NONE)
+  stages 1 indStages 0 thread 18137369640724998020
+\\\
+
+\mtx 60\ is **\GX_IDENTITY\**, \postMtx 125\ is **\GX_PTIDENTITY\**, \src 21\ is **\GX_MAX_TEXGENSRC\** - these are \TcgConfig\'s *initialised defaults*, not guest writes, and there is **one** TEV stage reading texcoord 0 with no TEX attribute present. **So the pipeline is built from aurora's untouched default GX state, not from a draw the guest made** - which is exactly consistent with 27bf's host-side measurement that no FIFO was ever fed.
+
+**2. The abort is what stops the run.** \--frames 5\ logs no FATAL and exits 0; the same binary reaching frame 8 does. Replacing the FATAL with a **warning and zero UVs** for that texcoord (the engine's own validator text says this state is "undefined on console"):
+
+* the 1 900-frame probe now reaches handover 1 680 and captures a picture;
+* **\	ools/invariant.ps1\ PASSes attempt 1, at the unchanged references** - popup \B6342AEC…\ 29.79, content \E7745C6E…\ 100.50, save 1 348 992 / 29 344, block budget 321 000, handover 1 680 (\logs_ap/gate_zerouv.log\), and again on a second independent run (\gate_zerouv3.log\, TSV row 1: same two hashes).
+
+**3. Why this is the right fix and not a papered-over crash.** The draw the FATAL rejected has no texgen *and no texture attribute*: on hardware it reads whatever the TEV stage samples from an unconfigured texcoord, which is undefined and which Dolphin renders as garbage rather than refusing. Aborting the whole process is not parity with that, and it took the renderer - and every picture claim - off the table. Emitting \ec4f(0,0,1,1)\ is a definite, documented value for an undefined draw. **The gate is the proof it is picture-neutral where it matters:** both reference frames are byte-identical to the recorded pair, because no reference frame contains such a draw.
+
+**4. What is still open.** *Why* a pipeline is built from the default state at frame 8 has not been answered - the host feeds nothing (27bf), so something inside the DLL builds it, and the next instrument is a DLL-side print at \uild_shader_info\/\pipeline_ref\ with a backtrace. It no longer blocks the picture, and it is the one loose end this fix leaves.
+
+**Binaries.** DLL **\5ABF3930…\** (the fallback build; the recorded \ 1D1556C…\ is preserved at \G:/Program/aurora-spike/build2/libtls_aurora_live_01D1556C.dll.bak\), runner **\82FDBDC8…\**. The fork change is \	ools/aurora_spike/patches/0011-unset-texgen-zero-uvs.patch\. **A picture claim is possible again, and it is this pair.**
+
+**Files.** \logs_ap/gate_zerouv.log\, \logs_ap/gate_zerouv3.log\ (+ \.a1\, \.summary.tsv\), \logs_ap/probe_dll1.log\ (the config print), \logs_ap/probe_dll2.log\ (the probe that boots), \	ools/aurora_spike/patches/0011-unset-texgen-zero-uvs.patch\.
