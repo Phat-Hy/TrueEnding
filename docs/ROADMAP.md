@@ -28,7 +28,7 @@ The port is **finished** when, on the target laptop, with the retail USA disc im
 
 ---
 
-## 2. Where we are (2026-11-14, phase 2 landed — the measured baseline; runner re-baselined 2026-11-18 to `0FAF9A29…` = `3D0D0EB7` + `TLS_DUMP_AT_PC_EVERY`, gate PASS attempt 1 at the unchanged references, `logs_ap/gate_cadence2.log`; **2026-11-19: the tree's runner is `485F1A85…` = `6A12C819` + `TLS_NAV`, the navigation autopilot — NOT gate-verified, because this host's aurora DLL panics at boot and the unmodified `6A12C819` reproduces it, so `6A12C819` remains the last verified binary until a reboot allows a re-gate**)
+## 2. Where we are (2026-11-14, phase 2 landed — the measured baseline; runner re-baselined 2026-11-18 to `0FAF9A29…` = `3D0D0EB7` + `TLS_DUMP_AT_PC_EVERY`, gate PASS attempt 1 at the unchanged references, `logs_ap/gate_cadence2.log`; **2026-11-19, eighteenth session: the tree's runner is `82FDBDC8…` = `485F1A85` + the feed-dump instrument, the `TLS_AURORA_KEEP_SMALL` switch and `TLS_NAV_PROGRESS` (all inert when unset) - NOT gate-verified, because the gate fails at boot inside the DLL with no FIFO fed (dossier 5z 27bf), and before it the tree's runner was `485F1A85…` = `6A12C819` + `TLS_NAV`, the navigation autopilot — NOT gate-verified, because this host's aurora DLL panics at boot and the unmodified `6A12C819` reproduces it, so `6A12C819` remains the last verified binary until a reboot allows a re-gate**)
 
 | dimension | state | evidence |
 |---|---|---|
