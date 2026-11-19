@@ -786,6 +786,22 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
  * TLS_NAV_PROGRESS=1 selects the PROGRESS ARM (2026-11-19, eighteenth session): the lateral side is
  * chosen by whether the last 60 frames reduced the distance to the target, instead of by the sign of
  * the bearing error.  Default off - 27be's law is the default until the arm beats it on a run.
+ *
+ * TLS_NAV_WAYPOINTS="x,z[;x,z[;...]]" (2026-11-19, nineteenth session, 5z 27bj) makes the target a
+ * LIST instead of one point: each waypoint is one leg of the same progress/escape controller, the
+ * target advances when the player is inside that waypoint's radius (an optional third field,
+ * default max(tol,25)), a leg that cannot be reached is abandoned after `TLS_NAV_WP_TIMEOUT` frames
+ * (default 9 000, 0 = never) with a logged TIMED OUT line, and only the LAST waypoint stops the
+ * character and fires the arrival attack.  Why: four driven runs end at 619 / 534 / 323 / 605 units,
+ * so the law's path is history-dependent and the route has to be seeded (27av's reachable set),
+ * not re-aimed.
+ *
+ * THE JAM SWEEP (2026-11-19, 5z 27bk) is the answer to what the waypoint runs measured: `p8_drive9`
+ * stands on EXACTLY (136.2,-564.5) for 240/480/840/1 200-frame stretches while the pad is written,
+ * and the same at three other points. A position that does not change is a jam, so 180 frames with
+ * under 0.5 units of displacement switches to a SPIRAL (forward + a 45-frame turn, then 75 frames
+ * straight, eight cycles, then the other direction) until displacement returns; it is logged as
+ * `JAM` / `sweep FREED him` / `sweep GAVE UP`. Cheap and input-only.
  * ------------------------------------------------------------------------- */
 #define TLS_NAV_MAX_LOG 60
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
@@ -832,6 +848,50 @@ static f32   s_nav_lat = 0.0f;       /* the held lateral stick decision (see the
 static int   s_nav_progress = -1;    /* -1 unparsed, 0 off, 1 progress steering */
 static f32   s_nav_dprev = 0.0f;     /* distance at the last progress decision */
 static int   s_nav_stagnant = 0;     /* consecutive 60-frame windows with no progress */
+/* WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). The four driven runs end at
+ * 619 / 534 / 323 / 605 units from the barrier: the law reaches the right REGION and then the
+ * history-dependent law takes it somewhere else, so a single bearing to the goal cannot express the
+ * route. `TLS_NAV_WAYPOINTS="x,z[;x,z[;...]]"` walks a LIST: the target is the current waypoint, the
+ * leg controller is the unchanged progress/escape machine, and the target advances when the player
+ * is within the waypoint's radius (an optional third field, default max(tol, 25)). The LAST
+ * waypoint is the only one that can stop the character and fire the arrival attack, so intermediate
+ * points are pass-throughs and never trigger an `A`.
+ *
+ * WHY A TIMEOUT. A waypoint that the terrain will not let him reach would otherwise burn the whole
+ * 20-minute run, and the measured reachable set (27av) is a RING of points 100-400 units away: the
+ * route is whatever corridor opens, not a straight line. `TLS_NAV_WP_TIMEOUT` (frames per leg,
+ * default 9 000, 0 = never) advances the target anyway and says so in the log, so one run still
+ * covers the whole route and the next seeding uses what it measured. This is INPUT only: no guest
+ * memory is written, and with both variables unset the block is one `getenv`. */
+#define TLS_NAV_MAX_WP 16
+static int   s_nav_wp_count = 0;      /* 0 = single-target mode, the law of 27be */
+static f32   s_nav_wp_x[TLS_NAV_MAX_WP], s_nav_wp_z[TLS_NAV_MAX_WP];
+static f32   s_nav_wp_r[TLS_NAV_MAX_WP];   /* 0 = use the default radius */
+static int   s_nav_wp_index = 0;      /* the leg being walked */
+static int   s_nav_wp_from = 0;       /* frame this leg started (0 = not started) */
+static int   s_nav_wp_timeout = 9000;
+static int   s_nav_wp_advances = 0;   /* waypoints passed, reached or timed out */
+/* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
+ * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
+ * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
+ * 0/1/2 - and it does the same at (189.9,-528.6), (171.1,-482.9) and (65.5,-555.1). drive6's
+ * 22 000-frame "freeze" at (249.2,-633.9) is the same thing at its worst. So the failure is not
+ * that the law picks the wrong side: it is that at these points the stick produces NO displacement,
+ * the escape backs out along the same line, and the controller re-enters the identical state.
+ *
+ * A jam is therefore detected directly - no displacement (> 0.5 units) over 180 frames - and
+ * answered with a SPIRAL: hold forward and turn one way for 45 frames, run straight for 75, repeat.
+ * That sweeps the character through every heading while he keeps moving, which is a search the
+ * bang-bang lateral decision cannot express (it can only revisit two headings). The sweep exits the
+ * moment displacement returns (> 8 units over 60 frames) or after 1 200 frames, when the ordinary
+ * law gets the leg back; after eight cycles the turn direction reverses so both spirals are tried.
+ * Input only, like the rest of TLS_NAV. */
+static f32   s_nav_jam_x = 0.0f, s_nav_jam_z = 0.0f;
+static int   s_nav_jam_frame = -1000;
+static int   s_nav_sweep_on = 0, s_nav_sweep_frames = 0, s_nav_sweep_dir = 1, s_nav_sweep_cycles = 0;
+static f32   s_nav_sweep_ref_x = 0.0f, s_nav_sweep_ref_z = 0.0f;
+static int   s_nav_sweep_ref_frame = 0;
+static int   s_nav_jams = 0, s_nav_sweeps = 0;
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
  * the engine's action evaluator to see it. One guest frame of latency is irrelevant here. */
@@ -849,6 +909,59 @@ static f32 nav_wrap_deg(f32 a) {
     while (a > 180.0f) a -= 360.0f;
     while (a <= -180.0f) a += 360.0f;
     return a;
+}
+
+/* Parse `TLS_NAV_WAYPOINTS` - "x,z[;x,z[;x,z,r ...]]" - into the leg list. Semicolon separates
+ * waypoints, a comma separates x from z, and an optional third field is that waypoint's arrival
+ * radius (0 / absent = max(tol, 25)). Junk stops the parse at the last good entry and is REPORTED:
+ * a silently truncated route is the class of defect that produced two sessions of wrong readings
+ * (the 32-entry input-script cap, 5z 27r), so an unparsable tail is loud. */
+static f32 nav_wp_radius(int i) {
+    if (i < 0 || i >= s_nav_wp_count) return s_nav_tol;
+    if (s_nav_wp_r[i] > 0.0f) return s_nav_wp_r[i];
+    return (s_nav_tol > 25.0f) ? s_nav_tol : 25.0f;
+}
+
+static void tls_nav_parse_waypoints(void) {
+    s_nav_wp_count = 0;
+    const char* e = getenv("TLS_NAV_WAYPOINTS");
+    if (!e || !*e) return;
+    const char* p = e;
+    int stopped = 0;
+    while (*p && s_nav_wp_count < TLS_NAV_MAX_WP) {
+        char* end = NULL;
+        f32 x = strtof(p, &end);
+        if (end == p) { stopped = 1; break; }
+        p = end;
+        if (*p != ',') { stopped = 1; break; }
+        f32 z = strtof(p + 1, &end);
+        if (end == p + 1) { stopped = 1; break; }
+        p = end;
+        f32 r = 0.0f;
+        if (*p == ',') {
+            f32 v = strtof(p + 1, &end);
+            if (end == p + 1) { stopped = 1; break; }   /* "x,z," with no number is a typo */
+            r = v;
+            p = end;
+        }
+        s_nav_wp_x[s_nav_wp_count] = x;
+        s_nav_wp_z[s_nav_wp_count] = z;
+        s_nav_wp_r[s_nav_wp_count] = r;
+        s_nav_wp_count++;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p == '\0') break;
+        if (*p == ';') { p++; continue; }
+        stopped = 1;
+        break;
+    }
+    if (s_nav_wp_count >= TLS_NAV_MAX_WP && *p && *p != ';')
+        stopped = 1;
+    printf("[Nav] waypoints: %d leg(s)", s_nav_wp_count);
+    for (int i = 0; i < s_nav_wp_count; i++)
+        printf(" %d:(%.1f,%.1f) r%.0f", i, s_nav_wp_x[i], s_nav_wp_z[i], nav_wp_radius(i));
+    printf(" timeout %d frame(s)%s\n", s_nav_wp_timeout,
+           stopped ? " - STOPPED at an unparsable entry, the list above is what will be driven" : "");
+    fflush(stdout);
 }
 
 static void tls_nav_parse(void) {
@@ -870,6 +983,14 @@ static void tls_nav_parse(void) {
            s_nav_observe ? "OBSERVE ONLY (logs the trajectory, writes no stick)"
                          : "left-stick curvature controller, sign learned");
     fflush(stdout);
+    {
+        const char* to = getenv("TLS_NAV_WP_TIMEOUT");
+        if (to && *to) {
+            int v = atoi(to);
+            if (v >= 0) s_nav_wp_timeout = v;
+        }
+    }
+    tls_nav_parse_waypoints();
 }
 
 /* Returns 1 when it drove the stick this frame. */
@@ -912,8 +1033,57 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         !(pz > -1.0e5f && pz < 1.0e5f))
         return 0;
 
+    /* THE LEG'S TARGET (2026-11-19, 5z 27bj): the single goal, or the current waypoint. The list is
+     * walked by ADVANCING here, before the bearing is computed, so `want`/`err`/`dist` all describe
+     * the leg the character is on. The advance is a pure decision on his own position - no guest
+     * write - and it resets exactly the state the leg controller owns (the stall reference, the
+     * progress arm's previous distance, the mode machine and the held lateral value), so a new leg
+     * starts from a clean slate instead of inheriting the previous leg's escape. */
+    if (s_nav_wp_count > 0) {
+        if (s_nav_wp_index >= s_nav_wp_count) s_nav_wp_index = s_nav_wp_count - 1;
+        if (s_nav_wp_from == 0) s_nav_wp_from = frame;
+        s_nav_tx = s_nav_wp_x[s_nav_wp_index];
+        s_nav_tz = s_nav_wp_z[s_nav_wp_index];
+    }
     f32 dx = s_nav_tx - px, dz = s_nav_tz - pz;
     f32 dist = sqrtf(dx * dx + dz * dz);
+
+    if (s_nav_wp_count > 0 && first) {
+        const int last = (s_nav_wp_index >= s_nav_wp_count - 1);
+        const f32 radius = last ? s_nav_tol : nav_wp_radius(s_nav_wp_index);
+        int advance = 0, timed_out = 0;
+        if (dist <= radius) {
+            if (!last) advance = 1;
+        } else if (!last && s_nav_wp_timeout > 0 &&
+                   frame - s_nav_wp_from >= s_nav_wp_timeout) {
+            advance = 1;
+            timed_out = 1;
+        }
+        if (advance) {
+            const int done = s_nav_wp_index;
+            printf("[Nav] f%d WAYPOINT %d/%d %s at (%.1f,%.1f) d=%.1f (r=%.0f, leg %d frames)",
+                   frame, done + 1, s_nav_wp_count, timed_out ? "TIMED OUT" : "reached",
+                   px, pz, dist, radius, frame - s_nav_wp_from);
+            s_nav_wp_index = done + 1;
+            s_nav_wp_advances++;
+            s_nav_wp_from = frame;
+            s_nav_tx = s_nav_wp_x[s_nav_wp_index];
+            s_nav_tz = s_nav_wp_z[s_nav_wp_index];
+            printf(" -> next (%.1f,%.1f) r%.0f\n", s_nav_tx, s_nav_tz,
+                   nav_wp_radius(s_nav_wp_index));
+            fflush(stdout);
+            s_nav_mode = 0; s_nav_mode_frames = 0;
+            s_nav_dprev = 0.0f; s_nav_stagnant = 0;
+            s_nav_ref_x = px; s_nav_ref_z = pz; s_nav_ref_frames = 0;
+            s_nav_lat = 0.0f;
+            /* A new leg is a new search: forget the previous leg's jam and cancel its sweep. */
+            s_nav_sweep_on = 0;
+            s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
+            dx = s_nav_tx - px; dz = s_nav_tz - pz;
+            dist = sqrtf(dx * dx + dz * dz);
+        }
+    }
+
     f32 have = atan2f(fx, fz) * 57.2957795f;
     f32 want = atan2f(dx, dz) * 57.2957795f;
     /* the heading the controller actually closes on: the OBSERVED movement, once there is any */
@@ -956,6 +1126,70 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             fflush(stdout);
         }
         return 1;
+    }
+
+    /* JAM DETECTION AND THE SPIRAL SWEEP (5z 27bk), advanced once per frame. A jam is a POSITION
+     * that does not change while the pad is written - measured, not inferred: drive9 sits on
+     * (136.2,-564.5) for 1 200-frame stretches. It is checked on the same 180-frame window whether
+     * or not a sweep is running, because the escape's own back-out can leave him on the same spot. */
+    if (first) {
+        if (frame - s_nav_jam_frame >= 180) {
+            f32 jm = sqrtf((px - s_nav_jam_x) * (px - s_nav_jam_x) +
+                           (pz - s_nav_jam_z) * (pz - s_nav_jam_z));
+            if (!s_nav_sweep_on && jm < 0.5f) {
+                s_nav_sweep_on = 1;
+                s_nav_sweep_frames = 0;
+                s_nav_sweep_cycles = 0;
+                s_nav_sweep_ref_x = px; s_nav_sweep_ref_z = pz;
+                s_nav_sweep_ref_frame = frame;
+                s_nav_jams++;
+                printf("[Nav] f%d JAM at (%.1f,%.1f) - %.1f units in 180 frames; spiralling (dir %d)\n",
+                       frame, px, pz, jm, s_nav_sweep_dir);
+                fflush(stdout);
+                s_nav_dprev = 0.0f;
+                s_nav_stagnant = 0;
+            }
+            s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
+        }
+        if (s_nav_sweep_on) {
+            s_nav_sweep_frames++;
+            /* Eight cycles (960 frames) of the same spiral is a half-turn sweep; reversing then
+             * covers the headings the first direction could not reach. */
+            if ((s_nav_sweep_frames % 120) == 0 &&
+                ++s_nav_sweep_cycles >= 8) {
+                s_nav_sweep_cycles = 0;
+                s_nav_sweep_dir = -s_nav_sweep_dir;
+            }
+            /* The sweep's own reference, so the jam window above cannot move it: it exits when the
+             * character has covered > 8 units in 60 frames (he is moving again) or after 1 200
+             * frames (the spiral did not find a heading, so the ordinary law gets the leg back). */
+            f32 sm = sqrtf((px - s_nav_sweep_ref_x) * (px - s_nav_sweep_ref_x) +
+                           (pz - s_nav_sweep_ref_z) * (pz - s_nav_sweep_ref_z));
+            if (frame - s_nav_sweep_ref_frame >= 60) {
+                if (sm > 8.0f) {
+                    printf("[Nav] f%d sweep FREED him: %.1f units in 60 frames at (%.1f,%.1f)\n",
+                           frame, sm, px, pz);
+                    fflush(stdout);
+                    s_nav_sweep_on = 0;
+                    s_nav_sweeps++;
+                    s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
+                    s_nav_dprev = 0.0f; s_nav_stagnant = 0;
+                    s_nav_mode = 0; s_nav_mode_frames = 0;
+                    s_nav_ref_x = px; s_nav_ref_z = pz; s_nav_ref_frames = 0;
+                } else {
+                    s_nav_sweep_ref_x = px; s_nav_sweep_ref_z = pz;
+                    s_nav_sweep_ref_frame = frame;
+                }
+            }
+            if (s_nav_sweep_on && s_nav_sweep_frames >= 1200) {
+                printf("[Nav] f%d sweep GAVE UP after %d frames at (%.1f,%.1f) - back to the leg law\n",
+                       frame, s_nav_sweep_frames, px, pz);
+                fflush(stdout);
+                s_nav_sweep_on = 0;
+                s_nav_sweeps++;
+                s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
+            }
+        }
     }
 
     /* stuck / mode machine, advanced once per frame */
@@ -1069,6 +1303,17 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         }
     }
 
+    /* THE SPIRAL SWEEP OVERRIDES THE LEG LAW while it runs (5z 27bk): forward plus a 45-frame turn,
+     * then 75 frames straight, repeated. Every cycle ends at a new heading, which is the one thing
+     * the bang-bang lateral decision cannot do. */
+    if (s_nav_sweep_on) {
+        const int ph = s_nav_sweep_frames % 120;
+        sy = 1.0f;
+        sx = (ph < 45) ? (f32)s_nav_sweep_dir : 0.0f;
+        s_nav_mode = 0;
+        s_nav_mode_frames = 0;
+    }
+
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;
 
     if (first && frame - s_nav_log_frame >= TLS_NAV_MAX_LOG) {
@@ -1078,9 +1323,18 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * rather than assumed equal. */
         f32 px2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899110u) : 0.0f;
         f32 pz2 = resolve_guest_pointer(ctx, 0x80899118u) ? nav_f32(ctx, 0x80899118u) : 0.0f;
-        printf("[Nav] f%d p=(%.1f,%.1f,%.1f) p2=(%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f hd=%.1f lx=%.0f rx=%.0f mode=%d\n",
+        printf("[Nav] f%d p=(%.1f,%.1f,%.1f) p2=(%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f hd=%.1f lx=%.0f rx=%.0f mode=%d",
                frame, px, py, pz, px2, pz2, dist, err, have,
                s_nav_have_heading ? s_nav_heading : have, sx, srx, s_nav_mode);
+        /* The leg is APPENDED (5z 27bj) so tools/nav_read.py's regex, which is not end-anchored,
+         * keeps parsing this line unchanged - and a run's leg history is read off the same rows as
+         * its trajectory. Absent when no waypoint list was given, so an old log reads as before. */
+        if (s_nav_wp_count > 0)
+            printf(" wp=%d/%d t=(%.1f,%.1f) adv=%d", s_nav_wp_index + 1, s_nav_wp_count,
+                   s_nav_tx, s_nav_tz, s_nav_wp_advances);
+        if (s_nav_jams > 0 || s_nav_sweep_on)
+            printf(" jam=%d sw=%d%s", s_nav_jams, s_nav_sweeps, s_nav_sweep_on ? " SWEEP" : "");
+        printf("\n");
         fflush(stdout);
     }
     return 1;

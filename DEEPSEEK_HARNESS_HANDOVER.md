@@ -2,6 +2,23 @@
 
 ## NEXT SESSION — START HERE
 
+
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-20, twentieth session entry point — THE WAYPOINT LAYER IS GATE-VERIFIED, THE FIRST LEG IS 583 UNITS IN 1 062 FRAMES, AND THE WALK IS NOW BLOCKED AT FOUR FIXED POINTS WHERE THE STICK MOVES HIM NOT AT ALL.)**
+>
+> **1. STATE.** Runner **`CE89E2F1…`** (waypoint layer) is **gate PASS attempt 1 at the UNCHANGED references** — popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344, handover 1 680 (`logs_ap/gate_waypoints.log`), DLL `5ABF3930…`. Runner **`B89FCBCB…`** (= `CE89E2F1` + the JAM SWEEP) is built and **NOT gate-verified**: its first gate run failed on a **loaded host** (content f2 800 matched exactly, only the popup was black `847B7F79`; `host_quiet.ps1` FAIL, NieR Replicant at 213 % of a core, GPU 40 %). **Gate `B89FCBCB` before quoting it.**
+>
+> **2. WHAT THE WAYPOINT LAYER DOES, AND HOW TO USE IT.** `TLS_NAV_WAYPOINTS="x,z[;x,z[;...]]"`: the autopilot's target is a **list**, each waypoint is one leg of the unchanged progress/escape law, the target advances when the player is inside that waypoint's radius (optional third field, default `max(tol,25)`), a leg the terrain will not allow is abandoned after `TLS_NAV_WP_TIMEOUT` frames (default 9 000, `0` = never) with a logged `TIMED OUT`, and **only the last waypoint stops the character and fires the arrival attack**. `tools/nav_auto.ps1 -Waypoints '...' [-WpTimeout n]` validates the list before launching and **defaults to the progress arm** (`-HeadingLaw` restores 27be); `tools/nav_read.py` prints the route and every leg. One short smoke run validates the whole mechanism (`logs_ap/nav_wpsmoke.log`).
+>
+> **3. THE FIRST LEG IS FAST AND EVERYTHING AFTER IT LOOPS.** `p8_drive8` (50 000 frames, `-MenuOnly`, from 14 000, route `109.4,-357.8 ; 252,-638.7 ; 410,-630 ; 574.7,-619.1`, 7 000-frame timeout, handover 1 680): leg 1 **reached at f15 062, d = 23.3, 1 062 frames**; legs 2 and 3 **TIMED OUT**; net **538.5**, final distance **396.4**, path 11 383 (5 % net), 19 `STUCK`, four non-black captures (luma 44.51 / 53.83 / 69.06 / 120.68), barrier untouched, 0 transitions. `p8_drive9` (corridor-seeded `186,-584.7 ; 224,-599.4 ; 290,-630 ; 400,-625 ; 574.7,-619.1`, 6 000-frame timeout) advanced **four legs, all by timeout**, closest approach to the corridor mouth **79.2**.
+>
+> **4. THE BLOCKER IS A POSITIONAL JAM, NOT A BAD BEARING.** `p8_drive9` stands on **EXACTLY `(136.2,-564.5)`** for 240, 480, 840 and **1 200-frame** stretches (and at `(189.9,-528.6)`, `(171.1,-482.9)`, `(65.5,-555.1)`) with `lx` written every poll and the mode machine cycling 0/1/2. **drive6's 22 000-frame "freeze" at `(249.2,-633.9)` is the same phenomenon at its extreme** — which is why the held `A` in `p8_drive7` neither froze nor freed him: that run never revisited the place. **The east corridor is nevertheless WALKED, not scripted**: `p8_drive6` goes `(163,-556) y=5 → (186,-585) → (224,-599) → (250,-642)` at 0.4-0.6 u/frame on a slope (y rises to 5 and returns), so those points are a legitimate waypoint chain.
+>
+> **5. THE SWEEP, AND WHAT TO DO FIRST, IN ORDER.** (1) **Gate `B89FCBCB` on an idle host** (`pwsh tools/host_quiet.ps1` AND `nvidia-smi`), then (2) **`p8_drive10`**: the corridor route with the sweep armed — `pwsh tools/nav_auto.ps1 -Tag drive10 -Frames 50000 -MenuOnly -Tol 14 -WpTimeout 6000 -Waypoints '109.4,-357.8;160,-556;224,-599.4;350,-620;574.7,-619.1'` — and read `JAM` / `sweep FREED him` / `sweep GAVE UP` together with the leg lines. (3) If the sweep frees him, drive to the barrier and let the **arrival attack** fire (it has **never** fired; tol 14, `A` eight frames in forty). (4) If it does not, the next instrument is not another law: **read the live player actor, not quest 2624's target**, so "the character is jammed" and "the readout is stale" can be told apart (27bg's open question).
+>
+> **RULES THIS SESSION ADDS.** (i) **A "freeze" is a positional jam until proven otherwise** — check whether the stick produces *any* displacement at the point before blaming the law or the game. (ii) **A loaded host can black the popup frame while the content frame matches exactly**; a gate verdict needs the host check AND the content hash, not just "it failed". (iii) **The leg/timeout lines are the readable form of a navigation run** — three labelled legs beat one blurred path, which is why the waypoints repaid their cost even before they worked. (iv) The arrival attack is **last-waypoint-only** by construction; a pass-through waypoint cannot fire an `A`.
+
+---
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-19, eighteenth session entry point — THE FIELD IS PLAYABLE AND THE CHARACTER CAN BE NAVIGATED 393 UNITS; THE WALK TO THE GATE IS THE REMAINING JOB, NOT THE CONTROL MODEL.)**
 >
 > **1. THE TWO THINGS THAT BLOCKED EVERY PREVIOUS SESSION WERE BOTH INSTRUMENTS, NOT THE GAME.**
@@ -25069,3 +25086,92 @@ p8_drive7 is the same progress arm on the **aurora** renderer (24 000 frames, -M
 **5. What is left, and it is a navigation problem again.** The four driven runs end at distance **619 / 534 / 323 / 605** - the law's trajectory is history-dependent and chaotic, and a single 20-minute run cannot be steered by trial. The next lever is the one 27be already named: **seed the controller with waypoints** (27av's reachable-set rows), so a run follows a known corridor instead of re-deriving it; and, for drive6's freeze specifically, log the player's live transform next to quest 2624's target so "the character is frozen" and "the readout is stale" can be told apart.
 
 **Files.** logs_ap/nav_drive7.log + dumps, captures uild/recomp/shots/nav_drive7/ (three non-black, increasing luma), runner 82FDBDC8 / DLL 5ABF3930 (the gate-green pair).
+
+#### 27bj. WAYPOINTS: a list walked as legs, a gate-verified instrument, and the pocket is a LOOP of four points - with the east corridor measured
+
+**1. Why a list instead of another bearing.** 27bi ended with four driven runs at distance **619 / 534 / 323 / 605** from the barrier: the law is history-dependent, so aiming at the goal again only samples one more chaotic trajectory. `TLS_NAV_WAYPOINTS` makes the target a **list**: each waypoint is one leg of the *unchanged* progress/escape controller, the target advances when the player is inside that waypoint's radius (an optional third field; default `max(tol,25)`), a leg that the terrain will not allow is abandoned after `TLS_NAV_WP_TIMEOUT` frames (default 9 000; `0` = never) with a logged `TIMED OUT`, and **only the last waypoint stops the character and fires the arrival attack**. Advancing resets exactly the state the leg controller owns (stall reference, progress-arm distance, mode machine, held lateral value), so a new leg does not inherit the previous leg's escape.
+
+It is **input only** - no guest memory is written - and it is inert when unset: **gate PASS attempt 1 at the unchanged references** on the new binary `CE89E2F1…` (`logs_ap/gate_waypoints.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), DLL `5ABF3930…`. The old binary `82FDBDC8…` is preserved at `logs_ap/runner_backup/tls_runner_82FDBDC8.exe`.
+
+**2. The instrument is validated before it is used.** A 2 400-frame smoke run with a 3-point route and a 300-frame timeout prints the route, advances on the timeout and shows the new `[Nav]` field:
+
+```
+[Nav] waypoints: 3 leg(s) 0:(20.0,30.0) r25 1:(30.0,40.0) r25 2:(574.7,-619.1) r25 timeout 300 frame(s)
+[Nav] f1300 WAYPOINT 1/3 TIMED OUT at (0.0,0.0) d=36.1 (r=25, leg 300 frames) -> next (30.0,40.0) r25
+[Nav] f1300 p=(0.0,0.0,0.0) ... mode=0 wp=2/3 t=(30.0,40.0) adv=1
+```
+
+So the parse, the advance, the reset and the log are all exercised by a one-minute run rather than discovered inside a 25-minute one (`logs_ap/nav_wpsmoke.log`). `tools/nav_auto.ps1` gained `-Waypoints`/`-WpTimeout`, **validates the list before launching** (a missing semicolon that still parses would silently drive a different route for 25 minutes), and now **defaults to the progress arm** (`-HeadingLaw` restores 27be's law); `tools/nav_read.py` prints the route and every leg change, `TIMED OUT` included.
+
+**3. `p8_drive8`: the first waypoint is a 1 062-frame walk, and everything after it loops.** 50 000 frames, `-MenuOnly`, autopilot from 14 000, route `109.4,-357.8 ; 252,-638.7 ; 410,-630 ; 574.7,-619.1`, 7 000-frame leg timeout, handover **1 680**, exit 0, aurora (no fallback).
+
+| | value |
+|---|---|
+| leg 1 `(109.4,-357.8)` | **reached at f15 062, d = 23.3, 1 062 frames** (drive4 spent a whole 30 000-frame run to end at that point) |
+| leg 2 `(252,-638.7)` | **TIMED OUT** at f22 062 at `(138.5,-562.7)`, d = 136.6 |
+| leg 3 `(410,-630)` | **TIMED OUT** at f29 062 at `(189.4,-528.1)`, d = 243.0 |
+| final leg | from f29 062 to f49 940, ended `(188.5,-529.7)` |
+| net / final distance | **538.5 / 396.4** |
+| path | 11 383.1 units (5 % of it net), 19 `STUCK` |
+| captures (20 000 / 30 000 / 40 000 / 49 000) | luma **44.51 / 53.83 / 69.06 / 120.68**, all different, none black |
+| barrier node / `var[0xD2]` at 20 000-48 000 | `state 1 / durability 30 / threshold 30 / active 1`, `var[0xD2]=1`, `var[0x8C]=0` |
+| map-transition PCs | **0** |
+
+**4. What it measures, stated narrowly.** The first waypoint is a *measurable* corridor: 1 062 frames, d = 23.3, no stall. **The pocket after it is a closed loop**, and the same four coordinates repeat across runs - `(136.1,-362.9)`, `(136.2,-564.5)`, `(171.1,-482.9)`, `(189.9,-528.6)` - which are exactly the points 27be/27bf named from `p8_drive5`. So drive8's 35 000 driven frames after leg 1 are **the same loop drive5 walked**, not a new failure: the law's lateral side keeps flipping at the pocket's walls and carries him up and down a ~200-unit corridor. **The timeout is what made this readable in one run** (three labelled legs, three leg positions, one final position) instead of one blurred trajectory.
+
+**5. And drive6's east corridor is WALKED, not scripted.** Re-reading `p8_drive6`'s own series around its escape (f19 720-20 020) separates "the world moved him" from "he walked":
+
+| frame | position | note |
+|---|---|---|
+| 19 720 | `(163.6, y 5.0, -555.8)` | **y = 5** - he is on a slope, not on the flat |
+| 19 780 | `(186.0, 0.0, -584.7)` | 35.7 units in 60 frames = 0.60 u/frame (downhill) |
+| 19 840 | `(224.0, y 5.0, -599.4)` | 41.0 units in 60 frames |
+| 19 900 | `(236.3, y 0.9, -622.6)` | 25.7 units |
+| 19 960 | `(250.2, 0.0, -642.2)` | 24.4 units |
+| 20 020 - 41 500 | `(249.2, -633.9)` **frozen** | the 27bg freeze begins here |
+
+`y` rises to 5 and comes back to 0, the rate is inside the dossier's measured walk band (0.22-0.52 u/frame, and downhill is faster), and the `[Nav]` rows in that window show ordinary `mode=0` with `lx=±1` - so **the east passage at `(163,-556) → (250,-642)` is a walk down a slope**, and the freeze begins only after it. That makes the corridor a legitimate waypoint chain, and it is the route the next drive is seeded with.
+
+**Files.** `logs_ap/nav_wpsmoke.log`, `logs_ap/nav_drive8.log` + `.tsv`, `build/recomp/shots/nav_drive8/` (four non-black captures), `logs_ap/gate_waypoints.log`, runner `CE89E2F1…`, DLL `5ABF3930…`.
+
+#### 27bk. `p8_drive9` AND THE JAM: the character stands still on EXACT coordinates and the escape re-enters the same state - the spiral sweep, built and not yet gated
+
+**1. The corridor-seeded route, and it never leaves the pocket.** `p8_drive9` (54 000 frames, `-MenuOnly`, autopilot from 14 000, route `186,-584.7 ; 224,-599.4 ; 290,-630 ; 400,-625 ; 574.7,-619.1`, 6 000-frame leg timeout, handover **1 680**, exit 0) advanced four legs, **all four by timeout**:
+
+| leg | target | where the timeout found him | distance |
+|---|---|---|---|
+| 1 | `(186,-584.7)` | f20 000 `(90.6,-544.4)` | 103.6 |
+| 2 | `(224,-599.4)` | f26 000 `(189.5,-528.1)` | **79.2** (the closest any run has come to the corridor mouth) |
+| 3 | `(290,-630)` | f32 000 `(136.2,-564.5)` | 167.2 |
+| 4 | `(400,-625)` | f38 000 `(136.2,-564.5)` | 270.6 |
+
+Coverage of the whole driven span: **x ∈ [-46.5, 189.9], z ∈ [-564.5, -46.4]** - drive8's box exactly, and the most-visited point is `(136,-564)` with **118 samples = 7 080 frames**. So the waypoint list changes which pocket point he reaches and not whether he leaves it.
+
+**2. The stall is a POSITIONAL JAM, and it is the same thing as drive6's freeze.** Compressing the series into runs of identical position:
+
+| frames | length | position | modes |
+|---|---|---|---|
+| 18 620-19 100 | 480 | `(136.2,-564.5)` | 0, 2 |
+| 20 480-20 720 | 240 | `(136.2,-564.5)` | 0, 2 |
+| 23 600-24 800 | **1 200** | `(136.2,-564.5)` | 0, 2 |
+| 28 520-28 820 | 300 | `(136.2,-564.5)` | 0, 1, 2 |
+| 31 460-32 300 | 840 | `(136.2,-564.5)` | 0, 2 |
+| 33 920-35 120 | **1 200** | `(136.2,-564.5)` | 0, 2 |
+| 36 080-36 380 | 300 | `(189.9,-528.6)` | 0 |
+| 41 480-41 660 | 180 | `(65.5,-555.1)` | 0 |
+
+The position does not change **at all** for hundreds of frames while `lx` is written every poll and the mode machine runs through 0/1/2. That is not a bad bearing: it is a place where the stick produces no displacement, and the escape - `LDOWN` for 90 frames, then a fixed 110-frame turn - backs him out along the same line and returns him to the same state. **drive6's 22 000-frame freeze at `(249.2,-633.9)` is the same phenomenon at its extreme** (it entered a state the escape never left), which also explains why the held `A` in `p8_drive7` neither froze nor freed him: that run never revisited the place.
+
+**3. What a jam needs is a heading he has not tried.** The bang-bang lateral decision can only express "hold left", "hold right" or "straight", so at a jam it re-tests the same two directions. The **spiral** is the smallest change that sweeps headings: hold forward, turn one way for 45 frames, run straight for 75, repeat eight times, then reverse the turn direction. It is entered by a direct measurement - **180 frames with under 0.5 units of displacement** - and left the moment displacement returns (> 8 units over 60 frames) or after 1 200 frames, when the ordinary leg law gets the character back. Every transition is logged (`JAM`, `sweep FREED him`, `sweep GAVE UP`) and the `[Nav]` row gained `jam=`/`sw=`/`SWEEP`.
+
+**4. It is built and it is NOT a verified binary yet - and the first gate run says why that sentence has to be written down.** Runner `B89FCBCB…`:
+
+* the first `invariant.ps1` run **FAILED**: content f2 800 **matched `E7745C6E…` exactly**, but the popup read **`847B7F79…`, luma 0.00** - the dossier's known black "camera inside rock" frame;
+* the host was **not idle** - `host_quiet.ps1` FAIL with **NieR Replicant at 213 % of a core**, `nvidia-smi` at **40 % / 2 055 MHz / 42.66 W**, i.e. a running game;
+* and the change is inert with `TLS_NAV` unset (the parse sets `s_nav_state = 0` and `tls_nav_apply` returns before it reads anything), which is exactly what the matched content frame shows.
+
+So the failure is a **loaded host**, which the project's own rule says is not a verdict. `B89FCBCB` is marked **instrument-only, not gate-verified** in `AGENTS.md` and in the roadmap baseline, and the next session's first action is `pwsh tools/invariant.ps1` on an idle host. **`CE89E2F1` - the waypoint layer alone - is gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_waypoints.log`), so the waypoint work is a verified instrument and only the sweep is pending.
+
+**5. What this session changed about the walk's description.** It is no longer "a chaotic path that needs waypoints": a waypoint list moves the character **583 units in 1 062 frames** on its first leg (a rate no earlier run approached), and the failure that remains is **four fixed points where the character does not move under any stick input**. That is a local-search problem at a handful of coordinates, and the spiral is the first instrument aimed at it rather than at the route.
+
+**Files.** `logs_ap/nav_drive9.log` + `.tsv`, `build/recomp/shots/nav_drive9/`, `logs_ap/gate_swEEP.log` (the loaded-host failure), `recomp/replacements.c` (the `TLS_NAV_WAYPOINTS` / jam / sweep block), `tools/nav_auto.ps1` (`-Waypoints`, `-WpTimeout`, progress default), `tools/nav_read.py` (route + legs).

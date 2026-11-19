@@ -22,6 +22,9 @@
     Usage:
         pwsh tools/nav_auto.ps1                       # the walk, 30 000 frames, target the gate
         pwsh tools/nav_auto.ps1 -Tag auto2 -Tol 25    # a looser arrival for a first look
+        # a waypoint route (5z 27bj) - the progress arm is the default with it:
+        pwsh tools/nav_auto.ps1 -Tag drive8 -Frames 42000 -MenuOnly -Tol 14 `
+            -Waypoints '3.6,21.1;109.4,-357.8;252,-638.7;574.7,-619.1'
 #>
 param(
     [string]$Target = '574.7,-619.1',
@@ -31,6 +34,20 @@ param(
     [string]$Tag = 'auto1',
     [string]$Shots = '14500,20000,25000,29500',
     [string]$DumpFrames = '20000:24000:28000:29900',
+    # WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). A route instead of one bearing:
+    # "x,z;x,z;x,z[,r]" - semicolon-separated, an optional third field is that leg's arrival radius.
+    # The autopilot's target becomes the current waypoint, the progress/escape law is unchanged
+    # between them, and ONLY the last waypoint stops the character and fires the arrival attack.
+    # Seed it with the measured reachable set (27av: the ring of points 100-400 units out) and then
+    # push toward the barrier: `-Waypoints '3.6,21.1;109.4,-357.8;252,-638.7'`.
+    [string]$Waypoints = '',
+    # Frames a single leg may take before its target is abandoned with a logged TIMED OUT line
+    # (0 = never). A waypoint the terrain will not allow otherwise costs the whole run.
+    [int]$WpTimeout = 9000,
+    # PROGRESS ARM (5z 27bg): choose the lateral side by whether the last 60 frames reduced the
+    # distance instead of by the sign of the bearing error. Measured the better law (705 units net
+    # against 342), so it is the default for a waypoint drive; -HeadingLaw restores 27be's law.
+    [switch]$HeadingLaw,
     # Renderer knobs, passed straight to shot_arm.ps1. Added 2026-11-19 after the SHIPPED shared
     # present started panicking at boot frame 8 on this host ("unhandled tcg src 21"): the same fault
     # reproduces on the pre-change, gate-verified binary 6A12C819, and TLS_AURORA_SHARED=0 clears it -
@@ -67,6 +84,12 @@ $menu8 = '600-612:A,900-912:A,1200-1212:A,1440-1452:UP,1500-1512:A,1600-1612:A,1
 
 $env:TLS_NAV = "$Target,$From,$Tol"
 if ($Observe) { $env:TLS_NAV += ',1' }
+# WAYPOINTS (5z 27bj): the route replaces the single bearing; the target handed to TLS_NAV is still
+# parsed (and is what the final leg would be if the list ran out), but the list is what is driven.
+Remove-Item Env:\TLS_NAV_WAYPOINTS -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_PROGRESS -ErrorAction SilentlyContinue
+if ($Waypoints) { $env:TLS_NAV_WAYPOINTS = $Waypoints; $env:TLS_NAV_WP_TIMEOUT = "$WpTimeout" }
+if (-not $HeadingLaw) { $env:TLS_NAV_PROGRESS = '1' }
 # The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
 # object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
 $env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"
@@ -80,6 +103,22 @@ if ($Leg) { $spec = "$spec,$Leg" }
 
 Write-Host "nav_auto: target=$Target from=$From tol=$Tol frames=$Frames observe=$Observe"
 Write-Host "nav_auto: TLS_NAV=$env:TLS_NAV"
+if ($Waypoints) {
+    Write-Host "nav_auto: TLS_NAV_WAYPOINTS=$env:TLS_NAV_WAYPOINTS timeout=$env:TLS_NAV_WP_TIMEOUT"
+    # THE ROUTE IS VALIDATED HERE, not inside the runner: the runner's parser stops at the first
+    # unparsable entry (and says so), but a typo that still parses - e.g. a missing semicolon making
+    # one waypoint out of two numbers - would silently drive a different route for 20 minutes.
+    $bad = @()
+    foreach ($e in ($Waypoints -split ';')) {
+        if ($e.Trim() -eq '') { continue }
+        if ($e -notmatch '^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*(,\s*-?\d+(\.\d+)?\s*)?$') { $bad += $e }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Host ("FAIL: -Waypoints entries are not 'x,z' or 'x,z,r': {0}" -f ($bad -join ' | ')) -ForegroundColor Red
+        exit 2
+    }
+}
+Write-Host ("nav_auto: steering = {0}" -f $(if ($HeadingLaw) { 'HEADING LAW (27be)' } else { 'PROGRESS ARM (27bg)' }))
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the

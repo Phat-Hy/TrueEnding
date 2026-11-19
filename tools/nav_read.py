@@ -83,10 +83,21 @@ def main():
     arrived = [l for l in text.splitlines() if '[Nav] ARRIVED' in l]
     flips = [l for l in text.splitlines() if 'flipping sign' in l]
     stuck = [l for l in text.splitlines() if ' STUCK ' in l]
+    # WAYPOINTS (5z 27bj): the seeded route and every leg change, including a leg that was
+    # ABANDONED (TIMED OUT) because the terrain would not let it be reached - that line is the
+    # difference between "the route was walked" and "the run gave up on a point".
+    route = [l for l in text.splitlines() if l.startswith('[Nav] waypoints:')]
+    legs = [l for l in text.splitlines() if ' WAYPOINT ' in l]
 
     print('run: %s' % os.path.basename(args.log))
     for l in armed:
         print('     %s' % l)
+    for l in route:
+        print('     %s' % l)
+    if legs:
+        print('     legs advanced: %d' % len(legs))
+        for l in legs:
+            print('       %s' % l)
     if flips:
         for l in flips:
             print('     %s' % l)
