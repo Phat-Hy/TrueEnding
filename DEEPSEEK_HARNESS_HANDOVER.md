@@ -24998,3 +24998,30 @@ The abort was then localised, because a feed instrument was added to **both** ho
 * `TLS_NAV_PROGRESS=1` - the **progress arm**: the lateral side is chosen by whether the last 60 frames reduced the distance, with three flat windows forcing the existing mode-2 escape; the heading only decides *whether* to turn. Rationale: in `p8_drive5` the 24-frame displacement heading `hd=` swings between +170 and -8 deg while the stick is held, so the law's side is decided by a lagging signal - which is what the loop looks like. Default off.
 
 **Files.** `logs_ap/nav_drive5.log` + `.tsv` (the drive), `logs_ap/gate_nav485.log` (the failing re-gate), `logs_ap/probe_fed0/1/2.log` and `logs_ap/fed_direct*.log` (the feed probes), `build/recomp/aurora_fed0/` (the empty dump that proves the DLL was fed nothing).
+#### 27bg. THE PROGRESS ARM: 705 units net, distance 323.3 - then the world stops moving the character for 22 000 frames
+
+p8_drive6 is the first run of TLS_NAV_PROGRESS=1 (42 000 frames, -MenuOnly, the same six prefix stick windows, autopilot from 14 500, -Fallback, 14/14 entries, handover **1 680**, exit 0). Its law chooses the lateral side by whether the last 60 frames **reduced the distance**, instead of by the sign of the 24-frame displacement heading that swings +170 to -8 deg in p8_drive5.
+
+| | p8_drive5 (heading law) | p8_drive6 (progress arm) |
+|---|---|---|
+| net displacement | 342.1 | **705.0** |
+| final distance to the barrier | 619.1 | **323.3** |
+| path | 10 297.6 units | **1 904.9 units** |
+| path that is net | 3 % | **37 %** |
+| driven frames to its best | 17 280 (best 395.3) | **5 520 (distance 323.3)** |
+| STUCK events | 24 | 42 |
+
+So the arm is a **large improvement on both distance and efficiency** - it covers more than twice the net displacement of the heading law in a third of the frames, and 37 % of its path is progress instead of 3 %. The side choice was the defect.
+
+**And then the character stops moving altogether, at the worst possible moment.** The series is frozen at (252.0, 0.0, -638.7) from **f20 020 to f42 000** - 22 000 frames with the position, the camera yaw (-172.7) and the logged heading (150.8) all constant, while the mode machine keeps cycling 0/1/2 and lx keeps flipping sign (so the pad is still being written on every poll). The three captures at 30 000 / 40 000 / 41 500 are **black** (847B7F79, luma 0.00) - the dossier's known "camera inside rock" hash.
+
+**Two world-state readings changed while he stood still**, and they are the reason this is not read as "the controller failed":
+
+* the barrier node's state word (+0x54) reads **1 at f25 000 and 0 at f32 000 / 39 000 / 41 500** (durability 30, threshold 30, active 1 throughout - so this is not a hit);
+* ar[0xD2] - the word the poke set to 4 to break the story gate - reads **1 at f25 000 and 0 at the three later frames**; ar[0x8C] stays 0.
+
+**What that means, stated as narrowly as the evidence allows.** The character reached (252.0, -638.7) - 322 units east of the barrier and essentially level with its z - and then the *world* stopped moving him: the stick keeps being written, the pad path is proven, and the field's own gimmick/story words changed in the same window. That is either a scripted segment that takes control at that place (the field is a chain of cover spots, and the HIDE latch disables movement) or the player object being handed to a new script with our position readout (quest 2624's target) left stale. **The next instrument is therefore not another steering law**: it is the game's own control/HIDE state and the player object's live transform at (252, -638.7), plus whether the cover-spot A latch is what releases it - the same A that the prefix used at 5 200/6 300 and that 27bd showed is what *freezes* him when pressed early.
+
+**Arrival still has not fired** (tol 14, he is 323 away), the barrier is untouched, and 0 map-transition PCs fired.
+
+**Files.** logs_ap/nav_drive6.log + .tsv, captures uild/recomp/shots/nav_drive6/ (all three black), runner 82FDBDC8.
