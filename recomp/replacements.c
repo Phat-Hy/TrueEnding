@@ -993,6 +993,16 @@ static f32   s_nav_cor_err0 = 0.0f;
 static int   s_nav_cor_turns = 0, s_nav_cor_flips = 0, s_nav_cor_bad = 0, s_nav_cor_dead = 0;
 static int   s_nav_cor_ext = 0;         /* settle extensions while hd is stale (bounded at 2) */
 static int   s_nav_heading_frame = -1000;   /* the frame hd was last updated (freshness) */
+/* THE PROGRESS GUARD (5z 27bq). The bearing law cannot tell "on course" from "walking into a wall":
+ * `p8_drive18` f15 600-16 800 walks at 0.05 u/frame for 1 200 frames with |err| under 10, because a
+ * wall stops the translation and never changes the bearing. The guard watches the distance to the
+ * CURRENT waypoint over 150-frame windows and, when it has not fallen by 10 units, backs the
+ * character away for 45 frames (27bb's measured escape) before the law resumes. */
+static f32   s_nav_cor_dref = 0.0f;      /* distance to the target at the last progress check */
+static int   s_nav_cor_dframe = -1000;   /* frame of that check */
+static int   s_nav_cor_block = 0;        /* frames left of the back-out */
+static int   s_nav_cor_pend = 0;         /* a turn result is waiting for a fresh hd */
+static int   s_nav_cor_pendf = 0;        /* the frame the wait started */
 static f32   s_nav_face_err = 0.0f;      /* matrix heading minus bearing, for the log only */
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
@@ -1239,6 +1249,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
              * drop any corridor turn that was half-finished for the old bearing (5z 27bo). */
             s_nav_sweep_on = 0;
             s_nav_cor_turn = 0; s_nav_cor_settle = 0; s_nav_cor_hold = 0; s_nav_cor_ext = 0;
+            s_nav_cor_pend = 0; s_nav_cor_block = 0;
+            s_nav_cor_dref = dist; s_nav_cor_dframe = frame;
             s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
             dx = s_nav_tx - px; dz = s_nav_tz - pz;
             dist = sqrtf(dx * dx + dz * dz);
@@ -1448,88 +1460,98 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_dprev = 0.0f;   /* re-seed the progress arm: the escape changed the distance */
         }
     } else if (s_nav_corridor == 1 && !s_nav_cor_dead && !s_nav_sweep_on) {
-        /* THE CORRIDOR LAW, v4 (5z 27bp): TURN, MEASURE, STRAIGHT - a COMMITTED turn instead of a
-         * lateral decision every 20 frames, closed on `hd` (the measured displacement heading).
+        /* THE CORRIDOR LAW, v5 (5z 27bp-27bq): TURN, MEASURE, STRAIGHT, plus a PROGRESS GUARD.
          *
-         * THE TURN IS PURE OPEN LOOP, ON A MEASURED RATE. v3 stopped a turn early when `hd` said it
-         * had gone far enough, but `hd` is a 24-frame estimate: at the measured 2.2 deg/frame it
-         * reports the turn ~12 frames late, which is ~26 deg of overshoot - worse than the rate error
-         * it was guarding against. `p8_drive17` measured the rate directly on clean turns (38 frames
-         * -> 76.2 deg = 2.01; 18 -> 36.8 = 2.05; 15 -> 25.5 = 1.70; 31 -> 73.9 = 2.38), and while
-         * turning in place (sy = 0) it is ~2x the 0.9-1.0 that 27aw measured for walking turns. So
-         * the budget IS the control, and the settle measures what it produced.
-         *
-         * THE JUDGMENT IS DELIBERATELY CONSERVATIVE, because the measurement is the PATH heading and a
-         * wall deflects the path without deflecting the stick: `p8_drive16`/`17` produced a 61-deg
-         * "wrong way" reading from an 8-unit slide along a wall. So a polarity flip needs ALL of a
-         * large error (>= 40 deg), a large wrong-way delta (>= 30 deg), real displacement (>= 10
-         * units) and it may happen ONCE; small turns are never judged as polarity errors, only as
-         * rate samples when they moved in the commanded direction (>= 15 deg). The law disables itself
-         * only when three judged turns in a row move the heading by < 3 deg while the character is
-         * actually travelling - i.e. when the stick demonstrably does not turn him. */
+         * WHY EACH PIECE (every one of them is a measurement, not a design taste):
+         *  - TURN is pure open loop on the measured IN-PLACE rate (~2.2 deg/frame; 38 frames -> 76.2,
+         *    31 -> 73.9, 45 -> 118.5, 69 -> 174.2). v3's lagged early stop overshot by ~26 deg because
+         *    hd is a 24-frame estimate, so the budget IS the control now.
+         *  - MEASURE is not a fixed wait: the turn's result is judged on the FIRST hd window that starts
+         *    after the turn ended (0-24 frames, deadline 45), which is 15-20 frames cheaper per turn than
+         *    v4's fixed 30 (+12+12 extensions) at 201 turns per run.
+         *  - STRAIGHT holds LUP with no lateral until |err| clears the deadband by 4 deg for 4 frames.
+         *  - the PROGRESS GUARD is the one thing the old progress arm did better: a wall stops the
+         *    translation without changing the bearing, and `p8_drive18` spends 1 200 frames at 0.05
+         *    u/frame with |err| < 10 because of it. If the distance to the current waypoint has not
+         *    fallen by 10 units in 150 frames, back away for 45 frames (27bb: LDOWN is what frees him)
+         *    and resume.
+         * The polarity prior is `sx = -1` for a heading that must increase (measured: a 31-frame turn
+         * took err -66.8 -> +6.7), and a flip needs a >= 40 deg error, a >= 30 deg wrong-way delta and
+         * >= 10 units of displacement - a wall deflects the PATH without deflecting the stick. */
         const f32 e = err;                 /* err = bearing - the heading the character is MAKING */
         const int fresh = s_nav_have_heading && (frame - s_nav_heading_frame) <= 30;
+        if (s_nav_cor_dframe < 0) { s_nav_cor_dref = dist; s_nav_cor_dframe = frame; }
+        if (first && frame - s_nav_cor_dframe >= 150) {
+            const f32 gain = s_nav_cor_dref - dist;
+            if (gain < 10.0f && !s_nav_cor_block && s_nav_cor_turn == 0 && s_nav_cor_pend == 0) {
+                s_nav_cor_block = 45;
+                printf("[Nav] f%d NO PROGRESS: %.1f units in 150 (d=%.1f, |err| %.1f) - backing away %d frames\n",
+                       frame, gain, dist, fabsf(e), s_nav_cor_block);
+                fflush(stdout);
+            }
+            s_nav_cor_dref = dist;
+            s_nav_cor_dframe = frame;
+        }
+        if (first && s_nav_cor_block > 0) s_nav_cor_block--;
         if (first && s_nav_cor_turn > 0) {
             s_nav_cor_used++;
-            if (--s_nav_cor_turn == 0) s_nav_cor_settle = 30;
+            if (--s_nav_cor_turn == 0) { s_nav_cor_pend = 1; s_nav_cor_pendf = frame; }
         }
-        if (first && s_nav_cor_settle > 0 && s_nav_cor_turn == 0) {
-            if (--s_nav_cor_settle == 0) {
-                if (!fresh && s_nav_cor_ext < 2) {
-                    s_nav_cor_ext++;
-                    s_nav_cor_settle = 12;
-                    printf("[Nav] f%d TURN: hd stale at the judgment (last update %d frames ago) - measuring on\n",
-                           frame, frame - s_nav_heading_frame);
-                    fflush(stdout);
-                } else {
-                    const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
-                    const f32 delta = nav_wrap_deg(hd_now - s_nav_cor_hd0);
-                    const f32 moved = sqrtf((px - s_nav_cor_px0) * (px - s_nav_cor_px0) +
-                                            (pz - s_nav_cor_pz0) * (pz - s_nav_cor_pz0));
-                    const int huge = fabsf(delta) > 2.5f * (f32)s_nav_cor_used + 15.0f;
-                    s_nav_cor_ext = 0;
-                    if (fabsf(delta) < 2.0f && moved < 4.0f) {
-                        printf("[Nav] f%d TURN: no motion (%.1f units, hd %.1f) - this is a jam, the sweep handles it\n",
-                               frame, moved, delta);
-                    } else if (huge) {
-                        printf("[Nav] f%d TURN measurement unusable: hd moved %.1f deg in %d frames - the scene, not this turn\n",
-                               frame, delta, s_nav_cor_used);
-                    } else if (fabsf(delta) < 3.0f && moved >= 10.0f) {
-                        if (++s_nav_cor_bad >= 3) {
-                            s_nav_cor_dead = 1;
-                            printf("[Nav] f%d TURN moved the heading %.1f deg on THREE turns while he travelled - "
-                                   "the stick does not turn him; corridor law DISABLED, the leg law steers\n",
-                                   frame, delta);
-                        } else {
-                            printf("[Nav] f%d TURN moved the heading %.1f deg in %d frames (%.1f units) - retrying\n",
-                                   frame, delta, s_nav_cor_used, moved);
-                        }
-                    } else if (delta * (f32)s_nav_cor_dir < -15.0f && fabsf(s_nav_cor_err0) >= 40.0f &&
-                               moved >= 10.0f && s_nav_cor_flips < 1) {
-                        s_nav_cor_sign = -s_nav_cor_sign;
-                        s_nav_cor_flips++;
-                        s_nav_cor_hold = 4;   /* re-issue the turn immediately, with the new sign */
-                        printf("[Nav] f%d TURN went %.1f deg the WRONG way for a %.1f deg error (%.1f units): stick polarity -> %d\n",
-                               frame, delta, s_nav_cor_err0, moved, s_nav_cor_sign);
+        if (s_nav_cor_pend && s_nav_cor_turn == 0 && first) {
+            if (s_nav_heading_frame > s_nav_cor_pendf) {
+                const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                const f32 delta = nav_wrap_deg(hd_now - s_nav_cor_hd0);
+                const f32 moved = sqrtf((px - s_nav_cor_px0) * (px - s_nav_cor_px0) +
+                                        (pz - s_nav_cor_pz0) * (pz - s_nav_cor_pz0));
+                const int huge = fabsf(delta) > 2.5f * (f32)s_nav_cor_used + 15.0f;
+                s_nav_cor_pend = 0;
+                s_nav_cor_ext = 0;
+                if (fabsf(delta) < 2.0f && moved < 4.0f) {
+                    printf("[Nav] f%d TURN: no motion (%.1f units, hd %.1f) - this is a jam, the sweep handles it\n",
+                           frame, moved, delta);
+                } else if (huge) {
+                    printf("[Nav] f%d TURN measurement unusable: hd moved %.1f deg in %d frames - the scene, not this turn\n",
+                           frame, delta, s_nav_cor_used);
+                } else if (fabsf(delta) < 3.0f && moved >= 10.0f) {
+                    if (++s_nav_cor_bad >= 3) {
+                        s_nav_cor_dead = 1;
+                        printf("[Nav] f%d TURN moved the heading %.1f deg on THREE turns while he travelled - "
+                               "the stick does not turn him; corridor law DISABLED, the leg law steers\n",
+                               frame, delta);
                     } else {
-                        s_nav_cor_bad = 0;
-                        if (fabsf(delta) >= 15.0f && delta * (f32)s_nav_cor_dir > 0.0f) {
-                            const f32 rm = fabsf(delta) / (f32)(s_nav_cor_used > 0 ? s_nav_cor_used : 1);
-                            if (rm > 0.15f && rm < 4.0f) {
-                                s_nav_rate = 0.7f * s_nav_rate + 0.3f * rm;
-                                s_nav_rate_n++;
-                            }
-                        }
-                        printf("[Nav] f%d TURN ok: %d/%d frames, hd %.1f -> %.1f (%.1f deg, %.2f deg/frame), err %.1f -> %.1f (rate %.2f)\n",
-                               frame, s_nav_cor_used, s_nav_cor_frames, s_nav_cor_hd0, hd_now, delta,
-                               fabsf(delta) / (f32)(s_nav_cor_used > 0 ? s_nav_cor_used : 1),
-                               s_nav_cor_err0, e, s_nav_rate);
+                        printf("[Nav] f%d TURN moved the heading %.1f deg in %d frames (%.1f units) - retrying\n",
+                               frame, delta, s_nav_cor_used, moved);
                     }
-                    fflush(stdout);
+                } else if (delta * (f32)s_nav_cor_dir < -15.0f && fabsf(s_nav_cor_err0) >= 40.0f &&
+                           moved >= 10.0f && s_nav_cor_flips < 1) {
+                    s_nav_cor_sign = -s_nav_cor_sign;
+                    s_nav_cor_flips++;
+                    s_nav_cor_hold = 4;   /* re-issue the turn immediately, with the new sign */
+                    printf("[Nav] f%d TURN went %.1f deg the WRONG way for a %.1f deg error (%.1f units): stick polarity -> %d\n",
+                           frame, delta, s_nav_cor_err0, moved, s_nav_cor_sign);
+                } else {
+                    s_nav_cor_bad = 0;
+                    if (fabsf(delta) >= 15.0f && delta * (f32)s_nav_cor_dir > 0.0f) {
+                        const f32 rm = fabsf(delta) / (f32)(s_nav_cor_used > 0 ? s_nav_cor_used : 1);
+                        if (rm > 0.15f && rm < 4.0f) {
+                            s_nav_rate = 0.7f * s_nav_rate + 0.3f * rm;
+                            s_nav_rate_n++;
+                        }
+                    }
+                    printf("[Nav] f%d TURN ok: %d/%d frames, hd %.1f -> %.1f (%.1f deg, %.2f deg/frame), err %.1f -> %.1f (rate %.2f)\n",
+                           frame, s_nav_cor_used, s_nav_cor_frames, s_nav_cor_hd0, hd_now, delta,
+                           fabsf(delta) / (f32)(s_nav_cor_used > 0 ? s_nav_cor_used : 1),
+                           s_nav_cor_err0, e, s_nav_rate);
                 }
+                fflush(stdout);
+            } else if (frame - s_nav_cor_pendf > 45) {
+                s_nav_cor_pend = 0;
+                printf("[Nav] f%d TURN judgement dropped: hd did not update in %d frames\n",
+                       frame, frame - s_nav_cor_pendf);
+                fflush(stdout);
             }
         }
-        if (s_nav_cor_turn == 0 && s_nav_cor_settle == 0) {
+        if (s_nav_cor_turn == 0 && s_nav_cor_pend == 0 && s_nav_cor_block == 0) {
             if (fresh && fabsf(e) > s_nav_cor_db + 4.0f) {
                 if (++s_nav_cor_hold >= 4) {
                     s_nav_cor_dir = (e > 0.0f) ? 1 : -1;
@@ -1554,7 +1576,10 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 s_nav_cor_hold = 0;
             }
         }
-        if (s_nav_cor_turn > 0) {
+        if (s_nav_cor_block > 0) {
+            sy = -1.0f;                      /* LDOWN: back away from whatever stopped him */
+            sx = 0.0f;
+        } else if (s_nav_cor_turn > 0) {
             sy = 0.0f;
             sx = (f32)(s_nav_cor_dir * s_nav_cor_sign);
         } else {
@@ -1694,6 +1719,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         s_nav_cor_turn = 0;
         s_nav_cor_settle = 0;
         s_nav_cor_hold = 0;
+        s_nav_cor_block = 0;
     }
 
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;
@@ -1714,7 +1740,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * row votes as one number (v0*1 + v1*10 + v2*100 + v3*1000), rt = the calibrated rate. */
         printf(" cor=%d fc=%.1f fv=%d rt=%.2f",
                s_nav_corridor != 1 ? 0 : (s_nav_cor_dead ? -1 :
-                    (s_nav_cor_turn > 0 ? 2 : (s_nav_cor_settle > 0 ? 3 : 1))),
+                    (s_nav_cor_block > 0 ? 4 : (s_nav_cor_turn > 0 ? 2 : (s_nav_cor_pend ? 3 : 1)))),
                s_nav_face_ok ? s_nav_face : 0.0f,
                s_nav_face_votes[0] + 10 * s_nav_face_votes[1] + 100 * s_nav_face_votes[2] +
                    1000 * s_nav_face_votes[3],
