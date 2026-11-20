@@ -1023,6 +1023,19 @@ static int   s_nav_cyc_n = 0, s_nav_cyc_i = 0;
 static int   s_nav_cyc_report = -10000;
 static int   s_nav_cyc_count = 0;
 static int   s_nav_wp_force = 0;         /* the cycle breaker asks the waypoint machine to advance */
+/* `TLS_NAV_CYCLE=0` disables the cycle breaker AND the escape skirt, so the next session can A/B it on
+ * ONE binary - which is the only valid comparison: `p8_drive25` (v7) differs from `p8_drive22` at
+ * f14 000 already (position -36.6,-40.6 against -35.9,-40.2 and facing 122.5 against 153.6), because
+ * a build's code layout moves the wall-clock boot and the field's intro lands elsewhere. Cross-build
+ * walk comparisons are not evidence; same-binary A/Bs are (`p8_drive22` vs `p8_drive23` matched
+ * exactly to f30 275). */
+/* `TLS_NAV_CYCLE`: 0 = off (no cycle breaker, no skirt), 1 = SKIRT ONLY (the default - the bounded,
+ * measured arm), 2 = skirt + WAYPOINT ADVANCE. The advance is opt-in because `p8_drive25` (the only
+ * run with it) consumed SIX legs in 16 000 frames, each `CYCLE 2` advancing the target, and the run
+ * collapsed to 155.9 units net. That run is also the worked example of the cross-build trap: it
+ * differs from `p8_drive22` at f14 000 already, so it is not a clean A/B - the advance must be A/B'd
+ * on ONE binary (=1 against =2) before it can be a default. */
+static int   s_nav_cycle = -1;           /* -1 unparsed, 0 off, 1 skirt only, 2 skirt + advance */
 static f32   s_nav_face_err = 0.0f;      /* matrix heading minus bearing, for the log only */
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
@@ -1151,6 +1164,7 @@ static void tls_nav_parse(void) {
             if ((e2 = getenv("TLS_NAV_SWEEP_STRAIGHT")) && *e2 && atoi(e2) >= 0) s_nav_sweep_straight = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_BACK")) && *e2 && atoi(e2) >= 0) s_nav_sweep_back = atoi(e2);
             if ((e2 = getenv("TLS_NAV_CAMERA")) && *e2) s_nav_camera = atoi(e2) != 0;
+            if ((e2 = getenv("TLS_NAV_CYCLE")) && *e2) s_nav_cycle = atoi(e2) != 0;
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             /* THE CORRIDOR LAW (5z 27bo): ON by default, because the 20-frame curvature decision it
              * replaces is the measured cause of drive11's 13 450-unit path (2 % net). `=0` is the
@@ -1167,6 +1181,10 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= 0.5f && v <= 90.0f) { s_nav_cor_db = v; s_nav_deadband = v; }
             }
+            if (s_nav_cycle < 0) s_nav_cycle = 1;
+            printf("[Nav] cycle breaker: %s\n", s_nav_cycle == 0 ? "OFF (A/B arm)" :
+                   (s_nav_cycle == 1 ? "ON, skirt only (8-slot ring / 300 frames; 110 deg for 300 frames)"
+                                     : "ON, skirt + WAYPOINT ADVANCE (opt-in arm)"));
             printf("[Nav] corridor law: %s (rate prior %.2f deg/frame, deadband %.0f deg)%s\n",
                    s_nav_corridor ? "ON" : "OFF (27be/27bg)",
                    s_nav_rate, s_nav_cor_db,
@@ -1426,8 +1444,10 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     fflush(stdout);
                     s_nav_sweep_on = 0;
                     /* 5z 27bq: do not walk straight back into the pocket that was just escaped. */
-                    s_nav_cor_skirt = 240;
-                    s_nav_cor_skirt_dir = -s_nav_cor_skirt_dir;
+                    if (s_nav_cycle != 0) {
+                        s_nav_cor_skirt = 240;
+                        s_nav_cor_skirt_dir = -s_nav_cor_skirt_dir;
+                    }
                     s_nav_sweeps++;
                     s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
                     s_nav_dprev = 0.0f; s_nav_stagnant = 0;
@@ -1509,7 +1529,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * took err -66.8 -> +6.7), and a flip needs a >= 40 deg error, a >= 30 deg wrong-way delta and
          * >= 10 units of displacement - a wall deflects the PATH without deflecting the stick. */
         if (first && s_nav_cor_skirt > 0) s_nav_cor_skirt--;
-        if (first && frame % 300 == 0) {
+        if (s_nav_cycle != 0 && first && frame % 300 == 0) {
             int cyc = 0;
             for (int k = 0; k < s_nav_cyc_n; k++) {
                 if (frame - s_nav_cyc_f[k] < 1500) continue;
@@ -1526,7 +1546,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                        s_nav_cyc_count >= 2 ? "advancing the waypoint, this point is not reachable this way"
                                             : "110 deg skirt for 300 frames");
                 fflush(stdout);
-                if (s_nav_cyc_count >= 2 && s_nav_wp_count > 0 && s_nav_wp_index < s_nav_wp_count - 1) {
+                if (s_nav_cycle >= 2 && s_nav_cyc_count >= 2 && s_nav_wp_count > 0 &&
+                    s_nav_wp_index < s_nav_wp_count - 1) {
                     s_nav_wp_force = 1;
                 } else {
                     s_nav_cor_skirt = 300;
