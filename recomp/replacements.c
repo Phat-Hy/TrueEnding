@@ -978,7 +978,6 @@ static f32   s_nav_slow_x = 0.0f, s_nav_slow_z = 0.0f;
 static f32   s_nav_slow_face = 0.0f;     /* the matrix heading when the sample window opened */
 static int   s_nav_slow_frame = -1000;
 static int   s_nav_cor_turn = 0;         /* frames left in the turn */
-static int   s_nav_cor_settle = 0;       /* frames left of the post-turn settle */
 static int   s_nav_cor_frames = 0;       /* frames the turn was GIVEN (calibration denominator) */
 static int   s_nav_cor_used = 0;         /* frames the turn actually held the lateral */
 static int   s_nav_cor_dir = 0;          /* +1 = the heading must increase */
@@ -1003,6 +1002,14 @@ static int   s_nav_cor_dframe = -1000;   /* frame of that check */
 static int   s_nav_cor_block = 0;        /* frames left of the back-out */
 static int   s_nav_cor_pend = 0;         /* a turn result is waiting for a fresh hd */
 static int   s_nav_cor_pendf = 0;        /* the frame the wait started */
+/* THE ESCAPE SKIRT (5z 27bq). A jam sweep frees the character and the BEARING then points straight
+ * back into the pocket it was just taken out of - `p8_drive22` ends in `(136.2,-564.5)` with 106
+ * jam/sweep lines, each escape followed by a walk back in. So for 240 frames after a `sweep FREED
+ * him` the law steers 70 deg OFF the bearing, alternating side, and only then resumes: the corridor
+ * is committed to, not pointed at, which is the same lesson at the route level. */
+static int   s_nav_cor_skirt = 0;        /* frames left of the post-escape skirt */
+static int   s_nav_cor_skirt_dir = 1;    /* which side to skirt on (alternates) */
+static f32   s_nav_cor_skirt_deg = 70.0f;
 static f32   s_nav_face_err = 0.0f;      /* matrix heading minus bearing, for the log only */
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
@@ -1248,7 +1255,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             /* A new leg is a new search: forget the previous leg's jam and cancel its sweep, and
              * drop any corridor turn that was half-finished for the old bearing (5z 27bo). */
             s_nav_sweep_on = 0;
-            s_nav_cor_turn = 0; s_nav_cor_settle = 0; s_nav_cor_hold = 0; s_nav_cor_ext = 0;
+            s_nav_cor_turn = 0; s_nav_cor_hold = 0; s_nav_cor_ext = 0;
             s_nav_cor_pend = 0; s_nav_cor_block = 0;
             s_nav_cor_dref = dist; s_nav_cor_dframe = frame;
             s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
@@ -1398,6 +1405,9 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                            frame, sm, px, pz);
                     fflush(stdout);
                     s_nav_sweep_on = 0;
+                    /* 5z 27bq: do not walk straight back into the pocket that was just escaped. */
+                    s_nav_cor_skirt = 240;
+                    s_nav_cor_skirt_dir = -s_nav_cor_skirt_dir;
                     s_nav_sweeps++;
                     s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
                     s_nav_dprev = 0.0f; s_nav_stagnant = 0;
@@ -1478,7 +1488,9 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * The polarity prior is `sx = -1` for a heading that must increase (measured: a 31-frame turn
          * took err -66.8 -> +6.7), and a flip needs a >= 40 deg error, a >= 30 deg wrong-way delta and
          * >= 10 units of displacement - a wall deflects the PATH without deflecting the stick. */
-        const f32 e = err;                 /* err = bearing - the heading the character is MAKING */
+        if (first && s_nav_cor_skirt > 0) s_nav_cor_skirt--;
+        const f32 want_eff = want + (f32)(s_nav_cor_skirt > 0 ? s_nav_cor_skirt_dir : 0) * s_nav_cor_skirt_deg;
+        const f32 e = nav_wrap_deg(want_eff - (s_nav_have_heading ? s_nav_heading : have));
         const int fresh = s_nav_have_heading && (frame - s_nav_heading_frame) <= 30;
         if (s_nav_cor_dframe < 0) { s_nav_cor_dref = dist; s_nav_cor_dframe = frame; }
         if (first && frame - s_nav_cor_dframe >= 150) {
@@ -1717,7 +1729,6 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         s_nav_mode_frames = 0;
         /* The sweep owns the stick: any corridor turn in flight is void (5z 27bo). */
         s_nav_cor_turn = 0;
-        s_nav_cor_settle = 0;
         s_nav_cor_hold = 0;
         s_nav_cor_block = 0;
     }
