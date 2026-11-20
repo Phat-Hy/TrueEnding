@@ -43,6 +43,10 @@ param(
     [string]$Waypoints = '',
     # Frames a single leg may take before its target is abandoned with a logged TIMED OUT line
     # (0 = never). A waypoint the terrain will not allow otherwise costs the whole run.
+    # MEASURED CAUTION (2026-11-20, 5z 27bp 7): at the walk rate (~0.4 u/frame) a 100-500 unit leg
+    # needs 250-1 250 frames BEFORE any turn, so a 1 500-frame timeout abandons legs in transit
+    # (`p8_drive19` gave up at 473.8 and 518.5 units from the point). Keep the default 9 000, or scale
+    # the timeout with the leg length; `-MenuOnly`-style short probes are the exception.
     [int]$WpTimeout = 9000,
     # THE JAM SWEEP (5z 27bk), tunable without a rebuild. `-NoSweep` is the CONTROL arm for a route
     # run (the same rail without the spiral); the other two shape it and are passed through only when
