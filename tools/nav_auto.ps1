@@ -120,7 +120,7 @@ if ($JamFrames -gt 0) { $env:TLS_NAV_JAM_FRAMES = "$JamFrames" }
 if ($SweepTurn -gt 0) { $env:TLS_NAV_SWEEP_TURN = "$SweepTurn" }
 if ($SweepStraight -gt 0) { $env:TLS_NAV_SWEEP_STRAIGHT = "$SweepStraight" }
 if ($SweepBack -gt 0) { $env:TLS_NAV_SWEEP_BACK = "$SweepBack" }
-# The corridor law (5z 27bo): unset = ON (the runner's default), -CorridorOff restores the old law.
+# The corridor law (5z 27bp): unset = ON (the runner's default), -CorridorOff restores the old law.
 Remove-Item Env:\TLS_NAV_CORRIDOR, Env:\TLS_NAV_RATE, Env:\TLS_NAV_DEADBAND -ErrorAction SilentlyContinue
 if ($CorridorOff) { $env:TLS_NAV_CORRIDOR = '0' }
 if ($Rate -gt 0) { $env:TLS_NAV_RATE = "$Rate" }
@@ -153,7 +153,7 @@ if ($Waypoints) {
         exit 2
     }
 }
-Write-Host ("nav_auto: steering = {0}" -f $(if ($CorridorOff) { 'LEG LAW (27be/27bg) - corridor OFF' } else { 'CORRIDOR LAW (27bo): turn then straight, on the facing' }))
+Write-Host ("nav_auto: steering = {0}" -f $(if ($CorridorOff) { 'LEG LAW (27be/27bg) - corridor OFF' } else { 'CORRIDOR LAW (27bp): turn, measure, straight - on hd' }))
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the
