@@ -1010,6 +1010,19 @@ static int   s_nav_cor_pendf = 0;        /* the frame the wait started */
 static int   s_nav_cor_skirt = 0;        /* frames left of the post-escape skirt */
 static int   s_nav_cor_skirt_dir = 1;    /* which side to skirt on (alternates) */
 static f32   s_nav_cor_skirt_deg = 70.0f;
+/* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
+ * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
+ * 14 207 units of path for 535.8 net: the law ORBITS, it is not short of time. So the positions are
+ * sampled into an 8-slot ring every 300 frames, and a position within 25 units of one older than
+ * 1 500 frames is a CYCLE: the first one arms a long 110-deg skirt, and a second one on the same leg
+ * ADVANCES the waypoint (the point is not reachable from here this way). */
+#define TLS_NAV_CYC_MAX 8
+static f32   s_nav_cyc_x[TLS_NAV_CYC_MAX], s_nav_cyc_z[TLS_NAV_CYC_MAX];
+static int   s_nav_cyc_f[TLS_NAV_CYC_MAX];
+static int   s_nav_cyc_n = 0, s_nav_cyc_i = 0;
+static int   s_nav_cyc_report = -10000;
+static int   s_nav_cyc_count = 0;
+static int   s_nav_wp_force = 0;         /* the cycle breaker asks the waypoint machine to advance */
 static f32   s_nav_face_err = 0.0f;      /* matrix heading minus bearing, for the log only */
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
@@ -1235,13 +1248,20 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             advance = 1;
             timed_out = 1;
         }
+        if (!advance && s_nav_wp_force && !last) {
+            advance = 1;
+            timed_out = 2;   /* CYCLE: reported as its own reason below */
+        }
         if (advance) {
             const int done = s_nav_wp_index;
             printf("[Nav] f%d WAYPOINT %d/%d %s at (%.1f,%.1f) d=%.1f (r=%.0f, leg %d frames)",
-                   frame, done + 1, s_nav_wp_count, timed_out ? "TIMED OUT" : "reached",
+                   frame, done + 1, s_nav_wp_count,
+                   timed_out == 2 ? "CYCLE" : (timed_out ? "TIMED OUT" : "reached"),
                    px, pz, dist, radius, frame - s_nav_wp_from);
             s_nav_wp_index = done + 1;
             s_nav_wp_advances++;
+            s_nav_wp_force = 0;
+            s_nav_cyc_count = 0;
             s_nav_wp_from = frame;
             s_nav_tx = s_nav_wp_x[s_nav_wp_index];
             s_nav_tz = s_nav_wp_z[s_nav_wp_index];
@@ -1489,6 +1509,32 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * took err -66.8 -> +6.7), and a flip needs a >= 40 deg error, a >= 30 deg wrong-way delta and
          * >= 10 units of displacement - a wall deflects the PATH without deflecting the stick. */
         if (first && s_nav_cor_skirt > 0) s_nav_cor_skirt--;
+        if (first && frame % 300 == 0) {
+            int cyc = 0;
+            for (int k = 0; k < s_nav_cyc_n; k++) {
+                if (frame - s_nav_cyc_f[k] < 1500) continue;
+                if (sqrtf((px - s_nav_cyc_x[k]) * (px - s_nav_cyc_x[k]) +
+                          (pz - s_nav_cyc_z[k]) * (pz - s_nav_cyc_z[k])) < 25.0f) { cyc = 1; break; }
+            }
+            s_nav_cyc_x[s_nav_cyc_i] = px; s_nav_cyc_z[s_nav_cyc_i] = pz; s_nav_cyc_f[s_nav_cyc_i] = frame;
+            s_nav_cyc_i = (s_nav_cyc_i + 1) % TLS_NAV_CYC_MAX;
+            if (s_nav_cyc_n < TLS_NAV_CYC_MAX) s_nav_cyc_n++;
+            if (cyc && frame - s_nav_cyc_report > 600) {
+                s_nav_cyc_report = frame;
+                s_nav_cyc_count++;
+                printf("[Nav] f%d CYCLE %d: back at (%.1f,%.1f) - %s\n", frame, s_nav_cyc_count, px, pz,
+                       s_nav_cyc_count >= 2 ? "advancing the waypoint, this point is not reachable this way"
+                                            : "110 deg skirt for 300 frames");
+                fflush(stdout);
+                if (s_nav_cyc_count >= 2 && s_nav_wp_count > 0 && s_nav_wp_index < s_nav_wp_count - 1) {
+                    s_nav_wp_force = 1;
+                } else {
+                    s_nav_cor_skirt = 300;
+                    s_nav_cor_skirt_dir = -s_nav_cor_skirt_dir;
+                    s_nav_cor_skirt_deg = 110.0f;
+                }
+            }
+        }
         const f32 want_eff = want + (f32)(s_nav_cor_skirt > 0 ? s_nav_cor_skirt_dir : 0) * s_nav_cor_skirt_deg;
         const f32 e = nav_wrap_deg(want_eff - (s_nav_have_heading ? s_nav_heading : have));
         const int fresh = s_nav_have_heading && (frame - s_nav_heading_frame) <= 30;
