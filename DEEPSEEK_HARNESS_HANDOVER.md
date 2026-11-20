@@ -25177,3 +25177,36 @@ So the failure is a **loaded host**, which the project's own rule says is not a 
 **Files.** `logs_ap/nav_drive9.log` + `.tsv`, `build/recomp/shots/nav_drive9/`, `logs_ap/gate_swEEP.log` (the loaded-host failure), `recomp/replacements.c` (the `TLS_NAV_WAYPOINTS` / jam / sweep block), `tools/nav_auto.ps1` (`-Waypoints`, `-WpTimeout`, progress default), `tools/nav_read.py` (route + legs).
 
 **6. The map fragment the six driven runs contain (added at the end of the session, from data already on disk).** Every `[Nav]` series was searched for **fast segments** - a stretch of at least 300 frames whose mean displacement rate is at least 0.30 u/frame - which is what an OPEN corridor looks like in this controller's own trace. The six runs contain **228** of them, and **all but one lie west of x ~ 190** (the exception is drive6's crossing to `(246,-635)`). The walkable region is therefore `x ∈ [-79, 190]`, `z ∈ [-562, 89]` - one connected pocket - and the pocket's only measured exit is a **~25-unit-wide neck** whose waypoints are `(170,-482) → (165,-500) → (160,-550) → (155,-555) → (165,-555) → (185,-585) → (225,-600) → (250,-640)`. That is why the next drive is a **rail of short legs** rather than two far targets: a bang-bang lateral law cannot hold a 25-unit passage across a 300-unit leg, but it can correct across a 25-unit one. The rail, with 15-20 unit radii and a 2 500-frame leg timeout, is in the twentieth-session entry block above, ready to run.
+
+#### 27bl. `p8_drive10`: THE RAIL REACHES THE NECK, AND THE SWEEP'S OWN VERDICT - 5 FREES, 4 GIVE-UPS, ALL FOUR ON THE SAME COORDINATE
+
+**1. The rail run.** `p8_drive10` (50 000 frames, `-MenuOnly`, autopilot from 14 000, the 8-point rail sampled from drive6's crossing with explicit radii 25/18/15/20/20/25/25, 2 500-frame leg timeout, sweep ON with defaults, handover **1 680**, exit 0):
+
+| leg | target | outcome |
+|---|---|---|
+| 1 | `(170,-482)` r25 | **TIMED OUT** at f16 500, `(119.9,-326.6)` d 163.2 |
+| 2 | `(160,-545)` r18 | **REACHED** at f18 855, `(169.9,-530.3)` **d 17.7**, 2 355 frames |
+| 3 | `(185,-585)` r15 | TIMED OUT at f21 355, `(136.2,-564.5)` d 52.9 |
+| 4 | `(225,-600)` r20 | TIMED OUT at f23 855, `(165.8,-480.3)` d 133.5 |
+| 5 | `(250,-640)` r20 | TIMED OUT at f26 355, `(-83.3,-84.5)` d 647.8 |
+| 6-7 | `(330,-640)`, `(430,-630)` | TIMED OUT at `(136.2,-564.5)` and `(168.0,-487.0)` |
+| final | `(574.7,-619.1)` | never closer than **427.3** at the end |
+
+Net **550.1** units, path 9 711.2 (6 % net), 40 `STUCK`, four non-black captures (luma 57.74 / 50.60 / 76.66 / 12.41), barrier untouched. So the rail is **not** a cure by itself: it reached one waypoint (the neck's north point, at 17.7 units) and the character returned to the jam corner between every later leg.
+
+**2. The sweep's verdict, and it is sharply localised.** The run produced **11 `JAM` lines and 9 sweeps: 5 `sweep FREED him` and 4 `sweep GAVE UP`, and all four give-ups are at EXACTLY `(136.2,-564.5)`** - 1 200 frames each, both turn directions.
+
+| event | where | what |
+|---|---|---|
+| FREED | `(116.3,-300.5)` | 26.4 units in 60 frames, 180 frames after the jam was declared |
+| FREED | `(172.8,-541.5)` | 21.4 units |
+| FREED | `(165.5,-547.0)` | 17.1 units |
+| FREED | `(181.1,-521.5)` | 10.6 units |
+| FREED | `(154.6,-482.5)` | 11.0 units |
+| GAVE UP x4 | **`(136.2,-564.5)`** | zero displacement over 1 200 frames, twice with each turn direction |
+
+**3. Why it works there and not there - the design flaw the measurement found.** The spiral is forward + turn then forward straight, repeated; `sy` is never negative. At the five frees the character was in a pocket with at least one open heading, and 45°-per-cycle rotation found it within 180 frames. At `(136.2,-564.5)` **every forward heading the spiral tried is a wall, and the spiral has no way to step BACK** - so 16 headings and 1 200 frames produce exactly zero displacement. The fix follows directly from the table: a cycle now ends with a **back phase** (`sy = -1` for `TLS_NAV_SWEEP_BACK` frames, default 0 = the v1 behaviour so the same rail can be A/B'd). Runner **`FF94CE95…`**: **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_sweepback.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344).
+
+**4. What the next run tests, and what would falsify it.** `p8_drive11` = the same rail, 3 000-frame legs, `-SweepBack 60` (cycle: turn 45 + straight 75 + back 60). If the give-up count at `(136.2,-564.5)` falls and the character passes the corner, the cul-de-sac reading holds and the passage is a matter of backing out of it. If the sweeps still produce **zero** displacement with a back phase armed, then at that coordinate the game is not accepting movement input at all - which is a different claim entirely (the HIDE/control latch 27bg raised), and the next instrument would be the game's own control state rather than any steering law.
+
+**Files.** `logs_ap/nav_drive10.log` + `.tsv`, `build/recomp/shots/nav_drive10/`, `logs_ap/gate_sweepback.log`, runner `FF94CE95…`, DLL `5ABF3930…`.

@@ -51,6 +51,9 @@ param(
     [int]$JamFrames = 0,
     [int]$SweepTurn = 0,
     [int]$SweepStraight = 0,
+    # Frames of BACKING AWAY per sweep cycle (0 = the v1 forward-only spiral). The hard jam at
+    # (136.2,-564.5) gave up twice with the forward-only spiral, which cannot leave a cul-de-sac.
+    [int]$SweepBack = 0,
     # PROGRESS ARM (5z 27bg): choose the lateral side by whether the last 60 frames reduced the
     # distance instead of by the sign of the bearing error. Measured the better law (705 units net
     # against 342), so it is the default for a waypoint drive; -HeadingLaw restores 27be's law.
@@ -98,11 +101,12 @@ Remove-Item Env:\TLS_NAV_PROGRESS -ErrorAction SilentlyContinue
 if ($Waypoints) { $env:TLS_NAV_WAYPOINTS = $Waypoints; $env:TLS_NAV_WP_TIMEOUT = "$WpTimeout" }
 if (-not $HeadingLaw) { $env:TLS_NAV_PROGRESS = '1' }
 # The sweep's knobs (5z 27bk): unset = the runner's defaults (ON, 180 / 45 / 75).
-Remove-Item Env:\TLS_NAV_SWEEP, Env:\TLS_NAV_JAM_FRAMES, Env:\TLS_NAV_SWEEP_TURN, Env:\TLS_NAV_SWEEP_STRAIGHT -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_SWEEP, Env:\TLS_NAV_JAM_FRAMES, Env:\TLS_NAV_SWEEP_TURN, Env:\TLS_NAV_SWEEP_STRAIGHT, Env:\TLS_NAV_SWEEP_BACK -ErrorAction SilentlyContinue
 if ($NoSweep) { $env:TLS_NAV_SWEEP = '0' }
 if ($JamFrames -gt 0) { $env:TLS_NAV_JAM_FRAMES = "$JamFrames" }
 if ($SweepTurn -gt 0) { $env:TLS_NAV_SWEEP_TURN = "$SweepTurn" }
 if ($SweepStraight -gt 0) { $env:TLS_NAV_SWEEP_STRAIGHT = "$SweepStraight" }
+if ($SweepBack -gt 0) { $env:TLS_NAV_SWEEP_BACK = "$SweepBack" }
 # The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
 # object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
 $env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"

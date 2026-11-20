@@ -902,6 +902,14 @@ static int   s_nav_jams = 0, s_nav_sweeps = 0;
  * 45-frame turn is ~45 degrees, so one cycle aims 45 degrees off the previous one. */
 static int   s_nav_sweep_enable = 1, s_nav_jam_frames = 180;
 static int   s_nav_sweep_turn = 45, s_nav_sweep_straight = 75;
+/* THE BACKWARD PHASE (2026-11-20, from `p8_drive10`'s own two give-ups). The spiral as first built
+ * only ever pushed FORWARD: `sweep FREED him` worked at (119.9,-326.6) - 26.4 units in 60 frames,
+ * after 180 - but at (136.2,-564.5) it GAVE UP twice (1 200 frames each, both turn directions, zero
+ * displacement), because at a cul-de-sac every heading the character can turn INTO is still a wall
+ * and he can never step back. A cycle therefore ends with `s_nav_sweep_back` frames of sy = -1
+ * (backing away) when that is non-zero, so the search includes "out of here" and not only "further
+ * in". Default 0 keeps the v1 behaviour for an A/B on the same rail; `TLS_NAV_SWEEP_BACK` sets it. */
+static int   s_nav_sweep_back = 0;
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
@@ -1009,10 +1017,12 @@ static void tls_nav_parse(void) {
             if ((e2 = getenv("TLS_NAV_JAM_FRAMES")) && *e2 && atoi(e2) >= 60) s_nav_jam_frames = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_TURN")) && *e2 && atoi(e2) >= 0) s_nav_sweep_turn = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_STRAIGHT")) && *e2 && atoi(e2) >= 0) s_nav_sweep_straight = atoi(e2);
+            if ((e2 = getenv("TLS_NAV_SWEEP_BACK")) && *e2 && atoi(e2) >= 0) s_nav_sweep_back = atoi(e2);
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
-            printf("[Nav] sweep: %s jam %d frame(s), turn %d + straight %d (cycle %d)\n",
+            printf("[Nav] sweep: %s jam %d frame(s), turn %d + straight %d + back %d (cycle %d)\n",
                    s_nav_sweep_enable ? "ON" : "OFF", s_nav_jam_frames, s_nav_sweep_turn,
-                   s_nav_sweep_straight, s_nav_sweep_turn + s_nav_sweep_straight);
+                   s_nav_sweep_straight, s_nav_sweep_back,
+                   s_nav_sweep_turn + s_nav_sweep_straight + s_nav_sweep_back);
             fflush(stdout);
         }
     }
@@ -1181,7 +1191,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_sweep_frames++;
             /* Eight cycles (960 frames) of the same spiral is a half-turn sweep; reversing then
              * covers the headings the first direction could not reach. */
-            const int period = s_nav_sweep_turn + s_nav_sweep_straight;
+            const int period = s_nav_sweep_turn + s_nav_sweep_straight + s_nav_sweep_back;
             if (period > 0 && (s_nav_sweep_frames % period) == 0 &&
                 ++s_nav_sweep_cycles >= 8) {
                 s_nav_sweep_cycles = 0;
@@ -1334,10 +1344,17 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * then 75 frames straight, repeated. Every cycle ends at a new heading, which is the one thing
      * the bang-bang lateral decision cannot do. */
     if (s_nav_sweep_on) {
-        const int period = s_nav_sweep_turn + s_nav_sweep_straight;
+        const int period = s_nav_sweep_turn + s_nav_sweep_straight + s_nav_sweep_back;
         const int ph = (period > 0) ? (s_nav_sweep_frames % period) : 0;
-        sy = 1.0f;
-        sx = (ph < s_nav_sweep_turn) ? (f32)s_nav_sweep_dir : 0.0f;
+        /* forward+turn, then forward straight, then - if the back phase is armed - BACK out. The
+         * back phase is what a cul-de-sac needs (see the s_nav_sweep_back comment). */
+        if (s_nav_sweep_back > 0 && ph >= s_nav_sweep_turn + s_nav_sweep_straight) {
+            sy = -1.0f;
+            sx = 0.0f;
+        } else {
+            sy = 1.0f;
+            sx = (ph < s_nav_sweep_turn) ? (f32)s_nav_sweep_dir : 0.0f;
+        }
         s_nav_mode = 0;
         s_nav_mode_frames = 0;
     }
