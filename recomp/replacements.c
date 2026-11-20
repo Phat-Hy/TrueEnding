@@ -908,8 +908,8 @@ static int   s_nav_sweep_turn = 45, s_nav_sweep_straight = 75;
  * displacement), because at a cul-de-sac every heading the character can turn INTO is still a wall
  * and he can never step back. A cycle therefore ends with `s_nav_sweep_back` frames of sy = -1
  * (backing away) when that is non-zero, so the search includes "out of here" and not only "further
- * in". Default 0 keeps the v1 behaviour for an A/B on the same rail; `TLS_NAV_SWEEP_BACK` sets it. */
-static int   s_nav_sweep_back = 0;
+ * in". MEASURED (`p8_drive11`, same rail, 55 000 frames): with back 60 the sweep escaped **13 of 13** jams - including three at `(136.2,-564.5)`, where the forward-only spiral had GAVE UP four times - so 60 is now the DEFAULT and `TLS_NAV_SWEEP_BACK=0` is the v1 A/B arm. */
+static int   s_nav_sweep_back = 60;   /* the validated default: 13/13 escapes in p8_drive11 */
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
