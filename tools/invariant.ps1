@@ -14,6 +14,13 @@
 #   2. frame 3500 is pixel-identical to the recorded reference (the visual claim).
 #
 # Usage:  pwsh tools/invariant.ps1 [-Log logs_ap\invariant.log]
+#
+# HOST RULE (2026-11-20). This script PINS ITSELF (0xFFF) before the first attempt and the runner inherits
+# the mask, so a run here is valid with other applications open - CPU load is what the pin covers, and the
+# gate must not be scheduled around an idle machine. Two things it cannot pin away: a TIMING claim (not this
+# script's job - use the in-run interleaved A/B and an idle host) and a GPU-SATURATING game, which moves the
+# boot enough to black the popup frame while the content frame still matches. The GPU state is therefore
+# printed into the log at the start, and it is what a popup mismatch must be read against.
 # Exit code 0 = pass, 1 = fail.
 #
 # -Log exists because this sandbox sometimes denies writes INSIDE logs/ while allowing
@@ -597,6 +604,36 @@ if (-not $NoAffinity) {
     } catch {
         Write-Host ("WARNING: could not pin affinity ({0}) - an E-core placement can move the handover" -f $_.Exception.Message) -ForegroundColor Yellow
     }
+}
+
+# THE HOST RULE (2026-11-20): a PINNED run is valid under CPU load - this is what the pin is for - so the
+# gate no longer waits for an idle machine and does not refuse when other applications are open. What it
+# still records, because it cannot be pinned away, is the GPU: a full-screen 3D game moved the boot enough
+# to black the POPUP frame while the CONTENT frame matched exactly (logs_ap/gate_swEEP.log, the sweep
+# build's first attempt, 40 % GPU / 42 W). The line below is printed into the log so a picture claim
+# carries the GPU state it was taken in; a mismatch in the popup ON TOP OF a saturated GPU is a host, not
+# a change, and a mismatch on an idle GPU is a verdict.
+$gpu = ''
+try {
+    $gpu = (& nvidia-smi --query-gpu=utilization.gpu,clocks.current.graphics,power.draw --format=csv,noheader 2>$null | Select-Object -First 1)
+} catch { }
+if ($gpu) {
+    Write-Host ("gpu: {0}" -f $gpu.Trim()) -ForegroundColor DarkGray
+    $pct = 0; $mhz = 0
+    if ($gpu -match '^\s*(\d+)') { $pct = [int]$Matches[1] }
+    if ($gpu -match ',\s*(\d+)\s*MHz') { $mhz = [int]$Matches[1] }
+    # TWO signals, because the measured failure was the SECOND one (2026-11-20): a run at 1 % GPU but
+    # 210 MHz - the dGPU at its idle clock - failed with a BRIGHT popup (luma 88.74, the tutorial card)
+    # while the very next run at 2 250 MHz reproduced B6342AEC/29.79 exactly. A slow card makes the boot
+    # land differently, and the dossier already records that the card's appearance is biased by boot
+    # speed. So: a busy GPU or an un-ramped one both mean "re-run before believing a popup mismatch".
+    if ($pct -ge 25) {
+        Write-Host ("NOTE: the GPU is {0}% busy - a picture claim taken now carries that risk (CPU load is fine: the run is pinned)" -f $pct) -ForegroundColor Yellow
+    } elseif ($mhz -gt 0 -and $mhz -lt 1000) {
+        Write-Host ("NOTE: the GPU is at {0} MHz (idle clock) - the measured card case: a BRIGHT popup frame (luma ~89) appearing here is the tutorial card, not a regression; re-run once the clock has ramped" -f $mhz) -ForegroundColor Yellow
+    }
+} else {
+    Write-Host 'gpu: nvidia-smi did not answer - the GPU state of this run is unrecorded' -ForegroundColor DarkGray
 }
 for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     $attemptLog = "$log.a$attempt"

@@ -1,6 +1,15 @@
 # Host quiescence check (phase 5, 2026-11-14).
 #
-# The gate and every speed A/B on this project assume a quiet host, and that assumption has now cost
+# WHAT THIS IS FOR NOW (2026-11-20): a TIMING measurement, and nothing else. Pinned runs are valid under
+# CPU load - `tools/shot_arm.ps1` and `tools/invariant.ps1` pin the core set themselves and the runner
+# inherits it, so the gate and every navigation run may be taken with other applications open. This script
+# is the precondition for a CPU/Gfx comparison (`flag_ab.ps1` refuses while it fails) and for nothing else.
+# Do not make a session wait for it before a gate or a walk, and do not ask the owner to close applications
+# for one. The one thing a pin cannot cover is a GPU-saturating game: that moves the boot enough to black
+# the gate's popup frame, and `invariant.ps1` prints the GPU state into its log for exactly that reason.
+#
+# The history below is why the check exists at all. The gate and every speed A/B on this project assumed a
+# quiet host, and that assumption cost
 # three sessions' worth of numbers: the same binary read 46.9 / 61.8 / 69.9 / 75.5 ms of field CPU in
 # four runs, and - measured 2026-11-14 - host load moves the guest's ENTRY PATH, not just the timing
 # (Seq: Game at guest frame 780 / 960 / 1080 / 1380 instead of 1680, and 9 846 ... 404 706 vtx at guest

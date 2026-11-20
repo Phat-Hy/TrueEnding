@@ -103,10 +103,12 @@ Write-Host ("shape: {0}  frames {1}  reps {2}  tag {3}  expect handover {4}" -f 
     $(if ($NoScript) { 'N (no input script)' } else { 'S (gate script)' }), $Frames, $Reps, $Tag, $ExpectHandover)
 if ($DryRun) { Write-Host ("dry run: {0} arm(s), {1} env entr(ies) - nothing launched" -f $arms.Count, $envList.Count); exit 0 }
 
-# PRECONDITION: the host must be quiet. This session measured that host load moves the guest's ENTRY
-# PATH (Seq: Game at 780/960/1080/1380 instead of 1680) and the workload itself (9 846 ... 404 706 vtx
-# at guest 2100), so a pair taken on a busy machine is not a slow measurement - it is a different
-# experiment. The check runs before arm 1, not in the interpretation afterwards.
+# PRECONDITION: a TIMING measurement needs a quiet host - that is what this refusal is for, and it is
+# NOT a rule about runs in general (2026-11-20): pinned navigation and picture runs are valid under CPU
+# load (`invariant.ps1` / `shot_arm.ps1` pin themselves; AGENTS.md section 0). This script compares CPU/Gfx
+# columns, and host load moves those columns by +/-30 % and the workload itself (9 846 ... 404 706 vtx at
+# guest 2100), so a pair taken on a busy machine is not a slow measurement - it is a different experiment.
+# The check runs before arm 1, not in the interpretation afterwards.
 if (-not $Force) {
     & pwsh tools/host_quiet.ps1
     if ($LASTEXITCODE -ne 0) {

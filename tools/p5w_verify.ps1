@@ -39,13 +39,15 @@ Set-Location $root
 function Show-Step([string]$text) { Write-Host ""; Write-Host ("=== " + $text) -ForegroundColor Cyan }
 
 # ---------------------------------------------------------------- 1. the host
-Show-Step '1/3  host_quiet.ps1 (a loaded host makes every number below void)'
+# 2026-11-20: CPU load is covered by the pin, so a busy CPU is a WARNING here, not a refusal. The gate
+# below pins itself; what the note is for is the GPU, which a pin cannot cover (a full-screen 3D game
+# can black the popup frame - see invariant.ps1's gpu: line).
+Show-Step '1/3  host_quiet.ps1 (a timing precondition - informational for this picture check)'
 & pwsh -NoProfile -File (Join-Path $root 'tools\host_quiet.ps1')
 if ($LASTEXITCODE -ne 0) {
     Write-Host ''
-    Write-Host 'REFUSED: the host is busy. Nothing below would be evidence (AGENTS.md section 0, host rule).' -ForegroundColor Yellow
-    Write-Host 'Close the game / heavy process and run this again.' -ForegroundColor Yellow
-    exit 2
+    Write-Host 'NOTE: the CPU is busy. This check is picture/state, and the gate below pins itself, so it may proceed.' -ForegroundColor Yellow
+    Write-Host '      If the GPU is also saturated by a game, the picture result is not evidence - check nvidia-smi.' -ForegroundColor Yellow
 }
 
 # ---------------------------------------------------------------- 2. the gate

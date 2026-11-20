@@ -59,7 +59,7 @@ if (-not $preflightOk) { Fail 'the asset tree does not boot (tools/asset_preflig
 
 if ($Gate) {
     & pwsh -NoProfile -File tools\invariant.ps1 -Log 'logs_ap\mission_gate.log' *> $null
-    if ($LASTEXITCODE -ne 0) { Fail 'the gate FAILED - see logs_ap\mission_gate.log (a handover other than 1680 means a loaded host: retry on an idle one before believing it)' }
+    if ($LASTEXITCODE -ne 0) { Fail 'the gate FAILED - see logs_ap\mission_gate.log. Read the log''s gpu: line: a handover other than 1680, or a black POPUP with a matching CONTENT frame, is the GPU-saturating-game case (close it and retry - CPU load is covered by the pin); anything else is a change.' }
     Write-Host 'mission check  gate    PASS attempt 1'
 }
 
