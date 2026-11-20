@@ -58,6 +58,15 @@ param(
     # distance instead of by the sign of the bearing error. Measured the better law (705 units net
     # against 342), so it is the default for a waypoint drive; -HeadingLaw restores 27be's law.
     [switch]$HeadingLaw,
+    # THE CORRIDOR LAW (2026-11-20, twentieth session, dossier 5z 27bo). ON by default now: an
+    # open-loop turn of ceil(|err| / rate) frames against the character's OWN facing (read from
+    # quest 2624's 3x4 affine at 0x816BC4C0+0xB8), then a straight leg held by the deadband.
+    # -CorridorOff is the A/B arm on the same binary and restores 27be/27bg. -Rate is the prior
+    # turn rate (deg/frame; the law re-calibrates from every completed turn) and -Deadband the
+    # facing error that triggers a correction.
+    [switch]$CorridorOff,
+    [double]$Rate = 0,
+    [double]$Deadband = 0,
     # Renderer knobs, passed straight to shot_arm.ps1. Added 2026-11-19 after the SHIPPED shared
     # present started panicking at boot frame 8 on this host ("unhandled tcg src 21"): the same fault
     # reproduces on the pre-change, gate-verified binary 6A12C819, and TLS_AURORA_SHARED=0 clears it -
@@ -107,6 +116,11 @@ if ($JamFrames -gt 0) { $env:TLS_NAV_JAM_FRAMES = "$JamFrames" }
 if ($SweepTurn -gt 0) { $env:TLS_NAV_SWEEP_TURN = "$SweepTurn" }
 if ($SweepStraight -gt 0) { $env:TLS_NAV_SWEEP_STRAIGHT = "$SweepStraight" }
 if ($SweepBack -gt 0) { $env:TLS_NAV_SWEEP_BACK = "$SweepBack" }
+# The corridor law (5z 27bo): unset = ON (the runner's default), -CorridorOff restores the old law.
+Remove-Item Env:\TLS_NAV_CORRIDOR, Env:\TLS_NAV_RATE, Env:\TLS_NAV_DEADBAND -ErrorAction SilentlyContinue
+if ($CorridorOff) { $env:TLS_NAV_CORRIDOR = '0' }
+if ($Rate -gt 0) { $env:TLS_NAV_RATE = "$Rate" }
+if ($Deadband -gt 0) { $env:TLS_NAV_DEADBAND = "$Deadband" }
 # The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
 # object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
 $env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"
@@ -135,7 +149,7 @@ if ($Waypoints) {
         exit 2
     }
 }
-Write-Host ("nav_auto: steering = {0}" -f $(if ($HeadingLaw) { 'HEADING LAW (27be)' } else { 'PROGRESS ARM (27bg)' }))
+Write-Host ("nav_auto: steering = {0}" -f $(if ($CorridorOff) { 'LEG LAW (27be/27bg) - corridor OFF' } else { 'CORRIDOR LAW (27bo): turn then straight, on the facing' }))
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the

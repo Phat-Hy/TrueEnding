@@ -35,7 +35,12 @@ MEMDUMP_DIR = os.path.join(ROOT, 'build', 'recomp')
 NAV_RE = re.compile(r'^\[Nav\] f(?P<f>\d+) p=\((?P<x>[-0-9.]+),(?P<y>[-0-9.]+),(?P<z>[-0-9.]+)\) '
                     r'p2=\((?P<x2>[-0-9.]+),(?P<z2>[-0-9.]+)\) d=(?P<d>[-0-9.]+) err=(?P<err>[-0-9.]+) '
                     r'yaw=(?P<yaw>[-0-9.]+) (?:hd=(?P<hd>[-0-9.]+) )?lx=(?P<lx>[-0-9.]+) '
-                    r'rx=(?P<rx>[-0-9.]+) mode=(?P<mode>\d+)')
+                    r'rx=(?P<rx>[-0-9.]+) mode=(?P<mode>\d+)'
+                    # THE CORRIDOR LAW'S COLUMNS (5z 27bp), optional so every older log still reads:
+                    # cor 0 off / 1 straight / 2 turning / 3 settling / -1 disabled, fc = the manager
+                    # affine's heading (the instrument that measured the negative), fv = the row votes
+                    # (v0 + 10*v1 + 100*v2 + 1000*v3), rt = the calibrated deg/frame.
+                    r'(?: cor=(?P<cor>-?\d+) fc=(?P<fc>[-0-9.]+) fv=(?P<fv>\d+) rt=(?P<rt>[-0-9.]+))?')
 # OBSERVE MODE's line (5z 27bc): no p2, no stick, no mode - the pad belonged to the script.
 NAV_OBS_RE = re.compile(r'^\[Nav\] f(?P<f>\d+) p=\((?P<x>[-0-9.]+),(?P<y>[-0-9.]+),(?P<z>[-0-9.]+)\) '
                         r'd=(?P<d>[-0-9.]+) err=(?P<err>[-0-9.]+) yaw=(?P<yaw>[-0-9.]+) observe')
@@ -67,13 +72,18 @@ def main():
             g = m.groupdict()
             rows.append((int(g['f']), float(g['x']), float(g['y']), float(g['z']),
                          float(g['x2']), float(g['z2']), float(g['d']), float(g['err']),
-                         float(g['yaw']), float(g['lx']), float(g['rx']), int(g['mode'])))
+                         float(g['yaw']), float(g['lx']), float(g['rx']), int(g['mode']),
+                         int(g['cor']) if g['cor'] else None,
+                         float(g['fc']) if g['fc'] else None,
+                         int(g['fv']) if g['fv'] else 0,
+                         float(g['rt']) if g['rt'] else None))
             continue
         o = NAV_OBS_RE.match(s)
         if o:
             g = o.groupdict()
             rows.append((int(g['f']), float(g['x']), float(g['y']), float(g['z']), 0.0, 0.0,
-                         float(g['d']), float(g['err']), float(g['yaw']), 0.0, 0.0, -1))
+                         float(g['d']), float(g['err']), float(g['yaw']), 0.0, 0.0, -1,
+                         None, None, 0, None))
     if len(rows) < 2:
         print('no [Nav] series in %s - was TLS_NAV set? (the autopilot logs every 60 frames)' % args.log)
         return 2
@@ -88,6 +98,14 @@ def main():
     # difference between "the route was walked" and "the run gave up on a point".
     route = [l for l in text.splitlines() if l.startswith('[Nav] waypoints:')]
     legs = [l for l in text.splitlines() if ' WAYPOINT ' in l]
+    # THE CORRIDOR LAW (5z 27bo): its own instrument. The facing lock, every TURN with the heading
+    # it actually produced, every polarity flip and a disable are the whole evidence for whether
+    # the law can hold a heading - and the TURN lines are the calibration table (deg/frame).
+    cor_setup = [l for l in text.splitlines() if ' corridor law:' in l]
+    cor_face = [l for l in text.splitlines()
+                if 'facing ' in l or 'FACING ' in l]
+    turns = [l for l in text.splitlines() if ' TURN ' in l and l.lstrip().startswith('[Nav]')]
+    jams = [l for l in text.splitlines() if (' JAM ' in l or 'sweep ' in l)]
 
     print('run: %s' % os.path.basename(args.log))
     for l in armed:
@@ -101,6 +119,21 @@ def main():
     if flips:
         for l in flips:
             print('     %s' % l)
+    # THE CORRIDOR LAW'S OWN SECTION (5z 27bo): setup, the facing lock, every turn with the heading
+    # it actually produced, and the jam/sweep lines that break the leg. A run where `cor=0` stays at
+    # every sample never used the facing at all - that is the first thing to read.
+    for l in cor_setup:
+        print('     %s' % l)
+    for l in cor_face[:6]:
+        print('     %s' % l)
+    if turns:
+        print('     corridor turns: %d' % len(turns))
+        for l in turns[:40]:
+            print('       %s' % l)
+        if len(turns) > 40:
+            print('       ... %d more' % (len(turns) - 40))
+    for l in jams[:40]:
+        print('     %s' % l)
     print('samples: %d, frames %d..%d' % (len(rows), rows[0][0], rows[-1][0]))
 
     f0, x0, y0, z0 = rows[0][0], rows[0][1], rows[0][2], rows[0][3]
@@ -197,9 +230,14 @@ def main():
 
     if args.tsv:
         with io.open(args.tsv, 'w', encoding='utf-8') as fh:
-            fh.write('frame\tx\ty\tz\tx80899110\tz80899110\tdist\terr\tyaw\tlx\trx\tmode\n')
+            fh.write('frame\tx\ty\tz\tx80899110\tz80899110\tdist\terr\tyaw\tlx\trx\tmode\t'
+                     'cor\tfc\tfv\trate\n')
             for r in rows:
-                fh.write('%d\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%d\n' % r)
+                fh.write('%d\t%.2f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%d\t%s\t%s\t%d\t%s\n'
+                         % (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11],
+                            '' if r[12] is None else '%d' % r[12],
+                            '' if r[13] is None else '%.1f' % r[13], r[14],
+                            '' if r[15] is None else '%.2f' % r[15]))
         print('\nseries written to %s' % args.tsv)
 
     # ---- transitions and the game's own telemetry across the walk -----------------------------

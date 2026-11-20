@@ -25268,3 +25268,54 @@ Net **550.1** units, path 9 711.2 (6 % net), 40 `STUCK`, four non-black captures
 **5. A second load class, found while testing this change: the GPU's CLOCK, not just its utilisation.** The FIRST gate run after the `gpu:` line was added **failed**: popup `F44BD901…` **luma 88.74**, content `C08A6A5D…` 98.12 - at **1 % GPU utilisation but 210 MHz**, the dGPU at its idle clock. The next run, same binary and same script, at **0 % / 2 250 MHz**, reproduced `B6342AEC…` 29.79 / `E7745C6E…` 100.50 **exactly**, and a third (20 % / 2 250 MHz) did too. A bright popup with a 2D `gx_beginQuadBatch` frame at 3 480 is the **tutorial card** (27y-27z), which the dossier already records as biased by boot speed - and a slow GPU clock makes the boot land differently. **So the gate's warning now keys on the clock as well** (`< 1 000 MHz` prints "the measured card case: a BRIGHT popup frame (luma ~89) appearing here is the tutorial card, not a regression; re-run once the clock has ramped"), and a retry at the ramped clock is the correct response - not a re-record.
 
 **Files.** `tools/invariant.ps1` (the `gpu:` line + the clock warning), `tools/host_quiet.ps1`, `tools/flag_ab.ps1`, `tools/p5w_verify.ps1`, `tools/aurora_boot_feed.ps1`, `tools/mission_check.ps1`, `AGENTS.md` §0 (host rule + invariant 1), `docs/ROADMAP.md` §6, `logs_ap/gate_hostrule.log` (the card failure) / `gate_hostrule2.log`, `gate_hostrule3.log` (the two passes).
+
+#### 27bp. THE CORRIDOR LAW: TURN, MEASURE, STRAIGHT - it holds a heading, and the obvious PER-FRAME heading is measured NOT to be the character's
+
+**1. What was built (runner `AFC1026D…`, gate PASS attempt 1 at the unchanged references, `logs_ap/gate_corridor7.log`).** `TLS_NAV_CORRIDOR` (default ON; `=0` restores 27be/27bg on the same binary) replaces the lateral decision every 20 frames with three committed phases, closed on `hd` - the measured displacement heading:
+
+| phase | stick | ends when |
+|---|---|---|
+| **TURN** | `sx = dir * sign`, `sy = 0`, for `ceil(|err| / rate)` frames | the frame budget is spent (no early stop - see item 3) |
+| **SETTLE / MEASURE** | `sy = 1`, `sx = 0` for 30 frames | `hd` is FRESH again (it is a 24-frame estimate, and it does not update at all while the character oscillates in place); the judgment needs it |
+| **STRAIGHT** | `sy = 1`, `sx = 0` | `|err| > deadband + 4` for 4 consecutive frames, on a fresh `hd` |
+
+`rate` starts at **2.2 deg/frame** and is re-calibrated from every completed turn whose heading delta is >= 15 deg in the commanded direction (`0.7 old + 0.3 new`). **The in-place rate is ~2x the walking rate 27aw measured**, and it was read off clean turns in `p8_drive17`/`18`: 38 frames -> 76.2 deg (2.01), 18 -> 36.8 (2.05), 15 -> 25.5 (1.70), 31 -> 73.9 (2.38), 45 -> 118.5 (2.63). The polarity is `sx = -1` for a heading that must increase - `p8_drive18`'s first turn is the measurement: `err -66.8, dir -1, sign -1 (sx = +1), 31 frames -> hd -138.2 -> 147.9, err -> 6.7`, i.e. **a 74-deg turn landed the bearing in one budget** - and a polarity flip needs ALL of a large error (>= 40 deg), a large wrong-way delta (>= 30 deg), real displacement (>= 10 units), and may happen **once**. That conservatism is the lesson of v1-v3 (item 3). The law disables itself only when three judged turns in a row move the heading by < 3 deg while the character is actually travelling. Knobs: `TLS_NAV_CORRIDOR`, `TLS_NAV_RATE`, `TLS_NAV_DEADBAND`; `tools/nav_auto.ps1` gained `-CorridorOff` / `-Rate` / `-Deadband`, and `tools/nav_read.py` prints the setup line, every TURN with the heading it produced, and the jam/sweep lines (its `[Nav]` regex now reads the appended `cor= fc= fv= rt=` columns, so every older log still parses).
+
+**2. The negative: the obvious per-frame heading is NOT the character's - measured, not argued.** Quest 2624's manager carries a 3x4 affine at `+0xB8`, and beside the translation at `+0xC4/+0xD4/+0xE4` that 27an used it holds a clean Y rotation (row 0 `(cos,0,sin)`, row 1 `(0,1,0)`, row 2 `(-sin,0,cos)`, unit length to 1e-4 across 16 dumped frames). Its heading `atan2(-sin,cos)` *looks* like a per-frame facing - it responds to the stick smoothly - so v1 steered on it, with a four-way row vote as the check. **The vote never locked, and the direct comparison says why**: over 50 samples of `p8_drive12` with at least 8 units of displacement per 60 frames,
+
+| candidate | mean | median | within 30 deg | within 15 deg |
+|---|---|---|---|---|
+| **`hd`** (24-frame displacement) | **9.1** | **3.9** | **45/50** | **40/50** |
+| affine `fc` | 69.2 | 69.0 | 9/50 | 5/50 |
+| affine `fc-90` | 76.3 | 66.4 | 16/50 | 8/50 |
+| affine `fc+90` | 103.7 | 113.6 | 6/50 | 3/50 |
+| affine `fc+180` | 110.8 | 111.0 | 2/50 | 1/50 |
+| camera `yaw` | 55.9 | 59.8 | 11/50 | 6/50 |
+
+So no row convention of the affine is the walker's heading: it is the marker/bone transform 27an found (the manager's rotation belongs to the object the quest marker hangs from, not the character). **The instrument is kept** - two guest reads a frame, one line every 40 frames, a printed verdict at five samples - because "does a per-frame facing exist in this object" is exactly the question a later session would ask again. Reproduce with `python tools/nav_heading_check.py --log <log>` (`logs_ap/nav_heading_check_drive12.txt`).
+
+**3. Four versions, and each one's failure was a measurement, not a guess.**
+
+* **v1** (`0CCC0BD5`, and the matrix-based `1B29CB08`) judged a turn by the RAW heading delta. On `p8_drive14` (handover 1 680) the field's scripted opening moves the character with the pad held and `hd` swung **180 deg in a dozen frames**; v1 read that as "the turn went the wrong way" **five times and disabled itself at f14 584**. What it did measure before dying is the design's vindication: `TURN 129 frames: hd -91.6 -> -178.9 (-87.3 deg, 1.30 deg/frame), err -115.5 -> -32.0`, then `25 -> 8.3`, `25 -> 24.6`, `err -> 0.7`. The committed turn works.
+* **v2** (`9A122E5D`) moved the test into ERROR space (`|err|` must fall) and added a plausibility gate. `p8_drive15` then showed the opposite failure: a turn that OVERSHOOTS makes `|err|` grow, and the test flipped a correct polarity (`-12.9 -> -33.2` -> flip), after which it issued 5-frame turns forever on a heading frozen at 173.7.
+* **v3** (`1A7EC684`) added a freshness gate (a stale `hd` cannot judge) and a lagged early stop. `p8_drive16`/`17` show both problems: the early stop fires ~12 frames late (at 2.2 deg/frame that is ~26 deg of overshoot, worse than the rate error it guarded), and a wall turns the *path* without turning the stick, which produced a **61-deg "wrong way" reading from an 8-unit slide** and flipped the polarity again.
+* **v4** (`AFC1026D`, shipped) therefore: **pure open-loop turn on the measured rate**, no early stop; the measurement only calibrates and only on >= 15 deg in the commanded direction; polarity flips need the strong-evidence conjunction above; and the deadband has 4 deg of hysteresis so a 5-frame turn is never issued.
+
+**4. What `p8_drive18` says - and it is an honest "no better yet".** 36 000 frames, handover **1 680**, exit 0, the same 8-leg rail as drive11, 201 corridor turns, 7 legs timed out. **Matched window (14 000-35 960, both runs):**
+
+| | drive11 (27be/27bg) | drive18 (corridor v4) |
+|---|---|---|
+| path | 6 889.4 | 8 278.3 |
+| net | 491.6 | 488.7 |
+| net / path | 7.1 % | 5.9 % |
+| first inside 25 units of `(170,-482)` | **f18 260** | f22 160 |
+| closest to `(170,-482)` | 1.3 units at f33 740 | **0.4** at f29 120 |
+| end | `(171.1,-482.9)` d 425.9 | same |
+
+So the law **does hold a heading when it is in the open** - f16 300 to 16 600 is a 300-frame straight leg at `hd = 157.4` against a bearing of 155 (0.45 u/frame, the measured walk rate) - and it reaches the first rail point to 0.4 units. But **it does not beat the old law on this rail**: 201 turns at ~60 frames of turn+settle each is ~12 000 of 22 000 driven frames spent turning, and a matched-window comparison is slightly WORSE (net/path 5.9 % against 7.1 %). The route is still a maze: `p8_drive18` reaches d = 123.6 at f21 980, enters the `(136.2,-564.5)` pocket, is freed by the sweep, and the escape throws him ~360 units back north (f22 040 f= 15 turns), after which he walks the whole way south again. **The next lever is therefore the cost of a turn (settle length / turn count), not the polarity or the signal** - and `TLS_NAV_DEADBAND` is the env knob that tests it without a build.
+
+**5. The arrival attack still has never fired, and the barrier is unbroken.** Nothing in this session reached `(574.7,60.0,-619.1)` within tol 14, so the A-press at arrival never ran, the four dumps read the barrier's node unchanged (state 1, durability 30, threshold 30, active 1), and no `[DumpAtPc]` transition PC fired. The honest phase-6 test is still the walk plus one hit.
+
+**6. INVALID RUN, and a rule it adds: the same binary at handover 780 latches HIDE and nothing moves.** `p8_drive13` (34 000 frames, same rail, same script) reached `Seq: Game` at **780** - not 1 680 - because the host had a GPU/CPU-saturating game running. `nav_auto -MenuOnly` presses `A` at 600-1812, so at handover 780 six of those presses land **in the game**, and from f14 000 the character never moves: position `(-36.2,-40.8)` identical for 4 000+ frames, `hd` frozen at -138.4, and neither the corridor turn (two 74-frame turns, 0.0 deg), the jam sweep (3 jams) nor a 240-frame back-out produced a single unit of displacement. That is the HIDE latch's signature (27bd/27bg/27cc) reached by a different route. **So a WALK needs handover 1 680 for the same reason a picture does**: a run whose script presses buttons in-game is not "fine under load" if the boot shifts under it. Read the handover out of the log before believing a walk, and treat a frozen character on a fast boot as an instrument artefact rather than a law failure. (The law itself behaved: two turns with no heading change, then `corridor law DISABLED` rather than thrashing.)
+
+**Files.** `recomp/replacements.c` (the corridor block), `tools/nav_auto.ps1` (`-CorridorOff`/`-Rate`/`-Deadband`), `tools/nav_read.py` (the new columns + the TURN table), `tools/nav_heading_check.py` (new), `logs_ap/gate_corridor7.log`, `logs_ap/nav_drive13.log` (HIDE), `nav_drive14.log` (v1), `nav_drive15.log` (v2), `nav_drive16.log`/`nav_drive17.log` (v3), `nav_drive18.log` + `.tsv` + `build/recomp/shots/nav_drive18/` (v4), `nav_heading_check_drive12.txt`, runner `AFC1026D…`, DLL `5ABF3930…`.
