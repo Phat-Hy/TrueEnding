@@ -910,6 +910,20 @@ static int   s_nav_sweep_turn = 45, s_nav_sweep_straight = 75;
  * (backing away) when that is non-zero, so the search includes "out of here" and not only "further
  * in". MEASURED (`p8_drive11`, same rail, 55 000 frames): with back 60 the sweep escaped **13 of 13** jams - including three at `(136.2,-564.5)`, where the forward-only spiral had GAVE UP four times - so 60 is now the DEFAULT and `TLS_NAV_SWEEP_BACK=0` is the v1 A/B arm. */
 static int   s_nav_sweep_back = 60;   /* the validated default: 13/13 escapes in p8_drive11 */
+/* THE CAMERA-RELATIVE LAW (2026-11-20, the next lever after 27bm). Every failure since 27bc is a
+ * steering law that curves the character: the left stick both TURNS him and moves him, so a
+ * bang-bang lateral input has a turning radius and cannot hold a 25-unit neck across a 60-unit leg.
+ * The RIGHT stick is the camera and nothing else (`p8_ctl1`: RRIGHT turned the view -57.7 degrees
+ * while the player moved 0.0 units in 200 frames), and the field's own tutorial says "Press ZL to
+ * reset the camera to a position behind the player character" - i.e. the game itself expects the
+ * player to point the camera and then walk. So `TLS_NAV_CAMERA=1` steers by ROTATING THE CAMERA to
+ * the target's bearing and holding LUP with NO lateral input at all: if the left stick is
+ * camera-relative (the open question 27bb.5) this holds a heading exactly, and if it is
+ * character-relative the run shows that too, because the character's displacement heading is logged
+ * beside the camera's every 60 frames. */
+static int   s_nav_camera = -1;      /* -1 unparsed, 0 off, 1 camera-relative */
+static int   s_nav_cam_sign = 1, s_nav_cam_learned = 0, s_nav_cam_frames = 0;
+static f32   s_nav_cam_err0 = 0.0f;
 static int   s_nav_sweep_cfg = -1;   /* -1 unparsed, 0 parsed */
 /* Buttons the autopilot asks for, set at the END of one frame and ORed in at the START of the
  * next: the trigger computation runs before the stick block, and an A press has to be an EDGE for
@@ -1018,6 +1032,7 @@ static void tls_nav_parse(void) {
             if ((e2 = getenv("TLS_NAV_SWEEP_TURN")) && *e2 && atoi(e2) >= 0) s_nav_sweep_turn = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_STRAIGHT")) && *e2 && atoi(e2) >= 0) s_nav_sweep_straight = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_BACK")) && *e2 && atoi(e2) >= 0) s_nav_sweep_back = atoi(e2);
+            if ((e2 = getenv("TLS_NAV_CAMERA")) && *e2) s_nav_camera = atoi(e2) != 0;
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             printf("[Nav] sweep: %s jam %d frame(s), turn %d + straight %d + back %d (cycle %d)\n",
                    s_nav_sweep_enable ? "ON" : "OFF", s_nav_jam_frames, s_nav_sweep_turn,
@@ -1337,6 +1352,47 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         } else {
             s_nav_turn_dir = 0; s_nav_turn_frames = 0;
         }
+        }
+    }
+
+    /* THE CAMERA-RELATIVE LAW (5z 27bm): rotate the CAMERA to the target's bearing with the right
+     * stick and hold LUP with no lateral input, so the heading is set by a control the law does not
+     * have to curve the character with. `have` is the camera's own forward from the view matrix, so
+     * `err` is exactly the camera's bearing error; the deadband is shared with the leg law. */
+    if (s_nav_camera == 1) {
+        sx = 0.0f;
+        s_nav_lat = 0.0f;
+        if (s_nav_mode == 1) {
+            /* the same back-out the leg law uses, and it does not need the camera */
+            sy = -1.0f; srx = 0.0f;
+            s_nav_cam_frames = 0;
+        } else if (s_nav_mode == 2) {
+            /* the escape is a CAMERA rotation here, so the character keeps walking while the view
+             * sweeps - the whole point of this law is that the character is never asked to turn. */
+            sy = 0.0f; srx = (f32)(s_nav_escape_dir * s_nav_cam_sign);
+            s_nav_cam_frames = 0;
+        } else {
+            const f32 cerr = nav_wrap_deg(want - have);
+            sy = 1.0f;
+            srx = (fabsf(cerr) > s_nav_deadband)
+                      ? (f32)((cerr > 0.0f ? -1.0f : 1.0f) * s_nav_cam_sign) : 0.0f;
+            /* the same one-bit learner the lateral law has: 90 frames of camera rotation must reduce
+             * |cerr|, or the right stick's polarity is the other way round. */
+            if (srx != 0.0f) {
+                if (s_nav_cam_frames == 0) s_nav_cam_err0 = fabsf(cerr);
+                if (first) s_nav_cam_frames++;
+                if (first && !s_nav_cam_learned && s_nav_cam_frames == 90) {
+                    s_nav_cam_learned = 1;
+                    if (fabsf(cerr) > s_nav_cam_err0 - 1.0f) {
+                        s_nav_cam_sign = -s_nav_cam_sign;
+                        printf("[Nav] f%d camera turn did not reduce |err| (%.1f -> %.1f): sign %d\n",
+                               frame, s_nav_cam_err0, fabsf(cerr), s_nav_cam_sign);
+                        fflush(stdout);
+                    }
+                }
+            } else {
+                s_nav_cam_frames = 0;
+            }
         }
     }
 
