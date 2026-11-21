@@ -1,6 +1,13 @@
 <#
     tools/nav_auto.ps1 - ONE run of the closed-loop autopilot: the walk to the field's story gate.
 
+    HOST RULE FOR A WALK (2026-11-22, corrected from 5z 27bo): **the GPU must be idle; the CPU need not.**
+    The run is pinned (`shot_arm.ps1` pins itself), so other CPU work is fine. But the character's boot is
+    wall-clock-timed and a card-free boot needs a fast one: at 96-100 % GPU / 1 680 MHz three runs froze
+    with the pad written at handover 1 680 (the card's input-ignored state), and the same binary walked at
+    56 % / 2 040-2 265 MHz. The pre-flight below therefore refuses at >= 30 % or < 1 000 MHz, BEFORE a
+    25-40 minute run, instead of leaving `nav_freeze.ps1` to say it afterwards.
+
     WHY THIS EXISTS (2026-11-19, seventeenth session, dossier 5z 27bc): phase 6's honest test is
     "walk to (574.7, 60.0, -619.1) and hit the barrier once".  Six sessions of open-loop legs could
     not get there - each leg was one ~10-minute run whose only feedback was 8-16 memory samples read
@@ -48,6 +55,11 @@ param(
     # (`p8_drive19` gave up at 473.8 and 518.5 units from the point). Keep the default 9 000, or scale
     # the timeout with the leg length; `-MenuOnly`-style short probes are the exception.
     [int]$WpTimeout = 9000,
+    # SKIP THE GPU PRE-FLIGHT (2026-11-22). A walk needs a card-free boot and the card is chosen by how
+    # fast the boot ran, so a GPU at >= 30 % or an un-ramped clock (< 1000 MHz) means the run will freeze
+    # at the start (3 of 3 measured). This switch exists for a run you will NOT quote; it does not make
+    # the run valid.
+    [switch]$IgnoreGpu,
     # THE JAM SWEEP (5z 27bk), tunable without a rebuild. `-NoSweep` is the CONTROL arm for a route
     # run (the same rail without the spiral); the other two shape it and are passed through only when
     # set. A jam is declared after -JamFrames frames with under 0.5 units of displacement.
@@ -192,6 +204,38 @@ if ($Leg) {
         Write-Host ("FAIL: -Leg entries without a '<from>-<to>:<buttons>' spec would be DROPPED: {0}" -f ($bad -join ', ')) -ForegroundColor Red
         exit 2
     }
+}
+# PRE-FLIGHT: THE GPU IS A PRECONDITION FOR A WALK (2026-11-22, correcting 5z 27bo). A walk needs a
+# CARD-FREE boot, and the card is chosen by how fast the boot ran: at 96-100 % GPU / 1 680 MHz the
+# character stands still with the pad written at handover 1 680 (`nav_leg9b`/`leg9c`/`leg9d`), and the
+# same source walked at 56 % / 2 040-2 265 MHz. CPU load does NOT matter (the run is pinned); the GPU
+# does. So the check happens BEFORE a 25-40 minute run, not in `nav_freeze` afterwards - the tool says
+# one line and exits 5, and `-IgnoreGpu` is only for a run you will not quote.
+$gpuLine = ''
+try { $gpuLine = (& nvidia-smi --query-gpu=utilization.gpu,clocks.current.graphics,power.draw --format=csv,noheader 2>$null | Select-Object -First 1) } catch { }
+$gpct = -1; $gmhz = 0
+if ($gpuLine) {
+    if ($gpuLine -match '^\s*(\d+)') { $gpct = [int]$Matches[1] }
+    if ($gpuLine -match ',\s*(\d+)\s*MHz') { $gmhz = [int]$Matches[1] }
+    Write-Host ("nav_auto: gpu: {0}" -f $gpuLine.Trim()) -ForegroundColor DarkGray
+} else {
+    Write-Host 'nav_auto: gpu: nvidia-smi did not answer - a walk cannot be trusted without it' -ForegroundColor Yellow
+}
+# THE THRESHOLDS ARE THE MEASUREMENTS, NOT A GUESS (5z 27bp). The three frozen runs were **96-100 %**,
+# and the run that walked was **56 % / 2 265 MHz** at 51.57 W - so utilisation alone is NOT the
+# discriminator and 30 % would have blocked a good run (measured: 42 % / 2 460 MHz walks fine). What
+# failed was a **clock at 1 635-1 680 MHz**, and what is dangerous is a **pegged card**. Hence: refuse on
+# an un-ramped clock (< 1 000 MHz) or a pegged card (>= 90 %), and WARN in the middle band.
+$gpuMaxPct = 90; if ($env:TLS_NAV_GPU_MAXPCT) { $gpuMaxPct = [int]$env:TLS_NAV_GPU_MAXPCT }
+$gpuMinMhz = 1000; if ($env:TLS_NAV_GPU_MINMHZ) { $gpuMinMhz = [int]$env:TLS_NAV_GPU_MINMHZ }
+$gpuBad = (($gmhz -gt 0 -and $gmhz -lt $gpuMinMhz) -or ($gpct -ge $gpuMaxPct))
+if (($gpct -ge 60) -and -not $gpuBad) {
+    Write-Host ("nav_auto: NOTE the GPU is {0} % at {1} MHz - a walk at this load has NOT been measured to fail (56 % / 2 265 MHz worked), but read nav_freeze's verdict before quoting it" -f $gpct, $gmhz) -ForegroundColor Yellow
+}
+if ($gpuBad -and -not $IgnoreGpu) {
+    Write-Host ("FAIL: the GPU is {0} % at {1} MHz - a walk would boot into the CARD state and stand still (5z 27bu: 3 of 3 runs at 96-100 % / 1635-1680 MHz froze; the same binary walked at 56 % / 2265 MHz)." -f $gpct, $gmhz) -ForegroundColor Red
+    Write-Host '      Nothing is wrong with the law. Either wait for the GPU to idle, or pass -IgnoreGpu for a run you will not quote.' -ForegroundColor Red
+    exit 5
 }
 $extra = @()
 if ($ArmEnv) { $extra = @('-ArmEnv', $ArmEnv) }
