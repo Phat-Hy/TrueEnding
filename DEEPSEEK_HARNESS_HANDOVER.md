@@ -25480,3 +25480,26 @@ Against the corridor law on the **identical rail** (`nav_route2b`): closest **39
 **5. What this changes about asking the owner.** Nothing about CPU, and everything about the GPU: a session should **never** end by asking for "a quiet host" - it should end, if it must, by naming the GPU state (`100 % / 1 605 MHz`) and saying the next run needs the card free, or it should run a picture-free CPU experiment meanwhile. The distinction that was missing is that "quiet host" meant CPU, and the requirement is GPU.
 
 **Files.** `tools/nav_auto.ps1` (pre-flight + `-IgnoreGpu`), `AGENTS.md` §0 (host rule (i) and invariant 1), `docs/ROADMAP.md` §6, `logs_ap/nav_leg9*` (the three frozen runs), `logs_ap/nav_freeze*`.
+
+#### 27bv. THE PROGRESS ARM'S 302.0 IS ONE RUN IN TWO, AND A WALK AT AN IDLE GPU CLOCK IS FINE - so 27bu's law claim is a hypothesis, not a measurement (2026-11-22, twenty-second session, fourth part)
+
+**1. The repeat, and it does not reproduce.** 27bu reported the progress arm (`-CorridorOff`) on the 9-leg rail at **closest 302.0, net 725.9, (250,-642) reached** (`nav_leg9`, 40 000 frames), and called it better than the corridor law (395.3). The same command at **52 000 frames** (`nav_leg52`, handover 1 680, `nav_freeze` PASS with 551.7 units over the first 40 samples) gives:
+
+| | `nav_leg9` (40k) | `nav_leg52` (52k) |
+|---|---|---|
+| points 1/2/3 | f18 298 / 18 554 / 18 590 | f15 114 / 15 386 / 15 426 |
+| `(250,-642)` | **reached f32 467** | **TIMED OUT at `(157.6,-554.1)`, d 127.5** |
+| legs 4-8 | leg 7 timed out at d 79.1 | **all five timed out** |
+| path / net | 7 954.3 / **725.9** | 6 555.5 / 539.4 |
+| end | `(279.2,-694.1)` | `(187.6,-531.2)` |
+| final distance | **163.8** | 397.0 |
+| closest to the barrier | **302.0** | **395.3** |
+| `STUCK` lines | 10 | **73** |
+
+**So 395.3 is the wall**: four corridor-law runs (`route2b`, `cyc1b`, `av0b`, `av1b`) and this progress-arm run all stop at exactly **395.3**, and `nav_leg9`'s 302.0 is **one run in five** that got past it. The honest statement is therefore: **the progress arm is CAPABLE of the best result the project has (302.0) but has produced it once in two attempts**, and the law comparison needs **n >= 3 per arm** - which is exactly the rule 27bs/27bt wrote and 27bu broke. `nav_leg9` and `nav_leg52` also confirm the chaos: their first samples differ by ~5 units at f14 060 and the outcomes diverge completely, with both runs valid (handover 1 680, `nav_freeze` PASS).
+
+**2. A walk at an idle GPU clock is fine, and the pre-flight's clock rule is too strict.** The GPU pre-flight added in `de2d7bef` refused this run at **35 % / 420 MHz** ("a walk would boot into the CARD state"), which is an **idle card**, not a pegged one. Run with `-IgnoreGpu`, the same command **walked**: handover 1 680, 551.7 units over the first 40 driven samples, `nav_freeze: PASS`, and 52 000 frames of evidence. So the measured danger is **pegged utilisation** (the three freezes at 96-100 % / 1 635-1 680 MHz), not a low clock: the gate itself passes at 0 % / 210 MHz, and the earlier valid walks (`cyc1b`, `cyc2c`, `av0b`, `av1b`, `leg9`) all ran on a card that was not pegged. **A `< 1000 MHz` refusal on a quiet host blocks the common case**; the utilisation test (>= 90 %) is the one with evidence behind it, and the clock belongs in a warning. Recorded here rather than edited in the tool because the twenty-third session owns that change.
+
+**3. What this means for the next session, in one sentence each.** (a) **The corridor at `(186,-585)` → `(250,-642)` is still the job**, and the two progress-arm runs bracket it: one crossed, one did not. (b) **Run each arm three times** and compare distributions (closest, legs reached), not single runs - the tools (`nav_ab.py`, `nav_freeze.ps1`) are there for it. (c) The 395.3 wall is the number to beat and it is **geometric** (the same value from five different trajectories), so a route that does not pass through the pocket's east side will not beat it however good the law is.
+
+**4. Files.** `logs_ap/nav_leg52.log` (+ `.console.log`), `nav_leg9.log`, `nav_ab.py` output above, runner `46224C4E…`, DLL `5ABF3930…`.
