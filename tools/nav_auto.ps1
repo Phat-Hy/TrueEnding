@@ -77,6 +77,13 @@ param(
     # TLS_NAV_CYCLE would silently define the arm - hence the scrub beside the corridor knobs.
     # -1 = leave the runner's default; 0 / 1 / 2 = that arm, echoed in the log's own line.
     [int]$Cycle = -1,
+    # THE BAD-POINT MEMORY (2026-11-21, 5z 27bt). `TLS_NAV_AVOID=1` makes the corridor law steer
+    # AROUND a place that has already trapped him (a cycle record, repelled inside 40 units) instead
+    # of pointing the bearing at it again. OFF by default: -1 = the runner's default, 1 = armed, and
+    # 0 = the A/B arm spelled out. `-AvoidR` / `-AvoidK` tune the field without a rebuild.
+    [int]$Avoid = -1,
+    [double]$AvoidR = 0,
+    [double]$AvoidK = 0,
     # Renderer knobs, passed straight to shot_arm.ps1. Added 2026-11-19 after the SHIPPED shared
     # present started panicking at boot frame 8 on this host ("unhandled tcg src 21"): the same fault
     # reproduces on the pre-change, gate-verified binary 6A12C819, and TLS_AURORA_SHARED=0 clears it -
@@ -134,6 +141,12 @@ if ($Deadband -gt 0) { $env:TLS_NAV_DEADBAND = "$Deadband" }
 # The cycle breaker's arm (5z 27br): the runner's default is 1 (skirt only), so an A/B that wants
 # the ADVANCE must ask for it here and the log must say which arm it was.
 if ($Cycle -ge 0) { $env:TLS_NAV_CYCLE = "$Cycle" }
+# The bad-point memory (5z 27bt): scrubbed and set like every other arm, so an inherited value can
+# never silently define the run.
+Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -ErrorAction SilentlyContinue
+if ($Avoid -ge 0) { $env:TLS_NAV_AVOID = "$Avoid" }
+if ($AvoidR -gt 0) { $env:TLS_NAV_AVOID_R = "$AvoidR" }
+if ($AvoidK -gt 0) { $env:TLS_NAV_AVOID_K = "$AvoidK" }
 # The barrier's node window is the poke runs' own (5z 27ba); the world object is the 0x5778-byte
 # object scen_world.py reads, at the address THIS boot allocates (0x811671C0 in every recent run).
 $env:TLS_MEM_DUMP_BIN = "0x81726A80,0x400,$DumpFrames;0x811671C0,0x5800,$DumpFrames;0x815C16C0,0x600,$DumpFrames"
@@ -164,6 +177,7 @@ if ($Waypoints) {
 }
 Write-Host ("nav_auto: steering = {0}" -f $(if ($CorridorOff) { 'LEG LAW (27be/27bg) - corridor OFF' } else { 'CORRIDOR LAW (27bp): turn, measure, straight - on hd' }))
 Write-Host ("nav_auto: cycle breaker = {0}" -f $(if ($Cycle -lt 0) { 'runner default (1: skirt only)' } else { "$Cycle" }))
+Write-Host ("nav_auto: avoid memory = {0}" -f $(if ($Avoid -lt 0) { 'runner default (OFF)' } else { "$Avoid" }))
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the

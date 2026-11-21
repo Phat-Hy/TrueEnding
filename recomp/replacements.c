@@ -1010,6 +1010,27 @@ static int   s_nav_cor_pendf = 0;        /* the frame the wait started */
 static int   s_nav_cor_skirt = 0;        /* frames left of the post-escape skirt */
 static int   s_nav_cor_skirt_dir = 1;    /* which side to skirt on (alternates) */
 static f32   s_nav_cor_skirt_deg = 70.0f;
+/* THE BAD-POINT MEMORY (2026-11-21, twenty-second session, 5z 27bt). The pocket is a PLACE, and the
+ * last two sessions' measurements say the same thing twice: the sweep takes him out of it and the
+ * bearing points straight back in (`p8_drive24`: 33 visits to `(136.2,-564.5)`), and the cycle
+ * breaker's waypoint ADVANCE re-aims the bearing from INSIDE the jam without moving him (arm 2 of
+ * `nav_cyc2c`: two advances, then two legs timing out at the same `(-8.3,-526.4)`, 20 200 frames
+ * motionless). A bearing cannot express "do not walk through there again", so the law gets a memory:
+ * every CYCLE the ring detects records the place (8 slots, a 20 000-frame horizon), and the heading
+ * the corridor law closes on becomes the bearing to the target PLUS A REPULSION from any remembered
+ * place within 40 units - a potential field on the same `want` the law already adds its skirt to, so
+ * it steers AROUND the pocket instead of at it. Off by default (`TLS_NAV_AVOID=1` arms it): the A/B
+ * is one env var on one binary, and with it unset the law is 27bp's exactly. */
+#define TLS_NAV_BAD_MAX 8
+static f32   s_nav_bad_x[TLS_NAV_BAD_MAX], s_nav_bad_z[TLS_NAV_BAD_MAX];
+static int   s_nav_bad_f[TLS_NAV_BAD_MAX];
+static int   s_nav_bad_n = 0, s_nav_bad_i = 0;
+static int   s_nav_avoid = 0;            /* TLS_NAV_AVOID: 0 off (the A/B arm), 1 on */
+static f32   s_nav_avoid_r = 40.0f;      /* the repulsion's radius, units */
+static f32   s_nav_avoid_k = 1.5f;       /* its weight at the centre */
+static f32   s_nav_avoid_last = 0.0f;    /* the offset last logged, for the transition log */
+static int   s_nav_avoid_logf = -10000;
+
 /* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
  * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
  * 14 207 units of path for 535.8 net: the law ORBITS, it is not short of time. So the positions are
@@ -1173,6 +1194,16 @@ static void tls_nav_parse(void) {
                 int v = atoi(e2);
                 s_nav_cycle = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
             }
+            /* The bad-point memory (5z 27bt): off by default, so the law is 27bp's when unset. */
+            if ((e2 = getenv("TLS_NAV_AVOID")) && *e2) s_nav_avoid = atoi(e2) != 0;
+            if ((e2 = getenv("TLS_NAV_AVOID_R")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 15.0f && v <= 120.0f) s_nav_avoid_r = v;
+            }
+            if ((e2 = getenv("TLS_NAV_AVOID_K")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.0f && v <= 6.0f) s_nav_avoid_k = v;
+            }
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             /* THE CORRIDOR LAW (5z 27bo): ON by default, because the 20-frame curvature decision it
              * replaces is the measured cause of drive11's 13 450-unit path (2 % net). `=0` is the
@@ -1193,6 +1224,9 @@ static void tls_nav_parse(void) {
             printf("[Nav] cycle breaker: %s\n", s_nav_cycle == 0 ? "OFF (A/B arm)" :
                    (s_nav_cycle == 1 ? "ON, skirt only (8-slot ring / 300 frames; 110 deg for 300 frames)"
                                      : "ON, skirt + WAYPOINT ADVANCE (opt-in arm)"));
+            printf("[Nav] avoid memory: %s (%.0f-unit radius, weight %.1f, 8 slots / 20000 frames)\n",
+                   s_nav_avoid ? "ON - steers AROUND a place that has trapped him"
+                               : "OFF (the A/B arm)", s_nav_avoid_r, s_nav_avoid_k);
             printf("[Nav] corridor law: %s (rate prior %.2f deg/frame, deadband %.0f deg)%s\n",
                    s_nav_corridor ? "ON" : "OFF (27be/27bg)",
                    s_nav_rate, s_nav_cor_db,
@@ -1388,7 +1422,14 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         return 0;
     }
 
-    if (dist <= s_nav_tol) {
+    /* ARRIVAL BELONGS TO THE LAST LEG, NOT TO ANY LEG (2026-11-21, 5z 27bt). This branch used to fire
+     * on `dist <= s_nav_tol` alone, while each leg advances at ITS OWN radius - so a waypoint whose
+     * radius is SMALLER than tol (14) fired the arrival on approach and stopped the walk: `nav_route2`
+     * printed `ARRIVED frame 18286 ... dist 13.5` at the THIRD of nine points, an r=10 crossing
+     * inserted from drive6's measured walk. The contract (5z 27bj) is that only the last waypoint
+     * stops the character and presses A; the waypoint block above owns every intermediate advance. */
+    const int nav_last_leg = (s_nav_wp_count == 0 || s_nav_wp_index >= s_nav_wp_count - 1);
+    if (nav_last_leg && dist <= s_nav_tol) {
         *lx = 0.0f; *ly = 0.0f; *rx = 0.0f; *ry = 0.0f;
         /* THE HIT. The walk's whole purpose is "one attack where the walk ended" (5z 27ba: the
          * barrier's durability is 30, its threshold 30, so one hit of >= 30 breaks it), and the
@@ -1537,7 +1578,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * took err -66.8 -> +6.7), and a flip needs a >= 40 deg error, a >= 30 deg wrong-way delta and
          * >= 10 units of displacement - a wall deflects the PATH without deflecting the stick. */
         if (first && s_nav_cor_skirt > 0) s_nav_cor_skirt--;
-        if (s_nav_cycle != 0 && first && frame % 300 == 0) {
+        if ((s_nav_cycle != 0 || s_nav_avoid) && first && frame % 300 == 0) {
             int cyc = 0;
             for (int k = 0; k < s_nav_cyc_n; k++) {
                 if (frame - s_nav_cyc_f[k] < 1500) continue;
@@ -1547,7 +1588,27 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_cyc_x[s_nav_cyc_i] = px; s_nav_cyc_z[s_nav_cyc_i] = pz; s_nav_cyc_f[s_nav_cyc_i] = frame;
             s_nav_cyc_i = (s_nav_cyc_i + 1) % TLS_NAV_CYC_MAX;
             if (s_nav_cyc_n < TLS_NAV_CYC_MAX) s_nav_cyc_n++;
-            if (cyc && frame - s_nav_cyc_report > 600) {
+            /* THE MEMORY (5z 27bt): a cycle is a PLACE, and it is remembered whether or not the
+             * breaker's own actions are armed - `TLS_NAV_AVOID=1` is the arm that steers around it,
+             * `TLS_NAV_CYCLE` decides what the breaker does about it. */
+            if (cyc && s_nav_avoid) {
+                int found = -1;
+                for (int b = 0; b < s_nav_bad_n; b++) {
+                    const f32 bx = px - s_nav_bad_x[b], bz = pz - s_nav_bad_z[b];
+                    if (bx * bx + bz * bz < 625.0f) { found = b; break; }
+                }
+                if (found < 0) {
+                    found = s_nav_bad_i;
+                    s_nav_bad_x[found] = px; s_nav_bad_z[found] = pz;
+                    s_nav_bad_i = (s_nav_bad_i + 1) % TLS_NAV_BAD_MAX;
+                    if (s_nav_bad_n < TLS_NAV_BAD_MAX) s_nav_bad_n++;
+                    printf("[Nav] f%d REMEMBER: (%.1f,%.1f) has trapped him - %d place(s) known\n",
+                           frame, px, pz, s_nav_bad_n);
+                    fflush(stdout);
+                }
+                s_nav_bad_f[found] = frame;
+            }
+            if (cyc && s_nav_cycle != 0 && frame - s_nav_cyc_report > 600) {
                 s_nav_cyc_report = frame;
                 s_nav_cyc_count++;
                 /* 2026-11-21: this line used to say "advancing the waypoint" whenever the count was
@@ -1577,7 +1638,42 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 }
             }
         }
-        const f32 want_eff = want + (f32)(s_nav_cor_skirt > 0 ? s_nav_cor_skirt_dir : 0) * s_nav_cor_skirt_deg;
+        /* THE BAD-POINT MEMORY'S HEADING (5z 27bt): the bearing to the target, repelled by every
+         * remembered place within `r`. The offset is computed as an ANGLE from `want`, so it is added
+         * in the same convention the law already adds its skirt to - and with TLS_NAV_AVOID unset the
+         * block is skipped and the law is 27bp's exactly (the A/B arm). */
+        f32 avoid = 0.0f;
+        if (s_nav_avoid && s_nav_bad_n > 0 && dist > 1.0f) {
+            f32 ax = dx / dist, az = dz / dist;
+            for (int b = 0; b < s_nav_bad_n; b++) {
+                if (frame - s_nav_bad_f[b] > 20000) continue;
+                const f32 rx = px - s_nav_bad_x[b], rz = pz - s_nav_bad_z[b];
+                const f32 d2 = rx * rx + rz * rz;
+                if (d2 > s_nav_avoid_r * s_nav_avoid_r) continue;
+                const f32 d = sqrtf(d2);
+                /* A FIXED-magnitude field, not a 1/d one. The first version divided by (d + 0.5),
+                 * which is negligible exactly where the detour has to happen: at d = 25 of R = 40 it
+                 * contributed 0.02 against the bearing's 1.0, so `nav_av1` moved the path but not the
+                 * route (same legs, same closest approach). Now the push is K*(1 - d/R) units against
+                 * a unit bearing - ~48 deg at d = 20 - and it decays smoothly to zero at R. */
+                const f32 w = (1.0f - d / s_nav_avoid_r) * s_nav_avoid_k;
+                const f32 inv = 1.0f / (d > 0.5f ? d : 0.5f);
+                ax += w * rx * inv; az += w * rz * inv;
+            }
+            const f32 alen = sqrtf(ax * ax + az * az);
+            if (alen > 0.05f) {
+                avoid = nav_wrap_deg(atan2f(ax, az) * 57.2957795f - want);
+                if (fabsf(avoid) > 90.0f) avoid = (avoid > 0.0f) ? 90.0f : -90.0f;
+            }
+            if (fabsf(avoid) >= 5.0f && (fabsf(s_nav_avoid_last) < 5.0f || frame - s_nav_avoid_logf >= 900)) {
+                printf("[Nav] f%d AVOID: %.0f deg off the bearing to (%.1f,%.1f) - %d place(s) known\n",
+                       frame, avoid, s_nav_tx, s_nav_tz, s_nav_bad_n);
+                fflush(stdout);
+                s_nav_avoid_logf = frame;
+            }
+            s_nav_avoid_last = avoid;
+        }
+        const f32 want_eff = want + (f32)(s_nav_cor_skirt > 0 ? s_nav_cor_skirt_dir : 0) * s_nav_cor_skirt_deg + avoid;
         const f32 e = nav_wrap_deg(want_eff - (s_nav_have_heading ? s_nav_heading : have));
         const int fresh = s_nav_have_heading && (frame - s_nav_heading_frame) <= 30;
         if (s_nav_cor_dframe < 0) { s_nav_cor_dref = dist; s_nav_cor_dframe = frame; }
