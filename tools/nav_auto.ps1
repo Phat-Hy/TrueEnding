@@ -198,3 +198,13 @@ if ($ArmEnv) { $extra = @('-ArmEnv', $ArmEnv) }
 if ($Fallback) { $extra += '-FallbackRenderer' }
 & pwsh -NoProfile -File tools/shot_arm.ps1 -Log "logs_ap/nav_$Tag.log" -Arm "nav_auto $Tag" `
     -Frames $Frames -Shots $Shots -ScriptSpec $spec @extra
+# DID THE RUN MOVE AT ALL? (2026-11-22, 5z 27bu). `leg9b` and `leg9c` wrote the stick from guest
+# 14 000 and the character stayed on `(-35.9,-40.2)` for 28 000 frames - the input-ignored state of
+# 27bc/27z's card, at handover 1 680 - and read in the tables as a catastrophic law result. A frozen
+# run is not evidence about the law, so the wrapper now says so and fails.
+& pwsh -NoProfile -File tools/nav_freeze.ps1 -Log "logs_ap/nav_$Tag.log"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "nav_auto: the run above is INVALID - it never moved, so it is not a law result" -ForegroundColor Red
+    exit $LASTEXITCODE
+}
+
