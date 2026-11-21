@@ -1164,7 +1164,15 @@ static void tls_nav_parse(void) {
             if ((e2 = getenv("TLS_NAV_SWEEP_STRAIGHT")) && *e2 && atoi(e2) >= 0) s_nav_sweep_straight = atoi(e2);
             if ((e2 = getenv("TLS_NAV_SWEEP_BACK")) && *e2 && atoi(e2) >= 0) s_nav_sweep_back = atoi(e2);
             if ((e2 = getenv("TLS_NAV_CAMERA")) && *e2) s_nav_camera = atoi(e2) != 0;
-            if ((e2 = getenv("TLS_NAV_CYCLE")) && *e2) s_nav_cycle = atoi(e2) != 0;
+            /* 2026-11-21: this line used to read `s_nav_cycle = atoi(e2) != 0`, which COLLAPSED
+             * `=2` to 1 - so the advance branch (`s_nav_cycle >= 2`) was unreachable, and an
+             * `-ArmEnv 'TLS_NAV_CYCLE=2'` run would have been the same arm as the default with a
+             * log line that said "skirt only". An arm that cannot be selected makes the A/B it
+             * exists for measure nothing, so the value is kept, clamped, and reported. */
+            if ((e2 = getenv("TLS_NAV_CYCLE")) && *e2) {
+                int v = atoi(e2);
+                s_nav_cycle = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
+            }
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             /* THE CORRIDOR LAW (5z 27bo): ON by default, because the 20-frame curvature decision it
              * replaces is the measured cause of drive11's 13 450-unit path (2 % net). `=0` is the
@@ -1542,12 +1550,25 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             if (cyc && frame - s_nav_cyc_report > 600) {
                 s_nav_cyc_report = frame;
                 s_nav_cyc_count++;
-                printf("[Nav] f%d CYCLE %d: back at (%.1f,%.1f) - %s\n", frame, s_nav_cyc_count, px, pz,
-                       s_nav_cyc_count >= 2 ? "advancing the waypoint, this point is not reachable this way"
-                                            : "110 deg skirt for 300 frames");
+                /* 2026-11-21: this line used to say "advancing the waypoint" whenever the count was
+                 * >= 2, WHETHER OR NOT the arm could advance - so a skirt-only run (the default)
+                 * printed an advance it never made and the CYCLE line stopped being the tell it
+                 * exists to be. Print what the branch below will actually do. */
+                const int will_advance = (s_nav_cycle >= 2 && s_nav_cyc_count >= 2 && s_nav_wp_count > 0 &&
+                                          s_nav_wp_index < s_nav_wp_count - 1);
+                /* Three separate reasons a CYCLE does NOT advance, and they must read differently:
+                 * the skirt-only arm (this arm never advances), the first cycle of the advance arm
+                 * (by design the first cycle only skirts), and the advance arm's last leg (there is
+                 * nothing to advance to). Collapsing the first two into "last leg" was the first
+                 * version of this fix and it read as "the route is exhausted" on leg 1. */
+                const char* what =
+                    will_advance ? "advancing the waypoint, this point is not reachable this way"
+                    : (s_nav_cycle < 2) ? "110 deg skirt for 300 frames (skirt-only arm)"
+                    : (s_nav_cyc_count < 2) ? "first cycle: 110 deg skirt for 300 frames"
+                    : "last leg: 110 deg skirt for 300 frames (nothing to advance to)";
+                printf("[Nav] f%d CYCLE %d: back at (%.1f,%.1f) - %s\n", frame, s_nav_cyc_count, px, pz, what);
                 fflush(stdout);
-                if (s_nav_cycle >= 2 && s_nav_cyc_count >= 2 && s_nav_wp_count > 0 &&
-                    s_nav_wp_index < s_nav_wp_count - 1) {
+                if (will_advance) {
                     s_nav_wp_force = 1;
                 } else {
                     s_nav_cor_skirt = 300;
