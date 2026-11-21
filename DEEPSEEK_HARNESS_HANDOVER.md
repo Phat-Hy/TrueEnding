@@ -7,7 +7,18 @@
 >
 > **1. STATE.** Runner **`46224C4E…`** (gate PASS attempt 1 at the unchanged references, `logs_ap/gate_route.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50), DLL **`5ABF3930…`**, `mission_check` PASS, tree clean at `4859eec5`. The current law is **`TLS_NAV_CORRIDOR`** (default ON) with the sweep (back phase 60) under it; **`-CorridorOff` restores the progress arm of 27bg**, and that arm is currently the better route law (§3).
 >
-> **2. BEFORE ANY WALK: THE HOST RULE, FINAL FORM (§5z 27bp).** CPU load is irrelevant — every launcher pins itself, so **do not wait for a quiet host and do not ask anyone to close applications for CPU reasons.** The **GPU** is a precondition for **pictures and walks alike**: under a pegged card, or a clock below ~1 000 MHz, the boot lands in the **tutorial card state at handover 1 680** and the character never moves (`nav_leg9b/c/d` froze exactly so at 96-100 % / 1 635-1 680 MHz, while `nav_leg9` walked at 56 % / 2 265 MHz). **`tools/nav_auto.ps1` now checks this before launching and exits 5** with one line, so a voided run costs seconds, not 40 minutes; `nav_freeze.ps1` still catches one in flight. If it refuses: do CPU-only work (a build, a code change, `tools/aurora_boot_feed.ps1`, docs) and retry — **never end a session by asking for "a quiet host"**; name the GPU state instead.
+> **2. CAN YOU RUN WITHOUT A QUIET HOST? ASK THE GPU, NOT THE HOST — AND HERE IS THE ANSWER FOR YOUR STATE.** **CPU load: irrelevant. Run anyway, and never ask anyone to close an application for CPU reasons** — every launcher pins itself (`shot_arm.ps1`, `invariant.ps1`) and the child inherits. **GPU load: decisive.**
+>
+> | your `nvidia-smi` | walks | pictures / gate | everything else (build, code, tools, corpus analysis of existing logs, docs, `nav_read.py` / `nav_ab.py` on logs already on disk) |
+> |---|---|---|---|
+> | pegged, >= 90 % (e.g. **100 % / 1 605 MHz**) | **NO** | **NO** | **YES** |
+> | clock < 1 000 MHz (idle card) | **NO** | **NO** | **YES** |
+> | 40-60 % / 2 040-2 265 MHz | **YES** (measured: 56 % walked) | yes, but re-run before believing a popup mismatch | **YES** |
+> | 0-40 % / clocked up | **YES** | **YES** | **YES** |
+>
+> **Why walks are on the GPU side of that line (§5z 27bp):** three 52 000-frame runs (`nav_leg9b/c/d`) at **96-100 % / 1 635-1 680 MHz** froze at the start with the pad written **at handover 1 680** — the tutorial card's input-ignored state — while the identical source walked at **56 % / 2 265 MHz**. The pin cannot help: it fixes *which core*, not *how fast the boot runs*, and the card is chosen by boot speed. **So if your GPU is pegged, a walk is not "slower", it is void** — and the right move is CPU-only work, not a fourth attempt.
+>
+> **The decision is mechanised, so do not deliberate:** `pwsh tools/nav_auto.ps1 ...` probes `nvidia-smi` first and **exits 5** on a pegged card or an un-ramped clock (one line, naming `nav_leg9b/c/d`); **exit 0 means go**. `nav_freeze.ps1` still labels a frozen run in flight. `-IgnoreGpu` exists only for a run you will not quote. **Never end a session by asking for "a quiet host" — name the GPU state and, if it is pegged, say that only CPU-only work is possible.**
 >
 > **3. WHAT THE 22nd SESSION MEASURED, AND IT REVERSES THE WORKING ASSUMPTION.** On the **same 9-leg rail**:
 >
