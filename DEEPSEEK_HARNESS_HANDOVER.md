@@ -25552,3 +25552,22 @@ So **the progress arm gets past the pocket's east side in 2 of 3 runs and the co
 **4. A new invalidity to know about: the guest can return to the title LATE in a long run.** `nav_r3` left the field at f24 780 and `nav_r4` at f43 980 - near the end of a 44 000-frame run - after which the law timed out waypoints against menu state. Both are labelled by `nav_freeze`'s mode test (exit 5), and `r4`'s evidence is valid **up to f43 940**. What triggers the return is not established (inactivity, a scripted end, a run-length effect); what is established is that **a long run must be checked for `Game` at its end**, which the guard now does.
 
 **5. Files.** `logs_ap/nav_r4.log` (+ `.console.log`), `nav_r3.log`, `tools/nav_freeze.ps1` (the mode test), `tools/nav_auto.ps1` (the invalid-run text now names both classes), runner `46224C4E…`, DLL `5ABF3930…`.
+
+#### 27bz. FIVE PROGRESS-ARM RUNS: 3 OF 5 REACH THE EAST SIDE - and the `(300,-670) r35` test is still pending a run that gets to `(250,-642)` (2026-11-22, twenty-second session, eighth part)
+
+**1. The fifth run.** `nav_r6` (rail v3, 44 000 frames, progress arm, valid: canonical-ish start `(-78.8,-95.4)`, `nav_freeze` PASS at 343.1 units, `Game` throughout): points 1/2/3 at f17 169 and earlier, then **`(186,-585)` timed out 53.8 out at `(136.2,-564.5)`** - the pocket - and legs 5/6/7 timed out at `(189.9,-528.6)`, `(168.8,-538.3)`; end `(108.0,-525.6)`, path **10 780.3**, net 469.0, final **249.8**, closest **395.3**. So it is a pocket-stuck run, the second in the corpus, and it reproduces **395.3** exactly.
+
+**2. The tally, at n = 5 valid progress-arm runs on the 9-leg rail family** (`leg9`, `leg9e`, `leg52`, `r4`, `r6`):
+
+| outcome | runs | closest | notes |
+|---|---|---|---|
+| **east side** | **3 of 5** (`leg9`, `leg9e`, `r4`) | **302.0 / 302.5 / ~302** | `(250,-642)` reached by `leg9` and `r4`; `(186,-585)` by `leg9e`; `r4` cut the path to 6 269.9 |
+| pocket-stuck | 2 of 5 (`leg52`, `r6`) | **395.3** | both stuck at the pocket, paths 6 555 / 10 780 |
+
+The corridor law remains **0 of 4** (395.3 every time). **So the progress arm reaches the east side about 60 % of the time and the corridor law never has**, and the two walls stay exactly where they were: **395.3** behind the pocket and **302** beyond it.
+
+**3. What is still untried, precisely.** `(300,-670)` given a **35-unit radius** - the change §27by motivates - has **not been exercised**, because `nav_r6` (built with it) never reached `(250,-642)`: the only run that did (`nav_r4`) carried the r20 version and fell 31.6 units short. **The test needs a run that reaches `(250,-642)` with the r35 point armed**, which is a ~2-in-5 boot; `r5` and `r6` both had to be retried for boot state (`r5` started at `(-12.9,37.1)` and froze; `r3` at `(46.4,120.3)` and left the field).
+
+**4. The honest position at the end of this session.** The law question is settled (progress arm 3/5 vs corridor 0/4), the wall question is **half** settled (395.3 is structural; 302 is a radius artefact that a 35-unit radius should break), the barrier is **302 units away** with the arrival attack never fired at it, and every run that is quoted now passes two guards (`nav_freeze` exit 4 frozen / exit 5 left-field) before anyone reads it. **The next run is one command** - the r35 rail - and it is a boot lottery, so run it until the first sample is near `(-35.9,-40.2)` and the guard passes, then let it walk.
+
+**5. Files.** `logs_ap/nav_r6.log` (+ `.console.log`), `nav_r5.log` (invalid boot, kept), `nav_r4.log`, `nav_leg9*.log`, `nav_leg52.log`; `tools/nav_freeze.ps1`, `tools/nav_ab.py`; runner `46224C4E…`, DLL `5ABF3930…`.
