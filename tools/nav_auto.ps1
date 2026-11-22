@@ -1,12 +1,13 @@
 <#
     tools/nav_auto.ps1 - ONE run of the closed-loop autopilot: the walk to the field's story gate.
 
-    HOST RULE FOR A WALK (2026-11-22, corrected from 5z 27bo): **the GPU must be idle; the CPU need not.**
-    The run is pinned (`shot_arm.ps1` pins itself), so other CPU work is fine. But the character's boot is
-    wall-clock-timed and a card-free boot needs a fast one: at 96-100 % GPU / 1 680 MHz three runs froze
-    with the pad written at handover 1 680 (the card's input-ignored state), and the same binary walked at
-    56 % / 2 040-2 265 MHz. The pre-flight below therefore refuses at >= 30 % or < 1 000 MHz, BEFORE a
-    25-40 minute run, instead of leaving `nav_freeze.ps1` to say it afterwards.
+    HOST RULE FOR A WALK (2026-11-22, corrected twice - 5z 27bp then 27ca): **the CPU need not be idle
+    and neither does the clock.** The run is pinned (`shot_arm.ps1` pins itself), so other CPU work is
+    fine. The one measured freeze class is a PEGGED card: at 96-100 % GPU / 1 635-1 680 MHz three runs
+    froze with the pad written at handover 1 680 (the card's input-ignored state). Everything else has
+    walked - 56 % / 2 265 MHz, 63 % / 2 040 MHz, 91 % / 1 725 MHz, and 35 % / 420 MHz on an idling card
+    - so the pre-flight below refuses only at >= 95 % utilisation, BEFORE a 25-40 minute run, and lets
+    `nav_freeze.ps1` (frozen / left the field) decide what the run actually was.
 
     WHY THIS EXISTS (2026-11-19, seventeenth session, dossier 5z 27bc): phase 6's honest test is
     "walk to (574.7, 60.0, -619.1) and hit the barrier once".  Six sessions of open-loop legs could
@@ -55,10 +56,10 @@ param(
     # (`p8_drive19` gave up at 473.8 and 518.5 units from the point). Keep the default 9 000, or scale
     # the timeout with the leg length; `-MenuOnly`-style short probes are the exception.
     [int]$WpTimeout = 9000,
-    # SKIP THE GPU PRE-FLIGHT (2026-11-22). A walk needs a card-free boot and the card is chosen by how
-    # fast the boot ran, so a GPU at >= 30 % or an un-ramped clock (< 1000 MHz) means the run will freeze
-    # at the start (3 of 3 measured). This switch exists for a run you will NOT quote; it does not make
-    # the run valid.
+    # SKIP THE GPU PRE-FLIGHT (2026-11-22, corrected by 5z 27ca). The measured failure class is a
+    # PEGGED card (96-100 %: three frozen runs), not a low clock (35 % / 420 MHz walked) and not the
+    # middle band (56 % / 2 265 MHz, 91 % / 1 725 MHz walked). The pre-flight now refuses only at
+    # >= -GpuMaxPct (default 95), so this switch is for a run you will NOT quote.
     [switch]$IgnoreGpu,
     # THE JAM SWEEP (5z 27bk), tunable without a rebuild. `-NoSweep` is the CONTROL arm for a route
     # run (the same rail without the spiral); the other two shape it and are passed through only when
@@ -205,12 +206,15 @@ if ($Leg) {
         exit 2
     }
 }
-# PRE-FLIGHT: THE GPU IS A PRECONDITION FOR A WALK (2026-11-22, correcting 5z 27bo). A walk needs a
-# CARD-FREE boot, and the card is chosen by how fast the boot ran: at 96-100 % GPU / 1 680 MHz the
-# character stands still with the pad written at handover 1 680 (`nav_leg9b`/`leg9c`/`leg9d`), and the
-# same source walked at 56 % / 2 040-2 265 MHz. CPU load does NOT matter (the run is pinned); the GPU
-# does. So the check happens BEFORE a 25-40 minute run, not in `nav_freeze` afterwards - the tool says
-# one line and exits 5, and `-IgnoreGpu` is only for a run you will not quote.
+# PRE-FLIGHT: THE GPU IS A PRECONDITION FOR A WALK (2026-11-22, twice corrected - this is 5z 27ca).
+# A walk needs a card-free boot: at 96-100 % GPU / 1 635-1 680 MHz three runs froze with the pad written
+# (`nav_leg9b`/`leg9c`/`leg9d`). But NEITHER a low clock NOR the middle band is that class, and the last
+# version of this check refused both: the same source walked at 56 % / 2 265 MHz, `nav_r4` walked at
+# 91 % / 1 725 MHz, and `nav_leg52` walked at 35 % / 420 MHz (an idle card, 12 W) - which is what this
+# machine reports whenever nothing is rendering, so a "< 1 000 MHz" refusal blocked the common quiet
+# host for no measured reason. The refusal is now PEGGED UTILISATION ONLY (>= -GpuMaxPct, default 95)
+# and everything else is a note. CPU load does NOT matter (the run is pinned). The check happens BEFORE
+# a 25-40 minute run, not in `nav_freeze` afterwards, and `-IgnoreGpu` is only for a run you will not quote.
 $gpuLine = ''
 try { $gpuLine = (& nvidia-smi --query-gpu=utilization.gpu,clocks.current.graphics,power.draw --format=csv,noheader 2>$null | Select-Object -First 1) } catch { }
 $gpct = -1; $gmhz = 0
@@ -221,19 +225,20 @@ if ($gpuLine) {
 } else {
     Write-Host 'nav_auto: gpu: nvidia-smi did not answer - a walk cannot be trusted without it' -ForegroundColor Yellow
 }
-# THE THRESHOLDS ARE THE MEASUREMENTS, NOT A GUESS (5z 27bp). The three frozen runs were **96-100 %**,
-# and the run that walked was **56 % / 2 265 MHz** at 51.57 W - so utilisation alone is NOT the
-# discriminator and 30 % would have blocked a good run (measured: 42 % / 2 460 MHz walks fine). What
-# failed was a **clock at 1 635-1 680 MHz**, and what is dangerous is a **pegged card**. Hence: refuse on
-# an un-ramped clock (< 1 000 MHz) or a pegged card (>= 90 %), and WARN in the middle band.
-$gpuMaxPct = 90; if ($env:TLS_NAV_GPU_MAXPCT) { $gpuMaxPct = [int]$env:TLS_NAV_GPU_MAXPCT }
-$gpuMinMhz = 1000; if ($env:TLS_NAV_GPU_MINMHZ) { $gpuMinMhz = [int]$env:TLS_NAV_GPU_MINMHZ }
-$gpuBad = (($gmhz -gt 0 -and $gmhz -lt $gpuMinMhz) -or ($gpct -ge $gpuMaxPct))
+# THE THRESHOLDS ARE THE MEASUREMENTS, NOT A GUESS (5z 27bp, corrected 27bv and 27ca). The three frozen
+# runs were **96-100 %**; the runs that walked were 35 % / 420 MHz, 56 % / 2 265 MHz, 63 % / 2 040 MHz
+# and 91 % / 1 725 MHz. So the refusal is the pegged card (>= 95 %), the low clock is only a NOTE (the
+# idling card is at 210-420 MHz and that is fine), and the middle band is a note as well.
+$gpuMaxPct = 95; if ($env:TLS_NAV_GPU_MAXPCT) { $gpuMaxPct = [int]$env:TLS_NAV_GPU_MAXPCT }
+$gpuBad = ($gpct -ge $gpuMaxPct)
+if ($gmhz -gt 0 -and $gmhz -lt 1000 -and -not $gpuBad) {
+    Write-Host ("nav_auto: NOTE the card is at its IDLE clock ({0} MHz) - measured fine (nav_leg52 walked at 420 MHz); the clock alone is not a refusal any more (5z 27ca)" -f $gmhz) -ForegroundColor DarkGray
+}
 if (($gpct -ge 60) -and -not $gpuBad) {
-    Write-Host ("nav_auto: NOTE the GPU is {0} % at {1} MHz - a walk at this load has NOT been measured to fail (56 % / 2 265 MHz worked), but read nav_freeze's verdict before quoting it" -f $gpct, $gmhz) -ForegroundColor Yellow
+    Write-Host ("nav_auto: NOTE the GPU is {0} % at {1} MHz - the middle band has walked (56 % / 2 265, 91 % / 1 725), but read nav_freeze's verdict before quoting it" -f $gpct, $gmhz) -ForegroundColor Yellow
 }
 if ($gpuBad -and -not $IgnoreGpu) {
-    Write-Host ("FAIL: the GPU is {0} % at {1} MHz - a walk would boot into the CARD state and stand still (5z 27bu: 3 of 3 runs at 96-100 % / 1635-1680 MHz froze; the same binary walked at 56 % / 2265 MHz)." -f $gpct, $gmhz) -ForegroundColor Red
+    Write-Host ("FAIL: the GPU is {0} % at {1} MHz - a PEGGED card is the measured freeze class (5z 27bu: 3 of 3 runs at 96-100 % / 1 635-1 680 MHz froze; 91 % / 1 725 MHz and 56 % / 2 265 MHz walked)." -f $gpct, $gmhz) -ForegroundColor Red
     Write-Host '      Nothing is wrong with the law. Either wait for the GPU to idle, or pass -IgnoreGpu for a run you will not quote.' -ForegroundColor Red
     exit 5
 }
