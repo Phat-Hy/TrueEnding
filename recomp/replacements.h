@@ -58,6 +58,24 @@ u64 tls_guest_system_time(CPUState* ctx);
 void tls_tb_frame_reset(void);
 void tls_tb_frame_read(unsigned* gettime_calls, unsigned* gettick_calls);
 
+/* THE DETERMINISM FINGERPRINT (2026-11-22, dossier 5z 27cg).
+ *
+ * A 64-bit FNV-1a hash of the guest's ARCHITECTURAL state - the 32 GPRs, the 32 FPRs, the 32
+ * paired-single halves, pc/lr/ctr/cr/xer/fpscr/msr/srr0/srr1/dar/dsisr/ear/hid2, sr[16] and
+ * gqr[8] - and nothing else.
+ *
+ * Two deliberate exclusions make it usable as a determinism oracle:
+ *   - `timebase` is NOT hashed. It is a pure function of the guest's OSGetTime traffic (5z 27cf)
+ *     and it moves two frames AFTER the block-budget cut, so including it would bury the earlier,
+ *     causal difference under a downstream symptom.
+ *   - host state is not hashed at all (the function walks an explicit field list), so heap and
+ *     callback pointers, `downcount` and the 4 KiB locked-cache arrays cannot make two runs of one
+ *     command look different when their guest state is identical.
+ *
+ * Why it is needed at all: `pc`/`lr` at a frame boundary are 2 registers of ~100, so a run pair can
+ * differ in real state for many frames while the frame-end PC happens to coincide. */
+u64 tls_state_hash(const CPUState* cpu);
+
 // Stall diagnostics: ring buffer of the most recent non-idle dispatched functions.
 void tls_record_recent_call(CPUState* ctx, u32 address);
 void tls_dump_recent_calls(void);

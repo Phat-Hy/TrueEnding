@@ -473,6 +473,53 @@ void tls_tb_frame_read(unsigned* gettime_calls, unsigned* gettick_calls) {
     if (gettick_calls) *gettick_calls = s_tb_os_tick_calls;
 }
 
+/* THE DETERMINISM FINGERPRINT (2026-11-22, dossier 5z 27cg).
+ *
+ * WHY. `pc`/`lr` at a frame boundary are 2 registers out of ~100, so two runs can differ in the
+ * guest's actual state for many frames while `pc` happens to coincide - which is exactly what a
+ * block-budget cut producing identical counts would look like. This hashes the guest's whole
+ * ARCHITECTURAL state so "the first frame whose state differs" is answerable directly.
+ *
+ * `timebase` is deliberately EXCLUDED. It is a pure function of the guest's own OSGetTime traffic
+ * (5z 27cf), it changes 2 frames AFTER the cut point, and including it would bury the earlier,
+ * causal difference under a downstream symptom.
+ *
+ * Host state is excluded too, by construction: the hash walks an explicit field list, so heap
+ * pointers, callback pointers, `downcount` and the 4 KiB locked-cache arrays cannot make two runs of
+ * one command look different when their guest state is identical. */
+static u64 tls_fnv1a_u64(u64 h, u64 v) {
+    for (int i = 0; i < 8; i++) {
+        h ^= (u64)((v >> (8 * i)) & 0xFFu);
+        h *= 0x00000100000001B3ULL;
+    }
+    return h;
+}
+
+u64 tls_state_hash(const CPUState* cpu) {
+    u64 h = 0xCBF29CE484222325ULL;
+    for (int i = 0; i < 32; i++) h = tls_fnv1a_u64(h, cpu->gpr[i]);
+    for (int i = 0; i < 32; i++) { u64 b; memcpy(&b, &cpu->fpr[i], 8); h = tls_fnv1a_u64(h, b); }
+    for (int i = 0; i < 32; i++) { u64 b; memcpy(&b, &cpu->ps1[i], 8); h = tls_fnv1a_u64(h, b); }
+    h = tls_fnv1a_u64(h, cpu->pc);
+    h = tls_fnv1a_u64(h, cpu->lr);
+    h = tls_fnv1a_u64(h, cpu->ctr);
+    h = tls_fnv1a_u64(h, cpu->cr);
+    h = tls_fnv1a_u64(h, cpu->xer);
+    h = tls_fnv1a_u64(h, cpu->fpscr);
+    h = tls_fnv1a_u64(h, cpu->msr);
+    h = tls_fnv1a_u64(h, cpu->srr0);
+    h = tls_fnv1a_u64(h, cpu->srr1);
+    h = tls_fnv1a_u64(h, cpu->dar);
+    h = tls_fnv1a_u64(h, cpu->dsisr);
+    h = tls_fnv1a_u64(h, cpu->ear);
+    h = tls_fnv1a_u64(h, cpu->hid2);
+    for (int i = 0; i < 16; i++) h = tls_fnv1a_u64(h, cpu->sr[i]);
+    for (int i = 0; i < 8; i++) h = tls_fnv1a_u64(h, cpu->gqr[i]);
+    h = tls_fnv1a_u64(h, cpu->exception);
+    h = tls_fnv1a_u64(h, cpu->program_exception);
+    return h;
+}
+
 /* --- Enhanced Controller Input Subsystem (XInput + Win32 Keyboard + KPAD) --- */
 #define WPAD_BUTTON_LEFT          0x0001
 #define WPAD_BUTTON_RIGHT         0x0002

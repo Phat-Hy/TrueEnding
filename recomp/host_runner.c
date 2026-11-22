@@ -1852,6 +1852,7 @@ int main(int argc, char** argv) {
          * frame at which two runs of one command disagree on it is the frame the divergence starts. */
         tls_tb_frame_reset();
         const u64 tb_frame_begin = cpu.timebase;
+        const u64 st_frame_begin = tls_state_hash(&cpu);
         int tb_drain_steps = 0;
         /* TLS_GX_CAPTURE: open the frame's FIFO window NOW, i.e. before any guest step can
          * write to the write-gather pipe. Closed from gx_pipeline_end_frame() (present). */
@@ -2142,9 +2143,10 @@ int main(int argc, char** argv) {
                 unsigned gt = 0, gk = 0;
                 tls_tb_frame_read(&gt, &gk);
                 const u64 tb_end = cpu.timebase;
-                printf("[TB] f=%d tb=%llu d=%llu steps=%d gt=%u gk=%u blocks=%d pc=0x%08X lr=0x%08X\n",
+                printf("[TB] f=%d tb=%llu d=%llu steps=%d gt=%u gk=%u blocks=%d pc=0x%08X lr=0x%08X st=%016llx en=%016llx\n",
                        frame, (unsigned long long)tb_end, (unsigned long long)(tb_end - tb_frame_begin),
-                       tb_drain_steps, gt, gk, frame_blocks, cpu.pc, cpu.lr);
+                       tb_drain_steps, gt, gk, frame_blocks, cpu.pc, cpu.lr,
+                       (unsigned long long)st_frame_begin, (unsigned long long)tls_state_hash(&cpu));
                 fflush(stdout);
             }
         }
