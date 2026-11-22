@@ -1840,6 +1840,19 @@ int main(int argc, char** argv) {
 
         // 1. Advance VBlank and timebase at start of frame, then service expired alarms
         g_runner_current_frame = frame;
+        /* THE TIME-BASE BREAKDOWN (2026-11-22, dossier 5z 27cf): open the frame's window BEFORE any
+         * guest step, because host_simulate_vblank() below is the first thing that moves the
+         * timebase. The frame's total increment is
+         *     1 000 000  (vblank, fixed)
+         *   + 62 500 * tb_drain_steps   (variable: the drain loop breaks early when the guest is
+         *                                 idle and no callback ran)
+         *   + 200 * OSGetTime/__OSGetSystemTime calls + 100 * OSGetTick calls   (variable: guest
+         *                                 control flow; counted in replacements.c)
+         * so `d=` on the [TB] row is a per-frame fingerprint of the guest's own work, and the first
+         * frame at which two runs of one command disagree on it is the frame the divergence starts. */
+        tls_tb_frame_reset();
+        const u64 tb_frame_begin = cpu.timebase;
+        int tb_drain_steps = 0;
         /* TLS_GX_CAPTURE: open the frame's FIFO window NOW, i.e. before any guest step can
          * write to the write-gather pipe. Closed from gx_pipeline_end_frame() (present). */
         tls_gxcap_frame_begin((uint32_t)frame);
@@ -2062,6 +2075,7 @@ int main(int argc, char** argv) {
             if (cpu.exception != 0) break;
 
             cpu.timebase += 62500;
+            tb_drain_steps++;
             host_service_alarms(&cpu);
             bool pc_busy = !tls_is_system_idle(&cpu);
             if (pc_busy || cb_work) {
@@ -2114,6 +2128,26 @@ int main(int argc, char** argv) {
         }
 
         tls_debug_frame(&cpu, frame, dbg_vtx, dbg_batches);
+
+        /* THE [TB] ROW (2026-11-22, dossier 5z 27cf). Opt-in, one line per guest frame, so a
+         * determinism diff has exact-frame resolution instead of the 60-frame grid that the [Nav]
+         * and [TLS Frame] rows share. `d` must equal the identity in the comment at the top of the
+         * frame (1 000 000 + 62 500*steps + 200*gt + 100*gk); a mismatch means something else moved
+         * the timebase and is itself a finding. Inert (one cached getenv) unless TLS_TB_TRACE is set,
+         * and that variable is in every launcher's scrub list so a gate run can never inherit it. */
+        {
+            static int s_tb_trace = -1;
+            if (s_tb_trace < 0) s_tb_trace = getenv("TLS_TB_TRACE") ? 1 : 0;
+            if (s_tb_trace) {
+                unsigned gt = 0, gk = 0;
+                tls_tb_frame_read(&gt, &gk);
+                const u64 tb_end = cpu.timebase;
+                printf("[TB] f=%d tb=%llu d=%llu steps=%d gt=%u gk=%u blocks=%d pc=0x%08X lr=0x%08X\n",
+                       frame, (unsigned long long)tb_end, (unsigned long long)(tb_end - tb_frame_begin),
+                       tb_drain_steps, gt, gk, frame_blocks, cpu.pc, cpu.lr);
+                fflush(stdout);
+            }
+        }
 
 #ifdef _WIN32
         if (enable_window) {

@@ -493,6 +493,11 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # is fabricated and neither the picture nor the timing is the game's. A gate run must
                # never inherit one, and -ArmEnv may not set it either (it is not a renderer arm).
                'TLS_POKE',
+               # 2026-11-22 (5z 27cf): the per-frame [TB] row. It only prints (it cannot move the
+               # picture), but it prints one line PER GUEST FRAME - 3 500 of them would bury the
+               # shots list the same way TLS_MEMWATCH would. Scrubbed so a gate attempt can never be
+               # launched by a shell that happens to have it exported.
+               'TLS_TB_TRACE',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

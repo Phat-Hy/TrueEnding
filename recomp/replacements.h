@@ -41,6 +41,23 @@ void tls_input_new_frame(void);
 // used by the runner to know when an OSAlarm is due.
 u64 tls_guest_system_time(CPUState* ctx);
 
+/* THE TIME-BASE BREAKDOWN (2026-11-22, dossier 5z 27cf).
+ *
+ * WHY. `CPUState.timebase` advances from three places per frame:
+ *   +1 000 000  once, in host_simulate_vblank()            (fixed)
+ *   +62 500     per DRAIN STEP actually taken              (VARIABLE: the loop breaks early when
+ *                                                            the guest is idle and no callback ran)
+ *   +200 / +100 per OSGetTime / __OSGetSystemTime / OSGetTick call  (VARIABLE: guest control flow)
+ * so the per-frame total is a fingerprint of the guest's own work. That is the point: two runs of
+ * the SAME command that diverge must differ in one of these terms first, and `tb` alone says only
+ * THAT the increment moved. These counters say WHICH term did.
+ *
+ * Inert when unread: two static unsigned ints and an increment at three replacement sites. They are
+ * reset at the start of every guest frame and read at its end by the runner's opt-in [TB] row
+ * (TLS_TB_TRACE=1). */
+void tls_tb_frame_reset(void);
+void tls_tb_frame_read(unsigned* gettime_calls, unsigned* gettick_calls);
+
 // Stall diagnostics: ring buffer of the most recent non-idle dispatched functions.
 void tls_record_recent_call(CPUState* ctx, u32 address);
 void tls_dump_recent_calls(void);

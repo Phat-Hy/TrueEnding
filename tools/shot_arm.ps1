@@ -83,7 +83,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # 2026-11-19: TLS_POKE writes guest memory on a chosen frame - it FABRICATES state, so
                # an inherited one would silently define the run's whole causal story. Same rule as
                # TLS_BLOCKS_FROM: use -ArmEnv explicitly if a poke is what is being measured.
-               'TLS_POKE') {
+               'TLS_POKE',
+               # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
+               # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
+               'TLS_TB_TRACE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

@@ -157,6 +157,10 @@ if ($Cycle -ge 0) { $env:TLS_NAV_CYCLE = "$Cycle" }
 # The bad-point memory (5z 27bt): scrubbed and set like every other arm, so an inherited value can
 # never silently define the run.
 Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -ErrorAction SilentlyContinue
+# The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
+# line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
+# run only carries it when it was asked for; re-export it after this line to arm it.
+Remove-Item Env:\TLS_TB_TRACE -ErrorAction SilentlyContinue
 if ($Avoid -ge 0) { $env:TLS_NAV_AVOID = "$Avoid" }
 if ($AvoidR -gt 0) { $env:TLS_NAV_AVOID_R = "$AvoidR" }
 if ($AvoidK -gt 0) { $env:TLS_NAV_AVOID_K = "$AvoidK" }

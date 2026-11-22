@@ -455,6 +455,24 @@ static u64 guest_time_now(CPUState* ctx) {
     return ctx->timebase;
 }
 
+/* THE TIME-BASE BREAKDOWN (2026-11-22, dossier 5z 27cf). See recomp/replacements.h for why the
+ * per-frame timebase increment is a fingerprint of the guest's own work, and why `tb` alone cannot
+ * say which term moved. `os_time` counts OSGetTime AND __OSGetSystemTime (both +200 per call);
+ * `os_tick` counts OSGetTick (+100). The frame's third term - the +62 500 per drain step - is
+ * counted by the runner, which owns that loop. */
+static unsigned s_tb_os_time_calls;
+static unsigned s_tb_os_tick_calls;
+
+void tls_tb_frame_reset(void) {
+    s_tb_os_time_calls = 0;
+    s_tb_os_tick_calls = 0;
+}
+
+void tls_tb_frame_read(unsigned* gettime_calls, unsigned* gettick_calls) {
+    if (gettime_calls) *gettime_calls = s_tb_os_time_calls;
+    if (gettick_calls) *gettick_calls = s_tb_os_tick_calls;
+}
+
 /* --- Enhanced Controller Input Subsystem (XInput + Win32 Keyboard + KPAD) --- */
 #define WPAD_BUTTON_LEFT          0x0001
 #define WPAD_BUTTON_RIGHT         0x0002
@@ -1948,6 +1966,13 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                    s_nav_tx, s_nav_tz, s_nav_wp_advances);
         if (s_nav_jams > 0 || s_nav_sweep_on)
             printf(" jam=%d sw=%d%s", s_nav_jams, s_nav_sweeps, s_nav_sweep_on ? " SWEEP" : "");
+        /* THE TIME BASE, ON THE SAMPLE ITSELF (2026-11-22, 5z 27cf). Appended LAST so every parser
+         * that reads this row keeps working: tools/nav_read.py's regex is not end-anchored and
+         * tools/nav_ab.py's SAMPLE_RE stops at `mode=`/`cor=`/`wp=`, both of which precede this
+         * field. Having `tb` on the same row as `p=`/`yaw=`/`hd=` is what makes the route diff and
+         * the determinism diff ONE file: the first sample whose position moved can be checked
+         * against the first sample whose timebase moved, without aligning two prints by frame. */
+        printf(" tb=%llu", (unsigned long long)ctx->timebase);
         printf("\n");
         fflush(stdout);
     }
@@ -4881,6 +4906,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         // OSGetTime: 64-bit timebase in (r3, r4)
         case 0x805F5F90: {
             ctx->timebase += 200;
+            s_tb_os_time_calls++;
             u64 tb = ctx->timebase;
             ctx->gpr[3] = (u32)(tb >> 32);
             ctx->gpr[4] = (u32)(tb & 0xFFFFFFFF);
@@ -4891,6 +4917,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         // OSGetTick: 32-bit tick counter in r3
         case 0x805F5FB0: {
             ctx->timebase += 100;
+            s_tb_os_tick_calls++;
             ctx->gpr[3] = (u32)(ctx->timebase & 0xFFFFFFFF);
             ctx->pc = ctx->lr;
             return 1;
@@ -4899,6 +4926,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         // __OSGetSystemTime: 64-bit system time in (r3, r4)
         case 0x805F5FC0: {
             ctx->timebase += 200;
+            s_tb_os_time_calls++;
             u64 tb = tls_guest_system_time(ctx);
             ctx->gpr[3] = (u32)(tb >> 32);
             ctx->gpr[4] = (u32)(tb & 0xFFFFFFFF);

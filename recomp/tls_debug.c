@@ -265,8 +265,9 @@ void tls_debug_frame(CPUState* cpu, int frame, uint32_t gx_vtx_count, uint32_t b
              * hex. Uses config/symbols.txt through recomp/tls_sym.c; falls back to the bare address. */
             char sym[80];
             tls_sym_format(cpu->pc, sym, sizeof(sym));
-            printf("[TLS Frame %4d] Seq: %-12s | Tasks: %u | GX: %u vtx (%u batches%s) | PC: 0x%08X (%s) | pad284=0x%08X\n",
-                   frame, seq_name, task_cnt, gx_vtx_count, batch_count, dropped_note, cpu->pc, sym, pad_flag);
+            printf("[TLS Frame %4d] Seq: %-12s | Tasks: %u | GX: %u vtx (%u batches%s) | PC: 0x%08X (%s) | pad284=0x%08X tb=%llu\n",
+                   frame, seq_name, task_cnt, gx_vtx_count, batch_count, dropped_note, cpu->pc, sym, pad_flag,
+                   (unsigned long long)cpu->timebase);
         }
         fflush(stdout);
     }
