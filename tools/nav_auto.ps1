@@ -248,7 +248,7 @@ if ($Fallback) { $extra += '-FallbackRenderer' }
 # run is not evidence about the law, so the wrapper now says so and fails.
 & pwsh -NoProfile -File tools/nav_freeze.ps1 -Log "logs_ap/nav_$Tag.log"
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "nav_auto: the run above is INVALID - it never moved, so it is not a law result" -ForegroundColor Red
+    Write-Host "nav_auto: the run above is INVALID (see the nav_freeze line: a frozen start or a guest that left Game) - it is not a law result" -ForegroundColor Red
     exit $LASTEXITCODE
 }
 
