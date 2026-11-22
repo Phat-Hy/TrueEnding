@@ -25503,3 +25503,24 @@ Against the corridor law on the **identical rail** (`nav_route2b`): closest **39
 **3. What this means for the next session, in one sentence each.** (a) **The corridor at `(186,-585)` → `(250,-642)` is still the job**, and the two progress-arm runs bracket it: one crossed, one did not. (b) **Run each arm three times** and compare distributions (closest, legs reached), not single runs - the tools (`nav_ab.py`, `nav_freeze.ps1`) are there for it. (c) The 395.3 wall is the number to beat and it is **geometric** (the same value from five different trajectories), so a route that does not pass through the pocket's east side will not beat it however good the law is.
 
 **4. Files.** `logs_ap/nav_leg52.log` (+ `.console.log`), `nav_leg9.log`, `nav_ab.py` output above, runner `46224C4E…`, DLL `5ABF3930…`.
+
+#### 27bw. THREE RUNS OF THE PROGRESS ARM: TWO CROSS THE POCKET AND STOP AT A SECOND GEOMETRIC WALL AT 302 - the corridor law has never crossed it (0 of 4), and the next obstacle is 69 units beyond `(275,-697)` (2026-11-22, twenty-second session, fifth part)
+
+**1. The tally, at n = 3 for the progress arm and n = 4 for the corridor law, on the same 9-leg rail and the same binary (`46224C4E`).**
+
+| run | law | legs reached | furthest | end | path | net | final | **closest** |
+|---|---|---|---|---|---|---|---|---|
+| `nav_leg9` (40k) | progress | 4 | 7/9 | `(279.2,-694.1)` | 7 954.3 | 725.9 | 163.8 | **302.0** |
+| `nav_leg9e` (40k) | progress | **5** | 7/9 | `(274.9,-696.8)` | **5 057.6** | 726.4 | **168.9** | **302.5** |
+| `nav_leg52` (52k) | progress | 3 | 8/9 | `(187.6,-531.2)` | 6 555.5 | 539.4 | 397.0 | **395.3** |
+| `route2b`, `cyc1b`, `av0b`, `av1b` | corridor | 2 | 5/9 | - | 9 694-10 715 | 434-489 | 223-252 | **395.3** (all four) |
+
+So **the progress arm gets past the pocket's east side in 2 of 3 runs and the corridor law in 0 of 4**, and the two best progress runs land within **0.5 units of each other at 302** - a second **geometric** wall, not a law artefact, exactly as 395.3 was for the runs that stay behind. Two independent trajectories stopping at the same distance means the route, not the controller, is the binding constraint at both values.
+
+**2. What each run did at the corridor (`nav_leg9e`, the cleanest).** Points 1/2/3 at f18 298 / 18 554 / 18 590, then **`(186,-585)` REACHED at f24 575 (d 13.9) - the point the corridor law is measured to fall 45.7 units short of, and eight of nine waypoints are never this close** - then **`(224,-599)` reached 42 frames later (d 18.6)**, then `(250,-642)` timed out **53.3 units out** and `(330,-640)` **69.3 units out at `(269.3,-673.4)`**. Its path is the shortest of any run (5 057.6) at the best ratio (14.4 % net): same end point as `leg9`, 2 897 fewer units of walking.
+
+**3. The next obstacle is named to the metre.** The two good runs stop on `(275,-697)`'s plateau, **302 from the barrier**, with `(330,-640)` **69.3 units away** and never entered - so the next rail must add a point between them (e.g. `(300,-670)`), and the question is the same one the corridor asked: is the 69-unit gap walkable, and from which side. `leg9e` reached `(269.3,-673.4)` - **31 units from `(300,-670)`** - so the gap may be the same class as the corridor that just fell.
+
+**4. What is now established, and what is not.** Established: the progress arm is the better law on this route (2/3 vs 0/4, and it holds both best path and best final distance); the `(186,-585)` corridor is crossable (once in three runs, by a run that also walked the shortest path); two geometric walls at **395.3** and **302** mark the two sides of the pocket. Not established: a repeatable arrival at any single waypoint (each was reached 1 of 3), and therefore anything about the barrier - the closest is **302** and the arrival attack has still never fired there.
+
+**5. Files.** `logs_ap/nav_leg9.log`, `nav_leg9e.log` (+ `.console.log`), `nav_leg52.log`, `nav_route2b.log`, `nav_cyc1b.log`, `nav_av0b.log`, `nav_av1b.log`; `tools/nav_ab.py`, `tools/nav_freeze.ps1`; runner `46224C4E…`, DLL `5ABF3930…`.
