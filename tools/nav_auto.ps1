@@ -161,6 +161,9 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
 Remove-Item Env:\TLS_TB_TRACE -ErrorAction SilentlyContinue
+# The per-frame memory-chunk digests (5z 27ch) are an instrument too, and a heavy one (~24 KB/frame).
+# Re-export it after this line to arm it, e.g. $env:TLS_MEM_TRACE='1950:1960'.
+Remove-Item Env:\TLS_MEM_TRACE -ErrorAction SilentlyContinue
 if ($Avoid -ge 0) { $env:TLS_NAV_AVOID = "$Avoid" }
 if ($AvoidR -gt 0) { $env:TLS_NAV_AVOID_R = "$AvoidR" }
 if ($AvoidK -gt 0) { $env:TLS_NAV_AVOID_K = "$AvoidK" }

@@ -520,6 +520,35 @@ u64 tls_state_hash(const CPUState* cpu) {
     return h;
 }
 
+/* A REGION HASH FOR GUEST MEMORY (2026-11-22, dossier 5z 27ch).
+ *
+ * `tls_state_hash` covers the registers, which is enough to say THAT two runs parted but not WHERE
+ * the guest's data parted. This hashes a byte range so the runner can print one digest per 64 KB
+ * chunk of MEM1/MEM2 per frame and localise a data divergence to a single chunk.
+ *
+ * Deliberately NOT the byte-at-a-time FNV above: MEM1 is 24 MB (and MEM2 larger), so a per-byte loop
+ * would cost ~17 ms per frame and halve the frame rate. This walks 8 bytes at a time with a
+ * multiply-xor and a final avalanche, which is ~4 ms for 24 MB - affordable for an instrument run and
+ * more than strong enough to answer "did these bytes change".
+ *
+ * Alignment: `cpu.ram` / `cpu.mem2` are malloc'd, and callers hash at 64 KB offsets, so the u64
+ * loads are aligned on every host this runs on. */
+u64 tls_hash_region(const void* p, u32 n) {
+    const u8* b = (const u8*)p;
+    u64 h = 0xCBF29CE484222325ULL;
+    u32 words = n >> 3;
+    const u64* q = (const u64*)p;
+    for (u32 i = 0; i < words; i++) {
+        h = (h ^ q[i]) * 0x00000100000001B3ULL;
+        h ^= h >> 29;
+    }
+    for (u32 i = words << 3; i < n; i++) h = (h ^ b[i]) * 0x00000100000001B3ULL;
+    h ^= h >> 33;
+    h *= 0xFF51AFD7ED558CCDULL;
+    h ^= h >> 33;
+    return h;
+}
+
 /* --- Enhanced Controller Input Subsystem (XInput + Win32 Keyboard + KPAD) --- */
 #define WPAD_BUTTON_LEFT          0x0001
 #define WPAD_BUTTON_RIGHT         0x0002

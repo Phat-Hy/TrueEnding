@@ -1108,6 +1108,58 @@ static void host_service_alarms(CPUState* cpu) {
     }
 }
 
+/* TLS_MEM_TRACE=<from>:<to> - ONE REGION HASH PER 64 KB CHUNK OF GUEST MEMORY, PER FRAME
+ * (2026-11-22, dossier 5z 27ch).
+ *
+ * WHY. 5z 27cg localised a divergence to a single frame (f1 955) and showed it is a DATA difference
+ * with identical control flow - the guest read a value that differed - but the architectural-state
+ * hash cannot say WHERE in the guest's 24 MB that value lives, and `TLS_MEM_DUMP_BIN` is capped at
+ * 4 ranges x 64 KB (256 KB/frame), three orders of magnitude short of MEM1. This line closes that
+ * gap: one digest per 64 KB chunk, so the first frame and chunk that differ between two runs name a
+ * single 64 KB window, which one ordinary `TLS_MEM_DUMP_BIN` range then dumps exactly.
+ *
+ * Cost is why it is frame-gated: MEM1 + MEM2 is ~88 MB, so the hashes cost a few ms per frame and the
+ * text is ~24 KB per frame. A ten-frame window around an origin is the intended use
+ * (`TLS_MEM_TRACE=1950:1960`), never a whole run. Off unless set, and in every launcher's scrub list. */
+#define HOST_MEM_TRACE_CHUNK 65536u
+static void host_mem_trace(CPUState* cpu, int frame) {
+    static int s_init = 0, s_from = -1, s_to = -1;
+    if (!s_init) {
+        s_init = 1;
+        const char* e = getenv("TLS_MEM_TRACE");
+        if (e && *e) {
+            const char* colon = strchr(e, ':');
+            s_from = atoi(e);
+            s_to = colon ? atoi(colon + 1) : s_from;
+            if (s_from < 0) s_from = -1;
+            if (s_to < s_from) s_to = s_from;
+            printf("[MemTrace] armed frames %d..%d, %u-byte chunks of MEM1 and MEM2\n",
+                   s_from, s_to, HOST_MEM_TRACE_CHUNK);
+            fflush(stdout);
+        }
+    }
+    if (s_from < 0 || frame < s_from || frame > s_to || !cpu->ram) return;
+
+    u32 n1 = (cpu->ram_size + HOST_MEM_TRACE_CHUNK - 1) / HOST_MEM_TRACE_CHUNK;
+    u32 n2 = (cpu->mem2 && cpu->mem2_size)
+                 ? (cpu->mem2_size + HOST_MEM_TRACE_CHUNK - 1) / HOST_MEM_TRACE_CHUNK : 0;
+    printf("[MEM] f=%d n1=%u n2=%u", frame, n1, n2);
+    for (u32 i = 0; i < n1; i++) {
+        u32 off = i * HOST_MEM_TRACE_CHUNK;
+        u32 len = cpu->ram_size - off;
+        if (len > HOST_MEM_TRACE_CHUNK) len = HOST_MEM_TRACE_CHUNK;
+        printf(" %016llx", (unsigned long long)tls_hash_region(cpu->ram + off, len));
+    }
+    for (u32 i = 0; i < n2; i++) {
+        u32 off = i * HOST_MEM_TRACE_CHUNK;
+        u32 len = cpu->mem2_size - off;
+        if (len > HOST_MEM_TRACE_CHUNK) len = HOST_MEM_TRACE_CHUNK;
+        printf(" %016llx", (unsigned long long)tls_hash_region(cpu->mem2 + off, len));
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
 static void host_simulate_vblank(CPUState* cpu, int frame_num) {
     (void)frame_num;
     /* 0x807C6F60 is not free real estate. The guest treats it as an OSThreadQueue
@@ -2150,6 +2202,9 @@ int main(int argc, char** argv) {
                 fflush(stdout);
             }
         }
+        /* TLS_MEM_TRACE: the same frame boundary as `en=`, so a chunk digest and the state hash
+         * describe the same instant. */
+        host_mem_trace(&cpu, frame);
 
 #ifdef _WIN32
         if (enable_window) {

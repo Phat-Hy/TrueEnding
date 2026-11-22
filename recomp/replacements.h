@@ -76,6 +76,17 @@ void tls_tb_frame_read(unsigned* gettime_calls, unsigned* gettick_calls);
  * differ in real state for many frames while the frame-end PC happens to coincide. */
 u64 tls_state_hash(const CPUState* cpu);
 
+/* A REGION HASH FOR GUEST MEMORY (2026-11-22, dossier 5z 27ch).
+ *
+ * `tls_state_hash` says THAT two runs parted; this says WHERE the guest's data parted. The runner
+ * prints one digest per 64 KB chunk of MEM1/MEM2 per frame (TLS_MEM_TRACE=<from>:<to>), so the first
+ * frame and chunk that differ are located to 64 KB - which is exactly the largest range
+ * TLS_MEM_DUMP_BIN can dump, so one ordinary dump then covers it precisely.
+ *
+ * 8 bytes at a time on purpose: a per-byte FNV over MEM1 (24 MB) would cost ~17 ms/frame and halve
+ * the frame rate; this is ~4 ms, affordable for an instrument run. */
+u64 tls_hash_region(const void* p, u32 n);
+
 // Stall diagnostics: ring buffer of the most recent non-idle dispatched functions.
 void tls_record_recent_call(CPUState* ctx, u32 address);
 void tls_dump_recent_calls(void);

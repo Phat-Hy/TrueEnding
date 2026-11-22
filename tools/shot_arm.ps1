@@ -86,7 +86,9 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_POKE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
-               'TLS_TB_TRACE') {
+               'TLS_TB_TRACE',
+               # 2026-11-22 (5z 27ch): the per-frame memory-chunk digests - prints only, but huge.
+               'TLS_MEM_TRACE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

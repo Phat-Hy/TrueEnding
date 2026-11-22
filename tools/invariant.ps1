@@ -498,6 +498,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # shots list the same way TLS_MEMWATCH would. Scrubbed so a gate attempt can never be
                # launched by a shell that happens to have it exported.
                'TLS_TB_TRACE',
+               # 2026-11-22 (5z 27ch): the per-frame 64 KB memory-chunk digests. Same reason as
+               # TLS_TB_TRACE - it only prints, but ~24 KB of hex PER FRAME would bury a gate log.
+               'TLS_MEM_TRACE',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
