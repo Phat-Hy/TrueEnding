@@ -49,5 +49,23 @@ if ($span -lt $MinUnits) {
     Write-Host ("FAIL: RUN INVALID - the character moved {0:N1} units over its first {1} driven samples (from ({2:N1},{3:N1})): the input-ignored state, not a law result (5z 27bc/27z/27bu)" -f $span, $xs.Count, $xs[0], $zs[0]) -ForegroundColor Red
     exit 4
 }
-Write-Host ("nav_freeze: PASS - {0:N1} units of movement over the first {1} driven samples" -f $span, $xs.Count)
+# THE GUEST MUST STAY IN THE FIELD (2026-11-22, 5z 27bx). `nav_r3` walked 614 units from a START the
+# field has never had - `(46.4,0,120.3)`, the opposite side of the map - and by f28 020 the runner
+# printed `Seq: Titl`: the guest had returned to the title screen and the law was driving a menu. The
+# position keeps moving in that state, so the freeze check passes; the MODE is what says the run is not
+# field evidence. The last-only test was not enough (`nav_r3` ends on Game again after the return), so
+# ANY non-Game row after the field is reached voids the run.
+$seenGame = $false; $left = $null; $leftAt = 0
+foreach ($line in (Get-Content $Log)) {
+    if ($line -match '\[TLS Frame (\d+)\] Seq: (\w+)') {
+        $f = [int]$Matches[1]; $s = $Matches[2]
+        if ($s -eq 'Game') { $seenGame = $true }
+        elseif ($seenGame -and -not $left) { $left = $s; $leftAt = $f }
+    }
+}
+if ($left) {
+    Write-Host ("FAIL: RUN INVALID - the guest left the field for `Seq: {0}` at frame {1} (after reaching Game): a title return, a reload or a scripted exit, so the walk after it is not field evidence (5z 27bx)" -f $left, $leftAt) -ForegroundColor Red
+    exit 5
+}
+Write-Host ("nav_freeze: PASS - {0:N1} units of movement over the first {1} driven samples (Seq: Game throughout)" -f $span, $xs.Count)
 exit 0

@@ -25524,3 +25524,19 @@ So **the progress arm gets past the pocket's east side in 2 of 3 runs and the co
 **4. What is now established, and what is not.** Established: the progress arm is the better law on this route (2/3 vs 0/4, and it holds both best path and best final distance); the `(186,-585)` corridor is crossable (once in three runs, by a run that also walked the shortest path); two geometric walls at **395.3** and **302** mark the two sides of the pocket. Not established: a repeatable arrival at any single waypoint (each was reached 1 of 3), and therefore anything about the barrier - the closest is **302** and the arrival attack has still never fired there.
 
 **5. Files.** `logs_ap/nav_leg9.log`, `nav_leg9e.log` (+ `.console.log`), `nav_leg52.log`, `nav_route2b.log`, `nav_cyc1b.log`, `nav_av0b.log`, `nav_av1b.log`; `tools/nav_ab.py`, `tools/nav_freeze.ps1`; runner `46224C4E…`, DLL `5ABF3930…`.
+
+#### 27bx. A THIRD WAY A RUN IS VOID: THE GUEST CAN LEAVE THE FIELD - `nav_r3` returned to the title screen at f24 780 from a start the field has never had, and the guard now catches it (2026-11-22, twenty-second session, sixth part)
+
+**1. What happened.** The `(300,-670)` rail (`nav_r3`, 44 000 frames, progress arm, `-IgnoreGpu`) never had a field run: its **first driven sample is `(46.4,0,120.3)`** - a start no other run has had, on the opposite side of the map from the canonical `(-35.9,-40.2)` - and at **f24 780** the runner printed **`Seq: Titl`**. From there the waypoints timed out at positions that are menu state (`(-10.7,-265.9)` d 281.7, `(112.2,-244.7)` d 304.1), so the whole run is void. The earlier `abort()` warnings (20 per run, in every run) are not the cause: the guest went back to the **title screen**, which is a state this project had not recorded a nav run in.
+
+**2. The guard was blind to it, and the fix is a mode test.** `nav_freeze.ps1` passed `nav_r3`: the position moved 382.5 units in its first samples, so the **freeze** test saw a healthy run. The tell is the **sequence**: a walk is field evidence only while the guest is in `Game`. The guard now walks the log's `[TLS Frame N] Seq: X` rows and **fails if any X is not `Game` after `Game` has been reached** (exit 5), with the frozen case still exit 4. The last-row test alone was not enough because `nav_r3` returns to `Game` again afterwards, which is exactly the trap: a strict "last mode" check would have called it valid.
+
+| log | verdict |
+|---|---|
+| `nav_r3` | **exit 5** - left the field for `Seq: Titl` at f24 780 |
+| `nav_leg9b` | **exit 4** - 0.0 units over 40 samples (frozen) |
+| `nav_leg9`, `nav_leg9e`, `nav_leg52`, `nav_cyc1b` | PASS (326.0 / 326.0 / 551.7 / 231.1 units, `Game` throughout) |
+
+**3. What it means for the session's open question.** The `(300,-670)` rail is **still untried**: its only attempt had neither a canonical start nor a field that stayed put. The run states seen on this host are now three - **frozen** (pad written, no motion), **left-field** (a title return), and **normal** - and the first two are labelled rather than averaged into the results, which is the difference between a corpus of walks and a corpus of noise. The next attempt at `(300,-670)` needs one thing only: a boot whose first driven sample is `(-35.9,-40.2)` **and** `Seq: Game` throughout - both of which the guard now checks in one command.
+
+**4. Files.** `logs_ap/nav_r3.log` (+ `.console.log`), `tools/nav_freeze.ps1` (the mode test), runner `46224C4E…`, DLL `5ABF3930…`.
