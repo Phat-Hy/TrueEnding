@@ -960,8 +960,19 @@ static int   s_nav_stagnant = 0;     /* consecutive 60-frame windows with no pro
  * its holds fired while the character was JAMMED (0.0 units in 180 frames, the sweep's own log line),
  * where |err| closes because the 24-frame heading estimate drifts and the camera follows, not because
  * the side is turning him. A hold that suppresses the flip while he is against a wall is a hold that
- * keeps him against the wall. So v2 asks the window to show real movement as well. */
-static int   s_nav_flip = -1;        /* -1 unparsed, 0 legacy, 1 err-aware, 2 +displaced, 3 +per-frame stop */
+ * keeps him against the wall. So v2 asks the window to show real movement as well.
+ *
+ * VARIANT 5 (`TLS_NAV_FLIP=5`) is a different kind of change and it is the one 27cl's samples named:
+ * a **TURN BUDGET** inside the window the arm already has. The side is still the recorded law's
+ * distance test (no hold, no guard, no per-frame stop), but when a decision arms a lateral it also
+ * sizes how long that lateral may be held - `ceil(|err| / s_nav_walk_rate)` frames, i.e. the frames
+ * the measured walking turn rate needs to null the error it is looking at - and then releases it and
+ * walks STRAIGHT for the rest of the 60-frame window. Why the arm needs it, from `flipy_err2`'s own
+ * rows: at f19 040 `|err|` was 106 deg, one window turned him 118 deg to `err -22.2` (a GOOD turn),
+ * and the NEXT window kept the same latched side and turned him another ~60 deg to `err -61.1`. The
+ * overshoot is not the side being wrong or a signal being noisy - it is that a window-sized latch
+ * cannot be shortened to the error it is trying to null. The budget is that shorten. */
+static int   s_nav_flip = -1;        /* -1 unparsed, 0 legacy, 1 hold, 2 +guard, 3 +stop, 4 stop only, 5 turn budget */
 static f32   s_nav_flip_err = 2.0f;  /* deg of |err| closure that justifies holding the side */
 static f32   s_nav_flip_move = 8.0f; /* units of DISPLACEMENT the hold also requires (variant 2) */
 static f32   s_nav_eprev = 0.0f;     /* |err| at the last progress decision (0 = not seeded) */
@@ -969,6 +980,11 @@ static f32   s_nav_px = 0.0f, s_nav_pz = 0.0f;  /* position at the last progress
 static int   s_nav_pseeded = 0;
 static f32   s_nav_err0p = 0.0f;     /* signed err when the latched side was set (variant 3) */
 static int   s_nav_v3_stops = 0;     /* latched laterals released by the per-frame stop */
+/* VARIANT 5's budget: frames of latched lateral left in the current window, and the measured rate the
+ * budget is divided by. -1 = no lateral armed (or already released this window). */
+static int   s_nav_tb_left = -1;
+static f32   s_nav_walk_rate = 1.0f; /* deg/frame a WALKING turn achieves (not the 2.2 in-place rate) */
+static int   s_nav_tb_releases = 0;
 static int   s_nav_flip_holds = 0;   /* decisions where the flip was suppressed (logged) */
 /* WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). The four driven runs end at
  * 619 / 534 / 323 / 605 units from the barrier: the law reaches the right REGION and then the
@@ -1332,7 +1348,7 @@ static void tls_nav_parse(void) {
             s_nav_flip = 0;
             if ((e2 = getenv("TLS_NAV_FLIP")) && *e2) {
                 int v = atoi(e2);
-                s_nav_flip = (v <= 0) ? 0 : (v >= 3 ? 3 : v);
+                s_nav_flip = (v <= 0) ? 0 : (v >= 5 ? 5 : v);
             }
             if ((e2 = getenv("TLS_NAV_FLIP_ERR")) && *e2) {
                 f32 v = (f32)atof(e2);
@@ -1342,19 +1358,29 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= 0.0f && v <= 200.0f) s_nav_flip_move = v;
             }
+            if ((e2 = getenv("TLS_NAV_WALK_RATE")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.2f && v <= 6.0f) s_nav_walk_rate = v;
+            }
             printf("[Nav] progress-flip: %s\n",
                    s_nav_flip == 0 ? "LEGACY (flip on any 60-frame loss - the recorded law, control arm)"
                    : s_nav_flip == 1 ? "ERR-AWARE (hold the side while it closes |err|)"
                    : s_nav_flip == 2 ? "ERR-AWARE + DISPLACED (hold only if he also MOVED)"
-                                     : "ERR-AWARE + DISPLACED + PER-FRAME STOP (v3)");
-            if (s_nav_flip) printf("[Nav] progress-flip needs |err| to fall by more than %.1f deg%s\n",
-                                   s_nav_flip_err,
-                                   s_nav_flip >= 2 ? " AND at least the guard's displacement" : "");
-            if (s_nav_flip >= 2) printf("[Nav] progress-flip hold guard: >= %.1f units moved in the window\n",
-                                        s_nav_flip_move);
-            if (s_nav_flip >= 3) printf("[Nav] progress-flip v3: the latched lateral is released the frame "
-                                        "the bearing is crossed (|err| inside %.0f deg counts as crossed)\n",
-                                        s_nav_deadband);
+                   : s_nav_flip == 3 ? "ERR-AWARE + DISPLACED + PER-FRAME STOP (v3)"
+                   : s_nav_flip == 4 ? "PER-FRAME STOP ONLY (v4 - the exact ablation of v3's nesting)"
+                                     : "TURN BUDGET (v5 - the recorded flip rule + a sized turn)");
+            if (s_nav_flip >= 1 && s_nav_flip <= 3)
+                printf("[Nav] progress-flip needs |err| to fall by more than %.1f deg%s\n",
+                       s_nav_flip_err,
+                       s_nav_flip >= 2 ? " AND at least the guard's displacement" : "");
+            if (s_nav_flip == 2 || s_nav_flip == 3)
+                printf("[Nav] progress-flip hold guard: >= %.1f units moved in the window\n", s_nav_flip_move);
+            if (s_nav_flip == 3 || s_nav_flip == 4)
+                printf("[Nav] progress-flip stop: the latched lateral is released the frame the bearing "
+                       "is crossed (|err| inside %.0f deg counts as crossed)\n", s_nav_deadband);
+            if (s_nav_flip == 5)
+                printf("[Nav] turn budget: ceil(|err| / %.2f deg/frame) frames of lateral, then straight "
+                       "for the rest of the window (TLS_NAV_WALK_RATE tunes the rate)\n", s_nav_walk_rate);
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             /* THE CORRIDOR LAW (5z 27bo): ON by default, because the 20-frame curvature decision it
              * replaces is the measured cause of drive11's 13 450-unit path (2 % net). `=0` is the
@@ -1964,7 +1990,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                          * displacement guard, because the measured v1 holds all fired while he was
                          * JAMMED - 0.0 units in 180 frames - where |err| closes from the heading
                          * estimate drifting, not from the side working. */
-                        const int mid_arc = s_nav_flip && (ae > s_nav_deadband) &&
+                        const int mid_arc = s_nav_flip >= 1 && s_nav_flip <= 3 &&
+                                            (ae > s_nav_deadband) &&
                                             (s_nav_eprev > 0.0f) &&
                                             (s_nav_eprev - ae > s_nav_flip_err) &&
                                             (s_nav_flip < 2 || moved >= s_nav_flip_move);
@@ -1996,10 +2023,21 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 }
                 if (forced) {
                     s_nav_lat = 0.0f;
+                    s_nav_tb_left = -1;
                 } else {
                     s_nav_dprev = dist;
                     s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
                     s_nav_err0p = err;   /* the bearing when this side was latched (variant 3) */
+                    /* VARIANT 5 sizes the lateral to the error it is nulling. Only the FRAMES are new;
+                     * which side it turns is still the recorded law's distance decision. */
+                    s_nav_tb_left = -1;
+                    if (s_nav_flip >= 5 && s_nav_lat != 0.0f) {
+                        const f32 rate = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
+                        int b = (int)ceilf(ae / rate);
+                        if (b < 2) b = 2;
+                        if (b > 60) b = 60;
+                        s_nav_tb_left = b;
+                    }
                 }
                 s_nav_eprev = forced ? 0.0f : ae;
                 s_nav_px = px; s_nav_pz = pz; s_nav_pseeded = 1;
@@ -2012,7 +2050,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
              * latch sweeps ~130 deg against a 12-deg deadband and CANNOT stop on the bearing. The
              * overshoot is not the side being wrong; it is the latch being three times coarser than
              * the thing it is trying to null. */
-            if (s_nav_flip >= 3 && s_nav_lat != 0.0f) {
+            if ((s_nav_flip == 3 || s_nav_flip == 4) && s_nav_lat != 0.0f) {
                 const int crossed = (s_nav_err0p > 0.0f) ? (err < 0.0f) : (err > 0.0f);
                 if (crossed || fabsf(err) <= s_nav_deadband) {
                     if (s_nav_v3_stops < 12 || (s_nav_v3_stops % 25) == 0) {
@@ -2022,6 +2060,24 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     }
                     s_nav_v3_stops++;
                     s_nav_lat = 0.0f;
+                }
+            }
+            /* VARIANT 5's TURN BUDGET (27cl's samples named it). The lateral is held for the frames the
+             * measured rate needs to null the |err| it was armed on, then released and the character
+             * WALKS STRAIGHT for the rest of the window. Nothing about the side changes; only how long
+             * it is applied, which is the thing a 60-frame latch cannot express. */
+            if (s_nav_flip >= 5 && s_nav_lat != 0.0f) {
+                if (s_nav_tb_left > 0) {
+                    s_nav_tb_left--;
+                } else if (s_nav_tb_left == 0) {
+                    s_nav_tb_left = -1;
+                    s_nav_lat = 0.0f;
+                    if (s_nav_tb_releases < 12 || (s_nav_tb_releases % 25) == 0) {
+                        printf("[Nav] f%d budget SPENT (#%d): lateral off, err %.1f - walking straight\n",
+                               frame, s_nav_tb_releases + 1, err);
+                        fflush(stdout);
+                    }
+                    s_nav_tb_releases++;
                 }
             }
             sx = s_nav_lat;
