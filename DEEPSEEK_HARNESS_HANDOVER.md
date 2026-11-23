@@ -3,6 +3,21 @@
 ## NEXT SESSION — START HERE
 
 
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-24 late, twenty-seventh session entry point — THE ONE FLIP RULE IS NOT THE POCKET'S DEFECT: THREE REPLACEMENTS, THREE NEGATIVES, AND THE RUNS' OWN `[Nav]` ROWS NAME THE 60-FRAME LATCH; THE REBUILD IS PROVEN TRAJECTORY-NEUTRAL FIRST, WHICH IS WHAT MAKES THE SAME-BINARY A/B LEGAL.)**
+>
+> **1. STATE.** Runner **`892FB911…`** — **three builds this session, every one gate PASS attempt 1 pinned at the unchanged references** (`logs_ap/gate_f1_fliplaw.log`, `gate_flip2.log`, `gate_flip3.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344, GPU idle clock 210 MHz in all three), DLL **`5ABF3930…`**, **`mission_check` PASS**. Ladder: `974B3CDD` (`TLS_NAV_FLIP=1`) → `C0B889A8` (`=2`) → **`892FB911`** (`=3`, the tree's runner). `EC2EA30E…` is preserved at `logs_ap/runner_backup/tls_runner_EC2EA30E.exe`. The nav block is **inert with `TLS_NAV` unset** (the parse returns before any new `getenv`), so no picture and no speed claim rides on it. **Read §27cl**; the 📌 block below is the previous entry point. **`AGENTS.md` §0 is 64 802 B against the 65 244 cap — REPLACE text, do not append.**
+>
+> **2. THE REBUILD WAS PROVEN NEUTRAL BEFORE ANYTHING WAS MEASURED ON IT.** On `x_1`'s 10-leg rail the **legacy arm on the new binary reproduces `x_1` exactly** — landing `(97.5,-182.9)` `tb=17513220600`, legs **f15 705 / 16 121 / 16 149**, leg-4 **TIMEOUT f25 149** at `(136.2,-564.5)` d 53.8, path **5 380.2**, net 34.5, closest **395.3** — and `flip_legacy_a`/`_b` are **identical at all 267 `[Nav]` samples and 4/4 capture hashes**. A second rebuild reproduces the **staged-rail** control picture-for-picture (`EEB83F1D`, `E1934B3D`, `A3637F92`, `607437B4`). **This is the control that licenses a one-env-var A/B**, and 27bj's cross-build ban is a live constraint rather than a formality: `y_1` (`EC2EA30E`) and the new legacy arm agree through **f17 099** and diverge at **f17 420** (5.9 units) inside the pocket, after which the jam/sweep phase decides everything.
+>
+> **3. THREE REPLACEMENTS OF THE FLIP, THREE NEGATIVES — and not one changes a leg outcome for the better.** (a) **`TLS_NAV_FLIP=1`** (hold the latched side while it closes `|err|`): on the recorded rail **no leg moves**, reversals **51 → 71**, JAMs **8 → 13**. Its own log says why — **7 of its 12 holds fired with 0.5 units of movement**, each **171 frames after a `JAM`** (the JAM is declared at 180 frames of no displacement), i.e. it holds him against the wall. (b) **`=2`** adds the displacement guard the log asked for (`TLS_NAV_FLIP_MOVE`, default 8 units, between v1's 0.5 and 15.8+): on `y_1`'s staged rail the **shoulder leg costs 408 frames against 950**, but reversals go **44 → 61**, leg 5 still times out, and the run ends back in the pocket. (c) **`=3`** adds a **per-frame release** on the bearing crossing: **leg 1 times out outright** (1 705 → **4 173** frames in the nested run, and in the isolated one it never arrives), and an **env-only ablation on the same binary** (`TLS_NAV_FLIP_ERR=45`, **3 holds** against 9) reproduces the failure — so the stop, not the hold, is the cause.
+>
+> **4. THE CAUSE IS THE LATCH, AND THE RUNS' OWN ROWS SAY SO.** `s_nav_lat` is **latched for 60 frames** while the measured in-place rate is **~2.2 deg/frame**: one decision sweeps **~130 deg against a 12-deg deadband**, so the character **cannot stop on the bearing** — `flipy_err2` turns `err +106 → -22 → -106` in two windows (f19 040 → f19 220) and `+20.5 → -61.1` in one (f19 640 → f19 700). No rule that chooses a SIDE can fix that. And the obvious per-frame repair is unavailable for a measured reason: **`hd` is a 24-frame displacement estimate that STEPS** (151.9 → 123.3 → 170.7 between adjacent samples, and -3.5 held for 240 frames while the character crawls), so `err` crosses zero without the character crossing the bearing. **The 60-frame window is the shortest interval over which `hd` means anything.**
+>
+> **5. WHAT IS OPEN, IN ORDER.** (a) **The next lever is the TURN PRIMITIVE**: a **turn budget** — `ceil(|err|/rate)` frames of lateral with `sy=0`, the corridor law's own primitive — **driven by the progress arm's distance-validated side** (which is the part the corridor law does not have and the reason it loses 3 600 frames on leg 1, §27ck). That is a build + gate + a **same-binary** A/B on the staged rail; do not test it across builds. (b) **The 69-unit gap at `(330,-640)`** is still the east frontier (`leg9` closest **302.0** at f33 980). (c) **The landing's selector is still unknown** (14 distinct f14 000 values) — print the sample and `tb` before believing any route comparison.
+>
+> **6. RULES (§27cl 8).** (i) **Measure the legacy arm of a default-off change** — "the old path is untouched" is an assumption until 267 samples and four capture hashes agree. (ii) **Condition a hold on the thing it protects against**: `|err|` closes from the estimator when the character is against a wall, so a hold keyed on `|err|` alone holds him there; displacement is the discriminator. (iii) **Compare turn rate with decision cadence before changing a side rule** — 130 deg per decision against a 12-deg deadband is an aliasing, not a wrong side. (iv) **A 24-frame estimate cannot drive a per-frame test.** (v) **Look for the ablation inside the switches you already built** — `TLS_NAV_FLIP_ERR` at its clamp isolated a nested variant in one run, with no rebuild.
+
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-24 late, twenty-sixth session entry point — THE POCKET IS A LOCAL MINIMUM, NOT A WALL: STAGING THE SHOULDER CARRIES FAMILY A PAST LEG 4 AND TO `(224,-599)` WHERE THE OLD RAIL NEVER GETS IN 30 000 FRAMES, BUT THE LAW FLIP-FLOPS AT THE SHOULDER; THE THREE-LAW A/B ON A BIT-MATCHED LANDING SAYS BOTH ALTERNATIVE LAWS ARE WORSE, SO THE DEFECT IS ONE FLIP RULE INSIDE THE PROGRESS ARM; AND A GPU-SATURATING GAME VOIDED TWO OF THE THREE RUNS, SO THE **BOOT LANDING** IS NOW ROUTE WORK'S PRECONDITION, ENUMERATED AT 14 DISTINCT VALUES.)**
 >
 > **1. STATE.** Runner **`EC2EA30E…`**, DLL **`5ABF3930…`**, **no rebuild this session** — every instrument used is already in the binary. **The gate was re-run pinned this session and PASSes attempt 1** at the unchanged references (popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344, handover 1 680, `logs_ap/gate_s26a.log`; the GPU was at its 210 MHz idle clock at the start and it still passed). `mission_check` PASS. Tree: commits **`c32ac83b`**, **`296a10ad`**, tracked files clean. **The owner decided: route work, and the pipelined present stays the default** — `TLS_AURORA_SHARED_PIPE=0` remains a measurement arm, no re-record. **`AGENTS.md` §0 is 62 998 B against the 65 244 cap — REPLACE text, do not append.** **Read §27cj, then §27ck** (the law A/Bs); the 📌 block below is the previous entry point.
@@ -25891,3 +25906,91 @@ So the staging **works as a reachability fix** - the wall that stopped `x_1` for
 **4. Rules.** (i) **A law comparison needs the f14 000 state, not just the position** - `tb` on that row is a cheap state fingerprint, and all four runs share it. (ii) **A law that is "more correct" can be strictly worse by frame budget**: the corridor law's in-place turn is the right primitive and it still loses 3 283 frames on leg 1. (iii) **When two laws disagree at the same point, read the branch that sets `sx`**, not the whole law - both failures here come from that branch.
 
 **5. Files.** `logs_ap/nav_law1_corridor.log` (+ console; captures `C2828473` f14 500, `DB56F826` f20 000, `3BB38214` f25 000, `237A5A80` f29 500), `logs_ap/nav_law2_heading.log` (+ console; `0477C5D2`, `DB3032CD`, `C8F19503`, `27F0FC18`), `logs_ap/_probe_law1.ps1`, `logs_ap/_probe_law2.ps1`; runner `EC2EA30E…` / DLL `5ABF3930…`.
+
+#### 27cl. THE ONE FLIP RULE, MEASURED THREE WAYS — the rebuild is trajectory-neutral (the legacy arm reproduces `x_1` at all 267 samples, and two rebuilds reproduce each other picture-for-picture), the err-aware hold is a NEGATIVE on both rails with its cause visible in its own log (7 of 12 holds fired while JAMMED), and what the samples name is the 60-frame LATCH, not the side (2026-11-24 late, twenty-seventh session)
+
+**0. A note on the date, because it now drifts.** The machine clock and this session's git commits read **2026-11-23** (17:16 +0700 for `89400f8a`, the previous block), while the dossier's session dates read **2026-11-24** for that same block. The date in a heading here is a **session label that has to stay monotonic**, not a timestamp, so this section continues the convention (`2026-11-24 late`) and the commits keep the machine's date. Anyone reconciling the two should trust `git log --date=iso` for when a thing happened and the labels only for the order of blocks.
+
+**1. What this session was allowed to do, and the state it started from.** §27ck ended with the lever named: the progress arm's two lines - `s_nav_lat = s_nav_sign` and `if (dd < -0.5f) s_nav_sign = -s_nav_sign` - flip on any 60-frame distance regression, so at a local minimum where both sides regress they flip every window. The session's job was to replace that ONE rule, rebuild, gate, and run one 30 000-frame A/B against `x_1`. It did that three times, because the first two answers were negatives with a cause worth following. **Every binary in the ladder was gated PINNED and PASSed attempt 1 at the unchanged references** (handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), all three with the GPU at its 210 MHz idle clock:
+
+| build | change | gate | log |
+|---|---|---|---|
+| `974B3CDD263FDCAD…` | `TLS_NAV_FLIP=1` - the err-aware hold | PASS attempt 1 | `logs_ap/gate_f1_fliplaw.log` |
+| `C0B889A8F4715836…` | `=2` adds the displacement guard | PASS attempt 1 | `logs_ap/gate_flip2.log` |
+| `892FB911A0200301…` | `=3` adds the per-frame stop (**the tree's runner**) | PASS attempt 1 | `logs_ap/gate_flip3.log` |
+
+`EC2EA30E…` is preserved at `logs_ap/runner_backup/tls_runner_EC2EA30E.exe`. The block is inert with `TLS_NAV` unset - `tls_nav_parse` returns before any of the new `getenv` calls - which is why the gate is unaffected by construction and by test. **No re-record, no picture claim, no speed claim.**
+
+**2. The control is two controls, and both hold.** (a) **The rebuild does not move the walk.** On `x_1`'s recorded 10-leg rail the legacy arm on `974B3CDD` reproduces `x_1` (`EC2EA30E`) **exactly**: same f14 000 sample `(97.5,-182.9)` `tb=17513220600`, same legs at **f15 705 / 16 121 / 16 149**, same leg-4 timeout at **f25 149** at `(136.2,-564.5)` d 53.8, same path **5 380.2**, net 34.5, closest **395.3**. (b) **And the run is reproducible on the new binary**: `flip_legacy_a` and `flip_legacy_b` (the same arm taken first and last, with the other arm between them) are **identical at all 267 `[Nav]` samples** and **picture-identical at all four captures** (`EEB83F1D`, `D9AEE4E7`, `8895C672`, `AD88D46C`). On the staged rail the same holds across the SECOND rebuild: `flipy_legacy` (`C0B889A8`) and `flipz_legacy` (`892FB911`) have the **same four capture hashes** (`EEB83F1D`, `E1934B3D`, `A3637F92`, `607437B4`) and the same leg frames. So a same-binary one-env-var A/B is a real experiment here.
+
+**3. Experiment 1 - the err-aware hold on the recorded rail: a NEGATIVE, and its log says why.** The rule holds the side while that side is closing `|err|` (by more than `TLS_NAV_FLIP_ERR`, default 2 deg) instead of flipping on any regression. **No leg outcome changes**, and the oscillation it was built to stop gets worse:
+
+| (10-leg rail, 30 000 frames) | legacy `flip_legacy_a` | v1 `flip_err` |
+|---|---|---|
+| legs 1 / 2 / 3 | f15 705 / f16 121 / f16 149 | **identical** |
+| leg 4 | TIMED OUT f25 149 at `(136.2,-564.5)` d 53.8 | **identical** |
+| NE↔SW reversals (this session's statistic) | 51 (35 after f19 000) | **71** (54) |
+| JAMs | 8 | **13** |
+| path / net | 5 380.2 / 34.5 | 4 057.0 / 378.2 |
+| end | `(64.4,-173.3)` | `(151.9,-557.2)` |
+| closest to the barrier | 395.3 | 395.3 |
+
+**The cause is in the arm's own lines.** All **12** holds were extracted and put against the 60-frame displacement and the jam time: **7 of the 12 fired with 0.5 units of movement** - a stationary character - and **each of those fires 171 frames after a `JAM` line** (the JAM is declared at 180 frames of no displacement, so the hold is being asked while he is still pinned). The other 5 moved 15.8-46.1 units. Mean 9.4. **So v1 does not separate "the arc is costing distance" from "the wall is costing distance"**, and holding the side against a wall is holding him against it: the jam count rises 8 → 13 and the reversals rise 51 → 71.
+
+**4. Experiment 2 - v2 adds the discriminator the log asked for, on the rail the oscillation was measured on.** `TLS_NAV_FLIP=2` adds `TLS_NAV_FLIP_MOVE` (default 8 units) of displacement to the hold condition - chosen from the v1 numbers, which put the stationary holds at 0.5 and the moving ones at 15.8+. `y_1`'s staged rail (leg 3 = the shoulder `(192,-528)`, leg 4 = `(216,-585)`) is where 27cj 4 measured the reversals, so the pair runs there; the control is re-taken on the same binary because 27bj forbids a cross-build comparison.
+
+| (staged rail, 30 000 frames) | legacy `flipy_legacy` | v2 `flipy_err2` |
+|---|---|---|
+| leg 4 (the shoulder) | f17 099, 950 frames | **f16 557, 408 frames** |
+| leg 5 | TIMED OUT f26 099 at `(165.3,-479.9)` d 116.7 | TIMED OUT f25 557 at `(161.6,-490.8)` d 108.8 |
+| leg 6 `(224,-599)` | never reached | **never reached** |
+| reversals | 44 (32 after f19 000) | **61** (46) |
+| JAMs | 6 | 6 |
+| path / net | 5 517.4 / 357.8 | 5 198.3 / 383.6 |
+| end | `(189.9,-528.6)` | `(136.2,-564.5)` |
+
+**So the guard buys 542 frames on the shoulder leg and costs everything the rule was for** - 44 → 61 reversals, the same leg-5 timeout, and the run ends back in the pocket instead of at the shoulder. **And `y_1` itself is context, not a control**: the new legacy arm agrees with it through f17 099 (all four legs, same frames and positions) and diverges at **f17 420** (5.91 units), after which the pocket's jam/sweep phase differs - leg 5 times out at the same frame f26 099 from a different position. That is 27bj's rule one level deeper: the walk is reproducible within a binary, and one session's pocket phase is not another's.
+
+**5. What the samples actually say - the defect is the LATCH, not the side.** Reading `flipy_err2`'s own `[Nav]` rows around the shoulder, the side is not what breaks the arc; **the arm cannot stop the turn**:
+
+| frame | position | `err` | `hd` |
+|---|---|---|---|
+| f19 040 | `(171.1,-482.9)` | **+106.1** | 50.2 |
+| f19 160 | `(169.6,-516.6)` | -22.2 | **168.1** |
+| f19 220 | `(151.0,-556.8)` | **-105.9** | -140.6 |
+| f19 640 | `(170.3,-538.1)` | **+20.5** | 115.2 |
+| f19 700 | `(167.5,-545.5)` | **-61.1** | -169.7 |
+
+The heading moves **118 deg inside one 60-frame window** (f19 040 → f19 160) - the measured in-place rate is ~2.2 deg/frame - while `s_nav_lat` is **latched for the whole window** and the deadband is **12 deg**. One window's turn budget is therefore ~130 deg against a 12-deg target, so a latched lateral **structurally cannot stop on the bearing**: it sweeps through it, the error changes sign, the next 60-frame distance decision reverses the side, and the NE↔SW alternation is the visible form of that aliasing. **Changing which SIDE is chosen cannot fix an aliasing problem**, which is exactly what experiments 1 and 2 measured.
+
+**6. Experiment 3 - the per-frame stop, and why the obvious repair fails.** `TLS_NAV_FLIP=3` keeps the distance test for the side and releases the latched lateral **on the frame the bearing is crossed** (`err` changes sign against the value latched at the decision, or `|err|` is inside the deadband). It is decisively worse:
+
+| (staged rail, 30 000 frames) | legacy `flipz_legacy` | v3 `flipz_stop` |
+|---|---|---|
+| leg 1 | 1 705 frames | **4 173 frames** |
+| leg 2 | 416 | **942** |
+| leg 3 | 28 | 34 |
+| leg 4 (the shoulder) | **reached f17 099** | **TIMED OUT f28 149 at `(-3.6,-564.3)` d 199.0** |
+| reversals | 44 (32) | 17 (4) - *because he stops moving, not because he stops oscillating* |
+| path / end | 5 517.4 / `(189.9,-528.6)` | 2 655.3 / `(-3.6,-564.3)`, two captures identical (`510EE18A` f25 000 and f29 500) |
+| releases / holds | 0 / 0 | **13** / 9 |
+
+The release count is the tell: **13 releases in 30 000 driven frames**, and the `[Nav]` rows show why a per-frame crossing test is not available. `err` is computed from `hd`, a **24-frame displacement estimate that STEPS** (151.9 → 123.3 → 170.7 between adjacent 60-frame samples, and -3.5 held constant for 240 frames at f14 240-14 480 while the character crawls), so `err` crosses zero without the character crossing the bearing. Releasing on that step costs the turn: leg 1 goes from 1 705 to 4 173 frames, the character drifts west and ends pinned at `(-3.6,-564.3)`. **The arm's 60-frame window is not an oversight - it is the shortest interval over which `hd` means anything, and the third experiment is the measurement of that.**
+
+**7. What is now settled, and what is next.** (a) **The progress arm's flip rule is not the pocket's defect, and neither is the cadence alone**: three replacements, two rails, five runs, and not one changes a leg outcome for the better - the recorded rail's leg 4 is a WALL (both arms time out at the same frame from the same coordinate) and the staged rail's leg 5 is the same local minimum from the other side. (b) **The next lever is the turn primitive, not the side and not the trigger**: the arm has no way to express "turn by ~130 deg and then walk straight", and the corridor law - which does express it - loses on the clock because its in-place turns cost 3 600 frames on leg 1 (§27ck). The measured shape of a fix is therefore a **turn budget** sized from the rate (`ceil(|err|/rate)` frames, the corridor law's own primitive) **driven by the progress arm's distance-validated side**, which is a different change from any of the three tried here. (c) **The nesting is closed by an env-only ablation, on the same binary.**
+
+**7b. The ablation: the failure belongs to the PER-FRAME STOP, not to the hold.** Variant 3 nests variants 2 and 1, so its failure was not attributable without one more arm. `TLS_NAV_FLIP_ERR` is clamped at 45 deg, which is at the top of one window's turn budget (60 frames x ~2.2 deg/frame), so repeating the arm on the **same binary** (`892FB911`) with `TLS_NAV_FLIP_ERR=45` suppresses the hold and keeps the stop - and the arm itself reports the suppression: **3 flip-HELD lines in 30 000 driven frames against the nested arm's 9.** The failure does not go away; it gets worse:
+
+| (staged rail, same binary `892FB911`) | legacy `flipz_legacy` | stop + hold off `flipz_stoponly` |
+|---|---|---|
+| leg 1 | **f15 705, 1 705 frames** | **TIMED OUT f23 000 at `(89.3,-544.9)` d 102.3** |
+| legs 2 / 3 / 4 | f16 121 / 16 149 / 17 099 | f23 219 / 23 493 / 23 877 (only after the timeout released the rail) |
+| leg 5 | TIMED OUT f26 099 | not reached by f29 960 |
+| releases / holds | 0 / 0 | **14** / 3 |
+| path / end | 5 517.4 / `(189.9,-528.6)` | 4 866.1 / `(189.9,-528.6)` |
+
+**So the per-frame release alone costs leg 1 outright** - it never reaches the first waypoint inside its 9 000-frame budget - which is the strongest form of the negative: the arm's 60-frame decision interval is load-bearing, and a rule that shortens the effective turn window to one frame does not make the turn precise, it deletes it.
+
+**8. Rules this section adds.** (i) **A default-off env-gated change still needs its legacy arm MEASURED, not assumed** - "the old path is untouched" was verified twice here (267 identical samples; four identical capture hashes across two rebuilds) and it is a five-minute check that makes every later comparison legal. (ii) **A hold must be conditioned on the thing it is protecting against**: holding a decision on `|err|` alone holds it while the character is against a wall, because `|err|` closes from the estimator when he does not move; displacement is the discriminator, and v1's own log named the threshold. (iii) **Compare turn rate with decision cadence before changing a side rule** - 2.2 deg/frame against a 60-frame latch is ~130 deg per decision against a 12-deg deadband, and no side choice can fix an aliasing. (iv) **A signal that is a 24-frame estimate cannot be tested per frame**: `hd` steps by up to ~47 deg between samples, so a per-frame crossing test fires on the estimator. (v) **A variant ladder that nests (3 ⊃ 2 ⊃ 1) cannot attribute a failure to one condition** - but the ablation is free when the thresholds are already env-tunable: `TLS_NAV_FLIP_ERR` at its clamp isolated the stop from the hold in one run (§7b), so **look for the ablation inside the switches you already built before building another one**.
+
+**9. Files.** `logs_ap/nav_flip_legacy_a.log`, `nav_flip_err.log`, `nav_flip_legacy_b.log` (the recorded rail, A/B/A), `nav_flipy_legacy.log`, `nav_flipy_err2.log` (the staged rail), `nav_flipz_legacy.log`, `nav_flipz_stop.log` (the per-frame stop), `nav_flipz_stoponly.log` (the ablation), each with its console log and four captures (`build/recomp/shots/nav_*`); `logs_ap/gate_f1_fliplaw.log`, `gate_flip2.log`, `gate_flip3.log`; `logs_ap/_probe_flip1.ps1`, `_probe_flip2.ps1`, `_probe_flip3.ps1`, `_probe_flip4.ps1`; `logs_ap/_flip_ab.py` (the per-run summary and the pairwise first-divergence table this section quotes); `logs_ap/nav_y_1_shoulder.log` (27cj's run, context only); `logs_ap/runner_backup/tls_runner_EC2EA30E.exe`; runner **`892FB911…`** / DLL `5ABF3930…`.

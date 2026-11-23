@@ -157,6 +157,10 @@ if ($Cycle -ge 0) { $env:TLS_NAV_CYCLE = "$Cycle" }
 # The bad-point memory (5z 27bt): scrubbed and set like every other arm, so an inherited value can
 # never silently define the run.
 Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -ErrorAction SilentlyContinue
+# The progress arm's flip rule (5z 27cl): scrubbed here and set only by -ArmEnv, because it is the
+# ONE variable the 27cl A/B varies and an inherited 'TLS_NAV_FLIP=1' would silently turn the control
+# arm into the treatment.
+Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
@@ -198,6 +202,12 @@ if ($Waypoints) {
 Write-Host ("nav_auto: steering = {0}" -f $(if ($CorridorOff) { 'LEG LAW (27be/27bg) - corridor OFF' } else { 'CORRIDOR LAW (27bp): turn, measure, straight - on hd' }))
 Write-Host ("nav_auto: cycle breaker = {0}" -f $(if ($Cycle -lt 0) { 'runner default (1: skirt only)' } else { "$Cycle" }))
 Write-Host ("nav_auto: avoid memory = {0}" -f $(if ($Avoid -lt 0) { 'runner default (OFF)' } else { "$Avoid" }))
+# The flip rule is read by the RUNNER, and -ArmEnv sets it in the CHILD process, so this banner must
+# look at both: printing only $env:TLS_NAV_FLIP said "LEGACY" on the very arm that armed it.
+$flipNote = if ($ArmEnv -match 'TLS_NAV_FLIP=(\d)') { "ARMED by -ArmEnv: TLS_NAV_FLIP=$($Matches[1])" }
+            elseif ($env:TLS_NAV_FLIP) { "ARMED in the environment: TLS_NAV_FLIP=$($env:TLS_NAV_FLIP)" }
+            else { 'LEGACY (the recorded law)' }
+Write-Host ("nav_auto: progress flip = {0}" -f $flipNote)
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the

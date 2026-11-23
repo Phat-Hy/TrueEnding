@@ -942,6 +942,34 @@ static f32   s_nav_lat = 0.0f;       /* the held lateral stick decision (see the
 static int   s_nav_progress = -1;    /* -1 unparsed, 0 off, 1 progress steering */
 static f32   s_nav_dprev = 0.0f;     /* distance at the last progress decision */
 static int   s_nav_stagnant = 0;     /* consecutive 60-frame windows with no progress */
+/* THE ERR-AWARE FLIP (2026-11-24, twenty-sixth session; 27ck 3 names it, 27cl measures it).
+ * The progress arm flips `s_nav_sign` on ANY 60-frame distance regression (`dd < -0.5`). But a turn
+ * is WALKED, so the character curves along an ARC, and the first 60 frames of a CORRECT turn always
+ * INCREASE the distance - the geometric cost of the arc. The test therefore cannot tell "wrong side"
+ * from "mid-arc", and at the shoulder (27cj 4) it fires every window: 20 NE<->SW reversals at ~50
+ * units with |err| pinned near 90 deg, i.e. no arc is ever allowed to complete, and NE/SW are both
+ * ~perpendicular to the 146-deg bearing, so neither side reduces the distance and the alternation is
+ * stable. `TLS_NAV_FLIP=1` holds the side while that side is CLOSING |err| (by more than
+ * `TLS_NAV_FLIP_ERR` deg over the same window) and flips on the old rule otherwise - so a wrong side
+ * (|err| growing) still reverses at once, and a wall still reaches the stagnation -> mode-2 escape,
+ * which reseeds the decision. DEFAULT OFF: the recorded law (x_1) stays the control arm, and the A/B
+ * is one env var on ONE binary - which is the only kind of comparison 27bj allows.
+ *
+ * VARIANT 2 (`TLS_NAV_FLIP=2`) adds `TLS_NAV_FLIP_MOVE` units of DISPLACEMENT to the hold condition,
+ * and it exists because variant 1 was MEASURED and it did not work: on the recorded rail every one of
+ * its holds fired while the character was JAMMED (0.0 units in 180 frames, the sweep's own log line),
+ * where |err| closes because the 24-frame heading estimate drifts and the camera follows, not because
+ * the side is turning him. A hold that suppresses the flip while he is against a wall is a hold that
+ * keeps him against the wall. So v2 asks the window to show real movement as well. */
+static int   s_nav_flip = -1;        /* -1 unparsed, 0 legacy, 1 err-aware, 2 +displaced, 3 +per-frame stop */
+static f32   s_nav_flip_err = 2.0f;  /* deg of |err| closure that justifies holding the side */
+static f32   s_nav_flip_move = 8.0f; /* units of DISPLACEMENT the hold also requires (variant 2) */
+static f32   s_nav_eprev = 0.0f;     /* |err| at the last progress decision (0 = not seeded) */
+static f32   s_nav_px = 0.0f, s_nav_pz = 0.0f;  /* position at the last progress decision */
+static int   s_nav_pseeded = 0;
+static f32   s_nav_err0p = 0.0f;     /* signed err when the latched side was set (variant 3) */
+static int   s_nav_v3_stops = 0;     /* latched laterals released by the per-frame stop */
+static int   s_nav_flip_holds = 0;   /* decisions where the flip was suppressed (logged) */
 /* WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). The four driven runs end at
  * 619 / 534 / 323 / 605 units from the barrier: the law reaches the right REGION and then the
  * history-dependent law takes it somewhere else, so a single bearing to the goal cannot express the
@@ -1298,6 +1326,35 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= 0.0f && v <= 6.0f) s_nav_avoid_k = v;
             }
+            /* THE ERR-AWARE FLIP (27cl): 0 is the recorded law and therefore the control arm, so the
+             * run that reproduces x_1 needs no variable at all. 1 and 2 are the two variants that
+             * were measured; both are kept selectable so a later ablation does not need a rebuild. */
+            s_nav_flip = 0;
+            if ((e2 = getenv("TLS_NAV_FLIP")) && *e2) {
+                int v = atoi(e2);
+                s_nav_flip = (v <= 0) ? 0 : (v >= 3 ? 3 : v);
+            }
+            if ((e2 = getenv("TLS_NAV_FLIP_ERR")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.0f && v <= 45.0f) s_nav_flip_err = v;
+            }
+            if ((e2 = getenv("TLS_NAV_FLIP_MOVE")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.0f && v <= 200.0f) s_nav_flip_move = v;
+            }
+            printf("[Nav] progress-flip: %s\n",
+                   s_nav_flip == 0 ? "LEGACY (flip on any 60-frame loss - the recorded law, control arm)"
+                   : s_nav_flip == 1 ? "ERR-AWARE (hold the side while it closes |err|)"
+                   : s_nav_flip == 2 ? "ERR-AWARE + DISPLACED (hold only if he also MOVED)"
+                                     : "ERR-AWARE + DISPLACED + PER-FRAME STOP (v3)");
+            if (s_nav_flip) printf("[Nav] progress-flip needs |err| to fall by more than %.1f deg%s\n",
+                                   s_nav_flip_err,
+                                   s_nav_flip >= 2 ? " AND at least the guard's displacement" : "");
+            if (s_nav_flip >= 2) printf("[Nav] progress-flip hold guard: >= %.1f units moved in the window\n",
+                                        s_nav_flip_move);
+            if (s_nav_flip >= 3) printf("[Nav] progress-flip v3: the latched lateral is released the frame "
+                                        "the bearing is crossed (|err| inside %.0f deg counts as crossed)\n",
+                                        s_nav_deadband);
             if (s_nav_sweep_turn + s_nav_sweep_straight < 60) { s_nav_sweep_turn = 45; s_nav_sweep_straight = 75; }
             /* THE CORRIDOR LAW (5z 27bo): ON by default, because the 20-frame curvature decision it
              * replaces is the measured cause of drive11's 13 450-unit path (2 % net). `=0` is the
@@ -1893,10 +1950,36 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
              * heading still decides WHETHER to turn, so a straight run to the target keeps sx = 0. */
             if (first && (frame % 60) == 0) {
                 int forced = 0;
+                const f32 ae = fabsf(err);
+                const f32 moved = s_nav_pseeded
+                                      ? sqrtf((px - s_nav_px) * (px - s_nav_px) +
+                                              (pz - s_nav_pz) * (pz - s_nav_pz))
+                                      : 0.0f;
                 if (s_nav_dprev > 0.0f) {
                     f32 dd = s_nav_dprev - dist;      /* > 0: closer than 60 frames ago */
                     if (dd < -0.5f) {
-                        s_nav_sign = -s_nav_sign;
+                        /* THE ONE FLIP RULE (27cl). See s_nav_flip's comment: a regression in the
+                         * first 60 frames of a turn is the arc's own cost, so it is evidence the
+                         * side is wrong only when the side is NOT closing |err|. VARIANT 2 adds the
+                         * displacement guard, because the measured v1 holds all fired while he was
+                         * JAMMED - 0.0 units in 180 frames - where |err| closes from the heading
+                         * estimate drifting, not from the side working. */
+                        const int mid_arc = s_nav_flip && (ae > s_nav_deadband) &&
+                                            (s_nav_eprev > 0.0f) &&
+                                            (s_nav_eprev - ae > s_nav_flip_err) &&
+                                            (s_nav_flip < 2 || moved >= s_nav_flip_move);
+                        if (mid_arc) {
+                            if (s_nav_flip_holds < 12 || (s_nav_flip_holds % 10) == 0) {
+                                printf("[Nav] f%d flip HELD (#%d): dist %.1f -> %.1f regressed, "
+                                       "|err| %.1f -> %.1f closing, moved %.1f - the arc is not a wrong side\n",
+                                       frame, s_nav_flip_holds + 1, s_nav_dprev, dist, s_nav_eprev, ae,
+                                       moved);
+                                fflush(stdout);
+                            }
+                            s_nav_flip_holds++;
+                        } else {
+                            s_nav_sign = -s_nav_sign;
+                        }
                         s_nav_stagnant = 0;
                     } else if (dd <= 0.5f) {
                         if (++s_nav_stagnant >= 3) {
@@ -1904,6 +1987,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                             s_nav_mode_frames = 0;
                             s_nav_stagnant = 0;
                             s_nav_dprev = 0.0f;
+                            s_nav_eprev = 0.0f;   /* the escape changes both signals: re-seed */
                             forced = 1;
                         }
                     } else {
@@ -1915,6 +1999,29 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 } else {
                     s_nav_dprev = dist;
                     s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
+                    s_nav_err0p = err;   /* the bearing when this side was latched (variant 3) */
+                }
+                s_nav_eprev = forced ? 0.0f : ae;
+                s_nav_px = px; s_nav_pz = pz; s_nav_pseeded = 1;
+            }
+            /* VARIANT 3's PER-FRAME STOP (27cl). The side stays the distance test's decision, but the
+             * latched lateral is released on the FRAME the bearing is crossed instead of at the next
+             * 60-frame decision. Why it is needed, measured: `flipy_err2` turns from `err +106` to
+             * `err -106` inside two windows (f19 040 -> f19 220) and from `err +20.5` to `-61.1` in
+             * one (f19 640 -> f19 700), because the in-place rate is ~2.2 deg/frame - so a 60-frame
+             * latch sweeps ~130 deg against a 12-deg deadband and CANNOT stop on the bearing. The
+             * overshoot is not the side being wrong; it is the latch being three times coarser than
+             * the thing it is trying to null. */
+            if (s_nav_flip >= 3 && s_nav_lat != 0.0f) {
+                const int crossed = (s_nav_err0p > 0.0f) ? (err < 0.0f) : (err > 0.0f);
+                if (crossed || fabsf(err) <= s_nav_deadband) {
+                    if (s_nav_v3_stops < 12 || (s_nav_v3_stops % 25) == 0) {
+                        printf("[Nav] f%d lateral RELEASED (#%d): err %.1f -> %.1f - the bearing is crossed\n",
+                               frame, s_nav_v3_stops + 1, s_nav_err0p, err);
+                        fflush(stdout);
+                    }
+                    s_nav_v3_stops++;
+                    s_nav_lat = 0.0f;
                 }
             }
             sx = s_nav_lat;
