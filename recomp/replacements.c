@@ -896,6 +896,39 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
  * under 0.5 units of displacement switches to a SPIRAL (forward + a 45-frame turn, then 75 frames
  * straight, eight cycles, then the other direction) until displacement returns; it is logged as
  * `JAM` / `sweep FREED him` / `sweep GAVE UP`. Cheap and input-only.
+ *
+ * THE HEADING LEG (`TLS_NAV_HDG=1` + a FOURTH field on the waypoint, 2026-11-25, twenty-eighth
+ * session; dossier 27cm 6h names the need). Every controller in this file chooses a SIDE and holds it,
+ * or turns by `ceil(|err|/rate)` toward a POINT - neither can say "leave here on bearing H and walk
+ * straight", and that is the sentence the SE passage needs. The measurement: `t3` walked shoulder ->
+ * SE at `hd` 144.8-155.7 to `(214.4,-585.6)`, while every attempt to TARGET a point in that window
+ * arrives with the wrong heading and stalls 22-30 units short - the arm reaches `(186.4,-531.3)`,
+ * within 1.2 units of `t3`'s own turn point `(187.6,-531.2)`, and cannot turn there. So the leg can
+ * now carry its approach bearing: `x,z,r,bearing_deg`. With a bearing AND `TLS_NAV_HDG=1` the leg
+ * runs a two-phase open-loop manoeuvre instead of the distance law:
+ *   PHASE 1 (TURN):  sy = 0, lateral held for `ceil(|wrap(b - hd)| / rate)` frames, clamped to
+ *                    [8,180]. The IN-PLACE rate is the one the corridor law measured (2.2 deg/frame,
+ *                    38/31/45/69-frame turns), NOT the walking rate - 27cm 7(i).
+ *   PHASE 2 (DASH):  sy = 1, no lateral, for `TLS_NAV_HDG_DASH` frames (default 240 ~ 96 units) or
+ *                    until the normal arrival check advances the leg.
+ *   Then the recorded law resumes with its progress arm re-seeded, so a dash that misses costs one
+ *   240-frame gesture and the leg still has its own timeout.
+ * AND VARIANT 1 WAS MEASURED THE SAME NIGHT, WHICH IS WHY `TLS_NAV_HDG=2` EXISTS: at the shoulder
+ * (f17 099, `hd` 63.9, asked 150.0) the in-place turn achieved **8.4 deg in 40 frames** - 0.2
+ * deg/frame, not 2.2 - and the 240-frame straight dash that followed moved **0.7 units**: the
+ * character was wedged there, and a turn that cannot walk cannot rotate him at that spot. So variant 2
+ * turns WHILE WALKING (sy = 1), which is the mode this law already measures - 27cl's rows show one
+ * 60-frame lateral window turning him 118 deg - and closes the turn on `hd` every 12 frames, inside a
+ * 25-deg tolerance, with a 180-frame budget. The check needs `hd` to be fresh (<= 30 frames) because a
+ * 24-frame estimate cannot be tested per frame and a stale one would stop the turn on silence.
+ * WHICH WAY TO TURN is the recorded law's measured polarity (`sx = -1` increases the heading; a
+ * 31-frame turn took `err -66.8 -> +6.7`), NOT `s_nav_sign` - in the progress arm that variable is the
+ * SIDE memory, not a calibration, and using it here would have made the turn direction history-
+ * dependent. Jam detection, the stall->back-out machine and the 60-frame distance decision are all
+ * suppressed while a phase runs: a turn in place is exactly the displacement signature they read as a
+ * jam, and letting them fire would turn this primitive back into the machine it replaces.
+ * DEFAULT OFF and INERT: with `TLS_NAV_HDG` unset a 4-field rail is the recorded rail (the field is
+ * parsed and printed, nothing else), so the A/B is one env var on one binary over one rail string.
  * ------------------------------------------------------------------------- */
 #define TLS_NAV_MAX_LOG 60
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
@@ -1009,6 +1042,26 @@ static int   s_nav_wp_index = 0;      /* the leg being walked */
 static int   s_nav_wp_from = 0;       /* frame this leg started (0 = not started) */
 static int   s_nav_wp_timeout = 9000;
 static int   s_nav_wp_advances = 0;   /* waypoints passed, reached or timed out */
+/* THE HEADING LEG's own state (see the block comment above). `s_nav_wp_b[i]` is the approach bearing
+ * in degrees, 0 = none; the machine runs only for a leg that has one AND `TLS_NAV_HDG` is armed. */
+static f32   s_nav_wp_b[TLS_NAV_MAX_WP];
+static int   s_nav_wp_bhas[TLS_NAV_MAX_WP];  /* 1 = this leg carries an approach bearing */
+static int   s_nav_hdg_on = -1;       /* -1 unparsed, 0 off (the recorded leg), 1 armed */
+static f32   s_nav_hdg_rate = 2.2f;   /* deg/frame, the measured IN-PLACE turn rate (27cm 7(i)) */
+static int   s_nav_hdg_dash = 240;    /* frames of straight walk after the turn (~96 units) */
+static int   s_nav_hdg_leg = -1;      /* the leg the machine is armed on (-1 = none yet) */
+static int   s_nav_hdg_phase = 0;     /* 0 law, 1 turning, 2 dashing */
+static int   s_nav_hdg_active = 0;    /* 1 while a phase owns the stick */
+static int   s_nav_hdg_left = 0;      /* frames left in the current phase */
+static int   s_nav_hdg_budget = 0;    /* the TURN phase's total frame budget */
+static int   s_nav_hdg_used = 0;      /* frames the TURN phase has spent */
+static f32   s_nav_hdg_tol = 25.0f;   /* deg; variant 2 stops turning inside this */
+static int   s_nav_hdg_turn_max = 180;/* variant 2's budget (a walked turn at ~2 deg/frame) */
+static int   s_nav_hdg_dir = -1;      /* lateral sign for the turn (+1 decreases hd, -1 increases) */
+static f32   s_nav_hdg_sx = 0.0f, s_nav_hdg_sy = 0.0f;
+static f32   s_nav_hdg_eb0 = 0.0f;    /* the bearing error the turn was sized from */
+static f32   s_nav_hdg_hd0 = 0.0f;    /* the heading the turn was sized from */
+static int   s_nav_hdg_turns = 0, s_nav_hdg_dashes = 0;
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
  * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
@@ -1234,11 +1287,12 @@ static int nav_facing(CPUState* ctx, u32 mgr, f32* out) {
     return 1;
 }
 
-/* Parse `TLS_NAV_WAYPOINTS` - "x,z[;x,z[;x,z,r ...]]" - into the leg list. Semicolon separates
- * waypoints, a comma separates x from z, and an optional third field is that waypoint's arrival
- * radius (0 / absent = max(tol, 25)). Junk stops the parse at the last good entry and is REPORTED:
- * a silently truncated route is the class of defect that produced two sessions of wrong readings
- * (the 32-entry input-script cap, 5z 27r), so an unparsable tail is loud. */
+/* Parse `TLS_NAV_WAYPOINTS` - "x,z[;x,z[;x,z,r[,bearing] ...]]" - into the leg list. Semicolon
+ * separates waypoints, a comma separates x from z, an optional third field is that waypoint's
+ * arrival radius (0 / absent = max(tol, 25)) and an optional FOURTH field is its approach bearing in
+ * degrees (absent = the recorded leg; see THE HEADING LEG above). Junk stops the parse at the last
+ * good entry and is REPORTED: a silently truncated route is the class of defect that produced two
+ * sessions of wrong readings (the 32-entry input-script cap, 5z 27r), so an unparsable tail is loud. */
 static f32 nav_wp_radius(int i) {
     if (i < 0 || i >= s_nav_wp_count) return s_nav_tol;
     if (s_nav_wp_r[i] > 0.0f) return s_nav_wp_r[i];
@@ -1267,9 +1321,22 @@ static void tls_nav_parse_waypoints(void) {
             r = v;
             p = end;
         }
+        /* THE APPROACH BEARING (4th field, THE HEADING LEG above). A separate presence flag, not a
+         * sentinel: 0 deg is a legal bearing (due north) and `0` must not mean "absent". */
+        f32 b = 0.0f;
+        int bhas = 0;
+        if (*p == ',') {
+            f32 v = strtof(p + 1, &end);
+            if (end == p + 1) { stopped = 1; break; }   /* "x,z,r," with no number is a typo */
+            b = v;
+            bhas = 1;
+            p = end;
+        }
         s_nav_wp_x[s_nav_wp_count] = x;
         s_nav_wp_z[s_nav_wp_count] = z;
         s_nav_wp_r[s_nav_wp_count] = r;
+        s_nav_wp_b[s_nav_wp_count] = b;
+        s_nav_wp_bhas[s_nav_wp_count] = bhas;
         s_nav_wp_count++;
         while (*p == ' ' || *p == '\t') p++;
         if (*p == '\0') break;
@@ -1280,8 +1347,10 @@ static void tls_nav_parse_waypoints(void) {
     if (s_nav_wp_count >= TLS_NAV_MAX_WP && *p && *p != ';')
         stopped = 1;
     printf("[Nav] waypoints: %d leg(s)", s_nav_wp_count);
-    for (int i = 0; i < s_nav_wp_count; i++)
+    for (int i = 0; i < s_nav_wp_count; i++) {
         printf(" %d:(%.1f,%.1f) r%.0f", i, s_nav_wp_x[i], s_nav_wp_z[i], nav_wp_radius(i));
+        if (s_nav_wp_bhas[i]) printf(" b%.0f", s_nav_wp_b[i]);
+    }
     printf(" timeout %d frame(s)%s\n", s_nav_wp_timeout,
            stopped ? " - STOPPED at an unparsable entry, the list above is what will be driven" : "");
     fflush(stdout);
@@ -1362,6 +1431,41 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= 0.2f && v <= 6.0f) s_nav_walk_rate = v;
             }
+            /* THE HEADING LEG (27cn): OFF is the control arm, and the rail string is the same one the
+             * control drives - so `TLS_NAV_HDG` is the only variable in that A/B. The VALUE is kept
+             * (1 = in-place turn, 2 = walked turn), not collapsed to a boolean: the TLS_NAV_CYCLE
+             * lesson (5z 27bt) is that an arm which cannot be selected makes its A/B measure nothing. */
+            s_nav_hdg_on = 0;
+            if ((e2 = getenv("TLS_NAV_HDG")) && *e2) {
+                int v = atoi(e2);
+                s_nav_hdg_on = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_RATE")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.3f && v <= 6.0f) s_nav_hdg_rate = v;
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_DASH")) && *e2) {
+                int v = atoi(e2);
+                if (v >= 30 && v <= 1200) s_nav_hdg_dash = v;
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_TOL")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 3.0f && v <= 60.0f) s_nav_hdg_tol = v;
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_TURN")) && *e2) {
+                int v = atoi(e2);
+                if (v >= 12 && v <= 240) s_nav_hdg_turn_max = v;
+            }
+            if (s_nav_hdg_on >= 2)
+                printf("[Nav] heading legs: ARMED (WALKED turn) - a leg with a 4th field turns WHILE "
+                       "WALKING toward that bearing (closed on hd every 12 frames, tol %.0f deg, budget "
+                       "%d) then walks straight %d frames\n", s_nav_hdg_tol, s_nav_hdg_turn_max,
+                       s_nav_hdg_dash);
+            else if (s_nav_hdg_on)
+                printf("[Nav] heading legs: ARMED - a leg with a 4th field turns IN PLACE to that bearing "
+                       "(%.2f deg/frame) then walks straight %d frames\n", s_nav_hdg_rate, s_nav_hdg_dash);
+            else
+                printf("[Nav] heading legs: OFF (a 4th field is parsed and printed, the recorded leg is driven)\n");
             printf("[Nav] progress-flip: %s\n",
                    s_nav_flip == 0 ? "LEGACY (flip on any 60-frame loss - the recorded law, control arm)"
                    : s_nav_flip == 1 ? "ERR-AWARE (hold the side while it closes |err|)"
@@ -1515,6 +1619,10 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_cor_turn = 0; s_nav_cor_hold = 0; s_nav_cor_ext = 0;
             s_nav_cor_pend = 0; s_nav_cor_block = 0;
             s_nav_cor_dref = dist; s_nav_cor_dframe = frame;
+            /* A heading leg's phase machine re-arms on the leg it belongs to (27cn): -1 forces the
+             * "new leg" branch above to size a fresh turn from the new bearing. */
+            s_nav_hdg_leg = -1; s_nav_hdg_phase = 0; s_nav_hdg_active = 0;
+            s_nav_hdg_left = 0; s_nav_hdg_sx = 0.0f; s_nav_hdg_sy = 0.0f;
             s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
             dx = s_nav_tx - px; dz = s_nav_tz - pz;
             dist = sqrtf(dx * dx + dz * dz);
@@ -1535,6 +1643,102 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         s_nav_hist_x = px; s_nav_hist_z = pz; s_nav_hist_frame = frame;
     }
     f32 err = nav_wrap_deg(want - (s_nav_have_heading ? s_nav_heading : have));
+
+    /* ---- THE HEADING LEG'S PHASE MACHINE (TLS_NAV_HDG, THE HEADING LEG above) -------------------
+     * `TLS_NAV_HDG=1`: the TURN is IN PLACE (sy=0) and open loop on the measured in-place rate.
+     * `TLS_NAV_HDG=2`: the TURN is WALKED (sy=1) and closed on `hd` every 12 frames, because variant 1
+     * was measured on 2026-11-25 and the in-place turn does not turn: at the shoulder (f17 099) the
+     * arm asked 86.1 deg and got 8.4 in 40 frames (0.2 deg/frame, not the corridor law's 2.2), and its
+     * 240-frame straight dash then moved 0.7 units - the character was wedged, and a turn that cannot
+     * walk cannot rotate him there. The walking turn is the one this law already measures: 27cl's
+     * samples show one 60-frame lateral window turning him 118 deg. The check is at 12-frame cadence
+     * and only on a fresh `hd` (<= 30 frames old): a 24-frame estimate cannot be tested per frame
+     * (27cl 6), and a stale one would stop the turn on the estimator's silence.
+     * DASH is straight, no lateral. All phases advance on `first` only; the stick values are static so
+     * the frame's duplicate polls get them too. */
+    if (s_nav_wp_count > 0 && first && s_nav_hdg_on != 0) {
+        const int wi = s_nav_wp_index;
+        if (s_nav_hdg_leg != wi) {
+            s_nav_hdg_leg = wi;
+            s_nav_hdg_phase = 0;
+            s_nav_hdg_active = 0;
+            s_nav_hdg_left = 0;
+            s_nav_hdg_used = 0;
+            s_nav_hdg_sx = 0.0f; s_nav_hdg_sy = 0.0f;
+            if (wi >= 0 && wi < s_nav_wp_count && s_nav_wp_bhas[wi]) {
+                const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
+                const f32 rate = (s_nav_hdg_rate > 0.2f) ? s_nav_hdg_rate : 2.2f;
+                int n = (s_nav_hdg_on >= 2) ? s_nav_hdg_turn_max : (int)ceilf(fabsf(eb) / rate);
+                if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
+                if (n > 240) n = 240;
+                s_nav_hdg_phase = 1;
+                s_nav_hdg_active = 1;
+                s_nav_hdg_budget = n;
+                s_nav_hdg_left = n;
+                /* sx = -1 INCREASES the heading (the recorded law's measured polarity, not the
+                 * progress arm's side memory; `flip_legacy_a`/`b` and this session's own rows agree). */
+                s_nav_hdg_dir = (eb > 0.0f) ? -1 : 1;
+                s_nav_hdg_eb0 = eb;
+                s_nav_hdg_hd0 = hd_now;
+                printf("[Nav] f%d HEADING leg %d/%d (%.1f,%.1f) bearing %.1f: hd %.1f, err %.1f "
+                       "-> %s %d frame(s) dir %d, then dash %d\n",
+                       frame, wi + 1, s_nav_wp_count, s_nav_wp_x[wi], s_nav_wp_z[wi],
+                       s_nav_wp_b[wi], hd_now, eb,
+                       s_nav_hdg_on >= 2 ? "WALKED turn" : "in-place turn", n, s_nav_hdg_dir,
+                       s_nav_hdg_dash);
+                fflush(stdout);
+            }
+        }
+        if (s_nav_hdg_active) {
+            if (s_nav_hdg_phase == 1) {
+                const f32 b = s_nav_wp_b[wi];
+                s_nav_hdg_sx = (f32)s_nav_hdg_dir;
+                s_nav_hdg_sy = (s_nav_hdg_on >= 2) ? 1.0f : 0.0f;
+                s_nav_hdg_used++;
+                s_nav_hdg_left--;
+                int stop = (s_nav_hdg_used >= s_nav_hdg_budget) ? 1 : 0;
+                if (s_nav_hdg_on >= 2 && !stop && s_nav_hdg_used >= 24 && (s_nav_hdg_used % 12) == 0 &&
+                    (frame - s_nav_heading_frame) <= 30) {
+                    const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                    const f32 eb = nav_wrap_deg(b - hd_now);
+                    /* Arrived on the bearing, or crossed it (the sign of the SAME error changed) -
+                     * either way another frame of lateral makes it worse. */
+                    if (fabsf(eb) <= s_nav_hdg_tol || eb * s_nav_hdg_eb0 < 0.0f) stop = 1;
+                    if ((s_nav_hdg_turns == 0 && s_nav_hdg_used <= 96) || (s_nav_hdg_used % 48) == 0)
+                        printf("[Nav] f%d HEADING check %d: hd %.1f, err %.1f (tol %.0f)%s\n",
+                               frame, s_nav_hdg_used, hd_now, eb, s_nav_hdg_tol,
+                               stop ? " - stop" : "");
+                }
+                if (stop) {
+                    s_nav_hdg_turns++;
+                    s_nav_hdg_phase = 2;
+                    s_nav_hdg_left = s_nav_hdg_dash;
+                    printf("[Nav] f%d HEADING turn %d done at (%.1f,%.1f) d=%.1f: hd %.1f (was %.1f, "
+                           "asked %.1f), err now %.1f, %d frame(s) -> dashing %d frames straight\n",
+                           frame, s_nav_hdg_turns, px, pz, dist,
+                           s_nav_have_heading ? s_nav_heading : have, s_nav_hdg_hd0, b,
+                           nav_wrap_deg(b - (s_nav_have_heading ? s_nav_heading : have)),
+                           s_nav_hdg_used, s_nav_hdg_dash);
+                    fflush(stdout);
+                }
+            } else if (s_nav_hdg_phase == 2) {
+                s_nav_hdg_sx = 0.0f;
+                s_nav_hdg_sy = 1.0f;
+                if (--s_nav_hdg_left <= 0) {
+                    s_nav_hdg_dashes++;
+                    s_nav_hdg_phase = 0;
+                    s_nav_hdg_active = 0;
+                    printf("[Nav] f%d HEADING dash %d done at (%.1f,%.1f) d=%.1f - the recorded leg "
+                           "resumes\n", frame, s_nav_hdg_dashes, px, pz, dist);
+                    fflush(stdout);
+                    /* The dash moved him without the law deciding anything, so the progress arm's
+                     * bookkeeping is stale: re-seed it rather than compare across the gesture. */
+                    s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+                }
+            }
+        }
+    }
 
     /* ---- THE MANAGER AFFINE'S ROW VOTE (2026-11-20, 5z 27bp) - INSTRUMENT ONLY -----------------
      * Quest 2624's manager carries a clean Y rotation at +0xB8 (see nav_facing), and the obvious
@@ -1629,7 +1833,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * that does not change while the pad is written - measured, not inferred: drive9 sits on
      * (136.2,-564.5) for 1 200-frame stretches. It is checked on the same 180-frame window whether
      * or not a sweep is running, because the escape's own back-out can leave him on the same spot. */
-    if (first && s_nav_sweep_enable) {
+    if (first && s_nav_sweep_enable && !s_nav_hdg_active) {
         if (frame - s_nav_jam_frame >= s_nav_jam_frames) {
             f32 jm = sqrtf((px - s_nav_jam_x) * (px - s_nav_jam_x) +
                            (pz - s_nav_jam_z) * (pz - s_nav_jam_z));
@@ -1697,7 +1901,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
 
     /* stuck / mode machine, advanced once per frame */
     if (first) s_nav_mode_frames++;
-    if (s_nav_mode == 0 && first) {
+    if (s_nav_mode == 0 && first && !s_nav_hdg_active) {
         s_nav_ref_frames++;
         /* PROGRESS-BASED, NOT BEARING-GATED (rewritten after p8_drive3, 5z 27bd). The first version
          * only called it stuck when |err| < 30, so a character grinding a wall with a large bearing
@@ -1974,7 +2178,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
              * Every 60 frames: a loss (> 0.5 units farther) flips the side; three flat windows in a
              * row (no gain, no loss) is a wall, and the wall escape is the existing mode-2 turn. The
              * heading still decides WHETHER to turn, so a straight run to the target keeps sx = 0. */
-            if (first && (frame % 60) == 0) {
+            if (first && (frame % 60) == 0 && !s_nav_hdg_active) {
                 int forced = 0;
                 const f32 ae = fabsf(err);
                 const f32 moved = s_nav_pseeded
@@ -2172,6 +2376,16 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         s_nav_cor_turn = 0;
         s_nav_cor_hold = 0;
         s_nav_cor_block = 0;
+    }
+
+    /* THE HEADING LEG OWNS THE STICK while a phase runs (27cn, THE HEADING LEG above). Placed LAST
+     * so neither the leg law, the corridor law, the camera arm nor the sweep can overwrite the
+     * gesture: those still run (they are where the leg falls back to), their output is discarded. */
+    if (s_nav_hdg_active) {
+        sx = s_nav_hdg_sx;
+        sy = s_nav_hdg_sy;
+        srx = 0.0f;
+        s_nav_lat = 0.0f;
     }
 
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;

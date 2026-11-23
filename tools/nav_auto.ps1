@@ -43,7 +43,11 @@ param(
     [string]$Shots = '14500,20000,25000,29500',
     [string]$DumpFrames = '20000:24000:28000:29900',
     # WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). A route instead of one bearing:
-    # "x,z;x,z;x,z[,r]" - semicolon-separated, an optional third field is that leg's arrival radius.
+    # "x,z;x,z;x,z[,r[,bearing]]" - semicolon-separated, an optional third field is that leg's arrival
+    # radius, and an optional FOURTH field is that leg's APPROACH BEARING in degrees (2026-11-25, 5z
+    # 27cn): with `TLS_NAV_HDG=1` a leg that carries one turns IN PLACE to that bearing and then walks
+    # straight, which is the one sentence the recorded leg cannot say (§27cm 6h). With the variable
+    # unset the fourth field is inert, so one rail string is both arms of that A/B.
     # The autopilot's target becomes the current waypoint, the progress/escape law is unchanged
     # between them, and ONLY the last waypoint stops the character and fires the arrival attack.
     # Seed it with the measured reachable set (27av: the ring of points 100-400 units out) and then
@@ -161,6 +165,9 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 # ONE variable the 27cl A/B varies and an inherited 'TLS_NAV_FLIP=1' would silently turn the control
 # arm into the treatment.
 Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
+# The heading leg's arm (5z 27cn): the SAME discipline. It is the one variable its A/B varies, so an
+# inherited TLS_NAV_HDG would silently turn the control arm into the treatment.
+Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH -ErrorAction SilentlyContinue
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
@@ -192,10 +199,10 @@ if ($Waypoints) {
     $bad = @()
     foreach ($e in ($Waypoints -split ';')) {
         if ($e.Trim() -eq '') { continue }
-        if ($e -notmatch '^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*(,\s*-?\d+(\.\d+)?\s*)?$') { $bad += $e }
+        if ($e -notmatch '^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*(,\s*-?\d+(\.\d+)?\s*)?(,\s*-?\d+(\.\d+)?\s*)?$') { $bad += $e }
     }
     if ($bad.Count -gt 0) {
-        Write-Host ("FAIL: -Waypoints entries are not 'x,z' or 'x,z,r': {0}" -f ($bad -join ' | ')) -ForegroundColor Red
+        Write-Host ("FAIL: -Waypoints entries are not 'x,z', 'x,z,r' or 'x,z,r,bearing': {0}" -f ($bad -join ' | ')) -ForegroundColor Red
         exit 2
     }
 }
@@ -208,6 +215,11 @@ $flipNote = if ($ArmEnv -match 'TLS_NAV_FLIP=(\d)') { "ARMED by -ArmEnv: TLS_NAV
             elseif ($env:TLS_NAV_FLIP) { "ARMED in the environment: TLS_NAV_FLIP=$($env:TLS_NAV_FLIP)" }
             else { 'LEGACY (the recorded law)' }
 Write-Host ("nav_auto: progress flip = {0}" -f $flipNote)
+# Same trap as the flip banner: the arm is set in the CHILD by -ArmEnv, so look at both.
+$hdgNote = if ($ArmEnv -match 'TLS_NAV_HDG=1') { 'ARMED by -ArmEnv: a leg with a 4th field turns in place to it' }
+           elseif ($env:TLS_NAV_HDG -and $env:TLS_NAV_HDG -ne '0') { "ARMED in the environment: TLS_NAV_HDG=$($env:TLS_NAV_HDG)" }
+           else { 'OFF (a 4th waypoint field is parsed and printed, the recorded leg is driven)' }
+Write-Host ("nav_auto: heading legs = {0}" -f $hdgNote)
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the
