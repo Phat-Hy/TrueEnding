@@ -3,6 +3,22 @@
 ## NEXT SESSION — START HERE
 
 
+> **📌 MESSAGE TO THE NEXT SESSION (2026-11-25, twenty-eighth session entry point — THE HEADING LEG EXISTS: a waypoint can carry an APPROACH BEARING now, its WALKED turn lands the bearing (63.8 → 156.2 deg in 96 frames), and its straight DASH is defeated by a WALL at the anchor `(189.9,-528.6)` — 9.4 units in 240 frames and the same 9.4 in 900.)**
+>
+> **1. STATE.** Runner **`B1951C4D…`** — **two builds this session, both gate PASS attempt 1 pinned at the unchanged references** (`logs_ap/gate_hdg1.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344; `logs_ap/gate_hdg2.log` the same), DLL **`5ABF3930…`**, tree committed at **this commit** (`f8271ae1` = the code and the tools, `A3D42122…` = the in-place turn, `B1951C4D…` = the walked turn and the tree's runner). The nav block is **inert with `TLS_NAV` unset** (`tls_nav_parse` returns before any new `getenv`), and the legacy arm was proved inert **capture-for-capture** before anything was measured (item 3). Read §27cn, then §27cm; the 📌 block below is the previous entry point. **`AGENTS.md` §0 is 64 518 B against the 65 244 cap** — two old rows (the tenth and the twenty-sixth sessions) were compressed to make room; REPLACE text, do not append, and run `mission_check` before every commit.
+>
+> **2. THE PRIMITIVE, and it is what §27cm 6h asked for.** A waypoint can carry a **fourth field**: `x,z,r,bearing_deg`. With **`TLS_NAV_HDG`** unset the field is parsed, printed and never acted on — **one rail string is both arms of the A/B**. Armed, the leg runs a gesture instead of the distance law: **TURN** toward the bearing, then **DASH** straight for `TLS_NAV_HDG_DASH` frames (default 240), then the recorded law resumes with its progress arm re-seeded; jam detection, the stall→back-out machine and the 60-frame distance decision are suppressed while a phase runs. `=1` is an in-place turn (`sy=0`, open loop on the in-place rate); **`=2`** is a **walked** turn (`sy=1`) closed on `hd` every 12 frames inside a 25-deg tolerance, 180-frame cap. `TLS_NAV_HDG_RATE`, `_DASH`, `_TOL`, `_TURN` tune it without a rebuild.
+>
+> **3. THE CONTROL IS CAPTURE-FOR-CAPTURE, and the same-binary runs still split inside leg 5.** `hdg2_ctl2` (four-field rail, `TLS_NAV_HDG` unset, pipe-off + `TLS_TB_TRACE`) landed canonically (`(97.5,-182.9)`, `tb=17513220600`), handover 1 680, `nav_freeze` PASS, and reproduces **`tb_legacy`'s four captures exactly** (`EEB83F1D` / `E1934B3D` / `A3637F92` / `607437B4`) with the same legs (f15 705 / 16 121 / 16 149 / 17 099) and the same leg-5 timeout at **f26 099 at `(165.3,-479.9)`** — so the code is inert **by test**. But `hdg1_ctl` (same rail, earlier build) is identical to it only to **f24 500** (then 4.74 units) and `hdg1_ctl`'s own leg-5 timeout is from `(77.0,-173.3)`: 27ci's coin flip, inside leg 5, in every pair of controls.
+>
+> **4. VARIANT 1, the IN-PLACE turn, is a NEGATIVE with its cause in the log.** At the shoulder (f17 099, `(178.5,-530.1)`, `hd 63.9`, asked 150.0) the 40-frame in-place turn achieved **8.4 deg — 0.2 deg/frame, not the corridor law's 2.2** — and the 240-frame straight dash then moved **0.7 units**. Leg 5 timed out at f26 099 at `(136.2,-564.5)`, path 5 257.9, net 385.8, closest 395.3. **A turn that cannot walk cannot rotate him there.**
+>
+> **5. VARIANT 2, the WALKED turn, works — and the DASH is what fails.** `hdg2_b`: at f17 099 `hd 63.8`, err 86.2, `sy=1 sx=-1`; the checks read `hd 19.3` at 24/36/48 frames (stale estimator, not a turn) and at **96 frames `hd 156.2`, err -6.2 → stop** at `(182.0,-523.5)`. **~1 deg/frame, and it lands on the bearing.** The dash then moved **9.4 units to `(189.9,-528.6)` — the anchor** every run of this corpus passes within 0.3 of. **The ablation settles wall-vs-pause: `TLS_NAV_HDG_DASH=900` on the same binary and rail repeats the run to the digit and presses the same wall for 900 frames — the dash ends at the SAME `(189.9,-528.6)`, 0.0 units further.** What moves him there is a **lateral component**: the law's own `lx=-1, sy=1` takes him **47 units in 201 frames** from the same point. So the failure is the **ACTUATOR**, not the primitive.
+>
+> **6. WHAT TO DO NEXT, in order.** (a) **Move the ARMING POINT to `t3`'s own turn point `(187.6,-531.2)`** — 3.3 units SSW of the anchor, from which `t3` walked SE at `hd` 144.8-155.7: the rail's previous leg must ADVANCE there (a small radius near that point), because the gesture fires where the previous leg's radius is crossed and the shoulder's r14 ring crosses at `(178.5,-530.1)`, which the dash then carries into the anchor wall. (b) **A dash that carries the lateral** (a curve — how the law actually moves him) is the untested shape of the same primitive. (c) The **east frontier `(330,-640)`** is still untried (`leg9` closest 302.0 at f33 980); a **different bearing on the barrier** has never been tried either. (d) Do NOT re-run: the five flip variants (§27cl/§27cm), the turn budget, the route negatives, or the sweep ablation.
+>
+> **7. RULES (§27cn 8).** (i) **A turn is a stick PLUS whether he can walk**: the corridor law's 2.2 deg/frame was measured where he could move, the same `sx` with `sy=0` delivered **0.2** here and with `sy=1` **~1.0** — a rate is a property of the state. (ii) **3.75× the dash is the cheapest wall-vs-pause test**: same endpoint to 0.1 units. (iii) **A default-off change's legacy arm can be met capture-for-capture** — four identical hashes and an identical timeout coordinate is the standard the gate will not give you. (iv) **The landing lottery is per-RUN**: four treatment attempts, **two off-family** (`(1090,-215,-270)` — a coordinate the corpus has never had — and `(-24.4,-255.6)`), both killed at f14 000 for the price of the boot instead of the run. (v) The §27cl/§27cm rules stand: measure the legacy arm, condition a hold on what it protects against, do not test a 24-frame estimate per frame, and when five variants of a branch fail, change the domain.
+
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-24 late, twenty-seventh session entry point — FIVE VARIANTS OF THE PROGRESS ARM'S ONE BRANCH ARE ALL WORSE **AND** THE ROUTE LINE IS CLOSED TOO: THE SE PASSAGE IS A NARROW WINDOW THAT NEEDS AN APPROACH HEADING, SO THE NEXT LEVER IS A HEADING-AWARE PRIMITIVE OR A DIFFERENT BEARING; THE REBUILD IS PROVEN TRAJECTORY-NEUTRAL (THREE BUILDS, ONE TRAJECTORY), WHICH IS WHAT MAKES EVERY SAME-BINARY A/B HERE LEGAL.)**
 >
 > **1. STATE.** Runner **`52EDA03D…`** — **four builds this session, every one gate PASS attempt 1 pinned at the unchanged references** (`logs_ap/gate_f1_fliplaw.log`, `gate_flip2.log`, `gate_flip3.log`, `gate_flip5.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), DLL **`5ABF3930…`**, **`mission_check` PASS**, tracked tree clean at **`dfe3eea7`** (`cdf3bb52` = the sweep, `d4e01df3` = the route negatives, `4caec5d8` = §27cm 1-5, `a1f83a31` = §27cl). Ladder: `974B3CDD` (`TLS_NAV_FLIP=1`) → `C0B889A8` (`=2`) → `892FB911` (`=3`, `=4`) → **`52EDA03D`** (`=5`, the tree's runner). `EC2EA30E…` is preserved at `logs_ap/runner_backup/tls_runner_EC2EA30E.exe`. The nav block is **inert with `TLS_NAV` unset** (the parse returns before any new `getenv`), so no picture and no speed claim rides on it. **Read §27cl, then §27cm**; the 📌 block below is the previous entry point. **`AGENTS.md` §0 is 65 176 B against the 65 244 cap — REPLACE text, do not append; this session hit the cap once (65 353 B) and had to be trimmed, and `mission_check` FAILED once on a ROADMAP edit that dropped the runner hash, so run it before every commit.**
@@ -16,7 +32,6 @@
 > **5. WHAT TO DO FIRST NEXT SESSION, and what is already closed.** (a) **FIRST: decide the controller question, because it is now a design question and not a parameter.** The recorded arm chooses a *side* and holds it for 60 frames; the phrase "arrive at X with heading H" does not exist in it, and that is exactly what the passage needs. Two shapes, both cheap to state before building: a **heading-gated leg** (advance/arrive only when `|hd - bearing| < 20 deg` at the point, which is one more condition on the existing decision) or a **leg with an approach bearing** (a fourth field on the waypoint that arms a turn budget *before* the point). (b) **Or bypass it**: the **east frontier** `(330,-640)` is untouched tonight (`leg9` closest **302.0** at f33 980) and a different bearing on the barrier has never been tried. (c) **Already closed - do NOT re-run**: the flip rule (`=1`, `=2`, `=3`, and the `FLIP_ERR=45` ablation), the turn budget (`=5`: leg 1 1 705 → **7 485** frames), the NE staging leg (not walked, **87.2** units off), the 3 000-frame leg timeout (its own control **347** units off), the sweep (`TLS_NAV_SWEEP=0` reaches the shoulder **by steering in 680 frames**, same **60.7** line — it is not the mechanism), the 700-frame free-space probe (budgets expire in transit), the midpoint `(203,-557)` (**30.6**, never reached) and `t3`'s own entry point `(201,-549)` (**22.9**, and incidental).
 >
 > **6. RULES (§27cl 8, §27cm 7).** (i) **Measure the legacy arm of a default-off change** — three builds, 267 samples and four capture hashes, and only then is a one-env-var A/B legal. (ii) **Condition a hold on the thing it protects against**: `|err|` closes from the estimator when the character is against a wall, so a hold keyed on `|err|` alone holds him there. (iii) **A rate-shaped rule must be measured in the regime it runs in** — the 2.2 deg/frame in-place rate is not the walking rate, and neither is what the first frames of a turn deliver. (iv) **When five variants of one branch are all worse, the branch is not the defect** — change the domain. (v) **Do not wait for a quiet host (the 2026-11-20 rule stands) and do not mistake boot frames for driven frames** — 14 600 guest frames in ten minutes is ~24 fps, and one run was killed on that misreading (§27cm 6b). (vi) **A negative can close a question without changing an outcome** — the sweep test did. (vii) **`TLS_NAV_MAX_WP` is 16**: a longer rail is **silently truncated** and the last legs are dropped — read the run's own `waypoints: N leg(s)` line against the rail you passed (§27cm 6f). (viii) **A missed-distance number must name the frame it came from** — `t3`'s entry point's closest approach (22.9) was at **f16 100**, *before the leg armed at f17 099*, i.e. incidental; only a closest approach **inside the leg's own window** is evidence about the leg (§27cm 6h).
-
 
 > **📌 MESSAGE TO THE NEXT SESSION (2026-11-24 late, twenty-sixth session entry point — THE POCKET IS A LOCAL MINIMUM, NOT A WALL: STAGING THE SHOULDER CARRIES FAMILY A PAST LEG 4 AND TO `(224,-599)` WHERE THE OLD RAIL NEVER GETS IN 30 000 FRAMES, BUT THE LAW FLIP-FLOPS AT THE SHOULDER; THE THREE-LAW A/B ON A BIT-MATCHED LANDING SAYS BOTH ALTERNATIVE LAWS ARE WORSE, SO THE DEFECT IS ONE FLIP RULE INSIDE THE PROGRESS ARM; AND A GPU-SATURATING GAME VOIDED TWO OF THE THREE RUNS, SO THE **BOOT LANDING** IS NOW ROUTE WORK'S PRECONDITION, ENUMERATED AT 14 DISTINCT VALUES.)**
 >
@@ -26096,3 +26111,87 @@ A rail point cannot thread the window. `t3` reached `(187.6,-531.2)` **walking n
 **7. Rules this section adds.** (i) **A rate-shaped rule must be measured in the regime it runs in** - the 2.2 deg/frame in-place rate and the ~1.0 walking rate are not interchangeable, and `hd`'s 24-frame lag means neither is what the first frames of a turn deliver. (ii) **A budget below the estimator's window cannot converge**, whatever number it is divided by. (iii) **When five variants of one branch are all worse, the branch is not the defect** - stop editing it and change the domain (here: the rail, not the law). (iv) **A landing check at f14 000 is also a freeze check**: `tb_v5`'s off-family landing was visible in the first row, and the run was killed twenty minutes later than it could have been.
 
 **8. Files.** `logs_ap/nav_tb_legacy.log`, `nav_tb_v5.log` (killed, off-family landing at `(99.0,-181.8)`), `nav_tb_v5b.log` (the valid arm), `nav_rt_ne1.log` (killed at ~f14 600 on a throughput misreading, 6b), `nav_rt_ne1b.log` (the NE leg), `nav_rt_st3k.log` (the 3 000-frame-timeout control), `nav_rt_nosweep.log` and `nav_rt_nosweep2.log` (both VOID, off-family landings, 6d), each with its four captures; `logs_ap/gate_flip5.log`; `logs_ap/_probe_flip5.ps1`; `logs_ap/_flip_ab.py`; runner **`52EDA03D…`** / DLL `5ABF3930…`.
+
+#### 27cn. THE HEADING LEG: the primitive 27cm 6h asked for now exists — and its three measured shapes say the WALKED turn works (63.8 → 156.2 deg in 96 frames) while the STRAIGHT DASH cannot move him past the anchor at `(189.9,-528.6)` (9.4 units in 240 frames, and the same 9.4 in 900) (2026-11-25, twenty-eighth session)
+
+**1. What was built, and why it is a waypoint FIELD and not a law.** §27cm 6h closed the route line for the
+recorded arm with one sentence: it can choose a side, and it cannot say "leave here on bearing H and walk
+straight". The primitive is a **fourth waypoint field** — `x,z,r,bearing_deg` — plus `TLS_NAV_HDG`,
+**default OFF**, so **one rail string is both arms of the A/B**: with the env unset a four-field rail is
+the recorded rail (the field is parsed and printed and nothing else). With it armed, the leg runs a
+two-phase gesture instead of the distance law — **TURN** toward the bearing, then **DASH** straight for
+`TLS_NAV_HDG_DASH` frames (default 240) — and then the recorded law resumes with its progress arm
+re-seeded, so a miss costs one gesture and the leg keeps its own timeout. Jam detection, the stall →
+back-out machine and the 60-frame distance decision are **suppressed while a phase runs**: a turn is
+exactly the displacement signature they read as a jam.
+
+**2. Gate, twice.** `A3D42122…` (`TLS_NAV_HDG=1`, the in-place turn) and `B1951C4D…` (`=2`, the walked
+turn, **the tree's runner**) both **PASS attempt 1 pinned at the unchanged references** — handover 1 680,
+popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344 (`logs_ap/gate_hdg1.log`,
+`logs_ap/gate_hdg2.log`). Inert with `TLS_NAV` unset by construction: `tls_nav_parse` returns before any new
+`getenv`.
+
+**3. The control, and it is the strongest one this line has had — capture-for-capture.** `hdg2_ctl2`
+(`B1951C4D`, the four-field rail, `TLS_NAV_HDG` unset, pipe-off + `TLS_TB_TRACE`) landed canonically
+(`(97.5,-182.9)`, `tb=17513220600`), handover 1 680, `nav_freeze` PASS, and reproduces **`tb_legacy`'s four
+captures exactly** — `EEB83F1D` / `E1934B3D` / `A3637F92` / `607437B4` — with the same legs
+(f15 705 / 16 121 / 16 149 / 17 099) and the same leg-5 timeout at **f26 099 at `(165.3,-479.9)`**. So the
+new code is **inert by test, not by inspection**, across a build change. **And the same-binary runs do
+split inside leg 5**: `hdg1_ctl` (`A3D42122`) against `hdg2_ctl2` is identical to **f24 500** and 4.74
+units apart after it, and `tb_legacy`'s own leg-5 timeout is at the same frame from `(165.3,-479.9)` while
+`hdg1_ctl`'s is from `(77.0,-173.3)` — 27ci's coin-flip class, now measured between two controls of the
+same rail.
+
+**4. Variant 1 — the IN-PLACE turn — is a NEGATIVE, and its log names the reason.** `hdg1_b3` (`=1`) landed
+canonically on the **third** attempt; the first two were VOID at the landing (`(1090,-215,-270)` and
+`(-24.4,-255.6)`, kept as `nav_hdg1_b_void.log` / `nav_hdg1_b2_void.log`, both killed at f14 000 per
+27cm 7(iv)). At f17 099 the leg armed at `(178.5,-530.1)` with `hd 63.9`, asked **150.0** (err 86.1) and ran
+a 40-frame in-place turn: the log reports `hd 63.9 -> 72.3` — **8.4 deg in 40 frames, 0.2 deg/frame**, not
+the corridor law's 2.2 — and the 240-frame straight dash after it moved **0.7 units**. Leg 5 timed out at
+f26 099 at `(136.2,-564.5)`, path 5 257.9, net 385.8, closest 395.3.
+
+**5. Variant 2 — the WALKED turn — does exactly what it was asked, and the dash is what fails.** `hdg2_b`
+(`=2`) landed canonically: at f17 099 `hd 63.8`, err 86.2, `sy = 1, sx = -1` for a 180-frame budget closed
+on `hd` every 12 frames; the checks read `hd 19.3` at 24/36/48 frames (the estimator had not updated - a
+stale reading, not a turn) and at **96 frames `hd 156.2`, err -6.2, inside the 25-deg tolerance → stop**.
+**So the walked turn delivers ~1 deg/frame and lands on the bearing.** The 240-frame dash then moved him
+from `(182.0,-523.5)` to **`(189.9,-528.6)` — 9.4 units, and that is the anchor** every run of this corpus
+passes within 0.3 of (§27cc). Leg 5 timed out at f26 099 at `(171.5,-540.2)` d 63.1 (the control's is
+`(165.3,-479.9)` d 116.7), path 4 407.0, net 383.6, end `(136.2,-564.5)`, closest 395.3.
+
+**6. The ablation, and it settles wall-vs-pause: `TLS_NAV_HDG_DASH=900` on the same binary and the same
+rail (`hdg2_b2`) repeats the run to the digit and then presses the same wall for 900 frames.**
+`heading legs: ARMED (WALKED turn)`, the same landing, the same checks (`hd 19.3` at 24/36/48, `156.2` at
+96), the same turn-end `(182.0,-523.5)`, and the dash ends at **`(189.9,-528.6)` again** after 900 frames
+instead of 240. **So the anchor is a WALL, not a pause**: 3.75× the dash adds **0.0 units**. What moves him
+there is a **lateral component** — the recorded law's own stick (`lx=-1`, `sy=1`) takes him **47 units in
+201 frames** from the same point (the control's f17 099 → f17 300, `(178.5,-530.1)` → `(171.1,-482.9)`),
+while `lx=0, sy=1` moves 0.04 u/frame.
+
+**7. What that means for the primitive, and it is not a defect in the primitive.** The heading leg can now
+say the thing the law could not — and it says it correctly: the turn lands within 6.2 deg of the commanded
+bearing. **The failure is the ACTUATOR: at this place a straight stick is not "walk forward"**, so a
+"walk the bearing" gesture is only as good as the game's willingness to move him along his facing, and the
+wall at `(189.9,-528.6)` refuses it. A dash that carried the lateral (a curve, which is how the law moves
+him) would be a different primitive and is untested; the route that does not need this wall at all is
+`t3`'s own turn point `(187.6,-531.2)`, **3.3 units SSW of the anchor**, from which `t3` walked SE at
+`hd` 144.8-155.7 — i.e. the next rail should put the gesture's ARMING POINT there (a leg whose radius
+advances at ~(187,-531), not at the shoulder's 14-unit ring), not the target.
+
+**8. Rules this section adds.** (i) **A turn is a stick plus whether he can walk.** The corridor law's
+2.2 deg/frame was measured where he could move; with `sy=0` the same `sx` delivered **0.2** here, and with
+`sy=1` it delivered **~1.0** — so a rate is a property of the state, not of the actuator, and a gesture
+must be measured in the state it runs in. (ii) **A straight dash is only as good as the space in front of
+it**, and 3.75× of it is the cheapest way to tell a wall from a pause: same endpoint to 0.1 units. (iii) **A
+default-off change still needs its legacy arm MEASURED, and capture-for-capture is the standard it can
+meet** — the new build reproduces `tb_legacy`'s four captures and its leg-5 timeout coordinate. (iv) **The
+landing lottery is per-RUN, not per-session**: four treatment attempts, **two off-family** (`(1090,-215,-270)`,
+a coordinate the corpus has never had, and `(-24.4,-255.6)`), both killed at f14 000 for the price of the
+boot instead of the whole run.
+
+**9. Files.** `logs_ap/nav_hdg1_ctl.log`, `nav_hdg1_b3.log`, `nav_hdg1_b_void.log`, `nav_hdg1_b2_void.log`,
+`nav_hdg2_ctl2.log`, `nav_hdg2_ctl_void.log`, `nav_hdg2_b.log`, `nav_hdg2_b2.log`, each with its console
+log and four captures (`build/recomp/shots/nav_*`); `logs_ap/gate_hdg1.log`, `logs_ap/gate_hdg2.log`;
+`logs_ap/_probe_hdg.ps1` (the parameterised arm runner), `logs_ap/_probe_hdg1.ps1` / `_probe_hdg1b.ps1` (the
+first two, kept as history), `logs_ap/_flip_ab.py` (the per-run summary and the pairwise first-divergence
+table); runner **`B1951C4D…`** / DLL `5ABF3930…`.
