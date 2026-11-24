@@ -1098,6 +1098,7 @@ static int   s_nav_hdg_pulse = 0;     /* lateral frames per burst */
 static int   s_nav_hdg_pwait = 30;    /* straight frames between bursts */
 static int   s_nav_hdg_pn = 0;        /* frame index inside the dash (mod the cycle) */
 static int   s_nav_hdg_pmeas = 0;     /* measurements taken this dash */
+static int   s_nav_hdg_pw = 0;        /* SILENT windows this dash (see the stale branch) */
 static f32   s_nav_hdg_peb = 0.0f;    /* the error the last burst was chosen from */
 /* WALK WITHOUT TURNING (`TLS_NAV_HDG_NOTURN`, 27cn 16). Default OFF so every earlier arm stays
  * reproducible; `=1` makes a gesture whose error is ALREADY inside the tolerance skip the turn and
@@ -1630,7 +1631,7 @@ static void nav_hdg_arm(int frame, f32 px, f32 pz, f32 tx, f32 tz, f32 bearing, 
     int n;
     (void)px; (void)pz;
     s_nav_hdg_bcur = bearing;
-    s_nav_hdg_pn = 0; s_nav_hdg_pmeas = 0; s_nav_hdg_peb = 0.0f;
+    s_nav_hdg_pn = 0; s_nav_hdg_pmeas = 0; s_nav_hdg_pw = 0; s_nav_hdg_peb = 0.0f;
     if (s_nav_hdg_on >= 4) {
         /* variant 4 sizes each burst from the WALKING rate (measured ~1 deg/frame, 27cm 1) */
         const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
@@ -1993,7 +1994,12 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                             const f32 err2 = nav_wrap_deg(s_nav_hdg_bcur - hd_now);
                             s_nav_hdg_pmeas++;
                             if (s_nav_hdg_pmeas > 1 && fabsf(err2) > fabsf(s_nav_hdg_peb) + 5.0f) {
-                                s_nav_hdg_dir = -s_nav_hdg_dir;
+                                /* A ZERO CANNOT BE FLIPPED. `at6` (2026-11-25, 30th session) read
+                                 * "flipping the lateral to 0": one silent window had zeroed `dir`,
+                                 * and `-0` is `0`, so the flip held the lateral off for the rest of
+                                 * the dash. Flip only what exists; otherwise choose from the error. */
+                                s_nav_hdg_dir = (s_nav_hdg_dir != 0) ? -s_nav_hdg_dir
+                                                                   : ((err2 > 0.0f) ? -1 : 1);
                                 printf("[Nav] f%d HEADING pulse %d: err GREW %.1f -> %.1f, flipping the "
                                        "lateral to %d\n", frame, s_nav_hdg_pmeas, s_nav_hdg_peb,
                                        err2, s_nav_hdg_dir);
@@ -2006,8 +2012,20 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                                    err2, s_nav_hdg_pulse, s_nav_hdg_dir);
                             fflush(stdout);
                         } else {
-                            /* A stale `hd` is silence, not a heading: do not steer on it. */
-                            s_nav_hdg_dir = 0;
+                            /* SILENCE - AND ZEROING THE LATERAL IS WHAT MADE IT PERMANENT. 27cn 17
+                             * said "a closed loop on hd dies where the character stops", and ruled
+                             * "do not steer on it": correct about the cause, wrong about the cure.
+                             * At the anchor a zero lateral produces no displacement, so the NEXT
+                             * window is silent too and `dir` never leaves 0 - `at6` spent 263 of its
+                             * 480 dash frames that way, and `at3`'s entire failure is this latch.
+                             * A dash exists to keep him MOVING (that is what refreshes `hd`), so the
+                             * open-loop continuation is the rule: hold the last side the loop actually
+                             * measured. The silence is COUNTED AND PRINTED, not obeyed. */
+                            s_nav_hdg_pw++;
+                            if (s_nav_hdg_pw == 1)
+                                printf("[Nav] f%d HEADING pulse %d: hd STALE (%d frames old) - holding "
+                                       "lateral %d, not zeroing it\n", frame, s_nav_hdg_pmeas,
+                                       frame - s_nav_heading_frame, s_nav_hdg_dir);
                         }
                     }
                     s_nav_hdg_sx = (pos < s_nav_hdg_pulse) ? (f32)s_nav_hdg_dir : 0.0f;
@@ -2017,8 +2035,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                         s_nav_hdg_phase = 0;
                         s_nav_hdg_active = 0;
                         printf("[Nav] f%d HEADING pulsed dash %d done at (%.1f,%.1f) d=%.1f after %d "
-                               "measure(s) - the recorded leg resumes\n", frame, s_nav_hdg_dashes, px,
-                               pz, dist, s_nav_hdg_pmeas);
+                               "measure(s), %d silent window(s) - the recorded leg resumes\n", frame,
+                               s_nav_hdg_dashes, px, pz, dist, s_nav_hdg_pmeas, s_nav_hdg_pw);
                         fflush(stdout);
                         s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
                     }

@@ -135,7 +135,18 @@ param(
     # a CURVE (hd 142.2 -> -126.9), so the dash bursts the lateral, settles straight to measure `hd`,
     # and chooses the next side from the error. 0 = off (the straight / held dash).
     [int]$HdgPulse = 0,
-    [int]$HdgPwait = 0
+    [int]$HdgPwait = 0,
+    # `-HdgNoWait` is -HdgPwait 0, and it is a SWITCH because 0 is a value the `-gt 0` guard above cannot
+    # express (2026-11-25, 30th session). It is the LATERAL-FIRST dash: the burst's straight settle is
+    # removed, so the lateral is engaged on every frame of the dash and the side is re-decided on each
+    # `hd` window. That is the shape 27cn 16 left open - the pulse failed because it STOPPED MOVING
+    # (no displacement -> stale `hd` -> `dir = 0` -> the rest of the dash walks a wall), not because
+    # its timing was wrong. Measured as `at6`.
+    [switch]$HdgNoWait,
+    # `-HdgNoturn` sets TLS_NAV_HDG_NOTURN=1: when the trigger's error is already inside the tolerance the
+    # gesture skips the turn and goes straight to the dash (27cn 17, `at5`). Declared here rather than
+    # smuggled through -ArmEnv so the run's own banner says which shape it carried.
+    [switch]$HdgNoturn
 )
 
 $ErrorActionPreference = 'Stop'
@@ -182,13 +193,15 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
 # The heading leg's arm (5z 27cn): the SAME discipline. It is the one variable its A/B varies, so an
 # inherited TLS_NAV_HDG would silently turn the control arm into the treatment.
-Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD, Env:\TLS_NAV_HDG_BACK, Env:\TLS_NAV_HDG_AT, Env:\TLS_NAV_HDG_DASHLAT, Env:\TLS_NAV_HDG_PULSE, Env:\TLS_NAV_HDG_PWAIT -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD, Env:\TLS_NAV_HDG_BACK, Env:\TLS_NAV_HDG_AT, Env:\TLS_NAV_HDG_DASHLAT, Env:\TLS_NAV_HDG_PULSE, Env:\TLS_NAV_HDG_PWAIT, Env:\TLS_NAV_HDG_NOTURN -ErrorAction SilentlyContinue
 # The place trigger, the dash's lateral and the pulse are set AFTER the scrub for the same reason as
 # the arm itself: the run must carry them because this call asked for them, never because a shell had them.
 if ($HdgAt) { $env:TLS_NAV_HDG_AT = $HdgAt }
 if ($HdgDashLat -ne 0) { $env:TLS_NAV_HDG_DASHLAT = "$HdgDashLat" }
 if ($HdgPulse -gt 0) { $env:TLS_NAV_HDG_PULSE = "$HdgPulse" }
 if ($HdgPwait -gt 0) { $env:TLS_NAV_HDG_PWAIT = "$HdgPwait" }
+if ($HdgNoWait) { $env:TLS_NAV_HDG_PWAIT = '0' }
+if ($HdgNoturn) { $env:TLS_NAV_HDG_NOTURN = '1' }
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
@@ -244,6 +257,8 @@ Write-Host ("nav_auto: heading legs = {0}" -f $hdgNote)
 if ($HdgAt) { Write-Host ("nav_auto: heading trigger = PLACE disc {0} (fires once, does NOT retarget)" -f $HdgAt) }
 if ($HdgDashLat -ne 0) { Write-Host ("nav_auto: heading dash = lateral {0} held while walking" -f $HdgDashLat) }
 if ($HdgPulse -gt 0) { Write-Host ("nav_auto: heading dash = PULSED lateral {0} frame(s) / straight {1} frame(s), closed on hd" -f $HdgPulse, $HdgPwait) }
+if ($HdgPulse -gt 0 -and $HdgNoWait) { Write-Host ("nav_auto: heading dash = LATERAL-FIRST ({0} frame(s) per burst, NO straight settle - the lateral is engaged every frame)" -f $HdgPulse) }
+if ($HdgNoturn) { Write-Host 'nav_auto: heading gesture = NOTURN (an error already inside the tolerance skips the turn)' }
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the
