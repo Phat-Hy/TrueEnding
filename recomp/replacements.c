@@ -1088,6 +1088,23 @@ static int   s_nav_hdg_at_fired = 0;
  * law's own `lx=-1, sy=1` moved 47 in 201 frames at the same point (27cn 4): at this wall the dash's
  * actuator is LATERAL, not forward. 0 = straight (the recorded shape), -1 / +1 = hold that side. */
 static f32   s_nav_hdg_dashlat = 0.0f;
+/* THE PULSED DASH (`TLS_NAV_HDG_PULSE` / `_PWAIT`, 27cn 16). A HELD lateral is a curve, not a heading
+ * (`at2`, 27cn 15: 17.2 units in 55 frames but hd 142.2 -> -126.9, ~0.5 deg/frame). So the dash can
+ * instead PULSE it: `PULSE` frames of lateral, `PWAIT` frames straight, MEASURE `hd`, choose the next
+ * burst's side from the error's sign, and flip it when the error GREW. `hd` is valid here because the
+ * measurement happens on a straight settle rather than during the turn - which is exactly what
+ * TURN/MEASURE could not do at a wall. `PULSE` 0 = off (the held/straight dash above). */
+static int   s_nav_hdg_pulse = 0;     /* lateral frames per burst */
+static int   s_nav_hdg_pwait = 30;    /* straight frames between bursts */
+static int   s_nav_hdg_pn = 0;        /* frame index inside the dash (mod the cycle) */
+static int   s_nav_hdg_pmeas = 0;     /* measurements taken this dash */
+static f32   s_nav_hdg_peb = 0.0f;    /* the error the last burst was chosen from */
+/* WALK WITHOUT TURNING (`TLS_NAV_HDG_NOTURN`, 27cn 16). Default OFF so every earlier arm stays
+ * reproducible; `=1` makes a gesture whose error is ALREADY inside the tolerance skip the turn and
+ * dash straight - the case the place trigger creates (it fires while he moves along the bearing) and
+ * the one the walked turn's 24-frame floor destroys (at1/at3: 24 frames of turn put him on the anchor
+ * and the dash then moves 0.0). */
+static int   s_nav_hdg_noturn = 0;
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
  * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
@@ -1508,6 +1525,17 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= -1.0f && v <= 1.0f) s_nav_hdg_dashlat = v;
             }
+            if ((e2 = getenv("TLS_NAV_HDG_PULSE")) && *e2) {
+                int v = atoi(e2);
+                if (v >= 0 && v <= 120) s_nav_hdg_pulse = v;
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_PWAIT")) && *e2) {
+                int v = atoi(e2);
+                if (v >= 0 && v <= 120) s_nav_hdg_pwait = v;
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_NOTURN")) && *e2) {
+                s_nav_hdg_noturn = (atoi(e2) != 0);
+            }
             if (s_nav_hdg_on >= 4)
                 printf("[Nav] heading legs: ARMED (TURN/MEASURE) - a leg with a 4th field turns in "
                        "BURSTS of ceil(|err|/%.2f) frames, settles %.0f frames straight to measure hd, "
@@ -1531,6 +1559,10 @@ static void tls_nav_parse(void) {
             if (s_nav_hdg_dashlat != 0.0f)
                 printf("[Nav] heading dash: lateral %.2f held while walking (the default dash is straight)\n",
                        s_nav_hdg_dashlat);
+            if (s_nav_hdg_pulse > 0)
+                printf("[Nav] heading dash: PULSED - %d frame(s) of lateral, %d frame(s) straight, then "
+                       "measure hd and choose the side (flip if the error grew)\n",
+                       s_nav_hdg_pulse, s_nav_hdg_pwait);
             printf("[Nav] progress-flip: %s\n",
                    s_nav_flip == 0 ? "LEGACY (flip on any 60-frame loss - the recorded law, control arm)"
                    : s_nav_flip == 1 ? "ERR-AWARE (hold the side while it closes |err|)"
@@ -1598,6 +1630,7 @@ static void nav_hdg_arm(int frame, f32 px, f32 pz, f32 tx, f32 tz, f32 bearing, 
     int n;
     (void)px; (void)pz;
     s_nav_hdg_bcur = bearing;
+    s_nav_hdg_pn = 0; s_nav_hdg_pmeas = 0; s_nav_hdg_peb = 0.0f;
     if (s_nav_hdg_on >= 4) {
         /* variant 4 sizes each burst from the WALKING rate (measured ~1 deg/frame, 27cm 1) */
         const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
@@ -1609,6 +1642,23 @@ static void nav_hdg_arm(int frame, f32 px, f32 pz, f32 tx, f32 tz, f32 bearing, 
     }
     if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
     if (n > 240) n = 240;
+    /* ALREADY ON THE BEARING: WALK, DO NOT TURN (`TLS_NAV_HDG_NOTURN`, default ON for the walked
+     * shape, =0 restores the turn-always arm). This is the case the place trigger was built for: it
+     * fires while he is MOVING along the bearing (f16 059: hd 150.5 against 145, i.e. err -5.5), and
+     * the walked turn's first closed-loop check cannot happen before 24 frames - which is exactly the
+     * 24 frames that walk him onto `(189.9,-528.6)`, after which the dash moves 0.0 (`at1`/`at3`).
+     * A gesture whose error is already inside the tolerance therefore goes straight to the dash. */
+    if (s_nav_hdg_noturn && s_nav_hdg_on >= 2 && s_nav_hdg_on < 4 && fabsf(eb) <= s_nav_hdg_tol) {
+        s_nav_hdg_phase = 2;
+        s_nav_hdg_active = 1;
+        s_nav_hdg_left = s_nav_hdg_dash;
+        s_nav_hdg_budget = s_nav_hdg_dash;
+        printf("[Nav] f%d HEADING leg %d/%d (%.1f,%.1f) bearing %.1f: hd %.1f, err %.1f already "
+               "inside %.0f - NO TURN, dashing straight %d frames\n", frame, legno, total, tx, tz,
+               bearing, hd_now, eb, s_nav_hdg_tol, s_nav_hdg_dash);
+        fflush(stdout);
+        return;
+    }
     /* BACK OUT FIRST, then turn (`TLS_NAV_HDG_BACK`, default 0 = off). MOTIVATED BY THE ANCHOR: every
      * walked gesture from the south-west ends at `(189.9,-528.6)` — the arc carries him INTO the wall
      * corner (27cn 10-12) — and the jam sweep's BACK phase is the one mechanism measured to free him at
@@ -1928,7 +1978,51 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 }
             } else if (s_nav_hdg_phase == 2) {
                 /* THE DASH: straight by default; `TLS_NAV_HDG_DASHLAT` holds a side while it walks,
-                 * because the law's own lateral is what actually moves him at this wall (27cn 4). */
+                 * because the law's own lateral is what actually moves him at this wall (27cn 4).
+                 * `TLS_NAV_HDG_PULSE` turns that held side into a closed-loop burst (27cn 16). */
+                if (s_nav_hdg_pulse > 0) {
+                    const int cyc = s_nav_hdg_pulse + s_nav_hdg_pwait;
+                    const int pos = s_nav_hdg_pn % (cyc > 0 ? cyc : 1);
+                    s_nav_hdg_sy = 1.0f;
+                    if (pos == 0) {
+                        /* MEASURE, then pick this burst's side. The settle that just ended was
+                         * straight, so `hd` is a clean displacement estimate - the thing the turn
+                         * could not get at a wall. */
+                        if (s_nav_have_heading && (frame - s_nav_heading_frame) <= 30) {
+                            const f32 hd_now = s_nav_heading;
+                            const f32 err2 = nav_wrap_deg(s_nav_hdg_bcur - hd_now);
+                            s_nav_hdg_pmeas++;
+                            if (s_nav_hdg_pmeas > 1 && fabsf(err2) > fabsf(s_nav_hdg_peb) + 5.0f) {
+                                s_nav_hdg_dir = -s_nav_hdg_dir;
+                                printf("[Nav] f%d HEADING pulse %d: err GREW %.1f -> %.1f, flipping the "
+                                       "lateral to %d\n", frame, s_nav_hdg_pmeas, s_nav_hdg_peb,
+                                       err2, s_nav_hdg_dir);
+                            } else {
+                                s_nav_hdg_dir = (err2 > 0.0f) ? -1 : 1;
+                            }
+                            s_nav_hdg_peb = err2;
+                            printf("[Nav] f%d HEADING pulse %d at (%.1f,%.1f): hd %.1f, err %.1f -> "
+                                   "%d frame(s) lateral %d\n", frame, s_nav_hdg_pmeas, px, pz, hd_now,
+                                   err2, s_nav_hdg_pulse, s_nav_hdg_dir);
+                            fflush(stdout);
+                        } else {
+                            /* A stale `hd` is silence, not a heading: do not steer on it. */
+                            s_nav_hdg_dir = 0;
+                        }
+                    }
+                    s_nav_hdg_sx = (pos < s_nav_hdg_pulse) ? (f32)s_nav_hdg_dir : 0.0f;
+                    s_nav_hdg_pn++;
+                    if (--s_nav_hdg_left <= 0) {
+                        s_nav_hdg_dashes++;
+                        s_nav_hdg_phase = 0;
+                        s_nav_hdg_active = 0;
+                        printf("[Nav] f%d HEADING pulsed dash %d done at (%.1f,%.1f) d=%.1f after %d "
+                               "measure(s) - the recorded leg resumes\n", frame, s_nav_hdg_dashes, px,
+                               pz, dist, s_nav_hdg_pmeas);
+                        fflush(stdout);
+                        s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+                    }
+                } else {
                 s_nav_hdg_sx = s_nav_hdg_dashlat;
                 s_nav_hdg_sy = 1.0f;
                 if (--s_nav_hdg_left <= 0) {
@@ -1941,6 +2035,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     /* The dash moved him without the law deciding anything, so the progress arm's
                      * bookkeeping is stale: re-seed it rather than compare across the gesture. */
                     s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+                }
                 }
             }
         }

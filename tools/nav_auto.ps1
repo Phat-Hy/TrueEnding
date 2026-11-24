@@ -130,7 +130,12 @@ param(
     [string]$HdgAt = '',
     # `-HdgDashLat -1` / `1` holds a lateral through the heading leg's DASH (5z 27cn 15): the straight
     # dash moves 0.7 units where the law's own lateral moves 47 in 201 frames at the same wall.
-    [double]$HdgDashLat = 0
+    [double]$HdgDashLat = 0,
+    # `-HdgPulse 24 -HdgPwait 30` pulses that lateral instead of holding it (5z 27cn 16): a held side is
+    # a CURVE (hd 142.2 -> -126.9), so the dash bursts the lateral, settles straight to measure `hd`,
+    # and chooses the next side from the error. 0 = off (the straight / held dash).
+    [int]$HdgPulse = 0,
+    [int]$HdgPwait = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -177,11 +182,13 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
 # The heading leg's arm (5z 27cn): the SAME discipline. It is the one variable its A/B varies, so an
 # inherited TLS_NAV_HDG would silently turn the control arm into the treatment.
-Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD, Env:\TLS_NAV_HDG_BACK, Env:\TLS_NAV_HDG_AT, Env:\TLS_NAV_HDG_DASHLAT -ErrorAction SilentlyContinue
-# The place trigger and the dash's lateral are set AFTER the scrub for the same reason as the arm
-# itself: the run must carry them because this call asked for them, never because a shell had them.
+Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD, Env:\TLS_NAV_HDG_BACK, Env:\TLS_NAV_HDG_AT, Env:\TLS_NAV_HDG_DASHLAT, Env:\TLS_NAV_HDG_PULSE, Env:\TLS_NAV_HDG_PWAIT -ErrorAction SilentlyContinue
+# The place trigger, the dash's lateral and the pulse are set AFTER the scrub for the same reason as
+# the arm itself: the run must carry them because this call asked for them, never because a shell had them.
 if ($HdgAt) { $env:TLS_NAV_HDG_AT = $HdgAt }
 if ($HdgDashLat -ne 0) { $env:TLS_NAV_HDG_DASHLAT = "$HdgDashLat" }
+if ($HdgPulse -gt 0) { $env:TLS_NAV_HDG_PULSE = "$HdgPulse" }
+if ($HdgPwait -gt 0) { $env:TLS_NAV_HDG_PWAIT = "$HdgPwait" }
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
@@ -236,6 +243,7 @@ $hdgNote = if ($ArmEnv -match 'TLS_NAV_HDG=(\d)') { "ARMED by -ArmEnv: TLS_NAV_H
 Write-Host ("nav_auto: heading legs = {0}" -f $hdgNote)
 if ($HdgAt) { Write-Host ("nav_auto: heading trigger = PLACE disc {0} (fires once, does NOT retarget)" -f $HdgAt) }
 if ($HdgDashLat -ne 0) { Write-Host ("nav_auto: heading dash = lateral {0} held while walking" -f $HdgDashLat) }
+if ($HdgPulse -gt 0) { Write-Host ("nav_auto: heading dash = PULSED lateral {0} frame(s) / straight {1} frame(s), closed on hd" -f $HdgPulse, $HdgPwait) }
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the
