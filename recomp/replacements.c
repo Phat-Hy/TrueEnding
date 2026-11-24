@@ -1056,11 +1056,20 @@ static int   s_nav_hdg_left = 0;      /* frames left in the current phase */
 static int   s_nav_hdg_budget = 0;    /* the TURN phase's total frame budget */
 static int   s_nav_hdg_used = 0;      /* frames the TURN phase has spent */
 static f32   s_nav_hdg_tol = 25.0f;   /* deg; variant 2 stops turning inside this */
+static f32   s_nav_hdg_fwd = 1.0f;    /* forward component WHILE TURNING (variant 2; 0.4 = tight arc) */
 static int   s_nav_hdg_turn_max = 180;/* variant 2's budget (a walked turn at ~2 deg/frame) */
 static int   s_nav_hdg_dir = -1;      /* lateral sign for the turn (+1 decreases hd, -1 increases) */
 static f32   s_nav_hdg_sx = 0.0f, s_nav_hdg_sy = 0.0f;
 static f32   s_nav_hdg_eb0 = 0.0f;    /* the bearing error the turn was sized from */
 static f32   s_nav_hdg_hd0 = 0.0f;    /* the heading the turn was sized from */
+/* VARIANT 4's TURN/MEASURE cycle (`TLS_NAV_HDG=4`): a walked turn cannot judge itself on `hd` while
+ * it turns - `hd` is a 24-frame displacement estimate and it steps (27cn 5-6). So the turn runs as
+ * BURSTS separated by a 30-frame straight SETTLE, and each measurement either accepts the bearing
+ * (|err| <= tol), sizes the next burst from what is left, or FLIPS the lateral because the error
+ * GREW. Bounded: 5 measurements, then the dash goes anyway and the log says so. */
+static int   s_nav_hdg_iter = 0;      /* measurements taken this leg */
+static f32   s_nav_hdg_ebprev = 0.0f; /* the |err| the last burst was sized from */
+static float s_nav_hdg_settle_n = 30.0f; /* frames of straight walk before measuring */
 static int   s_nav_hdg_turns = 0, s_nav_hdg_dashes = 0;
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
@@ -1438,7 +1447,7 @@ static void tls_nav_parse(void) {
             s_nav_hdg_on = 0;
             if ((e2 = getenv("TLS_NAV_HDG")) && *e2) {
                 int v = atoi(e2);
-                s_nav_hdg_on = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
+                s_nav_hdg_on = (v <= 0) ? 0 : (v >= 4 ? 4 : (v >= 2 ? 2 : 1));
             }
             if ((e2 = getenv("TLS_NAV_HDG_RATE")) && *e2) {
                 f32 v = (f32)atof(e2);
@@ -1456,11 +1465,24 @@ static void tls_nav_parse(void) {
                 int v = atoi(e2);
                 if (v >= 12 && v <= 240) s_nav_hdg_turn_max = v;
             }
-            if (s_nav_hdg_on >= 2)
+            /* HOW MUCH FORWARD THE TURN CARRIES (2026-11-25, 27cn 5-6): a walked turn is an ARC, so
+             * the distance it covers is what decides where the dash starts from. 1.0 = the measured
+             * mode (~1 deg/frame, ~0.5 u/frame); lower tightens the arc at the same lateral. */
+            if ((e2 = getenv("TLS_NAV_HDG_FWD")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= 0.0f && v <= 1.0f) s_nav_hdg_fwd = v;
+            }
+            if (s_nav_hdg_on >= 4)
+                printf("[Nav] heading legs: ARMED (TURN/MEASURE) - a leg with a 4th field turns in "
+                       "BURSTS of ceil(|err|/%.2f) frames, settles %.0f frames straight to measure hd, "
+                       "flips the lateral if the error grew, accepts inside %.0f deg (5 measurements max), "
+                       "then walks straight %d frames\n", s_nav_walk_rate, s_nav_hdg_settle_n,
+                       s_nav_hdg_tol, s_nav_hdg_dash);
+            else if (s_nav_hdg_on >= 2)
                 printf("[Nav] heading legs: ARMED (WALKED turn) - a leg with a 4th field turns WHILE "
                        "WALKING toward that bearing (closed on hd every 12 frames, tol %.0f deg, budget "
-                       "%d) then walks straight %d frames\n", s_nav_hdg_tol, s_nav_hdg_turn_max,
-                       s_nav_hdg_dash);
+                       "%d, forward %.2f) then walks straight %d frames\n", s_nav_hdg_tol,
+                       s_nav_hdg_turn_max, s_nav_hdg_fwd, s_nav_hdg_dash);
             else if (s_nav_hdg_on)
                 printf("[Nav] heading legs: ARMED - a leg with a 4th field turns IN PLACE to that bearing "
                        "(%.2f deg/frame) then walks straight %d frames\n", s_nav_hdg_rate, s_nav_hdg_dash);
@@ -1669,7 +1691,16 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
                 const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
                 const f32 rate = (s_nav_hdg_rate > 0.2f) ? s_nav_hdg_rate : 2.2f;
-                int n = (s_nav_hdg_on >= 2) ? s_nav_hdg_turn_max : (int)ceilf(fabsf(eb) / rate);
+                int n;
+                if (s_nav_hdg_on >= 4) {
+                    /* variant 4 sizes each burst from the WALKING rate (measured ~1 deg/frame, 27cm 1) */
+                    const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
+                    n = (int)ceilf(fabsf(eb) / wr);
+                    s_nav_hdg_iter = 0;
+                    s_nav_hdg_ebprev = eb;
+                } else {
+                    n = (s_nav_hdg_on >= 2) ? s_nav_hdg_turn_max : (int)ceilf(fabsf(eb) / rate);
+                }
                 if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
                 if (n > 240) n = 240;
                 s_nav_hdg_phase = 1;
@@ -1694,23 +1725,37 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             if (s_nav_hdg_phase == 1) {
                 const f32 b = s_nav_wp_b[wi];
                 s_nav_hdg_sx = (f32)s_nav_hdg_dir;
-                s_nav_hdg_sy = (s_nav_hdg_on >= 2) ? 1.0f : 0.0f;
+                s_nav_hdg_sy = (s_nav_hdg_on >= 2) ? s_nav_hdg_fwd : 0.0f;
                 s_nav_hdg_used++;
                 s_nav_hdg_left--;
-                int stop = (s_nav_hdg_used >= s_nav_hdg_budget) ? 1 : 0;
-                if (s_nav_hdg_on >= 2 && !stop && s_nav_hdg_used >= 24 && (s_nav_hdg_used % 12) == 0 &&
-                    (frame - s_nav_heading_frame) <= 30) {
+                int stop = (s_nav_hdg_on >= 4) ? ((s_nav_hdg_left <= 0) ? 1 : 0)
+                                               : ((s_nav_hdg_used >= s_nav_hdg_budget) ? 1 : 0);
+                if (s_nav_hdg_on >= 2 && s_nav_hdg_on < 4 && !stop && s_nav_hdg_used >= 24 &&
+                    (s_nav_hdg_used % 12) == 0 && (frame - s_nav_heading_frame) <= 30) {
                     const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
                     const f32 eb = nav_wrap_deg(b - hd_now);
-                    /* Arrived on the bearing, or crossed it (the sign of the SAME error changed) -
-                     * either way another frame of lateral makes it worse. */
-                    if (fabsf(eb) <= s_nav_hdg_tol || eb * s_nav_hdg_eb0 < 0.0f) stop = 1;
+                    /* Arrived on the bearing, or crossed it NEAR the bearing - and the "near" is a
+                     * MEASURED correction (2026-11-25, `rt_t3d`): a bare sign test fired at |eb| =
+                     * 96.9 deg and stopped the turn 97 deg short of the commanded 150, because `hd`
+                     * is a 24-frame displacement estimate that steps. A crossing only means the turn
+                     * found the bearing when it happens inside the tolerance's neighbourhood. */
+                    if (fabsf(eb) <= s_nav_hdg_tol || (eb * s_nav_hdg_eb0 < 0.0f && fabsf(eb) <= 45.0f))
+                        stop = 1;
                     if ((s_nav_hdg_turns == 0 && s_nav_hdg_used <= 96) || (s_nav_hdg_used % 48) == 0)
                         printf("[Nav] f%d HEADING check %d: hd %.1f, err %.1f (tol %.0f)%s\n",
                                frame, s_nav_hdg_used, hd_now, eb, s_nav_hdg_tol,
                                stop ? " - stop" : "");
                 }
                 if (stop) {
+                    if (s_nav_hdg_on >= 4) {
+                        /* VARIANT 4: the burst is over - walk straight and MEASURE, do not dash yet. */
+                        s_nav_hdg_phase = 3;
+                        s_nav_hdg_left = (int)s_nav_hdg_settle_n;
+                        printf("[Nav] f%d HEADING burst at (%.1f,%.1f) ended after %d frame(s) - "
+                               "settling %d to measure hd\n", frame, px, pz, s_nav_hdg_used,
+                               (int)s_nav_hdg_settle_n);
+                        fflush(stdout);
+                    } else {
                     s_nav_hdg_turns++;
                     s_nav_hdg_phase = 2;
                     s_nav_hdg_left = s_nav_hdg_dash;
@@ -1721,6 +1766,46 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                            nav_wrap_deg(b - (s_nav_have_heading ? s_nav_heading : have)),
                            s_nav_hdg_used, s_nav_hdg_dash);
                     fflush(stdout);
+                    }
+                }
+            } else if (s_nav_hdg_phase == 3) {
+                /* VARIANT 4's MEASURE: straight, no lateral, so `hd` reports the heading the turn
+                 * actually left him on. This is the corridor law's settle, applied to ONE leg. */
+                s_nav_hdg_sx = 0.0f;
+                s_nav_hdg_sy = s_nav_hdg_fwd;
+                if (--s_nav_hdg_left <= 0) {
+                    const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                    const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
+                    s_nav_hdg_iter++;
+                    printf("[Nav] f%d HEADING measure %d at (%.1f,%.1f): hd %.1f, err %.1f (tol %.0f)\n",
+                           frame, s_nav_hdg_iter, px, pz, hd_now, eb, s_nav_hdg_tol);
+                    if (fabsf(eb) <= s_nav_hdg_tol || s_nav_hdg_iter >= 5 ||
+                        (frame - s_nav_heading_frame) > 40) {
+                        s_nav_hdg_turns++;
+                        s_nav_hdg_phase = 2;
+                        s_nav_hdg_left = s_nav_hdg_dash;
+                        printf("[Nav] f%d HEADING turn %d settled on hd %.1f (asked %.1f) after %d "
+                               "measure(s) -> dashing %d frames straight\n", frame, s_nav_hdg_turns,
+                               hd_now, s_nav_wp_b[wi], s_nav_hdg_iter, s_nav_hdg_dash);
+                        fflush(stdout);
+                    } else {
+                        const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
+                        int nb = (int)ceilf(fabsf(eb) / wr);
+                        if (nb < 12) nb = 12;
+                        if (nb > 120) nb = 120;
+                        if (fabsf(eb) > fabsf(s_nav_hdg_ebprev) + 5.0f) {
+                            s_nav_hdg_dir = -s_nav_hdg_dir;
+                            printf("[Nav] f%d HEADING error GREW %.1f -> %.1f: the lateral was the "
+                                   "wrong way, flipping to %d\n", frame, s_nav_hdg_ebprev, eb,
+                                   s_nav_hdg_dir);
+                        }
+                        s_nav_hdg_ebprev = eb;
+                        s_nav_hdg_left = nb;
+                        s_nav_hdg_phase = 1;
+                        printf("[Nav] f%d HEADING burst 2+: %d frame(s) of lateral for err %.1f\n",
+                               frame, nb, eb);
+                        fflush(stdout);
+                    }
                 }
             } else if (s_nav_hdg_phase == 2) {
                 s_nav_hdg_sx = 0.0f;

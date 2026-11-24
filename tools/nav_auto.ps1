@@ -167,7 +167,7 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
 # The heading leg's arm (5z 27cn): the SAME discipline. It is the one variable its A/B varies, so an
 # inherited TLS_NAV_HDG would silently turn the control arm into the treatment.
-Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD -ErrorAction SilentlyContinue
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
