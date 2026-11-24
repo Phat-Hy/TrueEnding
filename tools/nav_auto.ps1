@@ -120,7 +120,17 @@ param(
     # Use ONLY the 8 entry-menu presses as the base script, not the 20-entry walk prefix. A liveness
     # probe is a question about the whole field, so it must not inherit the prefix's own stick
     # windows (they would OR into the probe's and there would be no OFF window to compare against).
-    [switch]$MenuOnly
+    [switch]$MenuOnly,
+    # THE HEADING LEG'S PLACE TRIGGER (2026-11-25, 5z 27cn 15). `-HdgAt 'x,z,r,bearing'` fires the
+    # bearing gesture when the character enters a disc, WITHOUT retargeting the leg - the only way to
+    # use a pass that happens inside a leg aimed somewhere else. It is set in THIS process's
+    # environment rather than through -ArmEnv because shot_arm splits -ArmEnv on '[,;]' and a
+    # coordinate list is made of commas; the variable is scrubbed above, so an inherited value can
+    # never define the arm.
+    [string]$HdgAt = '',
+    # `-HdgDashLat -1` / `1` holds a lateral through the heading leg's DASH (5z 27cn 15): the straight
+    # dash moves 0.7 units where the law's own lateral moves 47 in 201 frames at the same wall.
+    [double]$HdgDashLat = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -167,7 +177,11 @@ Remove-Item Env:\TLS_NAV_AVOID, Env:\TLS_NAV_AVOID_R, Env:\TLS_NAV_AVOID_K -Erro
 Remove-Item Env:\TLS_NAV_FLIP, Env:\TLS_NAV_FLIP_ERR -ErrorAction SilentlyContinue
 # The heading leg's arm (5z 27cn): the SAME discipline. It is the one variable its A/B varies, so an
 # inherited TLS_NAV_HDG would silently turn the control arm into the treatment.
-Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_HDG, Env:\TLS_NAV_HDG_RATE, Env:\TLS_NAV_HDG_DASH, Env:\TLS_NAV_HDG_TOL, Env:\TLS_NAV_HDG_TURN, Env:\TLS_NAV_HDG_FWD, Env:\TLS_NAV_HDG_BACK, Env:\TLS_NAV_HDG_AT, Env:\TLS_NAV_HDG_DASHLAT -ErrorAction SilentlyContinue
+# The place trigger and the dash's lateral are set AFTER the scrub for the same reason as the arm
+# itself: the run must carry them because this call asked for them, never because a shell had them.
+if ($HdgAt) { $env:TLS_NAV_HDG_AT = $HdgAt }
+if ($HdgDashLat -ne 0) { $env:TLS_NAV_HDG_DASHLAT = "$HdgDashLat" }
 # The per-frame [TB] determinism trace (5z 27cf) is an INSTRUMENT, not an arm: it only prints, and one
 # line per guest frame would bury the 60-frame [Nav] trace this tool exists to read. Scrubbed here so a
 # run only carries it when it was asked for; re-export it after this line to arm it.
@@ -216,10 +230,12 @@ $flipNote = if ($ArmEnv -match 'TLS_NAV_FLIP=(\d)') { "ARMED by -ArmEnv: TLS_NAV
             else { 'LEGACY (the recorded law)' }
 Write-Host ("nav_auto: progress flip = {0}" -f $flipNote)
 # Same trap as the flip banner: the arm is set in the CHILD by -ArmEnv, so look at both.
-$hdgNote = if ($ArmEnv -match 'TLS_NAV_HDG=1') { 'ARMED by -ArmEnv: a leg with a 4th field turns in place to it' }
+$hdgNote = if ($ArmEnv -match 'TLS_NAV_HDG=(\d)') { "ARMED by -ArmEnv: TLS_NAV_HDG=$($Matches[1]) (the 4th field is a bearing)" }
            elseif ($env:TLS_NAV_HDG -and $env:TLS_NAV_HDG -ne '0') { "ARMED in the environment: TLS_NAV_HDG=$($env:TLS_NAV_HDG)" }
            else { 'OFF (a 4th waypoint field is parsed and printed, the recorded leg is driven)' }
 Write-Host ("nav_auto: heading legs = {0}" -f $hdgNote)
+if ($HdgAt) { Write-Host ("nav_auto: heading trigger = PLACE disc {0} (fires once, does NOT retarget)" -f $HdgAt) }
+if ($HdgDashLat -ne 0) { Write-Host ("nav_auto: heading dash = lateral {0} held while walking" -f $HdgDashLat) }
 # A LEG ENTRY WITHOUT A BUTTON SPEC IS SILENTLY DROPPED by the runner's parser (`if (!colon)
 # continue;`), which is how a probe run made with windows generated as "3000-3300" instead of
 # "3000-3300:LUP" ran with NO input while its log looked like a probe (2026-11-19, 5z 27bc; the

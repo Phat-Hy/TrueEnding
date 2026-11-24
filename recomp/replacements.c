@@ -1072,6 +1072,22 @@ static int   s_nav_hdg_iter = 0;      /* measurements taken this leg */
 static f32   s_nav_hdg_ebprev = 0.0f; /* the |err| the last burst was sized from */
 static float s_nav_hdg_settle_n = 30.0f; /* frames of straight walk before measuring */
 static int   s_nav_hdg_turns = 0, s_nav_hdg_dashes = 0;
+static f32   s_nav_hdg_bcur = 0.0f;   /* the bearing the armed gesture closes on (leg field or AT) */
+/* THE PLACE TRIGGER (`TLS_NAV_HDG_AT="x,z,r,bearing"`, 27cn 15). A leg's 4th field can only arm when
+ * that leg BECOMES current, and the pass this primitive wants is inside a leg whose target is
+ * elsewhere: the arm crosses `(186.4,-531.3)` at `hd` 142.8 on f16 100, 1.2 units from `t3`'s turn
+ * point, while leg 1 still drives to `(160,-545)` - and no radius on that target selects the pass
+ * (27cn 10). So the trigger is a DISC: entering it runs the same gesture for a bearing of its own and
+ * does NOT touch the waypoint index, so the leg machine keeps its target and the law resumes after the
+ * dash. ONE SHOT: the first entry fires, later passes are inert, and an unfired trigger is visible as
+ * the absence of its log line. Default OFF, and it requires `TLS_NAV_HDG` (the shape) as well. */
+static int   s_nav_hdg_at_on = 0;
+static f32   s_nav_hdg_ax = 0.0f, s_nav_hdg_az = 0.0f, s_nav_hdg_ar = 0.0f, s_nav_hdg_ab = 0.0f;
+static int   s_nav_hdg_at_fired = 0;
+/* THE DASH'S LATERAL (`TLS_NAV_HDG_DASHLAT`, 27cn 15). The straight dash moved 0.7 units where the
+ * law's own `lx=-1, sy=1` moved 47 in 201 frames at the same point (27cn 4): at this wall the dash's
+ * actuator is LATERAL, not forward. 0 = straight (the recorded shape), -1 / +1 = hold that side. */
+static f32   s_nav_hdg_dashlat = 0.0f;
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
  * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
@@ -1477,6 +1493,21 @@ static void tls_nav_parse(void) {
                 int v = atoi(e2);
                 if (v >= 0 && v <= 240) s_nav_hdg_back = v;
             }
+            if ((e2 = getenv("TLS_NAV_HDG_AT")) && *e2) {
+                f32 ax = 0.0f, az = 0.0f, ar = 0.0f, ab = 0.0f;
+                if (sscanf(e2, "%f,%f,%f,%f", &ax, &az, &ar, &ab) == 4 && ar > 0.0f && ar <= 400.0f) {
+                    s_nav_hdg_ax = ax; s_nav_hdg_az = az;
+                    s_nav_hdg_ar = ar; s_nav_hdg_ab = ab;
+                    s_nav_hdg_at_on = 1;
+                } else {
+                    printf("[Nav] heading trigger: TLS_NAV_HDG_AT unreadable ('%s') - the leg's field only\n",
+                           e2);
+                }
+            }
+            if ((e2 = getenv("TLS_NAV_HDG_DASHLAT")) && *e2) {
+                f32 v = (f32)atof(e2);
+                if (v >= -1.0f && v <= 1.0f) s_nav_hdg_dashlat = v;
+            }
             if (s_nav_hdg_on >= 4)
                 printf("[Nav] heading legs: ARMED (TURN/MEASURE) - a leg with a 4th field turns in "
                        "BURSTS of ceil(|err|/%.2f) frames, settles %.0f frames straight to measure hd, "
@@ -1493,6 +1524,13 @@ static void tls_nav_parse(void) {
                        "(%.2f deg/frame) then walks straight %d frames\n", s_nav_hdg_rate, s_nav_hdg_dash);
             else
                 printf("[Nav] heading legs: OFF (a 4th field is parsed and printed, the recorded leg is driven)\n");
+            if (s_nav_hdg_at_on)
+                printf("[Nav] heading trigger: PLACE - a disc at (%.1f,%.1f) r%.1f fires bearing %.1f deg "
+                       "once and does NOT retarget the leg (TLS_NAV_HDG_AT)\n", s_nav_hdg_ax,
+                       s_nav_hdg_az, s_nav_hdg_ar, s_nav_hdg_ab);
+            if (s_nav_hdg_dashlat != 0.0f)
+                printf("[Nav] heading dash: lateral %.2f held while walking (the default dash is straight)\n",
+                       s_nav_hdg_dashlat);
             printf("[Nav] progress-flip: %s\n",
                    s_nav_flip == 0 ? "LEGACY (flip on any 60-frame loss - the recorded law, control arm)"
                    : s_nav_flip == 1 ? "ERR-AWARE (hold the side while it closes |err|)"
@@ -1548,6 +1586,59 @@ static void tls_nav_parse(void) {
         }
     }
     tls_nav_parse_waypoints();
+}
+
+/* ARM A BEARING GESTURE (27cn 15). Both triggers - a leg's 4th field and the `TLS_NAV_HDG_AT` disc -
+ * come through here, so the sizing rule, the back-out and the log are one copy: the A/B this session
+ * runs is "does the pass carry him", not "which copy of the sizing code". */
+static void nav_hdg_arm(int frame, f32 px, f32 pz, f32 tx, f32 tz, f32 bearing, f32 hd_now,
+                        int legno, int total) {
+    const f32 eb = nav_wrap_deg(bearing - hd_now);
+    const f32 rate = (s_nav_hdg_rate > 0.2f) ? s_nav_hdg_rate : 2.2f;
+    int n;
+    (void)px; (void)pz;
+    s_nav_hdg_bcur = bearing;
+    if (s_nav_hdg_on >= 4) {
+        /* variant 4 sizes each burst from the WALKING rate (measured ~1 deg/frame, 27cm 1) */
+        const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
+        n = (int)ceilf(fabsf(eb) / wr);
+        s_nav_hdg_iter = 0;
+        s_nav_hdg_ebprev = eb;
+    } else {
+        n = (s_nav_hdg_on >= 2) ? s_nav_hdg_turn_max : (int)ceilf(fabsf(eb) / rate);
+    }
+    if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
+    if (n > 240) n = 240;
+    /* BACK OUT FIRST, then turn (`TLS_NAV_HDG_BACK`, default 0 = off). MOTIVATED BY THE ANCHOR: every
+     * walked gesture from the south-west ends at `(189.9,-528.6)` — the arc carries him INTO the wall
+     * corner (27cn 10-12) — and the jam sweep's BACK phase is the one mechanism measured to free him at
+     * exactly that coordinate (27bk: `p8_drive11` escaped 13 of 13 jams with it). The turn is re-sized
+     * after the back-out, from the heading he actually has then. */
+    if (s_nav_hdg_back > 0) {
+        s_nav_hdg_phase = 5;
+        s_nav_hdg_active = 1;
+        s_nav_hdg_left = s_nav_hdg_back;
+        s_nav_hdg_budget = s_nav_hdg_back;
+        printf("[Nav] f%d HEADING leg %d/%d: backing out %d frame(s) before the turn to %.1f "
+               "(hd %.1f)\n", frame, legno, total, s_nav_hdg_back, bearing, hd_now);
+        fflush(stdout);
+    } else {
+        s_nav_hdg_phase = 1;
+        s_nav_hdg_active = 1;
+        s_nav_hdg_budget = n;
+        s_nav_hdg_left = n;
+        /* sx = -1 INCREASES the heading (the recorded law's measured polarity, not the progress arm's
+         * side memory; `flip_legacy_a`/`b` and this session's own rows agree). */
+        s_nav_hdg_dir = (eb > 0.0f) ? -1 : 1;
+        s_nav_hdg_eb0 = eb;
+        s_nav_hdg_hd0 = hd_now;
+        printf("[Nav] f%d HEADING leg %d/%d (%.1f,%.1f) bearing %.1f: hd %.1f, err %.1f "
+               "-> %s %d frame(s) dir %d, then dash %d\n",
+               frame, legno, total, tx, tz, bearing, hd_now, eb,
+               s_nav_hdg_on >= 2 ? "WALKED turn" : "in-place turn", n, s_nav_hdg_dir,
+               s_nav_hdg_dash);
+        fflush(stdout);
+    }
 }
 
 /* Returns 1 when it drove the stick this frame. */
@@ -1685,6 +1776,27 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * the frame's duplicate polls get them too. */
     if (s_nav_wp_count > 0 && first && s_nav_hdg_on != 0) {
         const int wi = s_nav_wp_index;
+        /* THE PLACE TRIGGER FIRST (27cn 15): it fires on a DISC, so it is tested before the leg-change
+         * branch can re-arm anything, and it does not require the leg to carry a 4th field. It runs the
+         * same gesture through nav_hdg_arm and leaves s_nav_wp_index alone - the leg keeps its target,
+         * which is the whole point: the pass that matters is inside a leg aimed somewhere else. A leg
+         * advance still cancels a gesture in flight (the branch below); the log shows both lines when
+         * that happens, which is how this arm is read. */
+        if (s_nav_hdg_at_on && !s_nav_hdg_at_fired && !s_nav_hdg_active) {
+            const f32 dax = px - s_nav_hdg_ax, daz = pz - s_nav_hdg_az;
+            const f32 dad = sqrtf(dax * dax + daz * daz);
+            if (dad <= s_nav_hdg_ar) {
+                const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                s_nav_hdg_at_fired = 1;
+                printf("[Nav] f%d HEADING AT trigger at (%.1f,%.1f) d=%.1f of (%.1f,%.1f) r%.1f: "
+                       "bearing %.1f, hd %.1f, err %.1f\n", frame, px, pz, dad, s_nav_hdg_ax,
+                       s_nav_hdg_az, s_nav_hdg_ar, s_nav_hdg_ab, hd_now,
+                       nav_wrap_deg(s_nav_hdg_ab - hd_now));
+                fflush(stdout);
+                nav_hdg_arm(frame, px, pz, s_nav_hdg_ax, s_nav_hdg_az, s_nav_hdg_ab, hd_now, wi + 1,
+                            s_nav_wp_count);
+            }
+        }
         if (s_nav_hdg_leg != wi) {
             s_nav_hdg_leg = wi;
             s_nav_hdg_phase = 0;
@@ -1694,53 +1806,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             s_nav_hdg_sx = 0.0f; s_nav_hdg_sy = 0.0f;
             if (wi >= 0 && wi < s_nav_wp_count && s_nav_wp_bhas[wi]) {
                 const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
-                const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
-                const f32 rate = (s_nav_hdg_rate > 0.2f) ? s_nav_hdg_rate : 2.2f;
-                int n;
-                if (s_nav_hdg_on >= 4) {
-                    /* variant 4 sizes each burst from the WALKING rate (measured ~1 deg/frame, 27cm 1) */
-                    const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
-                    n = (int)ceilf(fabsf(eb) / wr);
-                    s_nav_hdg_iter = 0;
-                    s_nav_hdg_ebprev = eb;
-                } else {
-                    n = (s_nav_hdg_on >= 2) ? s_nav_hdg_turn_max : (int)ceilf(fabsf(eb) / rate);
-                }
-                if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
-                if (n > 240) n = 240;
-                /* BACK OUT FIRST, then turn (`TLS_NAV_HDG_BACK`, default 0 = off). MOTIVATED BY THE
-                 * ANCHOR: every walked gesture from the south-west ends at `(189.9,-528.6)` — the arc
-                 * carries him INTO the wall corner (27cn 10-12) — and the jam sweep's BACK phase is the
-                 * one mechanism measured to free him at exactly that coordinate (27bk: `p8_drive11`
-                 * escaped 13 of 13 jams with it, `p8_drive10` gave up 4 times without it). The turn is
-                 * re-sized after the back-out, from the heading he actually has then. */
-                if (s_nav_hdg_back > 0) {
-                    s_nav_hdg_phase = 5;
-                    s_nav_hdg_active = 1;
-                    s_nav_hdg_left = s_nav_hdg_back;
-                    s_nav_hdg_budget = s_nav_hdg_back;
-                    printf("[Nav] f%d HEADING leg %d/%d: backing out %d frame(s) before the turn to %.1f "
-                           "(hd %.1f)\n", frame, wi + 1, s_nav_wp_count, s_nav_hdg_back, s_nav_wp_b[wi],
-                           hd_now);
-                    fflush(stdout);
-                } else {
-                s_nav_hdg_phase = 1;
-                s_nav_hdg_active = 1;
-                s_nav_hdg_budget = n;
-                s_nav_hdg_left = n;
-                /* sx = -1 INCREASES the heading (the recorded law's measured polarity, not the
-                 * progress arm's side memory; `flip_legacy_a`/`b` and this session's own rows agree). */
-                s_nav_hdg_dir = (eb > 0.0f) ? -1 : 1;
-                s_nav_hdg_eb0 = eb;
-                s_nav_hdg_hd0 = hd_now;
-                printf("[Nav] f%d HEADING leg %d/%d (%.1f,%.1f) bearing %.1f: hd %.1f, err %.1f "
-                       "-> %s %d frame(s) dir %d, then dash %d\n",
-                       frame, wi + 1, s_nav_wp_count, s_nav_wp_x[wi], s_nav_wp_z[wi],
-                       s_nav_wp_b[wi], hd_now, eb,
-                       s_nav_hdg_on >= 2 ? "WALKED turn" : "in-place turn", n, s_nav_hdg_dir,
-                       s_nav_hdg_dash);
-                fflush(stdout);
-                }
+                nav_hdg_arm(frame, px, pz, s_nav_wp_x[wi], s_nav_wp_z[wi], s_nav_wp_b[wi], hd_now,
+                            wi + 1, s_nav_wp_count);
             }
         }
         if (s_nav_hdg_active) {
@@ -1750,7 +1817,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 s_nav_hdg_sy = -1.0f;
                 if (--s_nav_hdg_left <= 0) {
                     const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
-                    const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
+                    const f32 eb = nav_wrap_deg(s_nav_hdg_bcur - hd_now);
                     const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
                     int n2;
                     if (s_nav_hdg_on >= 4)
@@ -1775,7 +1842,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     fflush(stdout);
                 }
             } else if (s_nav_hdg_phase == 1) {
-                const f32 b = s_nav_wp_b[wi];
+                const f32 b = s_nav_hdg_bcur;
                 s_nav_hdg_sx = (f32)s_nav_hdg_dir;
                 s_nav_hdg_sy = (s_nav_hdg_on >= 2) ? s_nav_hdg_fwd : 0.0f;
                 s_nav_hdg_used++;
@@ -1827,7 +1894,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 s_nav_hdg_sy = s_nav_hdg_fwd;
                 if (--s_nav_hdg_left <= 0) {
                     const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
-                    const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
+                    const f32 eb = nav_wrap_deg(s_nav_hdg_bcur - hd_now);
                     s_nav_hdg_iter++;
                     printf("[Nav] f%d HEADING measure %d at (%.1f,%.1f): hd %.1f, err %.1f (tol %.0f)\n",
                            frame, s_nav_hdg_iter, px, pz, hd_now, eb, s_nav_hdg_tol);
@@ -1838,7 +1905,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                         s_nav_hdg_left = s_nav_hdg_dash;
                         printf("[Nav] f%d HEADING turn %d settled on hd %.1f (asked %.1f) after %d "
                                "measure(s) -> dashing %d frames straight\n", frame, s_nav_hdg_turns,
-                               hd_now, s_nav_wp_b[wi], s_nav_hdg_iter, s_nav_hdg_dash);
+                               hd_now, s_nav_hdg_bcur, s_nav_hdg_iter, s_nav_hdg_dash);
                         fflush(stdout);
                     } else {
                         const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
@@ -1860,7 +1927,9 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     }
                 }
             } else if (s_nav_hdg_phase == 2) {
-                s_nav_hdg_sx = 0.0f;
+                /* THE DASH: straight by default; `TLS_NAV_HDG_DASHLAT` holds a side while it walks,
+                 * because the law's own lateral is what actually moves him at this wall (27cn 4). */
+                s_nav_hdg_sx = s_nav_hdg_dashlat;
                 s_nav_hdg_sy = 1.0f;
                 if (--s_nav_hdg_left <= 0) {
                     s_nav_hdg_dashes++;
