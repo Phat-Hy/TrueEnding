@@ -1057,6 +1057,7 @@ static int   s_nav_hdg_budget = 0;    /* the TURN phase's total frame budget */
 static int   s_nav_hdg_used = 0;      /* frames the TURN phase has spent */
 static f32   s_nav_hdg_tol = 25.0f;   /* deg; variant 2 stops turning inside this */
 static f32   s_nav_hdg_fwd = 1.0f;    /* forward component WHILE TURNING (variant 2; 0.4 = tight arc) */
+static int   s_nav_hdg_back = 0;      /* frames of BACK-OUT before the turn (0 = off; 27bk's cure) */
 static int   s_nav_hdg_turn_max = 180;/* variant 2's budget (a walked turn at ~2 deg/frame) */
 static int   s_nav_hdg_dir = -1;      /* lateral sign for the turn (+1 decreases hd, -1 increases) */
 static f32   s_nav_hdg_sx = 0.0f, s_nav_hdg_sy = 0.0f;
@@ -1472,6 +1473,10 @@ static void tls_nav_parse(void) {
                 f32 v = (f32)atof(e2);
                 if (v >= 0.0f && v <= 1.0f) s_nav_hdg_fwd = v;
             }
+            if ((e2 = getenv("TLS_NAV_HDG_BACK")) && *e2) {
+                int v = atoi(e2);
+                if (v >= 0 && v <= 240) s_nav_hdg_back = v;
+            }
             if (s_nav_hdg_on >= 4)
                 printf("[Nav] heading legs: ARMED (TURN/MEASURE) - a leg with a 4th field turns in "
                        "BURSTS of ceil(|err|/%.2f) frames, settles %.0f frames straight to measure hd, "
@@ -1703,6 +1708,22 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 }
                 if (n < 8) n = 8;         /* hd needs ~24 frames to report a turn at all */
                 if (n > 240) n = 240;
+                /* BACK OUT FIRST, then turn (`TLS_NAV_HDG_BACK`, default 0 = off). MOTIVATED BY THE
+                 * ANCHOR: every walked gesture from the south-west ends at `(189.9,-528.6)` — the arc
+                 * carries him INTO the wall corner (27cn 10-12) — and the jam sweep's BACK phase is the
+                 * one mechanism measured to free him at exactly that coordinate (27bk: `p8_drive11`
+                 * escaped 13 of 13 jams with it, `p8_drive10` gave up 4 times without it). The turn is
+                 * re-sized after the back-out, from the heading he actually has then. */
+                if (s_nav_hdg_back > 0) {
+                    s_nav_hdg_phase = 5;
+                    s_nav_hdg_active = 1;
+                    s_nav_hdg_left = s_nav_hdg_back;
+                    s_nav_hdg_budget = s_nav_hdg_back;
+                    printf("[Nav] f%d HEADING leg %d/%d: backing out %d frame(s) before the turn to %.1f "
+                           "(hd %.1f)\n", frame, wi + 1, s_nav_wp_count, s_nav_hdg_back, s_nav_wp_b[wi],
+                           hd_now);
+                    fflush(stdout);
+                } else {
                 s_nav_hdg_phase = 1;
                 s_nav_hdg_active = 1;
                 s_nav_hdg_budget = n;
@@ -1719,10 +1740,41 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                        s_nav_hdg_on >= 2 ? "WALKED turn" : "in-place turn", n, s_nav_hdg_dir,
                        s_nav_hdg_dash);
                 fflush(stdout);
+                }
             }
         }
         if (s_nav_hdg_active) {
-            if (s_nav_hdg_phase == 1) {
+            if (s_nav_hdg_phase == 5) {
+                /* BACK OUT, straight, before any lateral: the anchor's cure (see the arm block). */
+                s_nav_hdg_sx = 0.0f;
+                s_nav_hdg_sy = -1.0f;
+                if (--s_nav_hdg_left <= 0) {
+                    const f32 hd_now = s_nav_have_heading ? s_nav_heading : have;
+                    const f32 eb = nav_wrap_deg(s_nav_wp_b[wi] - hd_now);
+                    const f32 wr = (s_nav_walk_rate > 0.2f) ? s_nav_walk_rate : 1.0f;
+                    int n2;
+                    if (s_nav_hdg_on >= 4)
+                        n2 = (int)ceilf(fabsf(eb) / wr);
+                    else if (s_nav_hdg_on >= 2)
+                        n2 = s_nav_hdg_turn_max;
+                    else
+                        n2 = (int)ceilf(fabsf(eb) / ((s_nav_hdg_rate > 0.2f) ? s_nav_hdg_rate : 2.2f));
+                    if (n2 < 8) n2 = 8;
+                    if (n2 > 240) n2 = 240;
+                    s_nav_hdg_dir = (eb > 0.0f) ? -1 : 1;
+                    s_nav_hdg_eb0 = eb;
+                    s_nav_hdg_ebprev = eb;
+                    s_nav_hdg_hd0 = hd_now;
+                    s_nav_hdg_iter = 0;
+                    s_nav_hdg_used = 0;
+                    s_nav_hdg_budget = n2;
+                    s_nav_hdg_left = n2;
+                    s_nav_hdg_phase = 1;
+                    printf("[Nav] f%d HEADING back-out done at (%.1f,%.1f): hd %.1f, err %.1f -> "
+                           "turn %d frame(s) dir %d\n", frame, px, pz, hd_now, eb, n2, s_nav_hdg_dir);
+                    fflush(stdout);
+                }
+            } else if (s_nav_hdg_phase == 1) {
                 const f32 b = s_nav_wp_b[wi];
                 s_nav_hdg_sx = (f32)s_nav_hdg_dir;
                 s_nav_hdg_sy = (s_nav_hdg_on >= 2) ? s_nav_hdg_fwd : 0.0f;
