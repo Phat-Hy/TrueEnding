@@ -930,6 +930,11 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
  * DEFAULT OFF and INERT: with `TLS_NAV_HDG` unset a 4-field rail is the recorded rail (the field is
  * parsed and printed, nothing else), so the A/B is one env var on one binary over one rail string.
  * ------------------------------------------------------------------------- */
+/* NOTE (2026-11-25, 5z 27cn 24): the [Nav] sample cadence below is a `#define` of 60, so the trace cannot
+ * resolve the corridor fork (identical at f22 040, 12 units apart at f22 100). A per-frame trace is a
+ * PRINT-ONLY change to this constant (read at the two logging conditions below and nowhere else), but a
+ * source edit without a build leaves the tree's source and its runner disagreeing - and `mission_check`
+ * rebuilds - so it is left for the session that will gate the build, not carried half-applied. */
 #define TLS_NAV_MAX_LOG 60
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
 static f32   s_nav_tx, s_nav_tz, s_nav_tol = 40.0f;
