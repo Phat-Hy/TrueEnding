@@ -92,7 +92,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # 2026-11-25 (5z 27cn 27): the [Nav] sample cadence. Print-only, but a cadence of 1
                # turns a 24 000-frame log into 24 000 rows; a shot must be the recorded 60 unless
                # -ArmEnv arms it deliberately (as the wall-touch instrument run does).
-               'TLS_NAV_LOG_EVERY') {
+               'TLS_NAV_LOG_EVERY',
+               # 2026-11-25 (5z 27cn 28): the wall hold. Behavioural (it zeroes the lateral near one
+               # coordinate), so an inherited value would silently define the walk - -ArmEnv arms it.
+               'TLS_NAV_WALL_HOLD') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

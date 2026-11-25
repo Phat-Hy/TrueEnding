@@ -1288,6 +1288,15 @@ static f32   s_nav_avoid_r = 40.0f;      /* the repulsion's radius, units */
 static f32   s_nav_avoid_k = 1.5f;       /* its weight at the centre */
 static f32   s_nav_avoid_last = 0.0f;    /* the offset last logged, for the transition log */
 static int   s_nav_avoid_logf = -10000;
+/* THE WALL HOLD (2026-11-25, 5z 27cn 28). The per-frame trace (§27cn 27) measured why the wall at
+ * (171.1,-482.9) never becomes a jam: the law's held lateral turns the character IN PLACE at ~0.6
+ * deg/frame, and at yaw ~81-82 the forward push becomes TANGENTIAL and the game walks him off the wall
+ * in 87-132 frames - short of the 180-frame JAM window. This arm zeroes the lateral while he is inside
+ * 4 units of that coordinate, so the yaw stops approaching the tangent and the freeze can outlast a
+ * window; the ordinary law owns the stick again the moment he leaves the radius. It never touches a
+ * sweep (the sweep is the recorded pin-holder) and never overrides the heading leg. OFF by default, so
+ * with the variable unset the law is the recorded one. */
+static int   s_nav_wall_hold = 0;        /* TLS_NAV_WALL_HOLD: 0 off, 1 = zero the lateral at the wall */
 
 /* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
  * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
@@ -1470,6 +1479,8 @@ static void tls_nav_parse(void) {
             }
             /* The bad-point memory (5z 27bt): off by default, so the law is 27bp's when unset. */
             if ((e2 = getenv("TLS_NAV_AVOID")) && *e2) s_nav_avoid = atoi(e2) != 0;
+            /* THE WALL HOLD (5z 27cn 28): off by default; the recorded law is unchanged when unset. */
+            if ((e2 = getenv("TLS_NAV_WALL_HOLD")) && *e2) s_nav_wall_hold = atoi(e2) != 0;
             if ((e2 = getenv("TLS_NAV_AVOID_R")) && *e2) {
                 f32 v = (f32)atof(e2);
                 if (v >= 15.0f && v <= 120.0f) s_nav_avoid_r = v;
@@ -2728,6 +2739,18 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         sy = s_nav_hdg_sy;
         srx = 0.0f;
         s_nav_lat = 0.0f;
+    }
+
+    /* THE WALL HOLD (2026-11-25, 5z 27cn 28; opt-in `TLS_NAV_WALL_HOLD=1`, default OFF). The per-frame
+     * trace measured why the wall at (171.1,-482.9) never becomes a jam: the law's held lateral turns
+     * the character in place at ~0.6 deg/frame, and at yaw ~81-82 the push becomes tangential and the
+     * game walks him off the wall in 87-132 frames - short of the 180-frame JAM window. Removing the
+     * lateral inside 4 units of that coordinate stops the yaw approaching the tangent, so the freeze can
+     * outlast a window (the JAM then fires and the sweep - leg9e's pin-holder - takes over). It never
+     * runs during a sweep and never overrides the heading leg. */
+    if (s_nav_wall_hold && !s_nav_sweep_on && !s_nav_hdg_active) {
+        f32 whx = px - 171.1f, whz = pz + 482.9f;
+        if (whx * whx + whz * whz <= 16.0f) sx = 0.0f;
     }
 
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;
