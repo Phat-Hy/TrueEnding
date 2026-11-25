@@ -507,6 +507,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 2026-11-25 (5z 27cn 28): the wall hold is BEHAVIOURAL - it changes the stick near
                # (171.1,-482.9) - so a gate attempt must never inherit one.
                'TLS_NAV_WALL_HOLD',
+               # 2026-11-25 (5z 27cn 29): the post-escape retarget is BEHAVIOURAL too - it re-aims the
+               # law at the passage point after a wall escape - so it is refused on the same rule.
+               'TLS_NAV_POSTFREE', 'TLS_NAV_POSTFREE_TO',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

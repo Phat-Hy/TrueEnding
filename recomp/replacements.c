@@ -1297,6 +1297,21 @@ static int   s_nav_avoid_logf = -10000;
  * sweep (the sweep is the recorded pin-holder) and never overrides the heading leg. OFF by default, so
  * with the variable unset the law is the recorded one. */
 static int   s_nav_wall_hold = 0;        /* TLS_NAV_WALL_HOLD: 0 off, 1 = zero the lateral at the wall */
+/* THE POST-ESCAPE RETARGET (2026-11-26, 5z 27cn 29; opt-in `TLS_NAV_POSTFREE=<n>`, default OFF). The
+ * wall hold proved the wall is jam-able on demand, and then proved the escape is a LOOP: three
+ * JAM/FREED cycles at (171.1,-482.9), each throw ~45 u south-west, each followed by the law walking him
+ * back to the same coordinate. The one run that took the SE passage after the same 46.7 u throw (leg9e)
+ * had its LEG on the passage point (186,-585) at the moment it was thrown, while this arm's leg was
+ * still (160,-545) - behind the barrier. So this arm re-aims the LAW, for n frames only, at the passage
+ * point after an escape whose jam was AT the wall. It writes no memory and moves no character: it only
+ * changes which way the same law steers while the window is open, and the leg's own target is kept, so
+ * the rail resumes by itself when the window closes. 0 is the recorded law and the control arm. */
+static int   s_nav_postfree = 0;         /* TLS_NAV_POSTFREE: frames to retarget after a WALL escape */
+static int   s_nav_postfree_adv = 0;     /* TLS_NAV_POSTFREE_ADV: 1 = ADVANCE the rail to the passage leg */
+static f32   s_nav_pf_x = 186.0f, s_nav_pf_z = -585.0f;   /* TLS_NAV_POSTFREE_TO (default: rail leg 4) */
+static int   s_nav_pf_left = 0;          /* frames of retarget left in the open window */
+static int   s_nav_pf_n = 0;             /* wall escapes the arm has fired on */
+static f32   s_nav_pf_min_d = 1.0e9f;    /* closest approach to the passage point this window */
 
 /* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
  * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
@@ -1481,6 +1496,38 @@ static void tls_nav_parse(void) {
             if ((e2 = getenv("TLS_NAV_AVOID")) && *e2) s_nav_avoid = atoi(e2) != 0;
             /* THE WALL HOLD (5z 27cn 28): off by default; the recorded law is unchanged when unset. */
             if ((e2 = getenv("TLS_NAV_WALL_HOLD")) && *e2) s_nav_wall_hold = atoi(e2) != 0;
+            /* THE POST-ESCAPE RETARGET (5z 27cn 29): off by default, so the run that reproduces
+             * nav_wallhold needs no variable at all. The value is kept (not collapsed to a boolean)
+             * because the window length IS the arm, and it is reported with the route so a log says
+             * which window it carried. */
+            s_nav_postfree = 0;
+            if ((e2 = getenv("TLS_NAV_POSTFREE")) && *e2) {
+                int v = atoi(e2);
+                s_nav_postfree = (v <= 0) ? 0 : (v >= 6000 ? 6000 : v);
+            }
+            /* The two shapes are separate variables so the A/B is one flag each: the WINDOW re-aims the
+             * law at the passage point for n frames, the ADVANCE moves the rail itself onto the passage
+             * leg (which is the state leg9e was in when its identical throw reached the corridor). */
+            s_nav_postfree_adv = 0;
+            if ((e2 = getenv("TLS_NAV_POSTFREE_ADV")) && *e2) s_nav_postfree_adv = atoi(e2) != 0;
+            if (s_nav_postfree > 0 || s_nav_postfree_adv) {
+                if ((e2 = getenv("TLS_NAV_POSTFREE_TO")) && *e2) {
+                    f32 ax2 = 0.0f, az2 = 0.0f;
+                    if (sscanf(e2, "%f,%f", &ax2, &az2) == 2) {
+                        s_nav_pf_x = ax2; s_nav_pf_z = az2;
+                    } else {
+                        printf("[Nav] post-escape: TLS_NAV_POSTFREE_TO unreadable ('%s') - using "
+                               "(%.1f,%.1f)\n", e2, s_nav_pf_x, s_nav_pf_z);
+                    }
+                }
+                printf("[Nav] post-escape: after a WALL escape, aim at (%.1f,%.1f) - %s\n",
+                       s_nav_pf_x, s_nav_pf_z,
+                       s_nav_postfree_adv ? "ADVANCE the rail onto that leg"
+                                          : "WINDOW only, the leg's target is kept");
+                if (s_nav_postfree > 0)
+                    printf("[Nav] post-escape window: %d frame(s) (TLS_NAV_POSTFREE)\n", s_nav_postfree);
+                fflush(stdout);
+            }
             if ((e2 = getenv("TLS_NAV_AVOID_R")) && *e2) {
                 f32 v = (f32)atof(e2);
                 if (v >= 15.0f && v <= 120.0f) s_nav_avoid_r = v;
@@ -1832,6 +1879,32 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         }
     }
 
+    /* THE POST-ESCAPE RETARGET, applied to the STEERING TARGET ONLY (2026-11-26, 5z 27cn 29). It sits
+     * after the waypoint block on purpose: the rail's own advance test (`dist <= radius`, the leg
+     * TIMEOUT) must keep reading the LEG's distance, or a retargeted window could advance or expire a
+     * leg it never walked. `s_nav_tx/tz` stay the leg's target (so `wp=`/`t=` in the trace and the
+     * heading leg's `nav_hdg_arm` are unchanged); only `dx/dz/dist` - which feed `want`, `err` and the
+     * progress arm - point at the passage for the length of the window. */
+    const int pf_active = (s_nav_pf_left > 0);
+    if (pf_active) {
+        s_nav_pf_left--;
+        dx = s_nav_pf_x - px; dz = s_nav_pf_z - pz;
+        dist = sqrtf(dx * dx + dz * dz);
+        if (dist < s_nav_pf_min_d) s_nav_pf_min_d = dist;
+        if (s_nav_pf_left == 0) {
+            const f32 ldx = s_nav_tx - px, ldz = s_nav_tz - pz;
+            printf("[Nav] f%d POSTFREE done at (%.1f,%.1f) after %d frame(s): closest %.1f to "
+                   "(%.1f,%.1f); leg %d/%d (%.1f,%.1f) resumes, d(leg)=%.1f\n", frame, px, pz,
+                   s_nav_postfree, s_nav_pf_min_d, s_nav_pf_x, s_nav_pf_z,
+                   s_nav_wp_index + 1, s_nav_wp_count, s_nav_tx, s_nav_tz,
+                   sqrtf(ldx * ldx + ldz * ldz));
+            fflush(stdout);
+            /* The window moved him without the law deciding anything, so the progress arm's
+             * bookkeeping is stale: re-seed it rather than compare across the retarget. */
+            s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+        }
+    }
+
     f32 have = atan2f(fx, fz) * 57.2957795f;
     f32 want = atan2f(dx, dz) * 57.2957795f;
     /* the heading the controller actually closes on: the OBSERVED movement, once there is any */
@@ -2163,7 +2236,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * inserted from drive6's measured walk. The contract (5z 27bj) is that only the last waypoint
      * stops the character and presses A; the waypoint block above owns every intermediate advance. */
     const int nav_last_leg = (s_nav_wp_count == 0 || s_nav_wp_index >= s_nav_wp_count - 1);
-    if (nav_last_leg && dist <= s_nav_tol) {
+    if (nav_last_leg && !pf_active && dist <= s_nav_tol) {
         *lx = 0.0f; *ly = 0.0f; *rx = 0.0f; *ry = 0.0f;
         /* THE HIT. The walk's whole purpose is "one attack where the walk ended" (5z 27ba: the
          * barrier's durability is 30, its threshold 30, so one hit of >= 30 breaks it), and the
@@ -2236,6 +2309,88 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                     s_nav_dprev = 0.0f; s_nav_stagnant = 0;
                     s_nav_mode = 0; s_nav_mode_frames = 0;
                     s_nav_ref_x = px; s_nav_ref_z = pz; s_nav_ref_frames = 0;
+                    /* THE POST-ESCAPE RETARGET ARMS HERE (5z 27cn 29). The test is on the SWEEP'S OWN
+                     * 60-frame reference, which for a pinned wall is the pinned position itself (it is
+                     * refreshed only while the sweep has not moved 8 u), so "<= 10 u of the wall" means
+                     * "this throw came off the wall" and not "he happens to be near it afterwards". A
+                     * free from any other jam is left to the recorded law. */
+                    if (s_nav_postfree > 0 || s_nav_postfree_adv) {
+                        const f32 wdx = s_nav_sweep_ref_x - 171.1f, wdz = s_nav_sweep_ref_z + 482.9f;
+                        if (wdx * wdx + wdz * wdz <= 100.0f) {
+                            const f32 pdx = s_nav_pf_x - px, pdz = s_nav_pf_z - pz;
+                            const f32 pd = sqrtf(pdx * pdx + pdz * pdz);
+                            int advanced = -1;
+                            /* ADVANCE FIRST, because it is the state leg9e was in: its throw was
+                             * identical (46.7 u south-west) and it walked the SE passage, and the one
+                             * state that differed was the LEG - 4/9 (186,-585), the passage point, while
+                             * this arm is still on 2/9 (160,-545), behind the barrier. The leg the rail
+                             * advances to is the one nearest the arm's point (data, not an index), and
+                             * only a leg AHEAD of the current one can be chosen: an arm that could walk
+                             * the rail backwards would be a different experiment. */
+                            if (s_nav_postfree_adv && s_nav_wp_count > 0) {
+                                int best = -1;
+                                f32 bd = 1.0e9f;
+                                for (int k = s_nav_wp_index; k < s_nav_wp_count; k++) {
+                                    const f32 ddx = s_nav_wp_x[k] - s_nav_pf_x;
+                                    const f32 ddz = s_nav_wp_z[k] - s_nav_pf_z;
+                                    const f32 dd = sqrtf(ddx * ddx + ddz * ddz);
+                                    if (dd < bd) { bd = dd; best = k; }
+                                }
+                                if (best > s_nav_wp_index && bd <= 20.0f) advanced = best;
+                            }
+                            s_nav_pf_n++;
+                            printf("[Nav] f%d POSTFREE %d: WALL escape from (%.1f,%.1f) at (%.1f,%.1f) - "
+                                   "leg %d/%d (%.1f,%.1f) d=%.1f err=%.1f hd=%.1f, passage "
+                                   "(%.1f,%.1f) d=%.1f %s\n", frame, s_nav_pf_n,
+                                   s_nav_sweep_ref_x, s_nav_sweep_ref_z, px, pz,
+                                   s_nav_wp_index + 1, s_nav_wp_count, s_nav_tx, s_nav_tz,
+                                   dist, err, s_nav_have_heading ? s_nav_heading : have,
+                                   s_nav_pf_x, s_nav_pf_z, pd,
+                                   s_nav_postfree_adv ? "(ADVANCE armed)" : "(window armed)");
+                            if (advanced >= 0) {
+                                /* The same reset the leg-advance block above performs, for the same
+                                 * reason: a new leg must not inherit the old leg's escape, jam, sweep,
+                                 * corridor phase or progress bookkeeping. */
+                                const int from = s_nav_wp_index;
+                                s_nav_wp_index = advanced;
+                                s_nav_wp_advances++;
+                                s_nav_wp_force = 0;
+                                s_nav_cyc_count = 0;
+                                s_nav_wp_from = frame;
+                                s_nav_tx = s_nav_wp_x[s_nav_wp_index];
+                                s_nav_tz = s_nav_wp_z[s_nav_wp_index];
+                                dx = s_nav_tx - px; dz = s_nav_tz - pz;
+                                dist = sqrtf(dx * dx + dz * dz);
+                                const f32 pd2 = sqrtf((s_nav_tx - s_nav_pf_x) * (s_nav_tx - s_nav_pf_x) +
+                                                      (s_nav_tz - s_nav_pf_z) * (s_nav_tz - s_nav_pf_z));
+                                printf("[Nav] f%d POSTFREE advance: leg %d/%d -> %d/%d (%.1f,%.1f) "
+                                       "r%.0f, %.1f from the passage point - the rail resumes there\n",
+                                       frame, from + 1, s_nav_wp_count, s_nav_wp_index + 1,
+                                       s_nav_wp_count, s_nav_tx, s_nav_tz,
+                                       nav_wp_radius(s_nav_wp_index), pd2);
+                                s_nav_mode = 0; s_nav_mode_frames = 0;
+                                s_nav_dprev = 0.0f; s_nav_stagnant = 0;
+                                s_nav_ref_x = px; s_nav_ref_z = pz; s_nav_ref_frames = 0;
+                                s_nav_lat = 0.0f;
+                                s_nav_sweep_on = 0;
+                                s_nav_cor_turn = 0; s_nav_cor_hold = 0; s_nav_cor_ext = 0;
+                                s_nav_cor_pend = 0; s_nav_cor_block = 0;
+                                s_nav_cor_dref = dist; s_nav_cor_dframe = frame;
+                                s_nav_hdg_leg = -1; s_nav_hdg_phase = 0; s_nav_hdg_active = 0;
+                                s_nav_hdg_left = 0; s_nav_hdg_sx = 0.0f; s_nav_hdg_sy = 0.0f;
+                                s_nav_jam_x = px; s_nav_jam_z = pz; s_nav_jam_frame = frame;
+                                s_nav_pf_left = 0;   /* the leg IS the passage; no window is needed */
+                            } else if (s_nav_postfree > 0) {
+                                s_nav_pf_left = s_nav_postfree;
+                                s_nav_pf_min_d = 1.0e9f;
+                                printf("[Nav] f%d POSTFREE window: aim at (%.1f,%.1f) d=%.1f for %d "
+                                       "frame(s); leg %d/%d keeps (%.1f,%.1f)\n", frame,
+                                       s_nav_pf_x, s_nav_pf_z, pd, s_nav_postfree,
+                                       s_nav_wp_index + 1, s_nav_wp_count, s_nav_tx, s_nav_tz);
+                            }
+                            fflush(stdout);
+                        }
+                    }
                 } else {
                     s_nav_sweep_ref_x = px; s_nav_sweep_ref_z = pz;
                     s_nav_sweep_ref_frame = frame;
@@ -2782,6 +2937,11 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
         if (s_nav_wp_count > 0)
             printf(" wp=%d/%d t=(%.1f,%.1f) adv=%d", s_nav_wp_index + 1, s_nav_wp_count,
                    s_nav_tx, s_nav_tz, s_nav_wp_advances);
+        /* The retarget window is appended here so a per-frame run shows, on the SAME row as the
+         * position and the stick, which way the law was steering and how many frames it had left
+         * (5z 27cn 29) - the 60-frame decision is read off lx on these rows, not inferred. */
+        if (pf_active)
+            printf(" pf=(%.1f,%.1f) pfn=%d", s_nav_pf_x, s_nav_pf_z, s_nav_pf_left);
         if (s_nav_jams > 0 || s_nav_sweep_on)
             printf(" jam=%d sw=%d%s", s_nav_jams, s_nav_sweeps, s_nav_sweep_on ? " SWEEP" : "");
         /* THE TIME BASE, ON THE SAMPLE ITSELF (2026-11-22, 5z 27cf). Appended LAST so every parser

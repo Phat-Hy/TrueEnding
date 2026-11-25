@@ -95,7 +95,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NAV_LOG_EVERY',
                # 2026-11-25 (5z 27cn 28): the wall hold. Behavioural (it zeroes the lateral near one
                # coordinate), so an inherited value would silently define the walk - -ArmEnv arms it.
-               'TLS_NAV_WALL_HOLD') {
+               'TLS_NAV_WALL_HOLD',
+               # 2026-11-25 (5z 27cn 29): the post-escape retarget. Behavioural too - it re-aims the
+               # law at the passage point after a wall escape - so it is scrubbed on the same rule.
+               'TLS_NAV_POSTFREE','TLS_NAV_POSTFREE_TO') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'
