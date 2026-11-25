@@ -88,7 +88,11 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
                'TLS_TB_TRACE',
                # 2026-11-22 (5z 27ch): the per-frame memory-chunk digests - prints only, but huge.
-               'TLS_MEM_TRACE') {
+               'TLS_MEM_TRACE',
+               # 2026-11-25 (5z 27cn 27): the [Nav] sample cadence. Print-only, but a cadence of 1
+               # turns a 24 000-frame log into 24 000 rows; a shot must be the recorded 60 unless
+               # -ArmEnv arms it deliberately (as the wall-touch instrument run does).
+               'TLS_NAV_LOG_EVERY') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

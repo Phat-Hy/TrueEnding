@@ -930,12 +930,30 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
  * DEFAULT OFF and INERT: with `TLS_NAV_HDG` unset a 4-field rail is the recorded rail (the field is
  * parsed and printed, nothing else), so the A/B is one env var on one binary over one rail string.
  * ------------------------------------------------------------------------- */
-/* NOTE (2026-11-25, 5z 27cn 24): the [Nav] sample cadence below is a `#define` of 60, so the trace cannot
- * resolve the corridor fork (identical at f22 040, 12 units apart at f22 100). A per-frame trace is a
- * PRINT-ONLY change to this constant (read at the two logging conditions below and nowhere else), but a
- * source edit without a build leaves the tree's source and its runner disagreeing - and `mission_check`
- * rebuilds - so it is left for the session that will gate the build, not carried half-applied. */
+/* THE PRINT-ONLY CADENCE (2026-11-25, 5z 27cn 27). The 60-frame cadence is what hid the corridor fork
+ * (identical at f22 040, 12 units apart at f22 100) and it cannot resolve the 240-frame stall window
+ * either, so the interval is now a RUNTIME value: `TLS_NAV_LOG_EVERY=<n>` (1..60) lowers it for an
+ * instrument run, and the line below prints the cadence the run is actually using, so the log names its
+ * own instrument. Unset (or out of range) is the recorded 60. PRINT-ONLY: the value is read at the two
+ * logging conditions and nowhere else - no branch, no stick and no memory depends on it - and it is in
+ * `tools/shot_arm.ps1`'s and `tools/invariant.ps1`'s scrub lists, so neither a shot nor a gate can
+ * inherit one; `-ArmEnv TLS_NAV_LOG_EVERY=1` is how an instrument run arms it. */
 #define TLS_NAV_MAX_LOG 60
+static int s_nav_log_every = 0;
+static int nav_log_every(void)
+{
+    if (s_nav_log_every == 0) {
+        const char* e = getenv("TLS_NAV_LOG_EVERY");
+        int v = e ? atoi(e) : 0;
+        s_nav_log_every = (v >= 1 && v <= TLS_NAV_MAX_LOG) ? v : TLS_NAV_MAX_LOG;
+        if (e) {
+            printf("[Nav] log cadence: every %d frame(s) (TLS_NAV_LOG_EVERY=%s)\n",
+                   s_nav_log_every, e);
+            fflush(stdout);
+        }
+    }
+    return s_nav_log_every;
+}
 static int   s_nav_state = -1;        /* -1 unparsed, 0 off, 1 driving, 2 arrived */
 static f32   s_nav_tx, s_nav_tz, s_nav_tol = 40.0f;
 static f32   s_nav_deadband = 12.0f;  /* deg; raised from 7 after p8_drive1 oscillated */
@@ -2118,7 +2136,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
 
     if (s_nav_observe) {
         /* OBSERVE ONLY: the trajectory is logged, the pad is left to the script. */
-        if (first && frame - s_nav_log_frame >= TLS_NAV_MAX_LOG) {
+        if (first && frame - s_nav_log_frame >= nav_log_every()) {
             s_nav_log_frame = frame;
             printf("[Nav] f%d p=(%.1f,%.1f,%.1f) d=%.1f err=%.1f yaw=%.1f observe\n",
                    frame, px, py, pz, dist, err, have);
@@ -2714,7 +2732,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
 
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;
 
-    if (first && frame - s_nav_log_frame >= TLS_NAV_MAX_LOG) {
+    if (first && frame - s_nav_log_frame >= nav_log_every()) {
         s_nav_log_frame = frame;
         /* The second position is the one the game's own trigger volumes test (0x80899110, dossier
          * 27az): printed next to 2624's target so the two readouts can be compared in the field
