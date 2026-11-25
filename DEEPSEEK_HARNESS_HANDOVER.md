@@ -3,19 +3,19 @@
 ## NEXT SESSION — START HERE
 
 
-> 📌 **MESSAGE TO THE NEXT SESSION (2026-11-25, thirty-first session entry point — THE EAST FRONTIER IS STILL UNREACHED, AND THE NEGATIVE IS CONVERGENT: three rails and three target shapes all end on the anchor, their closest approach to the corridor point is the same **125.9 units** — the anchor's own distance to it is 127.5 — and the frontier trigger never fires. The corpus has never been east of **x=282.1**, and the only run on the corridor is `drive6` at `(252.0,-638.7)`. Two of six runs were VOID, one of them wearing the canonical timebase.)**
+> 📌 **MESSAGE TO THE NEXT SESSION (2026-11-25, thirty-first session entry point — THE EAST FRONTIER IS STILL UNREACHED AND THE NEGATIVE IS CONVERGENT: **six** valid rails and five target shapes all end on the anchor, none of them closer to the corridor point `(250,-641)` than **125.9 units** (the anchor's own distance to it is 127.5) — and the corridor CROSSING, the one motion the east needs, has not happened once on this binary in three `-MenuOnly` attempts, while it is on record in three runs from the 18th/22nd sessions. The corpus has never been east of **x=282.1**, and that frontier is a **line** at bearing ~151 deg.)**
 >
-> **1. STATE.** Runner **`F077DAE1…`** / DLL **`5ABF3930…`**, **no build and no gate this session** (all navigation), `mission_check` PASS, tracked tree clean at **`ec3fbf64`**, the nav block inert with `TLS_NAV` unset. Read **§27cn 21** (this session), then §27cn 18-20; the 📌 block below is the previous entry point. **`AGENTS.md` is 65 23x B against the 65 244 cap — REPLACE text, never append.**
+> **1. STATE.** Runner **`F077DAE1…`** / DLL **`5ABF3930…`**, **no build and no gate this session** (all navigation), `mission_check` PASS, tracked tree clean at **`ec3fbf64`**, the nav block inert with `TLS_NAV` unset. Read **§27cn 21-22** (this session), then §27cn 18-20; the 📌 block below is the previous entry point. **`AGENTS.md` is 65 21x B against the 65 244 cap — REPLACE text, never append.**
 >
-> **2. THE MAP.** `logs_ap/_map_plot.py` draws every `[Nav]` trace on the field's x/z plane (`_map1.png`, `_map_east1.png`). It names the funnel (all routes through the pocket/anchor), the frontier (**easternmost recorded position `(282.1,-696.0)`**, three logs, and that is the *south* pocket) and the one corridor run (`drive6`, `(252.0,-638.7)` at f20 740). Its nearest-neighbour scan over every `nav_*.log` is `logs_ap/_east_dists.py`.
+> **2. THE MAP AND THE FRONTIER LINE.** `logs_ap/_map_plot.py` draws every `[Nav]` trace on the field's x/z plane (`_map1.png`, `_map_east1.png`); `logs_ap/_north_scan.py` scans the easternmost x per 60-unit z-band. Together: the corpus has never been east of **x=282.1**; the only corridor runs are `drive6`/`leg9`/`leg9e`; and the five frontier points `(183,-519)`, `(205,-558)`, `(240,-617)`, `(273,-680)`, `(282,-696)` lie on one line at **bearing ~151 deg** — the frontier is an EDGE, parallel to the passage's 157.
 >
-> **3. THREE ARMS, ONE ENDPOINT (all valid, all failed).** **`east1`** (canonical landing, `nav_freeze` 383.6, 40 000 frames): `leg9e`'s corridor legs plus `drive6`'s barrier target, a place disc at `(250,-641) r15`, `PULSE 24/PWAIT 0/NOTURN` — legs 1-3 at f15 705/16 121/16 149 as `at9`, **legs 4 and 5 TIMED OUT at `(136.2,-564.5)`**, trigger never fired, **35 JAMs**, path 3 713.5, closest to the barrier 396.0. **`east2c`** (canonical, 383.6, 40 000): the staged shoulder rail — **leg 4 `(192,-528)` reproduces `y_1` exactly at f17 099 `(178.5,-530.1)`**, legs 5 and 6 TIMED OUT (`(165.3,-479.9)` and `(181.6,-534.9)`), path 8 306.5, net 182.8, 22 JAMs, end `(136.6,-361.5)`. **`east3b`** (`-MenuOnly -CorridorOff`, `drive6`'s own configuration, `nav_freeze` 506.1, 30 000): tracks `drive6` to f15 440 `(110.8,-324.4)`, then **STUCK at `(167.2,-481.3)` f16 819**, the pocket at f18 799, end `(119.9,-326.6)`, path 6 106.3. **The convergence is the result: all three stop on the anchor (0.0-1.2 units) and their closest approach to `(250,-641)` is the same 125.9 — the anchor is 127.5 from it, so no route gets nearer the corridor than the anchor itself.**
+> **3. SIX ARMS, ONE ENDPOINT (all valid, all failed).** `east1` (corridor legs + barrier target, prefix landing, `nav_freeze` 383.6): legs 4-5 TIMED OUT at the pocket, **35 JAMs**, path 3 713.5. `east2c` (staged shoulder rail, 383.6): reproduces `y_1`'s leg 4 at f17 099 `(178.5,-530.1)`, legs 5-6 TIMED OUT, path 8 306.5, end `(136.6,-361.5)`. `east3b` (`drive6`'s `-MenuOnly -CorridorOff` shape, 506.1): tracks drive6 to f15 440 `(110.8,-324.4)`, then **STUCK at `(167.2,-481.3)` f16 819**. **`north1`** (the east of the wall, never targeted, 358.5): leg 1 f15 705, **STUCK at the anchor f16 424**, leg 2 `(240,-500)` TIMED OUT at `(130.3,-488.4)` — he walked WEST — 18 JAMs, path 7 718.5. **`south1b`/`south1c`** (the corridor rail on the one family that has crossed, `-MenuOnly`, 326.0): legs 1-3 at f18 298/18 554/18 590 exactly as `leg9`, **leg 4 TIMED OUT f24 590 at `(-41.3,-110.8)`** (leg9's own coordinate and frame), leg 5 TIMED OUT f30 590, **leg 6 `(250,-642)` never advances and the disc never fires**. **All six end on the anchor (0.0-1.2 units), and their closest approach to `(250,-641)` is 125.9-126.0.**
 >
-> **4. TWO VOIDS, AND THE TIMEBASE IS NOT THE LANDING.** `east2` landed at `(-2.6,-55.5)` `tb=17512971800` (a new singleton) and was killed at f14 000. `east2b` landed at `(99.0,-181.8)` **`tb=17513220600` — the canonical timebase, 1.7 units off the canonical position — and stood still at `(98.8,-181.5)` from f14 000 to f21 000** (five JAMs, three STUCK, `sweep GAVE UP after 1200 frames`: the input-ignored card state), killed at f21 020. **A tb match is not a landing match** — check the position and the first 40 driven samples.
+> **4. THE CROSSING IS THE GATE, AND IT IS NOT AVAILABLE ON DEMAND.** `drive6` (18th session), `leg9` and `leg9e` (22nd) are the valid runs whose paths include `(236,-622) → (250,-642)`, all `-MenuOnly` and handover 1 680; **no 20-entry-prefix run has ever crossed**. On `F077DAE1` three MenuOnly attempts (`east3b`, `south1b`, `south1c`) all fail at leg 4's timeout (f24 590), and `south1b`/`south1c` are identical to **f31 520**. With n=3 this cannot separate "a ~50 % lottery, unlucky" from "a 27ci-class build change lost the crossing" — so the next experiment is the crossing's **reproducibility**, not another target shape. Also this session: **two of six runs VOID** — `east2` at `(-2.6,-55.5)` `tb=17512971800`, and `east2b` at `(99.0,-181.8)` **with the canonical `tb`** but frozen 7 000 frames (the card state): **a tb match is not a landing match.**
 >
-> **5. WHAT TO DO FIRST.** (a) **The wall's east side has never been targeted**: from the wall's own approach point `(167,-481)`/`(171,-483)` every rail so far aims SOUTH; go **EAST** (e.g. `(250,-500)`) and then south along x≈250 to the corridor — that is the one geometry the corpus has not tried. (b) **A place trigger on the passage ENTRY**, not the corridor: the disc at `(250,-641)` never fires because the character never arrives, while the stretch `drive6` actually walked is `(186,-585) → (224,-599) → (236,-622)`; a disc there with a bearing toward `(250,-642)` (≈150 at entry) is the shape the trigger was built for. (c) **The barrier bearing** (fourth field on `(574.7,-619.1)`) is still untried but can only arm after the corridor, so it is not a first lever. (d) **Do NOT re-run**: the six rails above, the four plain route negatives, the flip variants, the turn budget, the sweep ablation, the anchor's pulse shapes (§27cn 8-20), or `at9`.
+> **5. WHAT TO DO FIRST.** (a) **The crossing, not the east.** Re-run `leg9e`'s exact command (rail, `-MenuOnly`, `-WpTimeout 6000`, `-Tol 14`, 40 000 frames) a few times and count crossings: 0 of N on `F077DAE1` makes it a build regression, and the honest next step is a bisect across the 22nd-session runners (only `EC2EA30E` is preserved on disk; the others are hashes in `docs/CANONICAL_HASHES.md`), not another rail. (b) **Do not target east of the wall** — `north1` shows the edge deflects an eastward target into the anchor exactly as the corridor edge does at z≈−640. (c) The **barrier bearing** (fourth field on `(574.7,-619.1)`) is still untried but cannot arm until the corridor is reached. (d) **Do NOT re-run**: the six rails above, the four plain route negatives, the flip variants, the turn budget, the sweep ablation, the anchor's pulse shapes (§27cn 8-20), or `at9`.
 >
-> **6. RULES.** (i) **Plot the corpus before designing a rail** — coordinates are hard to hold in your head and trivial to see. (ii) **A target beyond the wall is not a fix for the wall**: the barrier, `(330,-640)` and the staged shoulder all end at the same coordinate. (iii) **A tb match is not a landing match** — `east2b` wore `tb=17513220600` and was frozen. (iv) **When three shapes give the same endpoint, stop varying the shape** — the anchor is the constraint. (v) **The landing lottery is per-RUN** and it re-armed after four canonical landings in a row (two VOIDs in six runs).
+> **6. RULES.** (i) **Plot the corpus before designing a rail — and scan it by band**: one east point is an anecdote, a diagonal is an edge. (ii) **A target beyond the wall is not a fix for the wall**. (iii) **A tb match is not a landing match.** (iv) **When six shapes give the same endpoint, stop varying the shape** — the constraint is the crossing. (v) **A crossing that happens in some runs and not others of the same config is a lottery; state the odds and the n.**
 >
 
 > 📌 **MESSAGE TO THE NEXT SESSION (2026-11-25, thirtieth session entry point — THE ANCHOR IS A ONE-DIMENSIONAL RAIL, NOT A PLACE WITH AN EXIT: the lateral-first dash measures **8 times in 480 frames** and ends **3.0 units from its trigger / 0.0 from the anchor**, and its seven displacements fit **ONE axis at +52.3/232.3 deg within 4.4 deg** — so the lateral **TRANSLATES** him along a free segment instead of turning him, §27cn 16's "~1.7 deg/frame rotation" is **WITHDRAWN** as the estimator's window straddling the walk→slide mode change, and the passage bearing **157 is 105 deg off that axis**. The pulse path also had a **latch that ate 55 % of the dash** ("flipping the lateral to **0**", because `-0` is `0`); it is found, fixed, gated and measured.)**
@@ -26435,3 +26435,64 @@ pocket) — each with its console log and four captures. **New tools:** `logs_ap
 `_map1.png` / `_map_east1.png`), `logs_ap/_east_dists.py` (closest approach to the frontier points),
 `logs_ap/_dash_geom.py` (the pulse's displacements for any log), `logs_ap/_probe_east.ps1` (this session's
 arm runner). Runner **`F077DAE1`** / DLL `5ABF3930`, no build and no gate this session.
+
+**22. THE EAST SIDE OF THE WALL IS SHUT TOO, AND THE CORRIDOR CROSSING IS NOT AVAILABLE ON DEMAND.** (2026-11-25, thirty-first session, continued)
+
+**1. The frontier is a LINE, not a point.** `logs_ap/_north_scan.py` scans every `[Nav]` sample for the
+easternmost x in five z-bands, and the five answers lie on one diagonal: **x=183.0 at `(183.0,-518.8)`** in
+z −520..−440 (drive6), **205.4 at `(205.4,-557.9)`** in z −560..−500 (t3), **239.9 at `(239.9,-617.2)`**,
+**273.2 at `(273.2,-679.6)`**, and **282.1 at `(282.1,-696.0)`**. The line from `(183,-519)` to `(282,-696)`
+runs at bearing **~151 deg** — parallel to the passage's 157 — so "the east frontier" is an **edge the law
+runs along**, and a target east of it can only be reached where the edge bends.
+
+**2. `north1` — the east of the wall, the one direction never targeted, and it is the anchor again.** The
+band z −520..−440 is virgin east of x=183, so the rail aims into it: `170,-482,25;240,-500,20;240,-570,20;
+250,-642,20;330,-640,25;430,-630,25;574.7,-619.1` (canonical landing `(97.5,-182.9)` `tb=17513220600`,
+`nav_freeze` PASS 358.5, 40 000 frames). **It never got east**: leg 1 at f15 705 `(160.5,-504.8)`, then
+**STUCK at `(189.4,-528.1)` f16 424** (the anchor, 0.5 units), leg 2 **(240,-500) TIMED OUT f24 705 at
+`(130.3,-488.4)` — he walked WEST** — and leg 3 **(240,-570) TIMED OUT f33 705 at `(171.1,-482.9)`**. 18
+JAMs, path 7 718.5, net 357.8, end `(189.9,-528.6)`, closest to `(250,-641)` **125.9**, to `(330,-640)`
+**178.9**, to the barrier **395.3**, to the anchor **0.0**. A fourth valid run, a fourth target shape, the
+same endpoint and the same 125.9.
+
+**3. The crossing has only ever happened in `-MenuOnly` runs.** The valid runs whose paths include the
+corridor pass `(236,-622) → (250,-642)` are **`drive6`** (18th session), **`leg9`** and **`leg9e`** (22nd) —
+all `-MenuOnly`, handover 1 680. **No 20-entry-prefix run has ever crossed** (`at9`, `east1`, `east2c`,
+`north1` all land at `(97.5,-182.9)` and stay in the pocket). (`nav_r4`, a fourth MenuOnly corridor run, is
+**VOID**: handover **840** and the guest left for `Seq: Titl` at f43 980 — recorded, not evidence.) So the
+input family — where the nav starts and how the character arrives at the wall — is the variable, not the rail.
+
+**4. `south1b` / `south1c` — the corridor rail on the right family, and the crossing does not happen.** Both
+`-MenuOnly`, handover 1 680, `nav_freeze` PASS 326.0. Legs 1-3 at **f18 298 / 18 554 / 18 590**, exactly
+`leg9`'s frames and coordinates; **leg 4 TIMED OUT f24 590 at `(-41.3,-110.8)` — `leg9`'s own leg-4 timeout
+coordinate and frame** — where `leg9e` **reached** `(186,-585)` at f24 575; then **leg 5 TIMED OUT f30 590 at
+`(148.7,-499.9)`**; and **leg 6 `(250,-642)` never advances**: the character returns to the anchor
+(`south1c` f35 960 `(189.8,-528.7)`, 128 from the corridor) and the place disc **never fires**. `south1b` end
+`(149.0,-554.4)`, path 9 845.2, net 546.4, 13 JAMs; `south1c` end `(189.8,-528.7)`, path 7 454.3, net 538.1,
+18 JAMs; both closest to the barrier **395.3**. The two runs are **identical to f31 520** and then diverge.
+
+**5. So the crossing is not available on demand on this binary.** Three MenuOnly attempts on **`F077DAE1`**
+(`east3b`, `south1b`, `south1c`) all fail at the same point — leg 4's timeout at f24 590 — while the three
+crossings on record are from the **18th** (`drive6`) and **22nd** (`leg9`, `leg9e`) session binaries. With
+n=3 this cannot separate "a ~50 % lottery and we were unlucky" from "a 27ci-class build change lost the
+crossing"; what it does say is that **the east frontier is gated by one motion the current binary has not
+once produced**, so the next experiment is the crossing's reproducibility, not another target shape.
+
+**6. The convergence, now over six runs.** All six valid arms end with the character at the anchor
+(**0.0-1.2 units**), and their closest approach to the corridor point `(250,-641)` is **125.9-126.0** — the
+anchor's own distance to it is **127.5** — so **no route of any shape gets nearer the corridor than the
+anchor itself**. That metric is the same for the two prefix shapes, the staged shape, `drive6`'s shape, the
+east-of-wall shape and the MenuOnly corridor shape, which is why the shape is no longer the variable.
+
+**7. Rules this section adds.** (xxii) **The frontier is a line, not a point** — scan the corpus by z-band;
+one east point is an anecdote, a diagonal is an edge. (xxiii) **A crossing that happens in some runs and not
+others of the same config is a lottery, and the odds must be stated**: MenuOnly 3 crossings on record (18th
+and 22nd sessions), 0 in 3 attempts on `F077DAE1`, with the divergence visible inside a run (`south1b` and
+`south1c` identical to f31 520). (xxiv) **The input family is part of the experiment**: `-MenuOnly` and the
+20-entry prefix land 300 units apart and do not share a route, and only `-MenuOnly` has ever crossed.
+(xxv) **When six shapes give the same endpoint, stop varying the shape** — the constraint is the crossing.
+
+**8. Files.** `logs_ap/_north_scan.py`; `nav_north1.log` (valid), `nav_south1b.log` (valid, 40 000 frames),
+`nav_south1c.log` (valid, 36 000), `nav_south1_prefix_killed.log` (the prefix version of the same rail,
+killed at the landing), `nav_r4.console.log` (the VOID corridor run, handover 840); `logs_ap/_east_dists.py`
+now covers all six runs.
