@@ -41,6 +41,11 @@ param(
     [int]$Frames = 30000,
     [string]$Tag = 'auto1',
     [string]$Shots = '14500,20000,25000,29500',
+    # THE PACING LEVER (5z 27cn 25): the runner sleeps after each guest frame to hit this cap, so a lower value
+    # gives the host's own worker threads more wall time per guest frame while the guest work is unchanged.
+    # Measured: --fps 14 against --fps 60 perturbs 171 of 2 100 per-frame state hashes (a 150-frame block at
+    # f1 131-1 283 and an alternating tail from f2 021) and heals by f2 099. 0 = the runner's default (60).
+    [int]$Fps = 0,
     [string]$DumpFrames = '20000:24000:28000:29900',
     # WAYPOINTS (2026-11-19, nineteenth session, dossier 5z 27bj). A route instead of one bearing:
     # "x,z;x,z;x,z[,r[,bearing]]" - semicolon-separated, an optional third field is that leg's arrival
@@ -313,6 +318,7 @@ if ($gpuBad -and -not $IgnoreGpu) {
 $extra = @()
 if ($ArmEnv) { $extra = @('-ArmEnv', $ArmEnv) }
 if ($Fallback) { $extra += '-FallbackRenderer' }
+if ($Fps -gt 0) { $extra += @('-Fps', "$Fps") }
 & pwsh -NoProfile -File tools/shot_arm.ps1 -Log "logs_ap/nav_$Tag.log" -Arm "nav_auto $Tag" `
     -Frames $Frames -Shots $Shots -ScriptSpec $spec @extra
 # DID THE RUN MOVE AT ALL? (2026-11-22, 5z 27bu). `leg9b` and `leg9c` wrote the stick from guest
