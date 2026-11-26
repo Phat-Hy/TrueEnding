@@ -20,7 +20,7 @@
 # not; an unmatched pair is re-taken. Everything else is leg9e's arm exactly: the 9-leg rail, timeout 6 000,
 # corridor law OFF, cycle 1, avoid 0, tol 14, --fps 16, cadence 1, 24 000 frames, default captures.
 param([int]$Pair = 1, [int]$Release = 45, [string]$Phase = 'both',
-      [string]$Want = '')
+      [string]$Want = '', [string]$Extra = '')
 $ErrorActionPreference = 'Stop'
 Set-Location 'G:\Program\Project The Maybe(Not) Last Story'
 
@@ -45,7 +45,12 @@ function Run-Arm([string]$tag, [string]$envs) {
 
 if ($Phase -ne 'arm') { $ctrl = Run-Arm "rel_ctrl$Pair" 'TLS_NAV_WALL_HOLD=1;TLS_NAV_LOG_EVERY=1' } else { $ctrl = $Want }
 if ($Phase -ne 'ctrl') {
-    $arm = Run-Arm "rel_arm$Pair" "TLS_NAV_WALL_HOLD=1;TLS_NAV_WALL_FLIP=3;TLS_NAV_WALL_FLIP_HOLD=600;TLS_NAV_WALL_FLIP_RELEASE=$Release;TLS_NAV_LOG_EVERY=1"
+    # -Extra carries further behavioural arms into the SAME string, so a new grade is one parameter and not a
+    # new driver (5z 27cn 38: `-Extra 'TLS_NAV_HDG_AT_RELEASE=157'`).
+    $armenv = "TLS_NAV_WALL_HOLD=1;TLS_NAV_WALL_FLIP=3;TLS_NAV_WALL_FLIP_HOLD=600;TLS_NAV_WALL_FLIP_RELEASE=$Release;TLS_NAV_LOG_EVERY=1"
+    if ($Extra) { $armenv = $armenv + ';' + $Extra }
+    Write-Host ("arm env: {0}" -f $armenv)
+    $arm = Run-Arm "rel_arm$Pair" $armenv
     Write-Host ("PAIR $Pair landings: control $ctrl  arm $arm  -> " + $(if ($ctrl -eq $arm) { 'MATCHED (evidence)' } else { 'NOT MATCHED (re-take)' }))
 }
 Write-Host 'HOLD-RELEASE AB DONE'

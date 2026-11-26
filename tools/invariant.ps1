@@ -518,6 +518,13 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 2026-11-26 (5z 27cn 35): and its RELEASE threshold - where the held side is handed back
                # to the recorded law.
                'TLS_NAV_WALL_FLIP_RELEASE',
+               # 2026-11-27 (5z 27cn 38): the HEADING LEG AT THE HOLD'S RELEASE, plus the whole `TLS_NAV_HDG`
+               # family, which this list had never scrubbed - a gap, since the heading leg owns the stick for
+               # a turn and a dash and a gate attempt must never inherit one.
+               'TLS_NAV_HDG_AT_RELEASE',
+               'TLS_NAV_HDG','TLS_NAV_HDG_RATE','TLS_NAV_HDG_DASH','TLS_NAV_HDG_TOL','TLS_NAV_HDG_TURN',
+               'TLS_NAV_HDG_FWD','TLS_NAV_HDG_BACK','TLS_NAV_HDG_AT','TLS_NAV_HDG_DASHLAT',
+               'TLS_NAV_HDG_PULSE','TLS_NAV_HDG_PWAIT','TLS_NAV_HDG_NOTURN',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

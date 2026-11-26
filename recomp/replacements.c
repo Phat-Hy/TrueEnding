@@ -1129,6 +1129,16 @@ static f32   s_nav_hdg_peb = 0.0f;    /* the error the last burst was chosen fro
  * the one the walked turn's 24-frame floor destroys (at1/at3: 24 frames of turn put him on the anchor
  * and the dash then moves 0.0). */
 static int   s_nav_hdg_noturn = 0;
+/* THE HEADING LEG AT THE HOLD'S RELEASE (`TLS_NAV_HDG_AT_RELEASE=<deg>`, 2026-11-27, 5z 27cn 38; default
+ * OFF like the rest). §27cn 37 measured the release frame to be a STAGING POINT and not a route: the rail
+ * puts the passage leg live, the character is 43.3 u out with `d(leg)` aimed at it and 140 hold frames in
+ * hand - and the recorded law cannot use it, because its lateral swings the yaw 36 deg while the DISPLACEMENT
+ * stays on the channel's axis (hd 53.1 / -126.9) and the passage is 105 deg off it. So instead of handing the
+ * stick back to that law, the release ARMS THE HEADING LEG at a bearing of its own: the arm §27cn 28 measured
+ * to DELIVER a bearing by walking (63.8 -> 156.2 in 96 frames), aimed here 43.3 u from the passage instead of
+ * at the anchor where its dash could not move him. `TLS_NAV_HDG` still selects the shape; with it unset this
+ * variable arms the walked turn (2), and the turn is sized from the `hd` the flip has just produced. */
+static int   s_nav_hdg_atr = 0;       /* TLS_NAV_HDG_AT_RELEASE: bearing deg; 0 = the plain hand-back */
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
  * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
@@ -1724,6 +1734,20 @@ static void tls_nav_parse(void) {
                 printf("[Nav] heading trigger: PLACE - a disc at (%.1f,%.1f) r%.1f fires bearing %.1f deg "
                        "once and does NOT retarget the leg (TLS_NAV_HDG_AT)\n", s_nav_hdg_ax,
                        s_nav_hdg_az, s_nav_hdg_ar, s_nav_hdg_ab);
+            /* THE HEADING LEG AT THE HOLD'S RELEASE (2026-11-27, 5z 27cn 38). Parsed HERE, after the shape,
+             * because it DEFAULTS the shape: with `TLS_NAV_HDG` unset the release gesture is the measured
+             * walked turn (`=2`), and the whole arm is one variable. */
+            s_nav_hdg_atr = 0;
+            if ((e2 = getenv("TLS_NAV_HDG_AT_RELEASE")) && *e2) {
+                int v = atoi(e2);
+                if (v > 0 && v <= 360) s_nav_hdg_atr = v;
+            }
+            if (s_nav_hdg_atr > 0) {
+                if (s_nav_hdg_on == 0) s_nav_hdg_on = 2;
+                printf("[Nav] heading leg AT RELEASE: at the hold's release the stick goes to a HEADING LEG "
+                       "on bearing %d deg (shape %d) instead of the recorded law's lateral "
+                       "(TLS_NAV_HDG_AT_RELEASE)\n", s_nav_hdg_atr, s_nav_hdg_on);
+            }
             if (s_nav_hdg_dashlat != 0.0f)
                 printf("[Nav] heading dash: lateral %.2f held while walking (the default dash is straight)\n",
                        s_nav_hdg_dashlat);
@@ -3081,6 +3105,18 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                    "dwell inside the deadband, %d frame(s) of the hold unspent - polarity restored to %+d, "
                    "lateral %+.0f, the recorded law resumes, d(leg)=%.1f\n", frame, px, pz, fabsf(err),
                    s_nav_flip_release, s_nav_flip_left, s_nav_sign, sx, sqrtf(rdx * rdx + rdz * rdz));
+            /* THE HEADING LEG AT THE RELEASE (5z 27cn 38). The polarity is restored in BOTH cases, so this
+             * arm differs from §27cn 37 by exactly one thing: who gets the stick on this frame. The heading
+             * leg's own machine (which runs earlier in the frame, so it takes over on the NEXT one) cancels a
+             * gesture whenever the leg it is armed on changes - and the leg just changed on this very frame,
+             * because the advance is what produced the re-open - so `s_nav_hdg_leg` is set to the NEW index
+             * here, or the arm would be cancelled before its first poll. */
+            if (s_nav_hdg_atr > 0) {
+                const f32 hdr = s_nav_have_heading ? s_nav_heading : 0.0f;
+                s_nav_hdg_leg = s_nav_wp_index;
+                nav_hdg_arm(frame, px, pz, s_nav_tx, s_nav_tz, (f32)s_nav_hdg_atr, hdr,
+                            s_nav_wp_index + 1, s_nav_wp_count);
+            }
             fflush(stdout);
             s_nav_flip_left = 0;
             s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;

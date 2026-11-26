@@ -257,10 +257,11 @@ Write-Host ("nav_auto: progress flip = {0}" -f $flipNote)
 # The wall hold, the post-escape retarget and the wall flip (5z 27cn 28/29/30) are BEHAVIOURAL arms: they change the
 # stick near one coordinate and after one event - so an inherited value must never define the walk.
 # They are scrubbed here and armed ONLY through -ArmEnv, which sets them in the child.
-Remove-Item Env:\TLS_NAV_WALL_HOLD, Env:\TLS_NAV_POSTFREE, Env:\TLS_NAV_POSTFREE_TO, Env:\TLS_NAV_WALL_FLIP, Env:\TLS_NAV_WALL_FLIP_HOLD, Env:\TLS_NAV_WALL_FLIP_RELEASE -ErrorAction SilentlyContinue
+Remove-Item Env:\TLS_NAV_WALL_HOLD, Env:\TLS_NAV_POSTFREE, Env:\TLS_NAV_POSTFREE_TO, Env:\TLS_NAV_WALL_FLIP, Env:\TLS_NAV_WALL_FLIP_HOLD, Env:\TLS_NAV_WALL_FLIP_RELEASE, Env:\TLS_NAV_HDG_AT_RELEASE -ErrorAction SilentlyContinue
 Write-Host ("nav_auto: post-escape retarget = {0}" -f $(if ($ArmEnv -match 'TLS_NAV_POSTFREE_ADV=(\d+)') { "ADVANCE armed by -ArmEnv: the RAIL moves onto the passage leg at a WALL escape (TLS_NAV_POSTFREE_ADV=$($Matches[1]))" } elseif ($ArmEnv -match 'TLS_NAV_POSTFREE=(\d+)') { "WINDOW armed by -ArmEnv: TLS_NAV_POSTFREE=$($Matches[1]) frame(s) toward the passage point after a WALL escape" } else { 'OFF (the recorded law: the leg is the only target)' }))
 Write-Host ("nav_auto: wall flip = {0}" -f $(if ($ArmEnv -match 'TLS_NAV_WALL_FLIP=(\d+)') { "ARMED by -ArmEnv: TLS_NAV_WALL_FLIP=$($Matches[1]) - the latched side is negated at a WALL escape" + $(if ($Matches[1] -eq '3') { ' and then HELD for TLS_NAV_WALL_FLIP_HOLD frame(s)' + $(if ($ArmEnv -match 'TLS_NAV_WALL_FLIP_RELEASE=(\d+)') { ", RELEASED at the first |err| re-open past $($Matches[1]) deg" } else { '' }) } else { '' }) } else { 'OFF (the recorded law: the side survives the throw)' }))
 if ($ArmEnv -match 'TLS_NAV_WALL_HOLD=(\d+)') { Write-Host ("nav_auto: wall hold = ARMED by -ArmEnv: TLS_NAV_WALL_HOLD=$($Matches[1])") }
+if ($ArmEnv -match 'TLS_NAV_HDG_AT_RELEASE=(\d+)') { Write-Host ("nav_auto: heading leg AT RELEASE = ARMED by -ArmEnv: bearing $($Matches[1]) deg at the hold's release (TLS_NAV_HDG_AT_RELEASE)") }
 # Same trap as the flip banner: the arm is set in the CHILD by -ArmEnv, so look at both.
 $hdgNote = if ($ArmEnv -match 'TLS_NAV_HDG=(\d)') { "ARMED by -ArmEnv: TLS_NAV_HDG=$($Matches[1]) (the 4th field is a bearing)" }
            elseif ($env:TLS_NAV_HDG -and $env:TLS_NAV_HDG -ne '0') { "ARMED in the environment: TLS_NAV_HDG=$($env:TLS_NAV_HDG)" }

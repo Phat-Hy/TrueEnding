@@ -107,7 +107,15 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NAV_WALL_FLIP_HOLD',
                # 2026-11-26 (5z 27cn 35): the hold's RELEASE threshold (`TLS_NAV_WALL_FLIP=3`). Behavioural
                # in the same way - it is where the held side is handed back to the recorded law.
-               'TLS_NAV_WALL_FLIP_RELEASE') {
+               'TLS_NAV_WALL_FLIP_RELEASE',
+               # 2026-11-27 (5z 27cn 38): the HEADING LEG AT THE HOLD'S RELEASE, and - closing a gap found
+               # while adding it - the whole `TLS_NAV_HDG` family, which this list had never scrubbed. The
+               # heading leg is behavioural (it owns the stick for a turn and a dash), so an inherited one
+               # must never define a capture or a gate attempt.
+               'TLS_NAV_HDG_AT_RELEASE',
+               'TLS_NAV_HDG','TLS_NAV_HDG_RATE','TLS_NAV_HDG_DASH','TLS_NAV_HDG_TOL','TLS_NAV_HDG_TURN',
+               'TLS_NAV_HDG_FWD','TLS_NAV_HDG_BACK','TLS_NAV_HDG_AT','TLS_NAV_HDG_DASHLAT',
+               'TLS_NAV_HDG_PULSE','TLS_NAV_HDG_PWAIT','TLS_NAV_HDG_NOTURN') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'
