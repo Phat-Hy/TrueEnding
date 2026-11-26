@@ -3234,6 +3234,13 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
          * the determinism diff ONE file: the first sample whose position moved can be checked
          * against the first sample whose timebase moved, without aligning two prints by frame. */
         printf(" tb=%llu", (unsigned long long)ctx->timebase);
+        /* THE FORWARD STICK (2026-11-27, 5z 27cn 41). `lx` has been on this row since the first autopilot and
+         * `ly` never was - and the corpus's ONE successful walk into the passage cannot be read without it:
+         * `drive6` f19 720-19 780 walks 36.6 u at bearing 142.1 with `yaw 144.1`, `lx=+1` and `hd` flipping
+         * 53.1 -> 142.1, and "a walk" and "a slide on the lateral" (§27cn 19) differ only in whether the
+         * forward stick was on. Appended AFTER `tb` on `tb`'s own rule: fields go at the END of this row so
+         * every parser that reads it keeps working. */
+        printf(" ly=%.0f", sy);
         printf("\n");
         fflush(stdout);
     }
