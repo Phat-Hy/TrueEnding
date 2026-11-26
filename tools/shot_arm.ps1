@@ -108,6 +108,9 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # 2026-11-26 (5z 27cn 35): the hold's RELEASE threshold (`TLS_NAV_WALL_FLIP=3`). Behavioural
                # in the same way - it is where the held side is handed back to the recorded law.
                'TLS_NAV_WALL_FLIP_RELEASE',
+               # 2026-11-27 (5z 27cn 40): WALK OUT OF THE RELEASE - n frames of straight stick, armed at the
+               # release instead of at the sweep's free. Behavioural on the same rule.
+               'TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT',
                # 2026-11-27 (5z 27cn 38): the HEADING LEG AT THE HOLD'S RELEASE, and - closing a gap found
                # while adding it - the whole `TLS_NAV_HDG` family, which this list had never scrubbed. The
                # heading leg is behavioural (it owns the stick for a turn and a dash), so an inherited one

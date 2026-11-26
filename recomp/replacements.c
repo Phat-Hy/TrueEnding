@@ -1139,6 +1139,15 @@ static int   s_nav_hdg_noturn = 0;
  * at the anchor where its dash could not move him. `TLS_NAV_HDG` still selects the shape; with it unset this
  * variable arms the walked turn (2), and the turn is sized from the `hd` the flip has just produced. */
 static int   s_nav_hdg_atr = 0;       /* TLS_NAV_HDG_AT_RELEASE: bearing deg; 0 = the plain hand-back */
+/* WALK OUT OF THE RELEASE (`TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT=<n>`, 2026-11-27, 5z 27cn 39; default OFF).
+ * §27cn 32 measured what forward does at a release ("`sy=1` walks along the character's FACING, which the
+ * throw never changed") and wrote off the straight run - but that release's facing pointed at the wall. THIS
+ * release is 460 frames into a held lateral that ROTATES him: yaw 1.5 -> 149.5 and the affine heading 164.1
+ * at f16 705, against the passage's own bearing 152.7 from that point. So the hold's product may be a
+ * ROTATION, and the release should spend it by walking instead of turning: n frames of `sy=1, sx=0`, written
+ * on every poll through the SAME mechanism as `TLS_NAV_POSTFREE_STRAIGHT` (the one measured shape for a
+ * straight carry), armed at the release rather than at the sweep's free. */
+static int   s_nav_flip_str = 0;      /* TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT: frames of straight after the release */
 /* THE JAM AND THE SPIRAL SWEEP (2026-11-19, nineteenth session, dossier 5z 27bk). `p8_drive9`
  * spends 7 000 of its 40 000 driven frames at EXACTLY (136.2, -564.5) - the position is identical
  * for 240, 480, 840 and 1 200-frame stretches while the pad is written and the mode machine cycles
@@ -1364,6 +1373,7 @@ static int   s_nav_sign_pre_flip = 0;    /* the polarity the flip overwrote (res
  * throw is walked out instead of being curved back in. Overrides the law's lateral and nothing else. */
 static int   s_nav_pf_straight = 0;      /* TLS_NAV_POSTFREE_STRAIGHT: frames of straight run after a WALL escape */
 static int   s_nav_pf_str_left = 0;      /* frames of the straight run left */
+static int   s_nav_pf_str_armed = 0;     /* the count the run was armed with (the log printed 0 for 150) */
 
 /* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
  * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
@@ -1597,6 +1607,15 @@ static void tls_nav_parse(void) {
                 int v = atoi(e2);
                 s_nav_flip_release = (v <= 0) ? 0 : (v >= 180 ? 180 : v);
             }
+            s_nav_flip_str = 0;
+            if ((e2 = getenv("TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT")) && *e2) {
+                int v = atoi(e2);
+                s_nav_flip_str = (v <= 0) ? 0 : (v >= 3000 ? 3000 : v);
+            }
+            if (s_nav_flip_str > 0 && s_nav_flip_release > 0)
+                printf("[Nav] wall flip hold RELEASE: and then STRAIGHT for %d frame(s) - the hold's "
+                       "rotation is spent by walking, not by turning (TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT)\n",
+                       s_nav_flip_str);
             if (s_nav_wall_flip) {
                 printf("[Nav] wall flip: at a WALL escape the latched side is NEGATED and held for one "
                        "60-frame window - %s (TLS_NAV_WALL_FLIP=%d)\n",
@@ -2545,6 +2564,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                         const f32 sdx = s_nav_sweep_ref_x - 171.1f, sdz = s_nav_sweep_ref_z + 482.9f;
                         if (sdx * sdx + sdz * sdz <= 100.0f) {
                             s_nav_pf_str_left = s_nav_pf_straight;
+                            s_nav_pf_str_armed = s_nav_pf_straight;
                             printf("[Nav] f%d POSTFREE straight %d frame(s) from (%.1f,%.1f) - the law's "
                                    "lateral is off until it ends\n", frame, s_nav_pf_straight, px, pz);
                             fflush(stdout);
@@ -3117,6 +3137,17 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                 nav_hdg_arm(frame, px, pz, s_nav_tx, s_nav_tz, (f32)s_nav_hdg_atr, hdr,
                             s_nav_wp_index + 1, s_nav_wp_count);
             }
+            /* WALK OUT OF THE RELEASE (5z 27cn 39): the same `s_nav_pf_str_left` mechanism the straight arm
+             * uses, armed here instead of at the sweep's free, so the hold's rotation is spent by walking. It
+             * is set AFTER the heading arm on purpose - the two are alternatives and the caller picks one. */
+            if (s_nav_flip_str > 0) {
+                s_nav_pf_str_left = s_nav_flip_str;
+                s_nav_pf_str_armed = s_nav_flip_str;
+                printf("[Nav] f%d WALLHOLD RELEASE straight %d frame(s) from (%.1f,%.1f) - facing %.1f, "
+                       "the passage %.1f away at bearing %.1f\n", frame, s_nav_flip_str, px, pz,
+                       s_nav_have_heading ? s_nav_heading : 0.0f, sqrtf(rdx * rdx + rdz * rdz),
+                       atan2f(s_nav_tx - px, s_nav_tz - pz) * 57.2957795f);
+            }
             fflush(stdout);
             s_nav_flip_left = 0;
             s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
@@ -3153,7 +3184,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
             const f32 ldx = s_nav_tx - px, ldz = s_nav_tz - pz;
             const f32 wdx = px - 171.1f, wdz = pz + 482.9f;
             printf("[Nav] f%d POSTFREE straight done at (%.1f,%.1f) after %d frame(s): %.1f from the "
-                   "wall, d(leg)=%.1f - the law resumes\n", frame, px, pz, s_nav_pf_straight,
+                   "wall, d(leg)=%.1f - the law resumes\n", frame, px, pz, s_nav_pf_str_armed,
                    sqrtf(wdx * wdx + wdz * wdz), sqrtf(ldx * ldx + ldz * ldz));
             fflush(stdout);
             s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;

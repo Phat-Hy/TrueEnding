@@ -518,6 +518,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 2026-11-26 (5z 27cn 35): and its RELEASE threshold - where the held side is handed back
                # to the recorded law.
                'TLS_NAV_WALL_FLIP_RELEASE',
+               # 2026-11-27 (5z 27cn 40): and WALK OUT OF THE RELEASE - n frames of straight stick armed at
+               # the release. Behavioural on the same rule.
+               'TLS_NAV_WALL_FLIP_RELEASE_STRAIGHT',
                # 2026-11-27 (5z 27cn 38): the HEADING LEG AT THE HOLD'S RELEASE, plus the whole `TLS_NAV_HDG`
                # family, which this list had never scrubbed - a gap, since the heading leg owns the stick for
                # a turn and a dash and a gate attempt must never inherit one.
