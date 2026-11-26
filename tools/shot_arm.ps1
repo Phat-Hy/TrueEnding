@@ -101,7 +101,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NAV_POSTFREE','TLS_NAV_POSTFREE_TO',
                # 2026-11-26 (5z 27cn 30): the wall flip. Behavioural (it negates the latched side at a
                # wall escape), so an inherited one would silently define the walk.
-               'TLS_NAV_WALL_FLIP') {
+               'TLS_NAV_WALL_FLIP',
+               # 2026-11-26 (5z 27cn 34): the LENGTH of the flip's hold (`TLS_NAV_WALL_FLIP=3`). Behavioural
+               # too - it is how many frames the flipped side is written - so the same rule scrubs it.
+               'TLS_NAV_WALL_FLIP_HOLD') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

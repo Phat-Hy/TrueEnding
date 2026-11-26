@@ -513,6 +513,8 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # 2026-11-26 (5z 27cn 30): the wall flip is BEHAVIOURAL - it negates the latched side at
                # a wall escape - so a gate attempt must never inherit one.
                'TLS_NAV_WALL_FLIP',
+               # 2026-11-26 (5z 27cn 34): and so is the LENGTH of the flip's hold (its `=3` grade).
+               'TLS_NAV_WALL_FLIP_HOLD',
                'TLS_AURORA_TEST_NO_DEPTH','TLS_AURORA_TEST_WHITE_TEV','TLS_AURORA_TEST_MAT_WHITE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }

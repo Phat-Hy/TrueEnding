@@ -1320,8 +1320,20 @@ static f32   s_nav_pf_min_d = 1.0e9f;    /* closest approach to the passage poin
  * escape the sign is negated and the lateral set to it at once, so the 60 frames after the throw are walked
  * on the other side. The `dprev = 0` the FREED block already writes then holds it for one window (the
  * boundary cannot flip it back), and the following window judges it on distance like any other. */
-static int   s_nav_wall_flip = 0;        /* TLS_NAV_WALL_FLIP: 1 = negate the latched side at a WALL escape */
+static int   s_nav_wall_flip = 0;        /* TLS_NAV_WALL_FLIP: 0 off, 1 one shot, 2 every free, 3 one shot + HOLD */
 static int   s_nav_wall_flips = 0;       /* WALL escapes the flip has fired on */
+/* THE HELD SIDE (2026-11-26, 5z 27cn 34; `TLS_NAV_WALL_FLIP=3`, default OFF like the rest). §27cn 33 left
+ * the one fact both open-loop policies share: the flip is a FIRST-WINDOW lever and the SECOND window decides,
+ * because the law's ABSOLUTE 60-frame boundary is free to negate the bit again (`=2`) or to run the recorded
+ * side (`=1`). Grade 3 therefore flips ONCE and then HOLDS the stick on the flipped side for n frames
+ * (`TLS_NAV_WALL_FLIP_HOLD`, default 600 = ten windows), so no re-decision can undo it. The side is the bit's
+ * value AT the flip, not `s_nav_sign` live, because the law is allowed to negate the latter during the hold;
+ * and the lateral is written on EVERY poll (`first` gates the COUNT only), because the pad is written ~2.15
+ * times per guest frame and a `first`-gated override is undone by the next poll (5z 27bc). */
+static int   s_nav_flip_hold = 600;      /* TLS_NAV_WALL_FLIP_HOLD: frames to hold the flipped side */
+static int   s_nav_flip_left = 0;        /* frames of the hold left */
+static int   s_nav_flip_side = 0;        /* the side the hold is on (+1 / -1) */
+static int   s_nav_flip_next = 0;        /* next frame at which to log the hold's progress */
 /* IGNORE THE WALL (5z 27cn 30, second shape): n frames of STRAIGHT stick after a WALL escape, so the
  * throw is walked out instead of being curved back in. Overrides the law's lateral and nothing else. */
 static int   s_nav_pf_straight = 0;      /* TLS_NAV_POSTFREE_STRAIGHT: frames of straight run after a WALL escape */
@@ -1547,13 +1559,23 @@ static void tls_nav_parse(void) {
             s_nav_wall_flip = 0;
             if ((e2 = getenv("TLS_NAV_WALL_FLIP")) && *e2) {
                 int v = atoi(e2);
-                s_nav_wall_flip = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
+                s_nav_wall_flip = (v <= 0) ? 0 : (v >= 3 ? 3 : (v >= 2 ? 2 : 1));
+            }
+            s_nav_flip_hold = 600;
+            if ((e2 = getenv("TLS_NAV_WALL_FLIP_HOLD")) && *e2) {
+                int v = atoi(e2);
+                s_nav_flip_hold = (v <= 0) ? 0 : (v >= 6000 ? 6000 : v);
             }
             if (s_nav_wall_flip) {
                 printf("[Nav] wall flip: at a WALL escape the latched side is NEGATED and held for one "
                        "60-frame window - %s (TLS_NAV_WALL_FLIP=%d)\n",
-                       s_nav_wall_flip >= 2 ? "EVERY free" : "ONE SHOT (first escape only)",
+                       s_nav_wall_flip >= 3 ? "ONE SHOT + HOLD (first escape, then the side is held)"
+                        : (s_nav_wall_flip >= 2 ? "EVERY free" : "ONE SHOT (first escape only)"),
                        s_nav_wall_flip);
+                if (s_nav_wall_flip >= 3)
+                    printf("[Nav] wall flip hold: the flipped side is written on every poll for %d "
+                           "frame(s), so the 60-frame re-decision cannot undo it (TLS_NAV_WALL_FLIP_HOLD)\n",
+                           s_nav_flip_hold);
                 fflush(stdout);
             }
             s_nav_pf_straight = 0;
@@ -2439,15 +2461,28 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                          * local positive on the FIRST throw and a self-defeat after that: it negates the
                          * side at every free, so the third window is the away side again and the wall
                          * loop re-forms. `=2` keeps that measured every-free behaviour as its own arm. */
-                        if (fdx * fdx + fdz * fdz <= 100.0f && (s_nav_wall_flip >= 2 || s_nav_wall_flips == 0)) {
+                        if (fdx * fdx + fdz * fdz <= 100.0f && (s_nav_wall_flip == 2 || s_nav_wall_flips == 0)) {
                             s_nav_sign = -s_nav_sign;
                             s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
                             s_nav_wall_flips++;
                             printf("[Nav] f%d WALLFLIP %d (%s): at (%.1f,%.1f) err %.1f - sign -> %d, "
                                    "lateral %+.0f (the side that walked him in is barred for the window)\n",
                                    frame, s_nav_wall_flips,
-                                   s_nav_wall_flip >= 2 ? "every free" : "one shot",
+                                   s_nav_wall_flip >= 3 ? "one shot + hold"
+                                    : (s_nav_wall_flip >= 2 ? "every free" : "one shot"),
                                    px, pz, err, s_nav_sign, s_nav_lat);
+                            /* THE HELD SIDE (2026-11-26, 5z 27cn 34). Flip once, then lock the stick to
+                             * the flipped side for n frames: §27cn 33 measured that the first window is
+                             * won by the flip and the second is lost to the 60-frame re-decision, so
+                             * this grade removes the re-decision instead of changing its rule. */
+                            if (s_nav_wall_flip >= 3 && s_nav_flip_hold > 0) {
+                                s_nav_flip_side = s_nav_sign;
+                                s_nav_flip_left = s_nav_flip_hold;
+                                s_nav_flip_next = frame + 60;
+                                printf("[Nav] f%d WALLHOLD armed: side %+d written on every poll for %d "
+                                       "frame(s) from (%.1f,%.1f) - no 60-frame decision can negate it\n",
+                                       frame, s_nav_flip_side, s_nav_flip_left, px, pz);
+                            }
                             fflush(stdout);
                         }
                     }
@@ -2977,6 +3012,33 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
     if (s_nav_wall_hold && !s_nav_sweep_on && !s_nav_hdg_active) {
         f32 whx = px - 171.1f, whz = pz + 482.9f;
         if (whx * whx + whz * whz <= 16.0f) sx = 0.0f;
+    }
+
+    /* THE HELD SIDE (2026-11-26, 5z 27cn 34; part of `TLS_NAV_WALL_FLIP=3`). While the hold runs, the law's
+     * lateral is replaced by the side the flip chose - on every poll, because the pad is written ~2.15 times
+     * per guest frame and a `first`-gated override is undone by the next one (5z 27bc, the same trap §27cn 32
+     * documented). `err` still decides WHETHER a lateral is wanted: with the bearing inside the deadband the
+     * law would be walking straight and the hold does not invent a turn. A sweep or the heading leg owns the
+     * pad while it runs, and the hold waits for it without spending frames, so the count is frames of actual
+     * control. This block sits after the wall hold on purpose: the flip that starts a hold came off the wall,
+     * and the wall hold's `sx = 0` would otherwise cancel it on the frames he is still near the coordinate. */
+    if (s_nav_flip_left > 0 && !s_nav_sweep_on && !s_nav_hdg_active) {
+        sx = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_flip_side : 0.0f;
+        if (first) {
+            if (--s_nav_flip_left == 0) {
+                const f32 hdx = s_nav_tx - px, hdz = s_nav_tz - pz;
+                printf("[Nav] f%d WALLHOLD done after %d frame(s) at (%.1f,%.1f): the flipped side %+d "
+                       "was held, d(leg)=%.1f - the law resumes\n", frame, s_nav_flip_hold, px, pz,
+                       s_nav_flip_side, sqrtf(hdx * hdx + hdz * hdz));
+                fflush(stdout);
+                s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+            } else if (frame >= s_nav_flip_next) {
+                s_nav_flip_next = frame + 60;
+                printf("[Nav] f%d WALLHOLD %d left, side %+d at (%.1f,%.1f) err %.1f d(leg)=%.1f\n",
+                       frame, s_nav_flip_left, s_nav_flip_side, px, pz, err, dist);
+                fflush(stdout);
+            }
+        }
     }
 
     /* IGNORE THE WALL (2026-11-26, 5z 27cn 30; opt-in `TLS_NAV_POSTFREE_STRAIGHT=<n>`, default OFF). The
