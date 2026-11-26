@@ -3,6 +3,35 @@
 ## NEXT SESSION — START HERE
 
 
+> 📌 **MESSAGE TO THE NEXT SESSION (2026-11-27, forty-second session entry point — THE HOLD'S END IS NOW A MEASURED KNOB WITH THREE POINTS AND THREE NEGATIVES, AND THE MECHANISM IS THE ONE §27cn 19 FITTED YEARS AGO IN THE OTHER REGISTER: **the release works, the law it releases to cannot leave the channel.** `HOLD=300` frees the flipped law at the ANCHOR with the bearing CLOSED and re-forms the pocket loop (end **245.5 u** from the passage); releasing **35 frames** in puts him **on the wall by +120 frames** (the held window's own 35 frames are the only part of that run that approached the passage, 65.6); releasing on the **leg-4 advance** — new arm `TLS_NAV_WALL_FLIP_RELEASE`, which fires at **f16 705, `(166.1,-546.5)`, `|err|` 80.4, 140 hold frames unspent, polarity restored, passage 43.3 u away with its leg LIVE** — hands him back to a law whose lateral swings the **yaw 36 deg** while the **DISPLACEMENT stays on `hd 53.1 / -126.9`**, so he shuttles anchor↔pocket and JAMs. The untested candidate is (iii): **a heading leg armed at the release frame.**)**
+>
+> **1. STATE.** Runner **`3C47D520…`** (143 317 887 B) / DLL **`5ABF3930…`**, **gate PASS attempt 1 at the unchanged references** three times this session (`logs_ap/gate_fliprel.log` for `BB19DC40`, `gate_fliprel3.log` for **`3C47D520`**, `gate_fliphold.log` for `BE13614E` — every one: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), `mission_check` PASS, tracked tree clean (this block's own commit rides one ahead), no `tls_runner` alive, every arm inert with its variables unset. **`AGENTS.md` is 65 140 B against the 65 244 cap — REPLACE text, never append.** Read **§27cn 37** first, then 36 (the crossing defect), 35 (the hold's length) and 34 (the held side).
+>
+> **2. THE ARMS, all default OFF and scrub-listed in `shot_arm.ps1`, `invariant.ps1` and `nav_auto.ps1`, armed only through `-ArmEnv`.** `TLS_NAV_WALL_FLIP` = **0 off / 1 one shot / 2 every free / 3 one shot + HOLD**; `TLS_NAV_WALL_FLIP_HOLD=<n>` (1..6000, default 600); **new `TLS_NAV_WALL_FLIP_RELEASE=<deg>`** (1..180): the hold also ends on the first `|err|` past `<deg>` after a **30-frame DWELL** inside the deadband (latched — a crossing is not a dwell), and at that frame **the polarity the flip overwrote is put back** and the law's 20-frame lateral latch is refreshed with the law's own formula. `TLS_NAV_POSTFREE`, `_ADV`, `_TO`, `TLS_NAV_POSTFREE_STRAIGHT` unchanged.
+>
+> **3. THE FOUR-ARM TABLE (§27cn 37 5), one landing, one throw (46.5 u at f16 245, `err -45.8`), control = `WALL_HOLD=1` only:**
+>
+> | | control | full hold 600 | HOLD=300 | release at the advance | release at f16 280 |
+> |---|---|---|---|---|---|
+> | first-60 `d(target)` | +47.1 | +12.4 | +12.4 | +12.4 | +12.4 |
+> | wall return | +206 | +2 676 | +4 214 | **+3 396** | +146 |
+> | legs REACHED | 1/9 | 3/9 | 3/9 | **3/9** | 1/9 |
+> | passage / corridor | 66.2 / 142.2 | **42.7 / 126.7** | 42.7 / 126.7 | 42.7 / 126.7 | 65.6 / 143.0 |
+> | end / `d(passage)` | wall / 106.4 | pocket / 56.4 | (3.7,-420.5) / **245.5** | pocket / **53.9** | wall / 106.4 |
+> | path | 3 177.1 | 2 532.9 | 4 160.2 | 3 507.3 | 3 023.1 |
+>
+> **4. THE MECHANISM, three parts, each measured.** (i) **`s_nav_sign` is the err→lateral POLARITY, not the side** — the leg law is `lat = err > 0 ? -s_nav_sign : s_nav_sign` — so the flip changes *which way a bearing maps to a stick*, and **a natural hold end restores the stick and not the law**; a frame-count release can only choose WHEN the flipped law resumes (35 frames → the wall; 300 → the anchor with `|err|` 9.9, lateral 0 where forward is inert). (ii) **The held side is the only thing that moves him along the channel**: 600 frames of it walked the throw **139.5 u** and put him 88.8 u from the wall against the control's 6.5, with 42.7/126.7. (iii) **The recorded law cannot leave the channel**: released at the leg-4 advance with the passage 43.3 u away and its leg live, `hd` stays on **53.1 / -126.9** (the §27cn 19 axis, +52.3/232.3) while `lx` swings the yaw 149.5 → 140.1 → 120.0 → 156.5, and he shuttles `(187.6,-530.4)` ↔ `(136.3,-564.5)` — the passage is **105 deg off** the axis, which is why the shared minima `42.7 / 126.7` are geometry and not a result.
+>
+> **5. WHAT TO DO FIRST — candidate (iii), one line, build + gate + one arm.** At the **release frame** (f16 705 at this landing) set the **heading leg's phase and bearing** — `157`, the passage's approach bearing — with `TLS_NAV_HDG`'s own machinery (`_DASHLAT`/`_PULSE`/`_NOTURN` are the measured shapes; a **walked turn delivers a bearing** in 96 frames, §27cn 28) **instead of** handing back the lateral. It is the one shape none of this session's three points used, and the release frame is the first time a wall arm has stood 43.3 u from the passage with `d(leg)` aimed at it and 140 hold frames in hand. Name it as a grade of the release (`TLS_NAV_WALL_FLIP_RELEASE=<deg>` + `TLS_NAV_HDG_AT_RELEASE=157`), default OFF, scrub-listed. **Do NOT re-run** the three release points, `HOLD=300`, the §34 pair, `nav_fliphold2`, or the four recorded wall arms — and **read the landing first**: the last four runs at this arm all drew `(97.5,-182.9)`, so the control `nav_rel_ctrl1` is a cheap comparator, but **the arm must reproduce its 2 246-row inert prefix (worst gap 0.000) before the pair counts**.
+>
+> **6. THE INSTRUMENTS THAT WORK, and the two that bit.** `logs_ap/_probe_rel1.ps1 -Phase ctrl|arm -Want '97.5,-182.9'` (one arm, landing check; **`Out-Host` in its child call is load-bearing** — without it the child's console output becomes the function's return value and a matched pair prints `NOT MATCHED`); `logs_ap/_pair35.py <ctrl> <arm> <throw frame>` (frame-matched pair **with the wall return**); `_wall_arms.py` (one metric per arm, end distance separate); `_probe_hold300.ps1` (an env-only arm, no build). `nav_freeze` is cadence-scaled. **A release rule must be a DWELL, and the dwell must LATCH**: the first build released 35 frames in (the flip spins the bearing through the 12 deg deadband in ~8 frames), and a plain consecutive counter never fires because the dwell's own re-open is gradual (11.9 → 12.2 → 30.6 → -80.4).
+>
+> **7. RULES.** (i) **A hand-back is only as good as the law it hands back to** — read it on `hd`, not on `lx`. (ii) **Three points on a knob and three negatives settle the knob** (lxxvi). (iii) **An arm's own end frame can be the staging point** (lxxvii). (iv) **A closed bearing is a dwell, not a crossing** (lxxii). (v) **A hold's natural end restores the stick, not the law** (lxviii). (vi) **`-replace` on a source file is a case-insensitive global unless told otherwise** — this session's typo fix uppercased every `latched` (identifiers included), and the recovery was **restore from `HEAD` + re-apply the edits**, with the damaged copy kept at `logs_ap/keep_replacements_latched_damage.c`; copy aside first, and verify with `gcc -fsyntax-only` before rebuilding.
+>
+> **8. FILES.** `logs_ap/nav_rel_arm3.log` (release at the advance, 10 000 per-frame rows), `nav_rel_arm1.log` (release at f16 280), `nav_hold300_1.log`, `nav_fliphold1.log` (the 600 hold), `nav_rel_ctrl1.log` (the control on `BB19DC40`, row-identical to §34's control on `BE13614E` for 10 000 rows); consoles `_rel_arm3_console.txt`, `_rel_arm1_console.txt`, `_rel_ctrl1_console.txt`, `_hold300_console.txt`; gates `gate_fliprel.log`, `gate_fliprel3.log`, `gate_fliphold.log` (+ `.summary.tsv` each); tools `logs_ap/_probe_rel1.ps1`, `_probe_hold300.ps1`, `_pair35.py`, `_wall_arms.py`, `_pair34.py`, `_postfree.py`; `tools/nav_auto.ps1 -Fps -ArmEnv`, `tools/nav_freeze.ps1`. Runners `3C47D520` / `BB19DC40` / `BE13614E`, DLL `5ABF3930`.
+
+---
+
 > 📌 **MESSAGE TO THE NEXT SESSION (2026-11-26, forty-first session entry point — THE HELD SIDE IS THE FIRST ARM THAT LEAVES THE WALL, AND IT IS A PAIRED MEASUREMENT: `TLS_NAV_WALL_FLIP=3` + `TLS_NAV_WALL_FLIP_HOLD=600` walks the same 46.5 u throw **139.5 u**, puts him **88.8 u from the wall where the control is 6.5**, reaches **legs 2/9 and 3/9 where the control reaches one**, and gives **passage 42.7 against 66.2** and **corridor 126.7 against 142.2**. Its FIRST window still RISES (+12.4 against the control's +47.1), so the side is LOCAL and the hold is a trajectory lever — and he ends in the pocket jam. Two instrument faults were fixed on the way, and this build MOVED THE LANDING, so wall A/Bs must be paired by the f14 000 sample.)**
 >
 > **1. STATE.** Runner **`BE13614E…`** / DLL **`5ABF3930…`**, **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_fliphold.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), `mission_check` PASS, tracked tree clean (this block's own commit rides one ahead), no `tls_runner` alive, every arm inert with its variables unset. **`AGENTS.md` is at the 65 244 B cap — REPLACE text, never append.** Read **§27cn 34** first, then 33 (the graded flip), 31-32 (the flip and the straight negative) and 30 (the corpus tally).
@@ -26949,3 +26978,117 @@ Over those 60 frames the control's `d(target)` **rose 42.8 → 69.4** (+26.6, th
 **10. Rules this section adds.** (lxiv) **A hold is a trajectory lever, not a window lever** — 600 frames moved him 139.5 u where 60 frames moved 30.5; the first-window metric cannot see it. (lxv) **A build moves the landing** — `BE13614E` never drew the canonical sample, so the recorded arms stopped being comparators, and the paired control had to be re-run on the same binary until it drew the same sample (three attempts). (lxvi) **An instrument's window must be in the units the log reports** — 40 samples is not 40 frames, and a cadence-1 run turns that into a false freeze. (lxvii) **A table cell can be the wrong quantity**: 90.0 was an end distance sitting in a closest-approach column, and it survived two sections because it looked plausible.
 
 **11. Files.** `logs_ap/nav_fliphold1.log`, `nav_fliphold3.log` (arm, 10 000 per-frame rows each), `nav_hold_ctrl2.log` (the paired control, same landing), `nav_hold_ctrl1.log` (control at `(9.8,139.0)`), `nav_fliphold2.log` (void: input-ignored start); `logs_ap/gate_fliphold.log` (+ `.summary.tsv`); tools **`logs_ap/_wall_arms.py`** (the whole table from the rows, end distance separate), `_postfree.py` (per-free + per-WALLHOLD windows), `_pair34.py` (the frame-matched pair); `tools/nav_freeze.ps1` (cadence-scaled window). Runner `BE13614E`, DLL `5ABF3930`.
+
+**35. SHORTENING THE HOLD IS NOT THE RELEASE, AND THE ARM'S OWN CODE SAYS WHY: THE FLIP CHANGES THE LAW'S POLARITY, NOT JUST THE STICK, SO A NATURAL HOLD END RESUMES THE FLIPPED LAW. `HOLD=300` therefore releases at the ANCHOR with the BEARING CLOSED — lateral 0, forward inert — jams there, is swept, re-reaches legs 2/9 and 3/9, and then walks into the pocket again: `42.7 / 126.7` to the digit like the 600 arm, but an end **245.5 u** from the passage, the worst of any wall arm.** (2026-11-26, forty-first session, first part)
+
+**1. Why this arm needed no build.** §6(b)(ii) — "hold N shorter (300) so the release lands before the pocket" — is **already in `BE13614E`** as `TLS_NAV_WALL_FLIP=3` + `TLS_NAV_WALL_FLIP_HOLD=300`, so it is an **env-only** arm, and §34's own paired control applies unchanged: same binary, same landing, and the arm is inert until the free so a matched f14 000 sample is a matched prefix. The one condition was the landing lottery, and this run drew it first try.
+
+**2. The run.** `nav_hold300_1` = `WALL_HOLD=1` + `WALL_FLIP=3` + `WALL_FLIP_HOLD=300`, `--fps 16`, cadence 1, 24 000 frames, **handover 1 680**, `nav_freeze` **PASS** (357.8 u over the first 2 400 driven samples), exit 0, 10 000 rows. **f14 000 at `(97.5,-182.9)` — MATCHED** (`nav_hold_ctrl2`, §34). Same WAYPOINT 1/9 (f15 705), same JAM (f16 065 at `(171.1,-482.9)`), same **46.5 u** throw at f16 245 from `(147.3,-522.8)`, `err -45.8`, and the same first 60 frames to the digit: **25.5 → 37.9 (+12.4)**.
+
+**3. What the shorter hold changed, in three log lines and the rows around them.**
+
+```
+[Nav] f16544 WALLHOLD done after 300 frame(s) at (185.4,-532.0): the flipped side -1 was held, d(leg)=28.5 - the law resumes
+[Nav] f16785 JAM at (184.1,-533.0) - 0.1 units in 180 frames; spiralling (dir 1)
+[Nav] f16965 sweep FREED him: 46.5 units in 60 frames at (144.8,-517.1)
+```
+
+At the hold's end `|err|` is **9.9**, i.e. **inside the 12 deg deadband** — the held lateral had been **0** for its last window — and the position is the **anchor** (`189.9,-528.6` at f16 745), where a 240-frame and a 900-frame dash both moved **9.4 u** (§27cn 28). So the arm hands the stick back as "walk straight" at the one coordinate where straight does nothing: he turns in place, the JAM fires, and the sweep throws him 46.5 u for the second time.
+
+**4. And then the loop re-forms, from the other side.** Legs **2/9 f17 163** (`d=17.8`) and **3/9 f17 231** (`d=9.4`) are still reached, so three legs again; the rail then puts leg 4/9 on the passage, and the law walks him into the pocket `(136.2,-564.5)` at **f17 591** (JAM, freed f17 771 by 45.0 u), leg 4/9 **TIMES OUT at f23 231 from `(26.5,-302.2)` d=324.7**, and the run ends `(3.7,-420.5)`, **path 4 160.2, net 255.4**.
+
+**5. The paired table, three arms, one metric each.**
+
+| | control (`WALL_HOLD=1`) | arm `=3 HOLD=600` (§34) | arm `=3 HOLD=300` |
+|---|---|---|---|
+| first-60 `d(target)` | 25.5 → 72.6 (**+47.1**) | 25.5 → 37.9 (**+12.4**) | 25.5 → 37.9 (**+12.4**) |
+| wall return | +206 frames | +2 676 | **+4 214** |
+| legs REACHED | 1/9 | 3/9 | 3/9 |
+| closest passage / corridor | 66.2 / 142.2 | 42.7 / 126.7 | **42.7 / 126.7** |
+| end / path | `(160.5,-481.7)` / 3 154.2 | `(142.3,-549.4)` / 2 532.9 | `(3.7,-420.5)` / 4 160.2 |
+| end `d(passage)` | 106.4 | 56.4 | **245.5** |
+
+**6. Why the length cannot be the lever, stated as code.** The leg law's lateral is `lat = err > 0 ? -s_nav_sign : s_nav_sign`: **`s_nav_sign` is the err→lateral POLARITY, not the side.** §27cn 34's flip **negates the polarity** at the escape, and **nothing restores it** — a natural hold end only stops *writing* `sx`. So whichever frame the hold stops on, the stick it hands back belongs to the **flipped law**, i.e. the pole that was chosen for the bearing at the throw. Shortening the hold therefore chooses *when* the flipped law resumes, not *which law*: at 300 it resumed with the bearing closed, at the anchor; at 600 it resumed 160 frames later, past the leg-4 advance, with `err -80.4` and the passage as the target, and the same pole walked him into the pocket (f17 591 here, f17 065 there). **Both lengths end in the pocket; the difference is the frame and the coordinate, not the side.**
+
+**7. Rules this section adds.** (lxviii) **A hold's natural end restores the STICK, not the LAW**: an arm that changes a *persistent* bit must say who changes it back, or its "end" is only a pause. (lxix) **Two arms sharing a minimum to the digit are not sharing a route** — `42.7 / 126.7` is the channel's own geometry, visited by both; a minimum is a place, not a path. (lxx) **A frame-count release can land inside the deadband**, where it means "walk straight" — and a straight stick at the anchor is the documented inert state. (lxxi) **The strongest anti-wall number in the corpus is not a route**: `+4 214` frames away from the wall beat every recorded arm and still ended 245.5 u from the passage.
+
+**8. Files.** `logs_ap/nav_hold300_1.log` (10 000 per-frame rows) + `logs_ap/_hold300_console.txt`; driver **`logs_ap/_probe_hold300.ps1`** (one arm, landing check against the §34 control); control `nav_hold_ctrl2.log`; tools **`logs_ap/_pair35.py`** (new: frame-matched pair printer with the wall return, generalising `_pair34.py`), `_wall_arms.py`. Runner `BE13614E` — **no build in this part**: the arm already existed.
+
+**36. THE RELEASE IS A POINT, NOT A FLAG — AND THE FIRST RULE FIRED AT A DEADBAND CROSSING 35 FRAMES IN, WHICH HANDED THE RECORDED LAW BACK SO EARLY THAT IT PUT HIM ON THE WALL IN 120 FRAMES. The 35 frames of held side are the only part of that run that came near the passage; everything after them is the 540-frame wall loop, to the frame.** (2026-11-26, forty-first session, second part)
+
+**1. The arm, and the build.** `TLS_NAV_WALL_FLIP_RELEASE=<deg>` (**default OFF**, scrub-listed in `shot_arm.ps1`, `invariant.ps1` and `nav_auto.ps1`; armed only through `-ArmEnv`): the hold also **ends** on the first frame where `|err|` re-opens past `<deg>` after the bearing has closed, and at that frame the **polarity the flip overwrote is put back** (`s_nav_sign = s_nav_sign_pre_flip`, saved at the flip) and the law's 20-frame lateral latch is refreshed with the law's own formula — without that refresh the stale flipped side stays on the stick for up to 19 frames, a third of a window. Runner **`BB19DC40…`** (143 317 852 B), **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_fliprel.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344).
+
+**2. The build is inert by test, not by hash.** The new build's control (`nav_rel_ctrl1`, landing `(97.5,-182.9)`, handover 1 680, `nav_freeze` PASS, exit 0) is **identical to §34's `nav_hold_ctrl2` on `BE13614E` at all 10 000 `[Nav]` rows until f21 129** (first position gap > 0.5 u), so a build that "moved the landing" this time moved nothing at all — and the §34 control is still a comparator for arms at this landing. That is the check §27cn 34 3 asked for, done the cheap way.
+
+**3. The run, and what the rule did.** `nav_rel_arm1` = the same arm as §34 (`WALL_HOLD=1` + `WALL_FLIP=3` + `HOLD=600`) **+ `RELEASE=45`**, same landing, same JAM (f16 065), same **46.5 u** throw from `(147.3,-522.8)`, and the same first-60 as every wall arm at this landing: **25.5 → 37.9 (+12.4)**. Then:
+
+```
+[Nav] f16280 WALLHOLD RELEASE at (164.9,-520.1): |err| 123.4 re-opened past 45 after the bearing closed,
+      565 frame(s) of the hold unspent - polarity restored to +1, lateral -1, the recorded law resumes, d(leg)=25.4
+```
+
+**35 frames into a 600-frame hold.** The cause is in the bearing, not the rule's arithmetic: the flip spins the yaw `-45.8` (f16 245) → `+158.3` (f16 305), so `|err|` **crosses the 12 deg deadband for about eight frames** on its way to the other side (f16 271-279: `-7.3, -3.1, 0.3, 2.9, 5.0`), and a rule that accepts *any* frame inside the deadband as "the bearing closed" then sees the next frame's `123.4` as a re-open. **The dwell the arm was built for is 186 frames long** (f16 485-670, `|err|` 11.3/9.9/10.4/11.9).
+
+**4. What handing the law back 35 frames in did — and it is the recorded loop, to the frame.** By **f16 365** he is **7.9 u** from the wall, by **f16 545 he is the wall** (`171.1,-482.9`), and from there the run is the §27cn 29 loop: **13 JAMs** (f16 605 → 23 865, one every ~540 frames), **12 frees**, leg 2/9 **TIMED OUT at f21 705**, end **`(160.5,-481.7)` on the wall**, path **3 023.1**, closest passage **65.6**, closest corridor **143.0**, **legs 1/9** — the control's outcome in a slightly different order, and its end is the control's own end to 0.3 u.
+
+| | control (`WALL_HOLD=1`) | arm, release fired at f16 280 (§36) | arm, full hold 600 (§34) |
+|---|---|---|---|
+| first-60 `d(target)` | 25.5 → 72.6 (**+47.1**) | 25.5 → 37.9 (**+12.4**) | 25.5 → 37.9 (+12.4) |
+| wall return | +206 frames | **+146** | +2 676 |
+| legs REACHED | 1/9 | 1/9 | **3/9** |
+| closest passage / corridor | 66.2 / 142.2 | 65.6 / 143.0 | **42.7 / 126.7** |
+| end | `(159.8,-481.9)` | **`(160.5,-481.7)`** | `(142.3,-549.4)` |
+| path | 3 177.1 | 3 023.1 | 2 532.9 |
+
+**5. The one number that says what the hold is.** The arm's **closest approach to the passage, 65.6, was measured at f16 271 — inside the 35 frames of held side**, before the release. The held side is the only thing in this run that approached the passage, and the release cut it off; everything after it is the wall loop. **The hold's benefit is its DURATION** — which is exactly why §6(b) is a question about *where* the hold ends, and why the answer cannot be "as early as possible".
+
+**6. Rules this section adds.** (lxxii) **A closed bearing is a DWELL, not a crossing** — a 12-deg deadband crossed in 8 frames while the yaw turns 200 deg is a pass-through, and a release rule must measure the dwell (this build's rule was fixed the same session to require **30 consecutive frames** inside the deadband; see §37). (lxxiii) **The hold's benefit is its duration**, measured: 35 frames of it end on the wall, 460 are the point under test. (lxxiv) **A comparator across a build is proven by rows, not by a hash**: the release build's own control reproduced §34's control at all 10 000 rows, so the pair stayed valid through a rebuild — and the harness's stored control returned a transcript, not a landing, until `Out-Host` was added (`$ctrl -eq $arm` compared a string with a console log and printed `NOT MATCHED` on a matched pair).
+
+**7. Files.** `logs_ap/nav_rel_arm1.log` (10 000 rows) + `logs_ap/_rel_arm1_console.txt`; `nav_rel_ctrl1.log` (control, same build, same landing) + `logs_ap/_rel_ctrl1_console.txt`; driver **`logs_ap/_probe_rel1.ps1`** (`-Phase ctrl|arm|both`, `-Release <deg>`, landing check); `logs_ap/gate_fliprel.log` (+ `.summary.tsv`); tools `logs_ap/_wall_arms.py`, `logs_ap/_pair35.py`. Runner `BB19DC40`, DLL `5ABF3930`.
+
+**37. THE LATCHED RELEASE FIRES ON THE LEG-4 ADVANCE, AS DESIGNED — AND THE HAND-BACK STILL CANNOT LEAVE THE CHANNEL. The law's lateral swings the YAW through 36 deg after the release while the DISPLACEMENT stays on `hd 53.1 / -126.9`, the channel's own axis, so he shuttles between the ANCHOR `(187.6,-530.4)` and the POCKET `(136.3,-564.5)` and the passage, 43.3 u away with its leg LIVE, is 105 deg off that axis. Three release points, three negatives: the knob is settled, and the untested candidate is (iii), a heading leg armed AT the release frame.** (2026-11-26/27, forty-first session, third part)
+
+**1. The arm, and the build.** The dwell rule is **latched** (30 consecutive frames inside the deadband; §27cn 36's crossing defect and the counter trap both fixed): runner **`3C47D520…`** (143 317 887 B), **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_fliprel3.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344).
+
+**2. The pair is matched twice over.** `nav_rel_arm3` = `WALL_HOLD=1` + `WALL_FLIP=3` + `HOLD=600` + **`RELEASE=45`**, same landing `(97.5,-182.9)`, handover 1 680, `nav_freeze` PASS, exit 0, 10 000 rows — and its **inert prefix is identical to the control at all 2 246 rows up to the throw (worst gap 0.000)**, so the comparator is not a landing match but a frame match: the arm's first event IS the throw.
+
+**3. The release, and it fires where §27cn 34's rows said it would.**
+
+```
+[Nav] f16705 WAYPOINT 3/9 reached at (166.1,-546.5) d=10.0 (r=10, leg 18 frames) -> next (186.0,-585.0) r15
+[Nav] f16705 WALLHOLD RELEASE at (166.1,-546.5): |err| 80.4 re-opened past 45 after a dwell inside the deadband,
+      140 frame(s) of the hold unspent - polarity restored to +1, lateral +1, the recorded law resumes, d(leg)=43.3
+```
+
+**The same frame the rail puts leg 4/9 on the passage.** 140 of 600 hold frames unspent, the polarity back to `+1`, the lateral refreshed to `+1` (the law's own rule for `err -80.4`), and the passage **43.3 u** away with its own leg live: this is the staging point §6(b)(iii) asks for, reached by a working arm.
+
+**4. What the recorded law did with it — and it is not the pocket at once, it is the channel.** The next 540 frames, from the rows:
+
+| frame | position | `lx` | `err` | `yaw` | `hd` |
+|---|---|---|---|---|---|
+| f16 705 (release) | `(166.1,-546.5)` | +1 | −80.4 | 149.5 | −126.9 |
+| f16 765 | `(176.5,-538.7)` | +1 | +115.3 | 140.1 | **53.1** |
+| f16 825 | **`(187.6,-530.4)`** — the ANCHOR | −1 | +128.7 | 120.0 | **53.0** |
+| f16 861 (corridor min) | `(174.1,-540.6)` | −1 | −68.1 | 131.8 | −126.9 |
+| f16 900 | `(153.0,-556.3)` | −1 | −102.1 | 156.5 | −126.9 |
+| f17 245 (JAM) | **`(136.3,-564.5)`** — the POCKET | +1 | −120.1 | −122.4 | −127.5 |
+
+**The lateral works — the yaw swings 149.5 → 140.1 → 120.0 → 156.5, 36 deg — and the displacement does not: `hd` is 53.1 / 53.0 up the channel and −126.9 down it, which is §27cn 19's fitted axis (+52.3 / 232.3 deg) to within a degree.** So the law shuttles him between the anchor and the pocket, **126.4 u apart along the channel**, and never off it; the passage is 105 deg off that axis (§27cn 20), so at 43.3 u it is unreachable in the only direction the stick has. Then the usual: JAMs at the pocket (f17 245, f17 785, f18 505, f20 665), one at the wall (f19 945), frees of 40.8-54.1 u, **leg 4/9 TIMED OUT at f22 705 from `(11.9,-448.5)` d=221.3**, end **`(136.2,-564.5)`** in the pocket, **path 3 507.3**.
+
+**5. The four-arm table, one metric each, all at one landing.**
+
+| | control | full hold 600 (§34) | HOLD=300 (§35) | release at the advance (§37) | release at f16 280 (§36) |
+|---|---|---|---|---|---|
+| first-60 `d(target)` | +47.1 | +12.4 | +12.4 | +12.4 | +12.4 |
+| wall return | +206 | +2 676 | +4 214 | **+3 396** | +146 |
+| legs REACHED | 1/9 | 3/9 | 3/9 | **3/9** | 1/9 |
+| closest passage / corridor | 66.2 / 142.2 | **42.7 / 126.7** | 42.7 / 126.7 | 42.7 / 126.7 | 65.6 / 143.0 |
+| end | wall `(159.8,-481.9)` | pocket `(142.3,-549.4)` | `(3.7,-420.5)` | **pocket `(136.2,-564.5)`** | wall `(160.5,-481.7)` |
+| end `d(passage)` | 106.4 | 56.4 | 245.5 | **53.9** | 106.4 |
+| path | 3 177.1 | 2 532.9 | 4 160.2 | 3 507.3 | 3 023.1 |
+
+**6. What this settles, and what it leaves.** (i) **The hold's END is not a route lever on this controller**: hand back at 35 frames and he is on the wall by +120; at 300 he is at the anchor with the bearing closed and re-forms the pocket loop; at 460, on the leg-4 advance with the passage live 43.3 u away, he oscillates along the channel into the pocket. All three share the same minima (`42.7 / 126.7`), because the minima are the channel's geometry, not the arm's. (ii) **The one shape none of them used is §6(b)(iii)**: a **heading leg** armed at the release frame — §27cn 28/29 measured that a walked turn DELIVERS a bearing (63.8 → 156.2 in 96 frames) while the straight dash cannot move him past the anchor (9.4 u in 240 and in 900), and the release frame is the first time a wall arm has stood 43.3 u from the passage with `d(leg)` aimed at it and 140 hold frames in hand. The arm to build is one line: at the release, set the heading leg's phase and bearing (157, the passage's approach bearing from §27cn 15-17) instead of just handing back the lateral. (iii) **The polarity restore is still right** — leaving the flip in place would run the away side for a target it was not chosen for — but the restore cannot be the whole answer, because the law it restores lives on a one-dimensional rail.
+
+**7. Rules this section adds.** (lxxv) **A hand-back is only as good as the law it hands back to** — and "the recorded law" was measured here swinging the stick 36 deg of yaw while the displacement stayed on one axis, so a control hand-back must be read on `hd`, not on `lx`. (lxxvi) **Three points on a knob and three negatives settle the knob** — 35, 300 and 460 frames fail in three different ways, and the shared minima are geometry, not evidence of a neutral arm. (lxxvii) **An arm's own end frame can be the staging point**: f16 705 is the first time the rail's passage leg is live with the character 43.3 u out, and that is where the next primitive has to be armed — not at a landing, not at a throw, and not by re-running the pair.
+
+**8. Files.** `logs_ap/nav_rel_arm3.log` (10 000 rows) + `logs_ap/_rel_arm3_console.txt`; control `nav_rel_ctrl1.log`; driver `logs_ap/_probe_rel1.ps1`; `logs_ap/gate_fliprel3.log` (+ `.summary.tsv`); tools `logs_ap/_wall_arms.py`, `logs_ap/_pair35.py`. Runner `3C47D520`, DLL `5ABF3930`.

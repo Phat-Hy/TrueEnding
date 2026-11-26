@@ -1334,6 +1334,22 @@ static int   s_nav_flip_hold = 600;      /* TLS_NAV_WALL_FLIP_HOLD: frames to ho
 static int   s_nav_flip_left = 0;        /* frames of the hold left */
 static int   s_nav_flip_side = 0;        /* the side the hold is on (+1 / -1) */
 static int   s_nav_flip_next = 0;        /* next frame at which to log the hold's progress */
+/* THE HOLD'S RELEASE (2026-11-26, 5z 27cn 35-37; `TLS_NAV_WALL_FLIP_RELEASE=<deg>`, default OFF).
+ * §27cn 34's own pair says where the arm fails and it is not at the wall: 460 frames into the hold the rail
+ * advances leg 4/9 onto the PASSAGE `(186,-585)` (f16 705), `err` re-opens from +9.9 to **-80.4**, and the
+ * hold keeps writing the side it chose for the OLD bearing **-1** - the away side for this one - so the next
+ * 400 frames walk him to the pocket `(136.2,-564.5)`. Releasing the hold alone would change nothing, and that
+ * is the part worth stating: `s_nav_sign` is the err->lateral POLARITY, the flip negated it at the escape, and
+ * the law's lateral for `err<0` is `+s_nav_sign`, i.e. still `-1`. So this arm is release AND restore: end the
+ * hold on the first frame `|err|` re-opens past the threshold AFTER A DWELL (30 consecutive frames inside the
+ * deadband, latched - a crossing is not a dwell, §27cn 36), put back the polarity the flip overwrote, and
+ * hand the stick to the RECORDED law. The dwell latch is load-bearing: the measured dwell ends with a GRADUAL
+ * re-open (11.9 -> 12.2 -> 30.6 -> -80.4 over 300 frames), so a counter that resets on leaving the deadband
+ * is always 0 at the frame the threshold is passed (§27cn 37). */
+static int   s_nav_flip_release = 0;     /* TLS_NAV_WALL_FLIP_RELEASE: deg; 0 = run the full hold */
+static int   s_nav_flip_closed = 0;      /* consecutive frames |err| has been inside the deadband */
+static int   s_nav_flip_dwelt = 0;       /* the bearing has DWELT inside the deadband (latched) */
+static int   s_nav_sign_pre_flip = 0;    /* the polarity the flip overwrote (restored at the release) */
 /* IGNORE THE WALL (5z 27cn 30, second shape): n frames of STRAIGHT stick after a WALL escape, so the
  * throw is walked out instead of being curved back in. Overrides the law's lateral and nothing else. */
 static int   s_nav_pf_straight = 0;      /* TLS_NAV_POSTFREE_STRAIGHT: frames of straight run after a WALL escape */
@@ -1566,6 +1582,11 @@ static void tls_nav_parse(void) {
                 int v = atoi(e2);
                 s_nav_flip_hold = (v <= 0) ? 0 : (v >= 6000 ? 6000 : v);
             }
+            s_nav_flip_release = 0;
+            if ((e2 = getenv("TLS_NAV_WALL_FLIP_RELEASE")) && *e2) {
+                int v = atoi(e2);
+                s_nav_flip_release = (v <= 0) ? 0 : (v >= 180 ? 180 : v);
+            }
             if (s_nav_wall_flip) {
                 printf("[Nav] wall flip: at a WALL escape the latched side is NEGATED and held for one "
                        "60-frame window - %s (TLS_NAV_WALL_FLIP=%d)\n",
@@ -1576,6 +1597,11 @@ static void tls_nav_parse(void) {
                     printf("[Nav] wall flip hold: the flipped side is written on every poll for %d "
                            "frame(s), so the 60-frame re-decision cannot undo it (TLS_NAV_WALL_FLIP_HOLD)\n",
                            s_nav_flip_hold);
+                if (s_nav_wall_flip >= 3 && s_nav_flip_hold > 0 && s_nav_flip_release > 0)
+                    printf("[Nav] wall flip hold RELEASE: the hold also ends on the first frame |err| "
+                           "re-opens past %d deg after a 30-frame DWELL inside the deadband, and the "
+                           "polarity the flip overwrote is restored (TLS_NAV_WALL_FLIP_RELEASE) - the "
+                           "recorded law resumes\n", s_nav_flip_release);
                 fflush(stdout);
             }
             s_nav_pf_straight = 0;
@@ -2462,6 +2488,7 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                          * side at every free, so the third window is the away side again and the wall
                          * loop re-forms. `=2` keeps that measured every-free behaviour as its own arm. */
                         if (fdx * fdx + fdz * fdz <= 100.0f && (s_nav_wall_flip == 2 || s_nav_wall_flips == 0)) {
+                            s_nav_sign_pre_flip = s_nav_sign;
                             s_nav_sign = -s_nav_sign;
                             s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
                             s_nav_wall_flips++;
@@ -2479,6 +2506,8 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                                 s_nav_flip_side = s_nav_sign;
                                 s_nav_flip_left = s_nav_flip_hold;
                                 s_nav_flip_next = frame + 60;
+                                s_nav_flip_closed = 0;
+                                s_nav_flip_dwelt = 0;
                                 printf("[Nav] f%d WALLHOLD armed: side %+d written on every poll for %d "
                                        "frame(s) from (%.1f,%.1f) - no 60-frame decision can negate it\n",
                                        frame, s_nav_flip_side, s_nav_flip_left, px, pz);
@@ -3023,20 +3052,54 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * control. This block sits after the wall hold on purpose: the flip that starts a hold came off the wall,
      * and the wall hold's `sx = 0` would otherwise cancel it on the frames he is still near the coordinate. */
     if (s_nav_flip_left > 0 && !s_nav_sweep_on && !s_nav_hdg_active) {
-        sx = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_flip_side : 0.0f;
+        /* THE HOLD'S RELEASE (5z 27cn 35-37). See the arm's comment at the statics: the hold's side was chosen
+         * for the bearing at the throw, so it is only meaningful while that bearing is the one the law would
+         * still be steering on. When `|err|` re-opens after a DWELL inside the deadband, the held side is the
+         * away side for the target the rail now has - at the measured landing it is leg 4/9, the passage. The
+         * dwell LATCHES (§27cn 36-37: a crossing is not a dwell, and the dwell's own re-open is gradual), the
+         * polarity the flip overwrote is put back, the law's 20-frame lateral latch is refreshed so "the
+         * recorded law resumes" is true on this frame and not 19 frames later, and the bookkeeping restarts so
+         * the law's distance test does not judge the hold's motion. */
+        int released = 0;
         if (first) {
-            if (--s_nav_flip_left == 0) {
-                const f32 hdx = s_nav_tx - px, hdz = s_nav_tz - pz;
-                printf("[Nav] f%d WALLHOLD done after %d frame(s) at (%.1f,%.1f): the flipped side %+d "
-                       "was held, d(leg)=%.1f - the law resumes\n", frame, s_nav_flip_hold, px, pz,
-                       s_nav_flip_side, sqrtf(hdx * hdx + hdz * hdz));
-                fflush(stdout);
-                s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
-            } else if (frame >= s_nav_flip_next) {
-                s_nav_flip_next = frame + 60;
-                printf("[Nav] f%d WALLHOLD %d left, side %+d at (%.1f,%.1f) err %.1f d(leg)=%.1f\n",
-                       frame, s_nav_flip_left, s_nav_flip_side, px, pz, err, dist);
-                fflush(stdout);
+            if (fabsf(err) <= s_nav_deadband) {
+                if (s_nav_flip_closed < 1000000) s_nav_flip_closed++;
+                if (s_nav_flip_closed >= 30) s_nav_flip_dwelt = 1;
+            } else {
+                s_nav_flip_closed = 0;
+            }
+            if (s_nav_flip_release > 0 && s_nav_flip_dwelt &&
+                fabsf(err) > (f32)s_nav_flip_release) released = 1;
+        }
+        if (released) {
+            const f32 rdx = s_nav_tx - px, rdz = s_nav_tz - pz;
+            s_nav_sign = s_nav_sign_pre_flip;
+            s_nav_lat = (fabsf(err) > s_nav_deadband)
+                            ? (f32)(err > 0.0f ? -s_nav_sign : s_nav_sign) : 0.0f;
+            sx = s_nav_lat;
+            printf("[Nav] f%d WALLHOLD RELEASE at (%.1f,%.1f): |err| %.1f re-opened past %d after a "
+                   "dwell inside the deadband, %d frame(s) of the hold unspent - polarity restored to %+d, "
+                   "lateral %+.0f, the recorded law resumes, d(leg)=%.1f\n", frame, px, pz, fabsf(err),
+                   s_nav_flip_release, s_nav_flip_left, s_nav_sign, sx, sqrtf(rdx * rdx + rdz * rdz));
+            fflush(stdout);
+            s_nav_flip_left = 0;
+            s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+        } else {
+            sx = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_flip_side : 0.0f;
+            if (first) {
+                if (--s_nav_flip_left == 0) {
+                    const f32 hdx = s_nav_tx - px, hdz = s_nav_tz - pz;
+                    printf("[Nav] f%d WALLHOLD done after %d frame(s) at (%.1f,%.1f): the flipped side %+d "
+                           "was held, d(leg)=%.1f - the law resumes\n", frame, s_nav_flip_hold, px, pz,
+                           s_nav_flip_side, sqrtf(hdx * hdx + hdz * hdz));
+                    fflush(stdout);
+                    s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+                } else if (frame >= s_nav_flip_next) {
+                    s_nav_flip_next = frame + 60;
+                    printf("[Nav] f%d WALLHOLD %d left, side %+d at (%.1f,%.1f) err %.1f d(leg)=%.1f\n",
+                           frame, s_nav_flip_left, s_nav_flip_side, px, pz, err, dist);
+                    fflush(stdout);
+                }
             }
         }
     }

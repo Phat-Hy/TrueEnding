@@ -104,7 +104,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NAV_WALL_FLIP',
                # 2026-11-26 (5z 27cn 34): the LENGTH of the flip's hold (`TLS_NAV_WALL_FLIP=3`). Behavioural
                # too - it is how many frames the flipped side is written - so the same rule scrubs it.
-               'TLS_NAV_WALL_FLIP_HOLD') {
+               'TLS_NAV_WALL_FLIP_HOLD',
+               # 2026-11-26 (5z 27cn 35): the hold's RELEASE threshold (`TLS_NAV_WALL_FLIP=3`). Behavioural
+               # in the same way - it is where the held side is handed back to the recorded law.
+               'TLS_NAV_WALL_FLIP_RELEASE') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'
