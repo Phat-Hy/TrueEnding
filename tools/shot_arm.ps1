@@ -98,7 +98,10 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NAV_WALL_HOLD',
                # 2026-11-25 (5z 27cn 29): the post-escape retarget. Behavioural too - it re-aims the
                # law at the passage point after a wall escape - so it is scrubbed on the same rule.
-               'TLS_NAV_POSTFREE','TLS_NAV_POSTFREE_TO') {
+               'TLS_NAV_POSTFREE','TLS_NAV_POSTFREE_TO',
+               # 2026-11-26 (5z 27cn 30): the wall flip. Behavioural (it negates the latched side at a
+               # wall escape), so an inherited one would silently define the walk.
+               'TLS_NAV_WALL_FLIP') {
     Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
 }
 $env:TLS_AURORA         = '1'

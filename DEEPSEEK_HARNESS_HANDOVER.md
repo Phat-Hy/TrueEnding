@@ -3,6 +3,22 @@
 ## NEXT SESSION — START HERE
 
 
+> 📌 **MESSAGE TO THE NEXT SESSION (2026-11-26, thirty-ninth session entry point — THE WALL FLIP IS A LOCAL POSITIVE AND THE STRAIGHT RUN IS A NEGATIVE: `TLS_NAV_WALL_FLIP=1` turns the first post-escape 60 frames from +26.6 AWAY to −14.8 TOWARD, walks the throw onto the ANCHOR (189.9,-528.6) in 120 frames, delays the wall return 3.4× (443 against 131) and reaches leg 2/9 for the first time — closest passage 56.5, corridor 128.3. It negates the side at EVERY free, so the third window re-arms the away side and the loop re-forms. `TLS_NAV_POSTFREE_STRAIGHT` is a clean negative: forward at the release points back at the wall, so 180 straight frames go from 46.9 u away to 5.4 u FROM it.)**
+>
+> **1. STATE.** Runner **`EE93CC7A…`** (built this session) / DLL **`5ABF3930…`**, **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_wallcommit.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), `mission_check` PASS, tracked tree clean (this block's own commit rides one ahead), no `tls_runner` alive, both new arms inert with their variables unset. **`AGENTS.md` is at its 65 244 B cap (8-12 bytes of headroom) — REPLACE text, never append.** Read **§27cn 31 and 32** first, then 30 (the corpus tally), 29 (the retarget/inert) and 28 (the wall hold).
+>
+> **2. TWO NEW ARMS, BOTH DEFAULT OFF AND BOTH SCRUB-LISTED** (`shot_arm.ps1`, `invariant.ps1`, `nav_auto.ps1`; armed only through `-ArmEnv`): **`TLS_NAV_WALL_FLIP=1`** negates `s_nav_sign` at a WALL escape and sets the lateral to it on the free frame, so the 60 frames after the throw are walked on the other side; **`TLS_NAV_POSTFREE_STRAIGHT=<n>`** (1..3000) holds the stick STRAIGHT for n frames instead, applied on **every poll** (a `first`-gated override is undone by the next poll — 5z 27bc). The trigger is the sweep's own 60-frame reference within 10 u of (171.1,-482.9), the identifier §27cn 30 validates against the free position.
+>
+> **3. THE FLIP, MEASURED (§27cn 31).** `nav_wallflip1` = leg9e's arm + `WALL_HOLD=1` + `WALL_FLIP=1`, `--fps 16`, cadence 1, 24 000 frames, handover 1 680, `nav_freeze` PASS, exit 0. Same JAM (f18 658), same 44.7 u throw to (133.7,-511.2); the flip fires (sign → −1) and the **paired 60 frames are the opposite of the control's**: control (115.1,-492.1) at f18 898 and back at the wall (156.0,-482.2) by f18 958, flip (178.5,-523.9) then **the anchor (189.9,-528.6)** at f18 958 — 120 frames from the throw. `d(target)` **42.8 → 28.0** (−14.8; the control's 42.8 → 69.4), `d(passage)` 90.5 → 61.6 (control → 116.6). Wall return **+443 frames** (control +131), **leg 2/9 reached f20 421** (first leg advance by walking in any wall arm), eastmost **x=189.9**, closest passage **56.5**, closest corridor **128.3** (control 143.7; the 126.0 basin is still 2.3 u nearer), end **(15.8,-451.5)**, path 3 646.3, net 414.5.
+>
+> **4. THE DEFECT AND THE NEXT ARM.** The flip **negates at every free**, so the side alternates: frees 1-2 are `lx=-1` (toward), frees 3-5 are `lx=+1` (away — the third window rose 44.1 → 84.2) and the loop re-forms (5 JAMs, 8 wall touches). **The next arm is a ONE-SHOT flip** — flip on the first wall escape only, or set the side from the sign of `err` instead of negating — one line, default OFF, scrub-listed, **build + gate in the same session**. The metric is calibrated by this session's table: the first-60 delta must FALL (−14.8 here), the wall return must stay past ~300 frames (443), and the **anchor arrival at ~120 frames is the staging opportunity to spend** — from there, advance the rail to the passage leg or aim a heading leg at bearing 150-157 (the anchor is the point `t3` proved the SE passage walkable from, §27cn 20).
+>
+> **5. THE STRAIGHT ARM IS A NEGATIVE (§27cn 32).** 180 straight frames from (133.7,-511.2) end at **(166.2,-480.7) — 5.4 u from the wall**, `d(target)` 42.8 → 62.2, wall return **+87 frames** (the fastest of the three arms), and the second straight window moves **2.1 u** (forward is inert at the wall). Cause, in the log: `hd = -138.6` at the release but the motion goes north-east, because the throw **translates him without turning him** — `sy=1` follows his FACING, and `hd` is the sweep's own displacement. So forward is the one post-escape motion that returns to the wall, and the **lateral is the only control** (the flip moved the path 65 u, removing it moved it 0).
+>
+> **6. RULES.** (i) **The lateral is the post-escape control; forward is not** — a throw moves him without turning him. (ii) **`hd` after a sweep is the sweep's motion**, not his facing. (iii) **An arm that negates a bit must not run twice** — the third application re-arms the bad side. (iv) **A local lever can beat a target**: the same law and throw moved 0.9 u on a 90.5 u target change (§27cn 29) and 65 u on a side change. (v) **A mechanism-positive is not a route-positive** — the flip is measured, not delivered: 128.3 is still 2.3 u worse than the basin.
+>
+> **7. FILES.** `logs_ap/nav_wallflip1.log` and `nav_wallstraight1.log` (10 000 per-frame rows each), `nav_wallhold.log` (control), `gate_wallcommit.log` (+ `.summary.tsv`); tools `logs_ap/_postfree.py`, `_pf_pair.py`, `_wall_free_corpus.py`; `tools/nav_auto.ps1 -Fps -ArmEnv`. Runner `EE93CC7A`, DLL `5ABF3930`.
+
 > 📌 **MESSAGE TO THE NEXT SESSION (2026-11-26, thirty-eighth session entry point — THE POST-ESCAPE RETARGET IS INERT, AND IT SHOWS WHY: THE FREE DOES NOT DECIDE ANYTHING. With the rail advanced from leg 2 to the passage leg at the first throw, the law's next 60 frames are the SAME motion to 0.9 units as the control's — 47 units AWAY from a target it now holds 90.5 units off — because the side is a persistent bit (`s_nav_sign`) re-decided only on an ABSOLUTE 60-frame boundary, and the free zeroes the distance baseline that could have flipped it. The wall loop becomes exactly periodic (540 frames, ten 44.7-unit throws), the closest corridor is 156.9 (worse than the 143.7 wall-hold and the 126.0 basin), and the lever is now the COMMITMENT, not the target.)**
 >
 > **1. STATE.** Runner **`91D4C34C…`** (built this session) / DLL **`5ABF3930…`**, **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_postfree.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344), `mission_check` PASS, tracked tree clean (this block's own commit rides one ahead), no `tls_runner` alive, the nav block inert with `TLS_NAV` unset. **`AGENTS.md` is at its 65 244 B cap — REPLACE text, never append.** Read **§27cn 29** first, then 28 (the wall hold) and 27 (the per-frame instrument and the turn-in-place). **A gate on a GPU-saturating game fails in the documented way and is not a picture change**: this session's first attempt ran at **100 % / 1 755 MHz** (Metaphor: ReFantazio, PID 472) and read handover 1 320 / 720 / 780 with both frames white; the same binary PASSed attempt 1 once the game closed, at 0 % / 210 MHz.
@@ -26781,3 +26797,70 @@ And the throw is not a loss to be judged — it is a **GAIN**: the wall `(171.1,
 **8. Rules this section adds.** (liv) **The side is the local decision variable, and it is measurable offline** — 16/17 against 22/25, no run needed. (lv) **A corpus tally must be de-duplicated**: four replays of one window would have turned 16/17 into 27/28. (lvi) **A local predictor is not a route predictor** — `leg9` reached the passage on the away side after returning to the wall. (lvii) **A free position is not a jam position**: the throw moves him 40-47 u, so a wall filter on the free position finds 3 windows where the JAM reference finds 42.
 
 **9. Files.** `logs_ap/_wall_free_corpus.py` (the scan, the per-window table and the de-duplicated tally); `logs_ap/nav_leg9e.log` / `nav_leg9.log` (the two passage runs); `nav_at2`-`nav_at9`, `nav_av0`/`av1`, `nav_drive10`/`11`/`18`, `nav_north1`, `nav_east1`/`east2c`/`east3b`, `nav_pfadv1` (the window corpus); `logs_ap/_wall_commitment.patch` + `_wall_commitment_README.md` (the ungated arm). Runner `91D4C34C`, DLL `5ABF3930` — no build, no gate this part.
+
+**31. THE WALL FLIP WORKS ON THE FIRST THROW — the 60-frame delta FALLS (42.8 → 28.0 against the control's 42.8 → 69.4), the wall return is delayed 3.4x (443 frames against 131), the throw walks him onto the ANCHOR (189.9,-528.6) in 120 frames, and the run reaches leg 2/9 for the first time in any wall arm. But the arm negates the side at EVERY free, so the third window is the away side again and the loop re-forms.** (2026-11-26, thirty-eighth session, third part)
+
+**1. The arm.** `TLS_NAV_WALL_FLIP=1` (**default OFF**, in `shot_arm.ps1`'s, `invariant.ps1`'s and `nav_auto.ps1`'s scrub lists; armed only through `-ArmEnv`): at a **WALL escape** — the sweep's own 60-frame reference within 10 u of (171.1,-482.9), the identifier §27cn 30 validates — `s_nav_sign` is **negated** and the lateral set to it on the free frame, so the 60 frames after the throw are walked on the other side. The FREED block's `dprev = 0` (already written) then holds it through the next boundary. Runner **`EE93CC7A…`** = `91D4C34C` + this arm and its sibling `TLS_NAV_POSTFREE_STRAIGHT`; **gate PASS attempt 1 at the unchanged references** (`logs_ap/gate_wallcommit.log`: handover 1 680, popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50, save 1 348 992 / 29 344).
+
+**2. The run.** `nav_wallflip1` = leg9e's exact arm (9-leg rail, `-MenuOnly`, `-CorridorOff`, timeout 6 000, tol 14) + `TLS_NAV_WALL_HOLD=1` + `TLS_NAV_WALL_FLIP=1`, `--fps 16`, `TLS_NAV_LOG_EVERY=1`, 24 000 frames, handover **1 680**, `Seq: Game` throughout, `nav_freeze` PASS (27.6 units over its 40 samples at cadence 1), exit 0, **10 000 per-frame rows**.
+
+**3. The first throw, quoted.** The wall hold produced the same JAM at f18 658 and the same **44.7 u** throw to **(133.7,-511.2)** at f18 838 as the control, and then:
+
+```
+[Nav] f18838 WALLFLIP 1: at (133.7,-511.2) err -79.3 - sign -> -1, lateral -1 (the side that walked him in is barred for the window)
+```
+
+**4. The paired 60 frames — same throw, opposite side, opposite outcome.**
+
+| frame | control (`lx=+1`) | flip (`lx=-1`) |
+|---|---|---|
+| f18 838 (throw) | `(133.7,-511.2)` | `(133.7,-511.2)` |
+| f18 868 | `(119.5,-498.4)` | `(150.4,-521.5)` |
+| f18 898 | `(115.1,-492.1)` | `(178.5,-523.9)` |
+| f18 958 | `(156.0,-482.2)` — back at the wall | **`(189.9,-528.6)` — the anchor** |
+
+Over those 60 frames the control's `d(target)` **rose 42.8 → 69.4** (+26.6, the away side §27cn 29 measured) and the flip's **fell 42.8 → 28.0** (−14.8); its `d(passage)` fell **90.5 → 61.6** where the control's rose to 116.6. This is the first `lx=-1` window in the wall-hold family, and it behaves exactly as the corpus tally predicted (**16 of 17** at `lx=-1` walk toward the target, §27cn 30).
+
+**5. What it did to the route.** The throw now ends on the **anchor** — `(189.9,-528.6)` at **f18 913**, 120 frames after the release, 56.6 u from the passage point — instead of bouncing off the wall. Consequences, all measured:
+
+ - **the wall return is delayed 3.4x**: the first re-touch is **f19 281**, **443 frames** after the throw, against the control's **f18 969 / 131 frames**;
+ - **leg 2/9 `(160,-545)` is REACHED at f20 421** (`d=17.5`, `r=18`, leg duration 2 123 frames) — the first leg advance **by walking** in any wall arm (the ADVANCE arm of §27cn 29 moved the rail by fiat, not by walking);
+ - **eastmost x = 189.9** (the anchor; the control's eastmost is 178.8) and **closest passage 56.5 u** (control 90.0; wall hold 66.7), **closest corridor 128.3** (control 143.7; the 126.0 basin is still 2.3 u nearer than anything here);
+ - end **`(15.8,-451.5)`**, path 3 646.3, net 414.5 — he ends north-west of the wall, not on it.
+
+**6. The defect, and it is in the arm, not the law.** The flip **negates** the sign at **every** wall escape, so the side alternates: frees 1-2 were `lx=-1` (toward), frees 3-5 were `lx=+1` (away — the third window rose **44.1 → 84.2**). Five JAMs (f18 658, 19 558, 20 781, 21 501, 22 221), five frees, and after the third the run is back on the side that walks him into the wall: the loop re-forms, with the wall touched **8 times** and the last 900 frames after the fifth free running away again. So the mechanism is confirmed and the *policy* is wrong: a bit that is negated twice is the bit you started with.
+
+**7. Rules this section adds.** (lviii) **A local lever works where the target could not**: the same throw, the same law and a 90.5-unit target change had moved the path 0.9 u (§27cn 29); flipping the side moved it 65 u and onto the anchor. (lix) **An arm that negates a bit must not run twice** — the side alternates and the third window re-arms the side that walks him in; a one-shot flip (or a side chosen from `err`) is the shape. (lx) **The anchor is on the flip's path** — 120 frames from the throw, not 30 minutes of walking — so the staging point `t3` proved walkable is reachable from a wall escape, which is the first constructive link between the wall and the SE passage.
+
+**8. What to do next.** **A ONE-SHOT flip** (`TLS_NAV_WALL_FLIP=1` flips on the first wall escape only, or sets the side from the sign of `err` instead of negating): one line, same binary shape, build + gate + one 24 000-frame run. The metric is already calibrated: the first-60 delta must **FALL** (it did: −14.8), the wall return must stay beyond ~300 frames (it did: 443), and the anchor arrival at ~120 frames is the staging opportunity to spend — either by advancing the rail to the passage leg at that moment (§27cn 29's `POSTFREE_ADV`, which is inert alone but now has a shot from the anchor) or by aiming a heading leg at the passage bearing 150-157 from there.
+
+**9. Files.** `logs_ap/nav_wallflip1.log` (10 000 per-frame rows) + console; `nav_wallhold.log` (the control); `gate_wallcommit.log` (+ `.summary.tsv`); tools `logs_ap/_postfree.py`, `_pf_pair.py`, `_wall_free_corpus.py`; runner `EE93CC7A`, DLL `5ABF3930`.
+
+**32. "IGNORE THE WALL AND WALK STRAIGHT" IS A NEGATIVE, AND IT NAMES WHY: the FORWARD stick at the release points back at the wall, because the throw MOVES him without TURNING him. 180 straight frames carried him from 46.9 u south-west of the wall to 5.4 u FROM it — the fastest wall return of any arm (87 frames) — and the second straight window moved 2.1 units.** (2026-11-26, thirty-eighth session, fourth part)
+
+**1. The arm.** `TLS_NAV_POSTFREE_STRAIGHT=<n>` (1..3000, **default OFF**, scrub-listed; the "ignore the wall for N frames" half of the block's own candidate): after a **WALL escape** the stick is held **straight — no lateral at all — for n frames**, and the override is applied on **every poll**, not just the first, because the pad is written ~2.15 times per guest frame (5z 27bc). It is in the same gate-verified binary as §27cn 31's flip (`EE93CC7A`, **gate PASS attempt 1**, `logs_ap/gate_wallcommit.log`).
+
+**2. The run.** `nav_wallstraight1` = leg9e's exact arm + `TLS_NAV_WALL_HOLD=1` + `TLS_NAV_POSTFREE_STRAIGHT=180`, `--fps 16`, cadence 1, 24 000 frames, handover **1 680**, `Seq: Game` throughout, `nav_freeze` PASS (27.6 units over 40 samples), exit 0.
+
+**3. What 180 straight frames did.** The same JAM (f18 658) and the same **44.7 u** throw to **(133.7,-511.2)** at f18 838, then:
+
+```
+[Nav] f18838 POSTFREE straight 180 frame(s) from (133.7,-511.2) - the law's lateral is off until it ends
+[Nav] f19017 POSTFREE straight done at (166.2,-480.7) after 180 frame(s): 5.4 from the wall, d(leg)=64.6 - the law resumes
+```
+
+**He walked from 46.9 u south-west of the wall to 5.4 u from it.** The first 60 frames moved 31.7 u with `lx=0` and the distance to the leg **rose 42.8 → 62.2**; the wall re-touch came at **f18 925, 87 frames after the throw** — the fastest return of any arm (control 131, flip 443). The second straight, armed at f19 618 from `(163.3,-480.4)`, moved **2.1 u in 60 frames**: the forward stick is inert when he is pinned at the wall. The run ends **`(167.1,-481.8)`** — on the wall — path 3 589.6, net 486.0, eastmost x 171.1, closest passage **83.9**, closest corridor **168.1** (the worst of the three), with the north-west stall `(119.9,-326.6)` reached at f22 858 and the wall touched again at f23 729.
+
+**4. Why — and the log says it in one row.** At the release `hd = -138.6` (south-west), but the straight run went **north-east**. `hd` is the 24-frame **displacement** heading and it is dominated by the sweep's own stick, while `sy = 1` walks along the character's **facing**, which the throw never changed: the game translated him 44.7 u without turning him. So "straight" is exactly the pre-throw line, and the pre-throw line ends at the wall. This is the same fact from the other side: the **lateral is the only stick that changes where forward takes him** — which is why flipping it moved the path 65 u (§27cn 31) and removing it moved the path 0.
+
+**5. The three shapes, one table.**
+
+| arm | first-60 `d(target)` | wall return | closest passage | closest corridor | end |
+|---|---|---|---|---|---|
+| wall hold (control) | 42.8 → 69.4 (**+26.6**) | +131 frames | 90.0 | 143.7 | (151.0,-502.1) |
+| **flip** (§27cn 31) | 42.8 → **28.0** (−14.8) | **+443** frames | **56.5** | **128.3** | (15.8,-451.5) |
+| straight | 42.8 → 62.2 (**+19.4**) | **+87** frames | 83.9 | 168.1 | (167.1,-481.8) |
+
+**6. Rules this section adds.** (lxi) **A throw moves him without turning him**: forward at the release is unchanged, so a straight run retraces the pre-throw line — and here that line ends at the wall. (lxii) **`hd` after a sweep is the sweep's displacement, not his facing** — steering a dash by it is steering by the instrument's own motion (the same lesson as §27cn 19's one-axis rail, one layer down). (lxiii) **The two shapes are not symmetric**: changing the side moved the path 65 u, removing the side moved it 0, so the lateral — not the forward — is the post-escape control.
+
+**7. Files.** `logs_ap/nav_wallstraight1.log` (10 000 per-frame rows) + console; `nav_wallhold.log` (control), `nav_wallflip1.log` (§27cn 31); `logs_ap/gate_wallcommit.log` (+ `.summary.tsv`); tools `logs_ap/_postfree.py`, `_pf_pair.py`; runner `EE93CC7A`, DLL `5ABF3930`.

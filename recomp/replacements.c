@@ -1312,6 +1312,20 @@ static f32   s_nav_pf_x = 186.0f, s_nav_pf_z = -585.0f;   /* TLS_NAV_POSTFREE_TO
 static int   s_nav_pf_left = 0;          /* frames of retarget left in the open window */
 static int   s_nav_pf_n = 0;             /* wall escapes the arm has fired on */
 static f32   s_nav_pf_min_d = 1.0e9f;    /* closest approach to the passage point this window */
+/* THE WALL FLIP (2026-11-26, 5z 27cn 30; opt-in `TLS_NAV_WALL_FLIP=1`, default OFF). 5z 27cn 29 measured
+ * why neither the leg nor the target can change a post-escape path: `s_nav_sign` is a persistent bit, the
+ * progress arm re-applies it every frame, and it is re-decided only on an ABSOLUTE 60-frame boundary - where
+ * the FREED block's `dprev = 0` skips the flip test, so the throw commits the SAME side that walked him into
+ * the wall for another 60 frames. This arm moves the lever from the target to the commitment: at a WALL
+ * escape the sign is negated and the lateral set to it at once, so the 60 frames after the throw are walked
+ * on the other side. The `dprev = 0` the FREED block already writes then holds it for one window (the
+ * boundary cannot flip it back), and the following window judges it on distance like any other. */
+static int   s_nav_wall_flip = 0;        /* TLS_NAV_WALL_FLIP: 1 = negate the latched side at a WALL escape */
+static int   s_nav_wall_flips = 0;       /* WALL escapes the flip has fired on */
+/* IGNORE THE WALL (5z 27cn 30, second shape): n frames of STRAIGHT stick after a WALL escape, so the
+ * throw is walked out instead of being curved back in. Overrides the law's lateral and nothing else. */
+static int   s_nav_pf_straight = 0;      /* TLS_NAV_POSTFREE_STRAIGHT: frames of straight run after a WALL escape */
+static int   s_nav_pf_str_left = 0;      /* frames of the straight run left */
 
 /* THE CYCLE BREAKER (5z 27br). `p8_drive24` - the same rail with 52 000 frames instead of 40 000 -
  * visits `(136.2,-564.5)` THIRTY-THREE times, `(83,-497)` thirty times and `(17,-471)` eleven times,
@@ -1526,6 +1540,25 @@ static void tls_nav_parse(void) {
                                           : "WINDOW only, the leg's target is kept");
                 if (s_nav_postfree > 0)
                     printf("[Nav] post-escape window: %d frame(s) (TLS_NAV_POSTFREE)\n", s_nav_postfree);
+                fflush(stdout);
+            }
+            /* THE WALL FLIP (5z 27cn 30): off by default - the recorded law is unchanged when unset -
+             * and reported with the route so a log says which arm it carried. */
+            s_nav_wall_flip = 0;
+            if ((e2 = getenv("TLS_NAV_WALL_FLIP")) && *e2) s_nav_wall_flip = atoi(e2) != 0;
+            if (s_nav_wall_flip) {
+                printf("[Nav] wall flip: at a WALL escape the latched side is NEGATED and held for one "
+                       "60-frame window (TLS_NAV_WALL_FLIP)\n");
+                fflush(stdout);
+            }
+            s_nav_pf_straight = 0;
+            if ((e2 = getenv("TLS_NAV_POSTFREE_STRAIGHT")) && *e2) {
+                int v = atoi(e2);
+                s_nav_pf_straight = (v <= 0) ? 0 : (v >= 3000 ? 3000 : v);
+            }
+            if (s_nav_pf_straight > 0) {
+                printf("[Nav] ignore the wall: after a WALL escape, walk STRAIGHT for %d frame(s) "
+                       "(TLS_NAV_POSTFREE_STRAIGHT)\n", s_nav_pf_straight);
                 fflush(stdout);
             }
             if ((e2 = getenv("TLS_NAV_AVOID_R")) && *e2) {
@@ -2391,6 +2424,33 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                             fflush(stdout);
                         }
                     }
+                    /* THE WALL FLIP ARMS HERE (5z 27cn 30), after the retarget so it owns the lateral
+                     * even when the rail was just advanced. `err` is the error the law was steering on
+                     * at the release, and negating the sign is the whole decision: the side that walked
+                     * him into the wall is barred for the 60 frames that follow. */
+                    if (s_nav_wall_flip) {
+                        const f32 fdx = s_nav_sweep_ref_x - 171.1f, fdz = s_nav_sweep_ref_z + 482.9f;
+                        if (fdx * fdx + fdz * fdz <= 100.0f) {
+                            s_nav_sign = -s_nav_sign;
+                            s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
+                            s_nav_wall_flips++;
+                            printf("[Nav] f%d WALLFLIP %d: at (%.1f,%.1f) err %.1f - sign -> %d, "
+                                   "lateral %+.0f (the side that walked him in is barred for the window)\n",
+                                   frame, s_nav_wall_flips, px, pz, err, s_nav_sign, s_nav_lat);
+                            fflush(stdout);
+                        }
+                    }
+                    /* IGNORE THE WALL ARMS HERE (5z 27cn 30, second shape): the straight run starts on
+                     * the free frame itself, so the throw is not curved back in at all. */
+                    if (s_nav_pf_straight > 0) {
+                        const f32 sdx = s_nav_sweep_ref_x - 171.1f, sdz = s_nav_sweep_ref_z + 482.9f;
+                        if (sdx * sdx + sdz * sdz <= 100.0f) {
+                            s_nav_pf_str_left = s_nav_pf_straight;
+                            printf("[Nav] f%d POSTFREE straight %d frame(s) from (%.1f,%.1f) - the law's "
+                                   "lateral is off until it ends\n", frame, s_nav_pf_straight, px, pz);
+                            fflush(stdout);
+                        }
+                    }
                 } else {
                     s_nav_sweep_ref_x = px; s_nav_sweep_ref_z = pz;
                     s_nav_sweep_ref_frame = frame;
@@ -2906,6 +2966,26 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
     if (s_nav_wall_hold && !s_nav_sweep_on && !s_nav_hdg_active) {
         f32 whx = px - 171.1f, whz = pz + 482.9f;
         if (whx * whx + whz * whz <= 16.0f) sx = 0.0f;
+    }
+
+    /* IGNORE THE WALL (2026-11-26, 5z 27cn 30; opt-in `TLS_NAV_POSTFREE_STRAIGHT=<n>`, default OFF). The
+     * other half of the block's own candidate: after a WALL escape hold the stick STRAIGHT (no lateral at
+     * all) for n frames, so the throw is spent walking out of the wall's neighbourhood instead of being
+     * curved back into it. It overrides the law's lateral - that is the arm - and writes nothing else. */
+    if (s_nav_pf_str_left > 0) {
+        /* NO `first` ON THE OVERRIDE, on purpose: the pad is written on every controller poll (~2.15 per
+         * guest frame), so an override that only holds on the first poll is overwritten by the law on the
+         * next one - the same trap 5z 27bc found in the first autopilot. `first` gates the COUNT only. */
+        sx = 0.0f; sy = 1.0f; srx = 0.0f; sry = 0.0f;
+        if (first && --s_nav_pf_str_left == 0) {
+            const f32 ldx = s_nav_tx - px, ldz = s_nav_tz - pz;
+            const f32 wdx = px - 171.1f, wdz = pz + 482.9f;
+            printf("[Nav] f%d POSTFREE straight done at (%.1f,%.1f) after %d frame(s): %.1f from the "
+                   "wall, d(leg)=%.1f - the law resumes\n", frame, px, pz, s_nav_pf_straight,
+                   sqrtf(wdx * wdx + wdz * wdz), sqrtf(ldx * ldx + ldz * ldz));
+            fflush(stdout);
+            s_nav_dprev = 0.0f; s_nav_stagnant = 0; s_nav_pseeded = 0;
+        }
     }
 
     *lx = sx; *ly = sy; *rx = srx; *ry = sry;
