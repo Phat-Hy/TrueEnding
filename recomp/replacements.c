@@ -1545,10 +1545,15 @@ static void tls_nav_parse(void) {
             /* THE WALL FLIP (5z 27cn 30): off by default - the recorded law is unchanged when unset -
              * and reported with the route so a log says which arm it carried. */
             s_nav_wall_flip = 0;
-            if ((e2 = getenv("TLS_NAV_WALL_FLIP")) && *e2) s_nav_wall_flip = atoi(e2) != 0;
+            if ((e2 = getenv("TLS_NAV_WALL_FLIP")) && *e2) {
+                int v = atoi(e2);
+                s_nav_wall_flip = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
+            }
             if (s_nav_wall_flip) {
                 printf("[Nav] wall flip: at a WALL escape the latched side is NEGATED and held for one "
-                       "60-frame window (TLS_NAV_WALL_FLIP)\n");
+                       "60-frame window - %s (TLS_NAV_WALL_FLIP=%d)\n",
+                       s_nav_wall_flip >= 2 ? "EVERY free" : "ONE SHOT (first escape only)",
+                       s_nav_wall_flip);
                 fflush(stdout);
             }
             s_nav_pf_straight = 0;
@@ -2430,13 +2435,19 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
                      * him into the wall is barred for the 60 frames that follow. */
                     if (s_nav_wall_flip) {
                         const f32 fdx = s_nav_sweep_ref_x - 171.1f, fdz = s_nav_sweep_ref_z + 482.9f;
-                        if (fdx * fdx + fdz * fdz <= 100.0f) {
+                        /* ONE SHOT BY DEFAULT (2026-11-26, 5z 27cn 33). §27cn 31 measured the flip as a
+                         * local positive on the FIRST throw and a self-defeat after that: it negates the
+                         * side at every free, so the third window is the away side again and the wall
+                         * loop re-forms. `=2` keeps that measured every-free behaviour as its own arm. */
+                        if (fdx * fdx + fdz * fdz <= 100.0f && (s_nav_wall_flip >= 2 || s_nav_wall_flips == 0)) {
                             s_nav_sign = -s_nav_sign;
                             s_nav_lat = (fabsf(err) > s_nav_deadband) ? (f32)s_nav_sign : 0.0f;
                             s_nav_wall_flips++;
-                            printf("[Nav] f%d WALLFLIP %d: at (%.1f,%.1f) err %.1f - sign -> %d, "
+                            printf("[Nav] f%d WALLFLIP %d (%s): at (%.1f,%.1f) err %.1f - sign -> %d, "
                                    "lateral %+.0f (the side that walked him in is barred for the window)\n",
-                                   frame, s_nav_wall_flips, px, pz, err, s_nav_sign, s_nav_lat);
+                                   frame, s_nav_wall_flips,
+                                   s_nav_wall_flip >= 2 ? "every free" : "one shot",
+                                   px, pz, err, s_nav_sign, s_nav_lat);
                             fflush(stdout);
                         }
                     }
