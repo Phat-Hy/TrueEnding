@@ -27375,3 +27375,37 @@ within 15 u: 4     within 20 u: 4     within 30 u: 5     within 40 u: 6     with
 **5. Rules this section adds.** (cviii) **A negative about a class needs the class enumerated, not a representative** — three PCs said "no transition"; eight said "one issuer runs, once, and it is the intro's event end", which is a different and more useful statement. (cix) **A probe that prints only on a hit needs its own arming proof** — a space-separated PC list survives `-ArmEnv`, and the single hit doubles as the control that says the instrument was live.
 
 **6. Files.** `logs_ap/nav_trans1.log` (15 000 frames, one `[DumpAtPc]` line) + `_trans1` console output; driver `logs_ap/_probe_draw.ps1 -Extra`; comparator `logs_ap/p8_poke1.log` (§27ba's event-end note). Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
+
+**50. THE 0x19D CHECK IS REAL AND IT DOES NOT SELECT THE EVENT END: at 0x8053EDE4 the field compares `this+0x190` with 413 (0x19D) and that comparison gates the call to `0x80483714`, while `0x8047F994` runs unconditionally from 0x8053EE04.** (2026-11-27, forty-third session, eighth part — static, following §27cn 49's address)
+
+**1. The address the runtime hit gave.** Its `lr = 0x8053EE3C`, so the call site is **0x8053EE38**, one of six callers of `0x8047F994` (`0x8036ABD4`, `0x8036AC34`, `0x8036AC68`, **`0x8053EE38`**, `0x8054FD24`, `0x8054FF80`) — so the field's event-end call is a *specific* one of six, and the other five never ran in 15 000 frames.
+
+**2. What the site does, read from the DOL** (`tools/dol_xref.py dis 0x8053EDC0 60`):
+
+```
+0x8053EDC0  cmpwi cr0, r0, 1          ; state
+0x8053EDC8  cmpwi cr0, r0, 3
+0x8053EDD0  lwz   r3, -26136(r13)     ; manager
+0x8053EDD4  lwz   r0, 404(r3)         ; manager+0x194
+0x8053EDD8  cmpwi cr0, r0, 0
+0x8053EDE0  lwz   r0, 400(r31)        ; this+0x190   <- the event id
+0x8053EDE4  cmpwi cr0, r0, 413        ; 0x19D
+0x8053EDE8  beq   0x8053EE04          ; equal -> SKIP the call below
+0x8053EDEC  lwz   r4, 152(r31)
+0x8053EE00  bl    0x80483714          ; <- what 0x19D actually gates
+0x8053EE04  ...                       ; the loop, then:
+0x8053EE2C  lwz   r3, -24960(r13)
+0x8053EE30  addic. r4, r0, 1          ; r4 = 1
+0x8053EE34  addi  r5, r0, 0           ; r5 = 0
+0x8053EE38  bl    0x8047F994          ; the event end - UNCONDITIONAL
+```
+
+**3. And the registers confirm it.** The hit's `r3 = 0x8115F080`, `r4 = 1`, `r5 = 0` are exactly what 0x8053EE2C-0x8053EE34 loads — so the event end is called with the constant **1**, and the event id is **not** one of its arguments. The 0x19D comparison at 0x8053EDE4 decides only whether `0x80483714` runs immediately before it; that function is also called from `0x80368A50`, reads `*(r13-26392)`/`*(r13-26380)` and writes `+576` on a manager.
+
+**4. So §27ba's line needs one correction.** It reads "an **event end** `fn_8047F994` (event id `0x19D`)", which conflates a function that **runs unconditionally** with a comparison that gates its **neighbour**. The corrected causal chain at this site is: `state ∈ {1,3}` → `manager+0x194 != 0` → **`this+0x190 == 0x19D` decides `0x80483714`** → and the event end runs either way. The id is real and it is checked; it just is not the event end's argument.
+
+**5. The next measurement is now precise, and cheap.** `this+0x190` at f3 263 — the object is in **r31** at 0x8053EDE0, and `TLS_DUMP_AT_PC`'s register form accepts only **`r3`..`r9`** (`recomp/replacements.c:5815`), so the probe has to take the object pointer from the function's *entry* (where it is in an argument register) and dump `+0x190` from it. That is a 7-minute run, and it answers whether the field ever holds 413 there — which is the one state in the whole transition chain that names a number.
+
+**6. Rules this section adds.** (cx) **A "transition issuer" in a causal map can be the *neighbour* of the comparison that names it** — 0x19D sits four instructions above the event-end call and gates a different function; the runtime registers (`r4 = 1`) are what exposed the difference. (cxi) **A register-dump probe can name the call site** — `lr` at the hit is what turned a bare function address into 0x8053EE38, one of six callers, and the other five never fire.
+
+**7. Files.** `logs_ap/nav_trans1.log`; the DOL reads via **`tools/dol_xref.py dis`** and **`tools/dol_callers.py`** (sites above are reproducible with those two commands); comparator §27ba's issuer list. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
