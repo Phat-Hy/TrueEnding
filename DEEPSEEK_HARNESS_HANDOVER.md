@@ -27354,3 +27354,24 @@ within 15 u: 4     within 20 u: 4     within 30 u: 5     within 40 u: 6     with
 **7. Rules this section adds.** (civ) **A guest memory dump is big-endian** — every float read out of one is `>f`, and a mixed-endian project will read a valid matrix as a denormal. (cv) **A shape test that fails on every sample is a reader bug until proven otherwise** — 1 357 of 1 400 "garbage" dumps were matrices. (cvi) **Proximity is not identity, and neither is one frame's heading**: 266 models sit within 25 u of the player, and the only candidate whose heading matched `hd` was rotating at 7°/frame. (cvii) **A motion test needs a baseline larger than its noise** — 6 adjacent frames gave the player 0.43 u, which cannot separate a tracked model from a static one; the batch has to be deep enough to move him several units.
 
 **8. Files.** `logs_ap/nav_face3.log` (the f15 000 batch, 1 400 dumps), `nav_face5.log` (5 200 hits / 6 frames), **`nav_face6.log`** (15 000 hits / 9 frames, the decisive batch), `nav_face4.log` (aborted — one dump per frame), `nav_scratch1.log` (the fixed-address windows); dumps `build/recomp/atpc_80618350_*.bin` and `memdump_f*_808*.bin` (not tracked); drivers **`logs_ap/_probe_face.ps1`**, **`logs_ap/_probe_scratch.ps1`**, `_probe_draw.ps1 -Extra`; scanners **`logs_ap/_track_scan.py`**, **`logs_ap/_face_scan.py`**, **`logs_ap/_scratch_scan.py`**. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
+
+**49. THE TRANSITION MACHINERY IS EXERCISED — ONCE, BY THE EVENT END: `fn_8047F994` FIRES AT f3 263 IN A NORMAL FIELD RUN AND THE OTHER SEVEN ISSUERS NEVER DO.** (2026-11-27, forty-third session, seventh part)
+
+**1. Why this was asked, and why the earlier answer was too narrow.** "0 transitions ever" was measured on **three** PCs (`0x80370B78`, `0x8036F268`, `0x80370F8C`). §27ba enumerated **nine** transition issuers, seven of which had never been probed for mere *dispatch*. A negative on a class needs the class enumerated, so this run asks the smaller question the bigger one rests on: **does any issuer run at all?**
+
+**2. The probe, and how it is known to be armed.** One 15 000-frame run of drive6's arm (the prefix, the nav driving from 14 500) with `TLS_DUMP_AT_PC` on **eight** PCs — `8039D3E0 803A914C 803A98EC 80336C8C 8047F994 8029A0A8 80550A1C 80560D50` — at `max = 1` each and `minframe 0`, so the whole run including the intro is covered. The space-separated PC list is deliberate: `-ArmEnv` splits on `[,;]`, so a comma list would have been shredded. **The arming is proven by the hit itself** — an unarmed probe prints nothing, so one `[DumpAtPc]` line is also the control the earlier three-PC negatives lacked.
+
+**3. The one hit.** Exactly **one** in 15 000 frames:
+
+```
+[DumpAtPc] pc=0x8047F994 frame=3263 r3=0x8115F080 r4=0x00000001 r5=0x00000000
+           r6=0xE46BB01C r7=0x00000194 r8=0x8186CD20 r9=0x81160B30 lr=0x8053EE3C
+```
+
+**`fn_8047F994` is the event-end issuer** §27ba listed, and it runs **once, at f3 263** — the end of the field's opening event. The other **seven never run in the whole 15 000 frames**, including the intro.
+
+**4. What that changes.** The "0 transitions" record is **not** "the machinery is never reached": the event-end path **is** reached, in every run, at a known frame. What is missing is the *event*, not the call — the arguments at f3 263 are `r4 = 1` and `r7 = 0x194` (404), **not the event id `0x19D` (413)** §27ba tied to a transition, so the field ends an event that does not request a map change. The next question is therefore specific and static: **which caller passes `0x19D` to `fn_8047F994`, and what ends that event** — not "why does no transition happen", which had no address.
+
+**5. Rules this section adds.** (cviii) **A negative about a class needs the class enumerated, not a representative** — three PCs said "no transition"; eight said "one issuer runs, once, and it is the intro's event end", which is a different and more useful statement. (cix) **A probe that prints only on a hit needs its own arming proof** — a space-separated PC list survives `-ArmEnv`, and the single hit doubles as the control that says the instrument was live.
+
+**6. Files.** `logs_ap/nav_trans1.log` (15 000 frames, one `[DumpAtPc]` line) + `_trans1` console output; driver `logs_ap/_probe_draw.ps1 -Extra`; comparator `logs_ap/p8_poke1.log` (§27ba's event-end note). Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
