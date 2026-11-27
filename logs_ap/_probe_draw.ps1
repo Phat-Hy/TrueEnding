@@ -28,7 +28,11 @@ param(
     [string]$Shots = '14500,20000',
     # 'drive6' = drive6's own script and arming (no rail, from 14500, the six stick windows);
     # 'rail'   = leg9e's arm (8 presses, NO sticks, the 9-leg corridor rail, from 14000, fps 16).
-    [ValidateSet('drive6', 'rail')][string]$Family = 'drive6'
+    [ValidateSet('drive6', 'rail')][string]$Family = 'drive6',
+    # An EXTRA env for the child (`NAME=VALUE;...`). It must go through -ArmEnv: `nav_auto` sets its own
+    # TLS_DUMP_AT_PC (the map-transition probe) before calling shot_arm, so an inherited value is
+    # overwritten - which is how the first walking-frame facing dump produced 0 files.
+    [string]$Extra = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-Location 'G:\Program\Project The Maybe(Not) Last Story'
@@ -46,8 +50,10 @@ $sticks = '3900-5100:LUP,6600-7100:LRIGHT,7100-8800:LUP,10200-10700:LRIGHT,10700
 # leg9e's 9-leg corridor rail (the family with 3 of the 4 recorded arrivals).
 $rail = '170,-482,25;160,-545,18;163,-556,10;186,-585,15;224,-599,20;250,-642,20;330,-640,25;430,-630,25;574.7,-619.1'
 
+$armEnv = 'TLS_NAV_LOG_EVERY=1'
+if ($Extra) { $armEnv = "$armEnv;$Extra" }
 $navArgs = @('-Tag', $Tag, '-MenuOnly', '-Target', '574.7,-619.1', '-CorridorOff',
-             '-Shots', $Shots, '-ArmEnv', 'TLS_NAV_LOG_EVERY=1', '-Frames', "$Frames")
+             '-Shots', $Shots, '-ArmEnv', $armEnv, '-Frames', "$Frames")
 if ($Family -eq 'drive6') {
     $navArgs += @('-Leg', $sticks, '-From', '14500', '-Tol', '14')
     $want = '3.6,21.1'; $landFrame = 14500; $landTag = 'drive6 family'

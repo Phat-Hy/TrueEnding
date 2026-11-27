@@ -61,7 +61,7 @@ for path in files:
     blob = open(path, "rb").read()
     if len(blob) < 48:
         continue
-    m = struct.unpack("<12f", blob[:48])
+    m = struct.unpack(">12f", blob[:48])
     # A dump is only a matrix if its rows are unit length: ~400 of the 900 are not (a load with a
     # pointer that is not a built Mtx), and counting those as "no model at the player" would be wrong.
     n0 = math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2])
