@@ -2,144 +2,171 @@ MISSION CONTINUATION — Project The Maybe(Not) Last Story
 (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ)
 
 Work autonomously. Measure instead of guessing. Commit per logical change with the numbers in the message.
-Keep the build green. Write findings into DEEPSEEK_HARNESS_HANDOVER.md as you make them. **0 changes to `src/`.**
-Every runner launch is `--window --minimized`, one at a time.
-
-THIS SESSION HAS ONE QUESTION. The ones already answered below are closed — do not re-open them.
+Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
+This file is the message the previous session left; the same block is installed at the top of
+`DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 57-58 there.
 
 =====================================================================
 0. READ THESE, IN THIS ORDER
 =====================================================================
 
-  a. AGENTS.md §1 — Renderer strategy: Aurora-first. Still this project's mission; the rest of §1 and §4
-     (0 changes to `src/`, minimized launches, CMPR alpha contract) still apply.
-  b. DEEPSEEK_HARNESS_HANDOVER.md — the "NEXT SESSION — START HERE" block at the top (the spike's state in one
-     paragraph), then §5c.46 **AP-AM** in full. Items **6d, 6e, 6f, 6g, 6h** are this session's starting point.
-     Everything before AP-AM is history and several of its conclusions are disproven.
-  c. tools/aurora_spike/README.md — how the spike builds and what each script does.
-  d. .agents/skills/recomp-debugging.md before spending any run.
+  a. AGENTS.md §1 (renderer strategy: Aurora-first) and §4 — the standing rules still apply.
+  b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 58 first, then 57, 56, 55, 54** (the scenario-dispatch chain).
+  c. `docs/ROADMAP.md` phase 6 row and the last change-log rows — where phase 6 stands.
 
 =====================================================================
-1. WHERE THE SPIKE STANDS (measured — do not re-derive)
+1. STATE
 =====================================================================
 
-  * Criterion 1 — **CLEARED, without MSVC**: aurora @ 505b5eb + prebuilt Dawn v20260807.225922 + SDL3 3.4.10
-    build entirely with **MinGW GCC 16.2** (tools/w64devkit's cmake 4.4.3 + ninja 1.13.2): 503 targets,
-    `ctest` **424/425**, including `ReadbackGpuTest.*` (real Dawn device, real WGSL compute). The aurora
-    checkout lives at **G:\Program\aurora-spike** (`aurora/`, `build2/`, `stublibs/`).
-  * Criterion 3 — **CLEARED, with content**: with `GXInit(nullptr, 0)` in the harness, `capture_copies`/`get`
-    delivers a 64x64 RGBA8 copy whose **every one of its 4096 texels is exactly the rendered colour**
-    `(192,128,64,255)`, in the hardware's 4x4 tile layout. That is `--synthetic-copy` and it must keep
-    printing PASS. aurora's copy path is therefore **not** the white-screen defect (AP-AM 6e compares the same
-    guest copy from both layers: aurora's payload is layout-exact and equals its own EFB).
-  * Criterion 2 — **OPEN**. aurora *records* the cave frame (**26 616 draws, 1.12 M vertices, 102 pipelines
-    created**; the raw stream with no adapter records the same 27 149 draws) and its EFB is **black** — even
-    for a copy taken after **210 597** drawn vertices (`0x9036A1A0`, 320x224 RGB565: this layer's mean byte
-    **148.29**, aurora's **0.00**). With the control case passing, the harness is exonerated; what remains is
-    **the game's draw state as aurora interprets it**.
+Runner `AA57FE31…` / DLL `5ABF3930…`, unchanged — **no source was touched, so no build and no gate is
+owed**. `mission_check` PASS, tracked tree clean at `c106ed0f`, no `tls_runner` alive, 4 commits
+(`4fe240b6`, `d0973d82`, `792cc2a5`, `c106ed0f`). **Twelve runs were taken, all with no build and no
+gate**: nine probe runs for §57 (five killed early once their sampling shape was proved wrong — kept,
+because a sampling interval is part of a negative) and the three causal runs of §58 (`slot10`, `tree1`,
+`tree2`). Every dispatch run proves its own caller by `lr` (`0x803996E0` = the scenario walker,
+`0x80398D84` = the field pump in `fn_80398704`).
 
-  RULED OUT by measurement — no run on any of these:
-    staging/array sizing (fixed: per-draw array sizing cut 3.6 GB/frame of array declarations to 62 MB);
-    async-pipeline skipping (`AuroraSetDrawsBlocking(GX_TRUE)` is in the harness);
-    colour/alpha update (`TLS_AURORA_FORCE_UPDATE=1` forces both on — still black);
-    readback timing (in-frame **and** next-frame captures both deliver black);
-    the adapter itself (`--raw` submits the same draws);
-    and the missing `GXInit` (that was the black-frame cause for the *control* case only, and it is fixed).
+**`AGENTS.md` was NOT edited: it sits at 65 232 B, at the cap** — the fold it needs (§0's six superseded
+2026-11-16 binary rows, lines 27-32, which `docs/CANONICAL_HASHES.md` already owns) is still a session of
+its own; **do that fold before adding any row.**
 
 =====================================================================
-2. THE QUESTION
+2. WHAT THE SESSION SETTLED, in seven lines
 =====================================================================
 
-Why does aurora's EFB stay black for a real game frame when its own control case renders? Two steps, in this
-order, both instrumented comparisons rather than switches:
+  (i)   **The cursor is NULL at the walker's dispatch — 9 of 9 samples, two runs** (`cursor5` f1 355;
+        `cursor5d` f2 020, f2 905 ×5, f2 907, f2 909), with real containers handed over
+        (`0x923C7CE4` eid 2, `0x923E02AC` eid 118, `0x923E0ACC` eid 123, `0x923E2410` eid 130) and
+        `state+0xA4` (the walker's step word) 0 every time (§57.2).
 
-  STEP 1 — one draw, both sides. Take the *first* draw of the cave frame that this layer renders visibly.
-    * This layer: `decode_single_vertex` already decodes every attribute and `TLS_BATCH_DUMP=<frame>` prints
-      per-batch NDC bounds. One runner run gives you that batch's vertex stream and its NDC box.
-    * aurora: after `fifo::drain()` its `g_gxState` holds the arrays, uniforms and shader config for the same
-      draw. Add a `--dump-draw N` that prints the first vertex of draw N (positions + w), the projection in
-      force, the viewport/scissor rect and the vertex size.
-    * The first divergence names the defect. Do not skip to the next step until you have it.
+  (ii)  **And that is structural, not accidental**: the walker's slot-flag and `state+0xF4` tests sit
+        inside the **`container+0xC == 0`** branch (`0x803993AC`/`0x803993B8` → `.L_80399530`'s 1/8/6/2
+        switch); **every container the field dispatches is header-mode 2**, the three scenario-command-2
+        containers included — so **§53's "route into the box" is withdrawn** and §54's "three conditions"
+        describe a path the field never takes (§57.3).
 
-  STEP 2 — bisect the *state*, not the frame. The title's 2D pass and the cave's 3D pass differ exactly where
-    the two layers differ: projection, texgen, TEV stages, textures. Capture the cheapest frame this layer
-    renders *bright* that also fits the staging budget, replay it, and see whether it is black too. If a 2D/UI
-    frame renders in aurora, the defect is 3D-specific and step 1 will have pointed at it.
+  (iii) **The gate is the loaded-script registry at `state+0x80` — proved causally**: `TLS_POKE` set
+        slot 10's step word to 0 **and** swapped entry 10's own `+0x28` array word 0 from `0x17` to
+        `0xD5` (a loaded id), and **from f2 079 the walker dispatches `0x923E2410` twice per pass — once
+        with `state+0xA0 = 13` (entry 10's eid) and once with 130**; the run's eid set is
+        `{2, 13, 118, 123, 130}`, the pre-poke pass has only the old set, and the pokes persisted (§58.3).
 
-  Budget: **one session**. If no frame renders by the end of it, that is the mission's kill criterion — report
-  the blocker with numbers (migration blocked on aurora's interpretation of this game's draw state, not on
-  build integration) and fall back to the per-bug path in the dossier's order: composite tail first, then CMPR
-  alpha, then XF texgen 2..7 / light decode.
+  (iv)  **The dispatcher is event-driven, not per-frame**: 709 calls over **f1 027-3 459**
+        (609 × `0x923E2410`, 613 from the walker), inter-dispatch gap widening
+        **2 → 9 → 15 → 21 → 31 → 56 → 123 → 222 → 548** frames, **none after f3 459 in that window and
+        none in f6 000-8 100 in another run** — §55's "once per frame" is the opening-event window (§57.5).
 
-=====================================================================
-3. INSTRUMENTS THAT EXIST — USE THEM, DO NOT REBUILD THEM
-=====================================================================
+  (v)   **The state object's address is not a constant**: `0x815C16C0` in most runs, **`0x815C16E0` in
+        one**, and a literal dump address silently reads the object's `-0x20` (§57.1). Take it from
+        `r3`/`r15`.
 
-  Build / run (checkout at G:\Program\aurora-spike):
-    pwsh tools/aurora_spike/build.ps1                          clone -> patch -> configure -> build
-    G:\Program\aurora-spike\build2\tls_gx_replay.exe <capture> <out.ppm> [options]
-      --extra N            empty frames after the replay (default 8)
-      --split N            feed a frame as N command-aligned aurora frames (the EFB persists across frames)
-      --parse-only         parse/adapt every frame, print totals, no GPU
-      --copy-record N      copy record N's geometry + this layer's bytes (writes <out>.host.bin)
-      --copy-out FILE      aurora's bytes for that copy
-      --synthetic-copy     the control case; must print PASS with every texel exact
-      --raw / --verbose / --max-cmds N / --start-at N / --stop-after N
-    Env: TLS_AURORA_STATS=1 (per-frame draws/verts/pipelines), TLS_AURORA_NO_COPY=1,
-         TLS_AURORA_FORCE_UPDATE=1
+  (vi)  **The registry is a map rooted at a static seed node `0x809EDD00`** (key word at `+0xC` = 1,
+        value `+0x10` = `0x730`, right child `0x80A6D060`), byte-identical at f1 361/1 600/2 500/3 300;
+        the container is `*(state+0x64 + f(sid)*4) + node+0x10` (`0x80399374`-`0x80399398`), consistent
+        with `state+0x64 = 0x923C71E0` and eid 2's container at `+0xB04` (§58.4).
 
-  Analysis:
-    python tools/aurora_spike/capinfo.py <capture>                    frames, bytes, MEM planes, copies
-    python tools/aurora_spike/capfilter.py <in> <out> --from F --to F  window an oversized capture
-    python tools/aurora_spike/compare.py <aurora.ppm> <host.ppm> [--out cmp.png]
-    python tools/aurora_spike/copycmp.py <aurora.bin> <aurora.bin.host.bin> --w W --h H --bpp B
-
-  Captures on disk (build/recomp/gxcap/):
-    window.tlscap 158 MB — the 2-frame cave window (3400 heavy + 3401 light), 95 copy records, MEM1+MEM2.
-        **This is the failing case. Start here.**
-    gxfifo.tlscap 143 MB — a title window (frames 300-301). Nearly black in this layer's own capture (a fade),
-        so a poor picture reference but a cheap *state* probe.
-    A fresh capture is one runner run: `TLS_GX_CAPTURE=<dir>`, `TLS_GX_CAPTURE_FROM/TO`, `TLS_EFB_ORDER=none`
-    (inline copies, so the recorder sees them), and `TLS_SHOT_FRAMES=<frame>` for the same-run reference shot.
-
-  aurora's own tests are a no-game-image harness worth using: 232 `gx_fifo_tests`, and
-  `tests/gfx_readback_test.cpp` is the reference for "how a frame is set up" — it calls **GXInit** and drives
-  `gfx::begin_frame`/`end_frame` directly. Read it before changing the harness again.
+  (vii) **The field's own container `0x923E2410` is id `0xD5`, mode 2, 4 commands** (`0x17/0x44/0x00/0x45`),
+        and it is **entry 129's** script id — the only `0xD5` container in the 0x92380000 arena; the
+        container chain continues **past §53's `0xD1`** (`0xD4` at `0x923E231C` ends exactly at
+        `0x923E2410`, `0xD6` starts at `0x923E2560`), so §53's 211-container chain was one segment, not
+        the whole set.
 
 =====================================================================
-4. RULES THAT COST REAL RUNS
+3. WHAT TO DO FIRST — ENUMERATE THE REGISTRY, THEN NAME ITS SOURCE
 =====================================================================
 
-  * **Never start a capture run you may not be able to finish**, and keep the previous capture until the new
-    one is closed — an abandoned run destroyed a 235 MB capture last session.
-  * Check **fifa15** and free RAM before a run. With it running the runner sits at 7-10 FPS; quiet, a run to
-    frame 3400 is ~5 minutes and a run to frame 310 is ~12 seconds.
-  * The recorder is window-gated now, but **some copies land after their frame's `FRAME_END`** (AP-AM 6h) and
-    are tagged `frame 0`, so a filtered window can lose a frame's tail copies. Check the copy count against
-    `capinfo.py` before trusting a filtered file, and look at `d3d11_present()`'s `s_flush_only` early return.
-  * The light frames are **not self-contained** (replaying 3401 alone dies at offset 9 with `vtxsize 0`): a
-    capture window must start on a heavy frame and a replay must include it.
-  * A heavy frame needs **more than 96 MiB** in the uniform *and* storage planes: apply
-    `patches/0005-replay-staging-sizes.patch` for a replay run only. With those sizes aurora's own
-    null-backend tests fail (`Out of memory` on "Staging Buffer 1"), so revert before running the suite.
-  * `patches/0004-spike-probes.patch` is the diagnostics set (env-gated, inert). Apply 0001-0004 always;
-    0005 never for the suite.
-  * The invariant and page gate were **not re-run** last session (host load). The capture instrument is inert
-    by construction (`tls_gxcap_on == 0` when `TLS_GX_CAPTURE` is unset, verified by a 220-frame smoke run),
-    but re-verify both gates once the host is quiet.
-  * Do not record a new invariant hash without saying so explicitly and why — it is the project's page gate.
+  (a) **Walk the tree.** Root `*(state+0x80)` = `0x809EDD00` (static seed, key 1), right child
+      `0x80A6D060`; dump the node regions with `TLS_MEM_DUMP_BIN` (4 ranges × 8 frames) at f2 163 and
+      f6 000 and decode `+0xC` (key = script id) and `+0x10` (value) — that is the **loaded-id set** that
+      decided entry 10's fate. **The nodes are heap: take the root from the run's own state (an `r3`
+      dump) and do not trust a literal node address until it is shown stable across two runs.**
+
+  (b) **Decode `scenarioData`'s `{count, pointer}` tables** — `+0x88` = 58 @ `0x816270F0`, `+0x90` = 9 @
+      `0x8162BB70`, `+0x98`/`+0xA0` = 323 each (@ `0x8163F2D0` / `0x81649AB0`), `+0xAC` = 1198,
+      `+0xB8` = 646, `+0xC0` = 4, `+0xC8` = 2, `+0xF0` = 8, `+0x100` = 22, `+0x110` = 13 — and test
+      **which one lists `{0x03, 0xC8, 0xD1, 0xD5}` but not `{0x17, 0x4F, 0x6F}`**; that names where
+      "loaded" comes from.
+
+  (c) **Static.** Find the insert into the tree (who writes `state+0x80`'s root or links nodes; the
+      walker's search is `0x80399304`-`0x80399354`) — the loader is the story's real gate.
+
+  **Secondary path, unchanged**: crack the LZ (§53.8 says where it stops) and read `preload/na000_00.pk`
+  offline — that answers the `FF000000` question statically and needs no run.
 
 =====================================================================
-5. DEFINITION OF DONE
+4. DO NOT
 =====================================================================
 
-Either (a) aurora renders the cave frame — a PPM plus `compare.py` numbers against this layer's same-run
-capture, and AP-AM 6e's copy comparison re-run on that frame (aurora's bytes should then carry real content) —
-and the migration plan is written: the C-ABI boundary (the two register classes plus address canonicalization),
-the build integration (five patches, of which two are diagnostics/optional), the staging policy this game needs
-(27 k largely-unmerged draws at ~2.5 KB each against a 256 MiB per-buffer cap), and the one-time re-recording of
-the invariant/page gate; or
-(b) the blocker is named and measured, and the fallback is stated: per-bug fixes on the hand-rolled layer in the
-dossier's existing priority order.
+  * **Do not re-run the cursor probes** — §57 answered them (NULL, 9/9). Specifically **do not sample a
+    dispatch window with `minframe` alone or with `TLS_DUMP_AT_PC_EVERY=<n>`**: 242 frame-modulo samples
+    caught the dispatcher **zero** times because the guest's scripting tick is slower than the host frame
+    and phase-locked away from the modulus; sample by **dispatch index** (`max`, `minframe 0`) or on a
+    frame a previous run proved.
+  * **Do not use a literal state address** (it moves, §57.1).
+  * **Do not repeat box2-box5's pokes or the 3000-unit box** (§54's box is not the gate) and **do not
+    read `slot10` as a positive** — it is the negative control: slot at 0, id not loaded, nothing
+    dispatched.
+  * **Do not arm a poke through `shot_arm`** (it scrubs `TLS_POKE`, and its `-ArmEnv` splits on the poke's
+    own `;`) — use a `shot_arm`-less launcher, **delete the three save files first** (the exact deletion
+    is §54.3a), and **always verify a poke persisted** with `TLS_MEM_DUMP_BIN` before believing its
+    consequence.
+  * **Do not quote the dispatcher as "every frame" without its window and gaps** (rule cxxxii).
+  * **Do not name state offsets without their object** (rule cxxvii) — `+0xE4`/`+0xE8` belong to
+    `scenarioData`, and the *state's own* `+0xE8` reads `0x191` (401) during the event.
+  * Still do not re-run `RELEASE_STRAIGHT=12`, the six wall-end arms, `HOLD=300`, `nav_place1`/
+    `nav_place2`, another drive6 or rail draw, or `--fps 14` as a seed lever (§27cn 43-52), and do not
+    quote a walk without its **driven** frames.
 
-Write the result into DEEPSEEK_HARNESS_HANDOVER.md as §5c.46 **AP-AN** with the numbers, and commit it.
+=====================================================================
+5. THE INSTRUMENTS THAT WORK
+=====================================================================
+
+  * **The `r3`-anchored state dump**: `logs_ap/_probe_cursor5.ps1` (PC `8039CF8C`, `r3`, len `0x140`,
+    `max`, `minframe`) + **`logs_ap/_cursor_dump.py`**, which prints
+    `+0x88/+0x8C/+0x90/+0x94/+0x9C/+0xA0/+0xA4/+0xF4/+0xFC/+0x100/+0x104/+0x12C` **by name**, reads the
+    base from the dump's own file name, and computes the slot index.
+  * **The dispatch census**: `logs_ap/_probe_cursor4.ps1` (`8039CF8C:r4:4:2000:0`, no cadence) — 709
+    dispatches in 2 800 host frames, cheap and un-phase-locked.
+  * **The causal pair**: `logs_ap/_probe_slot10.ps1` (one poke + `r4` census + slot persistence at four
+    frames) and **`logs_ap/_probe_tree1.ps1`** (two pokes, `r3` dump of `0xC0` so `+0xA0` is inside it,
+    eid readback). `logs_ap/_probe_tree2.ps1` for a static region at four frames.
+  * **Data**: **`logs_ap/_cur_entry.py`** (entry → own `+0x28` → sid, with a full container parse of the
+    arena, and the eid/container join), `_join2.py`, `_op2inv.py`, `_approach.py`.
+  * **`TLS_MEM_DUMP_BIN="<addr>,<len>[,<f1:f2:…>][;<range2>…]"`** = up to 4 ranges of ≤ 64 KB × 8 frames;
+    **`TLS_DUMP_AT_PC="<pc>[,<pc2>…]:<addr|r3..r9>:<len>:<max>[:<minframe>]"`**;
+    **`TLS_POKE=<hexaddr>:<hexvalue>:<from>[-<to>]`** with `;` between pokes; **dumps and all guest memory
+    are BIG-endian.**
+
+=====================================================================
+6. RULES THIS SESSION ADDED (§27cn 57-58)
+=====================================================================
+
+  (cxxix)   **A test inside a branch is evidence only for that branch** — the cursor test lives in
+            `container+0xC == 0`, and no container the field dispatches has that mode.
+  (cxxx)    **An object's address is not a constant** — the scenario state was `0x815C16C0` in one run and
+            `0x815C16E0` in another; take it from `r3`/`r15`.
+  (cxxxi)   **Step 0 is not a dispatch** — the slot word selects a script id from the entry's own array and
+            that id must be in the registry.
+  (cxxxii)  **"Every frame" is a window property** — a dispatcher measured over an event burst is not a
+            per-frame dispatcher; state the window and the gaps.
+  (cxxxiii) **A gate can be proved by supplying the missing input** — poking a loaded id into the entry's
+            array turned a negative into a positive without a walk.
+  (cxxxiv)  **A poked value must be observable in the game's own field** — `state+0xA0` separated the new
+            dispatch (13) from the old one (130) on the same container.
+
+=====================================================================
+7. FILES
+=====================================================================
+
+Logs (§57-58): `logs_ap/nav_cursor4.log` (709 dispatches, r4 census + the frame/gap record),
+`nav_cursor5.log`, `nav_cursor5d.log` (the cursor samples), `nav_slot10.log`, **`nav_tree1.log`** (the
+eid-13 proof), `nav_tree2.log` (the registry region), and the missed shapes
+`nav_cursor1/1b/2/3/5b/5c.log`.
+
+Dumps (git-ignored) under `build/recomp/`: `atpc_8039CF8C_*_815C16C0.bin`,
+`memdump_f{1500,2050,2500,3400}_81842028_C.bin`, `memdump_f{1600,1900}_809A0960_4.bin`,
+`memdump_f{1361,1600,2500,3300}_809EDD00_200.bin`, plus §53-56's `memdump_f*.bin` for 0x9238..0x9241,
+0x809A and 0x81642F90.
+
+Drivers `logs_ap/_probe_cursor1/1b/2/3/4/5.ps1`, `_probe_slot10.ps1`, `_probe_tree1/2.ps1`; readers
+`logs_ap/_cursor_dump.py`, `_cur_entry.py`. Runner `AA57FE31`, DLL `5ABF3930`.
