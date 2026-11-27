@@ -66,10 +66,16 @@ for d, f, path, frames in rows:
     print("%-30s %8.1f %8d %7s %22s %22s" % (os.path.basename(path), d, f, "", approach, frm))
 
 print()
-total = len(glob.glob(os.path.join("logs_ap", "nav_*.log")))
+# THE DENOMINATOR IS PART OF THE MEASUREMENT (2026-11-27, 5z 27cn 43). This used to divide by the number of
+# `nav_*.log` FILES, and 105 of the 340 files carry no `[Nav] p=` row at all (old tools, killed runs), so the
+# "4 of 338" this line printed overstated the corpus by ~44 %. Count the logs that can answer the question.
+all_files = sorted(glob.glob(os.path.join("logs_ap", "nav_*.log")))
+with_rows = [p for p in all_files if any(ROW.search(line) for line in open(p, errors="replace"))]
+total = len(with_rows)
+print("corpus: %d nav_*.log file(s), %d with a `[Nav] p=` row (the denominator below)" % (len(all_files), total))
 for r in (15.0, 20.0, 30.0, 40.0, 50.0):
     n = 0
-    for path in sorted(glob.glob(os.path.join("logs_ap", "nav_*.log"))):
+    for path in with_rows:
         best = 1e9
         for line in open(path, errors="replace"):
             m = ROW.search(line)
