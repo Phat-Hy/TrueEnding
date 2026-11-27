@@ -85,3 +85,6 @@ interactive_debug.log
 
 # Local screenshot/telemetry scratch (curated copies live in docs/evidence/)
 /telemetry/
+
+# Guest memory dumps kept for offline analysis (binary, regenerable by the probe scripts)
+logs_ap/keep/
