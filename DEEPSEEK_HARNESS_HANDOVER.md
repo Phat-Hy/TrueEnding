@@ -27433,3 +27433,19 @@ within 15 u: 4     within 20 u: 4     within 30 u: 5     within 40 u: 6     with
 **6. Rules this section adds.** (cxii) **An id in a comparison is not the id in the data** — the field holds 401 where the code tests 413; attributing the branch to the field without reading `this+0x190` would have been wrong. (cxiii) **A register the dump cannot reach can be recovered at the function's entry** — `r31` is not in `TLS_DUMP_AT_PC`'s `r3..r9`, but the same pointer is `r3` four instructions into the prologue's predecessor, and `mr r31,r3` is what says so.
 
 **7. Files.** `logs_ap/nav_evid1.log` (one `[DumpAtPc]` hit) + `_evid1` console output and the capture at f3 263; dump `build/recomp/atpc_8053ED50_0_8181C3E0.bin` (not tracked); driver **`logs_ap/_probe_evid.ps1`**, reader **`logs_ap/_evid_scan.py`**; static reads `tools/dol_xref.py`, `tools/dol_callers.py`. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
+
+**52. ACROSS A FULL WALK NONE OF THE OTHER SEVEN ISSUERS RUNS EITHER — the scenario-command-2 handler included — so nothing in the field's own script asks for a transition.** (2026-11-27, forty-third session, tenth part)
+
+**1. The gap in §27cn 49, stated first.** That probe covered 15 000 frames but the nav only starts at 14 500, so it **drove 500 frames**: "the other seven never run" was true of the intro plus 500 driven frames, not of a walk. This run drives **6 500**.
+
+**2. The run.** drive6's arm unchanged, **21 000 frames**, the same eight PCs — `8039D3E0 803A914C 803A98EC 80336C8C 8047F994 8029A0A8 80550A1C 80560D50` — with **`max = 64`** (so one PC cannot flood the shared counter) and `minframe 0`. **`fn_8047F994` is deliberately in the list: its f3 263 hit is the arming control.** `handover 1 680`, landing `(3.6,21.1)`, `nav_freeze` PASS (579.5 u), exit 0.
+
+**3. The result: one hit, and it is the control.** `fn_8047F994` at f3 263, exactly as §27cn 49 found. **The other seven never run in 21 000 frames / ~6 500 driven frames**, including **`fn_8039D3E0`, the scenario-command-2 handler** — the opcode §5z 27j identified as the map transition.
+
+**4. So the chain is now closed from the data side.** Three measurements agree: the field's script container has **no transition command** (§27ba's 63-command decode), the field's event at the site is **401, not 413** (§51), and **no scenario-command-2 handler ever runs** in the walk (§52). Nothing the field does *asks* for a transition. The remaining possibilities are therefore outside the walk: a script container the field never runs, the warp gimmick family (which §27ba's RTTI census says does not exist in this field), or the death/reload path — none of which the autopilot touches.
+
+**5. What that means for phase 6, said plainly.** The blocker is **not** the autopilot and **not** the picture: it is that **the story's next map change is driven by scenario data the field's current container does not contain**. Finding it means reading the map/scenario data (`tools/scen_script.py`, `scen_entries.py`, `scen_pool.py`) for a command-2 record and the container that holds it — a static, data-side investigation, not another walk.
+
+**6. Rules this section adds.** (cxiv) **A dispatch negative must state the DRIVEN frames, not the total** — 15 000 frames of which 500 were driven is a different claim from 15 000 driven, and the first version of this negative was weaker than it read. (cxv) **A multi-PC dispatch probe must be armed with a control and a max that cannot be flooded** — 64 with the known-firing event end in the list is what makes "one hit" mean "one hit".
+
+**7. Files.** `logs_ap/nav_trans2.log` (21 000 frames, one `[DumpAtPc]` line) + `_trans2` console output and two captures; comparator `logs_ap/nav_mdraw1.log` (the same walk, no probe); driver `logs_ap/_probe_draw.ps1 -Extra`. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
