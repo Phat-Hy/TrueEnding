@@ -27409,3 +27409,27 @@ within 15 u: 4     within 20 u: 4     within 30 u: 5     within 40 u: 6     with
 **6. Rules this section adds.** (cx) **A "transition issuer" in a causal map can be the *neighbour* of the comparison that names it** — 0x19D sits four instructions above the event-end call and gates a different function; the runtime registers (`r4 = 1`) are what exposed the difference. (cxi) **A register-dump probe can name the call site** — `lr` at the hit is what turned a bare function address into 0x8053EE38, one of six callers, and the other five never fire.
 
 **7. Files.** `logs_ap/nav_trans1.log`; the DOL reads via **`tools/dol_xref.py dis`** and **`tools/dol_callers.py`** (sites above are reproducible with those two commands); comparator §27ba's issuer list. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
+
+**51. THE FIELD'S EVENT IS 401, NOT 413: the object the 0x19D check reads holds `0x191`, and the function is called with `r5 = 0x191` — so the 0x19D branch is not taken, `0x80483714` runs, and the id the code holds a comparison for is never the field's.** (2026-11-27, forty-third session, ninth part)
+
+**1. The probe, and why the object had to come from the entry.** §27cn 50 left one measurement: `this+0x190` at f3 263. `this` is `r31` at 0x8053EDE0, and `TLS_DUMP_AT_PC`'s register form accepts only **`r3`..`r9`**, so the object pointer was taken at the **function's entry, 0x8053ED50** (`stwu r1,-32(r1)` … `mr r31,r3`), where it is still `r3`. One 3 600-frame run, `TLS_DUMP_AT_PC=8053ED50:r3:400:1:3000`, `handover 1 680`: **the hit is at f3 263, `r3 = 0x8181C3E0`**, and 1 024 bytes of that object were dumped.
+
+**2. The fields, big-endian.**
+
+| offset | value | the site's use |
+|---|---|---|
+| **+0x190** | **0x00000191 (401)** | compared with 413 (0x19D) at 0x8053EDE4 |
+| +0x098 | 0x40030000 | the word `r4`/`r5` are cut from at 0x8053EDEC |
+| +0x1EC | 0x80BD3720 | loaded at 0x8053EE4C |
+| +0x280 | 0 | loaded at 0x8053EE94 |
+| +0x1F0 | 0 | stored 0 at 0x8053EEA8 |
+
+**3. And the entry's own argument says the same thing.** The hit's registers are `r4 = 0x8053F4C8`, **`r5 = 0x00000191`**, `r6 = 0x80BB67A0`, `r8 = 0x1E`, `lr = 0x8053F4CC` — the event id arrives **as `r5`**, and the object mirrors it at `+0x190`. So the comparison is `401 == 413`, it is **false**, `0x80483714` is called at 0x8053EE00, and the event end runs at 0x8053EE38 — the whole chain §27cn 50 read statically is now measured at this site.
+
+**4. What that settles.** The field's own event at f3 263 is **401**; **413 (0x19D) is an id the engine compares against and the field does not match**, so the 0x19D branch is not the field's path. §27ba's "event end (event id 0x19D)" is therefore wrong twice over — the id is not the event end's argument (§50) and it is not the field's id (§51).
+
+**5. The next question is data, not a run.** For the 0x19D branch to matter, **event 413 has to end**, and nothing in the field does that. The comparison is engine code that the map drives, so the place to look is the **map's scenario script** (`tools/scen_script.py`, `scen_entries.py`) for an event record with id 0x19D — and, if it exists, for the command that starts it. That is a static question with a named number, which is the first time this chain has had one.
+
+**6. Rules this section adds.** (cxii) **An id in a comparison is not the id in the data** — the field holds 401 where the code tests 413; attributing the branch to the field without reading `this+0x190` would have been wrong. (cxiii) **A register the dump cannot reach can be recovered at the function's entry** — `r31` is not in `TLS_DUMP_AT_PC`'s `r3..r9`, but the same pointer is `r3` four instructions into the prologue's predecessor, and `mr r31,r3` is what says so.
+
+**7. Files.** `logs_ap/nav_evid1.log` (one `[DumpAtPc]` hit) + `_evid1` console output and the capture at f3 263; dump `build/recomp/atpc_8053ED50_0_8181C3E0.bin` (not tracked); driver **`logs_ap/_probe_evid.ps1`**, reader **`logs_ap/_evid_scan.py`**; static reads `tools/dol_xref.py`, `tools/dol_callers.py`. Runner `AA57FE31`, DLL `5ABF3930`; no build and no gate.
