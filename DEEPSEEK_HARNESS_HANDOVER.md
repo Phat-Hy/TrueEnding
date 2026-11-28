@@ -27708,3 +27708,29 @@ scene pool at MEM2 0x92642568      = dg004_01.sc     head 6, 0xE4, 0xE4, (1,0x73
 **4. Rules this section adds.** (cli) **A console state is read from a Dolphin savestate, not from a screenshot** — `tools/dolphin_state.py` turns the save into the same big-endian reads the port's probes make, at a moment the port cannot reach. (clii) **The same request can be pending on both sides with only the consumer differing** — `+0x4C` advancing past the setter's `1`, and a non-zero fade value in `+0x74`, are the tell that something is stepping it. (cliii) **A phase number is not a story state**: phase 10 on the console and phase 9-by-poke in the port are different worlds, because the field's script is gated on the phase too.
 
 **5. Files.** `logs_ap/keep/dolphin_SLSEXJ_s01.sav` (copy of the player's state, slot 1) and `dolphin_state_raw.bin` (its 117 MB decompressed image), **`tools/dolphin_state.py`**, and the scratch readers `logs_ap/_dolphin_state.py` (decompress + locate MEM1), `_dolphin_read.py` (the summary), `_dolphin_read2.py` (pool + scenario-state hunt), `_dolphin_read3.py` (pointer/name hunt).
+
+**63. THE CONSOLE'S TRANSITION ARC, FROM THREE SAVESTATES: the request is consumed, the params are reset to the engine's *init* form after the reload, and the story then walks 10 → 16 by itself — with every op-4 container still closed.** (2026-11-28, forty-seventh session, console side; the player pressed `Shift+F1` at the fade, `Shift+F2` after it, `Shift+F3` eight minutes later.)
+
+| | `s01` 13:55:30 (at the black frame) | `s02` 14:03:20 (after it) | `s03` 14:11:33 (8 min later) |
+|---|---|---|---|
+| `world+0x54F0` | **1** | **2** | **0** |
+| block `+0x48/+0x4C/+0x54/+0x58/+0x5C` | `1 / 32 / 30 / 0 / 0x3B9AC9FF` | `0 / 53 / 10 / 43 / 0` | `0 / 53 / 10 / 126 / 0` |
+| block `+0x6C / +0x70` | `0 / 0xFF000000` | `0xFF000000 / 0` | `0xFF000000 / 0` |
+| block `+0x74` | -9.0 | -9.0 | -9.0 |
+| `var1(1000)` phase | 10 | 10 | **16** |
+| `var1(30)` / `var1(27)` / `var1(290)` | 1 / 0 / 0 | 1 / 0 / 0 | 1 / 0 / 0 |
+| `var0(5)` | 0 | 0 | **301** |
+| scene pool (MEM2) | 0x92642568 | 0x92642568 | 0x92642568 |
+| loader name buffer | `0x80BBD506` `game_scene/dg004_01.sc` | same | same |
+
+**1. The transition completes, and its after-state is the engine's *init* block, not a cleared one.** `s02`'s block is field for field what `world_Manager_update` writes at `0x803676E8` (`+0x6C = 0xFF000000`, `+0x70 = 0`, `+0x54 = 10`, `+0x48 = 0`, `+0x5C = 0`). Note the **swap of `+0x6C`/`+0x70`** between `s01` and `s02`: a request writes `{+0x6C = map & 0xFFFFFF, +0x70 = map}` (setter `0x80370B78`), the reset writes `{+0x6C = 0xFF000000, +0x70 = 0}` — so they are two different fields and the `flag = 2` of `s02` is the *reset*, not a pending reload. §62.3's reading of `s01` (`flag = 1`, `+0x4C = 32`, `+0x54 = 30`) stands: that one is a live start request.
+
+**2. The story then advances on its own: phase 10 → 16 in eight minutes, with nothing pending.** The ladder is the scene's own commands (container `0x4F` gate `== 9` writes 10; `0x63` gate `== 10` writes 11; and ~120 such containers, §62.3-iv), so the console's field runs a scripted phase sequence while the player plays — and **the port never gets past 9**.
+
+**3. Every op-4 container stays closed for the whole arc** (`var1(30) = 1`, `var1(27) = 0`, `var1(290) = 0`, phase < 26 in all three), so **every transition observed on the console so far was stepped by the engine path and never by the scene's script** — the console-side counterpart of §61.13, now over three states rather than one.
+
+**4. Same scene, same pool address** (`0x92642568`) and the same loader name buffer in all three — consistent with a same-map reload that re-uses the same arena block, i.e. exactly the `{0xFF000000, spawn 30}` request the port queues.
+
+**5. Rules this section adds.** (cliv) **A transition's after-state is the init block, not a zeroed one** — compare `+0x6C`/`+0x70` to tell a pending request from a reset, and do not read `flag = 2` as "reload pending" without them. (clv) **The console's phase advances without any transition**: the ladder is the story, and a transition is a side effect of the window it lands in.
+
+**6. Files.** `logs_ap/keep/dolphin_SLSEXJ.s02.sav`, `…s03.sav` (plus `s01`), reader `logs_ap/_dolphin_arc.py` (the three states side by side), `tools/dolphin_state.py` (the decoder).
