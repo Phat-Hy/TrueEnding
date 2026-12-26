@@ -28448,3 +28448,11 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **3. Correction of §91/§93.** The loaded field's f2991 request (+0x54F0=2, r4=0x813A9F20, r5=1, r6=0xFF000000) is the **same world_Manager_update+0x834 field-entry transition** as the natural field's f2011 — not the Event 403 transition; its fade/clear (f3015/f3017) is the same lifecycle as the natural f3256. So the loaded field does NOT reach the Event 403 transition by itself; the Event 403 transition is issued by scenario command 2 (world_startMapTransition → world_reloadMapTransition) and the 0xFF000000 reload still fades and is discarded by world_Manager_draw without a map reload (the s01→s02 reload consumer still does not run).
 
 **4. Files.** Driver `logs_ap/_probe_ev117.ps1`; log `logs_ap/nav_ev117.log`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**98. THE SCENARIO COMMAND-2 TRANSITION (`fn_8039D3E0`) IS TWO OPS — subtype 0/2 → `world_startMapTransition` (0x80370B78, ev117 f6989), subtype 1/3 → `world_reloadMapTransition` (0x80370BD0, f7109); THE 0x80370F8C DISPATCH'S ONLY CALLERS ARE `GameOverTask` AND `NewCampPartsTop`, NOT THE SCENARIO TRANSITION.**
+
+**1. fn_8039D3E0** (the scenario command-2 handler; r5 = the command's parameter block): switch on *(r5+8) (subtype): **0 or 2** → `bl 0x80370B78` (world_startMapTransition) with r3=*(r13-25232)=0x809D9D70, r4=*(r5+0xC), r5=*(r5+0x10), r6=0; **1 or 3** → `bl 0x80370BD0` (world_reloadMapTransition) with r4=*(r5+0x10), r5=0. After the call it advances the scenario cursor (+0x0/+0x4 of the context). In ev117 the start op ran at f6989 (r5=0x1E) and the reload op at f7109 (Event 403 start the same frame).
+
+**2. 0x80370F8C's callers.** Only five: `0x80377680`, `0x803776C0`, `0x803776F4` (inside GameOverTask's load-state switch at 0x803775DC, vtable 0x8078A4B8) and **`0x80529D3C`** in the function **`0x80529C74` = `NewCampPartsTop`** (vtable 0x80793740, RTTI 0x807937C0 — the camp-parts menu's return-to-field path). Neither is the scenario command-2 transition, so the s01→s02 reload consumer is still unidentified; the reload request (map 0xFF000000, +0x54F0=2) fades and is cleared by `world_Manager_draw` at f7820 without a map reload.
+
+**3. Files.** Driver `logs_ap/_probe_ev117.ps1`; log `logs_ap/nav_ev117.log`; runner 7880FDD1, DLL 5ABF3930; no source change.
