@@ -28354,3 +28354,15 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **4. Next.** Decode the loaded script loop (the 0x9217xxxx commands) and compare the loaded scenario with the console state-6 `GameEventScript` (+0x90=0x91E09CB8, +0xB4=343) to tell whether the loaded scenario is the state-6 pre/post state or a fresh field start; then decide whether the Event 403 start/actor can be reached from the loaded state or must be rebuilt.
 
 **5. Files.** Drivers `logs_ap/_probe_ev100.ps1`..`_probe_ev103.ps1`; logs `logs_ap/nav_ev100.log`..`nav_ev103.log`; dumps `logs_ap/keep/ev100`..`ev103`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**90. THE LOADED SCENARIO IS A SHORT WAIT LOOP NOT ADVANCED BY A-PRESSES (ev104/105); THE NATURAL 20-ENTRY PREFIX TO f7000 STOPS AT PHASE 2 AND NEVER CALLS 0x8053F81C / 0x8053F2A4 (ev106).** (2026-12-27, session 49 follow-up; runner 7880FDD1.)
+
+**1. ev104 — the parked loaded script.** At f3200 the command pointers 0x92178300/0x92178894/0x9217619C/0x921769BC hold: op 0x15 gimmick-state sets with 0x5208/0x5209 (21000/21001), op 0x17 with 0x3F7 (1015 — the field's FragileObject), op 0x23 with 0x64/0x65 (100/101), and op 0x15/0x06 around 0x5209. It is a short wait/story script, not an input prompt.
+
+**2. ev105 — A-presses do not advance it.** Loaded field + `A` at 3000, 3200, …, 5800: EventMgr+0x70 stays 0; var1(1000) stays 10; GameEventScript+0x90's last change is still f3071; no 0x8053F6F0/0x8053F81C hits. So the loaded field cannot be advanced past the parked loop by A.
+
+**3. ev106 — natural 20-entry prefix to f7000 (New Game, all guards).** var1(1000): 0→1 f2021, 1→2 f4077. EventMgr+0x70 (0x8115F0F0): 0→0x8181C3E0 at f2021 (fn_8047EA34+0x104, **event 401**) → 0 at f3263 (fn_8047EFD8). 0x8053F6F0 once at **f4457** (r3=0x8181BF00, r4=0x192 — the event-402 preload first-load branch). EventMgr array[4] (0x80B64BD0) = **0x8181D220** from f1998; Event::Actor +0x04 (0x81829964) = **0x8181D220** from f2005. Event 403's event sequence 0x8181D220: vptr 0x807943E0, +0x98=0x10000000, **+0x29C=0** (no resource handle), +0x2A0="ev0403.pk" — constant at f4440/4500/4600/5000/6000. **No 0x8053F81C or 0x8053F2A4 hits through f7000**, and Event 403 never starts naturally under the 20-entry prefix (the 20 entries reach phase 2; the phase-8 pokes of ev33-49 jumped to Event 403 without the natural phase-1 event-402 preload).
+
+**4. Status.** Event 403 actor verification still needs the natural transition: either the user's remaining normal play, or a longer natural input script from the 20-entry prefix to reach phase 7/9/10, or a fix that lets the loaded phase-10 field re-enter the Event 403 path (its scenario parks and ignores A). The earlier poked state-10 runs remain diagnostic only.
+
+**5. Files.** Drivers `logs_ap/_probe_ev104.ps1`..`_probe_ev106.ps1`; logs `logs_ap/nav_ev104.log`..`nav_ev106.log`; dumps `logs_ap/keep/ev104`..`ev106`; runner 7880FDD1, DLL 5ABF3930; no source change.
