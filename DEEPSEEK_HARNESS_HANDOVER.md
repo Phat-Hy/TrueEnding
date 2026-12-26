@@ -139,7 +139,7 @@
 > - Do not use frame-level `TLS_POKE` to repair the in-flight `record+0x1C`; max 4
 >   `TLS_POKE`/`TLS_MEM_DUMP_BIN` ranges.
 > - Do not put more than four entries in `TLS_POKE` or four ranges in `TLS_MEM_DUMP_BIN`; the rest drop
->   silently. `AGENTS.md` §0 fold is done; keep the current row and 59,213-byte size in mind before adding.
+>   silently. `AGENTS.md` §0 fold is done; keep the current row and 59,381-byte size in mind before adding.
 >
 > =====================================================================
 > 5. INSTRUMENTS AND KEY ADDRESSES
