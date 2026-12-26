@@ -511,6 +511,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_MATRIX_SLOT_GUARD',
                # 2026-12-26 (27cn 70): caller guard at fn_80091A90; same rule.
                'TLS_MATRIX_CALLER_GUARD',
+               # 2026-12-26 (27cn 74): event state-5 hold during the world transition fade;
+               # same rule.
+               'TLS_EVENT_DELAY_TRANSITION',
                # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace; same rule.
                'TLS_GXCOPYTEX_TRACE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] row. It only prints (it cannot move the

@@ -9897,6 +9897,41 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             return 0; // Run original code
         }
 
+        // 0x8054F9E0 (Event::Sequence state update) - diagnostic transition-ordering hold, 27cn 74
+        case 0x8054F9E0: {
+            /* 27cn 74 (2026-12-26, session 49): the console s01 (black transition) has event 403 in
+             * state 5 while the world transition fade is active (world+0x54F0=1, block+0x48=1,
+             * +0x4C=32); s02 has the event at state 10 after the fade (block+0x48=0, flags=2). In
+             * the port Event::Sequence state 5 advances to 6 at f4428 (fn_8054F9E0 -> fn_8053F6F0)
+             * while the fade is still active until f4539. This diagnostic ONLY (default OFF) holds
+             * an Event::Sequence in state 5 while the world transition fade is active, to test the
+             * ordering hypothesis (the event starts before the transition has finished). It does
+             * not change the event's state itself and does not repair anything. */
+            static int s_delay = -1;
+            static int s_delay_hits = 0;
+            if (s_delay < 0) s_delay = getenv("TLS_EVENT_DELAY_TRANSITION") ? 1 : 0;
+            if (s_delay) {
+                u32 ev = ctx->gpr[3];
+                u32 id = ev ? mem_read32(ctx, ev + 0x190u) : 0;
+                u32 state = ev ? mem_read32(ctx, ev + 0x194u) : 0;
+                u32 world = mem_read32(ctx, 0x8087F430u);
+                u32 flag = (world && resolve_guest_pointer(ctx, world + 0x54F0u)) ? mem_read32(ctx, world + 0x54F0u) : 0;
+                u32 p = (world && resolve_guest_pointer(ctx, world + 0x5620u)) ? mem_read32(ctx, world + 0x5620u) : 0;
+                u32 fade = (p && resolve_guest_pointer(ctx, p + 0x48u)) ? mem_read32(ctx, p + 0x48u) : 0;
+                if (state == 5u && flag != 0u && fade != 0u) {
+                    s_delay_hits++;
+                    if (s_delay_hits <= 20 || (s_delay_hits % 100) == 0) {
+                        printf("[EventDelayGuard] frame=%d hit=%d id=0x%X state=%u world=0x%08X flag=%u block=0x%08X fade=%u\n",
+                               g_runner_current_frame, s_delay_hits, id, state, world, flag, p, fade);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1; // diagnostic: hold the event in state 5 while the transition fade is active
+                }
+            }
+            return 0; // Run original code
+        }
+
         // 0x80091684 (Model::SetupSkinningAndDrawSubmeshes)
         case 0x80091684: {
             static int s_91684_calls = 0;

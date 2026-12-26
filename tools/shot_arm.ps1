@@ -101,6 +101,8 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_MATRIX_SLOT_GUARD',
                # 2026-12-26 (27cn 70): caller guard at fn_80091A90.
                'TLS_MATRIX_CALLER_GUARD',
+               # 2026-12-26 (27cn 74): event state-5 hold during the world transition fade.
+               'TLS_EVENT_DELAY_TRANSITION',
                # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace.
                'TLS_GXCOPYTEX_TRACE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
