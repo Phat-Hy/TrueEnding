@@ -10431,6 +10431,33 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                 ctx->pc = ctx->lr;
                 return 1;
             }
+            /* 27cn 66: a node-array slot can be overwritten by an event texture bake while the
+             * model is still being updated. TLS_NODE_ZERO_GUARD=1 is a targeted diagnostic: skip
+             * this model's world-matrix walk only when a 0 sits inside its node-pointer array. */
+            static int s_node_zero_guard = -1;
+            static int s_node_zero_hits = 0;
+            if (s_node_zero_guard < 0) s_node_zero_guard = getenv("TLS_NODE_ZERO_GUARD") ? 1 : 0;
+            if (s_node_zero_guard) {
+                u32 array = resolve_guest_pointer(ctx, container) ? mem_read32(ctx, container + 0x48) : 0;
+                int zero = 0;
+                u32 zero_idx = 0;
+                if (array && resolve_guest_pointer(ctx, array)) {
+                    for (u32 i = 0; i < count; i++) {
+                        if (mem_read32(ctx, array + 4u * i) == 0) { zero = 1; zero_idx = i; break; }
+                    }
+                }
+                if (zero) {
+                    s_node_zero_hits++;
+                    if (s_node_zero_hits <= 20 || (s_node_zero_hits % 1000) == 0) {
+                        printf("[NodeZeroGuard] frame=%d hit=%d model=0x%08X count=%u array=0x%08X firstZero=%u lr=0x%08X\n",
+                               g_runner_current_frame, s_node_zero_hits, container, count, array,
+                               zero_idx, ctx->lr);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1;
+                }
+            }
             return 0; // Run original code
         }
 
