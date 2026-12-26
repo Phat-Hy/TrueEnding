@@ -28342,3 +28342,15 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **6. Next.** The loaded field resumes at the saved world state (console state-6-like) with a rebuilt, empty event list; the Event 403 runtime objects (Event::Sequence/actor) are not restored by the load. Find the loaded **GameEventScript** (vptr 0x8078B128, class name `GameEventScript`) and read its +0x90 current script to see which container the load resumes at (console state-6's is 0x91E09CB8), then determine whether the Event 403 start/actor can run from the loaded state.
 
 **7. Files.** Drivers `logs_ap/_probe_ev95.ps1`..`_probe_ev99.ps1`; logs `logs_ap/nav_ev95.log`..`nav_ev99.log`; dumps `logs_ap/keep/ev95`..`ev99`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**89. THE LOADED FIELD'S GameEventScript IS 0x815B2CC0; ITS SCRIPT POINTER PARKS AT f3071 AND THE EventMgr NEVER STARTS AN EVENT THROUGH f8000 (ev100-103).** (2026-12-27, session 49 follow-up; runner 7880FDD1.)
+
+**1. Finding the loaded GameEventScript.** The natural GameEventScript is 0x815C16C0 (vptr 0x8078B128, vtable -> RTTI -> name `GameEventScript`) and is **not** referenced from the BSS/global range 0x8087C000..0x8088B000, the world 0x811671C0 (+0x6000) or the natural EventMgr 0x8115F080 (+0x200) at f4070 (ev100/101: no hits for 0x815C16C0). The dispatcher entry **0x8039CF8C** (r3 = the GameEventScript) gives it directly: in the loaded run r3 = **0x815B2CC0** (vptr 0x8078B128, +0x88=0x815B2100, first hit f2991; ev102). The natural r3 at f4070 is 0x815C16C0 with +0x90=0x923E2548, +0xB4=0x2F6, +0x88=0x815C0AE0 (ev100).
+
+**2. What the loaded GameEventScript does.** +0x90 is the current command pointer: at f2991-3071 it cycles 0x92178894 → 0x921788B8 → 0x921788DC → 0x921788F8 → 0x9217619C → 0x921761B4 → 0x921761CC → 0x921769BC → 0x92178300 → 0x92178320 → 0x92178368 → (back), with +0xB4=0xD, and **it stops changing at f3071** (293 changes, last f3071; ev103) — the scenario is parked in a short loop.
+
+**3. No event through f8000.** EventMgr+0x70 (current event) stays **0** from f2605 through f8000; var1(1000) stays **10** (only the f2716 write); no 0x8053F6F0/0x8053F81C entries; the field draws normally and `Seq: Game` / Tasks 3. So the loaded field does **not** re-trigger Event 403 on its own; the Event 403 runtime objects (Event::Sequence/actor) are not restored and the loaded scenario sits in its script loop.
+
+**4. Next.** Decode the loaded script loop (the 0x9217xxxx commands) and compare the loaded scenario with the console state-6 `GameEventScript` (+0x90=0x91E09CB8, +0xB4=343) to tell whether the loaded scenario is the state-6 pre/post state or a fresh field start; then decide whether the Event 403 start/actor can be reached from the loaded state or must be rebuilt.
+
+**5. Files.** Drivers `logs_ap/_probe_ev100.ps1`..`_probe_ev103.ps1`; logs `logs_ap/nav_ev100.log`..`nav_ev103.log`; dumps `logs_ap/keep/ev100`..`ev103`; runner 7880FDD1, DLL 5ABF3930; no source change.
