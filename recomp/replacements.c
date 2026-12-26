@@ -5732,6 +5732,34 @@ static inline int tls_repl_gate_hit(u32 address) {
 }
 #endif /* !TLS_PERF_NO_REPLGATE */
 
+/* 27cn 70: read the atn::Model matrix-set view used by atn_Model_updateMatrices. out[]:
+ * 0 slot, 1 flags, 2 mode (*(*(r13-0x670C)+0x2F8)), 3 chosen slot base, 4 container,
+ * 5 matrix set, 6..9 counts at +0x14, +0x1c, +0x24, +0x2c (from the mset, or low memory
+ * when the pointer is null). Diagnostic only; no guest state is written. */
+static void tls_matrix_set_probe(CPUState* ctx, u32 model, u32 out[10]) {
+    u32 slot = 0, flags = 0, mode = 0, base = 0, cont = 0, mset = 0;
+    if (model) {
+        slot = mem_read32(ctx, model + 0x50u);
+        flags = mem_read32(ctx, model + 0x20Cu);
+        base = model + 0x164u + slot * 0x18u;
+        if ((flags & 0x30u) == 0x30u) {
+            u32 g = mem_read32(ctx, 0x8087EB94u); /* lwz r3,-0x670c(r13), r13=0x808852A0 */
+            if (g && resolve_guest_pointer(ctx, g + 0x2F8u))
+                mode = mem_read32(ctx, g + 0x2F8u);
+            if (mode == 3u) base = model + 0x1C4u;
+        }
+        cont = resolve_guest_pointer(ctx, base + 8u) ? mem_read32(ctx, base + 8u) : 0;
+        if (cont && resolve_guest_pointer(ctx, cont + 0x38u))
+            mset = mem_read32(ctx, cont + 0x38u);
+    }
+    out[0] = slot; out[1] = flags; out[2] = mode; out[3] = base; out[4] = cont; out[5] = mset;
+    u32 m = mset ? mset : 0u;
+    out[6] = mem_read32(ctx, m + 0x14u);
+    out[7] = mem_read32(ctx, m + 0x1Cu);
+    out[8] = mem_read32(ctx, m + 0x24u);
+    out[9] = mem_read32(ctx, m + 0x2Cu);
+}
+
 int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
     /* 2026-11-16 (5z 23): the per-dispatch diagnostics are switched by the IN-RUN CPU A/B's arm so
      * they can be priced on a loaded host. -1 (the shipped state) means "everything exactly as
@@ -9879,10 +9907,138 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                 ctx->pc = ctx->lr;
                 return 1;
             }
+            /* 27cn 70 (2026-12-26, session 49): the character-texture bake's GXCopyTex at f4 435
+             * zeros the field character model container 0x91D8D550 +0x38 (the matrix-set pointer)
+             * and its node array. At f4 456 atn_Model_updateMatrices reads that null pointer and
+             * then the transform count/descriptor from low memory (0x2C/0x30): 0x8000002C is
+             * OSBootInfo consoleType, clobbered from 2 to 0x07040002 at f4437 by fn_8007AC30's
+             * stores through an allocator returned low pointer. The huge matrix loop then writes
+             * floats over Event::Sequence/EventMgr/GameEventScript. This guard is diagnostic ONLY
+             * (default OFF): skip the model update when the effective transform count is
+             * implausibly large (the slot is 0x164+slot*0x18, or 0x1c4 when the flag bits and
+             * *(* (r13-0x670C)+0x2F8) == 3 select the special path). It does not repair the
+             * overwrite. */
+            static int s_mat_guard = -1;
+            static int s_mat_hits = 0;
+            static int s_mat_late = 0;
+            if (s_mat_guard < 0) s_mat_guard = getenv("TLS_MATRIX_SET_GUARD") ? 1 : 0;
+            if (s_mat_guard) {
+                u32 v[10];
+                tls_matrix_set_probe(ctx, mdl, v);
+                u32 count14 = v[6], count1c = v[7], count24 = v[8], count2c = v[9];
+                if ((s32)count14 > 0x10000 || (s32)count1c > 0x100000 ||
+                    (s32)count24 > 0x100000 || (s32)count2c > 0x100000) {
+                    s_mat_hits++;
+                    int log_it = (s_mat_hits <= 20 || (s_mat_hits % 1000) == 0 ||
+                                  (g_runner_current_frame >= 4400 && s_mat_late < 20));
+                    if (log_it) {
+                        if (g_runner_current_frame >= 4400) s_mat_late++;
+                        printf("[MatrixSetGuard] frame=%d hit=%d model=0x%08X slot=%u flags=0x%08X mode=%u special=%u container=0x%08X mset=0x%08X c14=0x%08X c1c=0x%08X c24=0x%08X c2c=0x%08X lr=0x%08X\n",
+                               g_runner_current_frame, s_mat_hits, mdl, v[0], v[1], v[2],
+                               v[3] == mdl + 0x1C4u, v[4], v[5], count14, count1c, count24, count2c, ctx->lr);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1; // diagnostic: skip the model update with an invalid transform count
+                }
+            }
             if (tls_draw_trace_enabled() && (++s_91684_calls <= 20 || s_91684_calls % 100 == 0)) {
                 printf("[TLS 80091684] SetupSkinning #%d model=0x%08X buf58=0x%08X (lr=0x%08X)\n",
                        s_91684_calls, mdl, buf58, ctx->lr);
                 fflush(stdout);
+            }
+            return 0; // Run original code
+        }
+
+        // 0x80091A90 (model update caller of atn_Model_updateMatrices) - diagnostic caller guard, 27cn 70
+        case 0x80091A90: {
+            /* 27cn 70: fn_80091A90 calls atn_Model_updateMatrices at 0x80091AE0/0x80091B0C. Those
+             * calls are in the same chunk as the callee and use `goto label_80091684` when the
+             * budget is not exhausted, so the replacement at 0x80091684 cannot see them. This
+             * function itself is called cross-chunk from 0x8008E6FC, so it is always dispatched.
+             * Diagnostic ONLY (default OFF): skip the whole caller when the model's effective
+             * matrix-set counts are implausibly large. */
+            static int s_caller_guard = -1;
+            static int s_caller_hits = 0;
+            if (s_caller_guard < 0) s_caller_guard = getenv("TLS_MATRIX_CALLER_GUARD") ? 1 : 0;
+            if (s_caller_guard) {
+                u32 model = ctx->gpr[3];
+                u32 v[10];
+                tls_matrix_set_probe(ctx, model, v);
+                u32 count14 = v[6], count1c = v[7], count24 = v[8], count2c = v[9];
+                if ((s32)count14 > 0x10000 || (s32)count1c > 0x100000 ||
+                    (s32)count24 > 0x100000 || (s32)count2c > 0x100000) {
+                    s_caller_hits++;
+                    if (s_caller_hits <= 20 || (s_caller_hits % 1000) == 0) {
+                        printf("[MatrixCallerGuard] frame=%d hit=%d model=0x%08X slot=%u flags=0x%08X mode=%u container=0x%08X mset=0x%08X c14=0x%08X c1c=0x%08X c24=0x%08X c2c=0x%08X lr=0x%08X\n",
+                               g_runner_current_frame, s_caller_hits, model, v[0], v[1], v[2], v[4], v[5],
+                               count14, count1c, count24, count2c, ctx->lr);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1; // diagnostic: skip the model caller with invalid matrix-set counts
+                }
+            }
+            return 0; // Run original code
+        }
+
+        // 0x800910D4 (matrix transform pass) - diagnostic invalid-count guard, 27cn 70
+        case 0x800910D4: {
+            /* 27cn 70 (2026-12-26, session 49): the null matrix-set path loads fn_800910D4's count
+             * from low memory 0x2C. OSBootInfo consoleType at 0x8000002C is overwritten at f4437
+             * with 0x07040002 by fn_8007AB38's stores through an allocator-returned low pointer;
+             * fn_800910D4 then runs that many matrix iterations and clobbers MEM1. This guard is
+             * diagnostic ONLY (default OFF): at the dispatcher entry, skip the transform when its
+             * signed count is implausibly large. It does not repair the low-memory overwrite. */
+            static int s_count_guard = -1;
+            static int s_count_hits = 0;
+            if (s_count_guard < 0) s_count_guard = getenv("TLS_MATRIX_COUNT_GUARD") ? 1 : 0;
+            if (s_count_guard) {
+                s32 count = (s32)ctx->gpr[6];
+                if (count > 0x100000) {
+                    s_count_hits++;
+                    if (s_count_hits <= 20 || (s_count_hits % 1000) == 0) {
+                        printf("[MatrixCountGuard] frame=%d hit=%d count=0x%08X desc=0x%08X out=0x%08X lr=0x%08X\n",
+                               g_runner_current_frame, s_count_hits, (u32)count, ctx->gpr[5], ctx->gpr[3], ctx->lr);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1; // diagnostic: skip the transform with an invalid count
+                }
+            }
+            return 0; // Run original code
+        }
+
+        // 0x8008CD1C (atn_Matrix_copy) / 0x8008CD50 (atn_Matrix_concat) - diagnostic slot-count guard, 27cn 70
+        case 0x8008CD1C:
+        case 0x8008CD50: {
+            /* 27cn 70: the per-slot matrix-copy loop in atn_Model_updateMatrices (0x8009179C and
+             * 0x80091820) reads its count from *(r29+0x14). With r29=0 that is low memory 0x14,
+             * clobbered to 0x00020000 at f4437; at f4933 the loop copied matrices over TaskManager
+             * 0x809ADCF0 and SequenceManager 0x80BB5CC0, which emptied the task list. This guard
+             * (default OFF) acts only when lr names those two loops, and skips the concat/copy calls
+             * when the matrix-set slot count is implausibly large. It does not repair r29 or the
+             * low-memory overwrite. */
+            static int s_slot_guard = -1;
+            static int s_slot_hits = 0;
+            if (s_slot_guard < 0) s_slot_guard = getenv("TLS_MATRIX_SLOT_GUARD") ? 1 : 0;
+            if (s_slot_guard) {
+                int in_loop = (ctx->lr == 0x800917C4u || ctx->lr == 0x800917D0u ||
+                               ctx->lr == 0x80091840u || ctx->lr == 0x8009184Cu);
+                if (in_loop) {
+                    u32 mset = ctx->gpr[29];
+                    u32 count = mem_read32(ctx, mset + 0x14u);
+                    if ((s32)count > 0x10000) {
+                        s_slot_hits++;
+                        if (s_slot_hits <= 20 || (s_slot_hits % 1000) == 0) {
+                            printf("[MatrixSlotGuard] frame=%d hit=%d pc=0x%08X mset=0x%08X count=0x%08X dst=0x%08X lr=0x%08X\n",
+                                   g_runner_current_frame, s_slot_hits, address, mset, count, ctx->gpr[3], ctx->lr);
+                            fflush(stdout);
+                        }
+                        ctx->pc = ctx->lr;
+                        return 1; // diagnostic: skip the slot concat/copy with an invalid count
+                    }
+                }
             }
             return 0; // Run original code
         }
@@ -10105,6 +10261,29 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                 printf("[TLS 8009DE60] DrawMeshPacket #%d pkt=0x%08X (lr=0x%08X)\n",
                        s_draw_pkt, ctx->gpr[3], ctx->lr);
                 fflush(stdout);
+            }
+            return 0; // Run original code
+        }
+
+        // 0x80615560 (GXCopyTex) - trace the character-texture bake's destination, 27cn 70
+        case 0x80615560: {
+            /* Read-only trace (default OFF): the bake at tex_bakeCharacterTexture 0x800D7278 calls
+             * GXCopyTex with lr=0x800D74D8. Log its destination pointer (r3) so the model memory
+             * 0x91D8D550.. can be matched against the copy that zeros +0x38 / the node array. */
+            static int s_trace_from = -2;
+            static int s_trace_hits = 0;
+            if (s_trace_from == -2) {
+                const char* e = getenv("TLS_GXCOPYTEX_TRACE");
+                s_trace_from = e ? atoi(e) : -1;
+            }
+            if (s_trace_from >= 0 && g_runner_current_frame >= s_trace_from &&
+                ctx->lr >= 0x800D7278u && ctx->lr < 0x800D7760u) {
+                s_trace_hits++;
+                if (s_trace_hits <= 100) {
+                    printf("[GXCopyTexBake] frame=%d hit=%d dest=0x%08X clear=%u lr=0x%08X\n",
+                           g_runner_current_frame, s_trace_hits, ctx->gpr[3], ctx->gpr[4], ctx->lr);
+                    fflush(stdout);
+                }
             }
             return 0; // Run original code
         }

@@ -93,6 +93,16 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_NODE_ZERO_GUARD',
                # 2026-12-26 (27cn 68): reticle record source trace.
                'TLS_RETICLE_SOURCE_TRACE',
+               # 2026-12-26 (27cn 70): matrix-set-null guard skips atn_Model_updateMatrices.
+               'TLS_MATRIX_SET_GUARD',
+               # 2026-12-26 (27cn 70): invalid-count guard for fn_800910D4.
+               'TLS_MATRIX_COUNT_GUARD',
+               # 2026-12-26 (27cn 70): invalid-slot-count guard for the matrix copy loop.
+               'TLS_MATRIX_SLOT_GUARD',
+               # 2026-12-26 (27cn 70): caller guard at fn_80091A90.
+               'TLS_MATRIX_CALLER_GUARD',
+               # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace.
+               'TLS_GXCOPYTEX_TRACE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
                'TLS_TB_TRACE',
