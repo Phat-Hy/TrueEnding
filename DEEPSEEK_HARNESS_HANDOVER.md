@@ -3,7 +3,7 @@
 ## NEXT SESSION — START HERE
 
 
-> 📌 **MESSAGE TO THE NEXT SESSION — session 48 hand-off (continued)** (the standalone copy is `NEXT_SESSION_PROMPT.md`; evidence §27cn 66-67).
+> 📌 **MESSAGE TO THE NEXT SESSION — session 48 hand-off (goal round 1, continued)** (the standalone copy is `NEXT_SESSION_PROMPT.md`; evidence §27cn 68-69).
 >
 > MISSION CONTINUATION — Project The Maybe(Not) Last Story
 > (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ)
@@ -11,15 +11,15 @@
 > Work autonomously. Measure instead of guessing. Commit per logical change with the numbers in the message.
 > Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
 > This file is the message the previous session left; the same block is installed at the top of
-> `DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 67 and 66 there (with 65 for the event context).
+> `DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 68-69 there (with 67-65 for the event context).
 >
 > =====================================================================
 > 0. READ THESE, IN THIS ORDER
 > =====================================================================
 >
 >   a. AGENTS.md §1 (Aurora-first) and §4 — the standing rules still apply.
->   b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 67 first, then 66, 65** (the event 403 controls, the
->      character-texture/model node-array overlap, the f4 460 teardown).
+>   b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 69, 68, 67 first, then 66, 65** (the reticle record writer, the Event::Actor readiness check,
+>      the event 403 controls, the character-texture/model node-array overlap, the f4 460 teardown).
 >   c. `docs/ROADMAP.md` phase 6 row and the last change-log rows.
 >   d. Ask the user for a Dolphin savestate at **Event::Sequence state 6 / the black transition**; the
 >      existing s01 (state 5), s02 (state 10), s03 (state 5) cannot answer the open question.
@@ -28,12 +28,13 @@
 > 1. STATE
 > =====================================================================
 >
-> Runner **`5EF72B96…`** / DLL **`5ABF3930…`**. Gates PASS attempt 1 at the unchanged references
-> (`B6342AEC…` / `E7745C6E…`, handover 1 680, save 1 348 992 / 29 344) for `21B420DF`, `82819FBD` and
-> `5EF72B96`; `DE8EF2D7` also passed earlier. `mission_check` PASS; tracked tree clean at the handoff commit.
-> **Fourteen probe runs this session** (`ev13`…`ev26`), all `--window --minimized`. **No new Dolphin
-> savestates.** **No files in `src/`.** AGENTS.md **§0 fold done** (six superseded 2026-11-16 binary rows
-> removed) and a session-48 row added; the file is **59 213 bytes** (under the 65 232 cap).
+> Runner **`36B94D18…`** / DLL **`5ABF3930…`**. Gates PASS attempt 1 at the unchanged references
+> (`B6342AEC…` / `E7745C6E…`, handover 1 680, save 1 348 992 / 29 344) for `21B420DF`, `82819FBD`,
+> `5EF72B96` and `36B94D18` (`gate_reticle_source3.log`); `DE8EF2D7` also passed earlier. `mission_check`
+> PASS; tracked tree clean at the handoff commit. **Twenty-two probe runs this session** (`ev13`…`ev32`,
+> including `ev28b`/`ev28c`), all `--window --minimized`. **No new Dolphin savestates.** **No files in
+> `src/`.** AGENTS.md **§0 fold done** (six superseded 2026-11-16 binary rows removed) and a session-48 row
+> added; the file is **59 381 bytes** (under the 65 232 cap).
 >
 > =====================================================================
 > 2. WHAT THE SESSION SETTLED
@@ -80,6 +81,22 @@
 >        state 10 before the teardown. Whether f4 460 is the **field/map transition** or a **freed/crashed
 >        event system** is the central open question.
 >
+> (ix) **The reticle record's +0x1C zero is a copied null material, not a separate clear.** The watch says
+>      block 0x8009DA40 (`atn_Model_drawMeshNode+0x4B4`) changes 0x80D2D084; that block's record copy stores
+>      stack 0x64 = r31 at 0x8009DB38 (visible) or 0x8009DC44 (not-visible). `TLS_RETICLE_SOURCE_TRACE=4436`
+>      on runner `36B94D18` at block 0x8009DA40: at f4 437 HUD=0x80D22FE0 and record index 78
+>      (`HUD+0x8960+78*0x4C` = 0x80D2D068) has `r28=0, r31=0, stack64=0`; records 79..97 are also
+>      r28=0/r31=0, while earlier records have nonzero sources. r28 is loaded at 0x8009D5F0 from the material
+>      array; r31 at 0x8009D8A0-0x8009D8C4; the builder does not check r28. At record 78 r25=0x91D9B8A0,
+>      r25+4=0; at 80+ r25=0x7C6803A6… stride 0xC. So the walker sees a zero list from the builder, not a
+>      later memory clear.
+>
+> (x) **The event 403 readiness check at f4 455 fails on an Event::Actor component.** `ev29`: `fn_80540120`
+>     returns 0 at 0x8054064C with lr=0x805401B0, and at 0x805401B0 r3=1 (the `fn_8013655C` return).
+>     `ev31`: the event+0x164 array (3 x 0x1C0 at 0x81829960) is three `Event::Actor` objects (vptr
+>     0x80775A20), types 6, 7, 1; the type 7/1 CharaTask check fails, so Event::Sequence remains state 6.
+>     Event/EventMgr are still cleared at f4 460 and no state 10 is observed.
+>
 > =====================================================================
 > 3. WHAT TO DO FIRST
 > =====================================================================
@@ -87,10 +104,11 @@
 > 1. **Ask for a console savestate at Event::Sequence state 6 / the black transition.** Compare the event
 >    object's vptr/state, EventMgr list/+0x70/+0x1E78, the sequence manager, TaskManager and the field
 >    model/node-array state. That is the missing control.
-> 2. **Port-side, explain why `fn_80540120` returns 0 at f4 455 while Event::Sequence is state 6.** Read
->    `fn_80540120` and the event object's component arrays (`+0xC4` count 7, `+0xD4/+0xE4/+0xF4/+0x104`,
->    `+0x114` count 4, `+0x124/+0x134/+0x144`, `+0x154` count 0x1C, `+0x164` count 3; objects at `+0x1C0`
->    etc); which check is false? Are the components in the old field and about to be freed?
+> 2. **Event readiness at f4 455 is now measured.** `fn_80540120` returns 0 at 0x8054064C with
+>    lr=0x805401B0; the event+0x164 array is three `Event::Actor` objects (vptr 0x80775A20, types 6/7/1)
+>    and the type 7/1 CharaTask check returned 1 at 0x805401B0. Determine whether that Event::Actor wait is
+>    a normal scripted wait that the map transition at f4 460 steals, or the actor is stuck; the console
+>    state at Event::Sequence state 6 is still the missing control.
 > 3. **Decide transition vs crash.** Watch who clears `EventMgr 0x8115F080` / event object `0x8181D220` at
 >    f4 460 (write watches on vptr/+0x64/+0x70/+0x194) and inspect the world transition state. If a new
 >    sequence or map would appear after the model-matrix loop, guard only the invalid
@@ -145,7 +163,7 @@
 >   `_steps_read.py`.
 >
 > =====================================================================
-> 6. RULES THIS SESSION ADDED (§27cn 66-67)
+> 6. RULES THIS SESSION ADDED (§27cn 66-69)
 > =====================================================================
 >
 > - (clxvi) A diagnostic guard that skips a function is not a fix; keep it default OFF and scrub it.
@@ -159,21 +177,30 @@
 >   completion; check its list/global and the event object vptr across consecutive frames.
 > - (clxxii) When a broad skip and a targeted skip produce the same transition, the broad skip was not the
 >   cause; use the targeted guard for the next experiment.
+> - (clxxiii) A watch's block pc is the whole recompiled block; name the writer by the block's store and its
+>   source registers, not by the block pc alone.
+> - (clxxiv) A zero list pointer can be a copied null source field, not a separate clear.
+> - (clxxv) `fn_80540120` returns 1 only when the Event::Actor component checks pass; return 0 keeps
+>   Event::Sequence at state 6.
+> - (clxxvi) The event+0x164 readiness loop checks `Event::Actor` types 1 and 7; `fn_8013655C` returning 1
+>   at 0x805401B0 is a CharaTask readiness failure.
 >
 > =====================================================================
 > 7. FILES
 > =====================================================================
 >
-> - Dossier: **§27cn 67** (targeted node guard, same f4 460 teardown), **66** (reticle/radar guards,
->   node-array overlap, f4 460 teardown, model-matrix loop), **65** (event 403 state 6, op 0x25, reticle
->   GXSetArray walk).
-> - Drivers: `logs_ap/_probe_ev13.ps1` … `_probe_ev26.ps1`; logs `nav_ev13.log` … `nav_ev26.log`; dumps
->   `logs_ap/keep/ev13` … `ev26` (ignored).
+> - Dossier: **§27cn 69/68** (Event::Actor readiness; the reticle record's copied null material), **67**
+>   (targeted node guard, same f4 460 teardown), **66** (reticle/radar guards, node-array overlap, f4 460
+>   teardown, model-matrix loop), **65** (event 403 state 6, op 0x25, reticle GXSetArray walk).
+> - Drivers: `logs_ap/_probe_ev13.ps1` … `_probe_ev32.ps1` (including `ev27`/`ev29`/`ev30`/`ev31`/`ev32`;
+>   `ev28b`/`ev28c` used `_probe_ev27.ps1`); logs `nav_ev13.log` … `nav_ev32.log`; dumps `logs_ap/keep/ev13`
+>   … `ev32` (ignored).
 > - Gates: `logs_ap/gate_reticle_guard.log`, `gate_reticle_guard2.log`, `gate_radar_guard.log`,
->   `gate_node_zero_guard.log`. Runner backups: `logs_ap/runner_backup/tls_runner_DE8EF2D7.exe`,
->   `..._21B420DF.exe`, `..._82819FBD.exe`; current `5EF72B96`.
-> - `TLS_*` diagnostics added: `TLS_RETICLE_ZERO_GUARD`, `TLS_RADAR_GUARD`, `TLS_NODE_ZERO_GUARD` (all
->   default OFF, scrub-listed).
+>   `gate_node_zero_guard.log`, `gate_reticle_source3.log`. Runner backups: `logs_ap/runner_backup/`
+>   `tls_runner_DE8EF2D7.exe`, `..._21B420DF.exe`, `..._82819FBD.exe`, `..._36B94D18.exe`; current
+>   `36B94D18`.
+> - `TLS_*` diagnostics added: `TLS_RETICLE_ZERO_GUARD`, `TLS_RADAR_GUARD`, `TLS_NODE_ZERO_GUARD`,
+>   `TLS_RETICLE_SOURCE_TRACE` (all default OFF, scrub-listed).
 
 ---
 
