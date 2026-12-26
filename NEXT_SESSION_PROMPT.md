@@ -4,169 +4,155 @@ MISSION CONTINUATION — Project The Maybe(Not) Last Story
 Work autonomously. Measure instead of guessing. Commit per logical change with the numbers in the message.
 Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
 This file is the message the previous session left; the same block is installed at the top of
-`DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 57-58 there.
+`DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 61-64 there.
 
 =====================================================================
 0. READ THESE, IN THIS ORDER
 =====================================================================
 
   a. AGENTS.md §1 (renderer strategy: Aurora-first) and §4 — the standing rules still apply.
-  b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 58 first, then 57, 56, 55, 54** (the scenario-dispatch chain).
-  c. `docs/ROADMAP.md` phase 6 row and the last change-log rows — where phase 6 stands.
+  b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 64 first, then 63, 62, 61.13, 61** (phase 6: the event stops,
+     the console's side, the request, the counter).
+  c. `docs/ROADMAP.md` phase 6 row and the last change-log rows.
 
 =====================================================================
 1. STATE
 =====================================================================
 
 Runner `AA57FE31…` / DLL `5ABF3930…`, unchanged — **no source was touched, so no build and no gate is
-owed**. `mission_check` PASS, tracked tree clean at `c106ed0f`, no `tls_runner` alive, 4 commits
-(`4fe240b6`, `d0973d82`, `792cc2a5`, `c106ed0f`). **Twelve runs were taken, all with no build and no
-gate**: nine probe runs for §57 (five killed early once their sampling shape was proved wrong — kept,
-because a sampling interval is part of a negative) and the three causal runs of §58 (`slot10`, `tree1`,
-`tree2`). Every dispatch run proves its own caller by `lr` (`0x803996E0` = the scenario walker,
-`0x80398D84` = the field pump in `fn_80398704`).
-
-**`AGENTS.md` was NOT edited: it sits at 65 232 B, at the cap** — the fold it needs (§0's six superseded
-2026-11-16 binary rows, lines 27-32, which `docs/CANONICAL_HASHES.md` already owns) is still a session of
-its own; **do that fold before adding any row.**
+owed**. `mission_check` PASS, tracked tree clean at `f7d0f6a1`. **Eight commits this session**
+(`bf15e4ce`, `fa7335fa`, `f6fc2a04`, `6c69e7f1`, `cf28f9f9`, `ceea3339`, `ddb31a12`, `f7d0f6a1`).
+**Eighteen runner runs** (`op2x`, `op2y`, `op2z`; `op4a`…`op4i`; `op5a`, `op5b`; `ev1`…`ev4`) and **three
+Dolphin savestates** the player took during play (`SLSEXJ.s01/s02/s03`, copied to `logs_ap/keep/`).
+`AGENTS.md` was **NOT edited — 65 232 B, at the cap**; the §0 fold (six superseded 2026-11-16 binary rows,
+lines 27-32, already owned by `docs/CANONICAL_HASHES.md`) is owed **before any row is added there**.
 
 =====================================================================
-2. WHAT THE SESSION SETTLED, in seven lines
+2. WHAT THE SESSION SETTLED, in short lines
 =====================================================================
 
-  (i)   **The cursor is NULL at the walker's dispatch — 9 of 9 samples, two runs** (`cursor5` f1 355;
-        `cursor5d` f2 020, f2 905 ×5, f2 907, f2 909), with real containers handed over
-        (`0x923C7CE4` eid 2, `0x923E02AC` eid 118, `0x923E0ACC` eid 123, `0x923E2410` eid 130) and
-        `state+0xA4` (the walker's step word) 0 every time (§57.2).
-
-  (ii)  **And that is structural, not accidental**: the walker's slot-flag and `state+0xF4` tests sit
-        inside the **`container+0xC == 0`** branch (`0x803993AC`/`0x803993B8` → `.L_80399530`'s 1/8/6/2
-        switch); **every container the field dispatches is header-mode 2**, the three scenario-command-2
-        containers included — so **§53's "route into the box" is withdrawn** and §54's "three conditions"
-        describe a path the field never takes (§57.3).
-
-  (iii) **The gate is the loaded-script registry at `state+0x80` — proved causally**: `TLS_POKE` set
-        slot 10's step word to 0 **and** swapped entry 10's own `+0x28` array word 0 from `0x17` to
-        `0xD5` (a loaded id), and **from f2 079 the walker dispatches `0x923E2410` twice per pass — once
-        with `state+0xA0 = 13` (entry 10's eid) and once with 130**; the run's eid set is
-        `{2, 13, 118, 123, 130}`, the pre-poke pass has only the old set, and the pokes persisted (§58.3).
-
-  (iv)  **The dispatcher is event-driven, not per-frame**: 709 calls over **f1 027-3 459**
-        (609 × `0x923E2410`, 613 from the walker), inter-dispatch gap widening
-        **2 → 9 → 15 → 21 → 31 → 56 → 123 → 222 → 548** frames, **none after f3 459 in that window and
-        none in f6 000-8 100 in another run** — §55's "once per frame" is the opening-event window (§57.5).
-
-  (v)   **The state object's address is not a constant**: `0x815C16C0` in most runs, **`0x815C16E0` in
-        one**, and a literal dump address silently reads the object's `-0x20` (§57.1). Take it from
-        `r3`/`r15`.
-
-  (vi)  **The registry is a map rooted at a static seed node `0x809EDD00`** (key word at `+0xC` = 1,
-        value `+0x10` = `0x730`, right child `0x80A6D060`), byte-identical at f1 361/1 600/2 500/3 300;
-        the container is `*(state+0x64 + f(sid)*4) + node+0x10` (`0x80399374`-`0x80399398`), consistent
-        with `state+0x64 = 0x923C71E0` and eid 2's container at `+0xB04` (§58.4).
-
-  (vii) **The field's own container `0x923E2410` is id `0xD5`, mode 2, 4 commands** (`0x17/0x44/0x00/0x45`),
-        and it is **entry 129's** script id — the only `0xD5` container in the 0x92380000 arena; the
-        container chain continues **past §53's `0xD1`** (`0xD4` at `0x923E231C` ends exactly at
-        `0x923E2410`, `0xD6` starts at `0x923E2560`), so §53's 211-container chain was one segment, not
-        the whole set.
+  (i)   **The field's own scenario-command-2 EXECUTES**: `world_startMapTransition(world, 0xFF000000, 30,
+        0)` at **f4 308** (`lr = 0x8039D43C`, inside `fn_8039D3E0`'s kind-0 case) and
+        `world_reloadMapTransition(world, 10, 0)` at **f4 428** (`lr = 0x8039D470`); `world+0x54F0` 1 → 2 (§61.3).
+  (ii)  **Its gate is the container's own 900-pass counter**: `op 0` increments `var0(5)`, `op 0x0B` continues
+        only when `var0(5) >= 900`; measured 0/30/72/140 and 840 → 0 (turnover just before f3 820). The `op 1`
+        waits (50 and 30) are passed by the pump retrying once per 2 frames (§61.2, §61.10).
+  (iii) **The walk's stop point is `state+0x90`** (the command a pass began): container `0x17` stopped at its
+        command 1 in 40 of 40 dumps — §60.9's "reaches past `+0x1CC`" is withdrawn (§61.1).
+  (iv)  **The request lands in `*(world+0x5620)`**, `world+0x54F0 = 1` (start) / `= 2` (reload): §60.9's
+        "`mgr+0x70`" is withdrawn; `= 2` also comes from the engine init block, so only `= 1` is a request (§61.4, §63.1).
+  (v)   **`TLS_POKE` keeps four entries** (`s_poke[4]`, `recomp/host_runner.c:1848`); the rest are dropped
+        silently — read the `[Poke] armed` lines (§61.11.6).
+  (vi)  **All five op-4 containers are shut in the field's normal state** (`var1(27) = 0`, `var1(290) = 0`,
+        `var1(30) = 1`, phase < 26): the scene's own script cannot step its queue (§61.13).
+  (vii) **The console side is readable**: `tools/dolphin_state.py` decodes a Dolphin savestate (LZ4 blocks,
+        MEM1 located by the DOL's own text signature) to guest RAM. First use: the player's states (§62).
+  (viii)**The console at the fade** (`s01`): flag **1**, pending `{map 0xFF000000, spawn 30}`, `+0x4C = 32`,
+        `+0x74 = -9.0`, phase **10**, the same `dg004_01.sc` pool at MEM2 `0x92642568`, all op-4 closed (§62.3).
+  (ix)  **The arc** (`s02`, `s03`): after the transition the block is the engine's **init** form
+        (`+0x6C = 0xFF000000`, `+0x70 = 0`, `+0x54 = 10`); 8 minutes later nothing is pending and the **phase
+        is 16** — the console's story walks 10 → 16 while every op-4 container stays closed (§63).
+  (x)   **The console's stepper is the event module's virtual method**: vptr `0x80793508`, vtable `0x80793510`,
+        **slot 9 (`0x80793534`) = `fn_8051F7D4`** → `fn_8052009C` → `world_updateMapTransition` (§64.1).
+  (xi)  **The port reaches phase 10 by itself** (8/8/9/10/10…), and then at **f4 432** — the frame event 403's
+        assets load — **the machine goes quiet**: the scenario walker runs **5 times** around f4 208-4 428
+        (container `0x4F` at f4 368) and **never again to f9 000**; **all eight event-module entries are 0
+        hits**; A presses do not unfreeze it (§64.2-4). **The port starts event 403 and never comes back.**
+  (xii) **The console's task list is the port's**: `*(0x8087EE94)` holds the same three tasks in all three
+        savestates as the port reports (`up=0x80570CFC` / `vt 0x807790B0`, `up=0x80363DBC`, `up=0x803646C4`, the
+        last two `vt=0`) — so the event is not a registered task; it runs inside one of these per-frame updates.
 
 =====================================================================
-3. WHAT TO DO FIRST — ENUMERATE THE REGISTRY, THEN NAME ITS SOURCE
+3. WHAT TO DO FIRST — WHY DOES THE MACHINE GO QUIET AT f4 432?
 =====================================================================
 
-  (a) **Walk the tree.** Root `*(state+0x80)` = `0x809EDD00` (static seed, key 1), right child
-      `0x80A6D060`; dump the node regions with `TLS_MEM_DUMP_BIN` (4 ranges × 8 frames) at f2 163 and
-      f6 000 and decode `+0xC` (key = script id) and `+0x10` (value) — that is the **loaded-id set** that
-      decided entry 10's fate. **The nodes are heap: take the root from the run's own state (an `r3`
-      dump) and do not trust a literal node address until it is shown stable across two runs.**
-
-  (b) **Decode `scenarioData`'s `{count, pointer}` tables** — `+0x88` = 58 @ `0x816270F0`, `+0x90` = 9 @
-      `0x8162BB70`, `+0x98`/`+0xA0` = 323 each (@ `0x8163F2D0` / `0x81649AB0`), `+0xAC` = 1198,
-      `+0xB8` = 646, `+0xC0` = 4, `+0xC8` = 2, `+0xF0` = 8, `+0x100` = 22, `+0x110` = 13 — and test
-      **which one lists `{0x03, 0xC8, 0xD1, 0xD5}` but not `{0x17, 0x4F, 0x6F}`**; that names where
-      "loaded" comes from.
-
-  (c) **Static.** Find the insert into the tree (who writes `state+0x80`'s root or links nodes; the
-      walker's search is `0x80399304`-`0x80399354`) — the loader is the story's real gate.
-
-  **Secondary path, unchanged**: crack the LZ (§53.8 says where it stops) and read `preload/na000_00.pk`
-  offline — that answers the `FF000000` question statically and needs no run.
+  (a) **Name the consumer of the field pump.** `fn_80398704` has **no direct caller**; its address appears once
+      in data, at **`0x8078B138`**, in the table `{0x80394320, 0x80394BA4, 0x80398704, 0x8039BC6C}` (0x8078B130).
+      The three task updates sit in a static table at **`0x80790070`** as `{fn, 0, -1}` triples. Hook the three
+      updates (`0x80570CFC`, `0x80363DBC`, `0x803646C4`) either side of f4 432 and see which of them stops —
+      and whether the one that calls `fn_80398704` is the one that stops.
+  (b) **Hook the event's own start.** The request that pulls `ev0403_en.u16` at f4 432 is in the run's log
+      (`[ResLoad] f=4432 req=0x80BD3840 ptr=0x927433E0 size=0x182E name='event2/dungeon/dg004/ev0403_en.u16'`);
+      `TLS_RES_LOAD_PROBE=1` plus `TLS_DUMP_AT_PC` on the resource request call site names the caller, and that
+      caller is where the event begins. The event module is `0x8051B000-0x80521000`; its object vptr is the
+      static `0x80793508`.
+  (c) **Compare with the console at the same phase.** `s01`/`s02` are at phase 10 with the event live and hold
+      the whole guest RAM at the same addresses the port's probes read: `tools/dolphin_state.py <sav> --summary`
+      reads the transition block; `--read 0x…:len`, `--u32`, `--str` read anything else. If the port's event
+      never runs, the console's event state at phase 10 is the target to copy.
+  (d) **The cheap controls**: the port's phase at f5 000-f8 600 reads 10 (the poke window ended at f2 400); the
+      walker is called 5 times at f4 208-4 428 and zero times after — if a probe shows the walker back, check
+      whether the phase leaves 10 (container `0x63` at `0x923D12B0`, gate `== 10`, writes 11 at its command 0).
 
 =====================================================================
 4. DO NOT
 =====================================================================
 
-  * **Do not re-run the cursor probes** — §57 answered them (NULL, 9/9). Specifically **do not sample a
-    dispatch window with `minframe` alone or with `TLS_DUMP_AT_PC_EVERY=<n>`**: 242 frame-modulo samples
-    caught the dispatcher **zero** times because the guest's scripting tick is slower than the host frame
-    and phase-locked away from the modulus; sample by **dispatch index** (`max`, `minframe 0`) or on a
-    frame a previous run proved.
-  * **Do not use a literal state address** (it moves, §57.1).
-  * **Do not repeat box2-box5's pokes or the 3000-unit box** (§54's box is not the gate) and **do not
-    read `slot10` as a positive** — it is the negative control: slot at 0, id not loaded, nothing
-    dispatched.
-  * **Do not arm a poke through `shot_arm`** (it scrubs `TLS_POKE`, and its `-ArmEnv` splits on the poke's
-    own `;`) — use a `shot_arm`-less launcher, **delete the three save files first** (the exact deletion
-    is §54.3a), and **always verify a poke persisted** with `TLS_MEM_DUMP_BIN` before believing its
-    consequence.
-  * **Do not quote the dispatcher as "every frame" without its window and gaps** (rule cxxxii).
-  * **Do not name state offsets without their object** (rule cxxvii) — `+0xE4`/`+0xE8` belong to
-    `scenarioData`, and the *state's own* `+0xE8` reads `0x191` (401) during the event.
-  * Still do not re-run `RELEASE_STRAIGHT=12`, the six wall-end arms, `HOLD=300`, `nav_place1`/
-    `nav_place2`, another drive6 or rail draw, or `--fps 14` as a seed lever (§27cn 43-52), and do not
-    quote a walk without its **driven** frames.
+  * Do not re-run the cursor probes or the phase-26 pokes: the walk's stop point is `state+0x90` and a phase
+    above 16 switches the field's own script off (§61.11) — the phase has to be walked there.
+  * Do not read `+0x138` as a cursor, `state+0x90` as a running command, or `world+0x70` as the transition
+    request (§61.1, §61.4). Take the state from `r3`/`r15` and the world manager from `*(0x8087F430)`
+    (heap: 0x811671C0 in the port, **0x81293400 on the console** — addresses are not constants).
+  * Do not read `world+0x54F0 = 2` as "reload pending" without the block: the engine init writes 2 as well
+    (§63.1). Only `= 1` is unambiguous.
+  * Do not put more than **four** entries in `TLS_POKE` (or four ranges in `TLS_MEM_DUMP_BIN`); the rest are
+    dropped silently (§61.11.6).
+  * Do not quote the dispatcher as "every frame" without its window and gaps (rule cxxxii).
+  * Still do not re-run `RELEASE_STRAIGHT=12`, the six wall-end arms, `HOLD=300`, `nav_place1`/`nav_place2`,
+    another drive6 or rail draw, or `--fps 14` as a seed lever (§27cn 43-52).
+  * Do not add a row to `AGENTS.md` before the §0 fold.
 
 =====================================================================
 5. THE INSTRUMENTS THAT WORK
 =====================================================================
 
-  * **The `r3`-anchored state dump**: `logs_ap/_probe_cursor5.ps1` (PC `8039CF8C`, `r3`, len `0x140`,
-    `max`, `minframe`) + **`logs_ap/_cursor_dump.py`**, which prints
-    `+0x88/+0x8C/+0x90/+0x94/+0x9C/+0xA0/+0xA4/+0xF4/+0xFC/+0x100/+0x104/+0x12C` **by name**, reads the
-    base from the dump's own file name, and computes the slot index.
-  * **The dispatch census**: `logs_ap/_probe_cursor4.ps1` (`8039CF8C:r4:4:2000:0`, no cadence) — 709
-    dispatches in 2 800 host frames, cheap and un-phase-locked.
-  * **The causal pair**: `logs_ap/_probe_slot10.ps1` (one poke + `r4` census + slot persistence at four
-    frames) and **`logs_ap/_probe_tree1.ps1`** (two pokes, `r3` dump of `0xC0` so `+0xA0` is inside it,
-    eid readback). `logs_ap/_probe_tree2.ps1` for a static region at four frames.
-  * **Data**: **`logs_ap/_cur_entry.py`** (entry → own `+0x28` → sid, with a full container parse of the
-    arena, and the eid/container join), `_join2.py`, `_op2inv.py`, `_approach.py`.
-  * **`TLS_MEM_DUMP_BIN="<addr>,<len>[,<f1:f2:…>][;<range2>…]"`** = up to 4 ranges of ≤ 64 KB × 8 frames;
-    **`TLS_DUMP_AT_PC="<pc>[,<pc2>…]:<addr|r3..r9>:<len>:<max>[:<minframe>]"`**;
-    **`TLS_POKE=<hexaddr>:<hexvalue>:<from>[-<to>]`** with `;` between pokes; **dumps and all guest memory
-    are BIG-endian.**
+  * **Console side**: `tools/dolphin_state.py <sav> [--summary] [--u32 ADDR] [--read ADDR:LEN] [--str ADDR]
+    [--raw OUT] [--dump-mem1 OUT] [--dump-mem2 OUT]`; readers `logs_ap/_dolphin_read{,2,3}.py`,
+    `_dolphin_arc.py`. Savestates are **big-endian guest RAM**; slot copies in `logs_ap/keep/dolphin_SLSEXJ.s0*.sav`.
+  * **Port probes**: `logs_ap/_probe_op2x/op2y/op2z/op4a…op4i/op5a/op5b/ev1…ev4.ps1` — two pokes
+    (`81169244:8:1500-2400;8116C2A4:1:1500-2400`), `TLS_DUMP_AT_PC`, `TLS_MEM_DUMP_BIN`, `TLS_RES_LOAD_PROBE=1`.
+  * **Offline scene**: `logs_ap/_sc_ops.py` (228 containers, conditions, command streams; needs the pool dumps
+    re-copied from `logs_ap/keep/` into `build/recomp/`), `_entries_census.py` (entry table → resolved ids),
+    `_steps_read.py` (step vector, 12-byte records), `_op_stop2.py`, `_xref_range.py` (lis+addi → target
+    range), `_sym_lookup.py`.
+  * Formats: **dumps and all guest memory are BIG-endian**; `TLS_POKE=<addr>:<value>:<from>[-<to>]` values are
+    **HEX**; `TLS_DUMP_AT_PC` pc list up to 8, addr `r3..r9` or literal, minframe optional; `TLS_MEM_DUMP_BIN`
+    4 ranges × 64 KB × 8 frames.
 
 =====================================================================
-6. RULES THIS SESSION ADDED (§27cn 57-58)
+6. RULES THIS SESSION ADDED (§27cn 61-64)
 =====================================================================
 
-  (cxxix)   **A test inside a branch is evidence only for that branch** — the cursor test lives in
-            `container+0xC == 0`, and no container the field dispatches has that mode.
-  (cxxx)    **An object's address is not a constant** — the scenario state was `0x815C16C0` in one run and
-            `0x815C16E0` in another; take it from `r3`/`r15`.
-  (cxxxi)   **Step 0 is not a dispatch** — the slot word selects a script id from the entry's own array and
-            that id must be in the registry.
-  (cxxxii)  **"Every frame" is a window property** — a dispatcher measured over an event burst is not a
-            per-frame dispatcher; state the window and the gaps.
-  (cxxxiii) **A gate can be proved by supplying the missing input** — poking a loaded id into the entry's
-            array turned a negative into a positive without a walk.
-  (cxxxiv)  **A poked value must be observable in the game's own field** — `state+0xA0` separated the new
-            dispatch (13) from the old one (130) on the same container.
+  (cxliv) A walk's stop point is a state field (`state+0x90`), not a container cursor.
+  (cxlv)  "The walk reaches past it" is a claim about execution, and it needs the stop point.
+  (cxlvi) A wait is an op whose handler sets `out+4 = 1`; the pump's resume handler (table `0x8078A80C`) is
+          what carries the walk past it — two different functions, only ops 1/5/0x3E have entries there.
+  (cxlvii) A request that is written and never stepped is a queue, not a transition.
+  (cxlviii) A script's own timer can be the gate: 900 passes is 1 800 frames, and a poke that only sets the
+          phase does not shorten it.
+  (cl)    `TLS_POKE` holds four entries and `TLS_MEM_DUMP_BIN` four ranges; the rest are dropped silently.
+  (cli)   A console state is read from a Dolphin savestate, not from a screenshot.
+  (clii)  The same request can be pending on both sides with only the consumer differing; `+0x4C` advancing
+          past the setter's 1 and a non-zero `+0x74` are the tell.
+  (cliii) A phase number is not a story state.
+  (cliv)  A transition's after-state is the *init* block, not a zeroed one — compare `+0x6C`/`+0x70`.
+  (clv)   The console's phase advances without any transition.
+  (clvi)  The scene's ladder and the event's machine are different systems.
+  (clvii) "The field is frozen" has a measurable shape: the walker's call count goes to zero.
+  (clviii) A resource load is not an event: `ev0403_en.u16` loading proves the request, not the run.
 
 =====================================================================
 7. FILES
 =====================================================================
 
-Logs (§57-58): `logs_ap/nav_cursor4.log` (709 dispatches, r4 census + the frame/gap record),
-`nav_cursor5.log`, `nav_cursor5d.log` (the cursor samples), `nav_slot10.log`, **`nav_tree1.log`** (the
-eid-13 proof), `nav_tree2.log` (the registry region), and the missed shapes
-`nav_cursor1/1b/2/3/5b/5c.log`.
-
-Dumps (git-ignored) under `build/recomp/`: `atpc_8039CF8C_*_815C16C0.bin`,
-`memdump_f{1500,2050,2500,3400}_81842028_C.bin`, `memdump_f{1600,1900}_809A0960_4.bin`,
-`memdump_f{1361,1600,2500,3300}_809EDD00_200.bin`, plus §53-56's `memdump_f*.bin` for 0x9238..0x9241,
-0x809A and 0x81642F90.
-
-Drivers `logs_ap/_probe_cursor1/1b/2/3/4/5.ps1`, `_probe_slot10.ps1`, `_probe_tree1/2.ps1`; readers
-`logs_ap/_cursor_dump.py`, `_cur_entry.py`. Runner `AA57FE31`, DLL `5ABF3930`.
+  * Dossier: §27cn **61** (the request + the counter), **62** (the console's state at the fade), **63** (the
+    three-state arc), **64** (the event module and the machine going quiet).
+  * New tool: **`tools/dolphin_state.py`**. Savestates: `logs_ap/keep/dolphin_SLSEXJ.s01/s02/s03.sav` (+
+    `dolphin_state_raw.bin`).
+  * Drivers: `logs_ap/_probe_op2x/op2y/op2z.ps1`, `_probe_op4a…h.ps1`, `_probe_op5a/5b.ps1`,
+    `_probe_ev1…ev4.ps1`; readers `_op2x_state.py`, `_op2x_world.py`, `_sc_ops.py`, `_op_stop2.py`,
+    `_sym_lookup.py`, `_entries_census.py`, `_steps_read.py`, `_xref_range.py`, `_dolphin_state.py`,
+    `_dolphin_read{,2,3}.py`, `_dolphin_arc.py`.
+  * Logs: `logs_ap/nav_op2x.log`, `nav_op2y.log`, `nav_op2z.log`, `nav_op4a…i.log`, `nav_op5a/5b.log`,
+    `nav_ev1…4.log`.
+  * Runner `AA57FE31`, DLL `5ABF3930`.
