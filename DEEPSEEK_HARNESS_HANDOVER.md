@@ -28400,3 +28400,17 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **5. Consequence.** The Event 403 transition request's consumer is not the GameOverTask/GameSoundControl code; it must be sought in the event/GameScene path (e.g. the event-end transition issuer fn_8047F994 / Event::Sequence state 10) or the GameTask's own request-consumer branch after the fade.
 
 **6. Files.** Drivers `logs_ap/_probe_ev111.ps1`, `_probe_ev112.ps1`; logs `logs_ap/nav_ev111.log`, `nav_ev112.log`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**94. A LATE PHASE-8 POKE (f4700, AFTER THE NATURAL EVENT-402 PRELOAD) LETS THE NATURAL STORY RUN PHASE 8→9→10→11 AND EVENT 403 STARTS AT f7072 — BUT 0x8053F81C / 0x8053F2A4 STILL NEVER RUN AND THE EVENT 403 SEQUENCE'S EVENTPACK HANDLE +0x29C STAYS 0 (ev113/114; DIAGNOSTIC POKE — causal evidence only).** (2026-12-27, session 49 follow-up; runner 7880FDD1.)
+
+**1. Setup.** Natural 20-entry field prefix (New Game; var1(1000) 0→1 f2021, 1→2 f4077; 0x8053F6F0 at f4457 = event-402 preload, r3=0x8181BF00, r4=0x192) + `TLS_POKE=81169244:8:4700-5400;8116C2A4:1:4700-5400` (the poke writes the phase word at 0x81169244; the 0x8116C2A4 flag is held too, as in ev49). After the poke the natural script writes var1(1000): **8→9 f6498, 9→10 f7012, 10→11 f7869** (all world_setGlobalFlag+0x14, lr 0x8037042C).
+
+**2. Events.** EventMgr+0x70 (0x8115F0F0; earlier event 401 f2021-3263) goes 0→**0x8181D220 at f7072** (fn_8047EA34+0x104, r3=0x8126F380, r5=0x809B2C40) →0 at f7783 (fn_8047EFD8); then 0→0x8181DBA0 at f7869 →0 at f8201.
+
+**3. 0x8053F6F0.** f4457 (event 402, r4=0x192, lr 0x8047EA20), **f7072** (r3=0x8181D220, r4=0, r5=-1, lr 0x8054FA1C), f7869 (r3=0x8181DBA0, r4=0, lr 0x8054FA1C).
+
+**4. Still no actor setup.** `0x8053F81C` and `0x8053F2A4` have **0 hits to f8500**; EventMgr array[4] (0x80B64BD0) stays 0x8181D220 and Event::Actor +0x04 (0x81829964) stays 0x8181D220. Event 403's sequence 0x8181D220: +0x98 = 0x10000000 (f6600/f7000) → 0x50020000 (f7500, during the event) → 0x14000000 (f8000/f8400); **+0x29C=0** and +0x2A0="ev0403.pk" at every dump.
+
+**5. Consequence.** The late poke does get the natural story to Event 403 with the event-402 preload done, but the eventpack handle +0x29C never becomes non-zero and the state-10 actor path never fires. The remaining gap for the Event 403 actor evidence is the **eventpack load completion** (the +0x29C resource handle), not the phase gate alone.
+
+**6. Files.** Drivers `logs_ap/_probe_ev113.ps1`, `_probe_ev114.ps1`; logs `logs_ap/nav_ev113.log`, `nav_ev114.log`; dumps `logs_ap/keep/ev113`, `ev114`; runner 7880FDD1, DLL 5ABF3930; no source change.
