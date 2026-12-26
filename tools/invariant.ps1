@@ -501,6 +501,8 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_RADAR_GUARD',
                # 2026-12-26 (27cn 66): targeted zero-node model guard; same rule.
                'TLS_NODE_ZERO_GUARD',
+               # 2026-12-26 (27cn 68): reticle record source trace; read-only, but same rule.
+               'TLS_RETICLE_SOURCE_TRACE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] row. It only prints (it cannot move the
                # picture), but it prints one line PER GUEST FRAME - 3 500 of them would bury the
                # shots list the same way TLS_MEMWATCH would. Scrubbed so a gate attempt can never be

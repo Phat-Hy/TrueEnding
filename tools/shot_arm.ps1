@@ -91,6 +91,8 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_RADAR_GUARD',
                # 2026-12-26 (27cn 66): targeted zero-node model guard.
                'TLS_NODE_ZERO_GUARD',
+               # 2026-12-26 (27cn 68): reticle record source trace.
+               'TLS_RETICLE_SOURCE_TRACE',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
                'TLS_TB_TRACE',

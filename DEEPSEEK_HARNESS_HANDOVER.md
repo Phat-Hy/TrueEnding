@@ -27954,3 +27954,35 @@ scene pool at MEM2 0x92642568      = dg004_01.sc     head 6, 0xE4, 0xE4, (1,0x73
 **3. Next.** The open question is still the nature of f4 460: normal field/map teardown or a freed/crashed event system. A console state at **Event::Sequence state 6 / the black transition** would settle whether the console also has a pending event manager at that point; the existing s01 (state 5) and s02 (state 10, EventMgr alive) do not. Port-side, inspect why `fn_80540120` returns 0 at f4 455 while the event is still state 6 (which component/array check fails), and whether delaying the event 403 start until the map transition completes avoids the teardown. Rule (clxxii): when a broad skip and a targeted skip produce the same transition, the broad skip was not the cause; use the targeted guard for the next experiment.
 
 **4. Files.** `logs_ap/_probe_ev26.ps1`; `logs_ap/nav_ev26.log`; `logs_ap/keep/ev26` (ignored); `logs_ap/gate_node_zero_guard.log`. Runner `5EF72B96…`, DLL `5ABF3930…`.
+
+**68. THE RETICLE RECORD'S +0x1C ZERO IS COPIED FROM r31=0 BECAUSE r28=0 AT RECORD INDEX 78 (0x80D2D068) — NOT A SEPARATE CLEAR.** (2026-12-26, session 48, goal round 1, phase 6 — `ev27`/`ev28`/`ev28b`/`ev28c`/`ev32`; runner **`36B94D18…`** = `5EF72B96` + the block-entry source trace; gate PASS attempt 1 at the unchanged references, `logs_ap/gate_reticle_source3.log`.)
+
+**1. The block and the copy.** The watch on 0x80D2D084 changes at f4 437 `0x9292A360 -> 0` by block pc **0x8009DA40** (`atn_Model_drawMeshNode+0x4B4`). That block contains the record copy:
+- visible path: **0x8009DB38** `stw r0,0x1C(r4)`, with r0 loaded from stack 0x64 at 0x8009DB34;
+- not-visible path: **0x8009DC44** `stw r0,0x1C(r4)`, with r0 loaded from stack 0x64 at 0x8009DC40.
+
+Stack 0x64 was written at 0x8009D97C from **r31**. Record+0x1C is therefore a copy of r31, not a separate zeroing store. The path flag `r5` at 0x8009DA80 is inside the same block and was not separately logged; the two stores above are the only record+0x1C stores in the block.
+
+**2. The source is r28=0, r31=0 at record 78.** `TLS_RETICLE_SOURCE_TRACE=4436` at block 0x8009DA40 (env default OFF, scrub-listed) logs HUD=0x80D22FE0. At frame 4437:
+- record index **78** (`HUD+0x8960+78*0x4C` = **0x80D2D068**) has `r28=0x00000000`, `r31=0`, `stack64=0`;
+- records 79..97 (cap 40) also have r28=0/r31=0; the earlier records had nonzero sources (first logged: r31=0x815A6340, 0x9290E3A0, 0x907D52E0).
+r28 is loaded at 0x8009D5F0 as `*(*(*(r24+0xC)+0x40) + (*(r25+4)<<2))`; r31 is then either `*(r28+0x54)` (mode >= 2) or `fn_8047614C(*(r24+8), *(r25+4))` (mode < 2) at 0x8009D8A0-0x8009D8C4. With r28=0 both are 0. The builder does not test r28 before copying the record.
+At index 78 the descriptor is r25=0x91D9B8A0, r25+4=0, r24+8=0x8159E634; at 79 r25=0x91D9B940, r25+4=1; at 80+ r25 is `0x7C6803A6`, `0x7C6803B2`, ... (stride 0xC, outside guest RAM). So the descriptor/material input is already null/invalid for the band beginning at record 78.
+
+**3. Why the walker stalls.** The record array count reaches 413; records 78.. have +0x1C=0; `fn_8009DE60` has no zero guard, so it reads address 0. The reticle guard at the walker skips them; a builder-side guard at `r28==0` would be the more upstream skip (next candidate). No separate zeroing store was found; the zero is the copied null material/array pointer.
+
+**4. Rules.** (clxxiii) A watch's block pc is the whole recompiled block; name the writer by the block's actual store and its source registers, not by the block pc alone. (clxxiv) A zero list pointer can be a copied null source field, not a clear. (clxxv) The record array is HUD+0x8960, index `(addr-(HUD+0x8960))/0x4C`; the HUD manager is `*(r13-0x670C)`, not a bare linear label. (clxxvi) An invalid descriptor list can show a 0xC stride of out-of-range pointers after the valid entries.
+
+**5. Files.** `logs_ap/_probe_ev27.ps1`, `logs_ap/_probe_ev32.ps1`; logs `nav_ev27.log`, `nav_ev28.log`, `nav_ev28b.log`, `nav_ev28c.log`, `nav_ev32.log`; gate `logs_ap/gate_reticle_source3.log`. Runner `36B94D18…`, DLL `5ABF3930…`.
+
+**69. THE EVENT READINESS CHECK AT f4 455 FAILS ON AN Event::Actor COMPONENT (CharaTask readiness), NOT ON THE RETICLE.** (2026-12-26, session 48, goal round 1, phase 6 — `ev29`/`ev30`/`ev31`; runner `36B94D18…`, DLL `5ABF3930…`.)
+
+**1. The return-0 step.** `ev29` at frame 4455: `0x805401B0` has `r3=1` (the return of `fn_8013655C`) and `0x8054064C` has `r3=0` with `lr=0x805401B0`. In `fn_80540120` the event+0x164 loop calls `fn_800128FC` and `fn_8013655C` on components of type 1 or 7; when both results are nonzero it sets r3=0 and branches to the epilogue at 0x8054064C. So the event is **not ready** and stays state 6; `fn_80540120` returns 1 only when all checks pass (state 8/9 path at 0x8053F2B8).
+
+**2. The component.** `ev31` dumps the event+0x164 array (3 objects x 0x1C0 at 0x81829960) at f4437 and f4455. All three have vptr **0x80775A20** -> RTTI `Event::Actor`; their type at +0x20 is 6, 7, 1. The loop skips type 6 and checks the type 7/1 components; the `fn_8013655C` check returned **1** at frame 4455. The Event::Actor components are unchanged between f4437 and f4455.
+
+**3. Interpretation.** The remaining readiness failure at f4455 is an **Event::Actor / CharaTask readiness wait**, not the reticle or node walk. The event manager is then cleared at f4460 (no state 10) and the sequence manager has no current sequence with `Tasks: 0`; the frame-end PC is `fn_800910D4+0x9C` at ~1.1 fps. Whether this wait is a normal scripted wait that the map transition should not interrupt, or the Event::Actor is stuck, is still open; a console state at Event::Sequence state 6 is required.
+
+**4. Rules.** (clxxvii) `fn_80540120` is the readiness predicate; 0 keeps Event::Sequence at state 6, 1 enters state 8/9. (clxxviii) An Event::Actor component's type is +0x20; the loop checks 1 and 7. (clxxix) The named readiness failure is now an Event::Actor CharaTask check, not the reticle graph.
+
+**5. Files.** `logs_ap/_probe_ev29.ps1`, `logs_ap/_probe_ev30.ps1`, `logs_ap/_probe_ev31.ps1`; logs `nav_ev29.log`, `nav_ev30.log`, `nav_ev31.log`; dumps `logs_ap/keep/ev31` (ignored). Runner `36B94D18…`, DLL `5ABF3930…`.

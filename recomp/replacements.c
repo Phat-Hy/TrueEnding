@@ -10030,6 +10030,29 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             return 0; // Run original code
         }
 
+        // 0x8009DA40 (atn_Model_drawMeshNode; record copy path; block entry) - reticle source trace, 27cn 68
+        case 0x8009DA40: {
+            static int s_from = -2, s_hits = 0;
+            if (s_from == -2) { const char* e = getenv("TLS_RETICLE_SOURCE_TRACE"); s_from = e ? atoi(e) : -1; }
+            if (s_from >= 0 && g_runner_current_frame >= s_from && s_hits < 40) {
+                u32 r28 = ctx->gpr[28], r31 = ctx->gpr[31];
+                u32 hud = mem_read32(ctx, 0x8087EFB4);
+                u32 cnt = hud ? mem_read32(ctx, hud + 0x895C) : 0xFFFFFFFFu;
+                if (hud && (cnt == 78u || r31 == 0u)) { // record 78 = 0x80D2D068 (HUD+0x8960+78*0x4C)
+                    u32 mode = resolve_guest_pointer(ctx, r28) ? mem_read32(ctx, r28 + 4) : 0xFFFFFFFFu;
+                    u32 m54 = resolve_guest_pointer(ctx, r28) ? mem_read32(ctx, r28 + 0x54) : 0xFFFFFFFFu;
+                    u32 stack64 = ctx->gpr[1] ? mem_read32(ctx, ctx->gpr[1] + 0x64) : 0;
+                    s_hits++;
+                    printf("[ReticleSource] frame=%d hud=0x%08X cnt=%u r28=0x%08X mode=%u r28_54=0x%08X r31=0x%08X stack64=0x%08X r24=0x%08X r24_8=0x%08X r25=0x%08X r25_4=0x%08X\n",
+                           g_runner_current_frame, hud, cnt, r28, mode, m54, r31, stack64,
+                           ctx->gpr[24], ctx->gpr[24] ? mem_read32(ctx, ctx->gpr[24] + 8) : 0,
+                           ctx->gpr[25], ctx->gpr[25] ? mem_read32(ctx, ctx->gpr[25] + 4) : 0);
+                    fflush(stdout);
+                }
+            }
+            return 0; // Run original code
+        }
+
         // 0x800902C0 (radar_addBlipEntry) - diagnostic guard, see 27cn 66
         case 0x800902C0: {
             static int s_radar_guard_from = -2;
