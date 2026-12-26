@@ -10030,9 +10030,54 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
             return 0; // Run original code
         }
 
+        // 0x800902C0 (radar_addBlipEntry) - diagnostic guard, see 27cn 66
+        case 0x800902C0: {
+            static int s_radar_guard_from = -2;
+            static int s_radar_guard_hits = 0;
+            if (s_radar_guard_from == -2) {
+                const char* e = getenv("TLS_RADAR_GUARD");
+                s_radar_guard_from = e ? atoi(e) : -1;
+            }
+            if (s_radar_guard_from >= 0 && g_runner_current_frame >= s_radar_guard_from) {
+                s_radar_guard_hits++;
+                if (s_radar_guard_hits <= 20 || (s_radar_guard_hits % 1000) == 0) {
+                    printf("[RadarGuard] frame=%d hit=%d r3=0x%08X lr=0x%08X\n",
+                           g_runner_current_frame, s_radar_guard_hits, ctx->gpr[3], ctx->lr);
+                    fflush(stdout);
+                }
+                ctx->pc = ctx->lr;
+                return 1; // guard: skip the stale radar model/node walk
+            }
+            return 0; // Run original code
+        }
+
         // 0x8009DE60 (DrawMeshPacket)
         case 0x8009DE60: {
             static int s_draw_pkt = 0;
+            /* Phase 6 (2026-12-26, session 48): the field stalls at event 403's start because this
+             * function walks r26 = *(record+0x1C) as a 12-byte GXSetArray list and the list pointer
+             * is zero for one reticle record at f4 437. The walk then reads from address 0 and never
+             * sees the 0xFF terminator. TLS_RETICLE_ZERO_GUARD=1 is a gated diagnostic: return
+             * immediately when the record is non-null and its list pointer is zero, so the event can
+             * be followed past state 6. Default OFF; the guard only logs/skips that one condition. */
+            static int s_zero_guard = -1;
+            static int s_zero_guard_hits = 0;
+            if (s_zero_guard < 0) s_zero_guard = getenv("TLS_RETICLE_ZERO_GUARD") ? 1 : 0;
+            if (s_zero_guard) {
+                u32 rec = ctx->gpr[3];
+                u32 list = rec ? mem_read32(ctx, rec + 0x1Cu) : 0u;
+                if (rec && list == 0u) {
+                    s_zero_guard_hits++;
+                    if (s_zero_guard_hits <= 20 || (s_zero_guard_hits % 1000) == 0) {
+                        printf("[ReticleZeroGuard] frame=%d hit=%d rec=0x%08X r4=0x%08X r5=0x%08X lr=0x%08X\n",
+                               g_runner_current_frame, s_zero_guard_hits, rec, ctx->gpr[4],
+                               ctx->gpr[5], ctx->lr);
+                        fflush(stdout);
+                    }
+                    ctx->pc = ctx->lr;
+                    return 1; // guard: skip the zero-list walk
+                }
+            }
             if (tls_draw_trace_enabled() && (++s_draw_pkt <= 20 || s_draw_pkt % 100 == 0)) {
                 printf("[TLS 8009DE60] DrawMeshPacket #%d pkt=0x%08X (lr=0x%08X)\n",
                        s_draw_pkt, ctx->gpr[3], ctx->lr);

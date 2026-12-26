@@ -493,6 +493,12 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # is fabricated and neither the picture nor the timing is the game's. A gate run must
                # never inherit one, and -ArmEnv may not set it either (it is not a renderer arm).
                'TLS_POKE',
+               # 2026-12-26 (27cn 65): the reticle zero-list guard skips a guest draw path, so an
+               # inherited arm would silently define the run. Gate runs must measure the unguarded
+               # tree; a guarded run is causal evidence and passes the variable explicitly.
+               'TLS_RETICLE_ZERO_GUARD',
+               # 2026-12-26 (27cn 66): the radar start-frame guard skips radar_addBlipEntry; same rule.
+               'TLS_RADAR_GUARD',
                # 2026-11-22 (5z 27cf): the per-frame [TB] row. It only prints (it cannot move the
                # picture), but it prints one line PER GUEST FRAME - 3 500 of them would bury the
                # shots list the same way TLS_MEMWATCH would. Scrubbed so a gate attempt can never be

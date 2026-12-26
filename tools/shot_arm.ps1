@@ -84,6 +84,11 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # an inherited one would silently define the run's whole causal story. Same rule as
                # TLS_BLOCKS_FROM: use -ArmEnv explicitly if a poke is what is being measured.
                'TLS_POKE',
+               # 2026-12-26 (27cn 65): the reticle zero-list guard skips a guest draw path; a shot
+               # arm that inherits it would not be measuring the tree's normal picture.
+               'TLS_RETICLE_ZERO_GUARD',
+               # 2026-12-26 (27cn 66): the radar start-frame guard skips radar_addBlipEntry.
+               'TLS_RADAR_GUARD',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
                'TLS_TB_TRACE',
