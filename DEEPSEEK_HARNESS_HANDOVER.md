@@ -28386,3 +28386,17 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **3. Next.** Find what calls/owns 0x803775DC (its object at r3+0x78 index / r3+0x80+index*4 load state) and why that update never runs in the loaded field or in the natural run after the fade — the load-state word is the gate for the s01→s02 reload.
 
 **4. Files.** Drivers `logs_ap/_probe_ev109.ps1`, `_probe_ev110.ps1`; logs `logs_ap/nav_ev109.log`, `nav_ev110.log`; dumps `logs_ap/keep/ev109`, `ev110`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**93. VTABLE IDENTIFICATION: 0x803775DC IS `GameOverTask` (THE DEATH/RELOAD PATH), NOT THE EVENT 403 TRANSITION CONSUMER; 0x803CDCA0 IS `GameSoundControl`; THE `GameTask` UPDATE 0x80366E54 RUNS EVERY FRAME (ev111/112; static).** (2026-12-27, session 49 follow-up; runner 7880FDD1; no source change.)
+
+**1. Method.** Resolve a function's owner with `python tools/dol_static.py find <fn>` (vtable slot) then `vtable <start>` (RTTI -> class name); `dol_static.py` maps addresses through the DOL section table (the flat `addr-0x80004000+0x100` mapping is wrong).
+
+**2. The 0x803775DC switch is the game-over reload path.** 0x803775DC sits at vtable 0x8078A4B8 (slot +0x10) = **GameOverTask** (RTTI name 0x8074DE94). Its load-state switch calls the transition dispatch 0x80370F8C at 0x80377680 (state 1) / 0x803776C0 (state 3) / 0x803776F4 (state 4) and 0x80370320(0x1B) at state 4; 0x80370F8C then calls world_updateMapTransition 0x8036F268 at 0x803710F4/0x80371128/0x803712A0. So its absence in the loaded field (ev110) is expected: there is no game-over, and it is **not** the Event 403 transition consumer.
+
+**3. 0x803CDCA0 is the sound-side request check.** It sits at vtable 0x8078BDD0 (slot +0x10) = **GameSoundControl** (RTTI name 0x80750530). It reads the manager 0x809D9D70's two request blocks (+0x5620/+0x5624) fields +0x48/+0x4C/+0x54/+0x58/+0x6C/+0x70 and compares the map ids (high byte of +0x6C vs +0x70) and timings — a sound transition check, not the map loader.
+
+**4. The GameTask update runs every frame.** 0x80366E54 (= vtable 0x8078A3D0 slot +0x0C, class `GameTask`; the same function whose +0x834 block sets world+0x54F0=2 at f2991) is entered every frame (atpc `pc=0x80366E54` f2900-2907 with r3=0x81127AE0, lr=0x800D28C0; ev111). After the draw clears +0x54F0 at f3017 no further set is logged through f3040 (ev111/ev112). Note: ev112's second watch address 0x8112D344 was mis-derived (it is world+0x5864, not world+0x64); world+0x64 = 0x81127B44 holds 0x8112D318 at f2800/f3100.
+
+**5. Consequence.** The Event 403 transition request's consumer is not the GameOverTask/GameSoundControl code; it must be sought in the event/GameScene path (e.g. the event-end transition issuer fn_8047F994 / Event::Sequence state 10) or the GameTask's own request-consumer branch after the fade.
+
+**6. Files.** Drivers `logs_ap/_probe_ev111.ps1`, `_probe_ev112.ps1`; logs `logs_ap/nav_ev111.log`, `nav_ev112.log`; runner 7880FDD1, DLL 5ABF3930; no source change.
