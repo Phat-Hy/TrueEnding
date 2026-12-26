@@ -95,7 +95,7 @@
 >     returns 0 at 0x8054064C with lr=0x805401B0, and at 0x805401B0 r3=1 (the `fn_8013655C` return).
 >     `ev31`: the event+0x164 array (3 x 0x1C0 at 0x81829960) is three `Event::Actor` objects (vptr
 >     0x80775A20), types 6, 7, 1; the type 7/1 CharaTask check fails, so Event::Sequence remains state 6.
->     Event/EventMgr are still cleared at f4 460 and no state 10 is observed.
+>     Event/EventMgr are still cleared at f4 460 and no state 10 is observed; the field scenario object 0x815C16C0 is valid at f4459 (+0x90=0x923CE938, +0xB4=4) and zeroed by f4460 (vptr 0, +0x90=0xc260bae8, +0xB4=0x40da601c, +0xF0=0x426af9e7), so op0x25 does not resume.
 >
 > =====================================================================
 > 3. WHAT TO DO FIRST
@@ -28008,7 +28008,7 @@ At index 78 the descriptor is r25=0x91D9B8A0, r25+4=0, r24+8=0x8159E634; at 79 r
 
 **2. The component.** `ev31` dumps the event+0x164 array (3 objects x 0x1C0 at 0x81829960) at f4437 and f4455. All three have vptr **0x80775A20** -> RTTI `Event::Actor`; their type at +0x20 is 6, 7, 1. The loop skips type 6 and checks the type 7/1 components; the `fn_8013655C` check returned **1** at frame 4455. The Event::Actor components are unchanged between f4437 and f4455.
 
-**3. Interpretation.** The remaining readiness failure at f4455 is an **Event::Actor / CharaTask readiness wait**, not the reticle or node walk. The event manager is then cleared at f4460 (no state 10) and the sequence manager has no current sequence with `Tasks: 0`; the frame-end PC is `fn_800910D4+0x9C` at ~1.1 fps. Whether this wait is a normal scripted wait that the map transition should not interrupt, or the Event::Actor is stuck, is still open; a console state at Event::Sequence state 6 is required.
+**3. Interpretation.** The remaining readiness failure at f4455 is an **Event::Actor / CharaTask readiness wait**, not the reticle or node walk. The event manager is then cleared at f4460 (no state 10) and the sequence manager has no current sequence with `Tasks: 0`; the frame-end PC is `fn_800910D4+0x9C` at ~1.1 fps. The field scenario object 0x815C16C0 is valid at f4459 (+0x90=0x923CE938, +0xB4=4) and zeroed by f4460 (vptr 0, +0x90=0xc260bae8, +0xB4=0x40da601c, +0xF0=0x426af9e7), so op0x25 does not resume. Whether this wait is a normal scripted wait that the map transition should not interrupt, or the Event::Actor is stuck, is still open; a console state at Event::Sequence state 6 is required.
 
 **4. Rules.** (clxxvii) `fn_80540120` is the readiness predicate; 0 keeps Event::Sequence at state 6, 1 enters state 8/9. (clxxviii) An Event::Actor component's type is +0x20; the loop checks 1 and 7. (clxxix) The named readiness failure is now an Event::Actor CharaTask check, not the reticle graph.
 

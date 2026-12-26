@@ -88,7 +88,7 @@ added; the file is **59 381 bytes** (under the 65 232 cap).
     returns 0 at 0x8054064C with lr=0x805401B0, and at 0x805401B0 r3=1 (the `fn_8013655C` return).
     `ev31`: the event+0x164 array (3 x 0x1C0 at 0x81829960) is three `Event::Actor` objects (vptr
     0x80775A20), types 6, 7, 1; the type 7/1 CharaTask check fails, so Event::Sequence remains state 6.
-    Event/EventMgr are still cleared at f4 460 and no state 10 is observed.
+    Event/EventMgr are still cleared at f4 460 and no state 10 is observed; the field scenario object 0x815C16C0 is valid at f4459 (+0x90=0x923CE938, +0xB4=4) and zeroed by f4460 (vptr 0, +0x90=0xc260bae8, +0xB4=0x40da601c, +0xF0=0x426af9e7), so op0x25 does not resume.
 
 =====================================================================
 3. WHAT TO DO FIRST
