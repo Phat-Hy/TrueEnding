@@ -105,6 +105,9 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_EVENT_DELAY_TRANSITION',
                # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace.
                'TLS_GXCOPYTEX_TRACE',
+               # 2026-12-27 (ev90/91): restores the host's wrong third pad-manager write into the
+               # 1-byte atn singleton at *(0x8087EF70), which corrupts the heap; default-off diagnostic.
+               'TLS_PAD_MGR_LEGACY',
                # 2026-11-22 (5z 27cf): the per-frame [TB] trace. It only prints, but one line per
                # guest frame turns a log into a wall; a shot run arms it deliberately if it wants it.
                'TLS_TB_TRACE',

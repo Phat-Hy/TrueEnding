@@ -3711,6 +3711,17 @@ int tls_service_controller_input(CPUState* ctx) {
     pad_mgrs[0] = mem_read32(ctx, 0x8087F150);
     pad_mgrs[1] = mem_read32(ctx, 0x8087F018);
     pad_mgrs[2] = mem_read32(ctx, 0x8087EF70);
+    /* 2026-12-27 (ev90/ev91): 0x8087EF70 is NOT a pad manager. Its value 0x8099DCD0 is the 1-byte
+       atn singleton created by fn_800A5508 (r3=1, RTTI "atn::ParseTree"); the real pad manager is
+       0x8087F018 (0x80E99A00, 0x40F8 bytes, fn_800DDA70). The status stores at
+       +0x5C/+0x3C00/+0x3C18/+0x3C28/+0x3C38/+0x40C0 into that singleton put 0x02 at 0x8099DD2C on
+       every poll, which is the AI::Script class object vtable slot fn_8001E0A8 writes
+       (0x80777230 -> 0x02007230 at f2605) and the loaded field's null virtual call (ev86/87).
+       PROMOTED (ev91: 0 null calls; ev92b control: 30): the third manager is no longer written.
+       TLS_PAD_MGR_LEGACY=1 (default OFF, diagnostic) restores the old third write for A/B. */
+    static int s_pad_mgr_legacy = -1;
+    if (s_pad_mgr_legacy < 0) s_pad_mgr_legacy = getenv("TLS_PAD_MGR_LEGACY") ? 1 : 0;
+    int pad_mgr_count = s_pad_mgr_legacy ? 3 : 2;
 
     u32 mask = 0;
     if ((cur_core & WPAD_BUTTON_LEFT)  || (cur_cl & WPAD_CL_BUTTON_LEFT))  mask |= (1 << 0);
@@ -3729,7 +3740,7 @@ int tls_service_controller_input(CPUState* ctx) {
     u32 rel = ~mask & s_last_game_mask;
     s_last_game_mask = mask;
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < pad_mgr_count; i++) {
         u32 pad_mgr = pad_mgrs[i];
         if (pad_mgr != 0) {
             mem_write32(ctx, pad_mgr + 0x40c0, 1); // Channel 0 enabled

@@ -516,6 +516,9 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_EVENT_DELAY_TRANSITION',
                # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace; same rule.
                'TLS_GXCOPYTEX_TRACE',
+               # 2026-12-27 (ev90/91): restores the host's wrong third pad-manager write into the
+               # 1-byte atn singleton at *(0x8087EF70), which corrupts the heap; default-off diagnostic.
+               'TLS_PAD_MGR_LEGACY',
                # 2026-11-22 (5z 27cf): the per-frame [TB] row. It only prints (it cannot move the
                # picture), but it prints one line PER GUEST FRAME - 3 500 of them would bury the
                # shots list the same way TLS_MEMWATCH would. Scrubbed so a gate attempt can never be
