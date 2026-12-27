@@ -1927,13 +1927,22 @@ static int tls_nav_apply(CPUState* ctx, int frame, f32* lx, f32* ly, f32* rx, f3
      * target at offset 0x4C0, i.e. 0x816BC4C0 IS the manager - so dereferencing it once more reads
      * whatever word sits at the manager's vptr and then float garbage at +0xC4. The first autopilot
      * run therefore steered a character it could not see; the camera readout was never affected
-     * because 0x8087EFB4 is a real pointer (27aq). */
-    const u32 mgr = 0x816BC4C0u;                     /* quest 2624, the player's own position */
+     * because 0x8087EFB4 is a real pointer (27aq).
+     *
+     * BUT THAT MANAGER IS THE QUEST'S TARGET, NOT NECESSARILY THE PLAYER (session 51, ev125): at
+     * f16000 the 2624 manager still read (6.66,0,-262.28), the player's START, while the object the
+     * game's own trigger test reads (`*(0x8087F8A0)+0x48`, a.k.a. 0x8159E420) was at
+     * (186.49,13.0,34.9). The fixed 20-entry prefix HAD walked the character; the autopilot was
+     * blind and printed "NO PROGRESS" for 3 000 frames. Read the live player object via the game's
+     * own manager pointer instead. The 2624 manager is kept only for the diagnostic `fc` affine. */
+    const u32 mgr = 0x816BC4C0u;                     /* quest 2624 manager, diagnostic affine only */
+    u32 f8a0 = mem_read32(ctx, 0x8087F8A0u);
+    u32 player = f8a0 ? mem_read32(ctx, f8a0 + 0x48u) : 0;
     u32 cam = mem_read32(ctx, 0x8087EFB4u);
-    if (!cam) return 0;
-    if (!resolve_guest_pointer(ctx, mgr + 0xE4) || !resolve_guest_pointer(ctx, cam + 0x15C + 0x28))
+    if (!player || !cam) return 0;
+    if (!resolve_guest_pointer(ctx, player + 0x61C) || !resolve_guest_pointer(ctx, cam + 0x15C + 0x28))
         return 0;
-    f32 px = nav_f32(ctx, mgr + 0xC4), py = nav_f32(ctx, mgr + 0xD4), pz = nav_f32(ctx, mgr + 0xE4);
+    f32 px = nav_f32(ctx, player + 0x614), py = nav_f32(ctx, player + 0x618), pz = nav_f32(ctx, player + 0x61C);
     f32 fx = -nav_f32(ctx, cam + 0x15C + 0x20), fz = -nav_f32(ctx, cam + 0x15C + 0x28);
     /* A view matrix row is unit length; anything else is a half-built camera or a recycled heap
      * address, and steering on it would drive the character with garbage. */
@@ -3463,6 +3472,21 @@ static int joy_always_probe(void) {
     return s_on;
 }
 
+/* TLS_IGNORE_HOST_INPUT=1 (2026-12-27, session 51): skip the physical keyboard, XInput and WinMM
+ * joystick polling and let TLS_INPUT_SCRIPT / TLS_NAV / TLS_AUTO_ACCEPT be the only pad source.
+ * The host's GetAsyncKeyState is GLOBAL, so typing in another window during an automated run
+ * produces real guest B presses (measured: 357 B=1 presses in ev123b, mostly title/menu; the
+ * game opened its in-game MAIN MENU over the field). That is a contaminated run, not a game
+ * state. Default OFF: without the variable every host input path is unchanged. */
+static int tls_ignore_host_input(void) {
+    static int s_on = -1;
+    if (s_on < 0) {
+        const char* e = getenv("TLS_IGNORE_HOST_INPUT");
+        s_on = (e && *e && *e != '0') ? 1 : 0;
+    }
+    return s_on;
+}
+
 int tls_service_controller_input(CPUState* ctx) {
     (void)ctx;
     u32 cur_core = 0;
@@ -3472,6 +3496,7 @@ int tls_service_controller_input(CPUState* ctx) {
     f32 tl = 0.0f, tr = 0.0f;
 
 #ifdef _WIN32
+    if (!tls_ignore_host_input()) {
     init_xinput_dynamic();
     if (s_pfnXInputGetState) {
         XINPUT_STATE_LOCAL xi;
@@ -3579,6 +3604,7 @@ int tls_service_controller_input(CPUState* ctx) {
     }
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000) {
         cur_cl |= WPAD_CL_BUTTON_ZR;
+    }
     }
 
     extern int g_runner_current_frame;

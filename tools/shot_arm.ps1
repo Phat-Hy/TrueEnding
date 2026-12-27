@@ -101,6 +101,9 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                'TLS_MATRIX_SLOT_GUARD',
                # 2026-12-26 (27cn 70): caller guard at fn_80091A90.
                'TLS_MATRIX_CALLER_GUARD',
+               # 2026-12-27 (session 51): TLS_IGNORE_HOST_INPUT skips physical keyboard/XInput/WinMM
+               # polling; a shot arm must not inherit it from a shell (pass it explicitly if needed).
+               'TLS_IGNORE_HOST_INPUT',
                # 2026-12-26 (27cn 74): event state-5 hold during the world transition fade.
                'TLS_EVENT_DELAY_TRANSITION',
                # 2026-12-26 (27cn 70): character-texture bake GXCopyTex destination trace.

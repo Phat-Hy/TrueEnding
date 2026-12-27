@@ -511,6 +511,10 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                'TLS_MATRIX_SLOT_GUARD',
                # 2026-12-26 (27cn 70): caller guard at fn_80091A90; same rule.
                'TLS_MATRIX_CALLER_GUARD',
+               # 2026-12-27 (session 51): TLS_IGNORE_HOST_INPUT skips the physical keyboard/XInput/
+               # WinMM polling so only the scripted pad drives the guest. It is an input source
+               # choice, not a renderer arm, and a gate run must not inherit it from a shell.
+               'TLS_IGNORE_HOST_INPUT',
                # 2026-12-26 (27cn 74): event state-5 hold during the world transition fade;
                # same rule.
                'TLS_EVENT_DELAY_TRANSITION',
