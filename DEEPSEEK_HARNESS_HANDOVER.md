@@ -3,206 +3,131 @@
 ## NEXT SESSION — START HERE
 
 
-> 📌 **MESSAGE TO THE NEXT SESSION — session 48 hand-off (goal round 1, continued)** (the standalone copy is `NEXT_SESSION_PROMPT.md`; evidence §27cn 68-69).
+> 📌 **MESSAGE TO THE NEXT SESSION — session 49 hand-off (2026-12-27, phase 6 — natural Event 403 verified; after Event 403 the port runs the story to phase 14 with no map-load consumer; the console arc differs only in the ladder)** (the standalone copy is `NEXT_SESSION_PROMPT.md`; evidence §27cn 96-100 there, 91-95 for the context).
 >
 > MISSION CONTINUATION — Project The Maybe(Not) Last Story
 > (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ)
 >
 > Work autonomously. Measure instead of guessing. Commit per logical change with the numbers in the message.
 > Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
-> This file is the message the previous session left; the same block is installed at the top of
-> `DEEPSEEK_HARNESS_HANDOVER.md`, and the evidence lives in §27cn 68-69 there (with 67-65 for the event context).
 >
 > =====================================================================
 > 0. READ THESE, IN THIS ORDER
 > =====================================================================
 >
 >   a. AGENTS.md §1 (Aurora-first) and §4 — the standing rules still apply.
->   b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 69, 68, 67 first, then 66, 65** (the reticle record writer, the Event::Actor readiness check,
->      the event 403 controls, the character-texture/model node-array overlap, the f4 460 teardown).
+>   b. DEEPSEEK_HARNESS_HANDOVER.md — **§27cn 100 first, then 99, 98, 97** (the post-Event-403 story, the
+>      natural play evidence, the scenario opcode-2/op-4 decode, the fade math + map-load consumers),
+>      then 65-67 for why the guards exist and 62-63 for the console arc.
 >   c. `docs/ROADMAP.md` phase 6 row and the last change-log rows.
->   d. Ask the user for a Dolphin savestate at **Event::Sequence state 6 / the black transition**; the
->      existing s01 (state 5), s02 (state 10), s03 (state 5) cannot answer the open question.
+>   d. A Dolphin savestate set is already on disk: `logs_ap/keep/dolphin_SLSEXJ_s01.sav` / `s02` / `s03`.
+>      No new savestate is required for the next step.
 >
 > =====================================================================
 > 1. STATE
 > =====================================================================
 >
-> Runner **`36B94D18…`** / DLL **`5ABF3930…`**. Gates PASS attempt 1 at the unchanged references
-> (`B6342AEC…` / `E7745C6E…`, handover 1 680, save 1 348 992 / 29 344) for `21B420DF`, `82819FBD`,
-> `5EF72B96` and `36B94D18` (`gate_reticle_source3.log`); `DE8EF2D7` also passed earlier. `mission_check`
-> PASS; tracked tree clean at the handoff commit. **Twenty-two probe runs this session** (`ev13`…`ev32`,
-> including `ev28b`/`ev28c`), all `--window --minimized`. **No new Dolphin savestates.** **No files in
-> `src/`.** AGENTS.md **§0 fold done** (six superseded 2026-11-16 binary rows removed) and a session-48 row
-> added; the file is **59 381 bytes** (under the 65 232 cap).
+> Runner **`7880FDD1…`** / DLL **`5ABF3930…`** (no source change in session 49). `mission_check` PASS;
+> tracked tree clean at the handoff commit **`fffc5efb`** + `3c2849d9`; AGENTS.md **65 244 bytes** (at
+> the cap — trim before adding). **`src/` untouched.** SaveData live = the natural auto-save
+> **`112B189E…`** (backup `logs_ap/keep/port_save_112B189E/`); the older natural save **`D93A5AA2…`** is
+> preserved at `logs_ap/keep/port_save_D93A5AA2/`. **Restore the live SaveData from one of these after
+> every `mission_check` / load test.** No runner process left. User's completion: `logs_ap/play_trace.bat`
+> (interactive play with `TLS_WATCH_ADDR`) → the natural Event 403 trace is in `interactive_debug.log`
+> (interactive mode `freopen`s stdout there; `play_trace.log` only holds stderr).
 >
 > =====================================================================
-> 2. WHAT THE SESSION SETTLED
+> 2. WHAT SESSION 49 SETTLED (phase 6)
 > =====================================================================
 >
-> (i) **The reticle zero-list band is real and has a guard.** `TLS_RETICLE_ZERO_GUARD=1` at `0x8009DE60`
->     returns before the GXSetArray walk when the record's `+0x1C` is zero. `ev13`: at f4 437 the first 20
->     guard hits are consecutive records `0x80D2D068`, `0x80D2D0B4`, … stride `0x4C`, all with `+0x1C=0`;
->     the frame-end PC leaves `0x8009E030`. The event still stops at state 6 until the second path is handled.
->
-> (ii) **The second path is the model node walk in radar_addBlipEntry.** With the reticle guard, the root
->      update enters `fn_800D2494` once at f4 455 and never returns; the trace is `fn_800D2494 -> ... ->
->      fn_80368280 -> radar_addBlipEntry (0x800902C0) -> fn_8009A5A8 -> fn_8009ADA4`. `ev16` with
->      3,000,000 blocks/frame still loops, so it is not merely the 321k cap.
->
-> (iii) **The field model's node array is overwritten by the character-texture bake at f4 435.** Model
->       `0x91D8D550` (`modl`) has 85 nodes at `0x91D8D730`; at f4 200 all 85 pointers are valid, at f4 437
->       pointers `4-7, 12-15, …` are 0. `ev21` watch: those entries flip to 0 at f4 435 by block pc
->       `0x80615560` (`GXCopyTex`), lr `0x800D74D8` inside `tex_bakeCharacterTexture` (`0x800D7278`,
->       `atn::TextureCacheManager4x128`). The texture data pointer `0x91D8D740` overlaps the node array.
->       A zero node pointer makes `fn_8009ADA4` read low memory and loop.
->
-> (iv) **A targeted guard is in place.** `TLS_NODE_ZERO_GUARD=1` in the existing `Model::CalculateWorldMatrices`
->      case (`0x8009A584`/`0x8009A5A8`) scans the node array at `container+0x48` and skips only a model with a
->      zero entry. `ev26`: first hit f4 455 `model=0x91D8D550 count=85 array=0x91D8D730 firstZero=4`,
->      lr `0x8009044C`.
->
-> (v) **With the reticle guard plus either fix, fn_8053F114 runs at f4 455.** Event::Sequence `0x8181D220`
->     remains state 6 through f4 459; at **f4 460** its vptr is 0 and `EventMgr 0x8115F080` has `+0x64=0,
->     +0x68=0, +0x70=0x426af9E7, +0x1E78=0` while the global still points to `0x8115F080`. **No state
->     7/8/9/10 was observed.**
->
-> (vi) **Then the main thread is in a garbage-count model-matrix loop.** From f4 495 the frame-end PC is
->      `0x80091170` (`fn_800910D4+0x9C`), called from `atn_Model_updateMatrices` (0x800918EC); sampled loop
->      counts are `0xA2140EE0`, `0xA2142EC0`, … and r5 `0x9968D834`…; ~0.9 s per 321,000 blocks (~1.1 fps).
->      At f4 500 the true sequence manager has `pending=0`, no current name, `Tasks: 0`.
->
-> (vii) **The f4 460 teardown does not depend on the broad radar skip.** `ev24` (reticle + radar skip) and
->       `ev26` (reticle + targeted node guard) produce the same f4 460 event vptr-0 / EventMgr-cleared state.
->       The whole-function `TLS_RADAR_GUARD` remains diagnostic only.
->
-> (viii) **Console vs port:** console event 403 at `0x931ff3c8` is state 5 in s01, **10** in s02, 5 in s03;
->        EventMgr stays alive with event list 10 and the event 403 object in all three. The port never showed
->        state 10 before the teardown. Whether f4 460 is the **field/map transition** or a **freed/crashed
->        event system** is the central open question.
->
-> (ix) **The reticle record's +0x1C zero is a copied null material, not a separate clear.** The watch says
->      block 0x8009DA40 (`atn_Model_drawMeshNode+0x4B4`) changes 0x80D2D084; that block's record copy stores
->      stack 0x64 = r31 at 0x8009DB38 (visible) or 0x8009DC44 (not-visible). `TLS_RETICLE_SOURCE_TRACE=4436`
->      on runner `36B94D18` at block 0x8009DA40: at f4 437 HUD=0x80D22FE0 and record index 78
->      (`HUD+0x8960+78*0x4C` = 0x80D2D068) has `r28=0, r31=0, stack64=0`; records 79..97 are also
->      r28=0/r31=0, while earlier records have nonzero sources. r28 is loaded at 0x8009D5F0 from the material
->      array; r31 at 0x8009D8A0-0x8009D8C4; the builder does not check r28. At record 78 r25=0x91D9B8A0,
->      r25+4=0; at 80+ r25=0x7C6803A6… stride 0xC. So the walker sees a zero list from the builder, not a
->      later memory clear.
->
-> (x) **The event 403 readiness check at f4 455 fails on an Event::Actor component.** `ev29`: `fn_80540120`
->     returns 0 at 0x8054064C with lr=0x805401B0, and at 0x805401B0 r3=1 (the `fn_8013655C` return).
->     `ev31`: the event+0x164 array (3 x 0x1C0 at 0x81829960) is three `Event::Actor` objects (vptr
->     0x80775A20), types 6, 7, 1; the type 7/1 CharaTask check fails, so Event::Sequence remains state 6.
->     Event/EventMgr are still cleared at f4 460 and no state 10 is observed; the field scenario object 0x815C16C0 is valid at f4459 (+0x90=0x923CE938, +0xB4=4) and zeroed by f4460 (vptr 0, +0x90=0xc260bae8, +0xB4=0x40da601c, +0xF0=0x426af9e7), so op0x25 does not resume.
+>   a. Title auto-save loader verified, loaded-field null virtual call fixed and promoted (pad-mgr
+>      change, gate PASS; `TLS_PAD_MGR_LEGACY` default OFF), save/console phase mismatch resolved (the
+>      natural save is phase 10 = var1(1000)=10, not 5).
+>   b. **NATURAL (UNPOKED) EVENT 403 EVIDENCE** — the user played `logs_ap/play_trace.bat` from New Game:
+>      events 401 f1034-2276, 402 f4979-5493, **403 f7937-8645**; sequence state 5→6 f7937, 6→9 f7947,
+>      9→10 f7949, 10→13/14/4 f8645, 4→5 f8647; eventpack handle +0x29C 0x818616C0 f7937-7947; transition
+>      start f7817 / reload f7937 (scenario cmd 2 fn_8039D3E0). Same trace as the late-poke run (ev115-117).
+>   c. **Scenario cmd 2** (fn_8039D3E0) subtypes: 0/2 → world_startMapTransition 0x80370B78 (r4=map,
+>      r5=spawn, r6; map 0xFF000000 / spawn 30 at f7094 late-poke), 1/3 → world_reloadMapTransition
+>      0x80370BD0 (r4=0x0A at f7214; swaps/clears the block's +0x6C/+0x70 map fields).
+>   d. **The transition request completes, and its fade math is decoded** (fn_8006A0F4): +0x4C += +0x50
+>      per tick, done when **+0x4C >= +0x5C + +0x54 + +0x58**; start sets +0x5C=0x3B9AC9FF (never
+>      completes), reload sets +0x5C=0; +0x58 is ticked by fn_80373118 from the event op0x25 handler; in
+>      the late-poke run the fade cleared +0x48 at **f7140** (+0x4C=0x10 = 10+6); the draw block
+>      0x8036A790 clears world+0x54F0 when block+0x48 == 0. Console s02 savestate: same arithmetic
+>      (+0x4C=53 = 10+43).
+>   e. **After Event 403 the port's story runs on** (ev118, 20 000 frames): events 0x8181DBA0 f7988-8322…;
+>      var1(1000) 9 f6640, 10 f7154, 11 f7988, 12 f8520, 13 f9619, 14 f9621 → **flat to f20000**;
+>      world+0x54E4 goes 8 at event start / 0 at event end; **world+0x5538 stays 0 → world_updateMapTransition
+>      0x8036F268 never runs** (atpc 0 hits).
+>   f. **The map-load consumers are named (all callers of 0x8036F268)**: world_advanceChapter 0x80370F8C
+>      (0x803710F4/0x80371128; callers GameOverTask ×3 + NewCampPartsTop 0x80529D3C); **scenario opcode 4**
+>      handler 0x8039D930 (call 0x8039D974; handler table 0x8074F0B0, 12-byte entries, index 4); **scenario
+>      opcode 0x6E** handler 0x803AB328 → 0x80371164 (call 0x803712A0); NewCampPartsMapSelect 0x8051F7D4
+>      (slot 0x80793534) → 0x8052009C (call 0x805201B8). **None ever ran** in ev118/ev119b.
+>   g. Console arc (§27cn 62-63): s01 (flag=1, block +0x48=1/+0x4C=32/+0x54=30/+0x70=0xFF000000, phase 10);
+>      s02 (flag=2, +0x48=0/+0x4C=53/+0x54=10/+0x58=43/+0x6C=0xFF000000/+0x70=0, phase 10); s03 (flag=0,
+>      +0x58=126, phase **16**) — same scene dg004_01.sc / same pool across all three: a **same-map reload**.
+>      Every op-4 container is closed on the console (var1(30)=1, var1(27)=0, var1(290)=0, phase<26), so
+>      the console's transition must come from an engine path, not the scene's script.
 >
 > =====================================================================
-> 3. WHAT TO DO FIRST
+> 3. WHAT IS OPEN / NEXT (in order)
 > =====================================================================
 >
-> 1. **Ask for a console savestate at Event::Sequence state 6 / the black transition.** Compare the event
->    object's vptr/state, EventMgr list/+0x70/+0x1E78, the sequence manager, TaskManager and the field
->    model/node-array state. That is the missing control.
-> 2. **Event readiness at f4 455 is now measured.** `fn_80540120` returns 0 at 0x8054064C with
->    lr=0x805401B0; the event+0x164 array is three `Event::Actor` objects (vptr 0x80775A20, types 6/7/1)
->    and the type 7/1 CharaTask check returned 1 at 0x805401B0. Determine whether that Event::Actor wait is
->    a normal scripted wait that the map transition at f4 460 steals, or the actor is stuck; the console
->    state at Event::Sequence state 6 is still the missing control.
-> 3. **Decide transition vs crash.** Watch who clears `EventMgr 0x8115F080` / event object `0x8181D220` at
->    f4 460 (write watches on vptr/+0x64/+0x70/+0x194) and inspect the world transition state. If a new
->    sequence or map would appear after the model-matrix loop, guard only the invalid
->    `atn_Model_updateMatrices` count and let it run; otherwise treat f4 460 as a use-after-free event/field
->    race.
-> 4. **Ordering hypothesis:** the field script may be starting event 403 before the map transition has
->    finished; the console's s02 event 403 state 10 and alive EventMgr do not show a teardown. Test delaying
->    the event start until the transition completes (or pause the scenario walker on the transition), and
->    check whether the event reaches state 10 and EventMgr survives. Do not implement a story fix from the
->    hypothesis until the state-6 console control agrees.
-> 5. If continuing measurements, use `TLS_RETICLE_ZERO_GUARD=1` + `TLS_NODE_ZERO_GUARD=1` (broad radar skip
->    off); stop runs around f4 510 (the post-event loop is ~1.1 fps).
+>   a. **What opens the map-load path after the fade?** The 4 named consumers never ran by f20000.
+>      Candidates: (i) a scenario container gate for opcode 4 / 0x6E not yet satisfied in the port (the
+>      console has the same closed op-4 containers, so this is unlikely to be the difference); (ii) an
+>      engine caller of world_advanceChapter / world_updateMapTransition the port never reaches (e.g. the
+>      GameOverTask or the event-end path fn_8047F994 — enumerate their guards); (iii) the phase ladder's
+>      stop at 14 (find the container gated on var1(1000)==14 and its other gate; console reaches 16).
+>   b. **Read the console savestates s01/s02/s03 for the scenario state** (`tools/dolphin_state.py`,
+>      reader `logs_ap/_dolphin_arc.py`) — in particular the GameEventScript / scenario cursor and the
+>      container that writes the phase, to see what the console does between phase 10 and 16 that the
+>      port does not.
+>   c. **The same-map reload's effect**: s02→s03 keeps the same pool/loader-name (game_scene/dg004_01.sc),
+>      so the reload is a scene restart. Determine what the scene loader (0x803D2A6C / 0x803D83A8 /
+>      0x803D164C / 0x803D2194 are called every frame from the GameTask 0x8036B7F4 function) does when
+>      the transition completes and whether it depends on world+0x54E4 (the GameTask switch, 15 states,
+>      table 0x8078A290; state 8 = event; handlers at 0x8036c058/0x8036c030/0x8036c478/0x8036c668/
+>      0x8036c720/0x8036c7d0/0x8036c570) or on the world+0x5538 state.
+>   d. Do NOT edit `src/`. Keep diagnostics default-OFF and scrub-listed; gate any runner change; commit
+>      docs (§27cn new sections, ROADMAP change log, AGENTS row) the same session; restore the live
+>      SaveData after mission_check; verify the runner hash before quoting a number.
 >
 > =====================================================================
-> 4. DO NOT
+> 4. USEFUL FACTS / TOOLING
 > =====================================================================
 >
-> - Do not treat the reticle, radar or node guard as a fix: they are default-OFF diagnostics, scrubbed in
->   `invariant.ps1` and `shot_arm.ps1`. Do not claim event 403 completed: no state 10 was seen, and the
->   event object/EventMgr are cleared while state 6.
-> - Do not use the whole `TLS_RADAR_GUARD` to infer game behavior; use the targeted node guard (it gives the
->   same f4 460 teardown, so the teardown is not a radar side effect).
-> - Do not treat a zero node-array slot as empty; node objects may still exist and links point to them.
-> - Do not run a 10,200-frame post-event probe at ~1.1 fps; it is a garbage-count loop, not idle.
-> - Do not re-run the old `RELEASE_STRAIGHT=12`, wall-end arms, `HOLD=300`, `nav_place1`/`nav_place2`,
->   another drive6/rail draw, or `--fps 14`; they are prior-session negatives.
-> - Do not edit `src/`. Do not use two runners at once. Every launch `--window --minimized`.
-> - Do not use frame-level `TLS_POKE` to repair the in-flight `record+0x1C`; max 4
->   `TLS_POKE`/`TLS_MEM_DUMP_BIN` ranges.
-> - Do not put more than four entries in `TLS_POKE` or four ranges in `TLS_MEM_DUMP_BIN`; the rest drop
->   silently. `AGENTS.md` §0 fold is done; keep the current row and 59,381-byte size in mind before adding.
+>   - Watch: `TLS_WATCH_ADDR=<addr>,...` (max 4, 300 reports) + `TLS_WATCH_FROM/TO=<frame>` to bound it
+>     (otherwise the early field-entry transition spends the cap). Frame numbers are guest frames.
+>   - atpc: `TLS_DUMP_AT_PC='pc,pc2:rN:len:max[:minframe]'` — fires only for **cross-chunk** entries
+>     (dispatcher); intra-chunk calls are `goto` and never hit it; indirect bctrl goes through the
+>     dispatcher and does.
+>   - Interactive mode (`--frames` absent) `freopen`s stdout to `interactive_debug.log`; `play_trace.bat`
+>     is the traced interactive launcher. `build\recomp\tls_runner.exe --window --minimized --novsync --fps 60`.
+>   - Static: `tools/dol_static.py words/find/strfind/vtable/callers/ids`, `tools/dol_xref.py dis`.
+>     `dol_static.py` reads the DOL's section table (addresses must be mapped); `find` finds a pointer
+>     value in the data sections; `callers` is direct-bl only. `vtable -> RTTI -> name` names classes.
+>   - The scenario handler table base 0x8074F0B0 (12-byte entries {addend, slot, handler}); size table
+>     0x8074ED24; walker fn_8039CF8C; opcode 2 = fn_8039D3E0, opcode 4 = 0x8039D930, opcode 0x6E = 0x803AB328.
+>     Update-function table for world+0x54E4 at 0x8078A290 (states 0..14).
+>   - The natural New Game layout (with the 20-entry prefix + late poke `TLS_POKE=81169244:8:4700-5400;8116C2A4:1:4700-5400`):
+>     world 0x811671C0, EventMgr 0x8115F080, request block 0x81396880 (world+0x5620), second block
+>     world+0x5624, Event 403 sequence 0x8181D220, EventMgr+0x70 = 0x8115F0F0, var1(1000) 0x81169244.
+>     Guards used: TLS_RETICLE_ZERO_GUARD, TLS_NODE_ZERO_GUARD, TLS_MATRIX_SET/COUNT/SLOT/CALLER_GUARD.
 >
 > =====================================================================
-> 5. INSTRUMENTS AND KEY ADDRESSES
+> 5. WHERE THE EVIDENCE IS
 > =====================================================================
 >
-> - **Watch:** `TLS_WATCH_ADDR=<hex,...>` + `TLS_WATCH_FROM` / `TLS_WATCH_TO`; up to 4 addresses, the report
->   is capped at 300. This is how the f4 435 GXCopyTex write was found. Use `TLS_MEM_DUMP_BIN` for reads.
-> - **Probes:** `TLS_DUMP_AT_PC=<pc[,pc..]>:<r3..r9|literal>:<len>:<max>[:<minframe>]`; up to 8 PCs share
->   one hit cap; `TLS_DUMP_AT_PC_EVERY` samples one dump per frame. The register form gives `r3` and the
->   log line carries `r3..r9`, `lr` and `frame`.
-> - **Memory:** `TLS_MEM_DUMP_BIN` 4 ranges × 8 frames × up to 64 KB; `TLS_POKE` 4 entries
->   `<hexaddr>:<hexvalue>:<from>[-<to>]`, values HEX. Dumps and guest memory are **big-endian**.
-> - **Console:** `tools/dolphin_state.py <sav> [--summary] [--u32 ..] [--read ..] [--dump-mem1/2 ..]`;
->   savestates are big-endian guest RAM. Port/console heap addresses differ; take live addresses from
->   `r3`/globals and verify.
-> - **Current port addresses (verify before reuse):** scenario state `0x815C16C0`; Event::Sequence
->   `0x8181D220`; EventMgr `0x8115F080`; root Task `0x80B8DCC0`; world `0x811671C0`; field model
->   `0x91D8D550` (node array `0x91D8D730`); HUD reticle record `0x80D2D068` (its `+0x1C` word `0x80D2D084`);
->   true sequence manager `0x80BB5CC0`; context `0x80898778`.
-> - **Offline:** `logs_ap/_sc_ops.py`, `_sym_lookup.py`, `_xref_range.py`, `_entries_census.py`,
->   `_steps_read.py`.
->
-> =====================================================================
-> 6. RULES THIS SESSION ADDED (§27cn 66-69)
-> =====================================================================
->
-> - (clxvi) A diagnostic guard that skips a function is not a fix; keep it default OFF and scrub it.
-> - (clxvii) A zero node-array entry is not an empty slot; the node object may still exist and links point
->   to it.
-> - (clxviii) `GXCopyTex`'s block can be the writer of non-GX memory: the texture data pointer
->   `*(*(tex+0xC)+0x28)` can equal a freed model buffer.
-> - (clxix) A frame-end `math_normalizeAngle` or `fn_800910D4` at 1 fps is a loop, not idle.
-> - (clxx) A raised 3M-block budget does not rescue a garbage/infinite loop.
-> - (clxxi) The event manager being invalidated while Event::Sequence is still state 6 is not event
->   completion; check its list/global and the event object vptr across consecutive frames.
-> - (clxxii) When a broad skip and a targeted skip produce the same transition, the broad skip was not the
->   cause; use the targeted guard for the next experiment.
-> - (clxxiii) A watch's block pc is the whole recompiled block; name the writer by the block's store and its
->   source registers, not by the block pc alone.
-> - (clxxiv) A zero list pointer can be a copied null source field, not a separate clear.
-> - (clxxv) `fn_80540120` returns 1 only when the Event::Actor component checks pass; return 0 keeps
->   Event::Sequence at state 6.
-> - (clxxvi) The event+0x164 readiness loop checks `Event::Actor` types 1 and 7; `fn_8013655C` returning 1
->   at 0x805401B0 is a CharaTask readiness failure.
->
-> =====================================================================
-> 7. FILES
-> =====================================================================
->
-> - Dossier: **§27cn 69/68** (Event::Actor readiness; the reticle record's copied null material), **67**
->   (targeted node guard, same f4 460 teardown), **66** (reticle/radar guards, node-array overlap, f4 460
->   teardown, model-matrix loop), **65** (event 403 state 6, op 0x25, reticle GXSetArray walk).
-> - Drivers: `logs_ap/_probe_ev13.ps1` … `_probe_ev32.ps1` (including `ev27`/`ev29`/`ev30`/`ev31`/`ev32`;
->   `ev28b`/`ev28c` used `_probe_ev27.ps1`); logs `nav_ev13.log` … `nav_ev32.log`; dumps `logs_ap/keep/ev13`
->   … `ev32` (ignored).
-> - Gates: `logs_ap/gate_reticle_guard.log`, `gate_reticle_guard2.log`, `gate_radar_guard.log`,
->   `gate_node_zero_guard.log`, `gate_reticle_source3.log`. Runner backups: `logs_ap/runner_backup/`
->   `tls_runner_DE8EF2D7.exe`, `..._21B420DF.exe`, `..._82819FBD.exe`, `..._36B94D18.exe`; current
->   `36B94D18`.
-> - `TLS_*` diagnostics added: `TLS_RETICLE_ZERO_GUARD`, `TLS_RADAR_GUARD`, `TLS_NODE_ZERO_GUARD`,
->   `TLS_RETICLE_SOURCE_TRACE` (all default OFF, scrub-listed).
+>   - §27cn 96-100 in this file; §91-95 for the loaded-field / Event 403 context; §62-63 for the console arc.
+>   - Drivers: logs_ap/_probe_ev118.ps1, _probe_ev119.ps1 (and _probe_ev117.ps1 for the earlier run);
+>     logs: logs_ap/nav_ev117.log, nav_ev118.log, nav_ev119.log, nav_ev119b.log;
+>     natural play: interactive_debug.log (20 MB), logs_ap/play_trace.bat.
+>   - Saves: logs_ap/keep/port_save_112B189E/ (live), logs_ap/keep/port_save_D93A5AA2/ (older natural).
+>   - Console: logs_ap/keep/console_state6_clean/, logs_ap/keep/dolphin_SLSEXJ_s01.sav / .s02.sav / .s03.sav.
 
----
 
 > 📌 **MESSAGE TO THE NEXT SESSION (2026-11-27, forty-third session entry point — BOTH NON-PLACE LEVERS ARE NOW CLOSED: **SIX STICK SHAPES AND THREE TARGET SHAPES, ONE AXIS, NINE NEGATIVES** — and the corpus says where the passage actually is: **it has been entered four times in 338 logs, every time from 47-89 deg off that axis** (`drive6` walked in at **142.2 deg**, 36.6 u at 0.61 u/frame, from `(163.6,-555.8)`). The last shape tested — a **straight walk out of the release** — went **233.0 deg** toward the pocket while the camera yaw read **149.5** and the affine heading **164.1** and the passage sat at **152.6**: the game has **no readable facing**, so every "aim the walk" shape is really "aim the turn", which the channel projects. The next lever is a ROUTE: the place is already measured (four arrivals in 338 logs, all 47-89 deg off the axis), so what is left is the ARRIVAL STATE, which the new ly= column makes readable.)**
 >
