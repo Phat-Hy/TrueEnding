@@ -16,8 +16,10 @@ FORMAT (Dolphin `Source/Core/Core/State.h`, state version 192 / Dolphin 2609):
                                so there is no frame magic -- it has to be decoded as a raw LZ4 block).
 
 The decompressed buffer is the raw `DoState` stream.  MEM1 is located by a signature from the DOL itself
-(text[1] at guest 0x800081C0); the Wii's MEM2 then follows it (Memory::DoState writes m_pRAM then m_pEXRAM),
-which this tool verifies by checking the pool header that sits in it.
+(text[1] at guest 0x800081C0).  MEM2 does NOT follow the 24 MB guest-visible MEM1 immediately: Dolphin's
+Memory::DoState first writes the power-of-two allocation (32 MB for a retail Wii MEM1), then the 256 KB L1
+cache, then two 4-byte PointerWrap markers (FakeVMEM is absent on Wii), so MEM2 begins 0x2040008 bytes after
+the MEM1 allocation base.  See MEM2_STATE_GAP below and the 2026-12-27 note there.
 
 usage:
     python tools/dolphin_state.py <state.sav> --summary
@@ -31,10 +33,28 @@ import struct
 import sys
 
 DOL_PATH = 'orig/main.dol'
-MEM1_SIZE = 0x1800000   # Wii MEM1 = 24 MB
-MEM2_SIZE = 0x4000000   # Wii MEM2 = 64 MB
+MEM1_SIZE = 0x1800000   # guest-visible Wii MEM1 = 24 MB
+MEM2_SIZE = 0x4000000   # guest-visible Wii MEM2 = 64 MB
 MEM1_BASE = 0x80000000
 MEM2_BASE = 0x90000000
+# Dolphin's Memory::DoState (Dolphin 2609 / state version 192, verified 2026-12-27):
+#   p.DoArray(m_ram, GetRamSize());        GetRamSize() = next power of two = 32 MB
+#   p.DoArray(m_l1_cache, 0x40000);
+#   p.DoMarker("Memory RAM");              4 bytes
+#   (FakeVMEM skipped on Wii)
+#   p.DoMarker("Memory FakeVMEM");          4 bytes
+#   p.DoArray(m_exram, 64 MB);
+#   p.DoMarker("Memory EXRAM");
+# The old `mem1_off + 24 MB` read every MEM2 guest address 0x840008 bytes too
+# early, so an object at true guest address G was reported at G + 0x840008:
+# the s01-s03 savestates have the scene pool at guest 0x91E02560 (raw 0x4dac2fe),
+# and console_state6_clean/mem2.bin's first 64 bytes match raw 0x2fa9d9e, the true
+# MEM2 start, while the old offset landed inside the extra 8 MB of m_ram.
+MEM1_ALLOC_SIZE = 0x2000000
+L1_CACHE_SIZE = 0x40000
+MARKER_SIZE = 4
+FAKE_VMEM_SIZE = 0x0     # Wii: no FakeVMEM in the state stream
+MEM2_STATE_GAP = MEM1_ALLOC_SIZE + L1_CACHE_SIZE + 2 * MARKER_SIZE + FAKE_VMEM_SIZE
 
 
 def lz4_block(src):
@@ -106,7 +126,7 @@ class State:
         if verbose:
             print('decompressed %d bytes' % len(self.raw))
         self.mem1_off = self._find_mem1()
-        self.mem2_off = self.mem1_off + MEM1_SIZE
+        self.mem2_off = self.mem1_off + MEM2_STATE_GAP
         if verbose:
             print('MEM1 at buffer 0x%X (guest 0x%08X), MEM2 at 0x%X (guest 0x%08X)' %
                   (self.mem1_off, MEM1_BASE, self.mem2_off, MEM2_BASE))
