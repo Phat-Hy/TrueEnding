@@ -28456,3 +28456,19 @@ This is a real runtime fidelity gap and needs its own fix (emulate the CP breakp
 **2. 0x80370F8C's callers.** Only five: `0x80377680`, `0x803776C0`, `0x803776F4` (inside GameOverTask's load-state switch at 0x803775DC, vtable 0x8078A4B8) and **`0x80529D3C`** in the function **`0x80529C74` = `NewCampPartsTop`** (vtable 0x80793740, RTTI 0x807937C0 — the camp-parts menu's return-to-field path). Neither is the scenario command-2 transition, so the s01→s02 reload consumer is still unidentified; the reload request (map 0xFF000000, +0x54F0=2) fades and is cleared by `world_Manager_draw` at f7820 without a map reload.
 
 **3. Files.** Driver `logs_ap/_probe_ev117.ps1`; log `logs_ap/nav_ev117.log`; runner 7880FDD1, DLL 5ABF3930; no source change.
+
+**99. NATURAL (UNPOKED) EVENT 403 EVIDENCE CAPTURED — the user's interactive New Game play (`logs_ap/play_trace.bat`, no `TLS_POKE`) reaches Event 403 and gives the same state 6→9→10 / transition trace as the late-poke run; the output went to `interactive_debug.log` (interactive mode `freopen`s stdout), not `play_trace.log`.**
+
+**1. The run.** The user launched `logs_ap/play_trace.bat` (the normal interactive launch plus `TLS_WATCH_ADDR=8115F0F0,8181D3B4,8181D4BC,8116C6B0`) and played from New Game; the natural New Game layout matched the automated runs (world 0x811671C0, EventMgr 0x8115F080, Event 403 sequence 0x8181D220). In interactive mode (no `--frames`) `recomp/host_runner.c` does `freopen("interactive_debug.log", "a", stdout)` (line ~1623), so the watch lines are in `interactive_debug.log` (20.1 MB) and `play_trace.log` only holds 3 stderr `[replay]` lines.
+
+**2. Watch lines (`interactive_debug.log`).**
+- `0x8115F0F0` EventMgr+0x70: 0→0x8181C3E0 (event 401) f1034 →0 f2276; 0→0x8181BF00 (event 402) f4979 →0 f5493; **0→0x8181D220 (event 403) f7937 →0 f8645** (fn_8047EA34+0x104 / fn_8047EFD8).
+- `0x8181D3B4` Event 403 sequence +0x194 state: 1 f1010 →3 f1010 →4 f1019 →5 f1030; **5→6 f7937** (fn_8053F6F0+0xF4); **6→9 f7947** (fn_8053F1B8+0x118); **9→10 f7949** (fn_8053F1B8+0x178); 10→13 f8645 (fn_8053E8CC); 13→14 f8645; 14→4 f8645 (fn_805406C0+0x2F8); 4→5 f8647.
+- `0x8181D4BC` sequence +0x29C eventpack handle: 0→**0x818616C0 f7937** (fn_80470364+0x90); →0 f7947 (0x80470528, lr fn_8053F1B8+0x118 — the state 6→9 release).
+- `0x8116C6B0` world +0x54F0: 0→2 f1033 (world_Manager_update+0x834, field entry), 2→0 f2278 (world_Manager_draw); **0→1 f7817 world_startMapTransition (lr 0x8039D43C = scenario cmd2) → 1→2 f7937 world_reloadMapTransition (lr 0x8039D470)**, 2→0 f8647 (world_Manager_draw).
+
+**3. Meaning.** The natural play reproduces the late-poke trace (ev115/117): Event 403 starts the same frame as the reload transition (f7937), state 6 → 9 (eventpack handle released) → 10, and the transition request is cleared by the draw at f8647 with no map reload. The state 6→9 step at f7947 is the loaded path that ran `0x8053F81C` (proved in ev115 via the return block 0x8053F2A8 and the +0x98 flags watch). The EventMgr array / `Event::Actor +0x04` structure was established in ev116 (same addresses; `EventMgr+0x70` is the array[4] sequence 0x8181D220). **Natural (unpoked) Event 403 evidence: state 6 f7937, state 10 f7949, transition start f7817 / reload f7937 (scenario cmd2), EventMgr current = 0x8181D220.**
+
+**4. Save.** The play auto-saved at the transition: new natural save `112B189E075DB94F228A57217D1830AADC8F66356C4828B62792D902E7E76252` (1,348,992 B), backed up at `logs_ap/keep/port_save_112B189E/`; var1(1000)=10, block header 0x18A88, payload 4D08..4D0A = 02 01 00 as in `D93A5AA2`; the two saves differ in 94 bytes. `logs_ap/keep/port_save_D93A5AA2` stays preserved.
+
+**5. Files.** `logs_ap/play_trace.bat`, `interactive_debug.log`, `logs_ap/keep/port_save_112B189E`; runner 7880FDD1; no source change.
