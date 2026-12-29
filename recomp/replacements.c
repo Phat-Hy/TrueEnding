@@ -704,6 +704,11 @@ static u32 tls_button_cl_mask(const char* name, size_t len) {
     if (BTN_MATCH("MINUS")) return WPAD_CL_BUTTON_MINUS;
     if (BTN_MATCH("ZL") || BTN_MATCH("L")) return WPAD_CL_BUTTON_ZL;
     if (BTN_MATCH("ZR") || BTN_MATCH("R")) return WPAD_CL_BUTTON_ZR;
+    /* 2026-12-29 (session 63 goal round 2): the console oracle's FULL_L/FULL_R (Classic
+     * analog-trigger digital bits) also start the lock-on; the script parser had no names
+     * for them, so scripts could only reach them through a raw 0xHEX mask. */
+    if (BTN_MATCH("FULL_L")) return WPAD_CL_BUTTON_FULL_L;
+    if (BTN_MATCH("FULL_R")) return WPAD_CL_BUTTON_FULL_R;
 #undef BTN_MATCH
     return 0;
 }
@@ -3794,6 +3799,19 @@ int tls_service_controller_input(CPUState* ctx) {
     if ((cur_core & WPAD_BUTTON_2)     || (cur_cl & WPAD_CL_BUTTON_Y))     mask |= (1 << 11);
     if ((cur_core & WPAD_BUTTON_PLUS)  || (cur_cl & WPAD_CL_BUTTON_PLUS))  mask |= (1 << 12) | (1 << 11); // Plus also triggers confirm
     if ((cur_core & WPAD_BUTTON_MINUS) || (cur_cl & WPAD_CL_BUTTON_MINUS)) mask |= (1 << 13);
+    /* 2026-12-29 (session 63 goal round 2, dossier 27cn round 35): the hand-built mask above
+     * mapped only bits 0..14 and omitted the Classic Controller trigger / analog-trigger buttons
+     * that the game's own pad update fn_800DDD18 (jump table 0x80779950) maps: ZR -> bit 19
+     * (0x80000, the bit the action-7 evaluator fn_80122D48 returns as code 32), ZL -> bits 13|18,
+     * FULL_L -> bit 16, FULL_R -> bit 17. This function runs once per frame BEFORE the guest's
+     * pad update, and again from each KPADRead, so on the frames between fn_800DDD18's rebuilds
+     * it overwrote the trigger bits with 0. The field control ticks on odd frames (after this
+     * write, before the next fn_800DDD18 rebuild) and its action-7 query (fn_800E7494) therefore
+     * never saw ZR, while the console's does. Same bit positions as fn_800DDD18. */
+    if (cur_cl & WPAD_CL_BUTTON_ZR)     mask |= (1 << 19);
+    if (cur_cl & WPAD_CL_BUTTON_ZL)     mask |= (1 << 18) | (1 << 13);
+    if (cur_cl & WPAD_CL_BUTTON_FULL_L) mask |= (1 << 16);
+    if (cur_cl & WPAD_CL_BUTTON_FULL_R) mask |= (1 << 17);
 
     static u32 s_last_game_mask = 0;
     u32 trig = mask & ~s_last_game_mask;
