@@ -493,6 +493,10 @@ foreach ($v in 'TLS_SCRIPT_FILTER','TLS_NO_SCRIPT_FILTER','TLS_FAKE_FADE','TLS_N
                # is fabricated and neither the picture nor the timing is the game's. A gate run must
                # never inherit one, and -ArmEnv may not set it either (it is not a renderer arm).
                'TLS_POKE',
+               # 2026-12-29 (session 60): TLS_SNAPSHOT_SAVE/LOAD skips the story prefix or restores a
+               # checkpoint - it fabricates/skips guest state AND does not restore the host GX/audio
+               # state, so a gate or measurement run must never inherit one. Diagnostics only.
+               'TLS_SNAPSHOT_SAVE','TLS_SNAPSHOT_LOAD',
                # 2026-12-26 (27cn 65): the reticle zero-list guard skips a guest draw path, so an
                # inherited arm would silently define the run. Gate runs must measure the unguarded
                # tree; a guarded run is causal evidence and passes the variable explicitly.

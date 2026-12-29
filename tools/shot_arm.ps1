@@ -84,6 +84,9 @@ foreach ($v in 'TLS_GX_NO_RASTER','TLS_AURORA','TLS_AURORA_PUBLISH','TLS_LAYER',
                # an inherited one would silently define the run's whole causal story. Same rule as
                # TLS_BLOCKS_FROM: use -ArmEnv explicitly if a poke is what is being measured.
                'TLS_POKE',
+               # 2026-12-29 (session 60): TLS_SNAPSHOT_SAVE/LOAD skips/restores guest state and does
+               # not restore the host render state; never inherit into a shot arm.
+               'TLS_SNAPSHOT_SAVE','TLS_SNAPSHOT_LOAD',
                # 2026-12-26 (27cn 65): the reticle zero-list guard skips a guest draw path; a shot
                # arm that inherits it would not be measuring the tree's normal picture.
                'TLS_RETICLE_ZERO_GUARD',

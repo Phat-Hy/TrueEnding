@@ -1512,6 +1512,145 @@ static LONG WINAPI tls_crash_filter(EXCEPTION_POINTERS* ep) {
 }
 #endif
 
+/* ============================================================================
+ * TLS_SNAPSHOT_SAVE=<frame>:<path> / TLS_SNAPSHOT_LOAD=<path>  (2026-12-29, session 60)
+ *
+ * A guest checkpoint at a frame boundary: the CPUState (registers, PC/LR/CTR/CR/XER/FPS/FPSCR/MSR,
+ * timebase, TLB/cache/exception words), the locked-cache plane, MEM1 and MEM2.  Used to skip the
+ * deterministic 16k-35k-frame story prefix in future probes: save at f24400 once, then every
+ * phase-14/15/16 experiment resumes at f24400 in a second instead of replaying the intro.
+ *
+ * WHAT IS SAVED: only guest-visible state.  The CPUState's host pointers (ram/mem2, the MMIO/
+ * fallback/SPR/cache callbacks, external_user_data) are written as part of the struct but are
+ * overwritten with the CURRENT process's pointers on load, so a snapshot is portable across runs
+ * of the same build.  The header checks sizeof(CPUState), MEM1/MEM2 sizes and the locked-cache
+ * size, so a build that changes CPUState invalidates old snapshots loudly instead of corrupting.
+ *
+ * WHAT IS NOT SAVED (and why that is acceptable for story/state probes, not for picture or
+ * timing claims): the GX pipeline's host-side register shadow, the aurora/D3D render targets and
+ * the audio player.  The guest's own GX state lives in guest memory/MMIO and IS saved, and the
+ * guest story logic does not read host render state; the determinism check is the state hash +
+ * the memory digests at a later frame, not the picture.  A snapshot taken while a host-side
+ * asynchronous stream is in flight is not guaranteed; the default DVD path is synchronous.
+ *
+ * The save happens at the TOP of the frame loop for <frame> (before gx_pipeline_begin_frame,
+ * TLS_POKE and host_simulate_vblank), i.e. the state left by frame <frame>-1; a load resumes the
+ * loop at <frame>.  TLS_SNAPSHOT_SAVE/LOAD are gate-scrubbed (they fabricate/skip guest state):
+ * a measurement or gate run must never inherit one.
+ * ========================================================================== */
+#define TLS_SNAP_MAGIC   0x544C5353u /* "TLSS" */
+#define TLS_SNAP_VERSION 1u
+typedef struct TlsSnapHeader {
+    u32 magic;
+    u32 version;
+    u32 frame;
+    u32 cpu_size;
+    u32 ram_size;
+    u32 mem2_size;
+    u32 locked_size;
+    u32 reserved;
+} TlsSnapHeader;
+
+static int g_tls_snap_save_frame = -1;
+static char g_tls_snap_save_path[512];
+
+static int tls_snapshot_save(CPUState* cpu, int frame, const char* path) {
+    FILE* f = fopen(path, "wb");
+    if (!f) {
+        fprintf(stderr, "[Snapshot] cannot open '%s' for write\n", path);
+        return 0;
+    }
+    TlsSnapHeader h;
+    memset(&h, 0, sizeof h);
+    h.magic = TLS_SNAP_MAGIC;
+    h.version = TLS_SNAP_VERSION;
+    h.frame = (u32)frame;
+    h.cpu_size = (u32)sizeof(CPUState);
+    h.ram_size = (u32)cpu->ram_size;
+    h.mem2_size = (u32)cpu->mem2_size;
+    h.locked_size = (u32)sizeof(g_locked_cache);
+    int ok = (fwrite(&h, sizeof h, 1, f) == 1);
+    if (ok) ok = (fwrite(cpu, sizeof *cpu, 1, f) == 1);
+    if (ok) ok = (fwrite(g_locked_cache, 1, sizeof g_locked_cache, f) == sizeof g_locked_cache);
+    if (ok) ok = (fwrite(cpu->ram, 1, cpu->ram_size, f) == cpu->ram_size);
+    if (ok && cpu->mem2 && cpu->mem2_size) ok = (fwrite(cpu->mem2, 1, cpu->mem2_size, f) == cpu->mem2_size);
+    if (fclose(f) != 0) ok = 0;
+    printf("[Snapshot] %s '%s': frame=%d cpu=%u locked=%u MEM1=%u MEM2=%u bytes (pc=0x%08X tb=%llu)\n",
+           ok ? "saved" : "SAVE FAILED", path, frame, (u32)sizeof(CPUState), (u32)sizeof(g_locked_cache),
+           (u32)cpu->ram_size, (u32)cpu->mem2_size, cpu->pc, (unsigned long long)cpu->timebase);
+    fflush(stdout);
+    return ok;
+}
+
+static int tls_snapshot_load(CPUState* cpu, int* out_frame, const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "[Snapshot] cannot open '%s' for read\n", path);
+        return 0;
+    }
+    TlsSnapHeader h;
+    if (fread(&h, sizeof h, 1, f) != 1) {
+        fprintf(stderr, "[Snapshot] '%s': short read (header)\n", path);
+        fclose(f);
+        return 0;
+    }
+    if (h.magic != TLS_SNAP_MAGIC || h.version != TLS_SNAP_VERSION) {
+        fprintf(stderr, "[Snapshot] '%s': bad magic/version (%08X/%u, expected %08X/%u)\n",
+                path, h.magic, h.version, TLS_SNAP_MAGIC, TLS_SNAP_VERSION);
+        fclose(f);
+        return 0;
+    }
+    if (h.cpu_size != (u32)sizeof(CPUState) || h.ram_size != cpu->ram_size ||
+        h.mem2_size != cpu->mem2_size || h.locked_size != (u32)sizeof(g_locked_cache)) {
+        fprintf(stderr, "[Snapshot] '%s': size mismatch (cpu %u/%u, MEM1 %u/%u, MEM2 %u/%u, locked %u/%u) - stale snapshot for this build?\n",
+                path, h.cpu_size, (u32)sizeof(CPUState), h.ram_size, (u32)cpu->ram_size,
+                h.mem2_size, (u32)cpu->mem2_size, h.locked_size, (u32)sizeof(g_locked_cache));
+        fclose(f);
+        return 0;
+    }
+    long want = (long)sizeof(TlsSnapHeader) + (long)sizeof(CPUState) + (long)sizeof(g_locked_cache) +
+                (long)cpu->ram_size + (long)cpu->mem2_size;
+    if (fseek(f, 0, SEEK_END) != 0 || ftell(f) != want) {
+        fprintf(stderr, "[Snapshot] '%s': file is not the expected %ld bytes\n", path, want);
+        fclose(f);
+        return 0;
+    }
+    if (fseek(f, (long)sizeof(TlsSnapHeader), SEEK_SET) != 0) { fclose(f); return 0; }
+    CPUState tmp;
+    if (fread(&tmp, sizeof tmp, 1, f) != 1) {
+        fprintf(stderr, "[Snapshot] '%s': short read (CPUState)\n", path);
+        fclose(f);
+        return 0;
+    }
+    /* The saved CPUState carries the SAVING process's host pointers; keep THIS process's. */
+    tmp.ram = cpu->ram;
+    tmp.ram_size = cpu->ram_size;
+    tmp.mem2 = cpu->mem2;
+    tmp.mem2_size = cpu->mem2_size;
+    tmp.external_read = cpu->external_read;
+    tmp.external_write = cpu->external_write;
+    tmp.external_read32 = cpu->external_read32;
+    tmp.external_write32 = cpu->external_write32;
+    tmp.instruction_fallback = cpu->instruction_fallback;
+    tmp.host_call = cpu->host_call;
+    tmp.external_user_data = cpu->external_user_data;
+    tmp.external_pointer = cpu->external_pointer;
+    tmp.spr_read = cpu->spr_read;
+    tmp.spr_write = cpu->spr_write;
+    tmp.cache_control = cpu->cache_control;
+    if (fread(g_locked_cache, 1, sizeof g_locked_cache, f) != sizeof g_locked_cache ||
+        fread(cpu->ram, 1, cpu->ram_size, f) != cpu->ram_size ||
+        (cpu->mem2 && cpu->mem2_size && fread(cpu->mem2, 1, cpu->mem2_size, f) != cpu->mem2_size)) {
+        fprintf(stderr, "[Snapshot] '%s': short read (state/memory)\n", path);
+        fclose(f);
+        return 0;
+    }
+    fclose(f);
+    *cpu = tmp;
+    *out_frame = (int)h.frame;
+    return 1;
+}
+
 int main(int argc, char** argv) {
 #ifdef _WIN32
     timeBeginPeriod(1);
@@ -1750,6 +1889,42 @@ int main(int argc, char** argv) {
 
     int result = 0;
     int frame = 0;
+    /* TLS_SNAPSHOT_LOAD=<path>: resume a guest checkpoint saved by TLS_SNAPSHOT_SAVE at a frame
+     * boundary.  See the note above the snapshot helpers: the guest state (refs + timebase +
+     * locked cache + MEM1/MEM2) is restored; the host's GX/aurora/audio state is not, so a
+     * resumed run is valid for guest-logic/story measurements and NOT for picture or timing
+     * claims.  Gate-scrubbed: never inherit it into a measurement. */
+    {
+        const char* snap_load = getenv("TLS_SNAPSHOT_LOAD");
+        if (snap_load && *snap_load) {
+            int sf = 0;
+            if (!tls_snapshot_load(&cpu, &sf, snap_load)) {
+                fprintf(stderr, "Fatal: TLS_SNAPSHOT_LOAD failed for '%s'\n", snap_load);
+                cpu_free(&cpu);
+                return 1;
+            }
+            frame = sf;
+            printf("[Snapshot] loaded '%s': resume at frame %d (pc=0x%08X tb=%llu)\n",
+                   snap_load, frame, cpu.pc, (unsigned long long)cpu.timebase);
+            fflush(stdout);
+        }
+    }
+    /* TLS_SNAPSHOT_SAVE=<frame>:<path>: save the guest checkpoint at the top of that frame
+     * (state left by <frame>-1).  One save, then inert for the rest of the run. */
+    {
+        const char* snap_save = getenv("TLS_SNAPSHOT_SAVE");
+        if (snap_save && *snap_save) {
+            const char* colon = strchr(snap_save, ':');
+            if (colon && colon != snap_save && colon[1]) {
+                g_tls_snap_save_frame = atoi(snap_save);
+                snprintf(g_tls_snap_save_path, sizeof g_tls_snap_save_path, "%s", colon + 1);
+                printf("[Snapshot] will save frame %d to '%s'\n", g_tls_snap_save_frame, g_tls_snap_save_path);
+            } else {
+                fprintf(stderr, "[Snapshot] TLS_SNAPSHOT_SAVE needs <frame>:<path> (got '%s')\n", snap_save);
+            }
+            fflush(stdout);
+        }
+    }
 #ifdef _WIN32
     /* THREAD-CYCLE CLOCK (phase 2): the `CPU:` column above is a QPC wall interval around the
      * guest's block loop, so it counts time the OS took the thread away. Measured on this host
@@ -1791,6 +1966,13 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
         g_instr_frame = frame;
 #endif
+        /* TLS_SNAPSHOT_SAVE: at the top of <frame>, before this frame's GX begin, pokes and VBlank. */
+        if (g_tls_snap_save_frame >= 0 && frame == g_tls_snap_save_frame) {
+            if (!tls_snapshot_save(&cpu, frame, g_tls_snap_save_path)) {
+                fprintf(stderr, "[Snapshot] save failed at frame %d ('%s')\n", frame, g_tls_snap_save_path);
+            }
+            g_tls_snap_save_frame = -1;
+        }
         gx_pipeline_begin_frame();
 #ifdef _WIN32
         LARGE_INTEGER qpc_freq, t_start, t_end;
