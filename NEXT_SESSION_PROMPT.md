@@ -228,3 +228,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Analysis only: both shot vectors from fn_800E932C(player,&out1,&out2,r6=1 via fn_800E8FB8) are horizontal with two different yaws (out1 (0.2215,0.0086,-0.9752) ≈ -77.2°, out2 (0.5733,0,-0.8190) ≈ -55.0°); r6=0 is the pre-dispatch mode storing player+0xFA4.
 - The pitch must come from the aim camera or the target +0xFC0 in fn_800E932C (stores at 0x800E9E44/0x800E9E48/0x800E9EB0/0x800E9EB4).
 - NEXT: read fn_800E932C's pitch inputs; compare port camera/aim state under ZR with the console oracle.
+
+## SESSION 64 ROUND 14 UPDATE (goal round 14) — see §27cn Round 77
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- fn_800E932C (788 lines) does NOT read the aim target (+0xFC0) or the camera: only player+0x528 (position, 5 reads) and +0x12A4 (flags, at 0x800E93A4 and 0x800E948C).
+- The flat shot direction comes from a +0x12A4-flag branch. NEXT: read the branches around those two +0x12A4 reads to enumerate the bits and find which adds pitch; note console sword-aim +0x12A4=0x05016020 (bit 0x20) vs port gun-aim 0x05016010 (bit 0x10).
