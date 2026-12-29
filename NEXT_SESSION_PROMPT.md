@@ -99,3 +99,7 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 50 UPDATE (goal round 17) — see §27cn Round 50
 - Read all 12 v2 checkpoints: world=0x811671C0 and **world+0x10FC = 1 from f24500 (phase 12) through f38000 (phase 16)** +0x5674=1. So the attack gate fn_803761AC (needs +0x10FC==0) fails for the whole route; either a port divergence or a legitimate story flag (the attack is then disabled by design here and the archer kill comes from another mechanic). Next: read the console's world+0x10FC at the post-414 point (add it to the console script) or watch 0x8116C2BC from an earlier prefix checkpoint.
+
+## ROUND 51 UPDATE (goal round 18) — see §27cn Round 51
+- world+0x10FC = 1 is set by **scenario event 0x19C (412)** (fn_801E996C @0x801E9B48: current queued id == 0x19C → *(0x8087F490)+0x10FC = 1; world reset 0x8036F694 is the only other writer, clearing it). So the melee attack gate is closed by design after Event 412. s68d (ZR + B/X/Y/ZL/PLUS/MINUS/1/2/A, mask off): 0 watches — no gun/fire input either. The archer fight must be a story/scenario trigger (battle mode +0x48) or an unreached path (archer platform at y=95 / a phase-16 trigger box), consistent with the idle console archers.
+- Next: decode the phase-16 containers for the trigger that starts the archer fight (or an event after 412 clearing +0x10FC / setting +0x48); or read the console's +0x10FC/+0x48 at the post-414 point.
