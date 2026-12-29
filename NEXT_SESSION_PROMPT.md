@@ -116,3 +116,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 55 UPDATE (goal round 22) — see §27cn Round 55
 - logs_ap grep for a port GES/container address found only texture/asset addresses (port MEM2 0x929Axxxx holds texture buffers, not the console's GES at 0x929ADA70). Next: structural scan of the f38000 snapshot for the port's 140x12 slot table (active entries 15/27/38/40/41/47/48/49/51/96/102/103/105/109/111/112/117/118/127/129/130/133/138 with pointers into a container pool) or trace the slot-summary reader.
+
+## ROUND 56 UPDATE (goal round 23) — see §27cn Round 56
+- Structural scan of the f38000 snapshot for a 140x12-byte table whose nonempty records == the 23 active slots: NOT found (all 4-byte alignments, MEM1+MEM2). The entry layout/stride assumption is wrong. Next: read the console slot table at 0x929ADA70 directly from logs_ap/keep/dolphin_s03_mem2.bin to learn the true entry size/fields, then re-scan the port snapshot with that pattern, or trace the slot-summary reader.
