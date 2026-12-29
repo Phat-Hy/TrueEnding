@@ -119,3 +119,7 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 56 UPDATE (goal round 23) — see §27cn Round 56
 - Structural scan of the f38000 snapshot for a 140x12-byte table whose nonempty records == the 23 active slots: NOT found (all 4-byte alignments, MEM1+MEM2). The entry layout/stride assumption is wrong. Next: read the console slot table at 0x929ADA70 directly from logs_ap/keep/dolphin_s03_mem2.bin to learn the true entry size/fields, then re-scan the port snapshot with that pattern, or trace the slot-summary reader.
+
+## ROUND 57 UPDATE (goal round 24) — see §27cn Round 57
+- **Port slot table FOUND at 0x81841FB0 (GES = 0x81841EB0)**, layout as the console (140 x 12 B: word0 0xFFFFFFFF inactive / 0 active, word2 0xBF800000 -1.0f). f38000 active 23 slots: 15,38,40,41,47,48,49,51,**68**,96,102,103,105,111,112,**113**,117,118,127,129,130,133,138 (27/109 gone, 68 newly active).
+- Next: read the GES object at 0x81841EB0 for the container array/pointers, decode active containers (68, 113, ...) with tools/scen_script.py for op 0x25 with 0x19F/0x19D.
