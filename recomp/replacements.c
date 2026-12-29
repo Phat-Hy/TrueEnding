@@ -3845,9 +3845,22 @@ int tls_service_controller_input(CPUState* ctx) {
             mem_write32(ctx, pad_mgr + 0x3c00, 1); // Channel 0 connected
             mem_write8(ctx,  pad_mgr + 0x5c, 2);   // Classic Controller attached
             mem_write8(ctx,  pad_mgr + 0x5d, 0);   // err = 0
-            mem_write32(ctx, pad_mgr + 0x3c18, mask);
-            mem_write32(ctx, pad_mgr + 0x3c28, trig);
-            mem_write32(ctx, pad_mgr + 0x3c38, rel);
+            /* 2026-12-29 (session 63 goal round 11): the game's fn_800DDD18 owns the
+             * held/pressed/release words (+0x3C18/+0x3C28/+0x3C38) and builds them from the
+             * status. The runner's writes pre-seed the held word, so fn_800DDD18's edge
+             * detector never sees a transition and drops the pressed bit (round 42 trace).
+             * TLS_PAD_MASK_WRITE=0 disables these three writes (status still written) so
+             * fn_800DDD18 builds the real edges; default ON keeps the historical behaviour. */
+            static int s_pad_mask_write = -1;
+            if (s_pad_mask_write < 0) {
+                const char* mw = getenv("TLS_PAD_MASK_WRITE");
+                s_pad_mask_write = (mw && *mw == '0') ? 0 : 1;
+            }
+            if (s_pad_mask_write) {
+                mem_write32(ctx, pad_mgr + 0x3c18, mask);
+                mem_write32(ctx, pad_mgr + 0x3c28, trig);
+                mem_write32(ctx, pad_mgr + 0x3c38, rel);
+            }
         }
     }
 
