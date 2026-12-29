@@ -205,3 +205,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Arrow shot data = "/boot/arrow_set.csv" (stride 0xD0 records, id +4, name "Arrow" +8); no gmk arrow class; chr::Control* has no shot/bullet class.
 - Model commands: fn_80097C08 sets slot records (0x30 bytes at model+0x22C; table model+0x228, count +0x224, 12-byte entries, entry+8 data ptr); ControlShoot vtable+0xC fn_801C815C reads player motion +0x2DC (0x17D/0x17E), model+0xB0+0x234 anim time vs fn_80097D7C(model,0), then fn_80097C08(model,0,*(obj+0x24)=1).
 - NEXT: dump the model command table entries / motcmd data for ids 0x17D..0x181 and id 1 to find the shot event; trace whether any arrow entity is created by the model command.
+
+## SESSION 64 ROUND 10 UPDATE (goal round 10) — see §27cn Round 73
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- The player model (0x8159E4D0) command table: count +0x224=570, ptr +0x228=0x8159F910, 12-byte entries {vtable 0x8078FE50, motion-data, event data}; ids 0x17D..0x181 (entries 381..385) = data/motion/na000_atg00..atg03 .motion clips ("attack gun" motions); id 1 = na000_wtm00_00.motion (wait).
+- So the arrow spawn/damage must be an ANIMATION EVENT inside na000_atg0*.motion (loaded data at 0x92519E30 / 0x92518110 / 0x925164D0 / 0x92514830 / 0x92512B90); the port has port/generated/c_only/game_anim_event.c.
+- NEXT: decode the anim events of na000_atg0*.motion (shot/hit op, shot-data id 0x133 "Arrow" or hurtbox/attack call) and check whether the port fired them during the ControlShoot (f38150-38170); if the anim-event dispatcher never runs, that is why the arrow never spawns.
