@@ -273,3 +273,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - s69z: -DumpAtPc on the ControlShoot class + fn_800E932C/fn_800E8FB8 (known to run) reports 0 hits -> THE DumpAtPc INSTRUMENT IS NOT FIRING (format/hook); the earlier s69x 0-hit result is NOT evidence.
 - NEXT: positive-control DumpAtPc (single PC with/without 0x, addr token 0) or another instrument to tell whether fn_801C951C / the ControlShoot update execute after the shot.
+
+## SESSION 64 ROUND 23 UPDATE (goal round 23) — see §27cn Round 86
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- DumpAtPc works with a NUMERIC addr (not r3) and ONE PC per run (+ optional minframe as 5th field); colon-lists give 0.
+- s70d: fn_801C951C (hurtbox_processHitDamage call sites 0x801C99F4/0x801C9A08) = 0 hits in the shot window f38140-38299 while the shot fires (fn_801C7918 ctor runs, +0x560 0x5A->0x62). The hit-resolution path is never entered.
+- NEXT: xrefs of fn_801C951C in asm and the gate on its caller (codes 0xC/0xD, *(0x8087F048)); DumpAtPc fn_801C815C (ControlShoot update) with minframe.
