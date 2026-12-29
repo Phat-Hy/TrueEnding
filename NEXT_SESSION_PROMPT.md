@@ -311,3 +311,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - Reassessment: the port's bowgun (chr::ControlShoot, action id 6) is animation-only; all hurtbox hit callers probed (7 zero, fn_80176E30 = always-on battle tick); the hitbox class chain belongs to UseSkill (chr::ControlUseSkill) / TurnQuadruped. The archer-kill container 0x87/entry 81 is MODE 2/inactive at phase 16.
 - NEXT (final round): a console oracle run at phase 16 (savestate after Event 414): does a ZR+A bowgun shot spawn/damage the archers at all? Or record the blocker honestly.
+
+## SESSION 64 ROUND 30 UPDATE (final round) — see §27cn Round 93
+- Goal NOT achieved, left ACTIVE. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E, no runner/Dolphin running.
+- Bowgun (chr::ControlShoot) is animation-only; no shot hit caller runs; hitbox classes = ControlUseSkill / ControlTurnQuadruped; archer-kill container 0x87/entry 81 mode 2/inactive.
+- Decisive next experiment: console oracle at phase 16 with a savestate after Event 414 — does ZR+A bowgun spawn/damage anything, or how do the archers die?
