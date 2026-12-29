@@ -243,3 +243,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - No symbol names with homing/projectile/bullet. Open question: how the archers at y=95.2 are hit from y=5.
 - Lead: the shot-data record 0x133 has +0x4C = 35.0 (a range?) while the target is ~105 units away from (567.71,5,-619.42) and ~90 units above; the arrow may be range-limited and expire (or the player must get within range / climb to the wall). NEXT: read the ControlShoot update fn_801C815C / fn_80165C5C for a distance/range test against the shot data +0x4C, and test a shot from closer (or on the wall).
+
+## SESSION 64 ROUND 17 UPDATE (goal round 17) — see §27cn Round 80
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- s69y (player poked to y=95.0 next to the archers, +0x52C=0x42BE0000, bowgun poked, ZR 38100+, A 38150-38210): player (573.1,95.0,-619.1); aim locks archer1 (0x816710C0 at +0xFC0); shot fires (+0x560=0x62, *+0x12A4=0x05016010); NO kill — local66 had no change line (still 33) through f38290; archer0 flags 0x22. Height/range not the whole story; the arrow damage is never applied.
+- NEXT: dump archer1 (0x816710C0) item after the shot and watch its flags; find the arrow entity (shot-data ptr 0x81042900 / fn_801C815C callers) and the gun's hurtbox call path.
