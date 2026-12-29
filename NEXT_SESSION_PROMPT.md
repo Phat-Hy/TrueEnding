@@ -217,3 +217,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - 0x92519E30 (atg00 "anim" data) = animation node/bone physics records ("anmn" blocks, bones rightarm/rightleg/mant_m2/leftupper/rightcoat2...) — NOT shot events.
 - game_anim_event functions = fn_802747D0..fn_8027606C (call hurtbox_dispatchHitEvent / battle_updateTargetAggro / battle_awardExp); s69x DumpAtPc on all 9 = 0 hits during aim+shot (f38050-38290; shot fires f38152).
 - NEXT: find the motion-event dispatch path (callers of fn_802747D0 / the motion loader) and whether na000_atg00.motion has an event record; compare with a motion known to dispatch a hit (e.g. the ground fight kills via battle_awardExp).
+
+## SESSION 64 ROUND 12 UPDATE (goal round 12) — see §27cn Round 75
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- ControlShoot +0x18 (0.5733, 0, -0.8190) is a UNIT DIRECTION and it is HORIZONTAL; +0xC (142.94, 5.53, -629.3) normalizes to (0.2215, 0.0086, -0.9752) — also horizontal. Needed direction to archer0 (599.62, 95.2, -664.97) from the player (567.71, 5, -619.42) is (0.301, 0.851, -0.430): the shot aims FLAT and passes ~90 units under the archers. That explains why the arrow never damages them.
+- NEXT: decode fn_800E932C's out1/out2 pitch logic (from fn_800E8FB8) — why the aim direction stays horizontal when +0xFC0 = target is set; or console oracle the same ZR+A to compare the shot object dirs.
