@@ -140,3 +140,7 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 ## ROUND 62 UPDATE (goal round 29) — see §27cn Round 62
 - 0x81860C50 = 140-entry table {1,8,ptr} -> 0x20-byte objects at 0x80A87700 + i*0x20 (slot i object; index at +0); object 0 has 4 pointers 0x80D7BC40/50/60/70. The 0x815C17B0 structure = GES slot manager (slot table 0x81841FB0 + per-slot objects 0x80A87700.. + data 0x81842670). Slot 68 object = 0x80A88580, slot 113 = 0x80A88B20.
 - Next: dump slot 68/113 objects and follow the pointers (0x80D7BC40..) to the container data; decode with scen_script.py for op 0x25 with 0x19F/0x19D.
+
+## ROUND 63 UPDATE (goal round 30, final round of the budget) — see §27cn Round 63
+- Goal NOT achieved (phase 17 not reached by the archer kill). State: runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E, mission_check PASS.
+- GES chain located: slot manager 0x815C17B0 -> slot table 0x81841FB0 (23 active incl. 68, 113) -> per-slot objects 0x80A87700+i*0x20 (0x81860C50) -> object 0 pointers 0x80D7BC40..70. Next: follow to the container data, decode with scen_script.py for op 0x25 (0x19F/415 or 0x19D/413), run the archer-fight event -> kill the 3 archers -> local66 0 -> gvar 1000 17 (container 0x20). world+0x10FC=1 (Event 412 flag) disables the melee attack by design; no button starts the archers; the console wait5 oracle (20-30 s after A+LUP, terminal player, archer TeamAI items, Dolphin state) is still the reference to complete.
