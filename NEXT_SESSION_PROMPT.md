@@ -132,3 +132,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 60 UPDATE (goal round 27) — see §27cn Round 60
 - Unique pointer to the slot table 0x81841FB0 is at 0x815C17C0 (structure ~0x815C17B0): fields 1, 0x8C, [0x81841FB0, 0x8C, 0x81842670, 5], 0x80B99EE0, 0x3A, 0x8183B730, 9, 0x8183BA10, 3, 0x80A89840 ... (0x8C=140 suggests parallel per-slot arrays). Next: identify this structure (static pointer/class) and the container array relation.
+
+## ROUND 61 UPDATE (goal round 28) — see §27cn Round 61
+- 0x81842670 / 0x81860C50 are plain data, not pointer arrays; the 0x815C17B0 structure (0x8C=140 counts, one slot-table pointer) is not a route to the container objects. Next: code-side — identify the function that reads the slot table / 0x815C17B0 (or watch the reads) to get the container pointer.
