@@ -33,6 +33,16 @@ int tls_ipc_service_callback(CPUState* ctx);
 // Best-effort guest message-queue wakeup helper for runner-side blocking paths.
 int tls_service_message_queues(CPUState* ctx);
 
+// Host-side state that a guest checkpoint must carry (2026-12-29, session 61):
+// the synthetic host asset id table (path/size/id order) and the deferred DVD,
+// IOS/IPC and message-queue completion rings.  Without the asset table a resumed
+// run silently loses every file opened before the checkpoint (measured: phase 15's
+// Event-414 material preload fails with "[TLS DVD] read FAIL id=2").  A plain
+// byte blob; tls_host_state_size() sizes it and the save/load copy it verbatim.
+size_t tls_host_state_size(void);
+int tls_host_state_save(void* buf, size_t size);
+int tls_host_state_load(const void* buf, size_t size);
+
 // Poll host input and update guest controller state for WPAD/KPAD stubs.
 int tls_service_controller_input(CPUState* ctx);
 void tls_input_new_frame(void);

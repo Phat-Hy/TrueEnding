@@ -1533,13 +1533,24 @@ static LONG WINAPI tls_crash_filter(EXCEPTION_POINTERS* ep) {
  * the memory digests at a later frame, not the picture.  A snapshot taken while a host-side
  * asynchronous stream is in flight is not guaranteed; the default DVD path is synchronous.
  *
+ * VERSION 2 (2026-12-29, session 61): the checkpoint also carries the HOST-SIDE state that the
+ * guest depends on but that is not guest RAM (tls_host_state_save/load in replacements.c):
+ * the synthetic host asset id table (path, size, id order) and the deferred DVD / IOS-IPC /
+ * message-queue completion rings.  Version 1 resumed with an empty asset table; the guest keeps
+ * the ids it cached at boot, so the first new pack read after the resume failed with
+ * "[TLS DVD] read FAIL id=2" and phase 15's Event-414 material preload was skipped (the story
+ * tore down 50 frames after phase 15).  Version 1 snapshots are rejected loudly by the header.
+ *
+ * TLS_SNAPSHOT_SAVE accepts one or more "<frame>:<path>" entries separated by ';', so a single
+ * full run can save checkpoints at several frames (e.g. "24500:snap_a.bin;32160:snap_b.bin").
+ *
  * The save happens at the TOP of the frame loop for <frame> (before gx_pipeline_begin_frame,
  * TLS_POKE and host_simulate_vblank), i.e. the state left by frame <frame>-1; a load resumes the
  * loop at <frame>.  TLS_SNAPSHOT_SAVE/LOAD are gate-scrubbed (they fabricate/skip guest state):
  * a measurement or gate run must never inherit one.
  * ========================================================================== */
 #define TLS_SNAP_MAGIC   0x544C5353u /* "TLSS" */
-#define TLS_SNAP_VERSION 1u
+#define TLS_SNAP_VERSION 2u
 typedef struct TlsSnapHeader {
     u32 magic;
     u32 version;
@@ -1548,16 +1559,31 @@ typedef struct TlsSnapHeader {
     u32 ram_size;
     u32 mem2_size;
     u32 locked_size;
-    u32 reserved;
+    u32 host_size;      /* bytes of host-side state after MEM2 (version 2) */
 } TlsSnapHeader;
 
-static int g_tls_snap_save_frame = -1;
-static char g_tls_snap_save_path[512];
+#define TLS_SNAP_MAX_SAVES 8
+static int g_tls_snap_save_count = 0;
+static int g_tls_snap_save_frame[TLS_SNAP_MAX_SAVES];
+static char g_tls_snap_save_path[TLS_SNAP_MAX_SAVES][512];
 
 static int tls_snapshot_save(CPUState* cpu, int frame, const char* path) {
     FILE* f = fopen(path, "wb");
     if (!f) {
         fprintf(stderr, "[Snapshot] cannot open '%s' for write\n", path);
+        return 0;
+    }
+    size_t host_size = tls_host_state_size();
+    if (host_size == 0 || host_size > 0x00FFFFFFu) {
+        fprintf(stderr, "[Snapshot] host state size %u out of range\n", (u32)host_size);
+        fclose(f);
+        return 0;
+    }
+    void* host_blob = malloc(host_size);
+    if (!host_blob || !tls_host_state_save(host_blob, host_size)) {
+        fprintf(stderr, "[Snapshot] cannot serialize host state (%u bytes)\n", (u32)host_size);
+        free(host_blob);
+        fclose(f);
         return 0;
     }
     TlsSnapHeader h;
@@ -1569,15 +1595,20 @@ static int tls_snapshot_save(CPUState* cpu, int frame, const char* path) {
     h.ram_size = (u32)cpu->ram_size;
     h.mem2_size = (u32)cpu->mem2_size;
     h.locked_size = (u32)sizeof(g_locked_cache);
+    h.host_size = (u32)host_size;
     int ok = (fwrite(&h, sizeof h, 1, f) == 1);
     if (ok) ok = (fwrite(cpu, sizeof *cpu, 1, f) == 1);
     if (ok) ok = (fwrite(g_locked_cache, 1, sizeof g_locked_cache, f) == sizeof g_locked_cache);
     if (ok) ok = (fwrite(cpu->ram, 1, cpu->ram_size, f) == cpu->ram_size);
     if (ok && cpu->mem2 && cpu->mem2_size) ok = (fwrite(cpu->mem2, 1, cpu->mem2_size, f) == cpu->mem2_size);
+    if (ok) ok = (fwrite(host_blob, 1, host_size, f) == host_size);
+    free(host_blob);
     if (fclose(f) != 0) ok = 0;
-    printf("[Snapshot] %s '%s': frame=%d cpu=%u locked=%u MEM1=%u MEM2=%u bytes (pc=0x%08X tb=%llu)\n",
+    printf("[Snapshot] %s '%s': frame=%d cpu=%u locked=%u MEM1=%u MEM2=%u host=%u total=%u bytes (pc=0x%08X tb=%llu)\n",
            ok ? "saved" : "SAVE FAILED", path, frame, (u32)sizeof(CPUState), (u32)sizeof(g_locked_cache),
-           (u32)cpu->ram_size, (u32)cpu->mem2_size, cpu->pc, (unsigned long long)cpu->timebase);
+           (u32)cpu->ram_size, (u32)cpu->mem2_size, (u32)host_size,
+           (u32)(sizeof h + sizeof(CPUState) + sizeof(g_locked_cache) + cpu->ram_size + cpu->mem2_size + host_size),
+           cpu->pc, (unsigned long long)cpu->timebase);
     fflush(stdout);
     return ok;
 }
@@ -1609,7 +1640,12 @@ static int tls_snapshot_load(CPUState* cpu, int* out_frame, const char* path) {
         return 0;
     }
     long want = (long)sizeof(TlsSnapHeader) + (long)sizeof(CPUState) + (long)sizeof(g_locked_cache) +
-                (long)cpu->ram_size + (long)cpu->mem2_size;
+                (long)cpu->ram_size + (long)cpu->mem2_size + (long)h.host_size;
+    if (h.host_size == 0 || h.host_size > 0x00FFFFFFu) {
+        fprintf(stderr, "[Snapshot] '%s': host-size %u out of range\n", path, h.host_size);
+        fclose(f);
+        return 0;
+    }
     if (fseek(f, 0, SEEK_END) != 0 || ftell(f) != want) {
         fprintf(stderr, "[Snapshot] '%s': file is not the expected %ld bytes\n", path, want);
         fclose(f);
@@ -1645,7 +1681,21 @@ static int tls_snapshot_load(CPUState* cpu, int* out_frame, const char* path) {
         fclose(f);
         return 0;
     }
+    /* VERSION 2: host-side state (host asset id table + deferred completion rings). */
+    void* host_blob = malloc(h.host_size);
+    if (!host_blob || fread(host_blob, 1, h.host_size, f) != h.host_size) {
+        fprintf(stderr, "[Snapshot] '%s': short read (host state)\n", path);
+        free(host_blob);
+        fclose(f);
+        return 0;
+    }
     fclose(f);
+    if (!tls_host_state_load(host_blob, h.host_size)) {
+        fprintf(stderr, "[Snapshot] '%s': host state rejected (stale or corrupt?)\n", path);
+        free(host_blob);
+        return 0;
+    }
+    free(host_blob);
     *cpu = tmp;
     *out_frame = (int)h.frame;
     return 1;
@@ -1909,18 +1959,31 @@ int main(int argc, char** argv) {
             fflush(stdout);
         }
     }
-    /* TLS_SNAPSHOT_SAVE=<frame>:<path>: save the guest checkpoint at the top of that frame
-     * (state left by <frame>-1).  One save, then inert for the rest of the run. */
+    /* TLS_SNAPSHOT_SAVE=<frame>:<path>[;<frame>:<path>...]: save the guest checkpoint at the top
+     * of each listed frame (state left by <frame>-1).  Up to TLS_SNAP_MAX_SAVES entries. */
     {
         const char* snap_save = getenv("TLS_SNAPSHOT_SAVE");
         if (snap_save && *snap_save) {
-            const char* colon = strchr(snap_save, ':');
-            if (colon && colon != snap_save && colon[1]) {
-                g_tls_snap_save_frame = atoi(snap_save);
-                snprintf(g_tls_snap_save_path, sizeof g_tls_snap_save_path, "%s", colon + 1);
-                printf("[Snapshot] will save frame %d to '%s'\n", g_tls_snap_save_frame, g_tls_snap_save_path);
-            } else {
-                fprintf(stderr, "[Snapshot] TLS_SNAPSHOT_SAVE needs <frame>:<path> (got '%s')\n", snap_save);
+            char list[4096];
+            snprintf(list, sizeof list, "%s", snap_save);
+            char* item = list;
+            while (item && *item && g_tls_snap_save_count < TLS_SNAP_MAX_SAVES) {
+                char* semi = strchr(item, ';');
+                if (semi) *semi = '\0';
+                const char* colon = strchr(item, ':');
+                if (colon && colon != item && colon[1]) {
+                    int i = g_tls_snap_save_count;
+                    g_tls_snap_save_frame[i] = atoi(item);
+                    snprintf(g_tls_snap_save_path[i], sizeof g_tls_snap_save_path[i], "%s", colon + 1);
+                    printf("[Snapshot] will save frame %d to '%s'\n", g_tls_snap_save_frame[i], g_tls_snap_save_path[i]);
+                    g_tls_snap_save_count++;
+                } else {
+                    fprintf(stderr, "[Snapshot] TLS_SNAPSHOT_SAVE needs <frame>:<path> (got '%s')\n", item);
+                }
+                item = semi ? semi + 1 : NULL;
+            }
+            if (g_tls_snap_save_count == 0) {
+                fprintf(stderr, "[Snapshot] TLS_SNAPSHOT_SAVE has no valid entry in '%s'\n", snap_save);
             }
             fflush(stdout);
         }
@@ -1966,12 +2029,15 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
         g_instr_frame = frame;
 #endif
-        /* TLS_SNAPSHOT_SAVE: at the top of <frame>, before this frame's GX begin, pokes and VBlank. */
-        if (g_tls_snap_save_frame >= 0 && frame == g_tls_snap_save_frame) {
-            if (!tls_snapshot_save(&cpu, frame, g_tls_snap_save_path)) {
-                fprintf(stderr, "[Snapshot] save failed at frame %d ('%s')\n", frame, g_tls_snap_save_path);
+        /* TLS_SNAPSHOT_SAVE: at the top of each listed frame, before this frame's GX begin,
+         * pokes and VBlank.  Each entry saves once. */
+        for (int si = 0; si < g_tls_snap_save_count; si++) {
+            if (g_tls_snap_save_frame[si] >= 0 && frame == g_tls_snap_save_frame[si]) {
+                if (!tls_snapshot_save(&cpu, frame, g_tls_snap_save_path[si])) {
+                    fprintf(stderr, "[Snapshot] save failed at frame %d ('%s')\n", frame, g_tls_snap_save_path[si]);
+                }
+                g_tls_snap_save_frame[si] = -1;
             }
-            g_tls_snap_save_frame = -1;
         }
         gx_pipeline_begin_frame();
 #ifdef _WIN32

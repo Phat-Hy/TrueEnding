@@ -4170,6 +4170,133 @@ int tls_service_message_queues(CPUState* ctx) {
     return 0;
 }
 
+/* ======================================================================
+ * HOST-SIDE STATE IN THE GUEST CHECKPOINT (2026-12-29, session 61).
+ *
+ * The host-backed DVD layer assigns every asset a synthetic id at its first
+ * lookup (host_asset_lookup: id = table index + 1), and the guest keeps that id
+ * in its DVDFileInfo / pack handles.  A checkpoint that restored only guest RAM
+ * therefore resumed with an EMPTY host asset table: every later read of a file
+ * opened before the save failed, and the first new resource load after the
+ * resume - phase 15's Event-414 material preload - was skipped.  Measured:
+ * full run s60d decompresses 6 materials at f28354; the resumed run logged
+ * "[TLS DVD] read FAIL id=2 off=6146624 len=49472 ... dst=9226B120" for the
+ * same pack (pack/filesystem.pk) and the story tore down 50 frames after
+ * phase 15's gvar 1000=15.
+ *
+ * This blob carries the asset table (path, size, id order) plus the three
+ * host-side deferred rings (DVD completions, IOS/IPC completions, message-queue
+ * wakeups).  Everything else host-side (GX/aurora/audio) is still not saved.
+ * ====================================================================== */
+#define TLS_HOST_SNAP_MAGIC   0x54485354u /* "THST" */
+#define TLS_HOST_SNAP_VERSION 1u
+typedef struct TlsHostSnapHeader {
+    u32 magic;
+    u32 version;
+    u32 asset_count;
+    u32 dvd_head, dvd_tail, dvd_callbacks_run;
+    u32 ipc_head, ipc_tail;
+    u32 mq_head, mq_tail, mq_count;
+    u32 dvd_ok, dvd_fail;
+} TlsHostSnapHeader;
+
+size_t tls_host_state_size(void) {
+    return sizeof(TlsHostSnapHeader)
+         + (size_t)s_host_asset_count * sizeof(HostAsset)
+         + sizeof(s_dvd_pending)
+         + sizeof(s_ipc_pending)
+         + sizeof(s_pending_mq);
+}
+
+int tls_host_state_save(void* buf, size_t size) {
+    if (!buf || size != tls_host_state_size() || s_host_asset_count > TLS_MAX_HOST_FILES) {
+        return 0;
+    }
+    TlsHostSnapHeader h;
+    memset(&h, 0, sizeof h);
+    h.magic = TLS_HOST_SNAP_MAGIC;
+    h.version = TLS_HOST_SNAP_VERSION;
+    h.asset_count = s_host_asset_count;
+    h.dvd_head = s_dvd_pending_head;
+    h.dvd_tail = s_dvd_pending_tail;
+    h.dvd_callbacks_run = s_dvd_callbacks_run;
+    h.ipc_head = s_ipc_pending_head;
+    h.ipc_tail = s_ipc_pending_tail;
+    h.mq_head = s_pending_mq_head;
+    h.mq_tail = s_pending_mq_tail;
+    h.mq_count = s_pending_mq_count;
+    h.dvd_ok = s_dvd_read_ok;
+    h.dvd_fail = s_dvd_read_fail;
+    u8* p = (u8*)buf;
+    memcpy(p, &h, sizeof h);
+    p += sizeof h;
+    if (s_host_asset_count) {
+        size_t n = (size_t)s_host_asset_count * sizeof(HostAsset);
+        memcpy(p, s_host_assets, n);
+        p += n;
+    }
+    memcpy(p, s_dvd_pending, sizeof s_dvd_pending);
+    p += sizeof s_dvd_pending;
+    memcpy(p, s_ipc_pending, sizeof s_ipc_pending);
+    p += sizeof s_ipc_pending;
+    memcpy(p, s_pending_mq, sizeof s_pending_mq);
+    return 1;
+}
+
+int tls_host_state_load(const void* buf, size_t size) {
+    const u8* p = (const u8*)buf;
+    if (!buf || size < sizeof(TlsHostSnapHeader)) {
+        return 0;
+    }
+    TlsHostSnapHeader h;
+    memcpy(&h, p, sizeof h);
+    if (h.magic != TLS_HOST_SNAP_MAGIC || h.version != TLS_HOST_SNAP_VERSION) {
+        fprintf(stderr, "[Snapshot] host-state blob bad magic/version (%08X/%u, expected %08X/%u)\n",
+                h.magic, h.version, TLS_HOST_SNAP_MAGIC, TLS_HOST_SNAP_VERSION);
+        return 0;
+    }
+    if (h.asset_count > TLS_MAX_HOST_FILES) {
+        fprintf(stderr, "[Snapshot] host-state blob asset_count %u out of range\n", h.asset_count);
+        return 0;
+    }
+    size_t want = sizeof(TlsHostSnapHeader)
+                + (size_t)h.asset_count * sizeof(HostAsset)
+                + sizeof(s_dvd_pending) + sizeof(s_ipc_pending) + sizeof(s_pending_mq);
+    if (size != want) {
+        fprintf(stderr, "[Snapshot] host-state blob size %u, expected %u\n", (u32)size, (u32)want);
+        return 0;
+    }
+    if (h.dvd_head >= TLS_DVD_MAX_PENDING || h.dvd_tail >= TLS_DVD_MAX_PENDING ||
+        h.ipc_head >= TLS_IPC_MAX_PENDING || h.ipc_tail >= TLS_IPC_MAX_PENDING ||
+        h.mq_head >= TLS_MQ_MAX || h.mq_tail >= TLS_MQ_MAX) {
+        fprintf(stderr, "[Snapshot] host-state blob ring index out of range\n");
+        return 0;
+    }
+    p += sizeof h;
+    s_host_asset_count = h.asset_count;
+    if (s_host_asset_count) {
+        size_t n = (size_t)s_host_asset_count * sizeof(HostAsset);
+        memcpy(s_host_assets, p, n);
+        p += n;
+    }
+    memcpy(s_dvd_pending, p, sizeof s_dvd_pending);
+    p += sizeof s_dvd_pending;
+    memcpy(s_ipc_pending, p, sizeof s_ipc_pending);
+    p += sizeof s_ipc_pending;
+    memcpy(s_pending_mq, p, sizeof s_pending_mq);
+    s_dvd_pending_head = h.dvd_head;
+    s_dvd_pending_tail = h.dvd_tail;
+    s_dvd_callbacks_run = h.dvd_callbacks_run;
+    s_ipc_pending_head = h.ipc_head;
+    s_ipc_pending_tail = h.ipc_tail;
+    s_pending_mq_head = h.mq_head;
+    s_pending_mq_tail = h.mq_tail;
+    s_pending_mq_count = h.mq_count;
+    s_dvd_read_ok = h.dvd_ok;
+    s_dvd_read_fail = h.dvd_fail;
+    return 1;
+}
+
 /* High-frequency draw-path telemetry. These prints fire per draw call (thousands
  * per frame); a single run produced ~120k lines and spent milliseconds per frame in
  * synchronous console I/O. TLS_DRAW_TRACE=1 restores them. */
