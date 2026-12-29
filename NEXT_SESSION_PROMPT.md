@@ -96,3 +96,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 49 UPDATE (goal round 16) — see §27cn Round 49
 - world+0x10FC is cleared at 0x8036F694 in the world (re)init path (with +0x1150/+0x1178/+0x10F0/+0x110C/...); the other 7 direct-store hits are other classes. The setter of the port's 1 at f37000/f38000 is not a direct stw to the world base — find it by watching 0x8116C2BC from an earlier checkpoint or comparing the console value at the same point.
+
+## ROUND 50 UPDATE (goal round 17) — see §27cn Round 50
+- Read all 12 v2 checkpoints: world=0x811671C0 and **world+0x10FC = 1 from f24500 (phase 12) through f38000 (phase 16)** +0x5674=1. So the attack gate fn_803761AC (needs +0x10FC==0) fails for the whole route; either a port divergence or a legitimate story flag (the attack is then disabled by design here and the archer kill comes from another mechanic). Next: read the console's world+0x10FC at the post-414 point (add it to the console script) or watch 0x8116C2BC from an earlier prefix checkpoint.
