@@ -136,3 +136,7 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 ## ROUND 61 UPDATE (goal round 28) — see §27cn Round 61
 - 0x81842670 / 0x81860C50 are plain data, not pointer arrays; the 0x815C17B0 structure (0x8C=140 counts, one slot-table pointer) is not a route to the container objects. Next: code-side — identify the function that reads the slot table / 0x815C17B0 (or watch the reads) to get the container pointer.
 CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, ptr 0x80A87700/20/40/60}; 0x81842670 is the plain-data one. Next: inspect the 0x80A87700 objects (container/command descriptors?).
+
+## ROUND 62 UPDATE (goal round 29) — see §27cn Round 62
+- 0x81860C50 = 140-entry table {1,8,ptr} -> 0x20-byte objects at 0x80A87700 + i*0x20 (slot i object; index at +0); object 0 has 4 pointers 0x80D7BC40/50/60/70. The 0x815C17B0 structure = GES slot manager (slot table 0x81841FB0 + per-slot objects 0x80A87700.. + data 0x81842670). Slot 68 object = 0x80A88580, slot 113 = 0x80A88B20.
+- Next: dump slot 68/113 objects and follow the pointers (0x80D7BC40..) to the container data; decode with scen_script.py for op 0x25 with 0x19F/0x19D.
