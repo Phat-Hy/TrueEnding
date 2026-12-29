@@ -93,3 +93,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 48 UPDATE (goal round 15) — see §27cn Round 48
 - The locked-on attack block starts with fn_803761184(world) [fn_803761AC = (world+0x10FC == 0)]; the PORT has **world+0x10FC = 1** at f37000/f38000 → the attack (chr::ControlCharge) is skipped at the first chain check (0x800E6CEC `beq 0x800E7064`). world+0x5674 = 1 passes; the r30 angle gate is later. Next: find what sets/clears world+0x10FC (console value at the same point; likely the battle/combat-enabled or event-lock state).
+
+## ROUND 49 UPDATE (goal round 16) — see §27cn Round 49
+- world+0x10FC is cleared at 0x8036F694 in the world (re)init path (with +0x1150/+0x1178/+0x10F0/+0x110C/...); the other 7 direct-store hits are other classes. The setter of the port's 1 at f37000/f38000 is not a direct stw to the world base — find it by watching 0x8116C2BC from an earlier checkpoint or comparing the console value at the same point.
