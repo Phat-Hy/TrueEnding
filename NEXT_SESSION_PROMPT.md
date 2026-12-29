@@ -268,3 +268,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - Static shot-data reader narrowing failed (2299 functions with >=6 offset reads). Static approach exhausted.
 - NEXT (runtime): DumpAtPc sweep over f38145-38175 on the 92 candidates; or memory-scan MEM1/MEM2 after the shot for 0x81042900 (shot-data ptr) to find any arrow object.
+
+## SESSION 64 ROUND 22 UPDATE (goal round 22) — see §27cn Round 85
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- s69z: -DumpAtPc on the ControlShoot class + fn_800E932C/fn_800E8FB8 (known to run) reports 0 hits -> THE DumpAtPc INSTRUMENT IS NOT FIRING (format/hook); the earlier s69x 0-hit result is NOT evidence.
+- NEXT: positive-control DumpAtPc (single PC with/without 0x, addr token 0) or another instrument to tell whether fn_801C951C / the ControlShoot update execute after the shot.
