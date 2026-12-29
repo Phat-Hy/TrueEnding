@@ -62,6 +62,17 @@ if (-not $InputScript) {
     if ($PrefixPreset -eq 'boot20') { $InputScript = $PREFIX_BOOT20 }
     elseif ($PrefixPreset -eq 'phase14') { $InputScript = $PREFIX_PHASE14 }
 }
+# The phase14 route needs its phase-7 poke (otherwise the natural 20-entry prefix stalls at
+# phase 11) and, after the checkpoint, the session-60 nav (entry 13 -> entry 14).  Preset them
+# unless the caller overrides; a -LoadSnapshot run usually passes -InputScript/-Nav itself.
+if ($PrefixPreset -eq 'phase14') {
+    if (-not $Poke) { $Poke = '81169244:7:4700' }
+    if (-not $Nav) {
+        $Nav = '374.91,-414.46,24970,6'
+        if (-not $NavWaypoints) { $NavWaypoints = '374.91,-414.46,6;296.21,-572.39,6' }
+        $NavProgress = $true
+    }
+}
 
 if (-not $LoadSnapshot -and -not $KeepSaveData) {
     Remove-Item 'SaveData\title\00010000\534c5345\data\savedata.dat' -Force -ErrorAction SilentlyContinue

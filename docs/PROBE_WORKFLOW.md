@@ -62,7 +62,9 @@ Use the limits together instead of one hypothesis per 17-minute run:
 - **`tools/probe.ps1`** — the reusable launcher. It scrubs `TLS_*`, pins the affinity, handles the
   handover-1680 validity loop (full runs; skipped for `-LoadSnapshot`), copies dumps to
   `logs_ap/keep/<Name>/`, restores the canonical SaveData (`112B189E…`) and prints the compact
-  summary. Standard presets: `-PrefixPreset boot20` and `-PrefixPreset phase14`.
+  summary. Standard presets: `-PrefixPreset boot20` and `-PrefixPreset phase14`; the phase-14
+  preset also defaults the phase-7 poke (`81169244:7:4700`) and the session-60 nav (entry 13 →
+  entry 14 from f24 970) unless you override `-Poke`/`-Nav`.
   ```
   # one-time: full run that saves the phase-14 checkpoint at f24500
   pwsh tools/probe.ps1 -Name s61ckpt -Frames 26000 -PrefixPreset phase14 -SaveSnapshot 24500
