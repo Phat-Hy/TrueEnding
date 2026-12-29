@@ -110,3 +110,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 53 UPDATE (goal round 20) — see §27cn Round 53
 - Raw BE-word scan for 0x19F in the f38000 snapshot is too noisy (many tables/data hits). tools/scen_script.py --base <container> --dump <dump> is the only GES decoder (reads op tables from orig/main.dol). Next: locate the port script container pool / GES container table (analogous to console GES+0x100 0x929ADA70 / pool 0x923DF560) in the snapshot and decode the phase-16 active containers for op 0x25 with 0x19F or 0x19D.
+
+## ROUND 54 UPDATE (goal round 21) — see §27cn Round 54
+- No port GES/container-table address is documented (only console 0x929ADA70 / pool 0x923DF560 / Event::Sequence 0x929A9BA0). Need to locate the port GameEventScript in the f38000 snapshot (scan MEM2 for the container-pointer table / container header +0xCC count, +0xD0 first command; or trace the slot summary reader) then scen_script.py --base <container> on the phase-16 active containers for op 0x25 (0x19F/0x19D).
