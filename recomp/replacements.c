@@ -3522,6 +3522,9 @@ static int tls_ignore_host_input(void) {
     return s_on;
 }
 
+/* 2026-12-29 (session 63 goal round 9): set around the KPADRead-hook calls so the optional
+ * TLS_PAD_TRACE can tell which service call (top of frame vs poll) writes the pad masks. */
+int g_tls_pad_poll = 0;
 int tls_service_controller_input(CPUState* ctx) {
     (void)ctx;
     u32 cur_core = 0;
@@ -3816,6 +3819,23 @@ int tls_service_controller_input(CPUState* ctx) {
     static u32 s_last_game_mask = 0;
     u32 trig = mask & ~s_last_game_mask;
     u32 rel = ~mask & s_last_game_mask;
+    {
+        static int s_pt_lo = -2, s_pt_hi = -1;
+        if (s_pt_lo == -2) {
+            const char* w = getenv("TLS_PAD_TRACE");
+            if (w) sscanf(w, "%d-%d", &s_pt_lo, &s_pt_hi);
+            else s_pt_lo = -1;
+        }
+        extern int g_runner_current_frame;
+        if (s_pt_lo >= 0 && g_runner_current_frame >= s_pt_lo && g_runner_current_frame <= s_pt_hi) {
+            u32 pm = mem_read32(ctx, 0x8087F018);
+            printf("[PadTrace] frame=%d who=%s core=%08X cl=%08X mask=%08X trig=%08X last=%08X C18=%08X C28=%08X C38=%08X\n",
+                   g_runner_current_frame, g_tls_pad_poll ? "poll" : "top", cur_core, cur_cl, mask,
+                   trig, s_last_game_mask, pm ? mem_read32(ctx, pm + 0x3c18) : 0,
+                   pm ? mem_read32(ctx, pm + 0x3c28) : 0, pm ? mem_read32(ctx, pm + 0x3c38) : 0);
+            fflush(stdout);
+        }
+    }
     s_last_game_mask = mask;
 
     for (int i = 0; i < pad_mgr_count; i++) {
@@ -8281,7 +8301,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         // WPAD legacy probe/poll stubs
         case 0x8062CB10:
         case 0x80632B40: {
-            tls_service_controller_input(ctx);
+            g_tls_pad_poll = 1; tls_service_controller_input(ctx); g_tls_pad_poll = 0;
             u8* state = (u8*)resolve_guest_pointer(ctx, 0x80820666);
             if (state) *state = 5;
             ctx->gpr[3] = s_controller_button_bits;
@@ -8372,7 +8392,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
         case 0x806572D0:
         case 0x806572E0:
         case 0x80661B60: {
-            tls_service_controller_input(ctx);
+            g_tls_pad_poll = 1; tls_service_controller_input(ctx); g_tls_pad_poll = 0;
             s32 chan = (s32)ctx->gpr[3];
             u32 status_addr = ctx->gpr[4];
             u32 count = ctx->gpr[5];
