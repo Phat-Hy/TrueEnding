@@ -86,3 +86,7 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 46 UPDATE (goal round 13) — see §27cn Round 46
 - fn_801248DC r4==0 returns f31 = atan2 of the raw stick vector from fn_800A56A8 (0x80124B28 `fmr f1,f31`; f31 set at 0x80124960 after fn_805F9940); no facing substitution there. Neutral stick should give ≈0 → the r30 gate could pass, yet s68b (ZR+A neutral, mask off) showed no +0x560 change: either the raw vector isn't zero or the action-9 block isn't reached (r27/r29/r30 or fn_801240B4(9) = held-family fn_800A55D4, code undecoded). Next: dump the pointer coords/f1 at the neutral-A tick, or decode fn_801240B4's default case 0x801246B0 for action 9.
+
+## ROUND 47 UPDATE (goal round 14) — see §27cn Round 47
+- fn_801240B4's default case (action 9 = attack) calls fn_800A55D4 (HELD-family), like action 7/ZR; only fn_801231D0 (actions 0x16/0x1E/...) uses 0x800A555C → +0x3C28 pressed. So the attack query is held and true while A is held; the pressed-edge ownership fix (TLS_PAD_MASK_WRITE=0) only matters for action 0x16/0x1E. s68b (held A, neutral stick) still no attack → the r30 gate (fn_80178078 = atan2 of the raw stick/pointer vector from fn_800A56A8 < 0.3) or the +0x5C branches is the blocker; stick deflections that satisfy it make the field control pick the Dive first.
+- Next: measure the raw pointer/stick angle at the tick and find a stick input that keeps r27=0 (no Dive) while giving the angle < 0.3; or a console ZR+A oracle.
