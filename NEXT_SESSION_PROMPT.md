@@ -301,3 +301,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - RTTI: vtable 0x80782168 = chr::ControlTurnQuadruped (RTTI "chr::ControlTurnQuadruped"), vtable 0x807821E0 = chr::ControlUseSkill (RTTI "chr::ControlUseSkill"). So fn_801C951C (hurtbox_processHitDamage caller) = UseSkill, a player SKILL action — NOT the bowgun. Rounds 23-26 chased the wrong branch; the bowgun's 0 hits there is by design.
 - All hurtbox_processHitDamage callers: fn_800417E8, fn_800E4278 (sword attack), fn_8010CF28, fn_8012DF7C (enemy trajectory), fn_801342D0, fn_80176E30 (battle), fn_801BE630, fn_801C951C (UseSkill). s70h: fn_8010CF28 = 0 hits in the shot window.
 - NEXT: DumpAtPc fn_800417E8 / fn_801342D0 / fn_801BE630 / fn_80176E30 in the shot window, or find what spawns the Arrow projectile (anim/model command 0x17D..0x181).
+
+## SESSION 64 ROUND 28 UPDATE (goal round 28) — see §27cn Round 91
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- All hurtbox_processHitDamage caller functions probed in the bowgun shot window: fn_800417E8 0, fn_801342D0 0, fn_801BE630 0, fn_80176E30 120 (always-on battle update, every 2 frames). No shot hit path executes at all — ControlShoot is an animation-only action; shot-data 0x133 "Arrow" is stored but never consumed.
+- NEXT: check whether phase 16 wants the bowgun at all (container 0x87/entry 81 is mode 2/inactive), and look for a different action/class that spawns a real projectile.
