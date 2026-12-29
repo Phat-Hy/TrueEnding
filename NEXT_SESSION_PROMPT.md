@@ -263,3 +263,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - Shot-data field readers scan (window with +0x44, +0x4c, +0x68 floats/word) gives 92 candidate functions — too broad.
 - NEXT: narrow by the record's distinctive fields (+0x40 1.0, +0x48 1, +0xB0 0xC8, +0xC4 1), or DumpAtPc sweep over the shot window on the candidates.
+
+## SESSION 64 ROUND 21 UPDATE (goal round 21) — see §27cn Round 84
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- Static shot-data reader narrowing failed (2299 functions with >=6 offset reads). Static approach exhausted.
+- NEXT (runtime): DumpAtPc sweep over f38145-38175 on the 92 candidates; or memory-scan MEM1/MEM2 after the shot for 0x81042900 (shot-data ptr) to find any arrow object.
