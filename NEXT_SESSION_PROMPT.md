@@ -103,3 +103,7 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 ## ROUND 51 UPDATE (goal round 18) — see §27cn Round 51
 - world+0x10FC = 1 is set by **scenario event 0x19C (412)** (fn_801E996C @0x801E9B48: current queued id == 0x19C → *(0x8087F490)+0x10FC = 1; world reset 0x8036F694 is the only other writer, clearing it). So the melee attack gate is closed by design after Event 412. s68d (ZR + B/X/Y/ZL/PLUS/MINUS/1/2/A, mask off): 0 watches — no gun/fire input either. The archer fight must be a story/scenario trigger (battle mode +0x48) or an unreached path (archer platform at y=95 / a phase-16 trigger box), consistent with the idle console archers.
 - Next: decode the phase-16 containers for the trigger that starts the archer fight (or an event after 412 clearing +0x10FC / setting +0x48); or read the console's +0x10FC/+0x48 at the post-414 point.
+
+## ROUND 52 UPDATE (goal round 19) — see §27cn Round 52
+- EventMgr setup table (0x8014E1C0-0x8014E22C, fn_8014C0B4(slot,id)): slot 5 -> 0x19D (413), 6 -> 0x19E (414), 9 -> **0x19F (415)**, 10 -> 0x1A0, 7/8/11 -> 0x1BA/0x1BB/0x1BC. Event 415 is the next story event after 414. The archer fight is most plausibly started by Event 415 (or 413) via a GES op 0x25 (event start 0x19F) from a phase-16 container once 414 completes.
+- Next: find the container/script that starts event 0x19F (or 0x19D) — decode the phase-16 active containers for op 0x25 or a data reference to 0x19F; then run it and watch battle mode +0x48 / archer flags / local66.
