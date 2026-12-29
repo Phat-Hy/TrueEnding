@@ -113,3 +113,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 54 UPDATE (goal round 21) — see §27cn Round 54
 - No port GES/container-table address is documented (only console 0x929ADA70 / pool 0x923DF560 / Event::Sequence 0x929A9BA0). Need to locate the port GameEventScript in the f38000 snapshot (scan MEM2 for the container-pointer table / container header +0xCC count, +0xD0 first command; or trace the slot summary reader) then scen_script.py --base <container> on the phase-16 active containers for op 0x25 (0x19F/0x19D).
+
+## ROUND 55 UPDATE (goal round 22) — see §27cn Round 55
+- logs_ap grep for a port GES/container address found only texture/asset addresses (port MEM2 0x929Axxxx holds texture buffers, not the console's GES at 0x929ADA70). Next: structural scan of the f38000 snapshot for the port's 140x12 slot table (active entries 15/27/38/40/41/47/48/49/51/96/102/103/105/109/111/112/117/118/127/129/130/133/138 with pointers into a container pool) or trace the slot-summary reader.
