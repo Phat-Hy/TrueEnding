@@ -134,6 +134,12 @@ Use the limits together instead of one hypothesis per 17-minute run:
   from f32300). A legitimate `TLS_NAV` walk into the same fight does not hang. Use walking (or
   non-colliding pokes) for combat-context tests, and treat a frozen dump series + tiny Gfx as a
   guest wedge, not a scene.
+- **State-poke persistence (session 62 continuation):** a **one-frame** `+0x560=0x16` poke at
+  f24500 **persists** (f25000 still 0x16) because the free-walk field does not rewrite +0x560. That
+  single diagnostic write changed the downstream Event-414 hide state from fixed E5/t3 to the
+  console's C5↔E5 / t2↔t3 cycle (`fn_80141674+0xC0`, ~250-300 frames). A run with `TLS_POKE` is
+  **causal evidence, never a measurement**; the poke is in the gate's scrub list. A new pre-prompt
+  checkpoint is `logs_ap/keep/snap_phase16_f31500_v2.bin`.
 - Dump decoding stays a small one-off Python script using the known field offsets (player +0x614/
   +0x618/+0x61C/+0x620, +0x38 flags, +0x48 mode, +0x55C state, +0x560 action, +0x12A4 cover bits,
   +0xF80 action object; world local vars at +0x50E4+4*i, gvar 1000 at +0x10E4+4*1000; slot table
