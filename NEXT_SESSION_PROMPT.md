@@ -198,3 +198,10 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - hurtbox_processHitDamage callers incl. 0x800E5194 (field-control sword attack), 0x8012E1D8.. (enemy attack trajectory), 0x8010D1A4/0x8010D304, 0x801775CC, 0x801BFCF0/0x801BFD08, 0x801C99F4/0x801C9A08 (fn_801C951C, ControlShoot neighbourhood).
 - fn_800E932C (aim geometry, called from the field control pre-dispatch 0x800E3B60, out vec → player+0xFA4) is the source of the ControlShoot +0xC/+0x18 vecs.
 - NEXT: find the arrow projectile class that consumes the shot-data record (stride 0xD0, id +4, +0x44 speed 100000.0, +0x4C 35.0, +0x68 10) and calls hurtbox_testCollisionFlags/hurtbox_processHitDamage; verify it spawns after A (watch the class ctor / hurtbox calls at f38150-38170).
+
+## SESSION 64 ROUND 9 UPDATE (goal round 9) — see §27cn Round 72
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- NEGATIVES: s69v gvar 0x25 (0x81168338)=1 poke -> archer0 flags 0x22 (same aim-only diff); s69w TLS_PAD_MASK_WRITE=0 + pressed A 38151-38211 -> shot starts f38156, re-aim f38176, archer0 flags 0x22. Neither unlocks damage.
+- Arrow shot data = "/boot/arrow_set.csv" (stride 0xD0 records, id +4, name "Arrow" +8); no gmk arrow class; chr::Control* has no shot/bullet class.
+- Model commands: fn_80097C08 sets slot records (0x30 bytes at model+0x22C; table model+0x228, count +0x224, 12-byte entries, entry+8 data ptr); ControlShoot vtable+0xC fn_801C815C reads player motion +0x2DC (0x17D/0x17E), model+0xB0+0x234 anim time vs fn_80097D7C(model,0), then fn_80097C08(model,0,*(obj+0x24)=1).
+- NEXT: dump the model command table entries / motcmd data for ids 0x17D..0x181 and id 1 to find the shot event; trace whether any arrow entity is created by the model command.
