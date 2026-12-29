@@ -295,3 +295,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - s70g: fn_801C815C (ControlShoot vtable+0xC update) runs every 2 frames from f38150 (r3=0x80B47E10, lr=0x80139ADC) — the shot action updates normally, only advancing the motion.
 - fn_8016D454 callers resolve to fn_803241E8, fn_80461838, fn_80567600 (three other modules) — the hitbox object factory the bowgun never calls.
 - NEXT: identify those three (RTTI/vtable names, rodata strings) and find what is meant to create the Arrow's hitbox.
+
+## SESSION 64 ROUND 27 UPDATE (goal round 27) — see §27cn Round 90
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- RTTI: vtable 0x80782168 = chr::ControlTurnQuadruped (RTTI "chr::ControlTurnQuadruped"), vtable 0x807821E0 = chr::ControlUseSkill (RTTI "chr::ControlUseSkill"). So fn_801C951C (hurtbox_processHitDamage caller) = UseSkill, a player SKILL action — NOT the bowgun. Rounds 23-26 chased the wrong branch; the bowgun's 0 hits there is by design.
+- All hurtbox_processHitDamage callers: fn_800417E8, fn_800E4278 (sword attack), fn_8010CF28, fn_8012DF7C (enemy trajectory), fn_801342D0, fn_80176E30 (battle), fn_801BE630, fn_801C951C (UseSkill). s70h: fn_8010CF28 = 0 hits in the shot window.
+- NEXT: DumpAtPc fn_800417E8 / fn_801342D0 / fn_801BE630 / fn_80176E30 in the shot window, or find what spawns the Arrow projectile (anim/model command 0x17D..0x181).
