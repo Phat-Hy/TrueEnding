@@ -279,3 +279,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - DumpAtPc works with a NUMERIC addr (not r3) and ONE PC per run (+ optional minframe as 5th field); colon-lists give 0.
 - s70d: fn_801C951C (hurtbox_processHitDamage call sites 0x801C99F4/0x801C9A08) = 0 hits in the shot window f38140-38299 while the shot fires (fn_801C7918 ctor runs, +0x560 0x5A->0x62). The hit-resolution path is never entered.
 - NEXT: xrefs of fn_801C951C in asm and the gate on its caller (codes 0xC/0xD, *(0x8087F048)); DumpAtPc fn_801C815C (ControlShoot update) with minframe.
+
+## SESSION 64 ROUND 24 UPDATE (goal round 24) — see §27cn Round 87
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- fn_801C951C is vtable slot +0xC of lbl_807821E0, installed by fn_801C9384 (ctor); sibling vtable lbl_80782168 is installed in fn_801C8F10 whose only caller is fn_8016D4B4 (battle). Chain to the hurtbox hit: fn_8016D4B4 -> fn_801C8F10 (0x80782168) -> fn_801C9384 builds 0x807821E0 object -> +0xC fn_801C951C.
+- NEXT: DumpAtPc on 0x8016D4B4 / 0x801C8F10 / 0x801C900C in the shot window (minframe 38140) to find where the chain stops.
