@@ -284,3 +284,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - fn_801C951C is vtable slot +0xC of lbl_807821E0, installed by fn_801C9384 (ctor); sibling vtable lbl_80782168 is installed in fn_801C8F10 whose only caller is fn_8016D4B4 (battle). Chain to the hurtbox hit: fn_8016D4B4 -> fn_801C8F10 (0x80782168) -> fn_801C9384 builds 0x807821E0 object -> +0xC fn_801C951C.
 - NEXT: DumpAtPc on 0x8016D4B4 / 0x801C8F10 / 0x801C900C in the shot window (minframe 38140) to find where the chain stops.
+
+## SESSION 64 ROUND 25 UPDATE (goal round 25) — see §27cn Round 88
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- Correction: 0x8016D4B4 is a call site (bl fn_801C8F10) inside fn_8016D454. fn_8016D454 (alloc 0x1C + fn_801C8F10) = 0 hits in the shot window (s70f). Its callers: 0x803249CC, 0x80461DB4, 0x805677B0, 0x80567844 — not the field-control/ControlShoot path.
+- So the bowgun shot never builds the 0x80782168/0x807821E0 hitbox object. NEXT: identify the four callers; find the real arrow object (readers of shot-data 0x81042900); DumpAtPc fn_801C815C with minframe.
