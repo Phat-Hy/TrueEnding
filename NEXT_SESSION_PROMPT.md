@@ -184,3 +184,10 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - s69s (bowgun poked, ZR held, two A shots 38150-38210 & 38300-38360, dumps f38215/f38500): archer0 item (0x8166DAC0) flags stay 0x22 BUT +0x100 1->2, +0x10C 1->2, +0x2BC 0x08030140->0x08030240 (state bit), transform +0x110..+0x13C, +0x2E4 float 80.35 -> 85.05 (f38215) -> 15.75 (f38500). So the shot registers on the archer (aggro/state) but does NOT kill it.
 - EVENT::SEQUENCE objects: 10 loaded at 0x8181BF00 + n*0x4C0 (vptr 0x807943E0, +0x14 seq id 0xA7B..0xA84, +0x1C next chain); events 0x19D/0x1A0/0x19A/0x1A1 NOT loaded; the 25-event 0x8014E130 list = player event-slot registration (fn_8014C0B4), not the loaded set; no field-chunk container references 0x19D/0x1A0/0x1A1 with op 0x25.
 - NEXT: archer item HP/damage field and why the Arrow does not kill (multiple hits? +0x100 hit counter/state?); ControlShoot vtable methods; shot-data pointer tables (0x810101CC "Arrow"/0x810101D8); or find the event that runs the bowgun.
+
+## SESSION 64 ROUND 7 UPDATE (goal round 7) — see §27cn Round 70
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- CORRECTION: the archer0 item changes (+0x100 1->2, +0x10C 1->2, +0x2BC 0x08030140->0x08030240, transform) are the AIM LOCK (ZR) reaction — s69u (ZR only, no A) produces the same changes -> the arrow shot currently has NO observable effect on the archer (no damage, no flags). +0x2E4 = animation time (0x80098314), not HP.
+- s69t (8 A presses, ZR held): every shot fires (aim cleared fn_800E4278+0x1404, re-acquired 20f later); archer0 unchanged beyond the aim reaction; flags 0x22; gvar1000=16, gvar1001=0.
+- ControlShoot shot object: +0xC vec (142.94,5.53,-629.3), +0x18 vec (0.573,0,-0.819) from fn_800E932C; action sets player+0x55C=6/+0x560=98; shot-data record 0x133 "Arrow" used; end check fn_801C815C reads motion 0x17D/0x17E + model+0x234 + fn_80097C08(*(obj+0x24)).
+- NEXT: where the arrow spawns/does damage: motcmd 0x17D..0x181 (fn_80097C08 / /database/motcmd/), battle context (player +0x48 battle mode / BattleManager / attack permission), or archer HP in the actor struct beyond item+0x400.
