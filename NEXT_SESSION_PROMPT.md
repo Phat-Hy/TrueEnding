@@ -126,3 +126,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 58 UPDATE (goal round 25) — see §27cn Round 58
 - GES object 0x81841EB0: header fields only from +0xC8 (1, 0x1F, 1, 0, 0, 0x11), pointers 0x8183B9E8 / 0x818612E8 = text/codec buffers (not the container array), sizes 0x10/0x6AA/0xC/0x8C, slot table at +0x100 = 0x81841FB0. Slot->container mapping comes from elsewhere. Next: xref the GES global / the code that reads +0x100 and dump the current container pointer (console "current container 0xD5"); or follow slot 113/68's runtime entry.
+
+## ROUND 59 UPDATE (goal round 26) — see §27cn Round 59
+- No static pointer to 0x81841EB0 in MEM1/MEM2 (scan). The slot table owner is referenced only from another heap object, or the object starts earlier (first non-zero at 0x81841F78). Next: scan for pointers to the table base 0x81841FB0 / 0x81841F78, or read the game's GES global (SDA) and its true object base.
