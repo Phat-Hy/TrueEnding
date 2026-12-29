@@ -258,3 +258,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - "anim"/"anmn" tags are rodata only (motion files are opaque binary) — cannot find the motion-event dispatcher that way.
 - NEXT: find readers of model command entries (0x8159F910, vtable 0x8078FE50) / anim clip data 0x92519E30; find readers of shot-data 0x81042900 (+0x44 100000.0, +0x4C 35.0, +0x68 10); scan the map (levels.pk rec 2206 at 0x923B0C80) for an upper-level entry near the archers.
+
+## SESSION 64 ROUND 20 UPDATE (goal round 20) — see §27cn Round 83
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- Shot-data field readers scan (window with +0x44, +0x4c, +0x68 floats/word) gives 92 candidate functions — too broad.
+- NEXT: narrow by the record's distinctive fields (+0x40 1.0, +0x48 1, +0xB0 0xC8, +0xC4 1), or DumpAtPc sweep over the shot window on the candidates.
