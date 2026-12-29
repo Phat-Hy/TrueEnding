@@ -289,3 +289,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - Correction: 0x8016D4B4 is a call site (bl fn_801C8F10) inside fn_8016D454. fn_8016D454 (alloc 0x1C + fn_801C8F10) = 0 hits in the shot window (s70f). Its callers: 0x803249CC, 0x80461DB4, 0x805677B0, 0x80567844 — not the field-control/ControlShoot path.
 - So the bowgun shot never builds the 0x80782168/0x807821E0 hitbox object. NEXT: identify the four callers; find the real arrow object (readers of shot-data 0x81042900); DumpAtPc fn_801C815C with minframe.
+
+## SESSION 64 ROUND 26 UPDATE (goal round 26) — see §27cn Round 89
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- s70g: fn_801C815C (ControlShoot vtable+0xC update) runs every 2 frames from f38150 (r3=0x80B47E10, lr=0x80139ADC) — the shot action updates normally, only advancing the motion.
+- fn_8016D454 callers resolve to fn_803241E8, fn_80461838, fn_80567600 (three other modules) — the hitbox object factory the bowgun never calls.
+- NEXT: identify those three (RTTI/vtable names, rodata strings) and find what is meant to create the Arrow's hitbox.
