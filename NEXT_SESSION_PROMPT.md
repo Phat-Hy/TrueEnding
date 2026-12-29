@@ -233,3 +233,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - fn_800E932C (788 lines) does NOT read the aim target (+0xFC0) or the camera: only player+0x528 (position, 5 reads) and +0x12A4 (flags, at 0x800E93A4 and 0x800E948C).
 - The flat shot direction comes from a +0x12A4-flag branch. NEXT: read the branches around those two +0x12A4 reads to enumerate the bits and find which adds pitch; note console sword-aim +0x12A4=0x05016020 (bit 0x20) vs port gun-aim 0x05016010 (bit 0x10).
+
+## SESSION 64 ROUND 15 UPDATE (goal round 15) — see §27cn Round 78
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- fn_800E932C's two +0x12A4 reads: 0x800E93A4 extrwi bit 0x40 (hiding → cover aim geometry, fn_80092814 on player+0xB0) and 0x800E948C srwi bit31 (hidden → cover path, +0xC48, fn_80153B44); the port gun-aim state (0x05016010, both bits 0) takes the normal path .L_800E99BC → flat dirs are by design.
+- Open: how the archers at y=95.2 are hit from y=5 — climb onto the wall? shot homing (+0x44=100000.0)? different weapon state? NEXT: check whether the map has a reachable upper level near the archers (walk/climb), or whether the shot data implies homing.
