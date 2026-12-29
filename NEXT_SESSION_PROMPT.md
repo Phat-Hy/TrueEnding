@@ -129,3 +129,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 59 UPDATE (goal round 26) — see §27cn Round 59
 - No static pointer to 0x81841EB0 in MEM1/MEM2 (scan). The slot table owner is referenced only from another heap object, or the object starts earlier (first non-zero at 0x81841F78). Next: scan for pointers to the table base 0x81841FB0 / 0x81841F78, or read the game's GES global (SDA) and its true object base.
+
+## ROUND 60 UPDATE (goal round 27) — see §27cn Round 60
+- Unique pointer to the slot table 0x81841FB0 is at 0x815C17C0 (structure ~0x815C17B0): fields 1, 0x8C, [0x81841FB0, 0x8C, 0x81842670, 5], 0x80B99EE0, 0x3A, 0x8183B730, 9, 0x8183BA10, 3, 0x80A89840 ... (0x8C=140 suggests parallel per-slot arrays). Next: identify this structure (static pointer/class) and the container array relation.
