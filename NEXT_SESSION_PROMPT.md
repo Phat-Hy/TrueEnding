@@ -211,3 +211,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - The player model (0x8159E4D0) command table: count +0x224=570, ptr +0x228=0x8159F910, 12-byte entries {vtable 0x8078FE50, motion-data, event data}; ids 0x17D..0x181 (entries 381..385) = data/motion/na000_atg00..atg03 .motion clips ("attack gun" motions); id 1 = na000_wtm00_00.motion (wait).
 - So the arrow spawn/damage must be an ANIMATION EVENT inside na000_atg0*.motion (loaded data at 0x92519E30 / 0x92518110 / 0x925164D0 / 0x92514830 / 0x92512B90); the port has port/generated/c_only/game_anim_event.c.
 - NEXT: decode the anim events of na000_atg0*.motion (shot/hit op, shot-data id 0x133 "Arrow" or hurtbox/attack call) and check whether the port fired them during the ControlShoot (f38150-38170); if the anim-event dispatcher never runs, that is why the arrow never spawns.
+
+## SESSION 64 ROUND 11 UPDATE (goal round 11) — see §27cn Round 74
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- 0x92519E30 (atg00 "anim" data) = animation node/bone physics records ("anmn" blocks, bones rightarm/rightleg/mant_m2/leftupper/rightcoat2...) — NOT shot events.
+- game_anim_event functions = fn_802747D0..fn_8027606C (call hurtbox_dispatchHitEvent / battle_updateTargetAggro / battle_awardExp); s69x DumpAtPc on all 9 = 0 hits during aim+shot (f38050-38290; shot fires f38152).
+- NEXT: find the motion-event dispatch path (callers of fn_802747D0 / the motion loader) and whether na000_atg00.motion has an event record; compare with a motion known to dispatch a hit (e.g. the ground fight kills via battle_awardExp).
