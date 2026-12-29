@@ -832,6 +832,36 @@ static int tls_input_script_stick(int frame, f32* lx, f32* ly, f32* rx, f32* ry)
     return 1;
 }
 
+/* TLS_INPUT_TRIGGER - scripted Classic Controller analog triggers (instrument; inert when
+ * unset). Format: "L:<from>-<to>:<value>;R:<from>-<to>:<value>" (frames inclusive, value is
+ * the float written to the pad status, e.g. 1.0). The input script itself sets only the
+ * digital core/cl masks and the four sticks; trigger_l/r otherwise come only from the host
+ * XInput pad. Applied after the host poll, right next to the script's stick override. */
+static void tls_input_trigger_apply(int frame, f32* tl, f32* tr) {
+    const char* env = getenv("TLS_INPUT_TRIGGER");
+    if (!env || !*env) return;
+    const char* p = env;
+    while (p && *p) {
+        while (*p == ';' || *p == ' ') p++;
+        if (!*p) break;
+        int which = (*p == 'R' || *p == 'r') ? 1 : 0;
+        if (*p == 'L' || *p == 'l' || *p == 'R' || *p == 'r') p++;
+        if (*p == ':') p++;
+        int from = atoi(p);
+        const char* dash = strchr(p, '-');
+        if (!dash) break;
+        int to = atoi(dash + 1);
+        const char* colon = strchr(dash, ':');
+        if (!colon) break;
+        f32 val = (f32)atof(colon + 1);
+        if (frame >= from && frame <= to) {
+            if (which) *tr = val; else *tl = val;
+        }
+        p = strchr(colon, ';');
+        if (!p) break;
+    }
+}
+
 /* ---------------------------------------------------------------------------
  * TLS_NAV - a closed-loop NAVIGATION AUTOPILOT (2026-11-19, seventeenth session, dossier 5z 27bc).
  *
@@ -3655,6 +3685,10 @@ int tls_service_controller_input(CPUState* ctx) {
     s_ctrl_state.stick_r_y = ry;
     s_ctrl_state.trigger_l = tl;
     s_ctrl_state.trigger_r = tr;
+    {
+        extern int g_runner_current_frame;
+        tls_input_trigger_apply(g_runner_current_frame, &s_ctrl_state.trigger_l, &s_ctrl_state.trigger_r);
+    }
 
     /* Scripted stick windows override the host poll (dossier 5z 23): applied HERE, after the poll
      * has assigned the stick and before anything writes it to the guest, so the script is the only
