@@ -248,3 +248,8 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - s69y (player poked to y=95.0 next to the archers, +0x52C=0x42BE0000, bowgun poked, ZR 38100+, A 38150-38210): player (573.1,95.0,-619.1); aim locks archer1 (0x816710C0 at +0xFC0); shot fires (+0x560=0x62, *+0x12A4=0x05016010); NO kill — local66 had no change line (still 33) through f38290; archer0 flags 0x22. Height/range not the whole story; the arrow damage is never applied.
 - NEXT: dump archer1 (0x816710C0) item after the shot and watch its flags; find the arrow entity (shot-data ptr 0x81042900 / fn_801C815C callers) and the gun's hurtbox call path.
+
+## SESSION 64 ROUND 18 UPDATE (goal round 18) — see §27cn Round 81
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- CAVEAT: game_anim_event.c group (fn_802747D0..fn_8027606C) is mixed (combat/npc/quest/camera externs) — its 0-hit DumpAtPc (s69x) does not prove the motion event never runs.
+- Open: shot fires (shot-data 0x133 "Arrow") but never damages. NEXT: find the true motion-event dispatcher (readers of the model command entries / "anim" blocks); find readers of shot-data 0x81042900; check the map for an upper level near the archers.
