@@ -135,3 +135,4 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 61 UPDATE (goal round 28) — see §27cn Round 61
 - 0x81842670 / 0x81860C50 are plain data, not pointer arrays; the 0x815C17B0 structure (0x8C=140 counts, one slot-table pointer) is not a route to the container objects. Next: code-side — identify the function that reads the slot table / 0x815C17B0 (or watch the reads) to get the container pointer.
+CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, ptr 0x80A87700/20/40/60}; 0x81842670 is the plain-data one. Next: inspect the 0x80A87700 objects (container/command descriptors?).
