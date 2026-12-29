@@ -90,3 +90,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 ## ROUND 47 UPDATE (goal round 14) — see §27cn Round 47
 - fn_801240B4's default case (action 9 = attack) calls fn_800A55D4 (HELD-family), like action 7/ZR; only fn_801231D0 (actions 0x16/0x1E/...) uses 0x800A555C → +0x3C28 pressed. So the attack query is held and true while A is held; the pressed-edge ownership fix (TLS_PAD_MASK_WRITE=0) only matters for action 0x16/0x1E. s68b (held A, neutral stick) still no attack → the r30 gate (fn_80178078 = atan2 of the raw stick/pointer vector from fn_800A56A8 < 0.3) or the +0x5C branches is the blocker; stick deflections that satisfy it make the field control pick the Dive first.
 - Next: measure the raw pointer/stick angle at the tick and find a stick input that keeps r27=0 (no Dive) while giving the angle < 0.3; or a console ZR+A oracle.
+
+## ROUND 48 UPDATE (goal round 15) — see §27cn Round 48
+- The locked-on attack block starts with fn_803761184(world) [fn_803761AC = (world+0x10FC == 0)]; the PORT has **world+0x10FC = 1** at f37000/f38000 → the attack (chr::ControlCharge) is skipped at the first chain check (0x800E6CEC `beq 0x800E7064`). world+0x5674 = 1 passes; the r30 angle gate is later. Next: find what sets/clears world+0x10FC (console value at the same point; likely the battle/combat-enabled or event-lock state).
