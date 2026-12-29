@@ -1,46 +1,30 @@
-📌 MESSAGE TO THE NEXT SESSION — session 61 (2026-12-29, phase 6; session 60 + tooling done)
+📌 MESSAGE TO THE NEXT SESSION — session 62 (2026-12-29, phase 6; session 61 done)
 
 Project The Maybe(Not) Last Story (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ).
 
 Work autonomously. Measure instead of guessing. Commit per logical change with the numbers. Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
 
-READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_HANDOVER.md §27cn 114-115** (session-60 story numbers + the checkpoint tooling). §27cn 113 has the route definitions. Do not read the whole 2.9 MB handover or 435 KB roadmap — grep the section, then `read` at the offset.
+READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_HANDOVER.md §27cn 116** (session 61) and §114-115 (session 60 + checkpoint tooling). Do not read the whole 2.9 MB handover or 435 KB roadmap — grep the section, then `read` at the offset.
 
 ## STATE
-- Runner **`0D0779019E6AB9F9CAA6C3E00F6263CC74EC84C0F11ED9EA6F02D762E69F2DD6`** (143 330 832 B) / DLL **`5ABF3930…`** (unchanged). Runner = session 51's `B00892AB` + the guest checkpoint; gate **PASS attempt 1** at unchanged references (`logs_ap/gate_s61_snapshot.log`: handover 1680, popup B6342AEC 29.79, content E7745C6E 100.50, save 1348992/29344). Old runner backed up at `logs_ap/runner_backup/tls_runner_B00892AB.exe`.
-- SaveData restored **112B189E…** after tests. No `src/` change.
-- **Checkpoint:** `logs_ap/keep/snap_phase14_f24500.bin` (phase 14, top of f24500; before the f24901 A and f24970 nav). Local, git-ignored artifact; if missing, regenerate with `pwsh tools/probe.ps1 -Name ckpt -Frames 26000 -PrefixPreset phase14 -SaveSnapshot 24500` (~17 min once). Validated: full vs resumed f24500→f25999 = **1500/1500 `[TB]` frames identical**, player/EventMgr/GES/slots dumps at f24500/f25000 **8/8 byte-identical**. Resumed runs are **guest-state/story only** (host GX/aurora/audio/low-memory shadow is not saved: f2000 full-vs-resume MEM_TRACE differs in 13 host-written 64 KB chunks) — **never picture or timing claims**.
-- `TLS_SNAPSHOT_SAVE`/`LOAD` are gate-scrubbed (`invariant.ps1`, `shot_arm.ps1`). `--frames N` runs frames 0..N-1 (a dump/watch/MEM_TRACE at N needs `-Frames N+1`).
+- Runner **`5E9908C551812F511B4C6FF70D948E6386E20CB774B73618FEF6A1CC35B307AC`** (143 334 240 B) / DLL **`5ABF3930…`** = session 60's checkpoint + **host-side state in the snapshot (v2)**; gate **PASS attempt 1** at unchanged references (`logs_ap/gate_s61b_hostsnap.log`: handover 1680, popup B6342AEC 29.79, content E7745C6E 100.50, save 1348992/29344). The old runner is at `logs_ap/runner_backup/tls_runner_0D077901.exe`.
+- **v1 snapshots (runner 0D077901) are INVALID past f25 999 and rejected loudly by v2** (`expected .../2`). The v1 resume's empty host asset table broke phase 15's Event-414 preload (`[TLS DVD] read FAIL id=2 … dst=9226B120`, 6 CXDecompressFast skipped, Seq none/Tasks 0/gvar 15→0x77777777 at f28406 in s61c).
+- **v2 checkpoints** (local, git-ignored): `logs_ap/keep/snap_phase14_f24500_v2.bin`, `snap_phase16_f32100_v2.bin`, `snap_phase16_f32110_v2.bin` (saved in one run; `TLS_SNAPSHOT_SAVE` accepts `frame:path;frame:path`). Validated: full `s61full` vs resume `s61val` from f24500→33001 → all 24 dumps (player/world/TeamAI array at 8 frames) **byte-identical** + the same watch transitions.
+- Resumed runs are still guest-state/story only (host GX/aurora/audio not saved). Re-declare any input window the full run held before the checkpoint (`24500-24961:LUP`, not just `24901-24961:LUP`), or the trajectory diverges (phase 15 at f26466 instead of f28328). `TLS_NAV`'s state is host-side and restarts. `TLS_MEM_DUMP_BIN` max 64 KB per range. `TLS_SNAPSHOT_*` are gate-scrubbed. SaveData restored **112B189E…**.
 
-## HOW TO PROBE NOW (this is the cost fix — follow it)
-1. **Resume, don't replay.** For phase-14+ work start from the checkpoint; the 17-minute prefix is gone:
-   ```
-   pwsh tools/probe.ps1 -Name s61a -Frames 25000 `
-     -LoadSnapshot logs_ap/keep/snap_phase14_f24500.bin `
-     -InputScript '24901-24961:A' `
-     -Watch '8159E980,8159E97C,8159F6C4' -WatchFrom 24500 -WatchTo 25000 `
-     -Dump '8159E420,0x1500;8115F080,0x2600;815C16C0,0x200;81841FB0,0xA80' -DumpFrames '24500:25000'
-   ```
-   `-InputScript` carries only the post-checkpoint inputs. For work later than f26 000, save a new checkpoint at a stable frame and resume from that.
-2. **One run, several questions:** 4 watch addresses, 4 dump ranges × 8 frames, multi-PC `TLS_DUMP_AT_PC`, multi-window inputs, nav. Include a control in the same run.
-3. **Readout only via `tools/probe_summary.py <log>`** (or a targeted Select-String); never read the raw 3-5 MB log. Decode dumps with a small script using the known offsets.
-4. **Static-first:** decode entries/containers/opcodes offline (`tools/dol_static.py`, pool/entry readers) before running.
-5. **Docs:** details only in §27cn N; AGENTS/ROADMAP/this prompt carry a headline + pointer. Keep this prompt short.
-
-## WHAT SESSION 60 ESTABLISHED (details §27cn 113-114)
-- Console: phase 14→15 at 270.98 s and 15→16 at 391.11 s by forcing the player into entry-13 (0x1E) / entry-14 (0x1F) boxes; natural no-input waits do not advance. Event 414 (0x19E) runs; **console post-Event-414 is the hide/A cycle**: +0x12A4 0xC5016000, radius 3, +0x560=0x16, slots 22 [15,27,38,40,41,47,48,49,51,57,96,109,110,111,112,117,118,127,129,130,133,138]; A+LUP → 0x05016000, radius 5, player walks.
-- Console +0x560 is route-dependent: route3 (walk) keeps **0x16** through phase 12→14 and never shows 0x17/0x1C/0x1B; the A-press route is **0x16→4** and phase 14 at (434.41,5,-26.72). The port's A-slip route is 0x16→**0x17 f24160** (fn_8015076C→fn_8015E7A0) →**0x1C f24318** (fn_8012F440, r4=0x2D) →**0x1B f24410** (pointer-to-member thunk 0x80191960→fn_8015ECC4) and phase 14 at (326.04,5,-125.88).
-- Port phase 14→15→16: A at f24901 releases the frozen +0x560=0x1B player (walking works; fields stay 0x1B/1/0x25016000), A+nav → phase 15 f28328 → phase 16 f28628; Event 414 f28633-f29148; hide f29157 (+0x12A4 A5016000, radius 3).
-- Port post-Event-414: A before prompt slot 109 clears (29201/30301) does NOT release; slot 109 present f29200-f31000, gone by f32000; **A at f32101 releases**: +0x560 0x1B→2, +0x12A4→0x25016000, +0x55C 1→6→1; player walks; a second A at f33351 hides again.
-- **Next story trigger (static, §27cn 114.5c):** entry 15 → **container 32** (mode 2, condition gvar 1000 == 16) reads **actor kind2 id 6** into local var[0x66] (op 0x23 = fn_803A0D74, lookup in *(0x8087FA00) via 0x805B4D94) and sets **gvar 1000 = 0x11 (phase 17)** when it is 0. Console post-event has **local[0x66]=77** → phase 17 is waiting for actor kind2 id 6's value to reach 0.
+## WHAT SESSION 61 ESTABLISHED (details §27cn 116)
+- **Phase-17 trigger decoded.** op 0x23 (`fn_803A0D74`, kind2 id6 w4=1) reads **TeamAI entry 18** (manager `*(0x8087FA00)=0x8111D380`, 27 entries × 0x37C at 0x8183C170; entry 18 = key 2 id 6, **9 EnemyTask items**): `fn_805AE5EC` returns `(u32)(100.0*counted/9)` with `counted =` items whose `+0x38 & 0x05 == 0`. Console post-Event-414 has **77 = 7/9**. Container 32 (slot 15, gvar 1000==16) reads it into local[0x66]; **if 0, sets gvar 1000=17** (then bridge/Yuris TeamAI ops; texts "ホールの橋OBJロック再起動処理", "ユーリス魔法詠唱ボイスON"). Tools: `tools/teamai_read.py --items`, `tools/snap_mem.py`.
+- **Port runtime.** Event 414 ends f29148; local[0x66] flickers 88/77, then A at f32101 releases the player and the value goes 77→66 f32083, 66→55 f32139, 55→44 f32351, **44→33 f32549** (idle run), where it stays through f42 000; no phase 17. The 3 drops are the **party killing the 3 ground members**: the writer is `battle_awardExp` 0x801765D8 (lr 0x80176624) setting item+0x38 0x22→0x26 at f32139/32351/32549 (idle; nav run 32139/32379/32505).
+- **The 3 archers** (entry 18 items 4/5/6, the same objects as team 5 entry 10) at (599.6,95.2,-665.0), (563.1,95.2,-619.7), (525.8,95.2,-574.4) stay `flags 0x22`, `state 2`, `act 98`, alive; the party does not reach them. Container 183 (slot 96) monitors team 5 and on 0 ends reinforcements; container 135 (slot 81, **gvar 1001==4**) is a later script that kills them (`このタイミングで上のアーチャーを殺す`, op 0x3A kind2 ids 0x15/0x16/0x17). At phase 16 the player is expected to kill them (bowgun: player+0x658 Gun vtable 0x8078F228; local[0xD0]=0 at f32110 = crouch/aim allowed; texts 3/79/221).
+- **The port's post-release player is inert for actions:** after the A release it is `flags 0x22 / mode 0 / +0x55C=1 / +0x560=2`; the console's post-414 A+LUP release is **`+0x55C=6 / +0x560=1`**. A/B/X/Y/1/2/ZL/ZR produce no change in `+0xF80` (0 after the release action 0x80A89EE0 ends f32155), `+0x560`, `+0x55C` or flags — even after teleporting the player onto archer 5 at (563.1,95.2,-619.7) (s61e7). Poking `+0x55C=6/+0x560=1` every frame does not enable the actions either (s61e8). TeamAI entry 2 (player, key3 id3) is `ctl=1` (scripted) at f24500/f32110; phase-12 free-roam was `ctl=2`.
 
 ## NEXT, IN ORDER
-1. **Actor kind2 id 6 → 77 → 0 → phase 17.** Identify which actor/field the op 0x23 read is (kind 2, id 6, w4=1; the same handler reads party lv64/lv65 from kind2 0x0B/0x0C), what sets its value to 77, and what makes it 0. Use the checkpoint: resume f24500, A 32101, then inspect/drive toward that objective; or save a checkpoint after the A release (f32160) and resume it for the exploration. Static decode of the TeamAIManager lookup first.
-2. **The phase-14 action-state/route difference** remains open (console route3 0x16 / A-route 0x16→4; port 0x16→0x17→0x1C→0x1B; callers named in §114). The port's A at f24901 releases walking without changing +0x560.
-3. Real phase-6 map transition later/open. Do not chase 102/103/105 (history).
+1. **The post-Event-414 control state (this blocks the archers and phase 17).** Find how the console's A+LUP release lands in `+0x55C=6/+0x560=1` while the port's A at f32101 lands in `+0x55C=1/+0x560=2`; why the port's A/B/ZL/ZR queries do nothing (action manager / tutorial gating / TeamAI ctl / action-stack object). Compare against the console post-414 savestate; check the phase-16 active scripts (slot 27/container 83, containers 85/86/107, the Event-414 end path). Fixing this is expected to unlock attack/aim → kill the 3 archers → `local[0x66]=0` → gvar 1000=0x11.
+2. Optional causal proof (not yet run): poke the 9 team-6 flags/count so local[0x66]=0 and watch gvar→17 (container 32 cmd8) — confirms the gate end-to-end without the fight.
+3. The phase-14 action-state/route difference (console 0x16 / A-route 0x16→4; port 0x16→0x17→0x1C→0x1B) and the real phase-6 map transition remain open. Do not chase 102/103/105 (history).
 
 ## RULES
-- 0 `src/` changes; runner/recomp edits require the gate (`pwsh tools/invariant.ps1 -Log logs_ap/gate_<tag>.log`); one runner at a time; SaveData restore 112B189E after probes/gate/`mission_check` (probes delete it to force New Game; the probe template restores it).
-- Snapshot mechanism limits: guest state only (no picture/timing), invalid across CPUState/layout changes (header checks), gate-scrubbed; take checkpoints at a stable field frame before the inputs you will test.
+- 0 `src/` changes; runner/recomp edits require the gate (`pwsh tools/invariant.ps1 -Log logs_ap/gate_<tag>.log`); one runner at a time; SaveData restore 112B189E after probes/gate/`mission_check` (probes restore it).
+- Snapshot limits: guest state + host asset table/rings only (no picture/timing); old v1 invalid; gate-scrubbed; save at a stable field frame before the inputs.
 - `tools/mission_check.ps1` PASS must be re-run after docs edits.
 - Do not leave Dolphin or tls_runner running.

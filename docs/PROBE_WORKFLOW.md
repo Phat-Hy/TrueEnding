@@ -9,6 +9,24 @@ big documents**. This file is the standing fix.
 
 ## 1. Checkpoint resume — `TLS_SNAPSHOT_SAVE` / `TLS_SNAPSHOT_LOAD`
 
+**Session 61 (2026-12-29) — READ THIS BEFORE USING A CHECKPOINT.** Version 1 (runner `0D077901…`,
+session 60) saved only guest state and **broke at f28354** on the first new resource load after the
+resume: the host-backed DVD layer assigns every asset a synthetic id at first lookup and the guest
+keeps that id, so a v1 resume had an **empty host asset table** (`[TLS DVD] read FAIL id=2
+off=6146624 len=49472 dst=9226B120`), the 6 `CXDecompressFast` calls at f28354 (Event-414 material
+preload) were skipped, and the story tore down (`Seq: (none)`, `Tasks: 0`, gvar 1000 15→0x77777777
+via memcpy at f28406). The v1 validation had only reached f25 999, before that load.
+**Version 2** (runner `5E9908C5…`, gate PASS attempt 1, `logs_ap/gate_s61b_hostsnap.log`) also saves
+the host-side state the guest depends on: the 50-entry asset id table (path/size/order) and the
+deferred DVD / IOS-IPC / message-queue rings (20 476 bytes; header `host_size`). Old v1 snapshots are
+rejected loudly (`bad magic/version ... expected .../2`). **Validated through phase 16:** full run
+`s61full` vs resume `s61val` from `snap_phase14_f24500_v2.bin` to f33 001 → all 24 dumps (player,
+world, TeamAI array at 8 frames 28300…33000) **byte-identical** and the same watch transitions
+(phase 15 f28328, phase 16 f28628, Event 414 f28633-f29148, A release f32101, local[0x66] drops).
+`TLS_SNAPSHOT_SAVE` now accepts several `<frame>:<path>` entries separated by `;` (one full run can
+save e.g. f24500 + f32100 + f32110). Current checkpoints (local, git-ignored):
+`logs_ap/keep/snap_phase14_f24500_v2.bin`, `snap_phase16_f32100_v2.bin`, `snap_phase16_f32110_v2.bin`.
+
 New runner `0D077901…` (session 60): a guest checkpoint at a frame boundary.
 
 - **Save:** `TLS_SNAPSHOT_SAVE=<frame>:<path>` (probe.ps1: `-SaveSnapshot <frame>` writes
@@ -22,12 +40,15 @@ New runner `0D077901…` (session 60): a guest checkpoint at a frame boundary.
 - **The phase-14 checkpoint:** `logs_ap/keep/snap_phase14_f24500.bin`, saved from the natural
   session-60 route at f24 500 (phase 14, after the +0x560=0x1B set f24 410 and the container-0x1B
   finish f24 440, before the f24 901 A release and the f24 970 nav).
-- **Validated (2026-12-29):** the full run and the resumed run f24 500→f25 999 agree on
-  **1 500/1 500 `[TB]` frames** (tb/d/steps/gt/gk/blocks/pc/lr/st/en, 0 mismatches) and on the
-  player/EventMgr/GES/slots dumps at f24 500 and f25 000 (**8/8 byte-identical**); the gate PASSes
-  attempt 1 on the same runner. **Limitation:** full-vs-resume `TLS_MEM_TRACE` at f2 000 has
-  identical TB registers but 13 differing 64 KB chunks (host-written MEM1/MEM2 shadows: GX,
-  aurora, audio, low memory) — see §27cn 115. Hence guest-state/story only, no picture/timing.
+- **Validated (2026-12-29, v2):** full run `s61full` vs resume `s61val` from
+  `snap_phase14_f24500_v2.bin` to f33 001 agrees on all 24 dumps (player/world/TeamAI array at
+  f28300, 28600, 29100, 30000, 31500, 32100, 32200, 33000: **byte-identical SHA-256**) and on the
+  same watch transitions (phase 15 f28328, phase 16 f28628, Event 414 f28633-f29148, A release
+  f32101, local[0x66] 88/77/66/55/44/33). The v1 pair f24 500→f25 999 had agreed too, which is why
+  the v1 asset-table gap went unnoticed until f28354. **Limitation that remains:** full-vs-resume
+  `TLS_MEM_TRACE` at f2 000 has identical TB registers but 13 differing 64 KB chunks (host-written
+  MEM1/MEM2 shadows: GX, aurora, audio, low memory) — see §27cn 115 — so guest-state/story only,
+  no picture/timing.
 - **Frame convention:** `--frames N` executes frames 0..N-1; a dump/watch/MEM_TRACE at frame N
   needs `-Frames N+1` (probe.ps1 warns when a dump/save frame is >= `-Frames`).
 - **Inputs after the checkpoint are yours:** the input script, `TLS_POKE`, `TLS_NAV`,
@@ -35,10 +56,11 @@ New runner `0D077901…` (session 60): a guest checkpoint at a frame boundary.
   checkpoint are simply skipped. Pass only the post-checkpoint inputs (e.g. `-InputScript
   '24901-24961:A,32101-32161:A'`).
 - **What is NOT restored:** the host GX pipeline's register shadow, aurora/D3D render targets and
-  the audio player. The guest's own GX state lives in guest memory/MMIO and IS restored. Therefore a
-  resumed run is valid for **guest-state and story measurements**, and **not** for picture or
-  timing claims. A snapshot taken while a host-side async stream is in flight is not guaranteed;
-  the default DVD path is synchronous.
+  the audio player. The guest's own GX state lives in guest memory/MMIO and IS restored. V2 also
+  restores the host asset table and the deferred DVD/IPC/MQ completion rings; **v1 restored
+  neither** (that is the f28354 break above). Therefore a resumed run is valid for **guest-state and
+  story measurements**, and **not** for picture or timing claims. A snapshot taken while a host-side
+  async stream is in flight is not guaranteed; the default DVD path is synchronous.
 - **Build change invalidates old snapshots:** the header checks `sizeof(CPUState)`, MEM1/MEM2 and the
   locked-cache size; a mismatch fails loudly.
 - **Gate-scrubbed:** both variables are in `invariant.ps1` and `shot_arm.ps1`'s scrub lists. Never
@@ -66,20 +88,34 @@ Use the limits together instead of one hypothesis per 17-minute run:
   preset also defaults the phase-7 poke (`81169244:7:4700`) and the session-60 nav (entry 13 →
   entry 14 from f24 970) unless you override `-Poke`/`-Nav`.
   ```
-  # one-time: full run that saves the phase-14 checkpoint at f24500
-  pwsh tools/probe.ps1 -Name s61ckpt -Frames 26000 -PrefixPreset phase14 -SaveSnapshot 24500
-  # resume at f24500, test A at 24901 + nav, watch 4 addresses, dump 4 ranges at 3 frames
+  # one-time: full run that saves several checkpoints in ONE run (v2, host state included)
+  pwsh tools/probe.ps1 -Name s61full -Frames 33001 -PrefixPreset phase14 `
+       -InputScript '<full prefix>,32101-32161:A' `
+       -SaveSnapshot '24500:logs_ap/keep/snap_phase14_f24500_v2.bin;32110:logs_ap/keep/snap_phase16_f32110_v2.bin'
+  # resume at f24500 with the post-checkpoint inputs only
   pwsh tools/probe.ps1 -Name s61a -Frames 26000 `
-       -LoadSnapshot logs_ap/keep/snap_s61ckpt_f24500.bin `
-       -InputScript '24901-24961:A' -Watch '81169244,8159E980,8159E97C,8159F6C4' `
-       -WatchFrom 24500 -WatchTo 26000 `
-       -Dump '8159E420,0x1500;8115F080,0x2600;815C16C0,0x200;81841FB0,0xA80' `
-       -DumpFrames '24500:25000:26000'
+       -LoadSnapshot logs_ap/keep/snap_phase14_f24500_v2.bin `
+       -InputScript '24500-24961:LUP,24901-24961:A,32101-32161:A' `
+       -Nav '374.91,-414.46,24970,6' -NavWaypoints '374.91,-414.46,6;296.21,-572.39,6' -NavProgress `
+       -Watch '81169244,8159E980,8159E97C,8159F6C4' -WatchFrom 24500 -WatchTo 33000 `
+       -Dump '8159E420,0x1500;8116C000,0x700;8183C170,0x5E14;8166D000,0x10000' `
+       -DumpFrames '28300:28600:29100:30000:31500:32100:32200:33000'
   ```
+  NOTE: a window that the full run held from before the checkpoint (e.g. `9450-24961:LUP`) must be
+  re-declared from the checkpoint frame in the resumed run (`24500-24961:LUP`), or the trajectory
+  diverges (measured: phase 15 at f26466 instead of f28328). Also `TLS_NAV`'s internal state is
+  host-side and not saved, so its sign/waypoint state restarts; avoid relying on its sweep state.
+  `TLS_MEM_DUMP_BIN` is capped at 64 KB per range (a 0x1C200 range is rejected silently).
 - **`tools/probe_summary.py <log>`** — the only readout: snapshot lines, WATCH transitions,
   DumpAtPc hits (capped at 40), last 8 NAV samples, markers, the last frame line, and SHA-256 of
   the dumps. **Never paste or read the raw 3-5 MB log**; use this or `Select-String` on a specific
   pattern.
+- **`tools/snap_mem.py <snap> u32|read ...`** (new, session 61) — offline reads of a snapshot's
+  MEM1/MEM2, no runner launch: world locals, TeamAI, containers, object fields all decode from the
+  128 MB memory image.
+- **`tools/teamai_read.py <snap> [--items]`** (new, session 61) — the TeamAIManager roster:
+  ctl/key/id/total/alive%; for key-2 entries the percentage is the value op 0x23 w4=1 returns
+  ((item+0x38 & 0x05)==0), and `--items` prints each EnemyTask's flags/mode/state/action/position.
 - Dump decoding stays a small one-off Python script using the known field offsets (player +0x614/
   +0x618/+0x61C/+0x620, +0x38 flags, +0x48 mode, +0x55C state, +0x560 action, +0x12A4 cover bits,
   +0xF80 action object; world local vars at +0x50E4+4*i, gvar 1000 at +0x10E4+4*1000; slot table
