@@ -116,6 +116,24 @@ Use the limits together instead of one hypothesis per 17-minute run:
 - **`tools/teamai_read.py <snap> [--items]`** (new, session 61) — the TeamAIManager roster:
   ctl/key/id/total/alive%; for key-2 entries the percentage is the value op 0x23 w4=1 returns
   ((item+0x38 & 0x05)==0), and `--items` prints each EnemyTask's flags/mode/state/action/position.
+- **Snapshot CPUState endianness (session 62):** the runner writes the host `CPUState` struct raw,
+  so its registers are **little-endian** in the snapshot (`gpr[13]` at file offset 32+13*4, read with
+  `struct.unpack_from('<I')`), while guest MEM1/MEM2 are big-endian. The snapshot's `mem1`/`mem2`
+  scan must use `Snap.read(0x80000000, ram_size)`/`Snap.d` (there is no `mem1` attribute).
+- **`-ExtraEnv` arrays (session 62):** PowerShell unrolls an array across the `pwsh tools/probe.ps1`
+  process boundary, and the extra element is bound to the next positional parameter (`PrefixPreset`
+  ValidateSet error). Build the array and invoke the script **in-process**:
+  `$e=@('TLS_ACTION_PROBE=1','TLS_ACTION_TRACE=32200-32400'); & tools/probe.ps1 -Name s62j ... -ExtraEnv $e`.
+  `TLS_ACTION_PROBE=1` + `TLS_ACTION_TRACE=<from>-<to>` logs every `0x800A555C` call in the window;
+  in a 200-frame field state it queries logical actions 4/6/9/14/15/17 only (all bit 0) — the
+  held-action aim (action 10/11) is not queried by those gates, so a negative trace does not prove
+  the button wrong.
+- **Position teleports into live enemies (session 62):** `TLS_POKE` x/z into an active enemy
+  (e.g. 549.5/-717.6 at f32120) can **wedge the guest** in a list loop at `fn_801FEF40+0x114` /
+  `0x801F0544` (frame-end PC stuck, 321 000 blks/frame at 60 fps, 0.94 ms Gfx, all dumps identical
+  from f32300). A legitimate `TLS_NAV` walk into the same fight does not hang. Use walking (or
+  non-colliding pokes) for combat-context tests, and treat a frozen dump series + tiny Gfx as a
+  guest wedge, not a scene.
 - Dump decoding stays a small one-off Python script using the known field offsets (player +0x614/
   +0x618/+0x61C/+0x620, +0x38 flags, +0x48 mode, +0x55C state, +0x560 action, +0x12A4 cover bits,
   +0xF80 action object; world local vars at +0x50E4+4*i, gvar 1000 at +0x10E4+4*1000; slot table
