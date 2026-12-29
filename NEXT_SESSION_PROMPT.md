@@ -83,3 +83,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 
 ## ROUND 45 UPDATE (goal round 12) — see §27cn Round 45
 - fn_801248DC (r30 gate) returns the control-direction ANGLE (pointer/stick via fn_800A56A8 → fn_805F9940 atan2; r4==0 → 0x80124B28 neutral = player facing). So `f1 < 0.3` means the control direction must be within 0.3 rad of angle 0; neutral A while locked-on faces the archer (fails), stick+A picks the Dive first. No code change; runner 24AEDCD8 (gated). Next: console ZR+A oracle (watch archer flags 0x817447C0+0x38 / local66) or the script/map element that starts the archer fight (battle mode +0x48 stays 0 in both).
+
+## ROUND 46 UPDATE (goal round 13) — see §27cn Round 46
+- fn_801248DC r4==0 returns f31 = atan2 of the raw stick vector from fn_800A56A8 (0x80124B28 `fmr f1,f31`; f31 set at 0x80124960 after fn_805F9940); no facing substitution there. Neutral stick should give ≈0 → the r30 gate could pass, yet s68b (ZR+A neutral, mask off) showed no +0x560 change: either the raw vector isn't zero or the action-9 block isn't reached (r27/r29/r30 or fn_801240B4(9) = held-family fn_800A55D4, code undecoded). Next: dump the pointer coords/f1 at the neutral-A tick, or decode fn_801240B4's default case 0x801246B0 for action 9.
