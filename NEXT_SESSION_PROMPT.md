@@ -123,3 +123,6 @@ READ FIRST: AGENTS.md §0 → **docs/PROBE_WORKFLOW.md** → **DEEPSEEK_HARNESS_
 ## ROUND 57 UPDATE (goal round 24) — see §27cn Round 57
 - **Port slot table FOUND at 0x81841FB0 (GES = 0x81841EB0)**, layout as the console (140 x 12 B: word0 0xFFFFFFFF inactive / 0 active, word2 0xBF800000 -1.0f). f38000 active 23 slots: 15,38,40,41,47,48,49,51,**68**,96,102,103,105,111,112,**113**,117,118,127,129,130,133,138 (27/109 gone, 68 newly active).
 - Next: read the GES object at 0x81841EB0 for the container array/pointers, decode active containers (68, 113, ...) with tools/scen_script.py for op 0x25 with 0x19F/0x19D.
+
+## ROUND 58 UPDATE (goal round 25) — see §27cn Round 58
+- GES object 0x81841EB0: header fields only from +0xC8 (1, 0x1F, 1, 0, 0, 0x11), pointers 0x8183B9E8 / 0x818612E8 = text/codec buffers (not the container array), sizes 0x10/0x6AA/0xC/0x8C, slot table at +0x100 = 0x81841FB0. Slot->container mapping comes from elsewhere. Next: xref the GES global / the code that reads +0x100 and dump the current container pointer (console "current container 0xD5"); or follow slot 113/68's runtime entry.
