@@ -191,3 +191,10 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - s69t (8 A presses, ZR held): every shot fires (aim cleared fn_800E4278+0x1404, re-acquired 20f later); archer0 unchanged beyond the aim reaction; flags 0x22; gvar1000=16, gvar1001=0.
 - ControlShoot shot object: +0xC vec (142.94,5.53,-629.3), +0x18 vec (0.573,0,-0.819) from fn_800E932C; action sets player+0x55C=6/+0x560=98; shot-data record 0x133 "Arrow" used; end check fn_801C815C reads motion 0x17D/0x17E + model+0x234 + fn_80097C08(*(obj+0x24)).
 - NEXT: where the arrow spawns/does damage: motcmd 0x17D..0x181 (fn_80097C08 / /database/motcmd/), battle context (player +0x48 battle mode / BattleManager / attack permission), or archer HP in the actor struct beyond item+0x400.
+
+## SESSION 64 ROUND 8 UPDATE (goal round 8) — see §27cn Round 71
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- SYMBOL TABLE config/symbols.txt names the battle/hitbox pipeline: hurtbox_processHitDamage 0x801092C8, hurtbox_testCollisionLayer 0x80108C10, hurtbox_testCollisionFlags 0x80108F38, hurtbox_dispatchHitEvent 0x80109828, battle_canTargetActor 0x8016F3D0, battle_awardExp 0x801765D8, battle_applyStatusEffect 0x8016EB48, battle_updateTargetAggro 0x80170A20, battle_updateActorStatus 0x80178A6C, skill_calculateDamage 0x800616C0, enemy_calcAttackTrajectory 0x8012DF7C, weapon_getDamageParam 0x8044D3A0, arms_calcWeaponHitbox 0x805A6614.
+- hurtbox_processHitDamage callers incl. 0x800E5194 (field-control sword attack), 0x8012E1D8.. (enemy attack trajectory), 0x8010D1A4/0x8010D304, 0x801775CC, 0x801BFCF0/0x801BFD08, 0x801C99F4/0x801C9A08 (fn_801C951C, ControlShoot neighbourhood).
+- fn_800E932C (aim geometry, called from the field control pre-dispatch 0x800E3B60, out vec → player+0xFA4) is the source of the ControlShoot +0xC/+0x18 vecs.
+- NEXT: find the arrow projectile class that consumes the shot-data record (stride 0xD0, id +4, +0x44 speed 100000.0, +0x4C 35.0, +0x68 10) and calls hurtbox_testCollisionFlags/hurtbox_processHitDamage; verify it spawns after A (watch the class ctor / hurtbox calls at f38150-38170).
