@@ -222,3 +222,9 @@ CORRECTION (round 61): 0x81860C50 IS a structured record array {u32 1, u32 8, pt
 - Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
 - ControlShoot +0x18 (0.5733, 0, -0.8190) is a UNIT DIRECTION and it is HORIZONTAL; +0xC (142.94, 5.53, -629.3) normalizes to (0.2215, 0.0086, -0.9752) — also horizontal. Needed direction to archer0 (599.62, 95.2, -664.97) from the player (567.71, 5, -619.42) is (0.301, 0.851, -0.430): the shot aims FLAT and passes ~90 units under the archers. That explains why the arrow never damages them.
 - NEXT: decode fn_800E932C's out1/out2 pitch logic (from fn_800E8FB8) — why the aim direction stays horizontal when +0xFC0 = target is set; or console oracle the same ZR+A to compare the shot object dirs.
+
+## SESSION 64 ROUND 13 UPDATE (goal round 13) — see §27cn Round 76
+- Goal NOT achieved. Runner 24AEDCD8 (gated), 0 src/, SaveData 112B189E.
+- Analysis only: both shot vectors from fn_800E932C(player,&out1,&out2,r6=1 via fn_800E8FB8) are horizontal with two different yaws (out1 (0.2215,0.0086,-0.9752) ≈ -77.2°, out2 (0.5733,0,-0.8190) ≈ -55.0°); r6=0 is the pre-dispatch mode storing player+0xFA4.
+- The pitch must come from the aim camera or the target +0xFC0 in fn_800E932C (stores at 0x800E9E44/0x800E9E48/0x800E9EB0/0x800E9EB4).
+- NEXT: read fn_800E932C's pitch inputs; compare port camera/aim state under ZR with the console oracle.
