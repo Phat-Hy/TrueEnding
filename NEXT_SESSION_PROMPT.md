@@ -1,4 +1,25 @@
-📌 MESSAGE TO THE NEXT SESSION — session 64 (2026-12-29; session 63 console-oracle work done)
+📌 MESSAGE TO THE NEXT SESSION — session 67 hand-off (2026-12-30; The Last Story recomp port, phase 20 reached; first real map transition executed; phase-21 trigger not found)
+
+Project The Maybe(Not) Last Story (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ).
+
+Work autonomously. Measure instead of guessing. Commit per logical change with the numbers. Keep the build green. **0 changes to `src/`.** Every runner launch is `--window --minimized`, one at a time.
+
+READ FIRST: AGENTS.md §0 → docs/ROADMAP.md → DEEPSEEK_HARNESS_HANDOVER.md §27cn **Rounds 95–97** (sessions 66–67) → the session 66/67 UPDATE sections at the tail of this file. Do not read the whole 3 MB handover — grep the round, then read at the offset.
+
+## STATE (session 67, 2026-12-30)
+- Runner **24AEDCD8** (gated; gate PASS, handover 1680, popup B6342AEC 29.79, content E7745C6E 100.50, save 1348992/29344); DLL 5ABF3930; **0 `src/` changes**; SaveData **112B189E** verified; no runner/Dolphin left; `mission_check` PASS; last commit **4a748c08** (pushed to origin/main, includes 5b6611bb and 767261c3).
+- Story is at **gvar1000=0x14 (phase 20)**, `local66=0`, `local0x8C=2`, world+0x54F0=0, world+0x54E4=0. **The first real map transition executed** (f45552 `world_startMapTransition`, f45583 `world_reloadMapTransition`, load state cleared f47709, GES unblocked f47739) from GES container **0x923D7388 (id 0x6F)** cmds 3/17 op 0x02 `02 0 {0,1} FF000000 0xF`; event **`ev0405`** (eventpacks/ev0405.pkh/.pk, movie/mv01_ev0405.thp id 52, event2/dungeon/dg004/ev0405_en.u16); the dg004 field was reloaded at spawn 0xF.
+- Phase-20 field is interactive: from `snap_phase20_f50000_v2.bin` (player (599.94,0,-660.69)), **LUP walks into the dg004_01_02 area trigger** (GES container **0x923D3304**, id 0x42) which sets local0x14=1, local0xC9=1 and loads `dg004_01_02*.locator` + `dg004_01_02_base(_hide).model`; the player stops at **(811.49,0,-680.20)**; gvar1000 stays 20. **Phase-21 trigger/route not found.**
+- Checkpoints: `logs_ap/keep/snap_phase17_f37000_v2.bin` (f37000, phase 17, local66=0), `snap_s67a_f40000.bin` (f40000, phase 18), `snap_phase20_f50000_v2.bin` (f50000, phase 20, player (599.94,0,-660.69), GES 0x923D7388 cmd 0x923D794C unlocked), `snap_phase20_walk_f50300_v2.bin` (f50300, player (806.27,0,-681.21), GES 0x923D3304 cmd 0x923D364C), `snap_s66d_f35070.bin` (post-tutorial, phase 16), `snap_phase16_landing_f34150_v2.bin` (A-only emerge landing).
+
+## NEXT EXPERIMENT
+1. From `snap_phase20_walk_f50300_v2.bin` (or `snap_phase20_f50000_v2.bin`) explore the phase-20 field for the phase-21 trigger: try LRIGHT/LDOWN/LLEFT, A, and the dg004_01_02 area; watch `gvar1000` (0x81169244), `world+0x54F0` (0x8116C6B0), `world+0x54E4` (0x8116C6A4), `GES blocked` (0x815C174C) and `GES current container` (0x815C1754). Decode container 0x42's cmd0 op 0x42 (fn_803A5F14) and the entry/box condition that launched it.
+2. If a new map transition / gvar change appears, save a checkpoint at the next phase and record it; then continue the story.
+3. Rules: 0 `src/`; any runner change requires `python tools/recomp_harness.py build-runner`, `pwsh tools/invariant.ps1 -Log logs_ap/gate_<tag>.log`, runner hash recorded; one runner; restore SaveData 112B189E after gate/mission check; docs each round; never claim a phase without evidenced gvar/local values.
+
+---
+
+## HISTORICAL — session 64 message follows (kept for reference; superseded by the state above and the session 66/67 UPDATE sections at the tail)
 
 Project The Maybe(Not) Last Story (G:\Program\Project The Maybe(Not) Last Story — native PC recompilation of The Last Story / Wii SLSEXJ).
 
