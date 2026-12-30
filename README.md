@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Decomp Progress](https://img.shields.io/badge/Track%20A%20Code-99.30%25%20(7%2C425%2C512%20bytes)-brightgreen)](#current-progress-tracker)
 [![Functions Matched](https://img.shields.io/badge/Functions%20Matched-18%2C054%20%2F%2018%2C155-blue)](#current-progress-tracker)
-[![PC Runner](https://img.shields.io/badge/Track%20B%20PC%20Port-Chapter%201%20Interactive%20%2F%20Aurora%20P4%20(renderer)-green)](recomp/)
+[![PC Runner](https://img.shields.io/badge/Track%20B%20PC%20Port-Chapter%201%20Story%20Phase%2017-20%20%2F%20Aurora%20P4-green)](recomp/)
 [![Target](https://img.shields.io/badge/Target-Wii%20USA%20(SLSEXJ)-red)](config/SLSEXJ/)
 
 **A dual-track byte-matching decompilation and native 60 FPS PC port of *The Last Story* (Nintendo Wii, 2011).**
@@ -13,8 +13,11 @@
 > **Objective, roadmap and current state:** the one-sentence objective and the measured position live in
 > [`AGENTS.md` §0](AGENTS.md#0-the-mission--every-session-reads-this-first-and-keeps-it-true); the plan to a
 > *finished* port — what "finished" means, ten phases each with one measurable exit criterion, and the critical
-> path — is [`docs/ROADMAP.md`](docs/ROADMAP.md). Phase **1 (shared-texture present) is NEXT**; the speed table
-> below is the measured baseline it starts from. `pwsh tools/mission_check.ps1` verifies that §0 still describes
+> path — is [`docs/ROADMAP.md`](docs/ROADMAP.md). Story progress: Chapter 1 now runs through script phase 17 (`gvar1000=17`,
+> `local66=0` at f36848) and phase 20 at f45552, including the first real world map
+> transition (event `ev0405`); the measured position, checkpoints and next steps are in
+> AGENTS.md §0 and [`NEXT_SESSION_PROMPT.md`](NEXT_SESSION_PROMPT.md). The speed table
+> below is the last recorded baseline; the port is not yet at the 30 fps target. `pwsh tools/mission_check.ps1` verifies that §0 still describes
 > the tree.
 
 </div>
@@ -54,7 +57,7 @@ To optimize execution velocity and preserve token budgets, Track A follows a tar
 ## Current Progress Tracker
 
 > **Track A** recomputed from the objdiff report `build/SLSEXJ/report.json` (**2026-10-11**) with `python configure.py progress` — the report is newer than the last `src/` change, so these are the live numbers for the current tree.
-> **Track B** status updated **2026-11-01** — see [Native Port Status](#native-port-status-track-b) for the gate references, the renderer migration phase and the measurements behind them.
+> **Track B** status updated **2026-12-30** — see [Native Port Status](#native-port-status-track-b) for the gate references, the renderer migration phase and the measurements behind them.
 
 ### Track A — Byte-Matching Decompilation (from `build/SLSEXJ/report.json`)
 
@@ -74,21 +77,19 @@ was written for and has not been regenerated since: **the table above is current
 | Metric | Target | State |
 | :--- | :--- | :--- |
 | Sequence | `Boot → Stra → Titl → Game` | reached, deterministic |
-| Chapter 1 | **playable field** | boot → title → New Game → Gurgan Cave → cutscene line → tutorial band → **B dismisses it** → direction input moves the field (94.71 % of pixels change guest 3800→4200 under holds vs 11.15 % without). The game creates its own save (1 348 992 B + 29 344 B banner). **No chapter transition has ever been executed** — the story entry chain (`0x8036F5D8`) is still never entered, so "playable" currently means the first field, not the story |
-| Gate | `pwsh tools/invariant.ps1` | **PASS attempt 1** (handover 1680; guest 2800 `54CB46BD…` 38.20 / 0.00 %; guest 3500 `A81F3E35…` 89.89 / 1.85 %) — on aurora, see `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-BR |
+| Chapter 1 | **playable field + story phases 17-20** | boot -> title -> New Game -> Gurgan Cave -> crossbow tutorial (completed by the left-stick prompt at f34393) -> all 3 archers killed -> **phase 17 at f36848** (`gvar1000=0x11`, `local66=0`, all 9 E18 items `0x26`; checkpoint `logs_ap/keep/snap_phase17_f37000_v2.bin`) -> phase 18 f37915 -> phase 19 f45138 -> **phase 20 at f45552 with the first real `world_startMapTransition`/`world_reloadMapTransition`** (event `ev0405`, movie `mv01_ev0405.thp`, load state 9/8->0 at f47739; player (599.94,0,-660.69); checkpoint `logs_ap/keep/snap_phase20_f50000_v2.bin`). The game creates its own save (1 348 992 B + 29 344 B banner). No chapter boundary/credits and no whole-game percentage is measured yet |
+| Gate | `pwsh tools/invariant.ps1` | **PASS** on the gated runner **24AEDCD8** (handover 1680; popup `B6342AEC...` 29.79; content `E7745C6E...` 100.50; save 1 348 992 / 29 344) - see `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-BR |
 | Renderer | Aurora | migration **P1-P4 closed**: aurora publishes every presented frame (3 086 / 3 086 blitted, 0 failures) and the gate's references are recorded on its picture; the hand-rolled layer stays as the per-frame fallback and `TLS_LAYER=1` |
 | Recompiled DOL | 459 / 459 chunks | 100 % of the retail DOL's chunks run natively (472 objects linked); Track A's *decompilation* is 99.30 % of code bytes (data 0.06 %), which the port does not consume |
-| Speed | playable ≥ 30 fps in the field | **not yet: measured 8.9 fps with Aurora / 18.0 fps with the fallback GX layer** (field window 1 890-2 190, 2 200-frame runs, handover 1 680, 261 681 vtx at guest 2 100, `--novsync`; frame 2 100 itself is 6.0 / 11.8 fps). The guest CPU is 48-58 ms per capped frame (150-181 ns per dispatched block) — **not** the 150-200 ms / ≈470 ns the plan claimed; the difference between the two arms is the promotion's present path, **+46 ms of Gfx/Present per field frame**. Numbers and binaries: `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-BT §1 (field) and AP-BS (boot/title) |
+| Speed | playable ≥ 30 fps in the field | **not yet: measured 8.9 fps with Aurora / 18.0 fps with the fallback GX layer** (field window 1 890-2 190, 2 200-frame runs, handover 1 680, 261 681 vtx at guest 2 100, `--novsync`; frame 2 100 itself is 6.0 / 11.8 fps). The guest CPU is 48-58 ms per capped frame (150-181 ns per dispatched block) — **not** the 150-200 ms / ≈470 ns the plan claimed; the difference between the two arms is the promotion's present path, **+46 ms of Gfx/Present per field frame**. Numbers and binaries: `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-BT §1 (field) and AP-BS (boot/title); **last recorded speed run 2026-11-01, not re-run since the story-phase work** |
 | Build | 472 objects | green |
 
-*What is **not** measured:* how much of the game's content runs. The gate covers Boot → Title → Chapter 1
-(the 3 520-frame scripted run), so a whole-game percentage would be invented, not measured — the honest
-state is "Chapter 1 interactive, renderer migrated", plus the open items in §AP-BR §8 of the dossier.
-The shipped binaries are verified: `logs_ap/gate_br5.log` **PASSes on attempt 1** (handover 1 680, both
-references, exit 0), and the run before it (`gate_br4.log`) needed attempt 2 because its first attempt came
-in at handover 1 380 on a freshly-freed machine with near-black pictures — that is what the retry loop
-exists for, and only a 1 680 attempt counts. One known defect remains: a rare `std::terminate` inside the
-DLL (~3 runs in 13) is instrumented but not yet fixed.
+*What is **not** measured:* how much of the game's content runs. The gate covers Boot -> Title -> Chapter 1
+(the 3 520-frame scripted run); the story work now drives the first field through script phase 20 and executed
+the first real world map transition (event `ev0405`), but a whole-game percentage would still be invented, not
+measured - the honest state is "Chapter 1 story through phase 20, renderer migrated, first map transition
+executed", plus the open items in §AP-BR §8 of the dossier and the story notes in §27cn Round 95-96.
+The shipped binaries are verified: `logs_ap/gate_s63_round2.log` **PASSes** (runner 24AEDCD8, handover 1 680; popup `B6342AEC…` 29.79, content `E7745C6E…` 100.50; save 1 348 992 / 29 344); the older `gate_br5.log`/`gate_br4.log` pair records the earlier aurora gate history — only a handover-1 680 attempt counts. One known defect remains: a rare `std::terminate` inside the DLL (~3 runs in 13) is instrumented but not yet fixed.
 
 ---
 
@@ -179,8 +180,11 @@ DLL (~3 runs in 13) is instrumented but not yet fixed.
 ## Native Port Status (Track B)
 
 The port boots, reaches the title, hands over to `Game`, and **Chapter 1 (Gurgan Cave) is interactive**: the
-game creates its own save (`savedata.dat` 1 348 992 B, `banner.bin` 29 344 B) and the field accepts input. The
-renderer is mid-migration and that is the project's active axis.
+game creates its own save (`savedata.dat` 1 348 992 B, `banner.bin` 29 344 B) and the field accepts input. Its
+scripted story now runs through **phase 20** (`gvar1000=0x14`) and has executed the **first real world map
+transition** (event `ev0405`); checkpoints are `logs_ap/keep/snap_phase17_f37000_v2.bin` (phase 17) and
+`logs_ap/keep/snap_phase20_f50000_v2.bin` (phase 20). The renderer migration is closed and the active axis is
+story progression plus speed/parity.
 
 > **Two tracks, sometimes two agents.** Track A (byte-matching decompilation) and Track B (this port) are
 > code-disjoint but machine-, repo- and document-shared. The ownership table, the branches (`track-a` / `track-b`)
@@ -195,7 +199,8 @@ renderer is mid-migration and that is the project's active axis.
 | Sequence | `Boot → Stra → Titl → Game`, deterministic |
 | Default renderer | **Aurora** (P4 landed) — the hand-rolled D3D11 GX layer still draws every frame as the per-frame fallback, and `TLS_LAYER=1` forces it |
 | Renderer target | **Aurora**, promoted: every presented frame is its 640×448 EFB readback (3 086 / 3 086 blitted, 0 failures) |
-| Gate | `pwsh tools/invariant.ps1` — **PASS on attempt 1**: handover frame **1680**, guest 2800 `54CB46BD…` (38.20 / 0.00 %), guest 3500 `A81F3E35…` (89.89 / 1.85 %), save 1 348 992 / 29 344 |
+| Gate | `pwsh tools/invariant.ps1` - **PASS**: runner **24AEDCD8**, handover frame **1680**, popup `B6342AEC...` 29.79, content `E7745C6E...` 100.50, save 1 348 992 / 29 344 |
+| Story (Chapter 1) | `gvar1000` **phase 17 at f36848** (`local66=0`, all 9 E18 items `0x26`; `snap_phase17_f37000_v2.bin`), phase 18 at f37915, phase 19 at f45138, **phase 20 at f45552** with the first `world_startMapTransition`/`world_reloadMapTransition` (event `ev0405`; player ends (599.94,0,-660.69); `snap_phase20_f50000_v2.bin`); the phase-20 field is interactive (LUP walks, GES switches to container 0x923D3304) |
 | Build | green — 459 chunks / 472 objects, `python tools/recomp_harness.py build-runner` |
 
 ### What the layer work established, with numbers
@@ -219,10 +224,10 @@ Every item below is a measurement recorded in the dossier, not a plan.
 ### Migration phases (dossier §5c.47)
 | phase | state |
 | :--- | :--- |
-| **P1** — one frame through aurora inside the runner | **boundary built and measured**: DLL + C ABI + guest-memory mapping + live FIFO consumption (18 EFB copies, 255+ draws) + a 640×448 RGBA8 readback agreeing with the harness replay of the same capture to 1.5 %. The *equality* test is still open until both present halves are fed as one aurora frame. |
+| **P1** - one frame through aurora inside the runner | **closed** - DLL + C ABI + guest-memory mapping + live FIFO consumption + 640x448 RGBA8 readback agreeing with the harness replay of the same capture to 1.5 %; the present-half equality test closed during P3/P4. |
 | **P2** — the copy model is safe | **closed.** Host audit: the five staging addresses appear only in comments. Guest audit (new `TLS_READ_WATCH`): **zero** guest readers across 3 274 015 059 watched reads, with a positive control that lists **64** arena readers. Aurora's GPU-side shadow-copy model is therefore usable as-is. |
-| **P3** — the five register classes live in the runner | not started (next) |
-| **P4** — promotion and gate re-record | not started (after P3) |
+| **P3** - the five register classes live in the runner | **closed** - the five register-class adapters live in the runner (see the tracker above). |
+| **P4** - promotion and gate re-record | **closed** - aurora promoted; the gate references were re-recorded on its picture (runner 24AEDCD8 gate: handover 1680, popup `B6342AEC...` 29.79, content `E7745C6E...` 100.50). |
 
 Known open items: aurora currently **hangs at exit** after `aurora_shutdown()` (end such runs with `Stop-Process`
 and rebuild only afterwards); the aurora frame's residual content gap; the water's sampled content; the 128×128
@@ -230,8 +235,8 @@ glow residue.
 
 ### Reproducing a measurement
 ```bash
-python tools/recomp_harness.py build-runner    # 471 objects, ~1 s incremental
-pwsh tools/invariant.ps1                       # gate: PASS attempt 1, handover 1680
+python tools/recomp_harness.py build-runner    # 472 objects, ~1 s incremental
+pwsh tools/invariant.ps1                       # gate: PASS, runner 24AEDCD8, handover 1680, popup B6342AEC 29.79, content E7745C6E 100.50
 ```
 Rules that cost runs, so they are rules: every launch passes `--window --minimized` (never steal focus); one
 runner at a time; delete `SaveData\title\00010000\534c5345\data\savedata.dat`, `banner.bin` and
