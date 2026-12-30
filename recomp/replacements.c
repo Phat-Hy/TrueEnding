@@ -5927,6 +5927,73 @@ static void tls_res_load_probe(CPUState* ctx) {
     }
 }
 
+/* Repair impossible child links in the TLSF allocator's large-block table.
+ *
+ * Why this exists (session 71, dg004_02 stall): when the large allocator splits a
+ * free block, the remainder is inserted into a bin and its +0x10/+0x14 tree links
+ * are not initialised. If the block's user area still holds stale pointers from an
+ * earlier heap layout, the next large request can follow one into an IN-USE block.
+ * In the chapter-27 reload this happened at 0x92264898 -> 0x922546A0 (the stale
+ * pointer had been left in the coalesced waist-model free chunk since at least
+ * phase 14); the 0x1B5A0 motion buffer then landed on top of the live player
+ * waist model, its node count became 0x2EB403EC and fn_80091C10 looped forever.
+ *
+ * Only a link that can never be a heap block (out of range, unaligned, or a size
+ * field larger than the arena) is cleared. Manager sentinels (addresses inside
+ * the heap manager, not in the arena) are traversed but never modified. The
+ * repair is default-on; TLS_ALLOC_REPAIR_OFF=1 restores the old behaviour for an
+ * A/B. It writes only when an impossible link is found (first 12 are logged). */
+static void tls_alloc_repair_walk(CPUState* ctx, u32 base, u32 end, u32 node,
+                                  u32* seen, int* nseen, int depth) {
+    if (depth > 48 || !node || !resolve_guest_pointer(ctx, node)) return;
+    for (int i = 0; i < *nseen; i++) if (seen[i] == node) return;
+    if (*nseen >= 256) return;
+    seen[(*nseen)++] = node;
+    bool node_is_real = (node >= base && node < end && (node & 7u) == 0u);
+    for (int field = 0; field < 2; field++) {
+        u32 off = 0x10u + 4u * (u32)field;
+        u32 c = mem_read32(ctx, node + off);
+        if (!c) continue;
+        bool ok = false;
+        if (c >= base && c < end && (c & 7u) == 0u) {
+            u32 size = mem_read32(ctx, c + 4) & ~3u;
+            if (size >= 0x10u && size <= 0x4000000u && (size & 7u) == 0u &&
+                c + size <= end)
+                ok = true;
+        }
+        if (ok) {
+            tls_alloc_repair_walk(ctx, base, end, c, seen, nseen, depth + 1);
+        } else if (node_is_real) {
+            mem_write32(ctx, node + off, 0);
+            extern int g_runner_current_frame;
+            static int s_reports = 0;
+            if (s_reports < 12) {
+                s_reports++;
+                printf("[TLS AllocRepair] f=%d node=0x%08X+0x%X stale=0x%08X cleared\n",
+                       g_runner_current_frame, node, off, c);
+                fflush(stdout);
+            }
+        }
+    }
+}
+
+static void tls_alloc_repair_free_links(CPUState* ctx, u32 mgr) {
+    static int s_off = -1;
+    if (s_off < 0) s_off = getenv("TLS_ALLOC_REPAIR_OFF") ? 1 : 0;
+    if (s_off) return;
+    if (!mgr || !resolve_guest_pointer(ctx, mgr)) return;
+    u32 base = mem_read32(ctx, mgr + 0x10);
+    if (!base || (base & 7u) != 0u) return;
+    u32 end = (base < 0x90000000u) ? 0x84000000u : 0x94000000u;
+    u32 seen[256];
+    int nseen = 0;
+    for (int root = 0; root < 32; root++) {
+        u32 first = mem_read32(ctx, mgr + 0x12C + (u32)root * 4);
+        if (!first) continue;
+        tls_alloc_repair_walk(ctx, base, end, first, seen, &nseen, 0);
+    }
+}
+
 /* ============================================================================================
  * THE REPLACEMENT-DISPATCH GATE (merge of track-b b453ce56, phase 2).
  *
@@ -6893,6 +6960,7 @@ int dolrecomp_dispatch_replacement(CPUState* ctx, u32 address) {
                     }
                 }
             }
+            tls_alloc_repair_free_links(ctx, ctx->gpr[3]);
             return 0; // Run original code
         }
 
