@@ -200,7 +200,7 @@ story progression plus speed/parity.
 | Default renderer | **Aurora** (P4 landed) — the hand-rolled D3D11 GX layer still draws every frame as the per-frame fallback, and `TLS_LAYER=1` forces it |
 | Renderer target | **Aurora**, promoted: every presented frame is its 640×448 EFB readback (3 086 / 3 086 blitted, 0 failures) |
 | Gate | `pwsh tools/invariant.ps1` - **PASS**: runner **24AEDCD8**, handover frame **1680**, popup `B6342AEC...` 29.79, content `E7745C6E...` 100.50, save 1 348 992 / 29 344 |
-| Story (Chapter 1) | `gvar1000` **phase 17 at f36848** (`local66=0`, all 9 E18 items `0x26`; `snap_phase17_f37000_v2.bin`), phase 18 at f37915, phase 19 at f45138, **phase 20 at f45552** with the first `world_startMapTransition`/`world_reloadMapTransition` (event `ev0405`; player ends (599.94,0,-660.69); `snap_phase20_f50000_v2.bin`); the phase-20 field is interactive (LUP walks, GES switches to container 0x923D3304) |
+| Story (Chapter 1) | `gvar1000` **phase 17 at f36848** (`local66=0`, all 9 E18 items `0x26`; `snap_phase17_f37000_v2.bin`), phase 18 at f37915, phase 19 at f45138, **phase 20 at f45552** with the first `world_startMapTransition`/`world_reloadMapTransition` (event `ev0405`; player ends (599.94,0,-660.69); `snap_phase20_f50000_v2.bin`); the phase-20 field is interactive: LUP walks into the dg004_01_02 trigger (container 0x923D3304, id 0x42; local0x14=1, local0xC9=1, dg004_01_02*.model loads) and stops at (811.49,0,-680.20); the phase-21 trigger/route is not yet found (`snap_phase20_walk_f50300_v2.bin`) |
 | Build | green — 459 chunks / 472 objects, `python tools/recomp_harness.py build-runner` |
 
 ### What the layer work established, with numbers
