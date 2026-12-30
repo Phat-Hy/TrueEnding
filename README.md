@@ -13,9 +13,9 @@
 > **Objective, roadmap and current state:** the one-sentence objective and the measured position live in
 > [`AGENTS.md` §0](AGENTS.md#0-the-mission--every-session-reads-this-first-and-keeps-it-true); the plan to a
 > *finished* port — what "finished" means, ten phases each with one measurable exit criterion, and the critical
-> path — is [`docs/ROADMAP.md`](docs/ROADMAP.md). Story progress: Chapter 1 now runs through script phase 25 (`gvar1000=25`,
-> player (1071.81,3.91,-309.56)) after phase 20's first real world map transition (event
-> `ev0405`), the EV0407 A-skip, the Team-13 fight (22/23) and the mode-0 box+A dispatch (24→25); the measured position, checkpoints and next steps are in
+> path — is [`docs/ROADMAP.md`](docs/ROADMAP.md). Story progress: Chapter 1 now runs through script phase 26 (`gvar1000=26`,
+> `CH_SWAP01` at f66143; the GES then sits at container 82 cmd9 op 0x3E) after phase 20's first real world map transition (event
+> `ev0405`), the EV0407 A-skip, the Team-13 fight (22/23), the mode-0 box+A dispatch (24→25) and the entry-25 box + A (25→26); the measured position, checkpoints and next steps are in
 > AGENTS.md §0 and [`NEXT_SESSION_PROMPT.md`](NEXT_SESSION_PROMPT.md). The speed table
 > below is the last recorded baseline; the port is not yet at the 30 fps target. `pwsh tools/mission_check.ps1` verifies that §0 still describes
 > the tree.
@@ -77,7 +77,7 @@ was written for and has not been regenerated since: **the table above is current
 | Metric | Target | State |
 | :--- | :--- | :--- |
 | Sequence | `Boot → Stra → Titl → Game` | reached, deterministic |
-| Chapter 1 | **playable field + story phases 17-25** | boot -> title -> New Game -> Gurgan Cave -> crossbow tutorial (completed by the left-stick prompt at f34393) -> all 3 archers killed -> **phase 17 at f36848** (`gvar1000=0x11`, `local66=0`, all 9 E18 items `0x26`; checkpoint `logs_ap/keep/snap_phase17_f37000_v2.bin`) -> phase 18 f37915 -> phase 19 f45138 -> **phase 20 at f45552 with the first real `world_startMapTransition`/`world_reloadMapTransition`** (event `ev0405`, movie `mv01_ev0405.thp`, load state 9/8->0 at f47739; player (599.94,0,-660.69); checkpoint `logs_ap/keep/snap_phase20_f50000_v2.bin`) -> **phase 21** (entry-17 box (856.35,0,-621.36); gvar 20→21 f50100) -> EV0407 cutscene (A-skip at f58103 needs `TLS_PAD_MASK_WRITE=0`) -> **phase 22** (entry-18 box; f60998) -> **phase 23** (Team-13 kill, f62800) -> **phase 24** (f63277; `snap_phase24_f63400.bin`) -> **phase 25** (mode-0 entry-32 box (1069.46,5,-300.54) + A, f63483, EV0446; `snap_phase25_f66000.bin`, player (1071.81,3.91,-309.56)); the 25→26 `CH_SWAP01` box (1434.72,0,19.04) is decoded but not reached. The game creates its own save (1 348 992 B + 29 344 B banner). No chapter boundary/credits and no whole-game percentage is measured yet |
+| Chapter 1 | **playable field + story phases 17-26** | boot -> title -> New Game -> Gurgan Cave -> crossbow tutorial (completed by the left-stick prompt at f34393) -> all 3 archers killed -> **phase 17 at f36848** (`gvar1000=0x11`, `local66=0`, all 9 E18 items `0x26`; checkpoint `logs_ap/keep/snap_phase17_f37000_v2.bin`) -> phase 18 f37915 -> phase 19 f45138 -> **phase 20 at f45552 with the first real `world_startMapTransition`/`world_reloadMapTransition`** (event `ev0405`, movie `mv01_ev0405.thp`, load state 9/8->0 at f47739; player (599.94,0,-660.69); checkpoint `logs_ap/keep/snap_phase20_f50000_v2.bin`) -> **phase 21** (entry-17 box (856.35,0,-621.36); gvar 20→21 f50100) -> EV0407 cutscene (A-skip at f58103 needs `TLS_PAD_MASK_WRITE=0`) -> **phase 22** (entry-18 box; f60998) -> **phase 23** (Team-13 kill, f62800) -> **phase 24** (f63277; `snap_phase24_f63400.bin`) -> **phase 25** (mode-0 entry-32 box (1069.46,5,-300.54) + A, f63483, EV0446; `snap_phase25_f66000.bin`, player (1071.81,3.91,-309.56)); phase 26 at f66143 (`CH_SWAP01` via the entry-25 box (1434.72,0,19.04) + A, poke in the session; the story then sits at container 82 cmd9 op 0x3E, texts 0x13CC/0x13CD, with no map transition through f74500). The game creates its own save (1 348 992 B + 29 344 B banner). No chapter boundary/credits and no whole-game percentage is measured yet |
 | Gate | `pwsh tools/invariant.ps1` | **PASS** on the gated runner **24AEDCD8** (handover 1680; popup `B6342AEC...` 29.79; content `E7745C6E...` 100.50; save 1 348 992 / 29 344) - see `DEEPSEEK_HARNESS_HANDOVER.md` §5c.46 AP-BR |
 | Renderer | Aurora | migration **P1-P4 closed**: aurora publishes every presented frame (3 086 / 3 086 blitted, 0 failures) and the gate's references are recorded on its picture; the hand-rolled layer stays as the per-frame fallback and `TLS_LAYER=1` |
 | Recompiled DOL | 459 / 459 chunks | 100 % of the retail DOL's chunks run natively (472 objects linked); Track A's *decompilation* is 99.30 % of code bytes (data 0.06 %), which the port does not consume |
@@ -181,9 +181,9 @@ The shipped binaries are verified: `logs_ap/gate_s63_round2.log` **PASSes** (run
 
 The port boots, reaches the title, hands over to `Game`, and **Chapter 1 (Gurgan Cave) is interactive**: the
 game creates its own save (`savedata.dat` 1 348 992 B, `banner.bin` 29 344 B) and the field accepts input. Its
-scripted story now runs through **phase 25** (`gvar1000=0x19`), after phase 20's **first real world map
-transition** (event `ev0405`), the EV0407 A-skip, the Team-13 fight and the mode-0 box+A dispatch into EV0446;
-checkpoints are `logs_ap/keep/snap_phase25_f66000.bin` (phase 25) and `snap_phase24_f63400.bin` (phase 24). The renderer migration is closed and the active axis is
+scripted story now runs through **phase 26** (`gvar1000=0x1A`), after phase 20's **first real world map
+transition** (event `ev0405`), the EV0407 A-skip, the Team-13 fight, the mode-0 box+A dispatch into EV0446 and the `CH_SWAP01` at f66143 (phase 26);
+checkpoints are `logs_ap/keep/snap_phase26c_f72000.bin` (phase 26) and `snap_phase25_f66000.bin` (phase 25). The renderer migration is closed and the active axis is
 story progression plus speed/parity.
 
 > **Two tracks, sometimes two agents.** Track A (byte-matching decompilation) and Track B (this port) are
@@ -200,7 +200,7 @@ story progression plus speed/parity.
 | Default renderer | **Aurora** (P4 landed) — the hand-rolled D3D11 GX layer still draws every frame as the per-frame fallback, and `TLS_LAYER=1` forces it |
 | Renderer target | **Aurora**, promoted: every presented frame is its 640×448 EFB readback (3 086 / 3 086 blitted, 0 failures) |
 | Gate | `pwsh tools/invariant.ps1` - **PASS**: runner **24AEDCD8**, handover frame **1680**, popup `B6342AEC...` 29.79, content `E7745C6E...` 100.50, save 1 348 992 / 29 344 |
-| Story (Chapter 1) | `gvar1000` **phase 17 at f36848** (`local66=0`, all 9 E18 items `0x26`; `snap_phase17_f37000_v2.bin`), phase 18 f37915, phase 19 f45138, **phase 20 f45552** (first `world_startMapTransition`/`world_reloadMapTransition`, event `ev0405`; `snap_phase20_f50000_v2.bin`), **phase 21 f50100** (entry-17 box (856.35,0,-621.36); EV0407 cutscene, A-skip f58103 with `TLS_PAD_MASK_WRITE=0`), **phase 22 f60998** (entry-18 box (1024.31,0,-421.21)), **phase 23 f62800** (Team-13 kill, TeamAI key2 id13 6/6), **phase 24 f63277** (container 74; `snap_phase24_f63400.bin`, player (981.63,0.06,-232.97)), **phase 25 f63483** (mode-0 entry-32 box (1069.46,5,-300.54) + A, EV0446; `snap_phase25_f66000.bin`, player (1071.81,3.91,-309.56)); 25→26 decoded: container 82 (entry-25 box (1434.72,0,19.04), `CH_SWAP01`) + A, not yet reached (`snap_phase25b_f68500.bin` at (1301.34,0,-49.55)) |
+| Story (Chapter 1) | `gvar1000` **phase 17 at f36848** (`local66=0`, all 9 E18 items `0x26`; `snap_phase17_f37000_v2.bin`), phase 18 f37915, phase 19 f45138, **phase 20 f45552** (first `world_startMapTransition`/`world_reloadMapTransition`, event `ev0405`; `snap_phase20_f50000_v2.bin`), **phase 21 f50100** (entry-17 box (856.35,0,-621.36); EV0407 cutscene, A-skip f58103 with `TLS_PAD_MASK_WRITE=0`), **phase 22 f60998** (entry-18 box (1024.31,0,-421.21)), **phase 23 f62800** (Team-13 kill, TeamAI key2 id13 6/6), **phase 24 f63277** (container 74; `snap_phase24_f63400.bin`, player (981.63,0.06,-232.97)), **phase 25 f63483** (mode-0 entry-32 box (1069.46,5,-300.54) + A, EV0446; `snap_phase25_f66000.bin`, player (1071.81,3.91,-309.56)); phase 26 f66143 (container 82, entry-25 box (1434.72,0,19.04) + A poke, `CH_SWAP01`, gvar1000=26; `snap_phase26c_f72000.bin`) — then container 82 cmd9 op 0x3E (texts 0x13CC/0x13CD) holds the GES with no map transition through f74500 (`snap_phase26d_f74500.bin`, 31 A taps) |
 | Build | green — 459 chunks / 472 objects, `python tools/recomp_harness.py build-runner` |
 
 ### What the layer work established, with numbers
